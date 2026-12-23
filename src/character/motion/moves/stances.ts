@@ -41,7 +41,7 @@ export const DRAWING: Pose = {
 /** Down behind his guard: hips below the knees' height and back, trunk pitched to keep his weight over his feet, rear heel up. */
 export const CROUCHED: Pose = {
   ...GUARD,
-  hips: [0.0, 0.57, -0.06],
+  hips: [0.0, 0.605, -0.055],
   hipsTurn: [0.3, -0.5, 0],
   torsoTurn: [0.42, -0.12, 0.02],
   neckTurn: [-0.12, 0.22, 0],

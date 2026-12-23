@@ -47,13 +47,13 @@ export function createJump(distance: number): Move {
     // Straightens onto his toes and leaves the floor.
     { time: OFF_THE_FLOOR - 0.02, pose: onFloor },
     { time: OFF_THE_FLOOR, pose: {
-      ...trunkAt(1.0, along(OFF_THE_FLOOR)), hipsTurn: [0.02 + lean * 0.6, hipsTurn[1], 0], torsoTurn: [0.06 + lean * 0.4, torsoTurn[1], 0.02],
+      ...trunkAt(1.0, along(OFF_THE_FLOOR)), hipsTurn: [0.02 + lean * 0.6, hipsTurn[1], 0], torsoTurn: [0.06 + lean * 0.4, torsoTurn[1], 0.02], headTurn: [-0.08 - lean * 0.9, headTurn[1], 0],
       upperArmR: [upperArmR[0] + 0.05, upperArmR[1] + 0.12, upperArmR[2]], footTurnL: [0.75, footTurnL[1], 0.05], footTurnR: [0.85, footTurnR[1], 0],
     }, speed: trunkSpeed(TAKE_OFF_SPEED, drift) },
     // Knees come up under him.
     { time: TOP, pose: {
       ...trunkAt(1.0 + RISE, along(TOP)), hipsTurn: TUCKED.hipsTurn, torsoTurn: [TUCKED.torsoTurn[0], torsoTurn[1], 0.02], headTurn: TUCKED.headTurn,
-      footL: footAt(footL, RISE + 0.13, along(TOP) + 0.02), footR: footAt(footR, RISE + 0.09, along(TOP) - 0.02), upperArmR,
+      footL: footAt(footL, RISE + 0.18, along(TOP) - 0.01), footR: footAt(footR, RISE + 0.14, along(TOP) - 0.02), upperArmR,
       footTurnL: [0.25, footTurnL[1], 0.1], footTurnR: [0.6, footTurnR[1], -0.05],
     }, speed: { ...trunkSpeed(0, drift), footL: [0, 0, drift], footR: [0, 0, drift] } },
     // Toes find the floor first, then his heels and all his weight.

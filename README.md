@@ -1,6 +1,6 @@
 # pang-v
 
-A browser prototype of one fighter, Xiao Pang, for a side-camera fighting game. He stands in an idle guard, throws a quick straight right and a slow looping overhand right, and holds an IQOS in his left hand. Built with TypeScript, three.js and Vite.
+A browser prototype of one fighter, Xiao Pang, for a side-camera fighting game. He stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, throws a quick straight right and a slow looping overhand right, and stops for a smoke. Built with TypeScript, three.js and Vite.
 
 ## Run it
 
@@ -26,16 +26,20 @@ His head comes from private files that are not in this repository. Without them 
 
 | Key | Action |
 |---|---|
-| `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
+| `A` `D` or `←` `→` | Walk back and forward while held |
+| `W` or `↑` | Jump, or jump back or forward with a walk key held |
+| `S` or `↓` | Crouch while held |
 | `J` | Light punch |
 | `K` | Heavy punch |
+| `L` | Smoke; any other move breaks it off |
+| `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
 | `G` | Sunglasses on or off |
 | Drag, scroll | Orbit, zoom |
 
 The address can open the page on an exact picture. Options combine with `&`:
 
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
-- `#still=heavy:0.52` holds one moment of `idle`, `light` or `heavy`, in seconds.
+- `#still=heavy:0.52` holds one moment of `idle`, `walk-forward`, `walk-back`, `crouch`, `jump`, `smoke`, `light` or `heavy`, in seconds.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
 - `#sunglasses=off` takes them off.
 
@@ -45,6 +49,8 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `body`, `hands`, `outfit`, `props` make the geometry in code. `build` runs that in web workers while the page loads.
   - `head` loads the private likeness, and `hair` turns its strands into ribbons.
   - `rig` and `motion` hold the skeleton, the poses and the timing of each move. His punching arm is one chain of joint angles hanging off the chest; the guarding arm and the legs reach for targets.
+    - `motion/animator.ts` decides what he does. Its table of states says what may interrupt what, and `press()` and `steer()` are all a fight needs to drive him. It also keeps his place on the floor.
+    - `motion/moves` has one file per move, and `motion/blend.ts` carries any moment of one move into the start of another.
   - `materials` holds the skin, hair and cashmere shaders.
 - `src/stage/` is the studio, the cameras and the on-screen controls. It knows nothing about how he is made.
 - `src/geometry/` is shared modelling maths.
@@ -59,8 +65,8 @@ The head is reconstructed from private photos of a real person, so its files sta
 
 | File | Contents |
 |---|---|
-| `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth), `teeth` and `gums`, and nodes `eyeL` and `eyeR` with a `radius` |
-| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `bun`, `beard` and `brows`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh |
+| `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and two morphs, his mouth closed round a stick and pursed to blow), `teeth` and `gums`, and nodes `eyeL` and `eyeR` with a `radius` |
+| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `bun`, `beard` and `brows`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `beard` has the same two morphs as the skin |
 | `albedo.jpg` | Skin colour |
 | `relief.png` | Fine skin height, mid-grey where level |
 

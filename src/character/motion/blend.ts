@@ -12,7 +12,7 @@ const STEP_HEIGHT = 0.035;
 const STEP_WORTH_TAKING = 0.004;
 
 /** The hand with the IQOS may have to come all the way from his mouth, so it never gets back quicker than this. */
-const GUARDING_HAND_TAKES = 0.32;
+const GUARDING_HAND_TAKES = 0.26;
 const GUARDING_HAND: ReadonlySet<Channel> = new Set(['shoulderL', 'wristL', 'elbowL', 'knucklesL', 'backL', 'stickToLips']);
 
 /**
