@@ -81,7 +81,9 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       diffuseColor.rgb *= 0.94 + 0.12 * heather;
       diffuseColor.rgb *= 0.66 + 0.56 * knitHeight;
       diffuseColor.rgb *= 1.0 - 0.38 * ribGroove - 0.5 * seamGroove - 0.12 * stitching;
-      diffuseColor.rgb *= mix(1.0, 0.55, vFinish.z);
+      diffuseColor.rgb *= mix(1.0, 0.35, vFinish.z);
+      // Little light finds its way inside.
+      if (!gl_FrontFacing) diffuseColor.rgb *= 0.35;
       // A woven tape either side of a row of metal teeth.
       float fromZip = abs(vZip.x);
       zipTape = smoothstep(0.0072, 0.0064, fromZip);

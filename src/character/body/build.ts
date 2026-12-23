@@ -30,6 +30,8 @@ export const BODY: readonly BodyPart[] = [
     part(`shin${s.name}`, J[`shin${s.name}`], J[`foot${s.name}`], 0.064, 0.044),
     part(`foot${s.name}`, J[`foot${s.name}`], J[`toes${s.name}`], 0.052, 0.045),
     part(`foot${s.name}`, s.at(J.footL[0], 0.055, J.footL[2] - 0.05), s.at(J.footL[0], 0.055, J.footL[2]), 0.05, 0.05),
+    // The heel of his shoe, which the trouser cuff hangs over.
+    part(`foot${s.name}`, s.at(J.footL[0], 0.06, J.footL[2] - 0.04), s.at(J.footL[0], 0.115, J.footL[2] - 0.038), 0.059, 0.059),
   ]),
   { bone: 'neck', from: J.neck, to: J.head, fromRadius: 0.072, toRadius: 0.068 },
 ];

@@ -101,14 +101,14 @@ export const JACKET: GarmentPattern = {
     return {
       along: 1 + spare * (0.03 + 0.04 * onSleeve),
       // The hem's ribbing is knitted shorter than the cloth above it, so it grips his hips and the cloth blouses over it.
-      across: 1 + spare * 0.02 - 0.05 * smoothstep(HEM_RIB + 0.01, HEM_RIB - 0.01, y - JACKET_HEM) * (1 - onSleeve),
+      across: 1 + spare * 0.02 - 0.13 * smoothstep(HEM_RIB + 0.01, HEM_RIB - 0.01, y - JACKET_HEM) * (1 - onSleeve),
     };
   },
   firmness: (x, y, z) => KNIT_FIRMNESS + 0.4 * alongZip(x, y, z) + 0.2 * jacketRib(x, y, z).amount,
   hold: (x, y, z) => {
     const cuff = smoothstep(CUFF_RIB, CUFF_RIB * 0.6, SLEEVE_LENGTH - downSleeve(x, y, z));
     const hem = smoothstep(HEM_RIB * 0.9, HEM_RIB * 0.4, y - JACKET_HEM);
-    return clamp(Math.max(cuff * 0.6, hem * 0.35, atNeckline(x, y, z), SHAPE_MEMORY), 0, 1);
+    return clamp(Math.max(cuff * 0.6, hem * 0.12, atNeckline(x, y, z), SHAPE_MEMORY), 0, 1);
   },
   hem: (x, y, z) => 1 - atNeckline(x, y, z),
   seam: (x, y, z) =>
@@ -123,7 +123,7 @@ export const JACKET: GarmentPattern = {
   zip: (x, y, z) => ({ across: z > 0 && y < ZIP_TOP ? x : 1, parted: insideOpening(x, y, z) + 0.0035 }),
   rib: jacketRib,
   bind: (positions) => bindToPaunch(positions, bindOuterwear(positions, CUTTING_BODY)),
-  overHips: 0.023,
+  overHips: 0.018,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };
 
@@ -162,7 +162,24 @@ function trouserLeg(x: number, y: number, z: number): number {
   const gather = 1 - smoothstep(0.03, 0.09, aboveCuff(y, z));
   let d = taperedCapsule(ax, y, z, HIP[0] + 0.024, 0.86, -0.008, KNEE[0] + 0.004, KNEE[1], KNEE[2] - 0.004, 0.115, 0.099);
   d = smin(d, taperedCapsule(ax, y, z, KNEE[0] + 0.004, KNEE[1], KNEE[2] - 0.004, ANKLE[0], 0.04, ANKLE[2] - 0.01, 0.099, 0.096), 0.03);
-  return d + gather * 0.016;
+  return d + gather * 0.016 - stackedFolds(x, y, z);
+}
+
+/** Broad folds the fabric is cut in: how high over the cuff, how tall and deep, how steeply each slants and where round the leg it is deepest. */
+const STACKED_FOLDS = [
+  { height: 0.07, breadth: 0.026, depth: 0.02, slant: 0.2, deepest: 0.6 },
+  { height: 0.135, breadth: 0.028, depth: 0.017, slant: -0.35, deepest: 3.4 },
+  { height: 0.2, breadth: 0.03, depth: 0.012, slant: 0.4, deepest: 1.6 },
+] as const;
+
+/** How far his trousers stand out where they stack up over the shoe. Cut like this they buckle there, and not all down his shin. */
+function stackedFolds(x: number, y: number, z: number): number {
+  const across = Math.sign(x) * (Math.abs(x) - ANKLE[0]);
+  const around = Math.atan2(across, z - ANKLE[2]);
+  return STACKED_FOLDS.reduce((sum, { height, breadth, depth, slant, deepest }) => {
+    const above = (aboveCuff(y, z) - height - slant * across) / breadth;
+    return sum + depth * Math.exp(-above * above) * (0.55 + 0.45 * Math.cos(around - deepest));
+  }, 0);
 }
 
 export const TROUSERS: GarmentPattern = {
@@ -176,10 +193,10 @@ export const TROUSERS: GarmentPattern = {
   cut: (_x, y, z) => Math.max(-aboveCuff(y, z), y - TROUSER_WAIST),
   slack: (_x, y, z) => {
     const free = smoothstep(0.02, 0.05, aboveCuff(y, z)) * smoothstep(0.95, 0.88, y);
-    const overShoe = smoothstep(0.42, 0.22, y);
-    return { along: 1 + free * (0.025 + 0.09 * overShoe), across: 1 + free * 0.02 };
+    const overShoe = smoothstep(0.24, 0.14, aboveCuff(y, z));
+    return { along: 1 + free * (0.004 + 0.1 * overShoe), across: 1 + free * 0.02 };
   },
-  firmness: () => KNIT_FIRMNESS,
+  firmness: (_x, y) => KNIT_FIRMNESS + 0.3 * smoothstep(0.6, 0.45, y),
   hold: (_x, y, z) => Math.max(SHAPE_MEMORY, smoothstep(0.035, 0.01, aboveCuff(y, z)) * 0.5, smoothstep(0.93, 0.965, y)),
   hem: () => 1,
   seam: (x, y, z) => {
