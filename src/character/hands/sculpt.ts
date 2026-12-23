@@ -70,6 +70,7 @@ export function sculptHand(shape: HandShape): Sdf {
     let d = palm(a, b, c);
     d = smin(d, fingers.reduce((near, finger) => smin(near, finger, lerp(0.16, 0.7, atKnuckles))), lerp(0.18, 1.3, atKnuckles));
     d = smin(d, thumb(a, b, c, pose.thumb), lerp(0.2, 1.1, smoothstep(6.4, 4, a)));
+    if (shape === 'fist') d = smin(d, curledFlesh(a, b, c), 0.5);
     for (const nail of nails) d += nailRelief(nail, a, b, c);
     d += skinFolds(a, b, c);
     return shape === 'grip' ? smax(d, -grippedBox(a, b, c), 0.12) : d;
@@ -194,6 +195,11 @@ function nailRelief(nail: NailPlate, a: number, b: number, c: number): number {
   const edge = nailEdge(nail, a, b, c);
   if (edge > 1.6) return 0;
   return 0.045 * Math.exp(-((edge - 1.05) ** 2) * 90) - 0.02 * smoothstep(1, 0.9, edge);
+}
+
+/** The pads of the fingers and palm press together inside a closed fist, so no daylight shows through the curl. */
+function curledFlesh(a: number, b: number, c: number): number {
+  return taperedCapsule(a, b, c, 8.45, -2.5, 2.35, 7.7, -2.3, -2.2, 1.3, 1.2);
 }
 
 function skinFolds(a: number, b: number, c: number): number {

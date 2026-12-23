@@ -49,3 +49,12 @@ describe('the left hand round the IQOS', () => {
     expect(hand(...top)).toBeGreaterThan(0.8);
   });
 });
+
+describe('the right fist', () => {
+  it('is closed: nothing can be seen through the curl of the fingers', () => {
+    const fist = sculptHand('fist');
+    // A line of sight across the hand, through the middle of the curl, from beside the index finger to beyond the little one.
+    const alongTheCurl = Array.from({ length: 60 }, (_, i) => fist(8.3, -2.4, 6 - i * 0.2));
+    expect(Math.min(...alongTheCurl)).toBeLessThan(-0.8);
+  });
+});

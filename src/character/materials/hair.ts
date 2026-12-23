@@ -15,6 +15,9 @@ export const hairViewport = { value: new Vector2(1920, 1080) };
  */
 const THINNEST_PIXELS = 0.8;
 
+/** From far off, a lone grey hair drawn a whole pixel wide would sparkle, so no strand is drawn lighter than this there. */
+const LIGHTEST_FAR_TONE = 0.13;
+
 /**
  * Ribbons turned to face the camera and lit as fibres: a sharp highlight off the surface, a wider
  * coloured one from light that crossed the hair, and a glow when lit from behind.
@@ -51,7 +54,8 @@ export function createHairMaterial(name: string, look: HairLook): MeshPhysicalMa
       if (lot > share * 1.3 + 0.12) drawn = 0.0;
       mvPosition.xyz += across * sign(aStrand.x) * drawn * 0.5;
       gl_Position = projectionMatrix * mvPosition;
-      vTint = aTint;
+      float lightness = dot(aTint, vec3(0.2126, 0.7152, 0.0722));
+      vTint = aTint * mix(1.0, min(1.0, ${LIGHTEST_FAR_TONE} / lightness), vMerged);
       vStrandTangent = strandTangent;
       vMassNormal = normalize(normalMatrix * normal);
       vStrand = vec4(sign(aStrand.x), aStrand.y, mix(aStrand.zw, vec2(0.6, 0.85), vMerged));`,

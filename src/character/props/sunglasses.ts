@@ -1,42 +1,21 @@
+import { CatmullRomCurve3, Vector3 } from 'three';
 import { clamp, lerp, roundedBox, smax, smin, smoothstep, type Sdf } from '../../geometry/sdf';
 import { meshSdf } from '../../geometry/surface-nets';
 import type { PartGeometry } from '../skinned-part';
 
-/** Thin matte black sunglasses, in head space (centimetres): square lenses that narrow towards the cheeks. */
+/** Matte black sunglasses, in head space (centimetres): rounded rectangles that narrow a little towards the cheeks. */
 const FRONT_Z = 10.78;
 
-/**
- * Corners of his left lens opening, clockwise from above the nose as seen from the front, and how far from each one
- * its curve begins. The other lens mirrors it.
- */
-const LENS_CORNERS = [
-  { x: 1.05, y: 1.45, round: 1.15 },
-  { x: 6.36, y: 1.82, round: 0.6 },
-  { x: 6.0, y: -1.88, round: 1.15 },
-  { x: 1.62, y: -1.98, round: 1.3 },
-];
-const CORNER_STEPS = 6;
-const LENS_OUTLINE = LENS_CORNERS.flatMap((corner, i) => {
-  const from = towards(corner, LENS_CORNERS.at(i - 1)!);
-  const to = towards(corner, LENS_CORNERS[(i + 1) % LENS_CORNERS.length]!);
-  return Array.from({ length: CORNER_STEPS + 1 }, (_, step): [number, number] => {
-    const t = step / CORNER_STEPS;
-    return [bend(from.x, corner.x, to.x, t), bend(from.y, corner.y, to.y, t)];
-  });
-});
-const RIM = { top: 0.32, bottom: 0.2 };
+/** The edge of his left lens, measured off a photo of the real pair, clockwise from above the nose as seen from the front. */
+const LENS_EDGE = [
+  [0.94, 1.22], [1.08, 1.47], [1.42, 1.64], [2.0, 1.78], [2.7, 1.88], [3.5, 1.92], [4.35, 1.89], [5.1, 1.79], [5.58, 1.65], [5.86, 1.42],
+  [5.93, 0.95], [5.84, 0.15], [5.7, -0.72], [5.5, -1.2], [5.12, -1.5], [4.5, -1.64], [3.6, -1.69], [2.75, -1.69], [2.1, -1.59], [1.7, -1.36],
+  [1.4, -0.95], [1.19, -0.35], [1.0, 0.45],
+] as const;
+const LENS_OUTLINE = new CatmullRomCurve3(LENS_EDGE.map(([x, y]) => new Vector3(x, y, 0)), true).getPoints(56).slice(1);
+/** Width of the plastic round the lens: broadest beside the nose. */
+const RIM = { side: 0.22, nose: 0.32 };
 const HALF_DEPTH = 0.17;
-
-/** The point where a corner's curve meets the straight edge to its neighbour. */
-function towards(corner: (typeof LENS_CORNERS)[number], neighbour: { x: number; y: number }) {
-  const t = corner.round / Math.hypot(neighbour.x - corner.x, neighbour.y - corner.y);
-  return { x: lerp(corner.x, neighbour.x, t), y: lerp(corner.y, neighbour.y, t) };
-}
-
-/** Quadratic curve from `a` to `c`, pulled towards `b`. */
-function bend(a: number, b: number, c: number, t: number): number {
-  return lerp(lerp(a, b, t), lerp(b, c, t), t);
-}
 
 /** The front bends back towards the temples. */
 function fromFront(x: number, z: number): number {
@@ -47,8 +26,8 @@ function fromFront(x: number, z: number): number {
 function lensOutline(x: number, y: number): number {
   let inside = -Infinity;
   let outside = Infinity;
-  LENS_OUTLINE.forEach(([ax, ay], i) => {
-    const [bx, by] = LENS_OUTLINE[(i + 1) % LENS_OUTLINE.length]!;
+  LENS_OUTLINE.forEach(({ x: ax, y: ay }, i) => {
+    const { x: bx, y: by } = LENS_OUTLINE[(i + 1) % LENS_OUTLINE.length]!;
     const [edgeX, edgeY] = [bx - ax, by - ay];
     const [px, py] = [x - ax, y - ay];
     const length = Math.hypot(edgeX, edgeY);
@@ -63,12 +42,12 @@ const frame: Sdf = (px, y, z) => {
   const x = Math.abs(px);
   const outline = lensOutline(x, y);
   const depth = Math.abs(fromFront(x, z)) - HALF_DEPTH;
-  const rim = lerp(RIM.bottom, RIM.top, smoothstep(-1.6, 1.4, y));
-  let d = smax(Math.max(outline - rim, -outline), depth, 0.1);
-  const bridge = Math.max(Math.abs(y - 1.34) - 0.2, x - 1.2);
-  d = smin(d, smax(bridge, depth, 0.1), 0.4);
-  // The top corners reach out past the lens to meet the arms.
-  d = smin(d, roundedBox(x - 6.66, y - 1.58, fromFront(x, z) + 0.12, 0.38, 0.26, 0.26, 0.12), 0.35);
+  const rim = lerp(RIM.nose, RIM.side, smoothstep(1, 2, x));
+  let d = smax(Math.max(outline - rim, -outline), depth, 0.12);
+  const bridge = Math.max(Math.abs(y - 1.33) - 0.21, x - 0.9);
+  d = smin(d, smax(bridge, depth, 0.12), 0.5);
+  // The top corners flow out past the lens to meet the arms.
+  d = smin(d, roundedBox(x - 6.4, y - 1.57, fromFront(x, z) + 0.12, 0.62, 0.25, 0.26, 0.1), 0.45);
   return smin(d, arm(x, y, z), 0.12);
 };
 
