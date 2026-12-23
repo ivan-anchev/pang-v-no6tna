@@ -11,15 +11,18 @@ export interface HairLook {
 /** Drawing buffer size, shared by every hair material so strands never get thinner than a pixel. */
 export const hairViewport = { value: new Vector2(1920, 1080) };
 
-/** Strands thinner than this many pixels are drawn this wide and faded instead, which stops them crawling. */
-const THINNEST_PIXELS = 1.1;
+/**
+ * Strands never get thinner than this many pixels. The farther the camera, the fewer are drawn to make
+ * up for it, always dropping the same ones, so hair keeps its density without crawling.
+ */
+const THINNEST_PIXELS = 0.8;
 
 /**
  * Ribbons turned to face the camera and lit as fibres: a sharp highlight off the surface, a wider
  * coloured one from light that crossed the hair, and a glow when lit from behind.
  */
 export function createHairMaterial(name: string, look: HairLook): MeshPhysicalMaterial {
-  const material = new MeshPhysicalMaterial({ roughness: 0.5, metalness: 0, side: DoubleSide, alphaToCoverage: true });
+  const material = new MeshPhysicalMaterial({ roughness: 0.5, metalness: 0, side: DoubleSide });
   patchShader(material, `hair-${name}`, {
     uniforms: {
       hairViewport,
@@ -33,17 +36,18 @@ export function createHairMaterial(name: string, look: HairLook): MeshPhysicalMa
       attribute vec4 aStrand;
       varying vec3 vStrandTangent;
       varying vec3 vMassNormal;
-      varying vec4 vStrand; // across, along, shade, exposure
-      varying float vCover;`,
+      varying vec4 vStrand; // across, along, shade, exposure`,
     vertexProject: `
       vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
       vec3 strandTangent = normalize(mat3(modelViewMatrix) * aTangent);
       vec3 across = normalize(cross(strandTangent, normalize(-mvPosition.xyz)));
       float unitScale = length(modelViewMatrix[0].xyz);
-      float thickness = abs(aStrand.x) * unitScale * (1.0 - 0.75 * smoothstep(0.55, 1.0, aStrand.y));
+      float thickness = abs(aStrand.x) * unitScale * (1.0 - 0.75 * smoothstep(0.55, 1.0, aStrand.y)) * mix(0.45, 1.0, smoothstep(0.0, 0.12, aStrand.y));
       float pixel = 2.0 * -mvPosition.z / (projectionMatrix[1][1] * hairViewport.y);
       float drawn = max(thickness, pixel * ${THINNEST_PIXELS.toFixed(2)});
-      vCover = thickness / drawn;
+      float lot = fract(aStrand.z * 91.7 + aStrand.w * 47.3);
+      float share = abs(aStrand.x) * unitScale / (pixel * ${THINNEST_PIXELS.toFixed(2)});
+      if (lot > share * 1.3 + 0.12) drawn = 0.0;
       mvPosition.xyz += across * sign(aStrand.x) * drawn * 0.5;
       gl_Position = projectionMatrix * mvPosition;
       vStrandTangent = strandTangent;
@@ -55,12 +59,10 @@ export function createHairMaterial(name: string, look: HairLook): MeshPhysicalMa
       uniform float hairShine;
       varying vec3 vStrandTangent;
       varying vec3 vMassNormal;
-      varying vec4 vStrand;
-      varying float vCover;`,
+      varying vec4 vStrand;`,
     colour: `
       vec3 strandColour = mix(hairRoot, hairTip, clamp(vStrand.y * 0.55 + (vStrand.z - 0.35) * 0.9, 0.0, 1.0));
-      diffuseColor.rgb = strandColour;
-      diffuseColor.a = clamp(vCover * 1.35, 0.0, 1.0);`,
+      diffuseColor.rgb = strandColour;`,
     normal: `
       vec3 strandT = normalize(vStrandTangent);
       vec3 toEye = normalize(vViewPosition);

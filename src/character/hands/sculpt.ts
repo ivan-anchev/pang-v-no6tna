@@ -1,4 +1,5 @@
 import { ellipsoid, roundedBox, smax, smin, smoothstep, sphere, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { noise3 } from '../../geometry/noise';
 import type { Finger, FingerJoints } from '../rig/skeleton';
 
 /**
@@ -9,7 +10,7 @@ import type { Finger, FingerJoints } from '../rig/skeleton';
 export type HandShape = 'fist' | 'grip';
 
 /** The IQOS lies across the palm in this box, long side along c. The grip is shaped around it. */
-export const GRIPPED_BOX = { centre: [7.45, -2.55, 1.55] as Vec3, half: [1.53, 0.82, 6.08] as Vec3, tilt: 0.1 };
+export const GRIPPED_BOX = { centre: [7.45, -2.55, 2.85] as Vec3, half: [1.53, 0.82, 6.08] as Vec3, tilt: 0.1 };
 
 interface FingerPose {
   /** Knuckle, two finger joints, then the fingertip. */
@@ -48,10 +49,13 @@ export function fingerJoints(shape: HandShape): Record<Finger, readonly [Vec3, V
 
 export function sculptHand(shape: HandShape): Sdf {
   const pose = POSES[shape];
+  const nails = nailPlates(shape);
   return (a, b, c) => {
     let d = palm(a, b, c, pose);
     for (const finger of LONG_FINGERS) d = smin(d, digit(a, b, c, pose[finger]), 0.22);
     d = smin(d, thumb(a, b, c, pose.thumb), 0.3);
+    for (const nail of nails) d += nailRelief(nail, a, b, c);
+    d += skinFolds(a, b, c);
     return shape === 'grip' ? smax(d, -grippedBox(a, b, c), 0.12) : d;
   };
 }
@@ -112,7 +116,7 @@ function knuckleCreases(a: number, b: number, c: number, d: number, k: Vec3, p: 
   const near = Math.hypot(a - p[0], b - p[1], c - p[2]);
   if (near > 1.6 || d > 0.3) return d;
   const along = ((a - p[0]) * (m[0] - k[0]) + (b - p[1]) * (m[1] - k[1])) / Math.hypot(m[0] - k[0], m[1] - k[1]);
-  return d + 0.035 * Math.cos(along * 9) * smoothstep(1.5, 0.8, near) * smoothstep(-0.2, 0.05, a - p[0] + 0.3);
+  return d + 0.05 * Math.cos(along * 11) * smoothstep(1.5, 0.8, near) * smoothstep(-0.2, 0.05, a - p[0] + 0.3);
 }
 
 function thumb(a: number, b: number, c: number, { points: [k, p, m, t], radii: [rk, rp, rm, rt] }: FingerPose): number {
@@ -149,6 +153,29 @@ export function nailPlates(shape: HandShape): NailPlate[] {
       along, up, halfWidth: tip * width, halfLength: tip * 0.85,
     };
   });
+}
+
+/** 0 at the middle of a nail, 1 at its edge, more beyond; Infinity away from the nail's face of the finger. */
+export function nailEdge({ centre, along, up, halfWidth, halfLength }: NailPlate, a: number, b: number, c: number): number {
+  const da = a - centre[0], db = b - centre[1], dc = c - centre[2];
+  const square = da * da + db * db + dc * dc;
+  if (square > 1.6) return Infinity;
+  const height = da * up[0] + db * up[1] + dc * up[2];
+  if (height < -0.42) return Infinity;
+  const forward = da * along[0] + db * along[1] + dc * along[2];
+  const sideways = Math.sqrt(Math.max(0, square - forward * forward - height * height));
+  return ((sideways / halfWidth) ** 4 + (forward / halfLength) ** 4) ** 0.25;
+}
+
+/** A flat plate sunk into a groove of skin. */
+function nailRelief(nail: NailPlate, a: number, b: number, c: number): number {
+  const edge = nailEdge(nail, a, b, c);
+  if (edge > 1.6) return 0;
+  return 0.045 * Math.exp(-((edge - 1.05) ** 2) * 90) - 0.02 * smoothstep(1, 0.9, edge);
+}
+
+function skinFolds(a: number, b: number, c: number): number {
+  return 0.022 * noise3(a * 1.6, b * 1.6, c * 1.6) + 0.008 * noise3(a * 4.5, b * 4.5, c * 4.5);
 }
 
 function unit([x, y, z]: Vec3): Vec3 {

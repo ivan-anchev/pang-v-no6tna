@@ -3,8 +3,8 @@ import { DIRECT_LIGHTING, REST_FRAGMENT_PARS, REST_VERTEX_MAIN, REST_VERTEX_PARS
 import { KNIT } from './textures';
 
 /** Dusty mauve-brown, between purple and brown. */
-export const CASHMERE_COLOUR = new Color(0x7a5c62);
-const FUZZ_COLOUR = new Color(0xc9a9ab);
+export const CASHMERE_COLOUR = new Color(0x6a5457);
+const FUZZ_COLOUR = new Color(0xbea5a3);
 
 /** Matte knit wool: no shine, light wrapping softly round folds, and a halo of fibre at grazing angles. */
 export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
@@ -66,7 +66,7 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       float heather = clothNoise(vec3(panel.x * 9.0, panel.y * 2.2, panel.z * 9.0));
       diffuseColor.rgb *= 0.9 + 0.2 * cloud;
       diffuseColor.rgb *= 0.94 + 0.12 * heather;
-      diffuseColor.rgb *= 0.78 + 0.36 * knitHeight;
+      diffuseColor.rgb *= 0.66 + 0.56 * knitHeight;
       diffuseColor.rgb *= 1.0 - 0.38 * ribGroove - 0.5 * seamGroove - 0.12 * stitching;
       diffuseColor.rgb *= mix(1.0, 0.55, vFinish.w);`,
     normal: `
@@ -74,7 +74,7 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
         + down * ((knitSide.g - 0.5) * knitWeights.x + (knitFront.g - 0.5) * knitWeights.z)
         + vec3(0.0, 0.0, 1.0) * ((knitSide.r - 0.5) * knitWeights.x + (knitTop.g - 0.5) * knitWeights.y);
       vec2 clump = vec2(clothNoise(vRest * 160.0), clothNoise(vRest * 160.0 + 31.0)) - 0.5;
-      normal = normalize(normal - restToView(knitSlope) * 0.75 + restToView(across * clump.x + down * clump.y) * 0.14);
+      normal = normalize(normal - restToView(knitSlope) * 1.5 + restToView(across * clump.x + down * clump.y) * 0.14);
       vec3 ribAcross = cross(normal, restToView(down));
       normal = normalize(normal + ribAcross * sin(atan(vRib.y, vRib.x) * 58.0) * 0.42 * vFinish.z);
       fuzz = pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 2.6);`,

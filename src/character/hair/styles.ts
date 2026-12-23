@@ -11,12 +11,12 @@ import { ribbons, type Strand } from './strands';
 const TIE: Vec3 = [0, 0.6, -10.6];
 export const BUN: Vec3 = [0, 0.2, -12.4];
 
-const SWEPT_COUNT = 21000;
-const LOCK_COUNT = 420;
+const SWEPT_COUNT = 27000;
+const LOCK_COUNT = 700;
 const SWEPT_POINTS = 16;
-const LOOSE_COUNT = 420;
-const BEARD_COUNT = 17000;
-const BROW_COUNT = 1500;
+const LOOSE_COUNT = 260;
+const BEARD_COUNT = 32000;
+const BROW_COUNT = 1300;
 const BUN_COUNT = 2600;
 
 /** Hair combed straight back from the hairline over the skull and into the tie. */
@@ -35,11 +35,11 @@ export function sweptBackHair(head: SurfaceMesh): PartGeometry {
     const gather = 0.35 + 0.35 * random();
     return {
       points: own.map((point, i) => {
-        const pull = gather * smoothstep(0, 0.35, i / (own.length - 1));
+        const pull = gather * smoothstep(0.08, 0.6, i / (own.length - 1));
         return blend(point, add(lock.path[i]!, offset), pull);
       }),
       normal: root.normal,
-      width: 0.017 + 0.012 * random(),
+      width: 0.012 + 0.01 * random(),
       shade: clamp(0.5 + 0.35 * (random() - 0.5) + 0.35 * noise3(root.point[0] * 0.9, root.point[1] * 0.9, 3), 0, 1),
       exposure: 0.25 + 0.75 * depth,
     };
@@ -82,21 +82,21 @@ function combBack(root: Root, lift: number, random: () => number): Vec3[] {
 function looseHair(head: SurfaceMesh, random: () => number): Strand[] {
   return scatterRoots(head, scalpHair, LOOSE_COUNT, random).map((root): Strand => {
     const path = combBack(root, 1.0 + 1.1 * random(), random);
-    const hangs = root.point[1] < 2.5 && random() < 0.5;
+    const hangs = root.point[1] < 1 && root.point[2] < -4 && random() < 0.6;
     const reach = 0.35 + 0.65 * random();
-    const curl = 0.5 + random();
+    const curl = 0.2 + 0.6 * random();
     const seed = random() * 100;
     return {
       points: path.map((point, i) => {
         const t = i / (path.length - 1);
         const at = pathAt(path, t * reach);
         const stray = curl * t * t;
-        const side: Vec3 = [noise3(t * 2.5, seed, 0) * stray, noise3(t * 2.5, seed, 5) * stray + 0.25 * stray, noise3(t * 2.5, seed, 9) * stray];
+        const side: Vec3 = [noise3(t * 1.6, seed, 0) * stray, noise3(t * 1.6, seed, 5) * stray + 0.3 * stray, noise3(t * 1.6, seed, 9) * stray];
         const fall: Vec3 = hangs ? [Math.sign(point[0]) * 0.5 * t, -4.2 * t * t, 0.4 * t] : [0, 0, 0];
         return add(add(at, side), fall);
       }),
       normal: root.normal,
-      width: 0.013,
+      width: 0.008,
       shade: 0.55 + 0.4 * random(),
       exposure: 1,
     };
@@ -152,20 +152,26 @@ function tieToBun(random: () => number): Strand[] {
   });
 }
 
+/** Thickest on the upper lip, thinning towards the cheeks. */
+function beardGrowth(x: number, y: number, z: number): number {
+  const upperLip = z > 7.6 && y > -6.9 ? 2.4 : 1;
+  return upperLip * beard(x, y, z) ** 1.3;
+}
+
 /** Full, short beard: dense curved hairs that lie down the cheeks and stand forward off the chin. */
 export function beardHair(head: SurfaceMesh): PartGeometry {
   const random = createRandom(37);
   return ribbons(
-    scatterRoots(head, (x, y, z) => beard(x, y, z) ** 1.3, BEARD_COUNT, random).map((root): Strand => {
+    scatterRoots(head, beardGrowth, BEARD_COUNT, random).map((root): Strand => {
       const [x, y, z] = root.point;
       const moustache = z > 7.6 && y > -6.9 ? 1 : 0;
       const chin = smoothstep(-8.5, -10.5, y);
       const flow: Vec3 = moustache
-        ? [Math.sign(x) * (0.35 + 0.25 * Math.abs(x)), -0.75, 0.15]
+        ? [Math.sign(x) * (0.2 + 0.25 * Math.abs(x)), -0.85, 0.12]
         : [x * 0.03, -1, 0.05 + 0.55 * chin];
       const full = lerp(0.35, 1, smoothstep(0.15, 0.85, root.density));
-      const reach = (moustache ? 0.62 : lerp(0.8, 1.25, chin)) * full * (0.65 + 0.6 * random());
-      return shortHair(root, normalize(flow), reach, moustache ? 0.5 : 0.62, random);
+      const reach = (moustache ? 0.62 : lerp(0.55, 0.95, chin)) * full * (0.6 + 0.6 * random());
+      return shortHair(root, normalize(flow), reach, moustache ? 0.4 : 0.48, random);
     }),
   );
 }
@@ -176,7 +182,7 @@ export function eyebrowHair(head: SurfaceMesh): PartGeometry {
     scatterRoots(head, eyebrow, BROW_COUNT, random).map((root): Strand => {
       const [x, y] = root.point;
       const flow: Vec3 = [Math.sign(x), (y > 1.75 ? -0.35 : 0.35) + 0.5 * smoothstep(2.2, 1.2, Math.abs(x)), -0.2];
-      return shortHair(root, normalize(flow), 0.55 + 0.35 * random(), 0.25, random);
+      return shortHair(root, normalize(flow), 0.42 + 0.3 * random(), 0.16, random);
     }),
   );
 }
@@ -196,7 +202,7 @@ function shortHair(root: Root, flow: Vec3, reach: number, lift: number, random: 
     const buried = 0.04 - sculptHead(...point);
     if (buried > 0) point = add(point, scale(root.normal, buried));
   }
-  return { points, normal: root.normal, width: 0.013 + 0.007 * random(), shade: random(), exposure: 0.45 + 0.55 * random() };
+  return { points, normal: root.normal, width: 0.009 + 0.006 * random(), shade: random(), exposure: 0.45 + 0.55 * random() };
 }
 
 function scalpNormal([x, y, z]: Vec3): Vec3 {

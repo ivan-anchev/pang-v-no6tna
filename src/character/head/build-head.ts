@@ -56,9 +56,9 @@ export function fromHeadBone([x, y, z]: Vec3): Vec3 {
   ];
 }
 
-const FAIR: Vec3 = [0.66, 0.4, 0.29];
-const FLUSHED: Vec3 = [0.62, 0.27, 0.19];
-const LIP: Vec3 = [0.43, 0.16, 0.13];
+const FAIR: Vec3 = [0.63, 0.42, 0.33];
+const FLUSHED: Vec3 = [0.6, 0.29, 0.225];
+const LIP: Vec3 = [0.36, 0.145, 0.125];
 const FOLLICLE: Vec3 = [0.2, 0.125, 0.09];
 const SCALP: Vec3 = [0.05, 0.03, 0.021];
 
@@ -68,7 +68,7 @@ function skinColour(x: number, y: number, z: number): Vec3 {
   const spot = (cx: number, cy: number, cz: number, size: number) =>
     Math.exp(-((ax - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / (size * size));
   const flush = clamp(
-    0.75 * spot(0, -4.2, 11.3, 1.6) + 0.5 * spot(4.6, -3.4, 7.2, 2.4) + 0.6 * smoothstep(7.1, 8.2, ax) * smoothstep(3, 0, z) +
+    0.75 * spot(0, -4.2, 11.3, 1.6) + 0.5 * spot(4.6, -3.4, 7.2, 2.4) + 0.6 * smoothstep(7.2, 8.2, ax) * smoothstep(1.5, 0, z) * smoothstep(2.6, 1.2, y) +
       0.22 * spot(0, 5, 9, 3.2) + 0.25 * fbm3(x * 0.7, y * 0.7, z * 0.7, 3) + 0.12,
     0, 1,
   );
@@ -91,7 +91,7 @@ function roughness(x: number, y: number, z: number): number {
 
 /** Thin parts glow when lit from behind: the rims of the ears, and a little at the nostrils. */
 function translucency(x: number, y: number, z: number): number {
-  const ear = smoothstep(7.0, 7.9, Math.abs(x)) * smoothstep(3.5, 1.5, z);
+  const ear = smoothstep(7.0, 7.9, Math.abs(x)) * smoothstep(3.5, 1.5, z) * smoothstep(2.4, 1.2, y);
   return Math.max(ear, 0.25 * smoothstep(10, 11.5, z) * smoothstep(-3, -4.5, y));
 }
 

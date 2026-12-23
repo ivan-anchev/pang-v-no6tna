@@ -23,11 +23,16 @@ export function scalpHair(x: number, y: number, z: number): number {
   const napeY = -4.2 - 3.6 * smoothstep(-2.5, -7, z);
   const behindEar = Math.min(y - napeY + ragged * 2, -2.6 - z);
   const aboveEar = y - 1.5;
-  return smoothstep(-0.1, 0.7, Math.min(behindHairline, Math.max(aboveEar, sideburn, behindEar)));
+  return onEar(ax, y, z) ? 0 : smoothstep(-0.2, 1.1, Math.min(behindHairline, Math.max(aboveEar, sideburn, behindEar)));
+}
+
+function onEar(ax: number, y: number, z: number): boolean {
+  return ax > 6.75 && z < 0.55 && z > -3.4 && y < 1.1 && y > -5.2;
 }
 
 export function beard(x: number, y: number, z: number): number {
   const ax = Math.abs(x);
+  if (onEar(ax, y, z)) return 0;
   const ragged = 0.3 * noise3(x * 1.8, y * 1.8, z * 1.8 + 7);
   const cheekLine = -1.2 - 4.1 * smoothstep(0.8, 6.4, z) - 0.55 * smoothstep(6.4, 8.6, z);
   const neckLine = -13.4 + 2.2 * smoothstep(5.5, 0.5, z);

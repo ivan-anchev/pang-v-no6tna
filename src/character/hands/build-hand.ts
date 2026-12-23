@@ -5,7 +5,7 @@ import { meshSdf } from '../../geometry/surface-nets';
 import { BIND_JOINTS, BONE_INDEX, bindHandFrame, type Finger, type FingerJoints, type Side } from '../rig/skeleton';
 import { bindToInfluences } from '../rig/skinning';
 import type { SkinnedPart } from '../skinned-part';
-import { FOREARM_INSIDE_SLEEVE, digitSegments, fingerJoints, nailPlates, sculptHand, sculptPalm, type HandShape, type NailPlate } from './sculpt';
+import { FOREARM_INSIDE_SLEEVE, digitSegments, fingerJoints, nailEdge, nailPlates, sculptHand, sculptPalm, type HandShape } from './sculpt';
 
 /** The free right hand is a fist; the left closes round the IQOS. */
 export const HAND_SHAPE: Record<Side, HandShape> = { L: 'grip', R: 'fist' };
@@ -52,7 +52,7 @@ export function buildHand(side: Side): SkinnedPart {
   const surface = new Float32Array(count * 4);
   for (let v = 0; v < count; v++) {
     const point: Vec3 = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
-    const nail = Math.max(...nails.map((plate) => onNail(plate, point)));
+    const nail = smoothstep(1.03, 0.96, Math.min(...nails.map((plate) => nailEdge(plate, ...point))));
     colour.set(handColour(point, nail), v * 3);
     surface.set([lerp(0.55, 0.3, nail), ambient[v]!, 0.12, 1 - nail], v * 4);
   }
@@ -91,24 +91,10 @@ function flipTriangles(indices: Uint32Array): Uint32Array {
   return out;
 }
 
-function onNail({ centre, along, up, halfWidth, halfLength }: NailPlate, [a, b, c]: Vec3): number {
-  const d: Vec3 = [a - centre[0], b - centre[1], c - centre[2]];
-  const forward = dot(d, along);
-  const height = dot(d, up);
-  const sideways = Math.sqrt(Math.max(0, dot(d, d) - forward * forward - height * height));
-  if (height < -0.42) return 0;
-  const edge = Math.max((sideways / halfWidth) ** 4 + (forward / halfLength) ** 4);
-  return smoothstep(1.15, 0.85, edge);
-}
-
-function dot(a: Vec3, b: Vec3): number {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
 /** Redder at the knuckles and fingertips, paler and pinker under the nails. */
 function handColour([a, b, c]: Vec3, nail: number): Vec3 {
   const mottle = fbm3(a * 0.8, b * 0.8, c * 0.8, 3);
   const flush = clamp(0.28 + 0.45 * smoothstep(8, 10.5, a) + 0.25 * smoothstep(-3, -5.5, b) + 0.35 * mottle, 0, 1);
-  const skin: Vec3 = [lerp(0.64, 0.6, flush), lerp(0.4, 0.28, flush), lerp(0.29, 0.2, flush)];
-  return [lerp(skin[0], 0.68, nail), lerp(skin[1], 0.4, nail), lerp(skin[2], 0.33, nail)];
+  const skin: Vec3 = [lerp(0.62, 0.57, flush), lerp(0.415, 0.28, flush), lerp(0.325, 0.215, flush)];
+  return [lerp(skin[0], 0.7, nail), lerp(skin[1], 0.47, nail), lerp(skin[2], 0.4, nail)];
 }

@@ -96,13 +96,13 @@ function createMaterials() {
   return {
     skin: createSkinMaterial(skinRelief()),
     cashmere: createCashmereMaterial(knitRelief()),
-    hair: createHairMaterial('scalp', { root: new Color(0x120b07), tip: new Color(0x3a2618), shine: 1 }),
-    beard: createHairMaterial('beard', { root: new Color(0x130c08), tip: new Color(0x40291a), shine: 0.7 }),
+    hair: createHairMaterial('scalp', { root: new Color(0x1a110b), tip: new Color(0x4b3323), shine: 1 }),
+    beard: createHairMaterial('beard', { root: new Color(0x1c120c), tip: new Color(0x54382a), shine: 0.6 }),
     leather: new MeshPhysicalMaterial({ color: 0x141416, roughness: 0.55, sheen: 0.2, sheenRoughness: 0.6 }),
     laces: new MeshStandardMaterial({ color: 0x17171a, roughness: 0.9 }),
     sole: new MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.62 }),
     frame: new MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
-    lens: new MeshPhysicalMaterial({ color: 0x06070a, roughness: 0.04, specularIntensity: 1, ior: 1.9, envMapIntensity: 1.6, transparent: true, opacity: 0.94 }),
+    lens: new MeshPhysicalMaterial({ color: 0x06070a, roughness: 0.03, ior: 2.2, envMapIntensity: 2.2, transparent: true, opacity: 0.97 }),
     hairCore: new MeshStandardMaterial({ color: 0x0b0705, roughness: 1 }),
   };
 }

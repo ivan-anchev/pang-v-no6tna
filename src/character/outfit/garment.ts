@@ -2,17 +2,16 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { meshSdf } from '../../geometry/surface-nets';
 import { collectEdges, compact, subdivide, vertexNormals, type Subdivision } from '../../geometry/topology';
-import { BODY, distanceToPart, type BodyPart } from '../body/build';
+import { BODY, bindToBody, type BodyPart } from '../body/build';
 import type { Pose } from '../rig/pose';
 import type { Rig } from '../rig/rig';
 import { BONE_INDEX, BONE_NAMES } from '../rig/skeleton';
-import { averageWeights, bindToInfluences, skinPositions, unskin, type SkinWeights } from '../rig/skinning';
+import { averageWeights, skinPositions, unskin, type SkinWeights } from '../rig/skinning';
 import type { SkinnedPart } from '../skinned-part';
 import { ClothSim, type Collider } from './cloth-sim';
 import type { GarmentPattern } from './patterns';
 
 const FABRIC_CELL = 0.0135;
-const JOINT_SOFTNESS = 0.018;
 const MOVE_STEPS = 45;
 const SETTLE_STEPS = 45;
 const EDGE_FOLD = [
@@ -27,7 +26,7 @@ const EDGE_FOLD = [
  */
 export function buildGarment(pattern: GarmentPattern, rig: Rig, poses: readonly Pose[]): SkinnedPart {
   const cut = cutFabric(pattern);
-  const skin = bindToInfluences(cut.positions, BODY.map(toInfluence), JOINT_SOFTNESS);
+  const skin = bindToBody(cut.positions);
   const fine = subdivide(cut.indices, cut.positions.length / 3);
   const fineSkin = averageWeights(skin, fine.parents);
 
@@ -37,10 +36,6 @@ export function buildGarment(pattern: GarmentPattern, rig: Rig, poses: readonly 
     return { hollow: foldDepth(posed, normals, fine.indices), ...unskin({ positions: posed, normals }, fineSkin, matrices) };
   });
   return finishGarment(pattern, cut.positions, fine, fineSkin, drapes);
-}
-
-function toInfluence(part: BodyPart) {
-  return { bone: BONE_INDEX[part.bone], distance: (x: number, y: number, z: number) => distanceToPart(part, x, y, z) };
 }
 
 interface Fabric {
@@ -87,6 +82,7 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
     from: Float64Array.from(part.from), to: Float64Array.from(part.to),
     previousFrom: Float64Array.from(part.from), previousTo: Float64Array.from(part.to),
     fromRadius: part.fromRadius, toRadius: part.toRadius, limb: limbOf(part.bone),
+    padding: /^(hips|spine|thigh)/.test(part.bone) ? pattern.overHips : 0,
   }));
 
   let anchors = fabric.positions.slice();

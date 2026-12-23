@@ -30,7 +30,7 @@ function createSweep(): Mesh {
     profile.push(new Vector2(floorRadius - bend + Math.sin(angle) * bend, bend - Math.cos(angle) * bend));
   }
   profile.push(new Vector2(floorRadius, 9));
-  const sweep = new Mesh(new LatheGeometry(profile, 96), new MeshStandardMaterial({ color: 0x74767a, roughness: 0.95, side: BackSide }));
+  const sweep = new Mesh(new LatheGeometry(profile, 256), new MeshStandardMaterial({ color: 0x74767a, roughness: 0.95, side: BackSide, dithering: true }));
   sweep.receiveShadow = true;
   return sweep;
 }
@@ -40,8 +40,8 @@ function createKeyLight(): DirectionalLight {
   key.position.set(2.6, 4.2, 3.6);
   key.target.position.set(0, 0.95, 0);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.radius = 3.2;
+  key.shadow.mapSize.set(4096, 4096);
+  key.shadow.radius = 6;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.006;
   const { camera } = key.shadow;
@@ -75,6 +75,10 @@ function renderStudioLight(renderer: WebGLRenderer): Texture {
     room.add(mesh);
   };
   panel([4.5, 3, 0.1], [4.5, 4.2, 5], 0xfff4e6, 7);
+  // A wide window at eye height: the sunglasses always have something to mirror.
+  for (const row of [0, 1, 2])
+    for (const angle of [-1.05, -0.8, -0.55, -0.3, -0.05, 0.2, 0.45])
+      panel([1.45, 1.75, 0.1], [7 * Math.cos(angle), -1.6 + row * 2, 7 * Math.sin(angle)], 0xf1f5ff, 0.9 + row * 1.1);
   panel([1.1, 5, 0.1], [-6, 1.8, 2.8], 0xdfe9ff, 5);
   panel([1.1, 5, 0.1], [6.5, 1.5, -3.5], 0xffffff, 4);
   panel([5, 1.2, 0.1], [0, 6, -4], 0xe8f0ff, 4);

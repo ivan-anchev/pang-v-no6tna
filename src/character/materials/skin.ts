@@ -41,7 +41,7 @@ export function createSkinMaterial(relief: Texture): MeshPhysicalMaterial {
       vec3 slope = vec3(0.0, poreX.g - 0.5, poreX.r - 0.5) * poreWeights.x
         + vec3(poreY.r - 0.5, 0.0, poreY.g - 0.5) * poreWeights.y
         + vec3(poreZ.r - 0.5, poreZ.g - 0.5, 0.0) * poreWeights.z;
-      normal = normalize(normal - restToView(slope) * 1.15 * vSurface.w);`,
+      normal = normalize(normal - restToView(slope) * 1.7 * vSurface.w);`,
     direct: `${DIRECT_LIGHTING} {
       vec3 L = directLight.direction;
       vec3 light = directLight.color;
@@ -49,7 +49,7 @@ export function createSkinMaterial(relief: Texture): MeshPhysicalMaterial {
       float broad = dot(smoothNormal, L);
       // Blue stops at the surface; red spreads under it and softens both relief and shadow edges.
       vec3 facing = vec3(mix(grain, broad, 0.85), mix(grain, broad, 0.5), mix(grain, broad, 0.3));
-      vec3 wrap = vec3(0.34, 0.13, 0.07);
+      vec3 wrap = vec3(0.24, 0.11, 0.07);
       vec3 lit = clamp((facing + wrap) / (1.0 + wrap), 0.0, 1.0);
       reflectedLight.directDiffuse += light * lit * lit * (1.0 + wrap) * BRDF_Lambert(material.diffuseColor);
 

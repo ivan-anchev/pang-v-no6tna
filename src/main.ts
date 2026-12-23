@@ -1,4 +1,4 @@
-import { Timer, Vector2 } from 'three';
+import { Timer, Vector2, Vector3 } from 'three';
 import { createXiaoPang, hairViewport, type Action, type Fighter } from './character';
 import { StageCamera, VIEWS, type View } from './stage/cameras';
 import { createHud, type Hud } from './stage/hud';
@@ -54,19 +54,26 @@ function connectControls(hud: Hud, fighter: Fighter, view: StageCamera): void {
 
 /**
  * `#view=face` opens on another camera, and `#still=heavy:0.74` holds one moment of an action.
- * Returns whether the figure is held still.
+ * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else. Returns whether the figure is held still.
  */
 function applyAddress(fighter: Fighter, view: StageCamera, hud: Hud): boolean {
   const query = new URLSearchParams(location.hash.slice(1));
   const requested = VIEWS.find((name) => name === query.get('view')) ?? ('side' satisfies View);
   view.show(requested);
   hud.showView(requested);
+  const [from, at] = [query.get('from'), query.get('at')];
+  if (from && at) view.look(parsePoint(from), parsePoint(at));
 
   const [name, time] = (query.get('still') ?? '').split(':');
   const action = (['idle', 'light', 'heavy'] satisfies Action[]).find((known) => known === name);
   if (!action) return false;
   fighter.seek(action, Number(time ?? 0));
   return true;
+}
+
+function parsePoint(text: string): Vector3 {
+  const [x = 0, y = 0, z = 0] = text.split(',').map(Number);
+  return new Vector3(x, y, z);
 }
 
 void start();

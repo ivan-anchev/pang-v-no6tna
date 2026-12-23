@@ -10,6 +10,8 @@ export interface Collider {
   toRadius: number;
   /** Which limb this is; cloth of another limb keeps extra clearance for that limb's own sleeve. */
   limb: number;
+  /** Room taken by another garment worn underneath. */
+  padding: number;
 }
 
 export interface ClothSetup {
@@ -23,11 +25,12 @@ export interface ClothSetup {
 }
 
 const TIME_STEP = 1 / 60;
-const GRAVITY = 9.8;
+/** Softer than real: a few hundred steps can't settle stiff fabric under its full weight. */
+const GRAVITY = 3;
 const ITERATIONS = 10;
 const BEND_STIFFNESS = 0.22;
 const COMPRESSION_STIFFNESS = 0.85;
-const VELOCITY_KEPT = 0.94;
+const VELOCITY_KEPT = 0.88;
 const FRICTION = 0.55;
 const CLEARANCE = 0.005;
 const OTHER_LIMB_CLEARANCE = 0.014;
@@ -106,7 +109,7 @@ export class ClothSim {
       const t = along < 0 ? 0 : along > 1 ? 1 : along;
       const nx = px - dx * t, ny = py - dy * t, nz = pz - dz * t;
       const clearance = setup.limb[v] === c.limb ? CLEARANCE : OTHER_LIMB_CLEARANCE;
-      const radius = c.fromRadius + (c.toRadius - c.fromRadius) * t + clearance;
+      const radius = c.fromRadius + (c.toRadius - c.fromRadius) * t + clearance + c.padding;
       const distanceSquared = nx * nx + ny * ny + nz * nz;
       if (distanceSquared >= radius * radius || distanceSquared === 0) continue;
       const push = radius / Math.sqrt(distanceSquared) - 1;

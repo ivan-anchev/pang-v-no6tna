@@ -1,3 +1,4 @@
+import { noise3 } from '../../geometry/noise';
 import { clamp, ellipsoid, smax, smin, smoothstep, sphere, taperedCapsule } from '../../geometry/sdf';
 
 /**
@@ -7,7 +8,7 @@ import { clamp, ellipsoid, smax, smin, smoothstep, sphere, taperedCapsule } from
 export const HEAD = {
   eye: { x: 3.15, y: 0, z: 7.35, radius: 1.18 },
   ear: { x: 7.0, y: -1.9, z: -0.9 },
-  neckBottom: -21,
+  neckBottom: -28,
 } as const;
 
 /** Lip line height; the corners lift into an easy smile. */
@@ -43,7 +44,7 @@ function skullAndNeck(x: number, y: number, z: number): number {
 }
 
 function neck(x: number, y: number, z: number): number {
-  let d = taperedCapsule(x * 0.98, y, z, 0, -6, -2.5, 0, -23, -4.2, 5.5, 7.2);
+  let d = taperedCapsule(x * 0.98, y, z, 0, -6, -2.5, 0, -28, -4.4, 5.5, 7.6);
   // Sternomastoid from behind the ear to the pit of the neck.
   d = smin(d, taperedCapsule(x, y, z, 5.5, -5.5, -1.6, 1.7, -19.5, 2.6, 1.2, 1.1), 1.8);
   d = smin(d, ellipsoid(x, y, z, 0, -15.2, 1.7, 1.7, 1.7, 1.5), 1.6);
@@ -69,7 +70,20 @@ function features(x: number, y: number, z: number, d: number): number {
   d = eyes(x, y, z, d);
   d = nose(x, y, z, d);
   d = mouth(x, y, z, d);
-  return smileFolds(x, y, z, d);
+  return skinLines(x, y, z, smileFolds(x, y, z, d));
+}
+
+/** Lines his skin has earned: across the forehead, between the brows and fanning from the eyes. */
+function skinLines(x: number, y: number, z: number, d: number): number {
+  if (Math.abs(d) > 0.4) return d;
+  const wander = noise3(x * 0.7, y * 0.8, 2) * 0.6;
+  const forehead = smoothstep(4.6, 2.2, x) * smoothstep(2.9, 3.6, y) * smoothstep(7.4, 6.2, y);
+  const across = Math.sin((y + wander + 0.06 * x * x) * 5.6) ** 8;
+  const frown = Math.exp(-((x - 0.62 - 0.1 * (y - 2)) ** 2) * 90) * smoothstep(1.1, 1.7, y) * smoothstep(3.2, 2.4, y);
+  const fan = Math.atan2(y - 0.1, x - 4.2);
+  const crow = x > 4.9 && z > 3 ? Math.sin(fan * 11 + 1) ** 6 * smoothstep(4.9, 5.4, x) * smoothstep(7, 6.2, x) * smoothstep(1.4, 0.7, Math.abs(y)) : 0;
+  const uneven = 0.03 * noise3(x * 0.9, y * 0.9, z * 0.9) + 0.012 * noise3(x * 2.6, y * 2.6, z * 2.6);
+  return d + 0.017 * forehead * across * smoothstep(-0.5, 0.4, noise3(x * 0.8, y * 1.7, 9)) + 0.05 * frown + 0.028 * crow + uneven;
 }
 
 function brow(x: number, y: number, z: number, d: number): number {
@@ -116,8 +130,8 @@ function mouth(x: number, y: number, z: number, d: number): number {
   // Philtrum.
   d = smax(d, -taperedCapsule(x, y, z, 0, -5.6, 10.35, 0, -6.35, 10.4, 0.18, 0.24), 0.4);
   const bow = 0.09 * Math.exp(-((x - 0.55) ** 2) * 5) - 0.07 * Math.exp(-x * x * 14);
-  const upper = lipRoll(y - (line + 0.3 + bow * taper), z - (depth - 0.12), 0.38 * taper);
-  const lower = lipRoll(y - (line - 0.44), z - (depth - 0.08), 0.5 * taper);
+  const upper = lipRoll(y - (line + 0.3 + bow * taper), z - (depth - 0.12), 0.33 * taper);
+  const lower = lipRoll(y - (line - 0.42), z - (depth - 0.06), 0.5 * taper);
   if (x < 2.75) d = smin(smin(d, upper, 0.45), lower, 0.45);
   const seam = Math.hypot(y - line, (z - depth - 0.33) * 0.4) - 0.05;
   if (x < 3) d = smax(d, -seam, 0.18);
