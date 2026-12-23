@@ -1,7 +1,9 @@
 import { PART_NAMES, type PartName, type Parts } from './parts';
 
 /** Longest first, so the slow drapes never wait behind quick parts. */
-const SLOWEST: readonly PartName[] = ['jacket', 'trousers', 'collar', 'frame'];
+const SLOWEST: readonly PartName[] = [
+  'handL', 'handR', 'jacketReaching', 'jacketSwinging', 'jacketAtEase', 'jacketLow', 'trousersLunging', 'trousersLow', 'trousersAtEase', 'jacket', 'trousers', 'collar', 'frame',
+];
 
 /** Builds every part across a pool of workers, reporting the finished share as it goes. */
 export async function buildParts(onProgress: (share: number) => void): Promise<Parts> {

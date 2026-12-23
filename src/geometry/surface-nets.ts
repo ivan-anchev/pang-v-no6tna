@@ -100,37 +100,37 @@ function edgeCrossingCentroid(corner: Float32Array): Vec3 {
   return [x / count, y / count, z / count];
 }
 
-/** Newton steps along the gradient, limited to a cell so vertices never swap places. */
+/** Two steps down the gradient, limited to a cell so vertices never swap places. */
 function snapToSurface(sdf: Sdf, positions: Float32Array, cell: number): void {
-  const e = cell * 0.25;
-  for (let v = 0; v < positions.length; v += 3)
+  for (let v = 0; v < positions.length; v += 3) {
+    const [gx, gy, gz] = gradient(sdf, positions[v]!, positions[v + 1]!, positions[v + 2]!, cell * 0.25);
+    const slope = Math.max(gx * gx + gy * gy + gz * gz, 0.25);
     for (let step = 0; step < 2; step++) {
-      const x = positions[v]!, y = positions[v + 1]!, z = positions[v + 2]!;
-      const d = sdf(x, y, z);
-      const gx = (sdf(x + e, y, z) - sdf(x - e, y, z)) / (2 * e);
-      const gy = (sdf(x, y + e, z) - sdf(x, y - e, z)) / (2 * e);
-      const gz = (sdf(x, y, z + e) - sdf(x, y, z - e)) / (2 * e);
-      const slope = Math.max(gx * gx + gy * gy + gz * gz, 0.25);
-      const move = Math.max(-cell, Math.min(cell, d / slope)) * 0.7;
-      positions[v] = x - gx * move;
-      positions[v + 1] = y - gy * move;
-      positions[v + 2] = z - gz * move;
+      const d = sdf(positions[v]!, positions[v + 1]!, positions[v + 2]!);
+      const move = Math.max(-cell, Math.min(cell, d / slope)) * 0.8;
+      positions[v]! -= gx * move;
+      positions[v + 1]! -= gy * move;
+      positions[v + 2]! -= gz * move;
     }
+  }
 }
 
 function gradientNormals(sdf: Sdf, positions: Float32Array, e: number): Float32Array {
   const normals = new Float32Array(positions.length);
   for (let v = 0; v < positions.length; v += 3) {
-    const x = positions[v]!, y = positions[v + 1]!, z = positions[v + 2]!;
-    const gx = sdf(x + e, y, z) - sdf(x - e, y, z);
-    const gy = sdf(x, y + e, z) - sdf(x, y - e, z);
-    const gz = sdf(x, y, z + e) - sdf(x, y, z - e);
-    const length = Math.hypot(gx, gy, gz) || 1;
-    normals[v] = gx / length;
-    normals[v + 1] = gy / length;
-    normals[v + 2] = gz / length;
+    const g = gradient(sdf, positions[v]!, positions[v + 1]!, positions[v + 2]!, e);
+    const length = Math.hypot(...g) || 1;
+    for (let axis = 0; axis < 3; axis++) normals[v + axis] = g[axis]! / length;
   }
   return normals;
+}
+
+/** Slope along x, y and z from the corners of a small tetrahedron: a third fewer samples than going each way along each axis. */
+function gradient(sdf: Sdf, x: number, y: number, z: number, reach: number): Vec3 {
+  const e = reach / Math.sqrt(3);
+  const a = sdf(x + e, y - e, z - e), b = sdf(x - e, y - e, z + e);
+  const c = sdf(x - e, y + e, z - e), d = sdf(x + e, y + e, z + e);
+  return [(a - b - c + d) / (4 * e), (c - a - b + d) / (4 * e), (b - a - c + d) / (4 * e)];
 }
 
 function connectQuads(grid: Grid, cellVertex: Int32Array, positions: Float32Array): Uint32Array {

@@ -18,6 +18,7 @@ export function toSkinnedGeometry(part: SkinnedPart): BufferGeometry {
     geometry.morphTargetsRelative = true;
     geometry.morphAttributes['position'] = part.morphs.map(({ positions }) => new BufferAttribute(positions, 3));
     geometry.morphAttributes['normal'] = part.morphs.map(({ normals }) => new BufferAttribute(normals, 3));
+    geometry.morphAttributes['color'] = part.morphs.map(({ colours }) => new BufferAttribute(colours, 4));
   }
   return geometry;
 }

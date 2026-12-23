@@ -2,10 +2,9 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { taperedCapsule } from '../../geometry/sdf';
 import { BODY } from '../body/build';
-import { characterFingerJoints } from '../hands/build-hand';
+import { createCharacterRig } from '../character-rig';
 import { HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LIGHT_REACH } from '../motion/attacks';
 import { GUARD } from '../motion/guard';
-import { Rig } from '../rig/rig';
 import { BONE_INDEX } from '../rig/skeleton';
 import { skinPositions } from '../rig/skinning';
 import { buildCollar } from './collar';
@@ -36,7 +35,7 @@ describe('the track jacket collar', () => {
     ['the heavy at full reach', HEAVY_REACH],
   ])('never cuts into his neck in %s', (_, pose) => {
     const neck = BODY.find(({ bone }) => bone === 'neck')!;
-    const rig = new Rig(characterFingerJoints());
+    const rig = createCharacterRig();
     rig.apply(pose);
     const matrices = rig.skinMatrices();
     const posed = new Float32Array(collar.positions.length);

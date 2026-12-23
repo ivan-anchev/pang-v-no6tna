@@ -11,7 +11,7 @@ import { FOREARM_INSIDE_SLEEVE, digitSegments, fingerJoints, nailEdge, nailPlate
 const HAND_SHAPE: Record<Side, HandShape> = { L: 'grip', R: 'fist' };
 
 const CENTIMETRE = 0.01;
-const SCULPT_CELL = 0.085;
+const SCULPT_CELL = 0.1;
 const JOINT_SOFTNESS = 0.18;
 
 export function characterFingerJoints(): Record<Side, FingerJoints> {

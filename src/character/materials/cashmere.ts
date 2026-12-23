@@ -10,16 +10,16 @@ const FUZZ_COLOUR = new Color(0xbea5a3);
 /** Matte knit wool: no shine, light wrapping softly round folds, and a halo of fibre at grazing angles. */
 export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
   const material = new MeshPhysicalMaterial({
-    color: CASHMERE_COLOUR, roughness: 1, metalness: 0, specularIntensity: 0.25, side: DoubleSide,
+    color: CASHMERE_COLOUR, roughness: 1, metalness: 0, specularIntensity: 0.25, side: DoubleSide, vertexColors: true,
   });
   patchShader(material, 'cashmere', {
     uniforms: { knit: { value: knit }, fuzzColour: { value: FUZZ_COLOUR } },
     vertexPars: `${REST_VERTEX_PARS}
       attribute vec4 aCloth;
-      attribute vec4 aFinish;
+      attribute vec3 aFinish;
       attribute vec2 aRib;
       attribute vec2 aZip;
-      varying vec4 vFinish;
+      varying vec3 vFinish;
       varying vec2 vRib;
       varying vec2 vZip;
       varying float vGrain;`,
@@ -32,7 +32,7 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
     fragmentPars: `${REST_FRAGMENT_PARS}
       uniform sampler2D knit;
       uniform vec3 fuzzColour;
-      varying vec4 vFinish; // depth in a fold, signed distance to a seam, rib, inside the garment
+      varying vec3 vFinish; // signed distance to a seam, rib, inside the garment. vColor.a holds the depth in a fold.
       varying vec2 vRib;
       varying vec2 vZip; // distance across from the middle of the zip, distance into the opening above it
       varying float vGrain;
@@ -52,7 +52,7 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       }`,
     colour: `
       // The folded-in edge only shows through its own opening, never through the cloth in front of it.
-      if (!gl_FrontFacing && vFinish.w > 0.34) discard;
+      if (!gl_FrontFacing && vFinish.z > 0.34) discard;
       if (vZip.y > 0.0) discard;
       // Knit runs down each panel: straight down the body and legs, along the arm on sleeves.
       float sleeve = abs(vGrain) > ${(SLEEVE_LEAN / 2).toFixed(3)} ? sign(vGrain) * ${SLEEVE_LEAN.toFixed(3)} : 0.0;
@@ -69,19 +69,19 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       float knitHeight = knitSide.b * knitWeights.x + knitTop.b * knitWeights.y + knitFront.b * knitWeights.z;
 
       float ribWave = cos(atan(vRib.y, vRib.x) * 58.0);
-      float ribGroove = vFinish.z * smoothstep(0.1, -0.9, ribWave);
+      float ribGroove = vFinish.y * smoothstep(0.1, -0.9, ribWave);
       // Signed distance crosses zero cleanly on a seam; where the nearest seam changes it jumps, faster than distance can.
-      float seamSlope = length(vec2(dFdx(vFinish.y), dFdy(vFinish.y))) / max(length(vec2(length(dFdx(vRest)), length(dFdy(vRest)))), 1e-6);
-      float fromSeam = abs(vFinish.y) + smoothstep(1.7, 2.4, seamSlope);
+      float seamSlope = length(vec2(dFdx(vFinish.x), dFdy(vFinish.x))) / max(length(vec2(length(dFdx(vRest)), length(dFdy(vRest)))), 1e-6);
+      float fromSeam = abs(vFinish.x) + smoothstep(1.7, 2.4, seamSlope);
       float seamGroove = smoothstep(0.0022, 0.0004, fromSeam);
-      float stitching = smoothstep(0.0011, 0.0004, abs(fromSeam - 0.0052)) * (1.0 - vFinish.z);
+      float stitching = smoothstep(0.0011, 0.0004, abs(fromSeam - 0.0052)) * (1.0 - vFinish.y);
       float cloud = clothNoise(vRest * 90.0) * 0.6 + clothNoise(vRest * 260.0) * 0.4;
       float heather = clothNoise(vec3(panel.x * 9.0, panel.y * 2.2, panel.z * 9.0));
       diffuseColor.rgb *= 0.9 + 0.2 * cloud;
       diffuseColor.rgb *= 0.94 + 0.12 * heather;
       diffuseColor.rgb *= 0.66 + 0.56 * knitHeight;
       diffuseColor.rgb *= 1.0 - 0.38 * ribGroove - 0.5 * seamGroove - 0.12 * stitching;
-      diffuseColor.rgb *= mix(1.0, 0.55, vFinish.w);
+      diffuseColor.rgb *= mix(1.0, 0.55, vFinish.z);
       // A woven tape either side of a row of metal teeth.
       float fromZip = abs(vZip.x);
       zipTape = smoothstep(0.0072, 0.0064, fromZip);
@@ -98,7 +98,7 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       vec2 clump = vec2(clothNoise(vRest * 160.0), clothNoise(vRest * 160.0 + 31.0)) - 0.5;
       normal = normalize(normal - restToView(knitSlope) * 1.5 + restToView(across * clump.x + down * clump.y) * 0.14);
       vec3 ribAcross = cross(normal, restToView(down));
-      normal = normalize(normal + ribAcross * sin(atan(vRib.y, vRib.x) * 58.0) * 0.42 * vFinish.z);`,
+      normal = normalize(normal + ribAcross * sin(atan(vRib.y, vRib.x) * 58.0) * 0.42 * vFinish.y);`,
     direct: `${DIRECT_LIGHTING} {
       vec3 L = directLight.direction;
       float facing = dot(geometryNormal, L);
@@ -110,8 +110,8 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * (body + halo);
     }`,
     afterLighting: `
-      float open = 1.0 - smoothstep(-0.001, 0.0075, vFinish.x) * 0.62;
-      open *= 1.0 - 0.6 * vFinish.w;
+      float open = 1.0 - smoothstep(-0.001, 0.0075, vColor.a) * 0.62;
+      open *= 1.0 - 0.6 * vFinish.z;
       reflectedLight.indirectDiffuse *= open;
       reflectedLight.indirectDiffuse += reflectedLight.indirectDiffuse / max(material.diffuseColor, vec3(0.02)) * fuzzColour * fuzz * 0.55;
       reflectedLight.directDiffuse *= mix(1.0, open, 0.6);

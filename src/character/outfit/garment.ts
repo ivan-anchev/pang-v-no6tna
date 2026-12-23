@@ -8,7 +8,7 @@ import type { Pose } from '../rig/pose';
 import type { Rig } from '../rig/rig';
 import { BONE_INDEX, BONE_NAMES } from '../rig/skeleton';
 import { averageWeights, skinPositions, unskin, unskinPositions, type SkinWeights } from '../rig/skinning';
-import type { SkinnedPart } from '../skinned-part';
+import type { Morph, SkinnedPart } from '../skinned-part';
 import { ClothSim, type Collider } from './cloth-sim';
 import { foldOpenings } from './openings';
 import type { GarmentPattern } from './patterns';
@@ -28,11 +28,16 @@ export function buildGarment(pattern: GarmentPattern, rig: Rig, poses: readonly 
   const fineSkin = averageWeights(skin, fine.parents);
 
   const drapes = drapeOverPoses(pattern, cut, skin, rig, poses).map(({ positions, matrices }) => {
-    const posed = fine.smooth(evenHems(relaxStrain(positions, cut, pattern), cut, pattern));
+    const posed = fine.smooth(evenHems(pressFlat(relaxStrain(positions, cut, pattern), cut, pattern), cut, pattern));
     const normals = vertexNormals(posed, fine.indices);
     return { hollow: foldDepth(posed, normals, fine.indices), ...unskin({ positions: posed, normals }, fineSkin, matrices) };
   });
   return finishGarment(pattern, cut.positions, fine, fineSkin, drapes);
+}
+
+/** Morphs from the garment as it hangs in `base` to how it hangs in each of `poses`. */
+export function drapeFurther(pattern: GarmentPattern, rig: Rig, base: Pose, poses: readonly Pose[]): Morph[] {
+  return buildGarment(pattern, rig, [base, ...poses]).morphs;
 }
 
 interface Fabric {
@@ -72,6 +77,7 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
   const sim = new ClothSim({
     ...fabric,
     slack: (a, b) => edgeSlack(pattern, at(a), at(b)),
+    firmness: (a, b) => pattern.firmness(...middle(at(a), at(b))),
     hold: Float32Array.from({ length: count }, (_, v) => pattern.hold(...at(v))),
     limb: Uint8Array.from({ length: count }, (_, v) => limbOf(BONE_NAMES[skin.indices[v * 4]!]!)),
   });
@@ -126,7 +132,15 @@ function relaxStrain(draped: Float32Array, fabric: Fabric, pattern: GarmentPatte
   return settleTowardsNeighbours(draped, edges, share, RELAX_PASSES);
 }
 
-const HEM_PASSES = 12;
+const PRESS_PASSES = 3;
+
+/** Takes out the crinkles between neighbouring vertices, which are the simulation's and not the cloth's. Folds are far wider. */
+function pressFlat(draped: Float32Array, fabric: Fabric, pattern: GarmentPattern): Float32Array {
+  const edges = [...collectEdges(fabric.indices).values()].filter(({ opposite }) => opposite.length === 2);
+  return settleTowardsNeighbours(draped, edges, freedom(fabric, pattern).map((free) => 0.4 * free), PRESS_PASSES);
+}
+
+const HEM_PASSES = 40;
 
 /** Straightens the zigzag the simulation leaves along open edges, which would push the turned-in side of a hem out through the cloth. */
 function evenHems(draped: Float32Array, fabric: Fabric, pattern: GarmentPattern): Float32Array {
@@ -170,8 +184,12 @@ function edgeLength(positions: Float32Array, a: number, b: number): number {
   );
 }
 
+function middle(a: Vec3, b: Vec3): Vec3 {
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+}
+
 function edgeSlack(pattern: GarmentPattern, a: Vec3, b: Vec3): number {
-  const [x, y, z] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  const [x, y, z] = middle(a, b);
   const { along, across } = pattern.slack(x, y, z);
   const grain = pattern.grain(x, y, z);
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
@@ -220,6 +238,13 @@ function foldDepth(positions: Float32Array, normals: Float32Array, indices: Uint
   });
 }
 
+/** Vertex colours that carry the depth of folds in their alpha, the only shader input that changes with the drape. */
+function foldShades({ hollow }: FineDrape, source: readonly number[]): Float32Array {
+  const shades = new Float32Array(source.length * 4).fill(1);
+  source.forEach((from, v) => (shades[v * 4 + 3] = hollow[from]!));
+  return shades;
+}
+
 interface FineDrape {
   positions: Float32Array;
   normals: Float32Array;
@@ -239,7 +264,8 @@ function finishGarment(
   const extras: SkinnedPart['extras'] = {
     // Where the vertex was on the flat garment: xyz drives the knit, w tells sleeves from body.
     aCloth: { array: new Float32Array(total * 4), size: 4 },
-    aFinish: { array: new Float32Array(total * 4), size: 4 },
+    aFinish: { array: new Float32Array(total * 3), size: 3 },
+    color: { array: foldShades(base, lip.source), size: 4 },
     aRib: { array: new Float32Array(total * 2), size: 2 },
     aZip: { array: new Float32Array(total * 2), size: 2 },
   };
@@ -250,7 +276,7 @@ function finishGarment(
     const { amount, angle } = pattern.rib(x, y, z);
     const inside = lip.depth[v]!;
     extras['aCloth']!.array.set([x, y, z, grain[0]], v * 4);
-    extras['aFinish']!.array.set([base.hollow[source(v)]!, pattern.seam(x, y, z), amount, inside], v * 4);
+    extras['aFinish']!.array.set([pattern.seam(x, y, z), amount, inside], v * 3);
     extras['aRib']!.array.set([Math.cos(angle), Math.sin(angle)], v * 2);
     const { across, parted } = pattern.zip(x, y, z);
     extras['aZip']!.array.set([across, parted], v * 2);
@@ -263,16 +289,19 @@ function finishGarment(
     skinIndices.set(skin.indices.subarray(s, s + 4), v * 4);
     skinWeights.set(skin.weights.subarray(s, s + 4), v * 4);
   }
-  const [first, ...rest] = lipped;
+  const [first, ...rest] = lipped.map((drape, i) => ({ ...drape, colours: foldShades(drapes[i]!, lip.source) }));
+  const changeFrom = (before: Float32Array, after: Float32Array) => after.map((value, i) => value - before[i]!);
   return {
-    ...first!,
+    positions: first!.positions,
+    normals: first!.normals,
     indices: lip.indices,
     extras,
     skinIndices,
     skinWeights,
     morphs: rest.map((drape) => ({
-      positions: drape.positions.map((value, i) => value - first!.positions[i]!),
-      normals: drape.normals.map((value, i) => value - first!.normals[i]!),
+      positions: changeFrom(first!.positions, drape.positions),
+      normals: changeFrom(first!.normals, drape.normals),
+      colours: changeFrom(first!.colours, drape.colours),
     })),
   };
 }

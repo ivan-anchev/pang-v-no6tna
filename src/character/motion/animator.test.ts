@@ -2,9 +2,9 @@ import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BODY } from '../body/build';
 import { taperedCapsule, type Vec3 } from '../../geometry/sdf';
-import { characterFingerJoints, handToCharacter } from '../hands/build-hand';
+import { createCharacterRig } from '../character-rig';
+import { handToCharacter } from '../hands/build-hand';
 import { GRIPPED_BOX } from '../hands/sculpt';
-import { Rig } from '../rig/rig';
 import { BIND_JOINTS, type BodyBone } from '../rig/skeleton';
 import { Animator, type Action } from './animator';
 import type { Attack } from './attacks';
@@ -16,7 +16,7 @@ const SLEEVE_THICKNESS = 0.03;
 const TRACKED: readonly BodyBone[] = ['head', 'chest', 'handL', 'handR', 'footL', 'footR', 'hips', 'forearmL', 'forearmR', 'upperArmL', 'upperArmR'];
 type Joints = Record<string, Vector3>;
 
-const rig = new Rig(characterFingerJoints());
+const rig = createCharacterRig();
 
 function jointsAt(action: Action, time: number): Joints {
   const animator = new Animator();

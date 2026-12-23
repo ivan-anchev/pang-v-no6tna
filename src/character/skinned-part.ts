@@ -11,5 +11,12 @@ export interface SkinnedPart extends PartGeometry {
   skinIndices: Uint16Array;
   skinWeights: Float32Array;
   /** Bind-space offsets for each further pose the part was shaped in. */
-  morphs: { positions: Float32Array; normals: Float32Array }[];
+  morphs: Morph[];
+}
+
+export interface Morph {
+  positions: Float32Array;
+  normals: Float32Array;
+  /** Changes to the part's `color` extra, which must then have four channels. */
+  colours: Float32Array;
 }

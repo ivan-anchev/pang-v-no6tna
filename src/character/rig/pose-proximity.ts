@@ -3,17 +3,11 @@ import type { Pose } from './pose';
 import type { Rig } from './rig';
 import type { BodyBone } from './skeleton';
 
-/** Joints whose bend changes how clothes hang. */
-const TELLING_BONES: readonly BodyBone[] = [
-  'spine', 'belly', 'chest', 'clavicleL', 'clavicleR', 'upperArmL', 'upperArmR', 'forearmL', 'forearmR',
-  'thighL', 'thighR', 'shinL', 'shinR',
-];
-
-/** Says how close the rig is to each of a few reference poses, as weights that add up to one. */
+/** Says how close some of the rig's joints are to a few reference poses, as weights that add up to one. */
 export class PoseProximity {
   private readonly references: Quaternion[][];
 
-  constructor(poses: readonly Pose[], private readonly rig: Rig) {
+  constructor(poses: readonly Pose[], private readonly joints: readonly BodyBone[], private readonly rig: Rig) {
     this.references = poses.map((pose) => {
       rig.apply(pose);
       return this.bend();
@@ -31,6 +25,6 @@ export class PoseProximity {
   }
 
   private bend(): Quaternion[] {
-    return TELLING_BONES.map((name) => this.rig.bones[name].quaternion.clone());
+    return this.joints.map((name) => this.rig.bones[name].quaternion.clone());
   }
 }

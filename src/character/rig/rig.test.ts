@@ -1,17 +1,17 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { bindToBody } from '../body/build';
-import { characterFingerJoints } from '../hands/build-hand';
+import { createCharacterRig } from '../character-rig';
 import { GUARD } from '../motion/guard';
 import type { Pose } from './pose';
-import { Rig } from './rig';
+import type { Rig } from './rig';
 import { BIND_JOINTS, type BodyBone } from './skeleton';
 import { skinPositions, unskin } from './skinning';
 
 const MILLIMETRE = 0.001;
 
 function posed(changes: Partial<Pose> = {}): Rig {
-  const rig = new Rig(characterFingerJoints());
+  const rig = createCharacterRig();
   rig.apply({ ...GUARD, ...changes });
   return rig;
 }

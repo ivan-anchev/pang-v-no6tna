@@ -43,7 +43,8 @@ export function buildCollar(): SkinnedPart {
   const ambient = ambientLight(collar, positions, normals, 0.02);
   const extras = {
     aCloth: { array: new Float32Array(count * 4), size: 4 },
-    aFinish: { array: new Float32Array(count * 4), size: 4 },
+    aFinish: { array: new Float32Array(count * 3), size: 3 },
+    color: { array: new Float32Array(count * 4), size: 4 },
     aRib: { array: new Float32Array(count * 2), size: 2 },
     aZip: { array: new Float32Array(count * 2), size: 2 },
   };
@@ -55,7 +56,8 @@ export function buildCollar(): SkinnedPart {
     // Twice round for once round the neck: a collar's ribs are finer than a hem's.
     const angle = 2 * Math.atan2(x, z);
     extras.aCloth.array.set([x, y, z, 0], v * 4);
-    extras.aFinish.array.set([(1 - ambient[v]!) * 0.008, height, smoothstep(0.001, 0.004, height) * smoothstep(0.007, 0.01, fromEdge), inside], v * 4);
+    extras.aFinish.array.set([height, smoothstep(0.001, 0.004, height) * smoothstep(0.007, 0.01, fromEdge), inside], v * 3);
+    extras.color.array.set([1, 1, 1, (1 - ambient[v]!) * 0.008], v * 4);
     extras.aRib.array.set([Math.cos(angle), Math.sin(angle)], v * 2);
     extras.aZip.array.set([fromEdge, -1], v * 2);
   }

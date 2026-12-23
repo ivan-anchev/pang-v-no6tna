@@ -3,20 +3,19 @@ import {
 } from 'three';
 import { buildParts } from './build/build-parts';
 import type { Parts } from './build/parts';
-import { characterFingerJoints } from './hands/build-hand';
+import { createCharacterRig } from './character-rig';
 import { bindSkin, createHeadFittings } from './head/create-head';
 import { inHeadSpace } from './head/head-space';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import { createCashmereMaterial } from './materials/cashmere';
 import { createSkinMaterial } from './materials/skin';
+import { createTrainerKnitMaterial } from './materials/trainer-knit';
 import { knitRelief, skinRelief } from './materials/textures';
 import { Animator, type Action } from './motion/animator';
 import type { Attack } from './motion/attacks';
-import { DRAPE_POSES } from './motion/drape-poses';
 import { createIqos } from './props/iqos';
-import { PoseProximity } from './rig/pose-proximity';
-import { Rig } from './rig/rig';
 import { BONE_NAMES } from './rig/skeleton';
+import { DrapeBlend, garmentsOf } from './outfit/drape-blend';
 import { toBufferGeometry, toSkinnedGeometry } from './to-buffer-geometry';
 
 /** A character the stage can place, light and drive without knowing how he is made. */
@@ -40,7 +39,7 @@ export async function createXiaoPang(onProgress: (share: number) => void = () =>
 }
 
 function assemble(parts: Parts, likeness: Likeness | null): Fighter {
-  const rig = new Rig(characterFingerJoints());
+  const rig = createCharacterRig();
   const object = new Group();
   object.name = 'xiao-pang';
   object.add(rig.root);
@@ -57,13 +56,17 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
     return mesh;
   };
   for (const hand of [parts.handL, parts.handR]) wear(toSkinnedGeometry(hand), materials.skin);
-  const clothes = [parts.jacket, parts.trousers].map((garment) => wear(toSkinnedGeometry(garment), materials.cashmere));
+  const drapes = garmentsOf(parts).map((garment) => {
+    const mesh = wear(toSkinnedGeometry(garment.part), materials.cashmere);
+    return new DrapeBlend(mesh, garment, rig);
+  });
   wear(toSkinnedGeometry(parts.collar), materials.cashmere);
   wear(toSkinnedGeometry(parts.zipSlider), materials.zip);
   wear(toSkinnedGeometry(parts.tShirt), materials.cotton);
-  for (const upper of [parts.shoeUpperL, parts.shoeUpperR]) wear(toSkinnedGeometry(upper), materials.leather);
+  for (const upper of [parts.shoeUpperL, parts.shoeUpperR]) wear(toSkinnedGeometry(upper), materials.trainerKnit);
   for (const laces of [parts.shoeLacesL, parts.shoeLacesR]) wear(toSkinnedGeometry(laces), materials.laces);
-  for (const sole of [parts.shoeSoleL, parts.shoeSoleR]) wear(toSkinnedGeometry(sole), materials.sole);
+  for (const foam of [parts.shoeMidsoleL, parts.shoeMidsoleR]) wear(toSkinnedGeometry(foam), materials.foam);
+  for (const rubber of [parts.shoeOutsoleL, parts.shoeOutsoleR]) wear(toSkinnedGeometry(rubber), materials.rubber);
   rig.bones.handL.add(createIqos());
 
   const sunglasses = createSunglasses(parts, materials);
@@ -72,12 +75,10 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
     rig.bones.head.add(inHeadSpace('head').add(createHeadFittings(likeness), sunglasses));
   }
 
-  const drape = new PoseProximity(DRAPE_POSES, rig);
   const animator = new Animator();
   const show = () => {
     rig.apply(animator.pose());
-    const weights = drape.weights();
-    for (const garment of clothes) weights.slice(1).forEach((weight, i) => (garment.morphTargetInfluences![i] = weight));
+    for (const drape of drapes) drape.update();
   };
   show();
   return {
@@ -112,9 +113,10 @@ function createMaterials() {
     cashmere: createCashmereMaterial(knitRelief()),
     zip: new MeshStandardMaterial({ color: 0xb9b6b0, roughness: 0.32, metalness: 1 }),
     cotton: new MeshStandardMaterial({ color: 0xd8d4cb, roughness: 0.95, vertexColors: true, side: DoubleSide }),
-    leather: new MeshPhysicalMaterial({ color: 0x19191c, roughness: 0.72, vertexColors: true }),
-    laces: new MeshStandardMaterial({ color: 0x2b2b30, roughness: 0.95, vertexColors: true }),
-    sole: new MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.62, vertexColors: true }),
+    trainerKnit: createTrainerKnitMaterial(),
+    laces: new MeshStandardMaterial({ color: 0x17181b, roughness: 0.9, vertexColors: true }),
+    foam: new MeshStandardMaterial({ color: 0xe2ded6, roughness: 0.7, vertexColors: true }),
+    rubber: new MeshStandardMaterial({ color: 0x2f3035, roughness: 0.85, vertexColors: true }),
     frame: new MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
     lens: new MeshPhysicalMaterial({ color: 0x06070a, roughness: 0.03, ior: 2.2, envMapIntensity: 2.2, transparent: true, opacity: 0.97 }),
   };

@@ -19,6 +19,8 @@ interface ClothSetup {
   indices: Uint32Array;
   /** How much longer the fabric is cut than the shape it starts in, per edge. */
   slack: (a: number, b: number) => number;
+  /** How strongly the fabric resists folding over a few centimetres, from 0 to 1, per pair of vertices. */
+  firmness: (a: number, b: number) => number;
   /** 0 = free, 1 = sewn to the body, per vertex. */
   hold: Float32Array;
   limb: Uint8Array;
@@ -29,6 +31,8 @@ const TIME_STEP = 1 / 60;
 const GRAVITY = 3;
 const ITERATIONS = 10;
 const BEND_STIFFNESS = 0.22;
+/** Firmness acts between vertices this many edges apart: the body of a thick knit, which makes few, broad folds. */
+const BODY_REACH = 3;
 const COMPRESSION_STIFFNESS = 0.85;
 const VELOCITY_KEPT = 0.88;
 const FRICTION = 0.55;
@@ -48,6 +52,8 @@ export class ClothSim {
   private readonly velocities: Float32Array;
   private readonly stretch: Links;
   private readonly bend: Links;
+  private readonly body: Links;
+  private readonly firmness: Float32Array;
 
   constructor(private readonly setup: ClothSetup) {
     this.positions = setup.positions.slice();
@@ -59,6 +65,9 @@ export class ClothSim {
       edges.flatMap(({ opposite: [c, d] }): [number, number][] => (c === undefined || d === undefined ? [] : [[c, d]])),
       setup,
     );
+    const spans = acrossRings(edges, setup.positions.length / 3);
+    this.body = createLinks(spans, setup);
+    this.firmness = Float32Array.from(spans, ([a, b]) => setup.firmness(a, b));
   }
 
   /** Moves the cloth with the skinned shape it is worn on; `anchors` is where that shape is now. */
@@ -71,6 +80,7 @@ export class ClothSim {
     for (let i = 0; i < ITERATIONS; i++) {
       satisfy(this.positions, this.stretch, 1, COMPRESSION_STIFFNESS);
       satisfy(this.positions, this.bend, BEND_STIFFNESS, BEND_STIFFNESS);
+      resistFolding(this.positions, this.body, this.firmness);
       this.holdSeams(anchors);
       if (i % 3 === 0) this.collide(colliders);
     }
@@ -130,6 +140,24 @@ export class ClothSim {
   }
 }
 
+/** Pairs every vertex with those `BODY_REACH` edges away from it, each pair once. */
+function acrossRings(edges: readonly { a: number; b: number }[], count: number): [number, number][] {
+  const neighbours = Array.from({ length: count }, (): number[] => []);
+  for (const { a, b } of edges) {
+    neighbours[a]!.push(b);
+    neighbours[b]!.push(a);
+  }
+  return neighbours.flatMap((_, v) => {
+    const seen = new Set([v]);
+    let ring = [v];
+    for (let step = 0; step < BODY_REACH; step++) {
+      ring = [...new Set(ring.flatMap((at) => neighbours[at]!))].filter((at) => !seen.has(at));
+      ring.forEach((at) => seen.add(at));
+    }
+    return ring.filter((far, i) => far > v && i % 3 === 0).map((far): [number, number] => [v, far]);
+  });
+}
+
 function createLinks(pairs: [number, number][], { positions, slack }: ClothSetup): Links {
   const rest = pairs.map(([a, b]) => {
     const length = Math.hypot(
@@ -144,6 +172,25 @@ function createLinks(pairs: [number, number][], { positions, slack }: ClothSetup
     b: Uint32Array.from(pairs, ([, b]) => b),
     rest: Float32Array.from(rest),
   };
+}
+
+/** Pushes pairs that have come too close apart again, and leaves the others be. */
+function resistFolding(positions: Float32Array, { a, b, rest }: Links, firmness: Float32Array): void {
+  for (let i = 0; i < rest.length; i++) {
+    const p = a[i]! * 3, q = b[i]! * 3;
+    const dx = positions[q]! - positions[p]!;
+    const dy = positions[q + 1]! - positions[p + 1]!;
+    const dz = positions[q + 2]! - positions[p + 2]!;
+    const squared = dx * dx + dy * dy + dz * dz;
+    if (squared >= rest[i]! * rest[i]!) continue;
+    const move = (1 - rest[i]! / (Math.sqrt(squared) || 1e-6)) * 0.5 * firmness[i]!;
+    positions[p]! += dx * move;
+    positions[p + 1]! += dy * move;
+    positions[p + 2]! += dz * move;
+    positions[q]! -= dx * move;
+    positions[q + 1]! -= dy * move;
+    positions[q + 2]! -= dz * move;
+  }
 }
 
 function satisfy(positions: Float32Array, { a, b, rest }: Links, stretching: number, compressing: number): void {
