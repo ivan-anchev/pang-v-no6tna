@@ -1,0 +1,134 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  font:
+    14px Arial,
+    sans-serif;
+  color: #f6f4f0;
+  background:
+    radial-gradient(ellipse at 48% 96%, #c2bbaf 0%, transparent 42%),
+    radial-gradient(ellipse at 50% 42%, #9f9da0 0%, #6e6f73 52%, #45464a 100%);
+}
+canvas {
+  display: block;
+  cursor: grab;
+}
+canvas:active {
+  cursor: grabbing;
+}
+header,
+aside,
+nav {
+  position: fixed;
+}
+header,
+aside {
+  top: 32px;
+  pointer-events: none;
+}
+header {
+  left: 36px;
+}
+small {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  opacity: 0.76;
+}
+h1 {
+  font-size: clamp(23px, 3vw, 44px);
+  font-weight: 500;
+  letter-spacing: -0.046em;
+  margin: 4px 0;
+}
+aside {
+  right: 36px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+nav {
+  display: flex;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #212124dc;
+  box-shadow:
+    0 6px 22px #29242124,
+    inset 0 1px #ffffff18;
+  padding: 5px;
+  border-radius: 13px;
+  gap: 3px;
+}
+button {
+  color: #f5f4f3;
+  border: none;
+  background: none;
+  border-radius: 9px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font:
+    500 13px Arial,
+    sans-serif;
+  cursor: pointer;
+}
+kbd {
+  font:
+    12px Arial,
+    sans-serif;
+  min-width: 20px;
+  line-height: 20px;
+  border-radius: 5px;
+  background: #ffffff13;
+  box-shadow: inset 0 0 0 1px #ffffff26;
+}
+button:hover {
+  background: #ffffff17;
+}
+button[aria-pressed='true'],
+button:active {
+  background: #f2eee8;
+  color: #242225;
+}
+button[aria-pressed='true'] kbd,
+button:active kbd {
+  background: #28222a14;
+}
+button:nth-child(5) {
+  margin-left: 10px;
+}
+@media (max-width: 650px), (max-height: 620px) {
+  header {
+    top: 14px;
+    left: 15px;
+  }
+  aside {
+    right: 15px;
+    top: 17px;
+    font-size: 10px;
+  }
+  nav {
+    bottom: 9px;
+  }
+  button {
+    padding: 5px 6px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  button:nth-child(5) {
+    margin-left: 0;
+  }
+}
+@media (max-width: 490px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

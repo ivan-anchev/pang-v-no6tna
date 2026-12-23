@@ -1,8 +1,15 @@
 import { CatmullRom } from 'three/src/extras/core/Interpolations.js'
 import {
-  BufferGeometry, CatmullRomCurve3, Float32BufferAttribute,
-  Mesh, SphereGeometry, TubeGeometry, Vector3,
-  type Material, type Object3D, type Vector3Tuple
+  BufferGeometry,
+  CatmullRomCurve3,
+  Float32BufferAttribute,
+  Mesh,
+  SphereGeometry,
+  TubeGeometry,
+  Vector3,
+  type Material,
+  type Object3D,
+  type Vector3Tuple,
 } from 'three'
 
 export const tau = 2 * Math.PI
@@ -25,8 +32,8 @@ export function oval(parent: Object3D, material: Material, at: Vector3Tuple, rad
 }
 
 export function cord(parent: Object3D, material: Material, radius: number, points: Vector3Tuple[]) {
-  const curve = new CatmullRomCurve3(points.map(point => vec(...point)))
-  return mesh(parent, material, new TubeGeometry(curve, points.length * 5, radius, 8))
+  const curve = new CatmullRomCurve3(points.map((point) => vec(...point)))
+  return mesh(parent, material, new TubeGeometry(curve, points.length * 5, radius, 16))
 }
 
 // Sample a surface in UV order. Closed rings share normals across the UV seam.
@@ -38,12 +45,14 @@ export function grid(columns: number, rows: number, point: (u: number, v: number
   const stride = columns + 1
   for (let j = 0; j <= rows; j++) {
     for (let i = 0; i <= columns; i++) {
-      const u = i / columns, v = j / rows
+      const u = i / columns,
+        v = j / rows
       positions.push(...point(u, v).toArray())
       uv.push(u, v)
       if (i < columns && j < rows) {
-        const a = i + stride * j, b = a + stride
-        faces.push(a, a+1, b, b, a+1, b+1)
+        const a = i + stride * j,
+          b = a + stride
+        faces.push(a, a + 1, b, b, a + 1, b + 1)
       }
     }
   }
@@ -54,7 +63,8 @@ export function grid(columns: number, rows: number, point: (u: number, v: number
   if (closed) {
     const normal = geometry.getAttribute('normal')
     for (let j = 0; j <= rows; j++) {
-      const a = j * stride, b = a + columns
+      const a = j * stride,
+        b = a + columns
       const n = new Vector3().fromBufferAttribute(normal, a)
       n.add(new Vector3().fromBufferAttribute(normal, b)).normalize()
       normal.setXYZ(a, n.x, n.y, n.z)
@@ -71,18 +81,20 @@ export function profile(sections: Section[]) {
   return (v: number) => {
     const t = v * (sections.length - 1)
     const i = Math.floor(t)
-    const a = sections[Math.max(0,i-1)], b = sections[i]
-    const c = sections[Math.min(i+1,sections.length-1)], d = sections[Math.min(i+2,sections.length-1)]
-    const interpolate = (k: number) => CatmullRom(t-i,a[k],b[k],c[k],d[k])
+    const a = sections[Math.max(0, i - 1)],
+      b = sections[i]
+    const c = sections[Math.min(i + 1, sections.length - 1)],
+      d = sections[Math.min(i + 2, sections.length - 1)]
+    const interpolate = (k: number) => CatmullRom(t - i, a[k], b[k], c[k], d[k])
     return { y: interpolate(0), width: interpolate(1), depth: interpolate(2), offset: interpolate(3) }
   }
 }
 
 export function loft(sections: Section[], deform = (p: Vector3, _angle: number) => p, columns = 64) {
   const section = profile(sections)
-  return grid(columns, (sections.length-1)*5, (u,v) => {
+  return grid(columns, (sections.length - 1) * 5, (u, v) => {
     const { y, width, depth, offset } = section(v)
-    const a = tau*u
-    return deform(vec(width*Math.sin(a), y, depth*Math.cos(a)+offset), a)
+    const a = tau * u
+    return deform(vec(width * Math.sin(a), y, depth * Math.cos(a) + offset), a)
   })
 }
