@@ -5,12 +5,9 @@ import { hoodie, pants, sleeve } from './body/clothes'
 import { hand } from './body/hands'
 import { limb } from './body/limb'
 import { trainers } from './body/trainers'
-import { sculptFace } from './head/face'
-import { glasses } from './head/glasses'
-import { groom } from './head/hair'
 import { duration, pose, type Attack, type Strike } from './motion'
 
-export function createXiaoPang() {
+export function createXiaoPang(portrait: Group) {
   const root = new Group()
   const pelvis = new Bone(),
     spine = new Bone(),
@@ -31,9 +28,7 @@ export function createXiaoPang() {
   hand(left.end, 'left')
   hand(right.end, 'right')
   hoodie(root, spine, pelvis, cloth, rib)
-  sculptFace(head)
-  groom(head)
-  glasses(head)
+  head.add(portrait)
   left.start.position.set(22, 53, 0)
   right.start.position.set(-22, 53, 0)
   head.position.set(0, 75.6, 6)

@@ -1,10 +1,10 @@
-import { Bone, Object3D, Vector3 } from 'three'
+import { Bone, Group, Object3D, Vector3 } from 'three'
 import { beforeEach, expect, test } from 'vitest'
 import { createXiaoPang } from './index'
 
 let fighter: ReturnType<typeof createXiaoPang>
 beforeEach(() => {
-  fighter = createXiaoPang()
+  fighter = createXiaoPang(new Group())
 })
 
 function part(name: string) {

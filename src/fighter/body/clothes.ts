@@ -1,6 +1,6 @@
 import { Skeleton, DoubleSide, type Vector3, MathUtils, type Bone, type Object3D, type Material } from 'three'
 import { bell, cord, grid, loft, mesh, oval, sides, tau, vec } from '../../model/geometry'
-import { finish, skin } from '../../model/materials'
+import { finish } from '../../model/materials'
 import { garment } from './garment'
 import type { limb } from './limb'
 
@@ -142,17 +142,6 @@ export function hoodie(root: Object3D, spine: Bone, pelvis: Bone, cloth: Materia
       [0, 25.95, 19.89, 0.33],
       [1.41, 26, 20.2, 0.62],
       [1.8, 25.4, 19.9, 0.73],
-    ]),
-  )
-  mesh(
-    spine,
-    skin(0xb77b69),
-    loft([
-      [54, 12, 10, 1],
-      [60, 8.38, 8.93, 2.1],
-      [65, 7, 8.52, 3.27],
-      [73, 6.87, 8.44, 4],
-      [76, 6, 6, 3],
     ]),
   )
   hood(spine, cloth)

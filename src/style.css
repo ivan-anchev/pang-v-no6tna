@@ -104,7 +104,7 @@ button:active kbd {
 button:nth-child(5) {
   margin-left: 10px;
 }
-@media (max-width: 650px), (max-height: 620px) {
+@media (max-width: 780px), (max-height: 620px) {
   header {
     top: 14px;
     left: 15px;
@@ -126,9 +126,18 @@ button:nth-child(5) {
     margin-left: 0;
   }
 }
-@media (max-width: 490px) {
+@media (max-width: 570px) {
   nav {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
+}
+p[role='status'],
+p[role='alert'] {
+  max-width: min(28rem, 80vw);
+  margin: 40vh auto 0;
+  padding: 1.25rem;
+  border-radius: 12px;
+  line-height: 1.5;
+  background: #212124dc;
 }
