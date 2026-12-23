@@ -60,7 +60,7 @@ function sleeve(x: number, y: number, z: number): number {
   const gather = 1 - smoothstep(CUFF_RIB * 0.75, CUFF_RIB + 0.055, toCuff);
   const upper = taperedCapsule(ax, y, z, 0.15, 1.458, -0.012, ELBOW[0], ELBOW[1], ELBOW[2], 0.094, 0.076);
   const lower = taperedCapsule(ax, y, z, ELBOW[0], ELBOW[1], ELBOW[2], 0.61, 0.998, -0.012, 0.076, 0.058);
-  return smin(upper, lower, 0.03) + gather * 0.026;
+  return smin(upper, lower, 0.03) + gather * 0.02;
 }
 
 function torso(x: number, y: number, z: number): number {

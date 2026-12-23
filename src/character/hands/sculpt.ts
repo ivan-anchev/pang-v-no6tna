@@ -1,4 +1,4 @@
-import { ellipsoid, roundedBox, smax, smin, smoothstep, sphere, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { clamp, ellipsoid, lerp, roundedBox, smax, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
 import { noise3 } from '../../geometry/noise';
 import type { Finger, FingerJoints } from '../rig/skeleton';
 
@@ -15,25 +15,38 @@ export const GRIPPED_BOX = { centre: [7.5, -2.55, 3.3] as Vec3, half: [1.53, 0.8
 interface FingerPose {
   /** Knuckle, two finger joints, then the fingertip. */
   points: readonly [Vec3, Vec3, Vec3, Vec3];
+  /** Half the thickness at each point, from the back of the finger to its pad. */
   radii: readonly [number, number, number, number];
 }
 
+type LongFinger = Exclude<Finger, 'thumb'>;
 type HandPose = Record<Finger, FingerPose>;
 
+/** Half the width of each long finger. Neighbours lie closer than the two halves, so closed fingers press flat together. */
+const HALF_WIDTH: Record<LongFinger, number> = { index: 1.1, middle: 1.11, ring: 1.07, little: 0.98 };
+
+/** Thick, soft fingers that hardly narrow from joint to joint: he is a heavy man. */
+const LONG_RADII: Record<LongFinger, FingerPose['radii']> = {
+  index: [1.16, 1.08, 1.0, 0.88],
+  middle: [1.18, 1.1, 1.02, 0.9],
+  ring: [1.13, 1.05, 0.98, 0.87],
+  little: [1.02, 0.94, 0.88, 0.8],
+};
+
 const FIST: HandPose = {
-  index: { points: [[9.0, 0.35, 2.85], [10.35, -4.0, 2.75], [7.6, -4.55, 2.6], [6.7, -2.75, 2.5]], radii: [1.12, 0.98, 0.88, 0.76] },
-  middle: { points: [[9.35, 0.5, 0.85], [10.75, -4.15, 0.8], [7.7, -4.85, 0.75], [6.7, -2.9, 0.75]], radii: [1.14, 1.0, 0.9, 0.78] },
-  ring: { points: [[8.95, 0.35, -1.15], [10.2, -4.0, -1.1], [7.3, -4.65, -1.05], [6.4, -2.85, -1.0]], radii: [1.08, 0.94, 0.85, 0.74] },
-  little: { points: [[8.2, 0.05, -2.95], [9.3, -3.45, -2.85], [6.95, -4.05, -2.75], [6.2, -2.65, -2.65]], radii: [0.98, 0.82, 0.74, 0.66] },
-  thumb: { points: [[2.6, -0.9, 2.9], [5.7, -3.3, 4.55], [8.3, -5.5, 3.9], [9.5, -6.0, 1.7]], radii: [1.55, 1.2, 1.08, 0.88] },
+  index: { points: [[8.75, 0.12, 3.15], [10.2, -3.75, 3.05], [7.6, -4.6, 2.9], [6.7, -2.75, 2.8]], radii: LONG_RADII.index },
+  middle: { points: [[9.05, 0.28, 1.05], [10.6, -3.85, 1.0], [7.7, -4.75, 0.95], [6.7, -2.9, 0.95]], radii: LONG_RADII.middle },
+  ring: { points: [[8.7, 0.15, -1.05], [10.15, -3.75, -1.03], [7.3, -4.6, -0.97], [6.4, -2.85, -0.95]], radii: LONG_RADII.ring },
+  little: { points: [[8.0, -0.15, -3.02], [9.3, -3.4, -2.96], [6.95, -4.15, -2.85], [6.2, -2.65, -2.75]], radii: LONG_RADII.little },
+  thumb: { points: [[2.7, -1.2, 2.9], [5.5, -3.7, 4.55], [8.1, -6.2, 4.0], [9.55, -6.75, 2.0]], radii: [1.9, 1.38, 1.24, 1.04] },
 };
 
 const GRIP: HandPose = {
-  index: { points: [[9.0, 0.35, 2.85], [10.2, -3.6, 3.0], [8.0, -4.35, 3.0], [5.75, -4.0, 2.9]], radii: [1.12, 0.96, 0.87, 0.76] },
-  middle: { points: [[9.35, 0.5, 0.85], [10.3, -3.75, 0.95], [7.8, -4.45, 0.95], [5.45, -3.75, 0.9]], radii: [1.14, 0.98, 0.89, 0.78] },
-  ring: { points: [[8.95, 0.35, -1.15], [10.0, -3.65, -1.0], [7.55, -4.35, -0.95], [5.3, -3.55, -0.95]], radii: [1.08, 0.93, 0.84, 0.74] },
-  little: { points: [[8.2, 0.05, -2.95], [9.45, -3.2, -2.75], [7.3, -4.15, -2.65], [5.45, -3.4, -2.6]], radii: [0.98, 0.82, 0.74, 0.66] },
-  thumb: { points: [[2.6, -0.9, 2.9], [5.1, -3.0, 4.75], [7.5, -4.3, 5.35], [9.7, -4.35, 5.0]], radii: [1.55, 1.18, 1.05, 0.85] },
+  index: { points: [[8.75, 0.12, 3.15], [10.25, -3.55, 3.15], [8.0, -4.42, 3.1], [5.75, -4.15, 3.0]], radii: LONG_RADII.index },
+  middle: { points: [[9.05, 0.28, 1.05], [10.4, -3.65, 1.05], [7.8, -4.48, 1.02], [5.45, -3.95, 1.0]], radii: LONG_RADII.middle },
+  ring: { points: [[8.7, 0.15, -1.05], [10.15, -3.55, -1.03], [7.55, -4.42, -1.0], [5.3, -3.8, -0.97]], radii: LONG_RADII.ring },
+  little: { points: [[8.0, -0.15, -3.02], [9.5, -3.15, -2.93], [7.3, -4.15, -2.87], [5.45, -3.6, -2.8]], radii: LONG_RADII.little },
+  thumb: { points: [[2.7, -1.2, 2.9], [5.0, -3.25, 4.85], [7.4, -4.58, 5.5], [9.6, -4.45, 5.25]], radii: [1.9, 1.36, 1.22, 1.0] },
 };
 
 const POSES: Record<HandShape, HandPose> = { fist: FIST, grip: GRIP };
@@ -51,9 +64,12 @@ export function sculptHand(shape: HandShape): Sdf {
   const pose = POSES[shape];
   const nails = nailPlates(shape);
   return (a, b, c) => {
-    let d = palm(a, b, c, pose);
-    for (const finger of LONG_FINGERS) d = smin(d, digit(a, b, c, pose[finger]), 0.22);
-    d = smin(d, thumb(a, b, c, pose.thumb), 0.3);
+    const fingers = LONG_FINGERS.map((finger) => longFinger(a, b, c, pose[finger], HALF_WIDTH[finger]));
+    // Skin runs smoothly over the knuckles; past them the fingers are separate and only press together.
+    const atKnuckles = smoothstep(-1.6, 0.3, b);
+    let d = palm(a, b, c);
+    d = smin(d, fingers.reduce((near, finger) => smin(near, finger, lerp(0.16, 0.7, atKnuckles))), lerp(0.18, 1.3, atKnuckles));
+    d = smin(d, thumb(a, b, c, pose.thumb), lerp(0.2, 1.1, smoothstep(6.4, 4, a)));
     for (const nail of nails) d += nailRelief(nail, a, b, c);
     d += skinFolds(a, b, c);
     return shape === 'grip' ? smax(d, -grippedBox(a, b, c), 0.12) : d;
@@ -72,10 +88,6 @@ export function digitSegments(shape: HandShape): { finger: Finger; phalanx: 1 | 
   );
 }
 
-export function sculptPalm(shape: HandShape): Sdf {
-  return (a, b, c) => palm(a, b, c, POSES[shape]);
-}
-
 function grippedBox(a: number, b: number, c: number): number {
   const { centre, half, tilt } = GRIPPED_BOX;
   const da = a - centre[0], dc = c - centre[2];
@@ -83,47 +95,57 @@ function grippedBox(a: number, b: number, c: number): number {
   return roundedBox(da * cos - dc * sin, b - centre[1], dc * cos + da * sin, half[0], half[1], half[2], 0.78) - 0.01;
 }
 
-function palm(a: number, b: number, c: number, pose: HandPose): number {
-  let d = wrist(a, b, c);
-  for (const finger of LONG_FINGERS) {
-    const [ka, kb, kc] = pose[finger].points[0];
-    d = smin(d, taperedCapsule(a, b, c, 1.2, -0.1, kc * 0.55, ka - 0.3, kb - 0.45, kc * 0.97, 1.15, 1.12), 0.9);
-    d = smin(d, sphere(a, b, c, ka - 0.05, kb + 0.16, kc, 1.0), 0.35);
-    // Tendon fanning over the back of the hand.
-    d = smin(d, taperedCapsule(a, b, c, 2.2, 0.86, kc * 0.35, ka - 1, kb + 0.55, kc * 0.95, 0.14, 0.2), 0.45);
+/** Wrist, back and heel of the hand as one padded slab, arched across, with no bones or tendons showing. */
+export function palm(a: number, b: number, c: number): number {
+  const down = smoothstep(-1.5, 6.5, a);
+  const sleeve = smoothstep(-1, -7, a);
+  const halfWidth = lerp(3.05, 4.1, down) + 0.35 * sleeve;
+  const halfThickness = lerp(2.4, 1.55, down) + 0.3 * sleeve;
+  const arch = 0.03 * c * c * down;
+  const across = roundedRectangle(b + lerp(0.15, 0.4, down) + arch, c - 0.08 * down, halfThickness, halfWidth, lerp(2.2, 1.4, down));
+  let d = smax(across, a - 8.5, 1.8);
+  d = smin(d, ellipsoid(a, b, c, 3.9, -1.75, 2.55, 3.3, 1.75, 1.95), 1.2);
+  return smin(d, ellipsoid(a, b, c, 3.8, -1.6, -2.35, 3.7, 1.6, 1.65), 1.2);
+}
+
+function roundedRectangle(x: number, y: number, halfX: number, halfY: number, rounding: number): number {
+  const qx = Math.abs(x) - halfX + rounding, qy = Math.abs(y) - halfY + rounding;
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rounding;
+}
+
+/** A finger bends in its own flat slice of the hand, so its sides can lie against its neighbours. */
+function longFinger(a: number, b: number, c: number, { points, radii }: FingerPose, halfWidth: number): number {
+  let profile = Infinity;
+  let sideways = 0;
+  let total = 0;
+  for (let phalanx = 0; phalanx < 3; phalanx++) {
+    const [from, to] = [points[phalanx]!, points[phalanx + 1]!];
+    const [da, db] = [to[0] - from[0], to[1] - from[1]];
+    const t = clamp(((a - from[0]) * da + (b - from[1]) * db) / (da * da + db * db), 0, 1);
+    const padding = 0.07 * Math.sin(Math.PI * t);
+    const d = Math.hypot(a - from[0] - da * t, b - from[1] - db * t) - lerp(radii[phalanx]!, radii[phalanx + 1]!, t) - padding;
+    profile = smin(profile, d, 0.35);
+    const narrowed = lerp(1, 0.92, smoothstep(1.6, 3, phalanx + t));
+    // Where the finger folds back on itself, its sides pass gradually from one segment to the next.
+    const pull = Math.exp(-clamp(d, -1.2, 20) * 5);
+    sideways += pull * (Math.abs(c - lerp(from[2], to[2], t)) - halfWidth * narrowed);
+    total += pull;
   }
-  d = smin(d, ellipsoid(a, b, c, 3.9, -1.35, 2.5, 3.0, 1.5, 1.7), 0.9);
-  return smin(d, ellipsoid(a, b, c, 3.7, -1.2, -2.3, 3.4, 1.25, 1.35), 0.9);
+  return smax(profile, sideways / total, 1) + creases(a, b, c, points[1]);
 }
 
-function wrist(a: number, b: number, c: number): number {
-  const spread = 0.78 + 0.08 * smoothstep(-1, -7, a);
-  const d = taperedCapsule(a, b, c * spread, FOREARM_INSIDE_SLEEVE - 3, 0, 0, 1, -0.25, 0, 2.75, 2.1);
-  return smin(d, sphere(a, b, c, -0.6, 1.05, -2.0, 0.85), 0.8);
-}
-
-function digit(a: number, b: number, c: number, { points: [k, p, m, t], radii: [rk, rp, rm, rt] }: FingerPose): number {
-  let d = taperedCapsule(a, b, c, ...k, ...p, rk * 0.93, rp * 0.95);
-  d = smin(d, sphere(a, b, c, ...p, rp * 1.02), 0.25);
-  d = smin(d, taperedCapsule(a, b, c, ...p, ...m, rp * 0.93, rm * 0.95), 0.18);
-  d = smin(d, sphere(a, b, c, ...m, rm * 1.01), 0.2);
-  d = smin(d, taperedCapsule(a, b, c, ...m, ...t, rm * 0.93, rt), 0.16);
-  return knuckleCreases(a, b, c, d, k, p, m);
-}
-
-/** Shallow skin folds over the middle joint, on the side facing away from the palm. */
-function knuckleCreases(a: number, b: number, c: number, d: number, k: Vec3, p: Vec3, m: Vec3): number {
-  const near = Math.hypot(a - p[0], b - p[1], c - p[2]);
-  if (near > 1.6 || d > 0.3) return d;
-  const along = ((a - p[0]) * (m[0] - k[0]) + (b - p[1]) * (m[1] - k[1])) / Math.hypot(m[0] - k[0], m[1] - k[1]);
-  return d + 0.05 * Math.cos(along * 11) * smoothstep(1.5, 0.8, near) * smoothstep(-0.2, 0.05, a - p[0] + 0.3);
+/** A few faint folds in the skin over a bent joint. */
+function creases(a: number, b: number, c: number, [ja, jb]: Vec3): number {
+  const near = smoothstep(1.7, 0.9, Math.hypot(a - ja, b - jb));
+  if (near === 0) return 0;
+  const uneven = noise3(a * 1.3, b * 1.3, c * 1.3);
+  return 0.006 * near * (0.6 + uneven) * Math.cos(Math.atan2(b - jb, a - ja) * 14 + 3 * uneven);
 }
 
 function thumb(a: number, b: number, c: number, { points: [k, p, m, t], radii: [rk, rp, rm, rt] }: FingerPose): number {
   let d = taperedCapsule(a, b, c, ...k, ...p, rk, rp);
-  d = smin(d, taperedCapsule(a, b, c, ...p, ...m, rp * 0.95, rm * 0.96), 0.4);
-  d = smin(d, sphere(a, b, c, ...m, rm * 1.02), 0.25);
-  return smin(d, taperedCapsule(a, b, c, ...m, ...t, rm * 0.95, rt), 0.2);
+  d = smin(d, taperedCapsule(a, b, c, ...p, ...m, rp, rm), 0.5);
+  return smin(d, taperedCapsule(a, b, c, ...m, ...t, rm, rt), 0.35);
 }
 
 export interface NailPlate {

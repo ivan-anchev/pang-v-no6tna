@@ -5,13 +5,13 @@ import { meshSdf } from '../../geometry/surface-nets';
 import { BIND_JOINTS, BONE_INDEX, bindHandFrame, type Finger, type FingerJoints, type Side } from '../rig/skeleton';
 import { bindToInfluences } from '../rig/skinning';
 import type { SkinnedPart } from '../skinned-part';
-import { FOREARM_INSIDE_SLEEVE, digitSegments, fingerJoints, nailEdge, nailPlates, sculptHand, sculptPalm, type HandShape } from './sculpt';
+import { FOREARM_INSIDE_SLEEVE, digitSegments, fingerJoints, nailEdge, nailPlates, palm, sculptHand, type HandShape } from './sculpt';
 
 /** The free right hand is a fist; the left closes round the IQOS. */
 export const HAND_SHAPE: Record<Side, HandShape> = { L: 'grip', R: 'fist' };
 
 const CENTIMETRE = 0.01;
-const SCULPT_CELL = 0.11;
+const SCULPT_CELL = 0.085;
 const JOINT_SOFTNESS = 0.18;
 
 export function characterFingerJoints(): Record<Side, FingerJoints> {
@@ -33,9 +33,8 @@ export function handToCharacter(side: Side, [a, b, c]: Vec3): Vec3 {
 export function buildHand(side: Side): SkinnedPart {
   const shape = HAND_SHAPE[side];
   const sdf = sculptHand(shape);
-  const { positions, normals, indices } = meshSdf(sdf, { min: [FOREARM_INSIDE_SLEEVE, -7.4, -5.2], max: [12.5, 2.8, 7.4] }, SCULPT_CELL);
+  const { positions, normals, indices } = meshSdf(sdf, { min: [FOREARM_INSIDE_SLEEVE, -8.3, -5.4], max: [12.5, 3.2, 7.6] }, SCULPT_CELL);
   const count = positions.length / 3;
-  const palm = sculptPalm(shape);
   const skin = bindToInfluences(
     positions,
     [
@@ -54,7 +53,7 @@ export function buildHand(side: Side): SkinnedPart {
     const point: Vec3 = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
     const nail = smoothstep(1.03, 0.96, Math.min(...nails.map((plate) => nailEdge(plate, ...point))));
     colour.set(handColour(point, nail), v * 3);
-    surface.set([lerp(0.66, 0.34, nail), ambient[v]!, 0.12, 1 - nail], v * 4);
+    surface.set([lerp(lerp(0.66, 0.8, overKnuckles(point)), 0.34, nail), ambient[v]!, 0.12, 1 - nail], v * 4);
   }
   return {
     positions: placePoints(side, positions),
@@ -91,10 +90,16 @@ function flipTriangles(indices: Uint32Array): Uint32Array {
   return out;
 }
 
-/** Redder at the knuckles and fingertips, paler and pinker under the nails. */
-function handColour([a, b, c]: Vec3, nail: number): Vec3 {
+/** 1 on the skin stretched over the knuckles and the first finger joints. */
+function overKnuckles([a, b]: Vec3): number {
+  return Math.max(smoothstep(7.2, 8.6, a) * smoothstep(0.2, 1, b), smoothstep(9.8, 10.9, a) * smoothstep(-2.2, -3.2, b));
+}
+
+/** The colour of his face and neck, slightly redder at the knuckles and fingertips, paler and pinker under the nails. */
+function handColour(point: Vec3, nail: number): Vec3 {
+  const [a, b, c] = point;
   const mottle = fbm3(a * 0.8, b * 0.8, c * 0.8, 3);
-  const flush = clamp(0.28 + 0.45 * smoothstep(8, 10.5, a) + 0.25 * smoothstep(-3, -5.5, b) + 0.35 * mottle, 0, 1);
-  const skin: Vec3 = [lerp(0.62, 0.57, flush), lerp(0.415, 0.28, flush), lerp(0.325, 0.215, flush)];
-  return [lerp(skin[0], 0.7, nail), lerp(skin[1], 0.47, nail), lerp(skin[2], 0.4, nail)];
+  const flush = clamp(0.2 + 0.4 * overKnuckles(point) + 0.25 * smoothstep(-3, -5.5, b) + 0.4 * mottle, 0, 1);
+  const skin: Vec3 = [lerp(0.5, 0.49, flush), lerp(0.285, 0.195, flush), lerp(0.235, 0.165, flush)];
+  return [lerp(skin[0], 0.58, nail), lerp(skin[1], 0.36, nail), lerp(skin[2], 0.3, nail)];
 }
