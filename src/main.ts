@@ -60,7 +60,7 @@ function wearSunglasses(hud: Hud, fighter: Fighter, worn: boolean): void {
 }
 
 /**
- * `#view=face` opens on another camera, and `#still=heavy:0.74` holds one moment of an action.
+ * `#view=face` opens on another camera, and `#still=heavy:0.52` holds one moment of an action.
  * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else, and `#sunglasses=off` takes them off. Returns whether the figure is held still.
  */
 function applyAddress(fighter: Fighter, view: StageCamera, hud: Hud): boolean {

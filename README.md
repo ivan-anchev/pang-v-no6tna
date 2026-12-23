@@ -35,7 +35,7 @@ His head comes from private files that are not in this repository. Without them 
 The address can open the page on an exact picture. Options combine with `&`:
 
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
-- `#still=heavy:0.74` holds one moment of `idle`, `light` or `heavy`, in seconds.
+- `#still=heavy:0.52` holds one moment of `idle`, `light` or `heavy`, in seconds.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
 - `#sunglasses=off` takes them off.
 
