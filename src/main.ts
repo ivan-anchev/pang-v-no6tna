@@ -29,6 +29,7 @@ async function start(): Promise<void> {
   stage.add(fighter.object);
   await renderer.compileAsync(stage, view.camera);
 
+  if (!fighter.hasHead) hud.explainMissingHead();
   connectControls(hud, fighter, view);
   let still = applyAddress(fighter, view, hud);
   addEventListener('hashchange', () => (still = applyAddress(fighter, view, hud)));
@@ -50,11 +51,17 @@ function connectControls(hud: Hud, fighter: Fighter, view: StageCamera): void {
     hud.showView(name);
   });
   hud.onAttack((attack) => fighter.attack(attack));
+  hud.onSunglasses(() => wearSunglasses(hud, fighter, !fighter.wearsSunglasses));
+}
+
+function wearSunglasses(hud: Hud, fighter: Fighter, worn: boolean): void {
+  fighter.wearsSunglasses = worn;
+  hud.showSunglasses(worn);
 }
 
 /**
  * `#view=face` opens on another camera, and `#still=heavy:0.74` holds one moment of an action.
- * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else. Returns whether the figure is held still.
+ * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else, and `#sunglasses=off` takes them off. Returns whether the figure is held still.
  */
 function applyAddress(fighter: Fighter, view: StageCamera, hud: Hud): boolean {
   const query = new URLSearchParams(location.hash.slice(1));
@@ -63,6 +70,8 @@ function applyAddress(fighter: Fighter, view: StageCamera, hud: Hud): boolean {
   hud.showView(requested);
   const [from, at] = [query.get('from'), query.get('at')];
   if (from && at) view.look(parsePoint(from), parsePoint(at));
+
+  wearSunglasses(hud, fighter, query.get('sunglasses') !== 'off');
 
   const [name, time] = (query.get('still') ?? '').split(':');
   const action = (['idle', 'light', 'heavy'] satisfies Action[]).find((known) => known === name);

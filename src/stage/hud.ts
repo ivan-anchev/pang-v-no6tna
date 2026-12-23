@@ -15,6 +15,10 @@ export interface Hud {
   showAction: (action: Action) => void;
   onView: (listener: (view: View) => void) => void;
   onAttack: (listener: (attack: Attack) => void) => void;
+  showSunglasses: (worn: boolean) => void;
+  onSunglasses: (listener: () => void) => void;
+  /** Explains a headless figure: the private files his head is made from are not in this copy. */
+  explainMissingHead: () => void;
 }
 
 /** On-screen keys: each control is a button and a keyboard shortcut for the same thing. */
@@ -28,9 +32,11 @@ export function createHud(): Hud {
 
   const viewButtons = VIEWS.map((view, i) => ({ view, button: keyButton(String(i + 1), VIEW_LABELS[view]) }));
   const attackButtons = ATTACKS.map(({ attack, key, label }) => ({ attack, key, button: keyButton(key, label) }));
+  const sunglasses = keyButton('G', 'Sunglasses');
   panel.append(
     group(...viewButtons.map(({ button }) => button)),
     group(...attackButtons.map(({ button }) => button)),
+    group(sunglasses),
     element('p', 'hint', 'Drag to orbit, scroll to zoom'),
   );
 
@@ -45,6 +51,13 @@ export function createHud(): Hud {
     showAction: (action) => attackButtons.forEach((entry) => entry.button.classList.toggle('playing', entry.attack === action)),
     onView: (listener) => viewButtons.forEach(({ view, button }, i) => bind(button, `Digit${i + 1}`, () => listener(view))),
     onAttack: (listener) => attackButtons.forEach(({ attack, key, button }) => bind(button, `Key${key}`, () => listener(attack))),
+    showSunglasses: (worn) => sunglasses.setAttribute('aria-pressed', String(worn)),
+    onSunglasses: (listener) => bind(sunglasses, 'KeyG', listener),
+    explainMissingHead: () => {
+      const notice = element('p', 'notice', 'His head is missing: it is made from private photos and is not part of the repository. Copy the likeness files into local-assets/xiao-pang and reload.');
+      notice.setAttribute('role', 'status');
+      document.body.append(notice);
+    },
   };
 }
 

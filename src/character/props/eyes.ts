@@ -14,7 +14,7 @@ export function createEyeball(radius: number): Mesh {
   geometry.setAttribute('color', lidShade(geometry));
   return new Mesh(geometry, new MeshPhysicalMaterial({
     vertexColors: true,
-    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius), roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.8,
+    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius), roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6,
   }));
 }
 

@@ -12,7 +12,6 @@ const BODY_BONES = [
   ['chest', 'belly', [0, 1.35, -0.01]],
   ['neck', 'chest', [0, 1.545, -0.012]],
   ['head', 'neck', [0, 1.655, 0.008]],
-  ['bun', 'head', [0, 1.79, -0.095]],
   ['clavicleL', 'chest', [0.03, 1.5, 0.02]],
   ['upperArmL', 'clavicleL', [0.198, 1.488, -0.012]],
   ['forearmL', 'upperArmL', [0.391, 1.258, -0.012]],

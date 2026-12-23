@@ -48,11 +48,11 @@ const frame: Sdf = (px, y, z) => {
   return smin(d, arm(x, y, z), 0.12);
 };
 
-/** Runs back along the temple, over the ear, and hooks down behind it. */
+/** Runs back along the temple to the top of the ear, then turns down behind it, under the hair. */
 function arm(x: number, y: number, z: number): number {
-  const out = 7.06 + 0.98 * smoothstep(9.6, -0.6, z) - 0.5 * smoothstep(-1.6, -5, z);
-  const height = 1.02 + 0.5 * smoothstep(5, -1, z) - 2.9 * smoothstep(-1.4, -5.2, z) ** 1.2;
-  return roundedBox(x - out, y - height, z - 2.3, 0.09, 0.24 + 0.05 * smoothstep(-1, -4, z), 7.5, 0.08);
+  const out = 7.02 + 0.96 * smoothstep(9.6, 0.6, z) - 0.72 * smoothstep(0.6, -2.2, z);
+  const height = 1.02 + 0.42 * smoothstep(5, 0, z) - 3.4 * smoothstep(-0.7, -4.4, z);
+  return roundedBox(x - out, y - height, z - 3.7, 0.08, 0.2, 5.8, 0.07);
 }
 
 const lenses: Sdf = (x, y, z) => smax(lensOutline(Math.abs(x), y) - 0.1, Math.abs(fromFront(x, z) - 0.03) - 0.07, 0.04);

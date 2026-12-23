@@ -18,8 +18,8 @@ export interface Likeness {
   relief: Texture;
 }
 
-/** `loose` hairs escape the comb, `tail` hangs from the tie, and `brows` include the lashes. */
-export type HairRegion = 'scalp' | 'loose' | 'tail' | 'beard' | 'brows';
+/** `loose` hairs escape the comb, `bun` is the length wound up at the back, and `brows` include the lashes. */
+export type HairRegion = 'scalp' | 'loose' | 'bun' | 'beard' | 'brows';
 
 /** Resolves to null when this copy of the project doesn't have the private files. */
 export async function loadLikeness(): Promise<Likeness | null> {
@@ -40,7 +40,7 @@ export async function loadLikeness(): Promise<Likeness | null> {
     strands: {
       scalp: geometryOf(hair.scene, 'scalp'),
       loose: geometryOf(hair.scene, 'loose'),
-      tail: geometryOf(hair.scene, 'tail'),
+      bun: geometryOf(hair.scene, 'bun'),
       beard: geometryOf(hair.scene, 'beard'),
       brows: geometryOf(hair.scene, 'brows'),
     },

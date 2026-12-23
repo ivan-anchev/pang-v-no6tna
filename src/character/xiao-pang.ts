@@ -4,7 +4,7 @@ import {
 import { buildParts } from './build/build-parts';
 import type { Parts } from './build/parts';
 import { characterFingerJoints } from './hands/build-hand';
-import { bindSkin, createHeadFittings, createTail } from './head/create-head';
+import { bindSkin, createHeadFittings } from './head/create-head';
 import { inHeadSpace } from './head/head-space';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import { createCashmereMaterial } from './materials/cashmere';
@@ -26,8 +26,7 @@ export interface Fighter {
   readonly action: Action;
   /** False when this copy of the project lacks the private files his head is made from; he then has no head. */
   readonly hasHead: boolean;
-  /** Puts his sunglasses on or takes them off. */
-  wearSunglasses: (worn: boolean) => void;
+  wearsSunglasses: boolean;
   /** Starts an attack; ignored, returning false, while another is still playing. */
   attack: (attack: Attack) => boolean;
   update: (deltaSeconds: number) => void;
@@ -69,7 +68,6 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
   if (likeness) {
     wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief(), likeness));
     rig.bones.head.add(inHeadSpace('head').add(createHeadFittings(likeness), sunglasses));
-    rig.bones.bun.add(inHeadSpace('bun').add(createTail(likeness)));
   }
 
   const drape = new PoseProximity(DRAPE_POSES, rig);
@@ -83,7 +81,12 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
   return {
     object,
     hasHead: likeness !== null,
-    wearSunglasses: (worn) => (sunglasses.visible = worn),
+    get wearsSunglasses() {
+      return sunglasses.visible;
+    },
+    set wearsSunglasses(worn) {
+      sunglasses.visible = worn;
+    },
     get action() {
       return animator.action;
     },

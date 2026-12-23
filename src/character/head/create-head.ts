@@ -12,7 +12,7 @@ import type { HairRegion, Likeness } from './load-likeness';
 /** Eyes, mouth, beard and hair: everything on the head that isn't skin, in head space. */
 export function createHeadFittings(likeness: Likeness): Group {
   const fittings = new Group();
-  const hair = createHairMaterial('hair', { shine: 1.7 });
+  const hair = createHairMaterial('hair', { shine: 1.1 });
   const beard = createHairMaterial('beard', { shine: 0.35 });
   fittings.add(
     ...likeness.eyes.map(placeEyeball),
@@ -20,15 +20,11 @@ export function createHeadFittings(likeness: Likeness): Group {
     new Mesh(likeness.gums, new MeshPhysicalMaterial({ color: 0x5a2522, roughness: 0.4 })),
     createHair(likeness, 'scalp', hair),
     createHair(likeness, 'loose', hair),
+    createHair(likeness, 'bun', hair),
     createHair(likeness, 'beard', beard),
     createHair(likeness, 'brows', beard),
   );
   return fittings;
-}
-
-/** The tied end of his hair, in head space, kept apart because it swings. */
-export function createTail(likeness: Likeness): Mesh {
-  return createHair(likeness, 'tail', createHairMaterial('hair', { shine: 1.7 }));
 }
 
 function createHair(likeness: Likeness, region: HairRegion, material: Material): Mesh {
