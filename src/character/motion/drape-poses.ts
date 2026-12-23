@@ -1,7 +1,7 @@
 import type { Pose } from '../rig/pose';
-import { HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LIGHT_REACH } from './attacks';
+import { HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LIGHT_REACH } from './moves/attacks';
 import { GUARD } from './guard';
-import { CROUCHED, DRAWING, RELAXED, TUCKED } from './stances';
+import { CROUCHED, DRAWING, RELAXED, TUCKED } from './moves/stances';
 
 /** The pose garments are stored in. Every drape starts from it, so folds stay where they were as he moves. */
 export const BASE_DRAPE = GUARD;

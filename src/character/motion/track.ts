@@ -1,15 +1,20 @@
 import type { Vec3 } from '../../geometry/sdf';
 import { mapPose, type Channel, type PartialPose, type Pose } from '../rig/pose';
+import { movedForward, partMovedForward } from '../rig/pose-space';
 
 /** One moment of a move. Channels left out are not pinned here: they glide between the keys that set them. */
 export interface Key {
   time: number;
   pose: PartialPose;
+  /** How fast channels pass through this key, per second. By default they flow through it without overshooting. */
+  speed?: PartialPose;
 }
 
-/** A move that starts and ends in the same base pose. */
+/** Something he does, sampled where he stood when it began. */
 export interface Move {
   duration: number;
+  /** Metres further forward he stands when it is over. */
+  travel: number;
   sample: (time: number) => Pose;
 }
 
@@ -18,6 +23,8 @@ interface ChannelKey {
   value: Vec3;
   slope: Vec3;
 }
+
+type TimedValue = { time: number; value: Vec3; speed: Vec3 | undefined };
 
 /** The links a punch passes through, from the ground up. */
 const PUNCH_CHAIN: readonly (readonly Channel[])[] = [
@@ -35,33 +42,48 @@ function only(pose: PartialPose, wanted: (channel: Channel) => boolean): Partial
   return Object.fromEntries(Object.entries(pose).filter(([channel]) => wanted(channel as Channel)));
 }
 
-export function createMove(base: Pose, duration: number, keys: readonly Key[]): Move {
-  const framed: Key[] = [{ time: 0, pose: base }, ...keys, { time: duration, pose: base }];
-  const channels = mapToChannels(base, framed);
-  return {
-    duration,
-    sample: (time) => mapPose(base, (_, channel) => sampleChannel(channels[channel], time)),
-  };
+/** A move that starts and ends at rest in the same pose, `travel` metres further on. */
+export function createMove(base: Pose, duration: number, keys: readonly Key[], travel = 0): Move {
+  const framed: Key[] = [{ time: 0, pose: base }, ...keys, { time: duration, pose: movedForward(base, travel) }];
+  return playing(base, duration, travel, (channel) => withSlopes(valuesOf(channel, framed)));
 }
 
-function mapToChannels(base: Pose, keys: readonly Key[]): Record<Channel, ChannelKey[]> {
-  const build = (channel: Channel) =>
-    withSlopes(keys.flatMap(({ time, pose }) => (pose[channel] ? [{ time, value: pose[channel] }] : [])));
-  return Object.fromEntries((Object.keys(base) as Channel[]).map((c) => [c, build(c)])) as Record<Channel, ChannelKey[]>;
+/** A move made to be repeated: it runs into its own beginning, `travel` metres further on, without slowing down. */
+export function createCycle(base: Pose, duration: number, keys: readonly Key[], travel: number): Move {
+  const laps = [-1, 0, 1, 2].flatMap((lap) =>
+    keys.map(({ time, pose, speed }): Key => ({
+      time: time + lap * duration,
+      pose: partMovedForward(pose, lap * travel),
+      ...(speed && { speed }),
+    })));
+  return playing(base, duration, travel, (channel) => {
+    const values = valuesOf(channel, laps);
+    return withSlopes(values.length > 0 ? values : [{ time: 0, value: base[channel], speed: undefined }]);
+  });
+}
+
+function playing(base: Pose, duration: number, travel: number, keysOf: (channel: Channel) => ChannelKey[]): Move {
+  const channels = mapPose(base, (value) => value) as unknown as Record<Channel, ChannelKey[]>;
+  for (const channel of Object.keys(base) as Channel[]) channels[channel] = keysOf(channel);
+  return { duration, travel, sample: (time) => mapPose(base, (_, channel) => sampleChannel(channels[channel], time)) };
+}
+
+function valuesOf(channel: Channel, keys: readonly Key[]): TimedValue[] {
+  return keys.flatMap(({ time, pose, speed }) => (pose[channel] ? [{ time, value: pose[channel], speed: speed?.[channel] }] : []));
 }
 
 /** Monotone slopes: motion flows through keys but never overshoots them, so planted things stay planted. */
-function withSlopes(keys: { time: number; value: Vec3 }[]): ChannelKey[] {
-  return keys.map((key, i) => {
+function withSlopes(keys: readonly TimedValue[]): ChannelKey[] {
+  return keys.map(({ time, value, speed }, i) => {
     const before = keys[i - 1];
     const after = keys[i + 1];
-    const slope = ([0, 1, 2] as const).map((axis) => {
+    const through = (axis: 0 | 1 | 2) => {
       if (!before || !after) return 0;
-      const incoming = (key.value[axis] - before.value[axis]) / (key.time - before.time);
-      const outgoing = (after.value[axis] - key.value[axis]) / (after.time - key.time);
+      const incoming = (value[axis] - before.value[axis]) / (time - before.time);
+      const outgoing = (after.value[axis] - value[axis]) / (after.time - time);
       return incoming * outgoing <= 0 ? 0 : (2 * incoming * outgoing) / (incoming + outgoing);
-    });
-    return { ...key, slope: slope as unknown as Vec3 };
+    };
+    return { time, value, slope: speed ?? [through(0), through(1), through(2)] };
   });
 }
 

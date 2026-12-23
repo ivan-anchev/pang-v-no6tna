@@ -1,5 +1,5 @@
-import type { Pose } from '../rig/pose';
-import { GUARD } from './guard';
+import type { Pose } from '../../rig/pose';
+import { GUARD } from '../guard';
 
 /** Off guard: weight on his heels, belly out, right arm hanging, the IQOS held loosely at his waist. */
 export const RELAXED: Pose = {
@@ -18,8 +18,8 @@ export const RELAXED: Pose = {
   upperArmR: [0.45, -1.3, 0.1],
   forearmR: [0.42, -0.15, 0],
   handR: [0, 0.05, 0],
-  footL: [0.13, 0, 0.2],
-  footR: [-0.15, 0, -0.06],
+  footL: [0.12, 0, 0.2],
+  footR: [-0.14, 0, -0.06],
   footTurnL: [0, 0.1, 0.02],
   footTurnR: [0, -0.62, 0],
 };
@@ -29,11 +29,13 @@ export const DRAWING: Pose = {
   ...RELAXED,
   torsoTurn: [0.02, -0.08, 0],
   headTurn: [-0.04, 0.1, 0.03],
-  shoulderL: [0.06, 0.2, 0],
-  wristL: [0.16, 1.5, 0.3],
-  elbowL: [0.55, -1, 0.05],
-  knucklesL: [-0.8, 0.5, 0.4],
-  backL: [0.6, 0.77, 0.26],
+  shoulderL: [0.02, 0.14, 0],
+  wristL: [0.14, 1.52, 0.26],
+  elbowL: [0.5, -1, -0.25],
+  knucklesL: [-0.42, 0.85, 0.32],
+  backL: [0.9, 0.43, 0.03],
+  stickToLips: [1, 0, 0],
+  mouth: [1, 0, 0],
 };
 
 /** Down behind his guard: hips below the knees' height and back, trunk pitched to keep his weight over his feet, rear heel up. */
@@ -47,10 +49,8 @@ export const CROUCHED: Pose = {
   shoulderL: [0.14, 0.26, 0],
   wristL: [0.1, 1.02, 0.52],
   upperArmR: [1.6, -0.72, 0.5],
-  footL: [0.17, 0, 0.27],
-  footR: [-0.2, 0, -0.17],
-  footTurnL: [0, 0.05, 0.22],
-  footTurnR: [0.62, -0.72, -0.12],
+  footTurnL: [0, -0.02, 0.3],
+  footTurnR: [0.62, -0.78, -0.2],
 };
 
 /** Off the floor with his feet drawn up under him. */
@@ -62,8 +62,8 @@ export const TUCKED: Pose = {
   neckTurn: [-0.05, 0.22, 0],
   headTurn: [-0.12, 0.28, 0],
   wristL: [0.12, 1.62, 0.44],
-  footL: [0.13, 0.5, 0.2],
-  footR: [-0.15, 0.44, -0.2],
+  footL: [0.12, 0.5, 0.2],
+  footR: [-0.14, 0.44, -0.2],
   footTurnL: [0.35, 0, 0.1],
   footTurnR: [0.8, -0.55, -0.05],
 };

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { taperedCapsule } from '../../geometry/sdf';
 import { BODY } from '../body/build';
 import { createCharacterRig } from '../character-rig';
-import { HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LIGHT_REACH } from '../motion/attacks';
+import { HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LIGHT_REACH } from '../motion/moves/attacks';
 import { GUARD } from '../motion/guard';
 import { BONE_INDEX } from '../rig/skeleton';
 import { skinPositions } from '../rig/skinning';

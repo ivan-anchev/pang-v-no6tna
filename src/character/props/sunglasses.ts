@@ -58,7 +58,14 @@ function arm(x: number, y: number, z: number): number {
   return roundedBox(x - out, y - height, z - 3.7, 0.08, 0.2, 5.8, 0.07);
 }
 
-const lenses: Sdf = (x, y, z) => smax(lensOutline(Math.abs(x), y) - 0.1, Math.abs(fromFront(x, z) - 0.03) - 0.07, 0.04);
+/** Each lens is domed a little, so the room slides across it as his head turns instead of flashing on and off. */
+const LENS_DOME = { x: 3.4, y: 0.1, radius: 16 };
+
+const lenses: Sdf = (px, y, z) => {
+  const x = Math.abs(px);
+  const fallenAway = ((x - LENS_DOME.x) ** 2 + (y - LENS_DOME.y) ** 2) / (2 * LENS_DOME.radius);
+  return smax(lensOutline(x, y) - 0.1, Math.abs(fromFront(x, z) - 0.12 + fallenAway) - 0.07, 0.04);
+};
 
 export function buildFrame(): PartGeometry {
   return { ...meshSdf(frame, { min: [-8.6, -3, -5.6], max: [8.6, 2.6, 11.3] }, 0.07), extras: {} };

@@ -1,6 +1,6 @@
-import type { Pose } from '../rig/pose';
-import { GUARD } from './guard';
-import { createMove, throughTheChain, type Move } from './track';
+import type { Pose } from '../../rig/pose';
+import { GUARD } from '../guard';
+import { createMove, throughTheChain, type Move } from '../track';
 
 /** Straight right at full stretch: hips and shoulders square up, left hand stays home. */
 export const LIGHT_REACH: Pose = {
@@ -75,7 +75,7 @@ export const HEAVY_REACH: Pose = {
 
 export type Attack = 'light' | 'heavy';
 
-export const MOVES: Record<Attack, Move> = {
+export const ATTACKS: Record<Attack, Move> = {
   light: createMove(GUARD, 0.46, [
     { time: 0.05, pose: { hipsTurn: [0.02, -0.6, 0] } },
     { time: 0.17, pose: LIGHT_REACH },

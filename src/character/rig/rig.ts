@@ -9,10 +9,19 @@ import {
 
 /** How much of a wrist's twist the forearm takes up, so a sleeve turns gradually. */
 const FOREARM_TWIST_SHARE = 0.6;
-/** Limbs stop just short of dead straight, where knees and elbows would pop. */
-const MAX_REACH = 0.995;
+/** A limb eases towards almost straight: close to full stretch it falls ever further short, so its joint never snaps open. */
+const STRETCH = { from: 0.97, to: 0.997 };
+
 /** Sole of the shoe below the ball-of-foot joint. */
 const BALL_HEIGHT = 0.03;
+
+/** How he holds something to his lips, all as in the bind pose: where its end is in his left hand, his lips, and how the hand is turned then. */
+export interface Sip {
+  tip: Vec3;
+  lips: Vec3;
+  knuckles: Vec3;
+  back: Vec3;
+}
 
 interface Limb {
   /** What the limb hangs from. */
@@ -37,7 +46,7 @@ export class Rig {
   private readonly handBind: Record<Side, Quaternion>;
   private readonly bindInverses: Record<BoneName, Matrix4>;
 
-  constructor(fingers: Record<Side, FingerJoints>) {
+  constructor(fingers: Record<Side, FingerJoints>, private readonly sip: Sip) {
     this.bones = createBones(fingers);
     this.arms = {
       L: createLimb('clavicleL', 'upperArmL', 'forearmL', 'handL', new Vector3(0, 0, 1)),
@@ -79,6 +88,18 @@ export class Rig {
     }
   }
 
+  /** Where the middle of his belly would be if it never lagged behind him. */
+  restingPaunch(): Vector3 {
+    return new Vector3(...BIND_JOINTS.paunch).sub(new Vector3(...BIND_JOINTS.belly)).applyMatrix4(this.placement('belly'));
+  }
+
+  /** Moves it off that by `swing`, in character space. */
+  swingPaunch(swing: Vector3): void {
+    const { paunch } = this.bones;
+    const upright = new Quaternion().setFromRotationMatrix(this.placement('belly')).invert();
+    paunch.position.set(...BIND_JOINTS.paunch).sub(new Vector3(...BIND_JOINTS.belly)).add(swing.clone().applyQuaternion(upright));
+  }
+
   private poseTrunk(pose: Pose): void {
     const { hips, spine, belly, chest, neck, head } = this.bones;
     hips.position.set(...pose.hips);
@@ -92,8 +113,24 @@ export class Rig {
 
   private poseGuardingArm(pose: Pose): void {
     this.poseShoulder('L', pose.shoulderL);
-    const lowerRotation = this.reachLimb(this.arms.L, new Vector3(...pose.wristL), new Vector3(...pose.elbowL));
-    this.poseHand('L', lowerRotation, new Vector3(...pose.knucklesL).normalize(), new Vector3(...pose.backL));
+    const { wrist, knuckles, back } = this.guardingHand(pose);
+    const lowerRotation = this.reachLimb(this.arms.L, wrist, new Vector3(...pose.elbowL));
+    this.poseHand('L', lowerRotation, knuckles, back);
+  }
+
+  /** Where the pose has the left hand, drawn towards the place where what it holds meets his lips. */
+  private guardingHand({ wristL, knucklesL, backL, stickToLips: [share] }: Pose) {
+    const wrist = new Vector3(...wristL);
+    const knuckles = new Vector3(...knucklesL).normalize();
+    const back = new Vector3(...backL).normalize();
+    if (share > 0) {
+      const head = this.placement('head').multiply(this.bindInverses.head);
+      knuckles.lerp(new Vector3(...this.sip.knuckles).transformDirection(head), share).normalize();
+      back.lerp(new Vector3(...this.sip.back).transformDirection(head), share).normalize();
+      const tipFromWrist = new Vector3(...this.sip.tip).sub(new Vector3(...BIND_JOINTS.handL)).applyQuaternion(this.handTurn('L', knuckles, back));
+      wrist.lerp(new Vector3(...this.sip.lips).applyMatrix4(head).sub(tipFromWrist), share);
+    }
+    return { wrist, knuckles, back };
   }
 
   private posePunchingArm(pose: Pose): void {
@@ -111,13 +148,18 @@ export class Rig {
   }
 
   private poseHand(side: Side, forearm: Quaternion, out: Vector3, towardsBack: Vector3): void {
-    const back = towardsBack.clone().addScaledVector(out, -towardsBack.dot(out)).normalize();
-    const hand = handRotation({ out, back }).multiply(this.handBind[side].clone().invert());
+    const hand = this.handTurn(side, out, towardsBack);
     const relative = forearm.clone().invert().multiply(hand);
     const twist = twistAbout(relative, bindHandFrame(side).out);
     const forearmShare = new Quaternion().slerp(twist, FOREARM_TWIST_SHARE);
     this.bones[`wristTwist${side}`].quaternion.copy(forearmShare);
     this.bones[`hand${side}`].quaternion.copy(forearmShare.clone().invert().multiply(relative));
+  }
+
+  /** How far a hand has turned from its bind pose when it points these ways. */
+  private handTurn(side: Side, out: Vector3, towardsBack: Vector3): Quaternion {
+    const back = towardsBack.clone().addScaledVector(out, -towardsBack.dot(out)).normalize();
+    return handRotation({ out, back }).multiply(this.handBind[side].clone().invert());
   }
 
   private poseLeg(pose: Pose, side: Side): void {
@@ -138,7 +180,7 @@ export class Rig {
     const start = new Vector3().setFromMatrixPosition(this.placement(limb.upper));
     const { upperLength: a, lowerLength: b } = limb;
     const toTarget = target.clone().sub(start);
-    const reach = Math.min(toTarget.length(), (a + b) * MAX_REACH);
+    const reach = easedReach(toTarget.length() / (a + b)) * (a + b);
     const direction = toTarget.normalize();
     const side = pole.clone().addScaledVector(direction, -pole.dot(direction)).normalize();
     const cos = (a * a + reach * reach - b * b) / (2 * a * reach);
@@ -160,6 +202,12 @@ export class Rig {
     this.bones[limb.lower].quaternion.copy(upperRotation.invert().multiply(lowerRotation));
     return lowerRotation;
   }
+}
+
+/** How far a limb goes for a target `wanted` away, both as shares of its length. */
+function easedReach(wanted: number): number {
+  const { from, to } = STRETCH;
+  return wanted <= from ? wanted : from + (to - from) * (1 - Math.exp((from - wanted) / (to - from)));
 }
 
 function createLimb(parent: BodyBone, upper: BodyBone, lower: BodyBone, end: BodyBone, lowerBendsTowards: Vector3): Limb {

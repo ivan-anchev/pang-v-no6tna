@@ -1,33 +1,40 @@
 import {
-  DoubleSide, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material,
+  DoubleSide, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material,
 } from 'three';
 import { buildParts } from './build/build-parts';
 import type { Parts } from './build/parts';
+import { Paunch } from './body/paunch';
 import { createCharacterRig } from './character-rig';
 import { bindSkin, createHeadFittings } from './head/create-head';
-import { inHeadSpace } from './head/head-space';
+import { LIPS, headToCharacter, inHeadSpace } from './head/head-space';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import { createCashmereMaterial } from './materials/cashmere';
 import { createSkinMaterial } from './materials/skin';
 import { createTrainerKnitMaterial } from './materials/trainer-knit';
 import { knitRelief, skinRelief } from './materials/textures';
-import { Animator, type Action } from './motion/animator';
-import type { Attack } from './motion/attacks';
+import { Animator, type Action, type Held, type Press } from './motion/animator';
 import { createIqos } from './props/iqos';
-import { BONE_NAMES } from './rig/skeleton';
+import { Vapour, type Breath } from './props/vapour';
+import type { Pose } from './rig/pose';
+import type { Rig } from './rig/rig';
+import { BIND_JOINTS, BONE_NAMES } from './rig/skeleton';
 import { DrapeBlend, garmentsOf } from './outfit/drape-blend';
 import { toBufferGeometry, toSkinnedGeometry } from './to-buffer-geometry';
 
 /** A character the stage can place, light and drive without knowing how he is made. */
 export interface Fighter {
-  /** Stands on y = 0 at its origin, facing +z. */
+  /** Stands on y = 0 at its origin, facing +z. He walks about inside it. */
   readonly object: Object3D;
   readonly action: Action;
+  /** How far forward of the object's origin he stands, in metres. */
+  readonly place: number;
   /** False when this copy of the project lacks the private files his head is made from; he then has no head. */
   readonly hasHead: boolean;
   wearsSunglasses: boolean;
-  /** Starts an attack; ignored, returning false, while another is still playing. */
-  attack: (attack: Attack) => boolean;
+  /** Starts a move that plays once; ignored, returning false, when he can't from what he is doing. */
+  press: (press: Press) => boolean;
+  /** Says what is held: he walks or stays down for as long as it is. */
+  steer: (held: Held) => void;
   update: (deltaSeconds: number) => void;
   /** Jumps to an exact moment of an action, for stills and frame-by-frame checks. */
   seek: (action: Action, time: number) => void;
@@ -42,7 +49,10 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
   const rig = createCharacterRig();
   const object = new Group();
   object.name = 'xiao-pang';
-  object.add(rig.root);
+  const body = new Group();
+  const vapour = new Vapour();
+  object.add(body, vapour.object);
+  body.add(rig.root);
   object.updateMatrixWorld(true);
   const skeleton = new Skeleton(BONE_NAMES.map((name) => rig.bones[name]));
   const materials = createMaterials();
@@ -52,7 +62,7 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
     mesh.bind(skeleton);
     mesh.frustumCulled = false;
     mesh.castShadow = mesh.receiveShadow = true;
-    object.add(mesh);
+    body.add(mesh);
     return mesh;
   };
   for (const hand of [parts.handL, parts.handR]) wear(toSkinnedGeometry(hand), materials.skin);
@@ -70,17 +80,31 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
   rig.bones.handL.add(createIqos());
 
   const sunglasses = createSunglasses(parts, materials);
+  const mouth: Mesh[] = [];
   if (likeness) {
-    wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief(), likeness));
-    rig.bones.head.add(inHeadSpace('head').add(createHeadFittings(likeness), sunglasses));
+    const fittings = createHeadFittings(likeness);
+    rig.bones.head.add(inHeadSpace('head').add(fittings.object, sunglasses));
+    mouth.push(wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief(), likeness)), fittings.beard);
   }
 
+  const paunch = new Paunch(rig);
   const animator = new Animator();
   const show = () => {
-    rig.apply(animator.pose());
+    const pose = animator.pose();
+    rig.apply(pose);
+    body.position.z = animator.place;
     for (const drape of drapes) drape.update();
+    const [aroundStick, pursed] = pose.mouth;
+    for (const mesh of mouth) mesh.morphTargetInfluences = [aroundStick, pursed];
+    return pose;
   };
-  show();
+  const seek = (action: Action, time: number) => {
+    animator.seek(action, time);
+    show();
+    paunch.settle(animator.place);
+    vapour.clear();
+  };
+  seek('idle', 0);
   return {
     object,
     hasHead: likeness !== null,
@@ -93,16 +117,28 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
     get action() {
       return animator.action;
     },
-    attack: (attack) => animator.attack(attack),
+    get place() {
+      return animator.place;
+    },
+    press: (press) => animator.press(press),
+    steer: (held) => animator.steer(held),
     update: (deltaSeconds) => {
       animator.advance(deltaSeconds);
-      show();
+      const pose = show();
+      paunch.update(deltaSeconds, animator.place);
+      vapour.update(deltaSeconds, breathOf(rig, pose, animator.place));
     },
-    seek: (action, time) => {
-      animator.seek(action, time);
-      show();
-    },
+    seek,
   };
+}
+
+/** The breath leaving his lips, straight ahead of his face and a little down. */
+function breathOf(rig: Rig, { mouth }: Pose, place: number): Breath {
+  const head = rig.placement('head');
+  const joint = new Vector3(...BIND_JOINTS.head);
+  const from = new Vector3(...headToCharacter(LIPS)).sub(joint).applyMatrix4(head);
+  from.z += place;
+  return { from, towards: new Vector3(0, -0.12, 1).transformDirection(head), strength: mouth[2] };
 }
 
 type Materials = ReturnType<typeof createMaterials>;

@@ -1,7 +1,7 @@
 import {
   CylinderGeometry, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Vector3, type BufferGeometry,
 } from 'three';
-import { roundedBox, smax, type Sdf } from '../../geometry/sdf';
+import { roundedBox, smax, type Sdf, type Vec3 } from '../../geometry/sdf';
 import { meshSdf } from '../../geometry/surface-nets';
 import { GRIPPED_BOX } from '../hands/sculpt';
 import { bindHandFrame } from '../rig/skeleton';
@@ -15,6 +15,15 @@ import { toBufferGeometry } from '../to-buffer-geometry';
 const [HALF_WIDTH, HALF_DEPTH, HALF_LENGTH] = GRIPPED_BOX.half;
 const STICK_RADIUS = 0.36;
 const STICK_SHOWING = 2.5;
+
+/** The end of the stick that goes to his lips, in hand space. */
+export const STICK_END: Vec3 = alongDevice(HALF_LENGTH + STICK_SHOWING);
+
+/** A point on the device's long axis, in hand space. */
+function alongDevice(from: number): Vec3 {
+  const { centre: [a, b, c], tilt } = GRIPPED_BOX;
+  return [a + from * Math.sin(tilt), b, c + from * Math.cos(tilt)];
+}
 
 const body: Sdf = (x, y, z) => {
   let d = roundedBox(x, y, z, HALF_WIDTH, HALF_DEPTH, HALF_LENGTH, 0.78);

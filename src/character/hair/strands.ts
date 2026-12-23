@@ -4,6 +4,7 @@ import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
  * Turns polylines, `userData.pointsPerStrand` points each, into ribbons that the hair material faces
  * towards the camera: two vertices per point. The polylines carry `normal` (out of the skin, to light a
  * strand as part of the mass), `color`, and `_strand`: width, a random shade, and how exposed it is.
+ * Morphs of the polylines carry over.
  */
 export function ribbons(polylines: BufferGeometry): BufferGeometry {
   const perStrand: number = polylines.userData['pointsPerStrand'];
@@ -45,5 +46,18 @@ export function ribbons(polylines: BufferGeometry): BufferGeometry {
   const geometry = new BufferGeometry();
   for (const [name, array] of Object.entries(ribbon)) geometry.setAttribute(name, new BufferAttribute(array, array.length / (points.count * 2)));
   geometry.setIndex(new BufferAttribute(index, 1));
+  if (polylines.morphAttributes.position) {
+    geometry.morphAttributes.position = polylines.morphAttributes.position.map((moves) => onBothEdges(moves as BufferAttribute));
+    geometry.morphTargetsRelative = polylines.morphTargetsRelative;
+  }
   return geometry;
+}
+
+/** Repeats what each point of a polyline carries for the two edges of its ribbon. */
+function onBothEdges(perPoint: BufferAttribute): BufferAttribute {
+  const { itemSize, count } = perPoint;
+  const repeated = new Float32Array(count * itemSize * 2);
+  for (let i = 0; i < count * 2; i++)
+    for (let c = 0; c < itemSize; c++) repeated[i * itemSize + c] = perPoint.getComponent(i >> 1, c);
+  return new BufferAttribute(repeated, itemSize);
 }

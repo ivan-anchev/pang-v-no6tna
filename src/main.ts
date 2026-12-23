@@ -1,5 +1,5 @@
 import { Timer, Vector2, Vector3 } from 'three';
-import { createXiaoPang, hairViewport, type Action, type Fighter } from './character';
+import { ACTIONS, createXiaoPang, hairViewport, type Fighter } from './character';
 import { StageCamera, VIEWS, type View } from './stage/cameras';
 import { createHud, type Hud } from './stage/hud';
 import { createRenderer, createStage } from './stage/stage';
@@ -25,6 +25,7 @@ async function start(): Promise<void> {
   addEventListener('resize', fitToWindow);
 
   const fighter = await createXiaoPang(hud.showProgress);
+  // He faces along the stage, so his way forward is the camera's right.
   fighter.object.rotation.y = Math.PI / 2;
   stage.add(fighter.object);
   await renderer.compileAsync(stage, view.camera);
@@ -37,7 +38,9 @@ async function start(): Promise<void> {
   timer.connect(document);
   renderer.setAnimationLoop((now) => {
     timer.update(now);
-    if (!still) fighter.update(Math.min(timer.getDelta(), LONGEST_FRAME));
+    const elapsed = Math.min(timer.getDelta(), LONGEST_FRAME);
+    if (!still) fighter.update(elapsed);
+    view.follow(fighter.place, elapsed);
     hud.showAction(fighter.action);
     view.update();
     renderer.render(stage, view.camera);
@@ -50,7 +53,8 @@ function connectControls(hud: Hud, fighter: Fighter, view: StageCamera): void {
     view.show(name);
     hud.showView(name);
   });
-  hud.onAttack((attack) => fighter.attack(attack));
+  hud.onPress((press) => fighter.press(press));
+  hud.onHold((held) => fighter.steer(held));
   hud.onSunglasses(() => wearSunglasses(hud, fighter, !fighter.wearsSunglasses));
 }
 
@@ -74,7 +78,7 @@ function applyAddress(fighter: Fighter, view: StageCamera, hud: Hud): boolean {
   wearSunglasses(hud, fighter, query.get('sunglasses') !== 'off');
 
   const [name, time] = (query.get('still') ?? '').split(':');
-  const action = (['idle', 'light', 'heavy'] satisfies Action[]).find((known) => known === name);
+  const action = ACTIONS.find((known) => known === name);
   if (!action) return false;
   fighter.seek(action, Number(time ?? 0));
   return true;

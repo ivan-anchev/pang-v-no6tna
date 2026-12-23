@@ -6,7 +6,10 @@ const LIKENESS_FOLDER = '/local-assets/xiao-pang/';
 
 /** The reconstructed head, in head space. */
 export interface Likeness {
-  /** Has `uv` for the maps below and `_surface`: roughness, ambient light, translucency, pore depth. */
+  /**
+   * Has `uv` for the maps below and `_surface`: roughness, ambient light, translucency, pore depth.
+   * Its two morphs are his mouth closed round a stick, and pursed to blow; the beard has the same two.
+   */
   skin: BufferGeometry;
   teeth: BufferGeometry;
   gums: BufferGeometry;

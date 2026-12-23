@@ -49,8 +49,9 @@ function createKeyLight(): DirectionalLight {
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.006;
   const { camera } = key.shadow;
-  [camera.left, camera.right, camera.top, camera.bottom] = [-1.35, 1.35, 1.35, -1.35];
-  [camera.near, camera.far] = [2, 10];
+  // Takes in the whole stretch of floor he moves on.
+  [camera.left, camera.right, camera.top, camera.bottom] = [-2.6, 2.6, 2, -2];
+  [camera.near, camera.far] = [1, 12];
   key.add(key.target);
   key.target.position.sub(key.position);
   return key;

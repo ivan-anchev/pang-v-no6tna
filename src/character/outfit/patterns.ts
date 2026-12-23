@@ -2,6 +2,7 @@ import { clamp, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '..
 import type { Bounds } from '../../geometry/surface-nets';
 import { bindToBody } from '../body/build';
 import { CUTTING_BODY, withArmRaised } from '../body/cutting-stance';
+import { bindToPaunch } from '../body/paunch';
 import { BIND_JOINTS } from '../rig/skeleton';
 import type { SkinWeights } from '../rig/skinning';
 import { ZIP_TOP, aboveSeam, atNeckline, bindOuterwear, insideOpening, neckColumn } from './neckline';
@@ -121,7 +122,7 @@ export const JACKET: GarmentPattern = {
   // The cloth stops under the zip's edges, a little short of the opening.
   zip: (x, y, z) => ({ across: z > 0 && y < ZIP_TOP ? x : 1, parted: insideOpening(x, y, z) + 0.0035 }),
   rib: jacketRib,
-  bind: (positions) => bindOuterwear(positions, CUTTING_BODY),
+  bind: (positions) => bindToPaunch(positions, bindOuterwear(positions, CUTTING_BODY)),
   overHips: 0.023,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };

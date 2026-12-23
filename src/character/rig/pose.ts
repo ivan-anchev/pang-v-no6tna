@@ -36,6 +36,10 @@ export interface Pose {
   /** [heel lift, turn out to his left, knee drift to his left] */
   footTurnL: Vec3;
   footTurnR: Vec3;
+  /** [how far the left hand has brought the IQOS's stick to his lips, 0 to 1, unused, unused]. At 1 it stays there wherever his head goes. */
+  stickToLips: Vec3;
+  /** [lips closed round the stick, lips pursed to blow, breath blown out], each 0 to 1. */
+  mouth: Vec3;
 }
 
 export type Channel = keyof Pose;
@@ -45,6 +49,14 @@ export function mapPose(pose: Pose, map: (value: Vec3, channel: Channel) => Vec3
   return Object.fromEntries(
     Object.entries(pose).map(([channel, value]) => [channel, map(value, channel as Channel)]),
   ) as unknown as Pose;
+}
+
+/** Works out one pose from the matching numbers of others. */
+export function combinePoses(poses: readonly [Pose, ...Pose[]], combine: (...values: number[]) => number): Pose {
+  return mapPose(poses[0], (_, channel) => {
+    const along = (axis: 0 | 1 | 2) => combine(...poses.map((pose) => pose[channel][axis]));
+    return [along(0), along(1), along(2)];
+  });
 }
 
 export function addPose(base: Pose, offset: PartialPose): Pose {
