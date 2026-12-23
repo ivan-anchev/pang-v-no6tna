@@ -56,9 +56,9 @@ function bothSides(build: (side: SideHelper) => BodyPart[]): BodyPart[] {
 /** Distance, in metres, over which one body part hands cloth over to the next. */
 const JOINT_SOFTNESS = 0.045;
 
-/** Makes clothes follow whichever parts of the body they lie on. */
-export function bindToBody(positions: Float32Array): SkinWeights {
-  const influences = BODY.map(({ bone, from, to, fromRadius, toRadius }) => ({
+/** Makes clothes follow whichever parts of the body they lie on. `body` stands as it did when the clothes were cut. */
+export function bindToBody(positions: Float32Array, body = BODY): SkinWeights {
+  const influences = body.map(({ bone, from, to, fromRadius, toRadius }) => ({
     bone: BONE_INDEX[bone],
     distance: (x: number, y: number, z: number) => taperedCapsule(x, y, z, ...from, ...to, fromRadius, toRadius),
   }));

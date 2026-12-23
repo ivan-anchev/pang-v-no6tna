@@ -1,5 +1,6 @@
 import { Color, DoubleSide, MeshPhysicalMaterial, type Texture } from 'three';
 import { DIRECT_LIGHTING, REST_FRAGMENT_PARS, REST_VERTEX_MAIN, REST_VERTEX_PARS, patchShader } from './patch';
+import { SLEEVE_LEAN } from '../outfit/patterns';
 import { KNIT } from './textures';
 
 /** Dusty mauve-brown, between purple and brown. */
@@ -54,7 +55,7 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       if (!gl_FrontFacing && vFinish.w > 0.34) discard;
       if (vZip.y > 0.0) discard;
       // Knit runs down each panel: straight down the body and legs, along the arm on sleeves.
-      float sleeve = abs(vGrain) > 0.32 ? sign(vGrain) * 0.643 : 0.0;
+      float sleeve = abs(vGrain) > ${(SLEEVE_LEAN / 2).toFixed(3)} ? sign(vGrain) * ${SLEEVE_LEAN.toFixed(3)} : 0.0;
       vec3 down = vec3(sleeve, -sqrt(1.0 - sleeve * sleeve), 0.0);
       vec3 across = vec3(-down.y, down.x, 0.0);
       // Which way the cloth faced before it was draped: a fold turns the cloth, but not the stitches in it.

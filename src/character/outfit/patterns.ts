@@ -1,11 +1,12 @@
 import { clamp, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
 import type { Bounds } from '../../geometry/surface-nets';
 import { bindToBody } from '../body/build';
+import { CUTTING_BODY, withArmRaised } from '../body/cutting-stance';
 import { BIND_JOINTS } from '../rig/skeleton';
 import type { SkinWeights } from '../rig/skinning';
 import { ZIP_TOP, aboveSeam, atNeckline, bindOuterwear, insideOpening, neckColumn } from './neckline';
 
-/** How a garment is cut: its shape around the bind pose, its openings, and where fabric is spare or sewn. */
+/** How a garment is cut: its shape around the cutting stance, its openings, and where fabric is spare or sewn. */
 export interface GarmentPattern {
   shape: Sdf;
   bounds: Bounds;
@@ -44,9 +45,12 @@ const SHAPE_MEMORY = 0.012;
 
 const J = BIND_JOINTS;
 const SHOULDER = J.upperArmL;
-const ELBOW = J.forearmL;
-const WRIST = J.handL;
+const ELBOW = withArmRaised(J.forearmL, 'L');
+const WRIST = withArmRaised(J.handL, 'L');
+const BEYOND_WRIST = withArmRaised([0.61, 0.998, -0.012], 'L');
 const ARM: Vec3 = normalize([WRIST[0] - SHOULDER[0], WRIST[1] - SHOULDER[1], WRIST[2] - SHOULDER[2]]);
+/** How far out a sleeve runs for each metre of its length. */
+export const SLEEVE_LEAN = ARM[0];
 const SLEEVE_LENGTH = Math.hypot(WRIST[0] - SHOULDER[0], WRIST[1] - SHOULDER[1], WRIST[2] - SHOULDER[2]) - 0.002;
 
 /** Distance down the arm from the shoulder joint, for either arm. */
@@ -59,7 +63,7 @@ function sleeve(x: number, y: number, z: number): number {
   const toCuff = SLEEVE_LENGTH - downSleeve(x, y, z);
   const gather = 1 - smoothstep(CUFF_RIB * 0.75, CUFF_RIB + 0.055, toCuff);
   const upper = taperedCapsule(ax, y, z, 0.15, 1.458, -0.012, ELBOW[0], ELBOW[1], ELBOW[2], 0.094, 0.076);
-  const lower = taperedCapsule(ax, y, z, ELBOW[0], ELBOW[1], ELBOW[2], 0.61, 0.998, -0.012, 0.076, 0.058);
+  const lower = taperedCapsule(ax, y, z, ELBOW[0], ELBOW[1], ELBOW[2], ...BEYOND_WRIST, 0.076, 0.058);
   return smin(upper, lower, 0.03) + gather * 0.02;
 }
 
@@ -75,9 +79,9 @@ function torso(x: number, y: number, z: number): number {
   return d + gather * 0.008;
 }
 
-/** 0 on the body of the jacket, 1 down the sleeve, switching at the drop-shoulder seam. */
-function armhole(x: number, y: number, z: number): number {
-  return downSleeve(x, y, z) - 0.005 - 0.12 * smoothstep(1.5, 1.38, y) * 0.35;
+/** Distance past the seam a sleeve is set in with: straight down from the point of the shoulder, then out under the arm. */
+function armhole(x: number, y: number): number {
+  return Math.abs(x) - 0.205 - 0.09 * smoothstep(1.46, 1.24, y);
 }
 
 /** The body stops just above the seam, inside the collar, and stays open where the zip is. */
@@ -85,7 +89,7 @@ const neckHole: Sdf = (x, y, z) => Math.max(Math.min(aboveSeam(x, y, z) - 0.006,
 
 export const JACKET: GarmentPattern = {
   shape: (x, y, z) => smin(smin(torso(x, y, z), sleeve(x, y, z), 0.05), neckColumn(x, y, z), 0.035),
-  bounds: { min: [-0.7, 0.84, -0.26], max: [0.7, 1.62, 0.3] },
+  bounds: { min: [-0.8, 0.84, -0.26], max: [0.8, 1.62, 0.3] },
   cut: (x, y, z) => Math.max(JACKET_HEM - y, downSleeve(x, y, z) - SLEEVE_LENGTH, neckHole(x, y, z)),
   slack: (x, y, z) => {
     const onSleeve = smoothstep(0.02, 0.12, downSleeve(x, y, z));
@@ -103,7 +107,7 @@ export const JACKET: GarmentPattern = {
   hem: (x, y, z) => 1 - atNeckline(x, y, z),
   seam: (x, y, z) =>
     nearestSeam(
-      armhole(x, y, z),
+      armhole(x, y),
       y - JACKET_HEM - HEM_RIB,
       SLEEVE_LENGTH - CUFF_RIB - downSleeve(x, y, z),
       z > 0 ? stitchedWithin(Math.abs(x) - ZIP_STITCHING, y - ZIP_TOP) : 1,
@@ -112,9 +116,9 @@ export const JACKET: GarmentPattern = {
   // The cloth stops under the zip's edges, a little short of the opening.
   zip: (x, y, z) => ({ across: z > 0 && y < ZIP_TOP ? x : 1, parted: insideOpening(x, y, z) + 0.0035 }),
   rib: jacketRib,
-  bind: bindOuterwear,
+  bind: (positions) => bindOuterwear(positions, CUTTING_BODY),
   overHips: 0.026,
-  grain: (x, y, z) => (armhole(x, y, z) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
+  grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };
 
 function jacketRib(x: number, y: number, z: number): { amount: number; angle: number } {

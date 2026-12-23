@@ -1,12 +1,13 @@
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import { meshSdf } from '../../geometry/surface-nets';
 import { collectEdges, compact, subdivide, vertexNormals, type Edge, type Subdivision } from '../../geometry/topology';
 import { BODY, type BodyPart } from '../body/build';
+import { CUTTING_BODY, standForCutting } from '../body/cutting-stance';
 import type { Pose } from '../rig/pose';
 import type { Rig } from '../rig/rig';
 import { BONE_INDEX, BONE_NAMES } from '../rig/skeleton';
-import { averageWeights, skinPositions, unskin, type SkinWeights } from '../rig/skinning';
+import { averageWeights, skinPositions, unskin, unskinPositions, type SkinWeights } from '../rig/skinning';
 import type { SkinnedPart } from '../skinned-part';
 import { ClothSim, type Collider } from './cloth-sim';
 import { foldOpenings } from './openings';
@@ -17,7 +18,7 @@ const MOVE_STEPS = 45;
 const SETTLE_STEPS = 45;
 
 /**
- * Cuts a garment around the bind pose, then drapes it over the body in each pose with a cloth
+ * Cuts a garment around the cutting stance, then drapes it over the body in each pose with a cloth
  * simulation. The first pose becomes the base shape and the others become morphs of it.
  */
 export function buildGarment(pattern: GarmentPattern, rig: Rig, poses: readonly Pose[]): SkinnedPart {
@@ -74,7 +75,9 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
     hold: Float32Array.from({ length: count }, (_, v) => pattern.hold(...at(v))),
     limb: Uint8Array.from({ length: count }, (_, v) => limbOf(BONE_NAMES[skin.indices[v * 4]!]!)),
   });
-  const colliders = BODY.map((part): Collider => ({
+  standForCutting(rig.bones);
+  const bind = unskinPositions(fabric.positions, skin, rig.skinMatrices());
+  const colliders = CUTTING_BODY.map((part): Collider => ({
     from: Float64Array.from(part.from), to: Float64Array.from(part.to),
     previousFrom: Float64Array.from(part.from), previousTo: Float64Array.from(part.to),
     fromRadius: part.fromRadius, toRadius: part.toRadius, limb: limbOf(part.bone),
@@ -84,13 +87,13 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
   let anchors = fabric.positions.slice();
   const moveTo = (matrices: readonly Matrix4[]) => {
     const next = new Float32Array(anchors.length);
-    skinPositions(fabric.positions, skin, matrices, next);
+    skinPositions(bind, skin, matrices, next);
     sim.carry(next, anchors);
     anchors = next;
     colliders.forEach((collider, i) => moveCollider(collider, BODY[i]!, matrices[BONE_INDEX[BODY[i]!.bone]]!));
   };
 
-  let from = BONE_NAMES.map(() => new Quaternion());
+  let from = BONE_NAMES.map((name) => rig.bones[name].quaternion.clone());
   let fromHips = rig.root.position.clone();
   return poses.map((pose) => {
     rig.apply(pose);
@@ -224,12 +227,12 @@ interface FineDrape {
 }
 
 function finishGarment(
-  pattern: GarmentPattern, coarseBind: Float32Array, fine: Subdivision, skin: SkinWeights, drapes: readonly FineDrape[],
+  pattern: GarmentPattern, coarseCut: Float32Array, fine: Subdivision, skin: SkinWeights, drapes: readonly FineDrape[],
 ): SkinnedPart {
   const lip = foldOpenings(fine.indices, fine.parents.length);
   const base = drapes[0]!;
-  const bind = fine.smooth(coarseBind);
-  const lipped = drapes.map((drape) => lip.extend(drape.positions, drape.normals, bind, pattern));
+  const flat = fine.smooth(coarseCut);
+  const lipped = drapes.map((drape) => lip.extend(drape.positions, drape.normals, flat, pattern));
   const source = (v: number) => lip.source[v]!;
   const total = lip.source.length;
 
@@ -242,7 +245,7 @@ function finishGarment(
   };
   for (let v = 0; v < total; v++) {
     const s = source(v) * 3;
-    const [x, y, z] = [bind[s]!, bind[s + 1]!, bind[s + 2]!];
+    const [x, y, z] = [flat[s]!, flat[s + 1]!, flat[s + 2]!];
     const grain = pattern.grain(x, y, z);
     const { amount, angle } = pattern.rib(x, y, z);
     const inside = lip.depth[v]!;

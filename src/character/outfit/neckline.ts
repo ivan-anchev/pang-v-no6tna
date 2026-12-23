@@ -1,5 +1,5 @@
 import { clamp, lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
-import { bindToBody } from '../body/build';
+import { bindToBody, type BodyPart } from '../body/build';
 import { bindNeck } from '../body/neck';
 import { mixWeights, type SkinWeights } from '../rig/skinning';
 
@@ -41,7 +41,7 @@ export function atNeckline(x: number, y: number, z: number): number {
 }
 
 /** Clothes hang on the body, except round the neckline, where they keep their distance from his neck. */
-export function bindOuterwear(positions: Float32Array): SkinWeights {
+export function bindOuterwear(positions: Float32Array, body?: readonly BodyPart[]): SkinWeights {
   const share = (v: number) => atNeckline(...(positions.subarray(v * 3, v * 3 + 3) as unknown as Vec3));
-  return mixWeights(bindToBody(positions), bindNeck(positions), share);
+  return mixWeights(bindToBody(positions, body), bindNeck(positions), share);
 }

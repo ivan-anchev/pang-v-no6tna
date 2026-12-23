@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { taperedCapsule } from '../../geometry/sdf';
 import { BODY } from '../body/build';
 import { characterFingerJoints } from '../hands/build-hand';
-import { HEAVY_REACH, HEAVY_WINDUP, LIGHT_REACH } from '../motion/attacks';
+import { HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LIGHT_REACH } from '../motion/attacks';
 import { GUARD } from '../motion/guard';
 import { Rig } from '../rig/rig';
 import { BONE_INDEX } from '../rig/skeleton';
@@ -32,6 +32,7 @@ describe('the track jacket collar', () => {
     ['the guard', GUARD],
     ['the light punch', LIGHT_REACH],
     ['the heavy wind-up', HEAVY_WINDUP],
+    ['the heavy over the top', HEAVY_OVER],
     ['the heavy at full reach', HEAVY_REACH],
   ])('never cuts into his neck in %s', (_, pose) => {
     const neck = BODY.find(({ bone }) => bone === 'neck')!;

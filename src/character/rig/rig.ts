@@ -1,5 +1,6 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import type { Vec3 } from '../../geometry/sdf';
+import { bladeFollowing, pointArm } from './arm';
 import type { Pose } from './pose';
 import {
   BIND_JOINTS, BONE_NAMES, SIDES, bindHandFrame, createBones,
@@ -25,7 +26,10 @@ interface Limb {
   lowerBind: Quaternion;
 }
 
-/** Drives the skeleton from poses: forward kinematics for the trunk, two-bone IK for the limbs. */
+/**
+ * Drives the skeleton from poses. The trunk and the punching arm are one chain turned joint by joint;
+ * the legs and the guarding arm reach for targets with two-bone IK.
+ */
 export class Rig {
   readonly bones: BoneMap;
   private readonly arms: Record<Side, Limb>;
@@ -55,10 +59,9 @@ export class Rig {
 
   apply(pose: Pose): void {
     this.poseTrunk(pose);
-    for (const side of SIDES) {
-      this.poseArm(pose, side);
-      this.poseLeg(pose, side);
-    }
+    this.poseGuardingArm(pose);
+    this.posePunchingArm(pose);
+    for (const side of SIDES) this.poseLeg(pose, side);
   }
 
   /** Bind-to-pose matrices in character space, in bone index order. */
@@ -85,24 +88,32 @@ export class Rig {
     chest.quaternion.setFromEuler(euler(pose.torsoTurn, 0.35));
     neck.quaternion.setFromEuler(euler(pose.neckTurn));
     head.quaternion.setFromEuler(euler(pose.headTurn));
-    for (const side of SIDES) {
-      const [raise, forward] = pose[`shoulder${side}`];
-      const mirror = side === 'L' ? 1 : -1;
-      this.bones[`clavicle${side}`].quaternion.setFromEuler(new Euler(0, -forward * mirror, raise * mirror, 'YZX'));
-    }
   }
 
-  private poseArm(pose: Pose, side: Side): void {
-    const target = new Vector3(...pose[`wrist${side}`]);
-    const lowerRotation = this.solveLimb(this.arms[side], target, new Vector3(...pose[`elbow${side}`]));
+  private poseGuardingArm(pose: Pose): void {
+    this.poseShoulder('L', pose.shoulderL);
+    const lowerRotation = this.reachLimb(this.arms.L, new Vector3(...pose.wristL), new Vector3(...pose.elbowL));
+    this.poseHand('L', lowerRotation, new Vector3(...pose.knucklesL).normalize(), new Vector3(...pose.backL));
+  }
 
-    const out = new Vector3(...pose[`knuckles${side}`]).normalize();
-    const back = new Vector3(...pose[`back${side}`]);
-    back.addScaledVector(out, -back.dot(out)).normalize();
-    const thumb = side === 'L' ? new Vector3().crossVectors(out, back) : new Vector3().crossVectors(back, out);
-    const hand = handRotation({ out, back, thumb }).multiply(this.handBind[side].clone().invert());
+  private posePunchingArm(pose: Pose): void {
+    const [raise, forward] = bladeFollowing(pose);
+    this.poseShoulder('R', [pose.shoulderR[0] + raise, pose.shoulderR[1] + forward, 0]);
+    const chest = new Quaternion().setFromRotationMatrix(this.placement('chest'));
+    const { upper, lower, hinge, knuckles, back } = pointArm(pose);
+    for (const direction of [upper, lower, hinge, knuckles, back]) direction.applyQuaternion(chest);
+    this.poseHand('R', this.pointLimb(this.arms.R, upper, lower, hinge), knuckles, back);
+  }
 
-    const relative = lowerRotation.clone().invert().multiply(hand);
+  private poseShoulder(side: Side, [raise, forward]: Vec3): void {
+    const mirror = side === 'L' ? 1 : -1;
+    this.bones[`clavicle${side}`].quaternion.setFromEuler(new Euler(0, -forward * mirror, raise * mirror, 'YZX'));
+  }
+
+  private poseHand(side: Side, forearm: Quaternion, out: Vector3, towardsBack: Vector3): void {
+    const back = towardsBack.clone().addScaledVector(out, -towardsBack.dot(out)).normalize();
+    const hand = handRotation({ out, back }).multiply(this.handBind[side].clone().invert());
+    const relative = forearm.clone().invert().multiply(hand);
     const twist = twistAbout(relative, bindHandFrame(side).out);
     const forearmShare = new Quaternion().slerp(twist, FOREARM_TWIST_SHARE);
     this.bones[`wristTwist${side}`].quaternion.copy(forearmShare);
@@ -117,17 +128,14 @@ export class Rig {
     const ankle = ankleFromBall.applyQuaternion(foot).add(new Vector3(...pose[`foot${side}`]));
     ankle.y += BALL_HEIGHT;
     const knee = new Vector3(0, 0, 1).applyQuaternion(heading).add(new Vector3(kneeDrift, 0, 0));
-    const lowerRotation = this.solveLimb(this.legs[side], ankle, knee);
+    const lowerRotation = this.reachLimb(this.legs[side], ankle, knee);
     this.bones[`foot${side}`].quaternion.copy(lowerRotation.invert().multiply(foot));
     this.bones[`toes${side}`].quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -lift);
   }
 
   /** Points the limb at the target with its middle joint towards `pole`; returns the lower segment's rotation. */
-  private solveLimb(limb: Limb, target: Vector3, pole: Vector3): Quaternion {
-    const upper = this.bones[limb.upper];
+  private reachLimb(limb: Limb, target: Vector3, pole: Vector3): Quaternion {
     const start = new Vector3().setFromMatrixPosition(this.placement(limb.upper));
-    const parentRotation = new Quaternion().setFromRotationMatrix(this.placement(limb.parent));
-
     const { upperLength: a, lowerLength: b } = limb;
     const toTarget = target.clone().sub(start);
     const reach = Math.min(toTarget.length(), (a + b) * MAX_REACH);
@@ -140,10 +148,15 @@ export class Rig {
     const lowerDirection = start.clone().addScaledVector(direction, reach).sub(middle).normalize();
     // The hinge axis is where the bind pose has it: across the limb, square to both segments.
     const hinge = new Vector3().crossVectors(direction, side).multiplyScalar(-1).normalize();
+    return this.pointLimb(limb, upperDirection, lowerDirection, hinge);
+  }
 
+  /** Turns both segments of a limb the given ways, folding about `hinge`; returns the lower segment's rotation. */
+  private pointLimb(limb: Limb, upperDirection: Vector3, lowerDirection: Vector3, hinge: Vector3): Quaternion {
+    const parentRotation = new Quaternion().setFromRotationMatrix(this.placement(limb.parent));
     const upperRotation = segmentRotation(upperDirection, hinge).multiply(limb.upperBind.clone().invert());
     const lowerRotation = segmentRotation(lowerDirection, hinge).multiply(limb.lowerBind.clone().invert());
-    upper.quaternion.copy(parentRotation.invert().multiply(upperRotation));
+    this.bones[limb.upper].quaternion.copy(parentRotation.invert().multiply(upperRotation));
     this.bones[limb.lower].quaternion.copy(upperRotation.invert().multiply(lowerRotation));
     return lowerRotation;
   }
@@ -170,7 +183,7 @@ function segmentRotation(direction: Vector3, hinge: Vector3): Quaternion {
 }
 
 /** Built from two axes only, so left and right hands both give proper rotations. */
-function handRotation({ out, back }: HandFrame): Quaternion {
+function handRotation({ out, back }: Pick<HandFrame, 'out' | 'back'>): Quaternion {
   return segmentRotation(out, back);
 }
 

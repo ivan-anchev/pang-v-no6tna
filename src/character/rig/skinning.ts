@@ -101,27 +101,33 @@ export function skinPositions(positions: Float32Array, skin: SkinWeights, matric
   }
 }
 
-/** Undoes skinning: finds the bind-pose positions and normals that skin back onto the given posed ones. */
+/** Undoes skinning: finds the bind-pose positions that skin back onto the given posed ones. */
+export function unskinPositions(posed: Float32Array, skin: SkinWeights, matrices: readonly Matrix4[]): Float32Array {
+  const positions = new Float32Array(posed.length);
+  const m = new Float64Array(12);
+  for (let at = 0; at < posed.length; at += 3) {
+    blendMatrix(m, skin, matrices, at / 3);
+    positions.set(solve3(m, posed[at]! - m[3]!, posed[at + 1]! - m[7]!, posed[at + 2]! - m[11]!), at);
+  }
+  return positions;
+}
+
+/** The same for positions together with their normals. */
 export function unskin(
   posed: { positions: Float32Array; normals: Float32Array },
   skin: SkinWeights,
   matrices: readonly Matrix4[],
 ): { positions: Float32Array; normals: Float32Array } {
-  const positions = new Float32Array(posed.positions.length);
   const normals = new Float32Array(posed.normals.length);
   const m = new Float64Array(12);
-  for (let v = 0; v < positions.length / 3; v++) {
+  for (let v = 0; v < normals.length / 3; v++) {
     blendMatrix(m, skin, matrices, v);
     const at = v * 3;
-    const p = solve3(m, posed.positions[at]! - m[3]!, posed.positions[at + 1]! - m[7]!, posed.positions[at + 2]! - m[11]!);
     const n = solve3(m, posed.normals[at]!, posed.normals[at + 1]!, posed.normals[at + 2]!);
     const length = Math.hypot(...n);
-    for (let axis = 0; axis < 3; axis++) {
-      positions[at + axis] = p[axis]!;
-      normals[at + axis] = n[axis]! / length;
-    }
+    for (let axis = 0; axis < 3; axis++) normals[at + axis] = n[axis]! / length;
   }
-  return { positions, normals };
+  return { positions: unskinPositions(posed.positions, skin, matrices), normals };
 }
 
 /** Solves the 3 × 3 part of a blended matrix; near-collapsed joints are damped instead of exploding. */

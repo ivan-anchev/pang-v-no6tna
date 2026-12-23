@@ -20,17 +20,39 @@ const at = (rig: Rig, bone: BodyBone) => new Vector3().setFromMatrixPosition(rig
 const boneLength = (rig: Rig, from: BodyBone, to: BodyBone) => at(rig, from).distanceTo(at(rig, to));
 
 describe('Rig', () => {
-  it('puts both wrists where the pose asks', () => {
-    const rig = posed({ wristL: [0.2, 1.2, 0.35], wristR: [-0.25, 1.5, 0.2] });
+  it('puts the guarding wrist where the pose asks', () => {
+    const rig = posed({ wristL: [0.2, 1.2, 0.35] });
     expect(at(rig, 'handL').distanceTo(new Vector3(0.2, 1.2, 0.35))).toBeLessThan(MILLIMETRE);
-    expect(at(rig, 'handR').distanceTo(new Vector3(-0.25, 1.5, 0.2))).toBeLessThan(MILLIMETRE);
   });
 
   it('points a straight arm at a target it cannot reach instead of stretching', () => {
-    const rig = posed({ wristR: [-0.2, 1.4, 5] });
-    const bindLength = new Vector3(...BIND_JOINTS.upperArmR).distanceTo(new Vector3(...BIND_JOINTS.forearmR));
-    expect(boneLength(rig, 'upperArmR', 'forearmR')).toBeCloseTo(bindLength, 6);
-    expect(at(rig, 'handR').z).toBeGreaterThan(at(rig, 'upperArmR').z + 0.5);
+    const rig = posed({ wristL: [0.2, 1.4, 5] });
+    const bindLength = new Vector3(...BIND_JOINTS.upperArmL).distanceTo(new Vector3(...BIND_JOINTS.forearmL));
+    expect(boneLength(rig, 'upperArmL', 'forearmL')).toBeCloseTo(bindLength, 6);
+    expect(at(rig, 'handL').z).toBeGreaterThan(at(rig, 'upperArmL').z + 0.5);
+  });
+
+  it('carries the whole punching arm along when the chest turns', () => {
+    const still = posed();
+    const turned = posed({ hipsTurn: [0, GUARD.hipsTurn[1] + 0.5, 0] });
+    expect(boneLength(turned, 'chest', 'handR')).toBeCloseTo(boneLength(still, 'chest', 'handR'), 6);
+    expect(at(turned, 'handR').distanceTo(at(still, 'handR'))).toBeGreaterThan(0.1);
+  });
+
+  it('lifts the shoulder with the upper arm', () => {
+    const [low, high] = [-1, 0.4].map((lift) => at(posed({ upperArmR: [0.5, lift, 0] }), 'upperArmR').y);
+    expect(high! - low!).toBeGreaterThan(0.04);
+  });
+
+  it('never folds the elbow backwards or through itself', () => {
+    const elbowAngle = (bend: number) => {
+      const rig = posed({ forearmR: [bend, 0, 0] });
+      const upper = at(rig, 'forearmR').sub(at(rig, 'upperArmR'));
+      return upper.angleTo(at(rig, 'handR').sub(at(rig, 'forearmR')));
+    };
+    expect(elbowAngle(-1)).toBeLessThan(0.15);
+    expect(elbowAngle(3.1)).toBeLessThan(2.6);
+    expect(elbowAngle(1)).toBeCloseTo(1, 3);
   });
 
   it('gives the same pose however many times it is applied', () => {

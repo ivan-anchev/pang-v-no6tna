@@ -19,6 +19,22 @@ interface ChannelKey {
   slope: Vec3;
 }
 
+/** The links a punch passes through, from the ground up. */
+const PUNCH_CHAIN: readonly (readonly Channel[])[] = [
+  ['hips', 'hipsTurn'], ['torsoTurn'], ['shoulderR', 'upperArmR'], ['forearmR'], ['handR'],
+];
+
+/** Keys for a pose his hips arrive in at `time` and every further link of the punch `lag` seconds after the one before. */
+export function throughTheChain(time: number, lag: number, pose: PartialPose): Key[] {
+  const chained = PUNCH_CHAIN.map((link, i) => ({ time: time + i * lag, pose: only(pose, (channel) => link.includes(channel)) }));
+  const rest = only(pose, (channel) => !PUNCH_CHAIN.flat().includes(channel));
+  return [...chained, { time, pose: rest }];
+}
+
+function only(pose: PartialPose, wanted: (channel: Channel) => boolean): PartialPose {
+  return Object.fromEntries(Object.entries(pose).filter(([channel]) => wanted(channel as Channel)));
+}
+
 export function createMove(base: Pose, duration: number, keys: readonly Key[]): Move {
   const framed: Key[] = [{ time: 0, pose: base }, ...keys, { time: duration, pose: base }];
   const channels = mapToChannels(base, framed);

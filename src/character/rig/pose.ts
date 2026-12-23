@@ -3,7 +3,10 @@ import type { Vec3 } from '../../geometry/sdf';
 /**
  * A pose is a set of animatable channels, all three numbers, so any two poses blend channel by channel.
  * Positions are metres in character space. Rotations are radians as [pitch, yaw, roll]: pitch bends
- * forward, yaw turns to his left, roll tips to his right. Hands and feet are targets that IK reaches for.
+ * forward, yaw turns to his left, roll tips to his right.
+ *
+ * The right arm throws the punches, so it hangs off the chest as one chain of joint angles: whatever the
+ * trunk does carries it along. The left arm guards and the feet stand, so those are targets for IK.
  */
 export interface Pose {
   hips: Vec3;
@@ -12,19 +15,21 @@ export interface Pose {
   torsoTurn: Vec3;
   neckTurn: Vec3;
   headTurn: Vec3;
-  /** [raise, bring forward, unused] of each shoulder girdle. */
+  /** [raise, bring forward, unused] of each shoulder girdle, for the right one on top of following its arm. */
   shoulderL: Vec3;
   shoulderR: Vec3;
   wristL: Vec3;
-  wristR: Vec3;
-  /** Where each elbow points. */
+  /** Where the elbow points. */
   elbowL: Vec3;
-  elbowR: Vec3;
   /** Direction from wrist to knuckles, and from the palm to the back of the hand. */
   knucklesL: Vec3;
-  knucklesR: Vec3;
   backL: Vec3;
-  backR: Vec3;
+  /** Upper arm seen from the chest: [swing from straight out to the side towards the front, lift above level, turn of the forearm from forwards to upwards]. */
+  upperArmR: Vec3;
+  /** [bend of the elbow, turn of the palm upwards, unused] */
+  forearmR: Vec3;
+  /** Bend of the wrist: [towards the back of the hand, towards the thumb, unused]. */
+  handR: Vec3;
   /** Ball of each foot on the floor. */
   footL: Vec3;
   footR: Vec3;

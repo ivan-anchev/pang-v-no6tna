@@ -44,12 +44,12 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/character/` is everything about him. The rest of the page sees only what `index.ts` exports: `createXiaoPang()` and the `Fighter` it returns.
   - `body`, `hands`, `outfit`, `props` make the geometry in code. `build` runs that in web workers while the page loads.
   - `head` loads the private likeness, and `hair` turns its strands into ribbons.
-  - `rig` and `motion` hold the skeleton, the poses and the timing of each move.
+  - `rig` and `motion` hold the skeleton, the poses and the timing of each move. His punching arm is one chain of joint angles hanging off the chest; the guarding arm and the legs reach for targets.
   - `materials` holds the skin, hair and cashmere shaders.
 - `src/stage/` is the studio, the cameras and the on-screen controls. It knows nothing about how he is made.
 - `src/geometry/` is shared modelling maths.
 
-Clothes are cut round the body and draped by a cloth simulation once per key pose while loading. The page then blends between those drapes, so nothing is simulated during play.
+Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose while loading. The page then blends between those drapes, so nothing is simulated during play.
 
 ## His head
 

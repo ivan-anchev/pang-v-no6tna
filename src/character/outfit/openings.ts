@@ -16,7 +16,7 @@ interface Lip {
   /** 0 on the outside, rising to 1 up inside the opening. */
   depth: number[];
   extend: (
-    positions: Float32Array, normals: Float32Array, bind: Float32Array, pattern: GarmentPattern,
+    positions: Float32Array, normals: Float32Array, flat: Float32Array, pattern: GarmentPattern,
   ) => { positions: Float32Array; normals: Float32Array };
 }
 
@@ -41,7 +41,7 @@ export function foldOpenings(indices: Uint32Array, vertexCount: number): Lip {
     indices: Uint32Array.from([...indices, ...strip]),
     source,
     depth,
-    extend: (positions, normals, bind, pattern) => {
+    extend: (positions, normals, flat, pattern) => {
       const outPositions = new Float32Array(source.length * 3);
       const outNormals = new Float32Array(source.length * 3);
       outPositions.set(positions);
@@ -49,7 +49,7 @@ export function foldOpenings(indices: Uint32Array, vertexCount: number): Lip {
       EDGE_FOLD.forEach(({ inward, back }, level) => rim.forEach((v) => {
         const i = v * 3;
         const to = ring(level + 1, v) * 3;
-        const at: Vec3 = [bind[i]!, bind[i + 1]!, bind[i + 2]!];
+        const at: Vec3 = [flat[i]!, flat[i + 1]!, flat[i + 2]!];
         const into = intoGarment(pattern, ...at);
         const turned = back * pattern.hem(...at);
         for (let axis = 0; axis < 3; axis++) {

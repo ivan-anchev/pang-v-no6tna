@@ -13,7 +13,7 @@ import { IDLE_LOOP } from './idle';
 const FRAME = 1 / 60;
 /** How far clothes stand off the body. */
 const SLEEVE_THICKNESS = 0.03;
-const TRACKED: readonly BodyBone[] = ['head', 'handL', 'handR', 'footL', 'footR', 'hips', 'forearmL', 'forearmR'];
+const TRACKED: readonly BodyBone[] = ['head', 'chest', 'handL', 'handR', 'footL', 'footR', 'hips', 'forearmL', 'forearmR', 'upperArmL', 'upperArmR'];
 type Joints = Record<string, Vector3>;
 
 const rig = new Rig(characterFingerJoints());
@@ -106,20 +106,81 @@ describe('heavy compared with light', () => {
     expect(reachOf(heavy)).toBeGreaterThan(reachOf(light) + 0.15);
   });
 
-  it('winds up behind him with a raised elbow, then comes over the top', () => {
-    const start = heavy[0]!;
+  it('winds up behind him with the elbow out at shoulder height', () => {
     const woundUp = heavy.reduce((back, frame) => (frame.handR!.z < back.handR!.z ? frame : back));
     expect(woundUp.handR!.z).toBeLessThan(-0.25);
-    expect(woundUp.forearmR!.y).toBeGreaterThan(start.forearmR!.y + 0.2);
-    expect(Math.max(...heavy.map(({ handR }) => handR!.y))).toBeGreaterThan(start.handR!.y + 0.15);
+    expect(Math.abs(woundUp.forearmR!.y - woundUp.upperArmR!.y)).toBeLessThan(0.08);
   });
 
-  it('throws his weight forward, which the light one does not', () => {
+  it('throws his weight forward, which the light one does not, without folding at the waist', () => {
     const lean = (frames: Joints[]) => Math.max(...frames.map(({ head }) => head!.z)) - frames[0]!.head!.z;
-    expect(lean(heavy)).toBeGreaterThan(0.4);
+    expect(lean(heavy)).toBeGreaterThan(0.28);
     expect(lean(light)).toBeLessThan(lean(heavy) / 2);
+    const tilt = ({ hips, chest }: Joints) => chest!.clone().sub(hips!).angleTo(new Vector3(0, 1, 0));
+    expect(Math.max(...heavy.map(tilt))).toBeLessThan(0.5);
   });
 });
+
+describe.each(['light', 'heavy'] as const)('the punching arm in the %s attack', (attack) => {
+  const frames = play(attack);
+  const straightest = frames.reduce((best, frame, i) => (elbowBend(frame) < elbowBend(frames[best]!) ? i : best), 0);
+
+  it('keeps the shoulder well above the chest joint all the way', () => {
+    expect(Math.min(...frames.map(({ upperArmR, chest }) => upperArmR!.y - chest!.y))).toBeGreaterThan(0.1);
+  });
+
+  it('opens the elbow steadily up to the reach and closes it steadily after', () => {
+    const bends = frames.map(elbowBend);
+    const changes = bends.slice(1).map((bend, i) => bend - bends[i]!);
+    const wobble = 0.03;
+    expect(Math.max(...changes.slice(0, straightest))).toBeLessThan(wobble);
+    expect(Math.min(...changes.slice(straightest))).toBeGreaterThan(-wobble);
+    expect(bends[straightest]).toBeLessThan(0.45);
+  });
+
+  it('moves every joint without a jump', () => {
+    const steps = frames.slice(1).map((frame, i) => furthestApart(frame, frames[i]!));
+    const jerks = steps.slice(1).map((step, i) => Math.abs(step - steps[i]!));
+    expect(Math.max(...steps)).toBeLessThan(0.21);
+    expect(Math.max(...jerks)).toBeLessThan(0.07);
+  });
+
+  it('reaches out level from the shoulder, the fist no higher than it', () => {
+    const { upperArmR: shoulder, forearmR: elbow, handR: fist } = frames[straightest]!;
+    expect(Math.abs(elbow!.y - shoulder!.y)).toBeLessThan(0.08);
+    expect(fist!.y).toBeLessThan(shoulder!.y);
+    expect(fist!.y).toBeGreaterThan(shoulder!.y - 0.15);
+  });
+});
+
+it('starts the heavy swing in the hips, then chest, upper arm and elbow, each a little ahead of the next', () => {
+  const swing = Array.from({ length: 300 }, (_, i) => {
+    const joints = jointsAt('heavy', 0.4 + i / 1000);
+    const upperArm = joints.forearmR!.clone().sub(joints.upperArmR!);
+    return [heading(facing('hips')), heading(facing('chest')), heading(upperArm), -elbowBend(joints)];
+  });
+  const begins = swing[0]!.map((_, link) => {
+    const turned = swing.map((links) => links[link]!);
+    const [least, most] = [Math.min(...turned), Math.max(...turned)];
+    return turned.findIndex((turn) => turn > least + (most - least) / 10);
+  });
+  expect(begins).toEqual([...new Set(begins)].sort((a, b) => a - b));
+});
+
+function facing(bone: BodyBone): Vector3 {
+  return new Vector3(0, 0, 1).transformDirection(rig.placement(bone));
+}
+
+/** Turn to his left, zero at his left shoulder blade: nothing in a right-hand swing turns through there. */
+function heading({ x, z }: Vector3): number {
+  const seam = 0.75 * Math.PI;
+  return (Math.atan2(x, z) - seam + 2 * Math.PI) % (2 * Math.PI);
+}
+
+/** 0 for a straight arm. */
+function elbowBend({ upperArmR, forearmR, handR }: Joints): number {
+  return forearmR!.clone().sub(upperArmR!).angleTo(handR!.clone().sub(forearmR!));
+}
 
 /** Least distance between the device with its stick and the clothed right arm, trunk and head. */
 function deviceClearance(attack: Attack, time: number): number {
