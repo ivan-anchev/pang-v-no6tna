@@ -14,7 +14,7 @@ export function createEyeball(radius: number): Mesh {
   geometry.setAttribute('color', lidShade(geometry));
   return new Mesh(geometry, new MeshPhysicalMaterial({
     vertexColors: true,
-    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius), roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6,
+    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius), roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.7,
   }));
 }
 
@@ -23,15 +23,15 @@ function lidShade({ attributes: { position } }: SphereGeometry): BufferAttribute
   const shade = new Float32Array(position!.count * 3);
   for (let i = 0; i < position!.count; i++) {
     const [x, y] = [Math.abs(position!.getX(i)), position!.getY(i)];
-    shade.fill((1 - 0.6 * smoothstep(-0.05, 0.42, y)) * (1 - 0.45 * smoothstep(0.55, 1.3, x)) * (1 - 0.2 * smoothstep(-0.2, -0.45, y)), i * 3, i * 3 + 3);
+    shade.fill(0.8 * (1 - 0.7 * smoothstep(-0.12, 0.36, y)) * (1 - 0.6 * smoothstep(0.5, 1.2, x)) * (1 - 0.2 * smoothstep(-0.2, -0.45, y)), i * 3, i * 3 + 3);
   }
   return new BufferAttribute(shade, 3);
 }
 
-const SCLERA: Vec3 = [190, 172, 160];
+const SCLERA: Vec3 = [168, 150, 140];
 const VEIN: Vec3 = [186, 128, 116];
-const IRIS_OUTER: Vec3 = [58, 64, 52];
-const IRIS_INNER: Vec3 = [92, 68, 40];
+const IRIS_OUTER: Vec3 = [62, 67, 56];
+const IRIS_INNER: Vec3 = [92, 69, 44];
 
 /** Hazel: amber round the pupil, grey-green further out, with a dark rim. */
 function eyeTexture(irisRadius: number, pupilRadius: number): DataTexture {

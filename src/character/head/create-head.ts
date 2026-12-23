@@ -19,15 +19,16 @@ export interface HeadFittings {
 
 export function createHeadFittings(likeness: Likeness): HeadFittings {
   const object = new Group();
-  const hair = createHairMaterial('hair', { shine: 1.1 });
-  const coarse = createHairMaterial('beard', { shine: 0.35 });
+  const hair = createHairMaterial('hair', { shine: 0.85, cover: 2, body: 'mass' });
+  const fine = createHairMaterial('fine-hair', { shine: 0.9, cover: 1, body: 'wisps' });
+  const coarse = createHairMaterial('beard', { shine: 0.35, cover: 1, body: 'wisps' });
   const beard = createHair(likeness, 'beard', coarse);
   object.add(
     ...likeness.eyes.map(placeEyeball),
     new Mesh(likeness.teeth, new MeshPhysicalMaterial({ color: BEHIND_HIS_LIPS, roughness: 0.5, envMapIntensity: 0.2 })),
     new Mesh(likeness.gums, new MeshPhysicalMaterial({ color: 0x5a2522, roughness: 0.4 })),
     createHair(likeness, 'scalp', hair),
-    createHair(likeness, 'loose', hair),
+    createHair(likeness, 'loose', fine),
     createHair(likeness, 'bun', hair),
     beard,
     createHair(likeness, 'brows', coarse),
@@ -39,6 +40,8 @@ function createHair(likeness: Likeness, region: HairRegion, material: Material):
   const mesh = new Mesh(ribbons(likeness.strands[region]), material);
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
+  // See-through hair goes before the lenses in front of it.
+  if (material.transparent) mesh.renderOrder = -1;
   return mesh;
 }
 

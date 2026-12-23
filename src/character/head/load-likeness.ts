@@ -21,7 +21,7 @@ export interface Likeness {
   relief: Texture;
 }
 
-/** `loose` hairs escape the comb, `bun` is the length wound up at the back, and `brows` include the lashes. */
+/** `loose` hairs escape the comb or thin out along the hairline, `bun` is the length wound up at the back, and `brows` include the lashes. */
 export type HairRegion = 'scalp' | 'loose' | 'bun' | 'beard' | 'brows';
 
 /** Resolves to null when this copy of the project doesn't have the private files. */
