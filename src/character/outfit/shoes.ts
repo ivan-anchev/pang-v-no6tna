@@ -10,7 +10,7 @@ const HEEL = -0.092;
 const TOE = 0.208;
 const SOLE_HEIGHT = 0.031;
 
-export type ShoePiece = 'upper' | 'sole' | 'laces';
+type ShoePiece = 'upper' | 'sole' | 'laces';
 const SHAPES: Record<ShoePiece, Sdf> = { upper, sole, laces };
 
 export function buildShoe(side: Side, piece: ShoePiece): SkinnedPart {

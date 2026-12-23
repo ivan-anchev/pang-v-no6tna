@@ -1,0 +1,75 @@
+# pang-v
+
+A browser prototype of one fighter, Xiao Pang, for a side-camera fighting game. He stands in an idle guard, throws a quick straight right and a slow looping overhand right, and holds an IQOS in his left hand. Built with TypeScript, three.js and Vite.
+
+## Run it
+
+Needs Node 22 or newer, pnpm, and a browser with WebGL 2.
+
+```sh
+pnpm install
+pnpm dev        # http://localhost:5274
+```
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Serves the page with live reload |
+| `pnpm build` | Checks types, then writes `dist/` |
+| `pnpm preview` | Serves `dist/` on the same port |
+| `pnpm test` | Runs the unit tests |
+| `pnpm typecheck` | Checks types only |
+| `pnpm capture <folder> name="view=face"` | Saves views of the running page as PNGs, using the installed Chrome |
+
+His head comes from private files that are not in this repository. Without them the page still runs: he has no head, and a message says what is missing. See [His head](#his-head).
+
+## Controls
+
+| Key | Action |
+|---|---|
+| `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
+| `J` | Light punch |
+| `K` | Heavy punch |
+| `G` | Sunglasses on or off |
+| Drag, scroll | Orbit, zoom |
+
+The address can open the page on an exact picture. Options combine with `&`:
+
+- `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
+- `#still=heavy:0.74` holds one moment of `idle`, `light` or `heavy`, in seconds.
+- `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
+- `#sunglasses=off` takes them off.
+
+## How it is laid out
+
+- `src/character/` is everything about him. The rest of the page sees only what `index.ts` exports: `createXiaoPang()` and the `Fighter` it returns.
+  - `body`, `hands`, `outfit`, `props` make the geometry in code. `build` runs that in web workers while the page loads.
+  - `head` loads the private likeness, and `hair` turns its strands into ribbons.
+  - `rig` and `motion` hold the skeleton, the poses and the timing of each move.
+  - `materials` holds the skin, hair and cashmere shaders.
+- `src/stage/` is the studio, the cameras and the on-screen controls. It knows nothing about how he is made.
+- `src/geometry/` is shared modelling maths.
+
+Clothes are cut round the body and draped by a cloth simulation once per key pose while loading. The page then blends between those drapes, so nothing is simulated during play.
+
+## His head
+
+The head is reconstructed from private photos of a real person, so its files stay on the machines of people who have them. Git ignores `local-assets/`. The dev and preview servers read it from there, and a build never copies it into `dist/`. Never commit, upload or attach these files.
+
+`local-assets/xiao-pang/` holds four files, with units in centimetres, +z out of the face and +x to his left:
+
+| File | Contents |
+|---|---|
+| `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth), `teeth` and `gums`, and nodes `eyeL` and `eyeR` with a `radius` |
+| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `bun`, `beard` and `brows`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh |
+| `albedo.jpg` | Skin colour |
+| `relief.png` | Fine skin height, mid-grey where level |
+
+They were made on one Mac by fitting a face model to the photos, projecting the photos onto it and growing the hair along what they show. The scripts for that name the private photos, so they are not in the repository either.
+
+## Licences
+
+Everything in the repository is made for it: no downloaded models, textures or sounds.
+
+- [three.js](https://github.com/mrdoob/three.js), MIT, is the only runtime dependency.
+- The private `head.glb` is a fit of [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) Light, MIT, © 2020 USC Institute for Creative Technologies.
+- [MediaPipe](https://github.com/google-ai-edge/mediapipe), Apache-2.0, measured the photos during that fit. Nothing of it ships.

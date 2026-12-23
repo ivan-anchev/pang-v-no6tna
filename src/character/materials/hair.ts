@@ -1,7 +1,7 @@
 import { DoubleSide, MeshPhysicalMaterial, Vector2 } from 'three';
 import { DIRECT_LIGHTING, patchShader } from './patch';
 
-export interface HairLook {
+interface HairLook {
   /** Strength of the highlight that slides along the strands. */
   shine: number;
 }

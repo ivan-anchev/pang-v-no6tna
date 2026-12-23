@@ -8,7 +8,7 @@ const PORE_SCALE = 34;
 const RELIEF_DEPTH = '0.0008';
 
 /** Photographed skin, looked up by `uv`. */
-export interface SkinMaps {
+interface SkinMaps {
   albedo: Texture;
   /** Fine height, 0.5 where the skin is level. */
   relief: Texture;

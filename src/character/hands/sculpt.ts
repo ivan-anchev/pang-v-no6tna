@@ -148,7 +148,7 @@ function thumb(a: number, b: number, c: number, { points: [k, p, m, t], radii: [
   return smin(d, taperedCapsule(a, b, c, ...m, ...t, rm, rt), 0.35);
 }
 
-export interface NailPlate {
+interface NailPlate {
   centre: Vec3;
   /** Towards the fingertip, and outwards from the nail bed. */
   along: Vec3;

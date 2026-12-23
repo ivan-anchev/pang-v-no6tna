@@ -1,7 +1,7 @@
 import type { Material } from 'three';
 
 /** GLSL added to one of three's own shaders, so lights, shadows, skinning and tone mapping keep working. */
-export interface ShaderPatch {
+interface ShaderPatch {
   uniforms?: Record<string, { value: unknown }>;
   vertexPars?: string;
   /** Runs once skinning matrices are known, before the vertex is projected. */

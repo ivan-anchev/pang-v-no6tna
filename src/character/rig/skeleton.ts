@@ -34,10 +34,10 @@ const BODY_BONES = [
 
 export type Side = 'L' | 'R';
 export const SIDES = ['L', 'R'] as const;
-export const FINGERS = ['thumb', 'index', 'middle', 'ring', 'little'] as const;
+const FINGERS = ['thumb', 'index', 'middle', 'ring', 'little'] as const;
 export type Finger = (typeof FINGERS)[number];
 const PHALANGES = [1, 2, 3] as const;
-export type FingerBone = `${Finger}${(typeof PHALANGES)[number]}${Side}`;
+type FingerBone = `${Finger}${(typeof PHALANGES)[number]}${Side}`;
 
 export type BodyBone = (typeof BODY_BONES)[number][0];
 export type BoneName = BodyBone | FingerBone;

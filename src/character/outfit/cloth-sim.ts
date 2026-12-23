@@ -14,7 +14,7 @@ export interface Collider {
   padding: number;
 }
 
-export interface ClothSetup {
+interface ClothSetup {
   positions: Float32Array;
   indices: Uint32Array;
   /** How much longer the fabric is cut than the shape it starts in, per edge. */

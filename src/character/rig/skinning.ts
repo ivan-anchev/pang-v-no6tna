@@ -8,7 +8,7 @@ export interface SkinWeights {
 }
 
 /** Anything that pulls nearby vertices along with a bone. */
-export interface Influence {
+interface Influence {
   bone: number;
   distance: (x: number, y: number, z: number) => number;
 }
@@ -35,6 +35,13 @@ export function bindToInfluences(positions: ArrayLike<number>, influences: reado
   return result;
 }
 
+function addWeights(perBone: Map<number, number>, source: SkinWeights, vertex: number, share: number): void {
+  for (let slot = vertex * 4; slot < vertex * 4 + 4; slot++) {
+    const bone = source.indices[slot]!;
+    perBone.set(bone, (perBone.get(bone) ?? 0) + source.weights[slot]! * share);
+  }
+}
+
 function writeStrongest(out: SkinWeights, vertex: number, perBone: Map<number, number>): void {
   const strongest = [...perBone].sort((a, b) => b[1] - a[1]).slice(0, 4);
   const total = strongest.reduce((sum, [, weight]) => sum + weight, 0);
@@ -51,9 +58,7 @@ export function averageWeights(source: SkinWeights, pairs: readonly (readonly [n
   const perBone = new Map<number, number>();
   pairs.forEach((pair, v) => {
     perBone.clear();
-    for (const from of pair)
-      for (let slot = from * 4; slot < from * 4 + 4; slot++)
-        perBone.set(source.indices[slot]!, (perBone.get(source.indices[slot]!) ?? 0) + source.weights[slot]!);
+    for (const from of pair) addWeights(perBone, source, from, 1);
     writeStrongest(result, v, perBone);
   });
   return result;
@@ -67,16 +72,15 @@ export function mixWeights(from: SkinWeights, to: SkinWeights, share: (vertex: n
   for (let v = 0; v < count; v++) {
     perBone.clear();
     const towards = share(v);
-    for (const [source, part] of [[from, 1 - towards], [to, towards]] as const)
-      for (let slot = v * 4; slot < v * 4 + 4; slot++)
-        perBone.set(source.indices[slot]!, (perBone.get(source.indices[slot]!) ?? 0) + source.weights[slot]! * part);
+    addWeights(perBone, from, v, 1 - towards);
+    addWeights(perBone, to, v, towards);
     writeStrongest(result, v, perBone);
   }
   return result;
 }
 
 /** The blended bone matrix of a vertex, row by row in `out` (3 × 4). */
-export function blendMatrix(out: Float64Array, skin: SkinWeights, matrices: readonly Matrix4[], vertex: number): void {
+function blendMatrix(out: Float64Array, skin: SkinWeights, matrices: readonly Matrix4[], vertex: number): void {
   out.fill(0);
   for (let slot = vertex * 4; slot < vertex * 4 + 4; slot++) {
     const weight = skin.weights[slot]!;

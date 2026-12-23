@@ -8,7 +8,7 @@ function wave(time: number, cyclesPerLoop: number, phase = 0): number {
 }
 
 /** Small movements to add on top of any pose: breathing, a slow weight shift and restless hands. */
-export function idleSway(time: number): PartialPose {
+function idleSway(time: number): PartialPose {
   const breath = wave(time, 2);
   const shift = wave(time, 1);
   const bounce = wave(time, 4, 0.6);

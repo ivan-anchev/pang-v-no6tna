@@ -3,7 +3,7 @@ import { DIRECT_LIGHTING, REST_FRAGMENT_PARS, REST_VERTEX_MAIN, REST_VERTEX_PARS
 import { KNIT } from './textures';
 
 /** Dusty mauve-brown, between purple and brown. */
-export const CASHMERE_COLOUR = new Color(0x665359);
+const CASHMERE_COLOUR = new Color(0x665359);
 const FUZZ_COLOUR = new Color(0xbea5a3);
 
 /** Matte knit wool: no shine, light wrapping softly round folds, and a halo of fibre at grazing angles. */

@@ -8,7 +8,7 @@ import type { SkinnedPart } from '../skinned-part';
 import { FOREARM_INSIDE_SLEEVE, digitSegments, fingerJoints, nailEdge, nailPlates, palm, sculptHand, type HandShape } from './sculpt';
 
 /** The free right hand is a fist; the left closes round the IQOS. */
-export const HAND_SHAPE: Record<Side, HandShape> = { L: 'grip', R: 'fist' };
+const HAND_SHAPE: Record<Side, HandShape> = { L: 'grip', R: 'fist' };
 
 const CENTIMETRE = 0.01;
 const SCULPT_CELL = 0.085;
