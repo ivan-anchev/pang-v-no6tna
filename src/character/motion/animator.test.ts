@@ -5,7 +5,7 @@ import { Animator, type Action } from './animator';
 import { IDLE_LOOP } from './idle';
 import type { Attack } from './moves/attacks';
 import { deviceClearance } from './testing/clearance';
-import { SAMPLE_RATE, elbowBend, furthestApart, jointsOf, rig, type Joints } from './testing/performance';
+import { SAMPLE_RATE, deepestLull, elbowBend, furthestApart, jointsOf, rig, type Joints } from './testing/performance';
 
 const FRAME = 1 / 60;
 /** How far clothes stand off the body. */
@@ -205,15 +205,4 @@ function speedsAfterReach(attack: Attack) {
     joints: TURNING.map((bone, i) => ({ bone, speeds: pairs.map(([a, b]) => a.turns[i]!.angleTo(b.turns[i]!) * SAMPLE_RATE) })),
     points: TRAVELLING.map((bone) => ({ bone, speeds: pairs.map(([a, b]) => a.joints[bone].distanceTo(b.joints[bone]) * SAMPLE_RATE) })),
   };
-}
-
-/** The most a speed drops before it picks up again by as much: near 0 when it only rises and then falls. */
-function deepestLull(speeds: readonly number[]): number {
-  let peak = 0, low = 0, deepest = 0;
-  for (const speed of speeds) {
-    if (speed >= peak) peak = low = speed;
-    low = Math.min(low, speed);
-    deepest = Math.max(deepest, Math.min(peak, speed) - low);
-  }
-  return deepest;
 }

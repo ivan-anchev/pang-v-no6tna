@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BETWEEN_HIS_LIPS, headToCharacter } from '../../head/head-space';
 import { Animator, FLOOR_LIMIT, type Held, type Press } from '../animator';
 import { GUARD } from '../guard';
+import { WALK_BACK, WALK_FORWARD } from './walk';
 import { deviceClearance, kneesToBelly, stickEndTo } from '../testing/clearance';
-import { furthestApart, furthestSlide, perform, roughness, type Input, type Sample } from '../testing/performance';
+import { deepestLull, furthestApart, furthestSlide, perform, roughness, speedsOf, type Input, type Sample } from '../testing/performance';
 
 const hold = (at: number, held: Partial<Held>): Input => ({ at, hold: held });
 const press = (at: number, move: Press): Input => ({ at, press: move });
@@ -36,8 +37,16 @@ describe.each([['forward', 1], ['back', -1]] as const)('walking %s', (walk, way)
 
   it('runs from one step into the next without a jolt', () => {
     const { push, twist } = roughness(samples);
-    expect(push.value, push.joint).toBeLessThan(120);
-    expect(twist.value, twist.joint).toBeLessThan(520);
+    expect(push.value, push.joint).toBeLessThan(50);
+    expect(twist.value, twist.joint).toBeLessThan(230);
+  });
+
+  it('swings each foot through in one sweep', () => {
+    const { duration } = walk === 'forward' ? WALK_FORWARD : WALK_BACK;
+    const second = samples.filter(({ time }) => time > duration && time < duration * 2);
+    expect(deepestLull(speedsOf(second, 'footL'))).toBeLessThan(0.1);
+    // The back foot also rises onto its toes while the other steps, which is a small movement of its own.
+    expect(deepestLull(speedsOf(second, 'footR'))).toBeLessThan(0.4);
   });
 
   it('finishes its step in his guard when let go', () => {
@@ -162,8 +171,14 @@ describe('the smoke', () => {
     const { speed, push, twist } = roughness(samples);
     expect(speed.value, speed.joint).toBeLessThan(2.6);
     expect(push.value, push.joint).toBeLessThan(50);
-    expect(twist.value, twist.joint).toBeLessThan(260);
+    expect(twist.value, twist.joint).toBeLessThan(160);
     expect(furthestSlide(samples)).toBeLessThan(PLANTED);
+  });
+
+  it('brings the hand up in one movement and takes it down in one', () => {
+    const between = (from: number, to: number) => speedsOf(samples.filter(({ time }) => time > from && time < to), 'handL');
+    expect(deepestLull(between(0.8, 1.5))).toBeLessThan(0.05);
+    expect(deepestLull(between(2.3, 3))).toBeLessThan(0.05);
   });
 
   it.each(['light', 'heavy', 'jump'] as const)('is broken off at once by a %s', (move) => {

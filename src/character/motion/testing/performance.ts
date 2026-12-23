@@ -111,3 +111,19 @@ export function furthestSlide(samples: readonly Sample[]): number {
   }
   return furthest;
 }
+
+/** The most a speed drops before it picks up again by as much: near 0 when it only rises and then falls. */
+export function deepestLull(speeds: readonly number[]): number {
+  let peak = 0, low = 0, deepest = 0;
+  for (const speed of speeds) {
+    if (speed >= peak) peak = low = speed;
+    low = Math.min(low, speed);
+    deepest = Math.max(deepest, Math.min(peak, speed) - low);
+  }
+  return deepest;
+}
+
+/** How fast a joint moves over the floor, in metres a second. */
+export function speedsOf(samples: readonly Sample[], joint: keyof Joints): number[] {
+  return samples.slice(1).map((now, i) => now.joints[joint].distanceTo(samples[i]!.joints[joint]) * SAMPLE_RATE);
+}

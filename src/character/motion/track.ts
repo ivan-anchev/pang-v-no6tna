@@ -1,6 +1,7 @@
 import type { Vec3 } from '../../geometry/sdf';
 import { mapPose, type Channel, type PartialPose, type Pose } from '../rig/pose';
 import { movedForward, partMovedForward } from '../rig/pose-space';
+import type { Course } from './courses';
 
 /** One moment of a move. Channels left out are not pinned here: they glide between the keys that set them. */
 export interface Key {
@@ -24,6 +25,9 @@ interface ChannelKey {
   slope: Vec3;
 }
 
+/** Channels that follow a course instead of keys. */
+type Courses = Partial<Record<Channel, Course>>;
+
 type TimedValue = { time: number; value: Vec3; speed: Vec3 | undefined };
 
 /** The links a punch passes through, from the ground up. */
@@ -43,13 +47,13 @@ function only(pose: PartialPose, wanted: (channel: Channel) => boolean): Partial
 }
 
 /** A move that starts and ends at rest in the same pose, `travel` metres further on. */
-export function createMove(base: Pose, duration: number, keys: readonly Key[], travel = 0): Move {
+export function createMove(base: Pose, duration: number, keys: readonly Key[], travel = 0, courses: Courses = {}): Move {
   const framed: Key[] = [{ time: 0, pose: base }, ...keys, { time: duration, pose: movedForward(base, travel) }];
-  return playing(base, duration, travel, (channel) => withSlopes(valuesOf(channel, framed)));
+  return playing(base, duration, travel, (channel) => courses[channel] ?? throughKeys(valuesOf(channel, framed)));
 }
 
 /** A move made to be repeated: it runs into its own beginning, `travel` metres further on, without slowing down. */
-export function createCycle(base: Pose, duration: number, keys: readonly Key[], travel: number): Move {
+export function createCycle(base: Pose, duration: number, keys: readonly Key[], travel: number, courses: Courses): Move {
   const laps = [-1, 0, 1, 2].flatMap((lap) =>
     keys.map(({ time, pose, speed }): Key => ({
       time: time + lap * duration,
@@ -57,15 +61,30 @@ export function createCycle(base: Pose, duration: number, keys: readonly Key[], 
       ...(speed && { speed }),
     })));
   return playing(base, duration, travel, (channel) => {
+    const course = courses[channel];
+    if (course) return lapping(course, duration, travel);
     const values = valuesOf(channel, laps);
-    return withSlopes(values.length > 0 ? values : [{ time: 0, value: base[channel], speed: undefined }]);
+    return values.length > 0 ? throughKeys(values) : () => base[channel];
   });
 }
 
-function playing(base: Pose, duration: number, travel: number, keysOf: (channel: Channel) => ChannelKey[]): Move {
-  const channels = mapPose(base, (value) => value) as unknown as Record<Channel, ChannelKey[]>;
-  for (const channel of Object.keys(base) as Channel[]) channels[channel] = keysOf(channel);
-  return { duration, travel, sample: (time) => mapPose(base, (_, channel) => sampleChannel(channels[channel], time)) };
+function playing(base: Pose, duration: number, travel: number, courseOf: (channel: Channel) => Course): Move {
+  const courses = Object.fromEntries(Object.keys(base).map((channel) => [channel, courseOf(channel as Channel)])) as Record<Channel, Course>;
+  return { duration, travel, sample: (time) => mapPose(base, (_, channel) => courses[channel](time)) };
+}
+
+/** Repeats a course that covers one lap, each lap `travel` metres further forward. */
+function lapping(course: Course, duration: number, travel: number): Course {
+  return (time) => {
+    const lap = Math.floor(time / duration);
+    const [x, y, z] = course(time - lap * duration);
+    return [x, y, z + lap * travel];
+  };
+}
+
+function throughKeys(values: readonly TimedValue[]): Course {
+  const keys = withSlopes(values);
+  return (time) => sampleChannel(keys, time);
 }
 
 function valuesOf(channel: Channel, keys: readonly Key[]): TimedValue[] {
