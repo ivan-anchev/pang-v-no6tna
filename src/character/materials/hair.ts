@@ -1,9 +1,7 @@
-import { Color, DoubleSide, MeshPhysicalMaterial, Vector2 } from 'three';
+import { DoubleSide, MeshPhysicalMaterial, Vector2 } from 'three';
 import { DIRECT_LIGHTING, patchShader } from './patch';
 
 export interface HairLook {
-  root: Color;
-  tip: Color;
   /** Strength of the highlight that slides along the strands. */
   shine: number;
 }
@@ -26,14 +24,14 @@ export function createHairMaterial(name: string, look: HairLook): MeshPhysicalMa
   patchShader(material, `hair-${name}`, {
     uniforms: {
       hairViewport,
-      hairRoot: { value: look.root },
-      hairTip: { value: look.tip },
       hairShine: { value: look.shine },
     },
     vertexPars: `
       uniform vec2 hairViewport;
       attribute vec3 aTangent;
       attribute vec4 aStrand;
+      attribute vec3 aTint;
+      varying vec3 vTint;
       varying vec3 vStrandTangent;
       varying vec3 vMassNormal;
       varying vec4 vStrand; // across, along, shade, exposure
@@ -53,20 +51,19 @@ export function createHairMaterial(name: string, look: HairLook): MeshPhysicalMa
       if (lot > share * 1.3 + 0.12) drawn = 0.0;
       mvPosition.xyz += across * sign(aStrand.x) * drawn * 0.5;
       gl_Position = projectionMatrix * mvPosition;
+      vTint = aTint;
       vStrandTangent = strandTangent;
       vMassNormal = normalize(normalMatrix * normal);
       vStrand = vec4(sign(aStrand.x), aStrand.y, mix(aStrand.zw, vec2(0.6, 0.85), vMerged));`,
     fragmentPars: `
-      uniform vec3 hairRoot;
-      uniform vec3 hairTip;
       uniform float hairShine;
+      varying vec3 vTint;
       varying vec3 vStrandTangent;
       varying vec3 vMassNormal;
       varying vec4 vStrand;
       varying float vMerged;`,
     colour: `
-      vec3 strandColour = mix(hairRoot, hairTip, clamp(vStrand.y * 0.55 + (vStrand.z - 0.35) * 0.9, 0.0, 1.0));
-      diffuseColor.rgb = strandColour;`,
+      diffuseColor.rgb = vTint * mix(0.7, 1.35, vStrand.z) * mix(0.75, 1.15, vStrand.y);`,
     normal: `
       vec3 strandT = normalize(vStrandTangent);
       vec3 toEye = normalize(vViewPosition);

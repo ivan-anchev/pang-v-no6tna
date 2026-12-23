@@ -4,25 +4,52 @@ import { DIRECT_LIGHTING, REST_FRAGMENT_PARS, REST_VERTEX_MAIN, REST_VERTEX_PARS
 /** Tiles of pore relief per metre of skin. */
 const PORE_SCALE = 34;
 
+/** Metres between the lowest and highest point the relief map can hold. */
+const RELIEF_DEPTH = '0.0008';
+
+/** Photographed skin, looked up by `uv`. */
+export interface SkinMaps {
+  albedo: Texture;
+  /** Fine height, 0.5 where the skin is level. */
+  relief: Texture;
+}
+
 /**
  * Skin that lets light in: red light carries furthest past the shadow line, thin ears glow when lit
  * from behind, and two highlights (oily film over rough skin) break up over pore relief.
  */
-export function createSkinMaterial(relief: Texture): MeshPhysicalMaterial {
+export function createSkinMaterial(relief: Texture, maps?: SkinMaps): MeshPhysicalMaterial {
   const material = new MeshPhysicalMaterial({ roughness: 1, metalness: 0, ior: 1.4 });
-  patchShader(material, 'skin', {
-    uniforms: { relief: { value: relief } },
+  if (maps) material.defines = { ...material.defines, PHOTOGRAPHED: '' };
+  patchShader(material, maps ? 'skin-photographed' : 'skin', {
+    uniforms: { relief: { value: relief }, skinAlbedo: { value: maps?.albedo }, skinHeight: { value: maps?.relief } },
     vertexPars: `${REST_VERTEX_PARS}
-      attribute vec3 aTone;
-      attribute vec4 aSurface;
-      varying vec3 vTone;
+      #ifdef PHOTOGRAPHED
+        attribute vec4 _surface;
+        #define aSurface _surface
+        varying vec2 vSkinUv;
+      #else
+        attribute vec3 aTone;
+        attribute vec4 aSurface;
+        varying vec3 vTone;
+      #endif
       varying vec4 vSurface;`,
     vertexMain: `${REST_VERTEX_MAIN}
-      vTone = aTone;
+      #ifdef PHOTOGRAPHED
+        vSkinUv = uv;
+      #else
+        vTone = aTone;
+      #endif
       vSurface = aSurface;`,
     fragmentPars: `${REST_FRAGMENT_PARS}
       uniform sampler2D relief;
-      varying vec3 vTone;
+      #ifdef PHOTOGRAPHED
+        uniform sampler2D skinAlbedo;
+        uniform sampler2D skinHeight;
+        varying vec2 vSkinUv;
+      #else
+        varying vec3 vTone;
+      #endif
       varying vec4 vSurface; // roughness, ambient light, translucency, pore depth
       vec3 smoothNormal;
       float poreDepth;`,
@@ -34,13 +61,26 @@ export function createSkinMaterial(relief: Texture): MeshPhysicalMaterial {
       vec4 poreZ = texture2D(relief, poreAt.xy);
       float pore = poreX.b * poreWeights.x + poreY.b * poreWeights.y + poreZ.b * poreWeights.z;
       poreDepth = (0.75 - pore) * vSurface.w;
-      diffuseColor.rgb = vTone * (1.0 - 0.3 * poreDepth);`,
+      #ifdef PHOTOGRAPHED
+        vec3 tone = texture2D(skinAlbedo, vSkinUv).rgb;
+      #else
+        vec3 tone = vTone;
+      #endif
+      diffuseColor.rgb = tone * (1.0 - 0.3 * poreDepth);`,
     roughness: `roughnessFactor = clamp(vSurface.x + 0.25 * poreDepth, 0.2, 1.0);`,
     normal: `
       smoothNormal = normal;
       vec3 slope = vec3(0.0, poreX.g - 0.5, poreX.r - 0.5) * poreWeights.x
         + vec3(poreY.r - 0.5, 0.0, poreY.g - 0.5) * poreWeights.y
         + vec3(poreZ.r - 0.5, poreZ.g - 0.5, 0.0) * poreWeights.z;
+      #ifdef PHOTOGRAPHED
+        // Tilt by the screen-space slope of the photographed relief.
+        float height = texture2D(skinHeight, vSkinUv).r * ${RELIEF_DEPTH};
+        vec3 acrossX = dFdx(-vViewPosition), acrossY = dFdy(-vViewPosition);
+        vec3 r1 = cross(acrossY, normal), r2 = cross(normal, acrossX);
+        float area = dot(acrossX, r1);
+        normal = normalize(abs(area) * normal - sign(area) * (dFdx(height) * r1 + dFdy(height) * r2));
+      #endif
       normal = normalize(normal - restToView(slope) * 1.3 * vSurface.w);`,
     direct: `${DIRECT_LIGHTING} {
       vec3 L = directLight.direction;
