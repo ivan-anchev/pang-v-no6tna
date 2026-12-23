@@ -37,7 +37,6 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       varying float vGrain;
       float zipTooth;
       float zipTape;
-      float yarn;
       float fuzz;
       float clothNoise(vec3 p) {
         vec3 i = floor(p);
@@ -58,17 +57,15 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       float sleeve = abs(vGrain) > 0.32 ? sign(vGrain) * 0.643 : 0.0;
       vec3 down = vec3(sleeve, -sqrt(1.0 - sleeve * sleeve), 0.0);
       vec3 across = vec3(-down.y, down.x, 0.0);
-      vec3 panelNormal = normalize(vRestNormal);
+      // Which way the cloth faced before it was draped: a fold turns the cloth, but not the stitches in it.
+      vec3 panelNormal = normalize(cross(dFdx(vRest), dFdy(vRest)));
       panelNormal = vec3(dot(panelNormal, across), dot(panelNormal, down), panelNormal.z);
       vec3 panel = vec3(dot(vRest, across), dot(vRest, down), vRest.z) / ${KNIT.tile};
       vec3 knitWeights = projectionWeights(panelNormal, 6.0);
       vec4 knitSide = texture2D(knit, panel.zy);
       vec4 knitTop = texture2D(knit, panel.xz);
       vec4 knitFront = texture2D(knit, panel.xy);
-      // Yarn packs together where cloth is squeezed into a crease and flattens where it is pulled; both hide its relief.
-      vec2 strain = vec2(length(dFdx(vRest)) / length(dFdx(vViewPosition)), length(dFdy(vRest)) / length(dFdy(vViewPosition)));
-      yarn = smoothstep(2.0, 1.25, max(strain.x, strain.y)) * smoothstep(0.45, 0.8, min(strain.x, strain.y));
-      float knitHeight = mix(0.5, knitSide.b * knitWeights.x + knitTop.b * knitWeights.y + knitFront.b * knitWeights.z, yarn);
+      float knitHeight = knitSide.b * knitWeights.x + knitTop.b * knitWeights.y + knitFront.b * knitWeights.z;
 
       float ribWave = cos(atan(vRib.y, vRib.x) * 58.0);
       float ribGroove = vFinish.z * smoothstep(0.1, -0.9, ribWave);
@@ -97,7 +94,6 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       vec3 knitSlope = across * ((knitTop.r - 0.5) * knitWeights.y + (knitFront.r - 0.5) * knitWeights.z)
         + down * ((knitSide.g - 0.5) * knitWeights.x + (knitFront.g - 0.5) * knitWeights.z)
         + vec3(0.0, 0.0, 1.0) * ((knitSide.r - 0.5) * knitWeights.x + (knitTop.g - 0.5) * knitWeights.y);
-      knitSlope *= yarn;
       vec2 clump = vec2(clothNoise(vRest * 160.0), clothNoise(vRest * 160.0 + 31.0)) - 0.5;
       normal = normalize(normal - restToView(knitSlope) * 1.5 + restToView(across * clump.x + down * clump.y) * 0.14);
       vec3 ribAcross = cross(normal, restToView(down));

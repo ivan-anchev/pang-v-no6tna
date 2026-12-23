@@ -53,7 +53,7 @@ export function buildHand(side: Side): SkinnedPart {
     const point: Vec3 = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
     const nail = smoothstep(1.03, 0.96, Math.min(...nails.map((plate) => nailEdge(plate, ...point))));
     colour.set(handColour(point, nail), v * 3);
-    surface.set([lerp(lerp(0.66, 0.8, overKnuckles(point)), 0.34, nail), ambient[v]!, 0.12, 1 - nail], v * 4);
+    surface.set([lerp(lerp(0.84, 0.95, overKnuckles(point)), 0.42, nail), ambient[v]!, 0.12, 0.7 * (1 - nail)], v * 4);
   }
   return {
     positions: placePoints(side, positions),
