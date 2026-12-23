@@ -1,13 +1,13 @@
 import { clamp, ellipsoid, lerp, roundedBox, smax, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
 import { noise3 } from '../../geometry/noise';
-import type { Finger, FingerJoints } from '../rig/skeleton';
+import type { Finger, FingerPoints } from '../rig/skeleton';
 
 /**
  * Hand space is in centimetres from the wrist: a towards the knuckles, b towards the back of the
  * hand (palm is negative), c towards the thumb. Mirroring happens when it is placed on an arm.
- * Hands are sculpted already closed, because a fist bent from an open hand folds badly.
+ * Each shape is sculpted as it is, because a fist bent from an open hand folds badly.
  */
-export type HandShape = 'fist' | 'grip';
+export type HandShape = 'fist' | 'grip' | 'loose';
 
 /** The IQOS lies across the palm in this box, long side along c. The grip is shaped around it. */
 export const GRIPPED_BOX = { centre: [7.5, -2.55, 3.3] as Vec3, half: [1.53, 0.82, 6.08] as Vec3, tilt: 0.1 };
@@ -49,15 +49,46 @@ const GRIP: HandPose = {
   thumb: { points: [[2.7, -1.2, 2.9], [5.0, -3.25, 4.85], [7.4, -4.58, 5.5], [9.6, -4.45, 5.25]], radii: [1.9, 1.36, 1.22, 1.0] },
 };
 
-const POSES: Record<HandShape, HandPose> = { fist: FIST, grip: GRIP };
+/** The same fingers as in the fist, let go: they hang half curled, the little one most. */
+const LOOSE: HandPose = {
+  index: letGo('index', [0.5, 0.62, 0.34]),
+  middle: letGo('middle', [0.6, 0.7, 0.4]),
+  ring: letGo('ring', [0.68, 0.76, 0.42]),
+  little: letGo('little', [0.72, 0.74, 0.44]),
+  thumb: along(FIST.thumb, [[2.95, -1.75, 2.1], [3.2, -1.5, 0.35], [2.4, -0.75, -0.35]]),
+};
+
+/** A finger of the fist straightened until each joint folds this far towards the palm, in radians. */
+function letGo(finger: LongFinger, folds: Vec3): FingerPose {
+  const { points } = FIST[finger];
+  let fold = 0;
+  return along(FIST[finger], folds.map((further, i): Vec3 => {
+    fold += further;
+    const [from, to] = [points[i]!, points[i + 1]!];
+    const reach = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    return [reach * Math.cos(fold), -reach * Math.sin(fold), to[2] - from[2]];
+  }));
+}
+
+/** The same finger from the same knuckle, its phalanges as long as they were but pointing other ways. */
+function along({ points, radii }: FingerPose, ways: readonly Vec3[]): FingerPose {
+  const placed: Vec3[] = [points[0]];
+  ways.forEach((way, i) => {
+    const [from, to, at] = [points[i]!, points[i + 1]!, placed[i]!];
+    const stretch = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) / Math.hypot(...way);
+    placed.push([at[0] + way[0] * stretch, at[1] + way[1] * stretch, at[2] + way[2] * stretch]);
+  });
+  return { points: placed as unknown as FingerPose['points'], radii };
+}
+
+const POSES: Record<HandShape, HandPose> = { fist: FIST, grip: GRIP, loose: LOOSE };
 const LONG_FINGERS = ['index', 'middle', 'ring', 'little'] as const;
 
 export const FOREARM_INSIDE_SLEEVE = -7;
 
-export function fingerJoints(shape: HandShape): Record<Finger, readonly [Vec3, Vec3, Vec3]> {
-  return Object.fromEntries(
-    Object.entries(POSES[shape]).map(([finger, { points }]) => [finger, points.slice(0, 3)]),
-  ) as unknown as FingerJoints;
+/** Knuckle, two finger joints and the fingertip, per finger. */
+export function fingerPoints(shape: HandShape): FingerPoints {
+  return Object.fromEntries(Object.entries(POSES[shape]).map(([finger, { points }]) => [finger, points])) as FingerPoints;
 }
 
 export function sculptHand(shape: HandShape): Sdf {
@@ -198,7 +229,7 @@ function nailRelief(nail: NailPlate, a: number, b: number, c: number): number {
 }
 
 /** The pads of the fingers and palm press together inside a closed fist, so no daylight shows through the curl. */
-function curledFlesh(a: number, b: number, c: number): number {
+export function curledFlesh(a: number, b: number, c: number): number {
   return taperedCapsule(a, b, c, 8.45, -2.5, 2.35, 7.7, -2.3, -2.2, 1.3, 1.2);
 }
 

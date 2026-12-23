@@ -16,6 +16,7 @@ export const GUARD: Pose = {
   upperArmR: [1.75, -0.7, 0.52],
   forearmR: [1.92, 0.73, 0],
   handR: [0.03, 0.26, 0],
+  openR: [0, 0, 0],
   footL: [0.12, 0, 0.27],
   footR: [-0.14, 0, -0.17],
   footTurnL: [0, -0.2, 0.05],

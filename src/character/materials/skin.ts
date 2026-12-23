@@ -19,7 +19,7 @@ interface SkinMaps {
  * from behind, and two highlights (oily film over rough skin) break up over pore relief.
  */
 export function createSkinMaterial(relief: Texture, maps?: SkinMaps): MeshPhysicalMaterial {
-  const material = new MeshPhysicalMaterial({ roughness: 1, metalness: 0, ior: 1.4 });
+  const material = new MeshPhysicalMaterial({ roughness: 1, metalness: 0, ior: 1.4, vertexColors: !maps });
   if (maps) material.defines = { ...material.defines, PHOTOGRAPHED: '' };
   patchShader(material, maps ? 'skin-photographed' : 'skin', {
     uniforms: { relief: { value: relief }, skinAlbedo: { value: maps?.albedo }, skinHeight: { value: maps?.relief } },
@@ -29,26 +29,23 @@ export function createSkinMaterial(relief: Texture, maps?: SkinMaps): MeshPhysic
         #define aSurface _surface
         varying vec2 vSkinUv;
       #else
-        attribute vec3 aTone;
         attribute vec4 aSurface;
-        varying vec3 vTone;
       #endif
       varying vec4 vSurface;`,
     vertexMain: `${REST_VERTEX_MAIN}
       #ifdef PHOTOGRAPHED
         vSkinUv = uv;
+        vSurface = aSurface;
       #else
-        vTone = aTone;
-      #endif
-      vSurface = aSurface;`,
+        // The skin's own colour, then how much ambient light reaches it.
+        vSurface = vec4(aSurface.x, vColor.a, aSurface.zw);
+      #endif`,
     fragmentPars: `${REST_FRAGMENT_PARS}
       uniform sampler2D relief;
       #ifdef PHOTOGRAPHED
         uniform sampler2D skinAlbedo;
         uniform sampler2D skinHeight;
         varying vec2 vSkinUv;
-      #else
-        varying vec3 vTone;
       #endif
       varying vec4 vSurface; // roughness, ambient light, translucency, pore depth
       vec3 smoothNormal;
@@ -64,7 +61,7 @@ export function createSkinMaterial(relief: Texture, maps?: SkinMaps): MeshPhysic
       #ifdef PHOTOGRAPHED
         vec3 tone = texture2D(skinAlbedo, vSkinUv).rgb;
       #else
-        vec3 tone = vTone;
+        vec3 tone = vColor.rgb;
       #endif
       diffuseColor.rgb = tone * (1.0 - 0.3 * poreDepth);`,
     roughness: `roughnessFactor = clamp(vSurface.x + 0.25 * poreDepth, 0.2, 1.0);`,

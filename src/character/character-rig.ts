@@ -1,4 +1,5 @@
-import { characterFingerJoints, handToCharacter } from './hands/build-hand';
+import { FIST_LETTING_GO } from './hands/letting-go';
+import { fingersInCharacter, handToCharacter } from './hands/placement';
 import { BETWEEN_HIS_LIPS, headToCharacter } from './head/head-space';
 import { STICK_END } from './props/iqos';
 import { Rig, type Sip } from './rig/rig';
@@ -13,5 +14,5 @@ const WITH_THE_IQOS: Sip = {
 
 /** The rig with his own hands on it, and the IQOS in the left one. */
 export function createCharacterRig(): Rig {
-  return new Rig(characterFingerJoints(), WITH_THE_IQOS);
+  return new Rig({ L: fingersInCharacter('L', 'grip'), R: fingersInCharacter('R', 'fist') }, WITH_THE_IQOS, FIST_LETTING_GO);
 }

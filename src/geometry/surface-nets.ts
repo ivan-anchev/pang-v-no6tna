@@ -31,7 +31,7 @@ export function meshSdf(sdf: Sdf, bounds: Bounds, cell: number): SurfaceMesh {
   snapToSurface(sdf, positions, cell);
   return {
     positions,
-    normals: gradientNormals(sdf, positions, cell * 0.5),
+    normals: surfaceNormals(sdf, positions, cell * 0.5),
     indices: connectQuads(grid, cellVertex, positions),
   };
 }
@@ -100,8 +100,8 @@ function edgeCrossingCentroid(corner: Float32Array): Vec3 {
   return [x / count, y / count, z / count];
 }
 
-/** Two steps down the gradient, limited to a cell so vertices never swap places. */
-function snapToSurface(sdf: Sdf, positions: Float32Array, cell: number): void {
+/** Two steps down the gradient, each limited to a cell so vertices never swap places. */
+export function snapToSurface(sdf: Sdf, positions: Float32Array, cell: number): void {
   for (let v = 0; v < positions.length; v += 3) {
     const [gx, gy, gz] = gradient(sdf, positions[v]!, positions[v + 1]!, positions[v + 2]!, cell * 0.25);
     const slope = Math.max(gx * gx + gy * gy + gz * gz, 0.25);
@@ -115,7 +115,8 @@ function snapToSurface(sdf: Sdf, positions: Float32Array, cell: number): void {
   }
 }
 
-function gradientNormals(sdf: Sdf, positions: Float32Array, e: number): Float32Array {
+/** Which way the surface faces at points on it, judged from the shape `e` around each. */
+export function surfaceNormals(sdf: Sdf, positions: Float32Array, e: number): Float32Array {
   const normals = new Float32Array(positions.length);
   for (let v = 0; v < positions.length; v += 3) {
     const g = gradient(sdf, positions[v]!, positions[v + 1]!, positions[v + 2]!, e);

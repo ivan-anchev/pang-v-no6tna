@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { taperedCapsule, type Vec3 } from '../../../geometry/sdf';
 import { BODY } from '../../body/build';
 import { createCharacterRig } from '../../character-rig';
-import { handToCharacter } from '../../hands/build-hand';
+import { handToCharacter } from '../../hands/placement';
 import { GRIPPED_BOX } from '../../hands/sculpt';
 import { STICK_END } from '../../props/iqos';
 import type { Pose } from '../../rig/pose';

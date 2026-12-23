@@ -65,7 +65,8 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
     body.add(mesh);
     return mesh;
   };
-  for (const hand of [parts.handL, parts.handR]) wear(toSkinnedGeometry(hand), materials.skin);
+  wear(toSkinnedGeometry(parts.handL), materials.skin);
+  const fist = wear(toSkinnedGeometry(parts.handR), materials.skin);
   const drapes = garmentsOf(parts).map((garment) => {
     const mesh = wear(toSkinnedGeometry(garment.part), materials.cashmere);
     return new DrapeBlend(mesh, garment, rig);
@@ -94,6 +95,7 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
     rig.apply(pose);
     body.position.z = animator.place;
     for (const drape of drapes) drape.update();
+    fist.morphTargetInfluences = [pose.openR[0]];
     const [aroundStick, pursed] = pose.mouth;
     for (const mesh of mouth) mesh.morphTargetInfluences = [aroundStick, pursed];
     return pose;

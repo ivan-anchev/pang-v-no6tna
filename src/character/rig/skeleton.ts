@@ -35,16 +35,16 @@ const BODY_BONES = [
 
 export type Side = 'L' | 'R';
 export const SIDES = ['L', 'R'] as const;
-const FINGERS = ['thumb', 'index', 'middle', 'ring', 'little'] as const;
+export const FINGERS = ['thumb', 'index', 'middle', 'ring', 'little'] as const;
 export type Finger = (typeof FINGERS)[number];
-const PHALANGES = [1, 2, 3] as const;
+export const PHALANGES = [1, 2, 3] as const;
 type FingerBone = `${Finger}${(typeof PHALANGES)[number]}${Side}`;
 
 export type BodyBone = (typeof BODY_BONES)[number][0];
 export type BoneName = BodyBone | FingerBone;
 
-/** Joint positions of the closed hand in character space, from palm to fingertip, per finger. */
-export type FingerJoints = Record<Finger, readonly [Vec3, Vec3, Vec3]>;
+/** Knuckle, two finger joints and the fingertip, per finger. */
+export type FingerPoints = Record<Finger, readonly [Vec3, Vec3, Vec3, Vec3]>;
 
 export const BIND_JOINTS = Object.fromEntries(BODY_BONES.map(([name, , joint]) => [name, joint])) as Record<BodyBone, Vec3>;
 
@@ -57,7 +57,8 @@ export const BONE_INDEX = Object.fromEntries(BONE_NAMES.map((name, index) => [na
 
 export type BoneMap = Record<BoneName, Bone>;
 
-export function createBones(fingers: Record<Side, FingerJoints>): BoneMap {
+/** Fingers are placed as they are in the closed hand, in character space. */
+export function createBones(fingers: Record<Side, FingerPoints>): BoneMap {
   const bones = Object.fromEntries(BONE_NAMES.map((name) => [name, new Bone()])) as BoneMap;
   for (const name of BONE_NAMES) bones[name].name = name;
   for (const [name, parent, joint] of BODY_BONES) attach(bones, name, parent, joint, parent && BIND_JOINTS[parent]);

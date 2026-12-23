@@ -3,8 +3,8 @@ import type { Vec3 } from '../../geometry/sdf';
 import { bladeFollowing, pointArm } from './arm';
 import type { Pose } from './pose';
 import {
-  BIND_JOINTS, BONE_NAMES, SIDES, bindHandFrame, createBones,
-  type BodyBone, type BoneMap, type BoneName, type FingerJoints, type HandFrame, type Side,
+  BIND_JOINTS, BONE_NAMES, FINGERS, PHALANGES, SIDES, bindHandFrame, createBones,
+  type BodyBone, type BoneMap, type BoneName, type Finger, type FingerPoints, type HandFrame, type Side,
 } from './skeleton';
 
 /** How much of a wrist's twist the forearm takes up, so a sleeve turns gradually. */
@@ -22,6 +22,9 @@ export interface Sip {
   knuckles: Vec3;
   back: Vec3;
 }
+
+/** How far each phalanx turns against the one before it when a hand lets go, from the knuckle out. */
+export type FingerTurns = Record<Finger, readonly [Quaternion, Quaternion, Quaternion]>;
 
 interface Limb {
   /** What the limb hangs from. */
@@ -46,7 +49,7 @@ export class Rig {
   private readonly handBind: Record<Side, Quaternion>;
   private readonly bindInverses: Record<BoneName, Matrix4>;
 
-  constructor(fingers: Record<Side, FingerJoints>, private readonly sip: Sip) {
+  constructor(fingers: Record<Side, FingerPoints>, private readonly sip: Sip, private readonly lettingGo: FingerTurns) {
     this.bones = createBones(fingers);
     this.arms = {
       L: createLimb('clavicleL', 'upperArmL', 'forearmL', 'handL', new Vector3(0, 0, 1)),
@@ -140,6 +143,12 @@ export class Rig {
     const { upper, lower, hinge, knuckles, back } = pointArm(pose);
     for (const direction of [upper, lower, hinge, knuckles, back]) direction.applyQuaternion(chest);
     this.poseHand('R', this.pointLimb(this.arms.R, upper, lower, hinge), knuckles, back);
+    this.openFist(pose.openR[0]);
+  }
+
+  private openFist(share: number): void {
+    for (const finger of FINGERS)
+      for (const phalanx of PHALANGES) this.bones[`${finger}${phalanx}R`].quaternion.identity().slerp(this.lettingGo[finger][phalanx - 1]!, share);
   }
 
   private poseShoulder(side: Side, [raise, forward]: Vec3): void {

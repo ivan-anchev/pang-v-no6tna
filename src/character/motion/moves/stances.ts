@@ -18,6 +18,7 @@ export const RELAXED: Pose = {
   upperArmR: [0.45, -1.3, 0.1],
   forearmR: [0.42, -0.15, 0],
   handR: [0, 0.05, 0],
+  openR: [1, 0, 0],
   footL: [0.12, 0, 0.2],
   footR: [-0.14, 0, -0.06],
   footTurnL: [0, 0.1, 0.02],

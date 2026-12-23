@@ -1,93 +1,140 @@
 import { ambientLight } from '../../geometry/occlusion';
-import { clamp, lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
+import { clamp, lerp, smoothstep, type Sdf, type Vec3 } from '../../geometry/sdf';
 import { fbm3 } from '../../geometry/noise';
-import { meshSdf } from '../../geometry/surface-nets';
-import { BIND_JOINTS, BONE_INDEX, bindHandFrame, type Finger, type FingerJoints, type Side } from '../rig/skeleton';
-import { bindToInfluences } from '../rig/skinning';
-import type { SkinnedPart } from '../skinned-part';
-import { FOREARM_INSIDE_SLEEVE, digitSegments, fingerJoints, nailEdge, nailPlates, palm, sculptHand, type HandShape } from './sculpt';
+import { meshSdf, snapToSurface, surfaceNormals, type SurfaceMesh } from '../../geometry/surface-nets';
+import { BONE_INDEX, type Side } from '../rig/skeleton';
+import { bindToInfluences, skinPositions, unskin, type SkinWeights } from '../rig/skinning';
+import { joinSkinned, type Morph, type SkinnedPart } from '../skinned-part';
+import { lettingGoMatrices } from './letting-go';
+import { directionToCharacter, handFromCharacter, handToCharacter } from './placement';
+import { FOREARM_INSIDE_SLEEVE, curledFlesh, digitSegments, nailEdge, nailPlates, palm, sculptHand, type HandShape } from './sculpt';
 
-/** The free right hand is a fist; the left closes round the IQOS. */
-const HAND_SHAPE: Record<Side, HandShape> = { L: 'grip', R: 'fist' };
-
-const CENTIMETRE = 0.01;
 const SCULPT_CELL = 0.1;
-const JOINT_SOFTNESS = 0.18;
+/** How gradually skin passes from one bone to the next: the grip never moves, the fist opens. */
+const JOINT_SOFTNESS = { grip: 0.18, loose: 0.4 };
+/** How far skin folded out of the open hand may still be from the fist it belongs on, in centimetres. */
+const FOLDING_ERROR = 0.35;
 
-export function characterFingerJoints(): Record<Side, FingerJoints> {
-  const place = (side: Side) =>
-    Object.fromEntries(
-      Object.entries(fingerJoints(HAND_SHAPE[side])).map(([finger, joints]) => [finger, joints.map((p) => handToCharacter(side, p))]),
-    ) as unknown as Record<Finger, readonly [Vec3, Vec3, Vec3]>;
-  return { L: place('L'), R: place('R') };
+/** The left hand, closed round the IQOS for good. */
+export function buildGrip(): SkinnedPart {
+  const { positions, normals, indices, sdf } = sculpted('grip');
+  return {
+    positions: placed('L', positions),
+    normals: turned('L', normals),
+    indices,
+    extras: complexion(positions, 'grip', positions, ambientLight(sdf, positions, normals, LIGHT_REACH)),
+    ...bound(positions, 'L', 'grip'),
+    morphs: [],
+  };
 }
 
-/** Moves a point from hand space (centimetres) onto the bind pose's wrist. */
-export function handToCharacter(side: Side, [a, b, c]: Vec3): Vec3 {
-  const { out, back, thumb } = bindHandFrame(side);
-  const at = out.clone().multiplyScalar(a).addScaledVector(back, b).addScaledVector(thumb, c).multiplyScalar(CENTIMETRE);
-  const wrist = BIND_JOINTS[`hand${side}`];
-  return [wrist[0] + at.x, wrist[1] + at.y, wrist[2] + at.z];
+/** The right hand: a fist, with a morph that corrects it where the finger bones let go. */
+export function buildFist(): SkinnedPart {
+  return joinSkinned(foldedFist(), pressedFlesh());
 }
 
-export function buildHand(side: Side): SkinnedPart {
-  const shape = HAND_SHAPE[side];
+/** The skin is made on the open hand, where every side of a finger can be reached, and folded from there onto the sculpted fist. */
+function foldedFist(): SkinnedPart {
+  const open = sculpted('loose');
+  const skin = bound(open.positions, 'R', 'loose');
+  const weights: SkinWeights = { indices: skin.skinIndices, weights: skin.skinWeights };
+  const letGo = lettingGoMatrices();
+  const openPlaced = { positions: placed('R', open.positions), normals: turned('R', open.normals) };
+
+  const folded = new Float32Array(openPlaced.positions.length);
+  skinPositions(openPlaced.positions, weights, letGo.map((matrix) => matrix.clone().invert()), folded);
+  const fist = sculptHand('fist');
+  const closed = mapPoints(folded, (point) => handFromCharacter('R', point));
+  snapToSurface(fist, closed, FOLDING_ERROR);
+  const closedNormals = surfaceNormals(fist, closed, SCULPT_CELL * 0.5);
+  const ambient = ambientLight(fist, closed, closedNormals, LIGHT_REACH);
+
+  const [positions, normals] = [placed('R', closed), turned('R', closedNormals)];
+  const back = unskin(openPlaced, weights, letGo);
+  const correction: Morph = {
+    positions: back.positions.map((value, i) => value - positions[i]!),
+    normals: back.normals.map((value, i) => value - normals[i]!),
+    colours: brightening(ambient, ambientLight(open.sdf, open.positions, open.normals, LIGHT_REACH)),
+  };
+  // Placing a right hand mirrors it, which turns its triangles inside out.
+  return { positions, normals, indices: flipTriangles(open.indices), extras: complexion(open.positions, 'loose', closed, ambient), ...skin, morphs: [correction] };
+}
+
+/** What fills the curl of the fist, where pads and palm press together. It sinks into the palm as the hand opens. */
+function pressedFlesh(): SkinnedPart {
+  const { positions, normals, indices } = meshSdf(curledFlesh, { min: [5, -5, -4.5], max: [11, 0, 4.5] }, 2 * SCULPT_CELL);
+  const ambient = ambientLight(sculptHand('fist'), positions, normals, LIGHT_REACH);
+  const sunken = mapPoints(positions, ([a, b, c]) => [6 + 0.15 * (a - 8), -0.4 + 0.15 * (b + 2.4), 0.6 * c]);
+  const [closed, open] = [placed('R', positions), placed('R', sunken)];
+  const count = ambient.length;
+  return {
+    positions: closed,
+    normals: turned('R', normals),
+    indices: flipTriangles(indices),
+    extras: complexion(positions, 'fist', positions, ambient),
+    skinIndices: Uint16Array.from({ length: count * 4 }, () => BONE_INDEX.handR),
+    skinWeights: Float32Array.from({ length: count * 4 }, (_, slot) => (slot % 4 === 0 ? 1 : 0)),
+    morphs: [{ positions: open.map((value, i) => value - closed[i]!), normals: new Float32Array(count * 3), colours: new Float32Array(count * 4) }],
+  };
+}
+
+/** How far around it skin looks for what shades it, in centimetres. */
+const LIGHT_REACH = 1.1;
+
+function sculpted(shape: HandShape): SurfaceMesh & { sdf: Sdf } {
   const sdf = sculptHand(shape);
-  const { positions, normals, indices } = meshSdf(sdf, { min: [FOREARM_INSIDE_SLEEVE, -8.3, -5.4], max: [12.5, 3.2, 7.6] }, SCULPT_CELL);
-  const count = positions.length / 3;
-  const skin = bindToInfluences(
+  return { sdf, ...meshSdf(sdf, { min: [FOREARM_INSIDE_SLEEVE, -8.3, -5.4], max: [16.5, 3.2, 8] }, SCULPT_CELL) };
+}
+
+function bound(positions: Float32Array, side: Side, shape: keyof typeof JOINT_SOFTNESS): Pick<SkinnedPart, 'skinIndices' | 'skinWeights'> {
+  const { indices, weights } = bindToInfluences(
     positions,
     [
       { bone: BONE_INDEX[`wristTwist${side}`], distance: (a) => a + 2.5 },
       { bone: BONE_INDEX[`hand${side}`], distance: (a, b, c) => Math.max(palm(a, b, c), -2.5 - a) },
       ...digitSegments(shape).map(({ finger, phalanx, distance }) => ({ bone: BONE_INDEX[`${finger}${phalanx}${side}`], distance })),
     ],
-    JOINT_SOFTNESS,
+    JOINT_SOFTNESS[shape],
   );
-
-  const ambient = ambientLight(sdf, positions, normals, 1.1);
-  const nails = nailPlates(shape);
-  const colour = new Float32Array(count * 3);
-  const surface = new Float32Array(count * 4);
-  for (let v = 0; v < count; v++) {
-    const point: Vec3 = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
-    const nail = smoothstep(1.03, 0.96, Math.min(...nails.map((plate) => nailEdge(plate, ...point))));
-    colour.set(handColour(point, nail), v * 3);
-    surface.set([lerp(lerp(0.84, 0.95, overKnuckles(point)), 0.42, nail), ambient[v]!, 0.12, 0.7 * (1 - nail)], v * 4);
-  }
-  return {
-    positions: placePoints(side, positions),
-    normals: placeDirections(side, normals),
-    // Placing a right hand mirrors it, which turns its triangles inside out.
-    indices: side === 'L' ? indices : flipTriangles(indices),
-    extras: { aTone: { array: colour, size: 3 }, aSurface: { array: surface, size: 4 } },
-    skinIndices: skin.indices,
-    skinWeights: skin.weights,
-    morphs: [],
-  };
+  return { skinIndices: indices, skinWeights: weights };
 }
 
-function placePoints(side: Side, points: Float32Array): Float32Array {
+function mapPoints(points: Float32Array, map: (point: Vec3) => Vec3): Float32Array {
   const out = new Float32Array(points.length);
-  for (let i = 0; i < points.length; i += 3) out.set(handToCharacter(side, [points[i]!, points[i + 1]!, points[i + 2]!]), i);
+  for (let i = 0; i < points.length; i += 3) out.set(map([points[i]!, points[i + 1]!, points[i + 2]!]), i);
   return out;
 }
 
-function placeDirections(side: Side, directions: Float32Array): Float32Array {
-  const { out, back, thumb } = bindHandFrame(side);
-  const placed = new Float32Array(directions.length);
-  for (let i = 0; i < directions.length; i += 3)
-    out.clone().multiplyScalar(directions[i]!)
-      .addScaledVector(back, directions[i + 1]!)
-      .addScaledVector(thumb, directions[i + 2]!)
-      .toArray(placed, i);
-  return placed;
-}
+const placed = (side: Side, points: Float32Array) => mapPoints(points, (point) => handToCharacter(side, point));
+const turned = (side: Side, directions: Float32Array) => mapPoints(directions, (direction) => directionToCharacter(side, direction));
 
 function flipTriangles(indices: Uint32Array): Uint32Array {
   const out = indices.slice();
   for (let t = 0; t < out.length; t += 3) [out[t + 1], out[t + 2]] = [out[t + 2]!, out[t + 1]!];
   return out;
+}
+
+/** What skin looks like. Nails are found on the hand as it was sculpted, stretched knuckles on the hand as it is closed. */
+function complexion(sculpted: Float32Array, shape: HandShape, closed: Float32Array, ambient: Float32Array): SkinnedPart['extras'] {
+  const nails = nailPlates(shape);
+  const count = ambient.length;
+  const colour = new Float32Array(count * 4);
+  const surface = new Float32Array(count * 4);
+  const pointOf = (points: Float32Array, v: number): Vec3 => [points[v * 3]!, points[v * 3 + 1]!, points[v * 3 + 2]!];
+  for (let v = 0; v < count; v++) {
+    const point = pointOf(closed, v);
+    const nail = smoothstep(1.03, 0.96, Math.min(...nails.map((plate) => nailEdge(plate, ...pointOf(sculpted, v)))));
+    colour.set([...handColour(point, nail), ambient[v]!], v * 4);
+    surface.set([lerp(lerp(0.84, 0.95, overKnuckles(point)), 0.42, nail), 1, 0.12, 0.7 * (1 - nail)], v * 4);
+  }
+  return { color: { array: colour, size: 4 }, aSurface: { array: surface, size: 4 } };
+}
+
+/** Changes to `color` that leave the skin's own colour alone and only let in more or less light. */
+function brightening(before: Float32Array, after: Float32Array): Float32Array {
+  const colours = new Float32Array(before.length * 4);
+  before.forEach((value, v) => (colours[v * 4 + 3] = after[v]! - value));
+  return colours;
 }
 
 /** 1 on the skin stretched over the knuckles and the first finger joints. */
