@@ -1,0 +1,72 @@
+import { Timer, Vector2 } from 'three';
+import { createXiaoPang, hairViewport, type Action, type Fighter } from './character';
+import { StageCamera, VIEWS, type View } from './stage/cameras';
+import { createHud, type Hud } from './stage/hud';
+import { createRenderer, createStage } from './stage/stage';
+
+const MAX_PIXEL_RATIO = 2;
+/** Longest step the animation takes after a stall, so a hidden tab never skips through a punch. */
+const LONGEST_FRAME = 0.1;
+
+async function start(): Promise<void> {
+  const renderer = createRenderer();
+  document.body.prepend(renderer.domElement);
+  const stage = createStage(renderer);
+  const view = new StageCamera(renderer.domElement);
+  const hud = createHud();
+
+  const fitToWindow = () => {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.getDrawingBufferSize(hairViewport.value as Vector2);
+    view.resize(innerWidth / innerHeight);
+  };
+  fitToWindow();
+  addEventListener('resize', fitToWindow);
+
+  const fighter = await createXiaoPang(hud.showProgress);
+  fighter.object.rotation.y = Math.PI / 2;
+  stage.add(fighter.object);
+  await renderer.compileAsync(stage, view.camera);
+
+  connectControls(hud, fighter, view);
+  let still = applyAddress(fighter, view, hud);
+  addEventListener('hashchange', () => (still = applyAddress(fighter, view, hud)));
+  const timer = new Timer();
+  timer.connect(document);
+  renderer.setAnimationLoop((now) => {
+    timer.update(now);
+    if (!still) fighter.update(Math.min(timer.getDelta(), LONGEST_FRAME));
+    hud.showAction(fighter.action);
+    view.update();
+    renderer.render(stage, view.camera);
+  });
+  hud.ready();
+}
+
+function connectControls(hud: Hud, fighter: Fighter, view: StageCamera): void {
+  hud.onView((name) => {
+    view.show(name);
+    hud.showView(name);
+  });
+  hud.onAttack((attack) => fighter.attack(attack));
+}
+
+/**
+ * `#view=face` opens on another camera, and `#still=heavy:0.74` holds one moment of an action.
+ * Returns whether the figure is held still.
+ */
+function applyAddress(fighter: Fighter, view: StageCamera, hud: Hud): boolean {
+  const query = new URLSearchParams(location.hash.slice(1));
+  const requested = VIEWS.find((name) => name === query.get('view')) ?? ('side' satisfies View);
+  view.show(requested);
+  hud.showView(requested);
+
+  const [name, time] = (query.get('still') ?? '').split(':');
+  const action = (['idle', 'light', 'heavy'] satisfies Action[]).find((known) => known === name);
+  if (!action) return false;
+  fighter.seek(action, Number(time ?? 0));
+  return true;
+}
+
+void start();

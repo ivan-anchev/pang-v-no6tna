@@ -1,0 +1,50 @@
+import type { Vec3 } from '../../geometry/sdf';
+
+/**
+ * A pose is a set of animatable channels, all three numbers, so any two poses blend channel by channel.
+ * Positions are metres in character space. Rotations are radians as [pitch, yaw, roll]: pitch bends
+ * forward, yaw turns to his left, roll tips to his right. Hands and feet are targets that IK reaches for.
+ */
+export interface Pose {
+  hips: Vec3;
+  hipsTurn: Vec3;
+  /** Bend spread over the lower spine, belly and chest. */
+  torsoTurn: Vec3;
+  neckTurn: Vec3;
+  headTurn: Vec3;
+  /** [raise, bring forward, unused] of each shoulder girdle. */
+  shoulderL: Vec3;
+  shoulderR: Vec3;
+  wristL: Vec3;
+  wristR: Vec3;
+  /** Where each elbow points. */
+  elbowL: Vec3;
+  elbowR: Vec3;
+  /** Direction from wrist to knuckles, and from the palm to the back of the hand. */
+  knucklesL: Vec3;
+  knucklesR: Vec3;
+  backL: Vec3;
+  backR: Vec3;
+  /** Ball of each foot on the floor. */
+  footL: Vec3;
+  footR: Vec3;
+  /** [heel lift, turn out to his left, knee drift to his left] */
+  footTurnL: Vec3;
+  footTurnR: Vec3;
+}
+
+export type Channel = keyof Pose;
+export type PartialPose = Partial<Pose>;
+
+export function mapPose(pose: Pose, map: (value: Vec3, channel: Channel) => Vec3): Pose {
+  return Object.fromEntries(
+    Object.entries(pose).map(([channel, value]) => [channel, map(value, channel as Channel)]),
+  ) as unknown as Pose;
+}
+
+export function addPose(base: Pose, offset: PartialPose): Pose {
+  return mapPose(base, (value, channel) => {
+    const o = offset[channel];
+    return o ? [value[0] + o[0], value[1] + o[1], value[2] + o[2]] : value;
+  });
+}
