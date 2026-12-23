@@ -30,6 +30,8 @@ const PRESSES: Record<Press, Control> = {
 export interface Hud {
   showProgress: (share: number) => void;
   ready: () => void;
+  /** How much of the window, up from its lower edge, the controls take. */
+  coveredHeight: () => number;
   showView: (view: View) => void;
   showAction: (action: Action) => void;
   onView: (listener: (view: View) => void) => void;
@@ -74,6 +76,7 @@ export function createHud(): Hud {
       panel.hidden = false;
       document.body.dataset['ready'] = 'true';
     },
+    coveredHeight: () => innerHeight - panel.getBoundingClientRect().top,
     showView: (view) => viewButtons.forEach((entry) => entry.button.setAttribute('aria-pressed', String(entry.view === view))),
     showAction: (action) => actionButtons.forEach((entry) => entry.button.classList.toggle('playing', entry.action === action)),
     onView: (listener) => viewButtons.forEach(({ view, button }, i) => bindPress(button, [`Digit${i + 1}`], () => listener(view))),

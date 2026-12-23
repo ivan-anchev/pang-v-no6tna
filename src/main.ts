@@ -19,7 +19,7 @@ async function start(): Promise<void> {
     renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
     renderer.setSize(innerWidth, innerHeight);
     renderer.getDrawingBufferSize(hairViewport.value as Vector2);
-    view.resize(innerWidth / innerHeight);
+    view.resize(innerWidth, innerHeight, hud.coveredHeight());
   };
   fitToWindow();
   addEventListener('resize', fitToWindow);

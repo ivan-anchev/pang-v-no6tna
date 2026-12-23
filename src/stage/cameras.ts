@@ -12,6 +12,9 @@ const PLACEMENTS: Record<View, { from: Vector3; at: Vector3 }> = {
   face: { from: new Vector3(0.8, 1.65, 0.62), at: new Vector3(0.1, 1.615, 0.0) },
 };
 
+/** Share of the picture the whole-body views leave empty below his feet. */
+const FLOOR_BELOW = 0.09;
+
 /** Seconds the camera takes to close most of the distance to him. */
 const FOLLOW_DELAY = 0.35;
 
@@ -40,9 +43,12 @@ export class StageCamera {
     this.controls.update();
   }
 
-  resize(aspect: number): void {
-    this.camera.aspect = aspect;
-    this.camera.updateProjectionMatrix();
+  /** Fits the picture to a window whose lowest `covered` pixels are behind the controls, so that those never hide his feet. */
+  resize(width: number, height: number, covered: number): void {
+    const framed = Math.min(height, (height - covered) / (1 - FLOOR_BELOW));
+    this.camera.aspect = width / framed;
+    // The picture fills the framed part, and carries on below it behind the controls.
+    this.camera.setViewOffset(width, framed, 0, 0, width, height);
   }
 
   /** Glides sideways with whoever is `x` metres along the stage, a little behind them, wherever it has been turned to. */
