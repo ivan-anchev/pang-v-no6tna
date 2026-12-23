@@ -4,6 +4,10 @@ import { noise3 } from '../../geometry/noise';
 
 const IRIS_RADIUS = 0.6;
 const PUPIL_RADIUS = 0.19;
+/** How many times steeper the cornea is than the eyeball under it. */
+const CORNEA_TILT = 1.8;
+/** Refractive index; stronger than a real eye's, so that the glint still shows from across the ring. */
+const MIRRORING = 2.1;
 
 /** An eyeball looking along +z, in centimetres. */
 export function createEyeball(radius: number): Mesh {
@@ -12,10 +16,22 @@ export function createEyeball(radius: number): Mesh {
   const { position, uv } = geometry.attributes;
   for (let i = 0; i < position!.count; i++) uv!.setXY(i, 0.5 + position!.getX(i) / (2 * radius), 0.5 + position!.getY(i) / (2 * radius));
   geometry.setAttribute('color', lidShade(geometry));
+  domeCornea(geometry);
   return new Mesh(geometry, new MeshPhysicalMaterial({
     vertexColors: true,
-    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius), roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.7,
+    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius), roughness: 0.07, ior: MIRRORING, envMapIntensity: 0.9,
   }));
+}
+
+/** The cornea curves more tightly than the ball it sits on, so it finds a light to mirror wherever he looks. */
+function domeCornea({ attributes: { position, normal } }: SphereGeometry): void {
+  for (let i = 0; i < position!.count; i++) {
+    const [x, y, z] = [position!.getX(i), position!.getY(i), position!.getZ(i)];
+    if (z < 0) continue;
+    const tilt = lerp(CORNEA_TILT, 1, smoothstep(IRIS_RADIUS * 0.8, IRIS_RADIUS * 1.25, Math.hypot(x, y)));
+    const length = Math.hypot(x * tilt, y * tilt, z);
+    normal!.setXYZ(i, (x * tilt) / length, (y * tilt) / length, z / length);
+  }
 }
 
 /** The lids and lashes keep light off the top of the eyeball and out of its corners. */
