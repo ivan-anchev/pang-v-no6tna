@@ -1,7 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import { meshSdf } from '../../geometry/surface-nets';
-import { collectEdges, compact, subdivide, vertexNormals, type Subdivision } from '../../geometry/topology';
+import { collectEdges, compact, subdivide, vertexNormals, type Edge, type Subdivision } from '../../geometry/topology';
 import { BODY, type BodyPart } from '../body/build';
 import type { Pose } from '../rig/pose';
 import type { Rig } from '../rig/rig';
@@ -27,7 +27,7 @@ export function buildGarment(pattern: GarmentPattern, rig: Rig, poses: readonly 
   const fineSkin = averageWeights(skin, fine.parents);
 
   const drapes = drapeOverPoses(pattern, cut, skin, rig, poses).map(({ positions, matrices }) => {
-    const posed = fine.smooth(relaxStrain(positions, cut, pattern));
+    const posed = fine.smooth(evenHems(relaxStrain(positions, cut, pattern), cut, pattern));
     const normals = vertexNormals(posed, fine.indices);
     return { hollow: foldDepth(posed, normals, fine.indices), ...unskin({ positions: posed, normals }, fineSkin, matrices) };
   });
@@ -114,20 +114,37 @@ const RELAX_PASSES = 40;
 /** Evens out cloth where the simulation left it crushed or overstretched next to a fold, as it does round the armholes. Sewn edges stay put. */
 function relaxStrain(draped: Float32Array, fabric: Fabric, pattern: GarmentPattern): Float32Array {
   const edges = [...collectEdges(fabric.indices).values()].filter(({ opposite }) => opposite.length === 2);
-  const count = draped.length / 3;
-  const strain = new Float32Array(count);
-  const degree = new Uint8Array(count);
+  const strain = new Float32Array(draped.length / 3);
   for (const { a, b } of edges) {
     const strained = Math.abs(edgeLength(draped, a, b) / edgeLength(fabric.positions, a, b) - 1);
-    for (const v of [a, b]) {
-      strain[v] = Math.max(strain[v]!, strained);
-      degree[v]!++;
-    }
+    for (const v of [a, b]) strain[v] = Math.max(strain[v]!, strained);
   }
-  const free = (v: number) => 1 - pattern.hold(fabric.positions[v * 3]!, fabric.positions[v * 3 + 1]!, fabric.positions[v * 3 + 2]!);
-  const share = strain.map((value, v) => 0.7 * smoothstep(0.12, 0.45, value) * free(v));
-  let positions = draped;
-  for (let pass = 0; pass < RELAX_PASSES; pass++) {
+  const share = freedom(fabric, pattern).map((free, v) => 0.7 * smoothstep(0.12, 0.45, strain[v]!) * free);
+  return settleTowardsNeighbours(draped, edges, share, RELAX_PASSES);
+}
+
+const HEM_PASSES = 12;
+
+/** Straightens the zigzag the simulation leaves along open edges, which would push the turned-in side of a hem out through the cloth. */
+function evenHems(draped: Float32Array, fabric: Fabric, pattern: GarmentPattern): Float32Array {
+  const rim = [...collectEdges(fabric.indices).values()].filter(({ opposite }) => opposite.length === 1);
+  return settleTowardsNeighbours(draped, rim, freedom(fabric, pattern).map((free) => 0.5 * free), HEM_PASSES);
+}
+
+/** How far each vertex may be moved after the simulation: 0 where the cloth is sewn in place, 1 where it hangs. */
+function freedom({ positions }: Fabric, pattern: GarmentPattern): Float32Array {
+  return Float32Array.from({ length: positions.length / 3 }, (_, v) => 1 - pattern.hold(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!));
+}
+
+/** Moves every vertex its `share` of the way to the average of those it has an edge to, again and again. */
+function settleTowardsNeighbours(start: Float32Array, edges: readonly Edge[], share: Float32Array, passes: number): Float32Array {
+  const degree = new Uint8Array(share.length);
+  for (const { a, b } of edges) {
+    degree[a]!++;
+    degree[b]!++;
+  }
+  let positions = start;
+  for (let pass = 0; pass < passes; pass++) {
     const sum = new Float32Array(positions.length);
     for (const { a, b } of edges)
       for (let axis = 0; axis < 3; axis++) {

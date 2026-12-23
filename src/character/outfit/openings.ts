@@ -6,7 +6,7 @@ import type { GarmentPattern } from './patterns';
 const EDGE_FOLD = [
   { inward: 0.0035, back: 0.0005 },
   { inward: 0.006, back: 0.005 },
-  { inward: 0.007, back: 0.03 },
+  { inward: 0.009, back: 0.014 },
 ] as const;
 
 interface Lip {

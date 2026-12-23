@@ -22,9 +22,12 @@ export function neckColumn(x: number, y: number, z: number): number {
   const front = lerp(0.09, 0.087, up);
   const back = lerp(-0.107, -0.088, up);
   const [px, pz] = [x / halfWidth, (z - (front + back) / 2) / ((front - back) / 2)];
-  const reach = Math.hypot(px, pz);
-  const slope = Math.hypot(px / halfWidth, pz / ((front - back) / 2));
-  return slope === 0 ? -halfWidth : (reach * (reach - 1)) / slope;
+  // Round at the throat, squarer behind, where the muscles run down from his neck into his shoulders.
+  const power = pz > 0 ? 2 : 3.1;
+  const [ax, az] = [Math.abs(px), Math.abs(pz)];
+  const reach = (ax ** power + az ** power) ** (1 / power);
+  const slope = Math.hypot(ax ** (power - 1) / halfWidth, az ** (power - 1) / ((front - back) / 2));
+  return slope === 0 ? -halfWidth : (reach ** (power - 1) * (reach - 1)) / slope;
 }
 
 /** Positive inside the V between the open halves of the zip, negative outside it, in metres across. */

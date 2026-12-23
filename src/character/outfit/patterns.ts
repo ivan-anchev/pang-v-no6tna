@@ -129,9 +129,8 @@ function jacketRib(x: number, y: number, z: number): { amount: number; angle: nu
 /** A slanted welt pocket low on each side of the front. */
 function sidePocket(x: number, y: number, z: number): number {
   if (z < 0.02) return 1;
-  const across = (Math.abs(x) - 0.15) * 0.93 + (y - 1.07) * 0.37;
-  const past = Math.abs(y - 1.07) - 0.065;
-  return nearestSeam(stitchedWithin(across, past), stitchedWithin(across - 0.014, past));
+  const across = (Math.abs(x) - 0.157) * 0.93 + (y - 1.07) * 0.37;
+  return stitchedWithin(Math.abs(across) - 0.007, Math.abs(y - 1.07) - 0.065);
 }
 
 const HIP = J.thighL;

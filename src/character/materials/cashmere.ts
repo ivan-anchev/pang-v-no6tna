@@ -37,7 +37,7 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       varying float vGrain;
       float zipTooth;
       float zipTape;
-      float knitHeight;
+      float yarn;
       float fuzz;
       float clothNoise(vec3 p) {
         vec3 i = floor(p);
@@ -65,7 +65,10 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       vec4 knitSide = texture2D(knit, panel.zy);
       vec4 knitTop = texture2D(knit, panel.xz);
       vec4 knitFront = texture2D(knit, panel.xy);
-      knitHeight = knitSide.b * knitWeights.x + knitTop.b * knitWeights.y + knitFront.b * knitWeights.z;
+      // Yarn packs together where cloth is squeezed into a crease and flattens where it is pulled; both hide its relief.
+      vec2 strain = vec2(length(dFdx(vRest)) / length(dFdx(vViewPosition)), length(dFdy(vRest)) / length(dFdy(vViewPosition)));
+      yarn = smoothstep(2.0, 1.25, max(strain.x, strain.y)) * smoothstep(0.45, 0.8, min(strain.x, strain.y));
+      float knitHeight = mix(0.5, knitSide.b * knitWeights.x + knitTop.b * knitWeights.y + knitFront.b * knitWeights.z, yarn);
 
       float ribWave = cos(atan(vRib.y, vRib.x) * 58.0);
       float ribGroove = vFinish.z * smoothstep(0.1, -0.9, ribWave);
@@ -89,14 +92,16 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.075, 0.082), zipTape);
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05), vec3(0.3, 0.29, 0.28), bite), zipTooth);`,
     normal: `
+      // The nap stands over the stitches, so its halo follows the cloth and not each of them.
+      fuzz = (1.0 - zipTape) * pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 2.6);
       vec3 knitSlope = across * ((knitTop.r - 0.5) * knitWeights.y + (knitFront.r - 0.5) * knitWeights.z)
         + down * ((knitSide.g - 0.5) * knitWeights.x + (knitFront.g - 0.5) * knitWeights.z)
         + vec3(0.0, 0.0, 1.0) * ((knitSide.r - 0.5) * knitWeights.x + (knitTop.g - 0.5) * knitWeights.y);
+      knitSlope *= yarn;
       vec2 clump = vec2(clothNoise(vRest * 160.0), clothNoise(vRest * 160.0 + 31.0)) - 0.5;
       normal = normalize(normal - restToView(knitSlope) * 1.5 + restToView(across * clump.x + down * clump.y) * 0.14);
       vec3 ribAcross = cross(normal, restToView(down));
-      normal = normalize(normal + ribAcross * sin(atan(vRib.y, vRib.x) * 58.0) * 0.42 * vFinish.z);
-      fuzz = (1.0 - zipTape) * pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 2.6);`,
+      normal = normalize(normal + ribAcross * sin(atan(vRib.y, vRib.x) * 58.0) * 0.42 * vFinish.z);`,
     direct: `${DIRECT_LIGHTING} {
       vec3 L = directLight.direction;
       float facing = dot(geometryNormal, L);
