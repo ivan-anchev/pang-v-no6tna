@@ -22,7 +22,7 @@ Drag to orbit, scroll to zoom, or use the on-screen controls.
 
 Run `pnpm typecheck`, `pnpm test` and `pnpm build`. These checks work without private data.
 
-`loadHead()` expects a self-contained GLB with a textured `Complexion`, vertex-coloured `Eyes` and `Hair`, and separate `Frame` and `Lenses` meshes. Its origin is the head pivot at eye height. The rig faces +Z, with +Y up, in centimetres. `createXiaoPang(head)` attaches the group to the head bone and returns the scene root, `update(deltaSeconds)`, `attack('light' | 'heavy')` and `headPosition(target)`.
+`loadHead()` expects a self-contained GLB with a textured `Complexion`, vertex-coloured `Eyes` and `Hair`, and separate `Frame` and `Lenses` meshes. The complexion can also supply a packed map with pore height in red and roughness in green. The GLB origin is the head pivot at eye height. The rig faces +Z, with +Y up, in centimetres. `createXiaoPang(head)` attaches the group to the head bone and returns the scene root, `update(deltaSeconds)`, `attack('light' | 'heavy')` and `headPosition(target)`.
 
 ## Sources
 

@@ -9,17 +9,29 @@ function syntheticHead() {
     part.name = name
     scene.add(part)
   }
-  return scene
+  const face = scene.getObjectByName('Complexion')
+  if (!(face instanceof Mesh)) throw new Error('Missing test mesh')
+  return { scene, face }
 }
 
 test('rejects a head without its embedded colour texture', () => {
-  expect(() => prepareHead(syntheticHead())).toThrow('Missing complexion map')
+  expect(() => prepareHead(syntheticHead().scene)).toThrow('Missing complexion map')
+})
+
+test('the prepared skin keeps its fitted colour, pore height and roughness', () => {
+  const { scene, face } = syntheticHead()
+  const colour = new Texture()
+  const detail = new Texture()
+  face.material.map = colour
+  face.material.roughnessMap = detail
+  prepareHead(scene)
+  expect(face.material.map).toBe(colour)
+  expect(face.material.bumpMap).toBe(detail)
+  expect(face.material.roughnessMap).toBe(detail)
 })
 
 test('removing the glasses leaves the eyes, skin and hair visible', () => {
-  const scene = syntheticHead()
-  const face = scene.getObjectByName('Complexion')
-  if (!(face instanceof Mesh)) throw new Error('Missing test mesh')
+  const { scene, face } = syntheticHead()
   face.material.map = new Texture()
   const { glasses } = prepareHead(scene)
   glasses.visible = false
