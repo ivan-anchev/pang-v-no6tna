@@ -252,7 +252,7 @@ describe('from anything into anything', () => {
   };
 
   describe.each(Object.entries(STARTS))('%s', (_, { inputs, moments }) => {
-    it.each(Object.entries(NEXT))('passes into %s without a jump, a jolt or a sliding foot', (next, then) => {
+    it.each(Object.entries(NEXT))('passes into %s without a jump, a jolt or a sliding foot', (_, then) => {
       for (const moment of moments) {
         const samples = perform([...inputs, ...then(moment)], moment + 1.3);
         const { speed, push, turn, twist } = roughness(samples);
@@ -262,8 +262,7 @@ describe('from anything into anything', () => {
         expect(turn.value, `${turn.joint} at ${turn.time}`).toBeLessThan(40);
         expect(twist.value, `${twist.joint} at ${twist.time}`).toBeLessThan(1100);
         expect(Math.min(...samples.map(({ pose }) => Math.min(pose.footL[1], pose.footR[1])))).toBeGreaterThan(-0.001);
-        // The heavy punch drags its back foot on purpose.
-        if (next !== 'a heavy punch' && samples[0]!.action !== 'heavy') expect(furthestSlide(samples)).toBeLessThan(PLANTED);
+        expect(furthestSlide(samples)).toBeLessThan(PLANTED);
       }
     });
   });

@@ -33,7 +33,7 @@ export const HEAVY_WINDUP: Pose = {
   handR: [0, 0, 0],
   shoulderL: [0.14, 0.3, 0],
   wristL: [0.06, 1.4, 0.36],
-  footL: [0.13, 0, 0.38],
+  footL: [0.14, 0, 0.42],
   footTurnR: [0.05, -0.95, -0.05],
 };
 
@@ -50,7 +50,7 @@ export const HEAVY_OVER: Pose = {
   forearmR: [1.5, -0.5, 0],
   shoulderL: [0.12, 0.1, 0],
   wristL: [0.14, 1.33, 0.44],
-  footL: [0.135, 0, 0.4],
+  footL: [0.14, 0, 0.42],
   footTurnR: [0.35, -0.65, 0.05],
 };
 
@@ -82,8 +82,8 @@ export const ATTACKS: Record<Attack, Move> = {
   ]),
   heavy: createMove(GUARD, 1.15, [
     // The hand drops past his ribs with the elbow behind him while the front foot steps out.
-    { time: 0.11, pose: { upperArmR: [0.7, -0.76, 0.2], footL: [0.125, 0.05, 0.33] } },
-    { time: 0.23, pose: { footL: [0.13, 0, 0.38] } },
+    { time: 0.11, pose: { upperArmR: [0.7, -0.76, 0.2], footL: [0.13, 0.05, 0.345] } },
+    { time: 0.23, pose: { footL: HEAVY_WINDUP.footL } },
     ...throughTheChain(0.215, 0.025, HEAVY_WINDUP),
     // Hips and trunk turn through in one go; only the arm is steered over the top.
     ...throughTheChain(0.35, 0.02, { shoulderR: HEAVY_OVER.shoulderR, upperArmR: HEAVY_OVER.upperArmR, forearmR: HEAVY_OVER.forearmR }),
