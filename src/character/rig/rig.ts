@@ -14,6 +14,8 @@ const MAX_REACH = 0.995;
 const BALL_HEIGHT = 0.03;
 
 interface Limb {
+  /** What the limb hangs from. */
+  parent: BodyBone;
   upper: BodyBone;
   lower: BodyBone;
   upperLength: number;
@@ -34,12 +36,12 @@ export class Rig {
   constructor(fingers: Record<Side, FingerJoints>) {
     this.bones = createBones(fingers);
     this.arms = {
-      L: createLimb('upperArmL', 'forearmL', 'handL', new Vector3(0, 0, 1)),
-      R: createLimb('upperArmR', 'forearmR', 'handR', new Vector3(0, 0, 1)),
+      L: createLimb('clavicleL', 'upperArmL', 'forearmL', 'handL', new Vector3(0, 0, 1)),
+      R: createLimb('clavicleR', 'upperArmR', 'forearmR', 'handR', new Vector3(0, 0, 1)),
     };
     this.legs = {
-      L: createLimb('thighL', 'shinL', 'footL', new Vector3(0, 0, -1)),
-      R: createLimb('thighR', 'shinR', 'footR', new Vector3(0, 0, -1)),
+      L: createLimb('hips', 'thighL', 'shinL', 'footL', new Vector3(0, 0, -1)),
+      R: createLimb('hips', 'thighR', 'shinR', 'footR', new Vector3(0, 0, -1)),
     };
     this.bindInverses = Object.fromEntries(
       BONE_NAMES.map((name) => [name, this.placement(name).invert()]),
@@ -123,11 +125,8 @@ export class Rig {
   /** Points the limb at the target with its middle joint towards `pole`; returns the lower segment's rotation. */
   private solveLimb(limb: Limb, target: Vector3, pole: Vector3): Quaternion {
     const upper = this.bones[limb.upper];
-    const joint = this.placement(limb.upper);
-    const start = new Vector3().setFromMatrixPosition(joint);
-    const parentRotation = new Quaternion()
-      .setFromRotationMatrix(joint)
-      .multiply(upper.quaternion.clone().invert());
+    const start = new Vector3().setFromMatrixPosition(this.placement(limb.upper));
+    const parentRotation = new Quaternion().setFromRotationMatrix(this.placement(limb.parent));
 
     const { upperLength: a, lowerLength: b } = limb;
     const toTarget = target.clone().sub(start);
@@ -150,7 +149,7 @@ export class Rig {
   }
 }
 
-function createLimb(upper: BodyBone, lower: BodyBone, end: BodyBone, lowerBendsTowards: Vector3): Limb {
+function createLimb(parent: BodyBone, upper: BodyBone, lower: BodyBone, end: BodyBone, lowerBendsTowards: Vector3): Limb {
   const [a, b, c] = [upper, lower, end].map((name) => new Vector3(...BIND_JOINTS[name])) as [Vector3, Vector3, Vector3];
   const upperDirection = b.clone().sub(a);
   const lowerDirection = c.clone().sub(b);
@@ -158,7 +157,7 @@ function createLimb(upper: BodyBone, lower: BodyBone, end: BodyBone, lowerBendsT
   const lowerLength = lowerDirection.length();
   const hinge = new Vector3().crossVectors(upperDirection, lowerBendsTowards).normalize();
   return {
-    upper, lower, upperLength, lowerLength,
+    parent, upper, lower, upperLength, lowerLength,
     upperBind: segmentRotation(upperDirection.normalize(), hinge),
     lowerBind: segmentRotation(lowerDirection.normalize(), hinge),
   };

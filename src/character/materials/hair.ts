@@ -36,7 +36,8 @@ export function createHairMaterial(name: string, look: HairLook): MeshPhysicalMa
       attribute vec4 aStrand;
       varying vec3 vStrandTangent;
       varying vec3 vMassNormal;
-      varying vec4 vStrand; // across, along, shade, exposure`,
+      varying vec4 vStrand; // across, along, shade, exposure
+      varying float vMerged;`,
     vertexProject: `
       vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
       vec3 strandTangent = normalize(mat3(modelViewMatrix) * aTangent);
@@ -47,19 +48,22 @@ export function createHairMaterial(name: string, look: HairLook): MeshPhysicalMa
       float drawn = max(thickness, pixel * ${THINNEST_PIXELS.toFixed(2)});
       float lot = fract(aStrand.z * 91.7 + aStrand.w * 47.3);
       float share = abs(aStrand.x) * unitScale / (pixel * ${THINNEST_PIXELS.toFixed(2)});
+      // A strand far thinner than a pixel stands in for its neighbours, so it takes on their average look.
+      vMerged = 1.0 - smoothstep(0.15, 0.7, share);
       if (lot > share * 1.3 + 0.12) drawn = 0.0;
       mvPosition.xyz += across * sign(aStrand.x) * drawn * 0.5;
       gl_Position = projectionMatrix * mvPosition;
       vStrandTangent = strandTangent;
       vMassNormal = normalize(normalMatrix * normal);
-      vStrand = vec4(sign(aStrand.x), aStrand.yzw);`,
+      vStrand = vec4(sign(aStrand.x), aStrand.y, mix(aStrand.zw, vec2(0.6, 0.85), vMerged));`,
     fragmentPars: `
       uniform vec3 hairRoot;
       uniform vec3 hairTip;
       uniform float hairShine;
       varying vec3 vStrandTangent;
       varying vec3 vMassNormal;
-      varying vec4 vStrand;`,
+      varying vec4 vStrand;
+      varying float vMerged;`,
     colour: `
       vec3 strandColour = mix(hairRoot, hairTip, clamp(vStrand.y * 0.55 + (vStrand.z - 0.35) * 0.9, 0.0, 1.0));
       diffuseColor.rgb = strandColour;`,
@@ -67,7 +71,7 @@ export function createHairMaterial(name: string, look: HairLook): MeshPhysicalMa
       vec3 strandT = normalize(vStrandTangent);
       vec3 toEye = normalize(vViewPosition);
       vec3 round = normalize(toEye - strandT * dot(toEye, strandT) + cross(strandT, toEye) * vStrand.x * 0.6);
-      normal = normalize(mix(round, normalize(vMassNormal), 0.72));`,
+      normal = normalize(mix(round, normalize(vMassNormal), mix(0.72, 1.0, vMerged)));`,
     direct: `
       float strandLobe(vec3 T, vec3 H, float shift, vec3 N, float power) {
         vec3 leaned = normalize(T + N * shift);
@@ -87,7 +91,7 @@ export function createHairMaterial(name: string, look: HairLook): MeshPhysicalMa
       reflectedLight.directDiffuse += light * facing * mix(0.6, 1.0, acrossLight) * material.diffuseColor * RECIPROCAL_PI;
       float primary = strandLobe(T, H, 0.09 + jitter, N, 110.0);
       float secondary = strandLobe(T, H, -0.13 + jitter, N, 22.0);
-      reflectedLight.directSpecular += light * facing * hairShine * (vec3(0.05) * primary + material.diffuseColor * 0.65 * secondary);
+      reflectedLight.directSpecular += light * facing * hairShine * (1.0 - 0.6 * vMerged) * (vec3(0.05) * primary + material.diffuseColor * 0.65 * secondary);
       float through = pow(saturate(-dot(L, geometryViewDir)), 5.0) * vStrand.w;
       reflectedLight.directSpecular += directLight.color * through * sqrt(material.diffuseColor) * 0.12;
     }`,

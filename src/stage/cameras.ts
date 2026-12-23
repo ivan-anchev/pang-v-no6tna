@@ -9,7 +9,7 @@ const PLACEMENTS: Record<View, { from: Vector3; at: Vector3 }> = {
   side: { from: new Vector3(0.12, 1.08, 4.9), at: new Vector3(0.12, 0.93, 0) },
   front: { from: new Vector3(4.9, 1.2, 0), at: new Vector3(0, 0.93, 0) },
   'three-quarter': { from: new Vector3(3.2, 1.35, 3.4), at: new Vector3(0.05, 0.93, 0) },
-  face: { from: new Vector3(1.0, 1.65, 0.62), at: new Vector3(0.09, 1.655, 0.02) },
+  face: { from: new Vector3(0.8, 1.65, 0.62), at: new Vector3(0.1, 1.615, 0.0) },
 };
 
 export class StageCamera {

@@ -39,7 +39,7 @@ const frame: Sdf = (x, y, z) => {
   return smin(d, arm, 0.12);
 };
 
-const lenses: Sdf = (x, y, z) => smax(lensOutline(x, y) - 0.06, Math.abs(wrapped(x, z) - 0.05) - 0.08, 0.05);
+const lenses: Sdf = (x, y, z) => smax(lensOutline(x, y) - 0.2, Math.abs(wrapped(x, z) - 0.05) - 0.08, 0.05);
 
 export function buildFrame(): PartGeometry {
   return { ...meshSdf(frame, { min: [-8, -4, -5.2], max: [8, 2.6, 10.6] }, 0.07), extras: {} };

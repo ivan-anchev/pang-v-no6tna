@@ -30,7 +30,11 @@ function createSweep(): Mesh {
     profile.push(new Vector2(floorRadius - bend + Math.sin(angle) * bend, bend - Math.cos(angle) * bend));
   }
   profile.push(new Vector2(floorRadius, 9));
-  const sweep = new Mesh(new LatheGeometry(profile, 256), new MeshStandardMaterial({ color: 0x74767a, roughness: 0.95, side: BackSide, dithering: true }));
+  const sweep = new Mesh(new LatheGeometry(profile, 1024), new MeshStandardMaterial({
+    color: 0x74767a, roughness: 0.95, side: BackSide, dithering: true,
+    // Even ambient light: the coarse environment map would leave bands across a plain wall.
+    envMapIntensity: 0, emissive: 0x74767a, emissiveIntensity: 0.4,
+  }));
   sweep.receiveShadow = true;
   return sweep;
 }
@@ -76,9 +80,9 @@ function renderStudioLight(renderer: WebGLRenderer): Texture {
   };
   panel([4.5, 3, 0.1], [4.5, 4.2, 5], 0xfff4e6, 7);
   // A wide window at eye height: the sunglasses always have something to mirror.
-  for (const row of [0, 1, 2])
-    for (const angle of [-1.05, -0.8, -0.55, -0.3, -0.05, 0.2, 0.45])
-      panel([1.45, 1.75, 0.1], [7 * Math.cos(angle), -1.6 + row * 2, 7 * Math.sin(angle)], 0xf1f5ff, 0.9 + row * 1.1);
+  for (const [row, strength] of [0.45, 0.8, 1.9, 3].entries())
+    for (let angle = -1.3; angle < 1.3; angle += 0.25)
+      panel([1.45, 1.75, 0.1], [7 * Math.cos(angle), -3.6 + row * 2, 7 * Math.sin(angle)], 0xf1f5ff, strength);
   panel([1.1, 5, 0.1], [-6, 1.8, 2.8], 0xdfe9ff, 5);
   panel([1.1, 5, 0.1], [6.5, 1.5, -3.5], 0xffffff, 4);
   panel([5, 1.2, 0.1], [0, 6, -4], 0xe8f0ff, 4);

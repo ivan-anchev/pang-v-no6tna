@@ -10,7 +10,7 @@ import type { Finger, FingerJoints } from '../rig/skeleton';
 export type HandShape = 'fist' | 'grip';
 
 /** The IQOS lies across the palm in this box, long side along c. The grip is shaped around it. */
-export const GRIPPED_BOX = { centre: [7.45, -2.55, 2.85] as Vec3, half: [1.53, 0.82, 6.08] as Vec3, tilt: 0.1 };
+export const GRIPPED_BOX = { centre: [7.5, -2.55, 3.3] as Vec3, half: [1.53, 0.82, 6.08] as Vec3, tilt: 0.1 };
 
 interface FingerPose {
   /** Knuckle, two finger joints, then the fingertip. */

@@ -12,20 +12,20 @@ type Loop = readonly { at: Vec3; radius: number }[];
 
 /** The rolled edge that sits against his neck. */
 const OPENING: Loop = [
-  { at: [0, 1.495, 0.09], radius: 0.014 },
-  { at: [0.036, 1.508, 0.08], radius: 0.017 },
-  { at: [0.068, 1.525, 0.052], radius: 0.019 },
-  { at: [0.088, 1.551, 0.004], radius: 0.022 },
-  { at: [0.092, 1.572, -0.055], radius: 0.025 },
-  { at: [0.078, 1.583, -0.115], radius: 0.026 },
-  { at: [0.042, 1.582, -0.16], radius: 0.025 },
-  { at: [0, 1.578, -0.176], radius: 0.024 },
+  { at: [0, 1.507, 0.094], radius: 0.014 },
+  { at: [0.038, 1.52, 0.084], radius: 0.017 },
+  { at: [0.072, 1.538, 0.054], radius: 0.019 },
+  { at: [0.092, 1.563, 0.004], radius: 0.022 },
+  { at: [0.096, 1.584, -0.055], radius: 0.025 },
+  { at: [0.081, 1.594, -0.115], radius: 0.026 },
+  { at: [0.044, 1.592, -0.16], radius: 0.025 },
+  { at: [0, 1.588, -0.176], radius: 0.024 },
 ];
 
 /** Where the hood is sewn to the body: a wider ring that closes the gap down to the shoulders. */
 const COLLAR: Loop = [
-  { at: [0, 1.463, 0.108], radius: 0.02 },
-  { at: [0.05, 1.476, 0.1], radius: 0.024 },
+  { at: [0, 1.468, 0.108], radius: 0.024 },
+  { at: [0.05, 1.481, 0.1], radius: 0.028 },
   { at: [0.09, 1.503, 0.064], radius: 0.029 },
   { at: [0.113, 1.529, 0.004], radius: 0.034 },
   { at: [0.113, 1.538, -0.06], radius: 0.037 },

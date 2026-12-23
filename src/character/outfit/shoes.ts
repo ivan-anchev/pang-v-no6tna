@@ -5,7 +5,7 @@ import { BIND_JOINTS, BONE_INDEX, type Side } from '../rig/skeleton';
 import type { SkinnedPart } from '../skinned-part';
 
 /** Shoe space: metres, y up from the ground, z forward from the ankle, x outward from the foot's middle. */
-const SHOE_CELL = 0.0035;
+const SHOE_CELL = 0.0026;
 const HEEL = -0.092;
 const TOE = 0.208;
 const SOLE_HEIGHT = 0.031;
@@ -20,7 +20,7 @@ export function buildShoe(side: Side, piece: ShoePiece): SkinnedPart {
   const sdf: Sdf = (x, y, z) => shape(x * mirror, y, z);
   const { positions, normals, indices } = meshSdf(sdf, { min: [-0.08, -0.012, -0.12], max: [0.08, 0.15, 0.235] }, SHOE_CELL);
   const count = positions.length / 3;
-  const surface = new Float32Array(count * 4);
+  const shading = new Float32Array(count * 3);
   const ambient = ambientLight((x, y, z) => Math.min(upper(x * mirror, y, z), sole(x * mirror, y, z)), positions, normals, 0.02);
   const skinIndices = new Uint16Array(count * 4);
   const skinWeights = new Float32Array(count * 4);
@@ -28,12 +28,12 @@ export function buildShoe(side: Side, piece: ShoePiece): SkinnedPart {
   for (let v = 0; v < count; v++) {
     const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
     placed.set([x + ankle[0], y, z + ankle[2]], v * 3);
-    surface.set([0, ambient[v]!, 0, 0], v * 4);
+    shading.fill(ambient[v]!, v * 3, v * 3 + 3);
     const onToes = smoothstep(0.115, 0.165, z);
     skinIndices.set([BONE_INDEX[`foot${side}`], BONE_INDEX[`toes${side}`], 0, 0], v * 4);
     skinWeights.set([1 - onToes, onToes, 0, 0], v * 4);
   }
-  return { positions: placed, normals, indices, extras: { aSurface: { array: surface, size: 4 } }, skinIndices, skinWeights, morphs: [] };
+  return { positions: placed, normals, indices, extras: { color: { array: shading, size: 3 } }, skinIndices, skinWeights, morphs: [] };
 }
 
 /** Half width of the footprint, and where its middle runs: full at the ball, narrow at the arch, curving in at the toe. */
@@ -51,23 +51,26 @@ function sole(x: number, y: number, z: number): number {
   const height = SOLE_HEIGHT + 0.006 * smoothstep(0.02, HEEL, z) - 0.006 * smoothstep(0.08, 0.2, z);
   const flare = 0.004 + 0.0035 * Math.sin(clamp((y - toeSpring) / height, 0, 1) * Math.PI);
   let d = smax(footprint(x, z, flare), Math.max(toeSpring - y, y - toeSpring - height), 0.007);
-  // Moulded line round the midsole, and tread cut in from below.
+  // Moulded line round the midsole.
   const line = Math.hypot(footprint(x, z, flare + 0.002), y - toeSpring - height * 0.62) - 0.0014;
-  d = smax(d, -line, 0.002);
-  const tread = Math.max(Math.abs(((z * 1000) % 14) - 7) / 1000 - 0.0022, y - toeSpring - 0.004);
-  return Math.max(d, -tread);
+  return smax(d, -line, 0.002);
+}
+
+/** Top of the shoe above the ground: a low toe box climbing to the tongue. */
+function instepHeight(z: number): number {
+  return 0.053 + 0.075 * smoothstep(0.175, 0.012, z);
 }
 
 function upper(x: number, y: number, z: number): number {
   // The last: a foot that rises from the toe box over the instep to the ankle.
-  const instep = 0.062 + 0.064 * smoothstep(0.155, 0.02, z);
-  const roof = y - instep - 0.012 * smoothstep(0, -0.08, z);
+  const roof = y - instepHeight(z) - 0.012 * smoothstep(0, -0.08, z);
   const lean = footprint(x, z, -0.001 - 0.018 * smoothstep(0.045, 0.12, y));
-  let d = smax(smax(lean, roof - 0.35 * x * x * 40 * smoothstep(0.0, 0.1, z), 0.034), 0.02 - y, 0.004);
+  let d = smax(smax(lean, roof + 9 * x * x, 0.034), 0.02 - y, 0.004);
   // Overlays: a toe cap, a heel counter and an eyestay, each a millimetre proud.
-  const cap = smax(Math.abs(d) - 0.0014, 0.158 + 0.02 * Math.cos(x * 30) - z, 0.002);
-  const counter = smax(Math.abs(d) - 0.0016, z + 0.028 + y * 0.35, 0.002);
-  d = Math.min(d, cap, counter);
+  const cap = smax(Math.abs(d) - 0.002, 0.158 + 0.02 * Math.cos(x * 30) - z, 0.002);
+  const counter = smax(Math.abs(d) - 0.0022, z + 0.028 + y * 0.35, 0.002);
+  const eyestay = smax(Math.abs(d) - 0.0018, Math.max(0.052 + 0.45 * Math.max(z - 0.03, 0) - y, z - 0.128, 0.004 - z), 0.002);
+  d = Math.min(d, cap, counter, eyestay);
   const throat = roundedBox(x, y - 0.1, z - 0.068, 0.013, 0.06, 0.062, 0.01);
   d = smax(d, -Math.max(throat, -d - 0.0035), 0.002);
   const opening = taperedCapsule(x, y, z, 0, 0.16, -0.028, 0, 0.1, -0.018, 0.042, 0.03);
@@ -78,9 +81,9 @@ function laces(x: number, y: number, z: number): number {
   let d = 1;
   for (let row = 0; row < 6; row++) {
     const at = 0.018 + row * 0.018;
-    const height = 0.0645 + 0.064 * smoothstep(0.155, 0.02, at) - 0.0005;
+    const height = instepHeight(at) + 0.0015;
     const bow = 0.006 * (x / 0.02) ** 2;
-    d = Math.min(d, taperedCapsule(x, y + bow, z, -0.02, height, at - 0.003, 0.02, height, at + 0.003, 0.0028, 0.0028));
+    d = Math.min(d, taperedCapsule(x, y + bow, z, -0.02, height, at - 0.003, 0.02, height, at + 0.003, 0.0034, 0.0034));
   }
   // A small bow at the top.
   const knotY = 0.132, knotZ = 0.012;

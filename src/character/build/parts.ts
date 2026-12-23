@@ -1,5 +1,7 @@
 import { buildHand, characterFingerJoints } from '../hands/build-hand';
-import { beardHair, bunHair, eyebrowHair, sweptBackHair } from '../hair/styles';
+import { bunHair } from '../hair/bun';
+import { beardHair, eyebrowHair } from '../hair/facial-hair';
+import { sweptBackHair } from '../hair/swept-back';
 import { buildHead, meshHead } from '../head/build-head';
 import { DRAPE_POSES } from '../motion/drape-poses';
 import { buildGarment } from '../outfit/garment';

@@ -3,7 +3,7 @@ import { DIRECT_LIGHTING, REST_FRAGMENT_PARS, REST_VERTEX_MAIN, REST_VERTEX_PARS
 import { KNIT } from './textures';
 
 /** Dusty mauve-brown, between purple and brown. */
-export const CASHMERE_COLOUR = new Color(0x6a5457);
+export const CASHMERE_COLOUR = new Color(0x665359);
 const FUZZ_COLOUR = new Color(0xbea5a3);
 
 /** Matte knit wool: no shine, light wrapping softly round folds, and a halo of fibre at grazing angles. */
@@ -28,7 +28,7 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
     fragmentPars: `${REST_FRAGMENT_PARS}
       uniform sampler2D knit;
       uniform vec3 fuzzColour;
-      varying vec4 vFinish; // depth in a fold, distance to a seam, rib, inside the garment
+      varying vec4 vFinish; // depth in a fold, signed distance to a seam, rib, inside the garment
       varying vec2 vRib;
       varying float vGrain;
       float knitHeight;
@@ -45,6 +45,8 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
           mix(mix(H(a.x, a.y, z.y), H(a.z, a.y, z.y), f.x), mix(H(a.x, a.w, z.y), H(a.z, a.w, z.y), f.x), f.y), f.z);
       }`,
     colour: `
+      // The folded-in edge only shows through its own opening, never through the cloth in front of it.
+      if (!gl_FrontFacing && vFinish.w > 0.34) discard;
       // Knit runs down each panel: straight down the body and legs, along the arm on sleeves.
       float sleeve = abs(vGrain) > 0.32 ? sign(vGrain) * 0.643 : 0.0;
       vec3 down = vec3(sleeve, -sqrt(1.0 - sleeve * sleeve), 0.0);
@@ -60,8 +62,11 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
 
       float ribWave = cos(atan(vRib.y, vRib.x) * 58.0);
       float ribGroove = vFinish.z * smoothstep(0.1, -0.9, ribWave);
-      float seamGroove = smoothstep(0.0022, 0.0004, vFinish.y);
-      float stitching = smoothstep(0.0011, 0.0004, abs(vFinish.y - 0.0052)) * (1.0 - vFinish.z);
+      // Signed distance crosses zero cleanly on a seam; where the nearest seam changes it jumps, faster than distance can.
+      float seamSlope = length(vec2(dFdx(vFinish.y), dFdy(vFinish.y))) / max(length(vec2(length(dFdx(vRest)), length(dFdy(vRest)))), 1e-6);
+      float fromSeam = abs(vFinish.y) + smoothstep(1.1, 1.5, seamSlope);
+      float seamGroove = smoothstep(0.0022, 0.0004, fromSeam);
+      float stitching = smoothstep(0.0011, 0.0004, abs(fromSeam - 0.0052)) * (1.0 - vFinish.z);
       float cloud = clothNoise(vRest * 90.0) * 0.6 + clothNoise(vRest * 260.0) * 0.4;
       float heather = clothNoise(vec3(panel.x * 9.0, panel.y * 2.2, panel.z * 9.0));
       diffuseColor.rgb *= 0.9 + 0.2 * cloud;

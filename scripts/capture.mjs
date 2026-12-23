@@ -1,5 +1,5 @@
 // Captures views of the running dev server in the installed Chrome.
-// Usage: pnpm capture <out-dir> name="view=side&freeze=light:0.2" [name=query ...] [--size=1920x1080]
+// Usage: pnpm capture <out-dir> name="view=side&still=light:0.17" [name=query ...] [--size=1920x1080]
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';

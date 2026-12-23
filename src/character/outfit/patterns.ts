@@ -1,4 +1,4 @@
-import { clamp, smax, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { clamp, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
 import type { Bounds } from '../../geometry/surface-nets';
 import { BIND_JOINTS } from '../rig/skeleton';
 
@@ -12,7 +12,7 @@ export interface GarmentPattern {
   slack: (x: number, y: number, z: number) => { along: number; across: number };
   /** 1 where elastic or a seam keeps the cloth on the body, 0 where it hangs free. */
   hold: Sdf;
-  /** Distance to the nearest sewn line. */
+  /** Distance to the nearest sewn line, with opposite signs on its two sides. */
   seam: Sdf;
   /** 1 on ribbed knit, with the angle round the opening that the ribs count. */
   rib: (x: number, y: number, z: number) => { amount: number; angle: number };
@@ -90,10 +90,10 @@ export const HOODIE: GarmentPattern = {
     return clamp(Math.max(cuff * 0.6, hem * 0.35, neck, SHAPE_MEMORY), 0, 1);
   },
   seam: (x, y, z) =>
-    Math.min(
-      Math.abs(armhole(x, y, z)),
-      Math.abs(y - HOODIE_HEM - HEM_RIB),
-      Math.abs(SLEEVE_LENGTH - CUFF_RIB - downSleeve(x, y, z)),
+    nearestSeam(
+      armhole(x, y, z),
+      y - HOODIE_HEM - HEM_RIB,
+      SLEEVE_LENGTH - CUFF_RIB - downSleeve(x, y, z),
       kangarooPocket(x, y, z),
     ),
   rib: hoodieRib,
@@ -114,10 +114,9 @@ function hoodieRib(x: number, y: number, z: number): { amount: number; angle: nu
 function kangarooPocket(x: number, y: number, z: number): number {
   if (z < 0.02) return 1;
   const ax = Math.abs(x);
-  const slant = Math.abs((ax - 0.155) * 0.86 + (y - 1.02) * 0.5);
-  const onSlant = smax(1.02 - y, y - 1.135, 0.001);
-  const top = Math.max(Math.abs(y - 1.135), ax - 0.088);
-  return Math.min(Math.max(slant, onSlant), top);
+  const slant = stitchedWithin((ax - 0.155) * 0.86 + (y - 1.02) * 0.5, Math.max(1.02 - y, y - 1.135));
+  const top = stitchedWithin(y - 1.135, ax - 0.088);
+  return nearestSeam(slant, top);
 }
 
 const HIP = J.thighL;
@@ -149,9 +148,9 @@ export const TROUSERS: GarmentPattern = {
   hold: (_x, y) => Math.max(SHAPE_MEMORY, smoothstep(TROUSER_CUFF + 0.035, TROUSER_CUFF + 0.01, y) * 0.5, smoothstep(0.93, 0.965, y)),
   seam: (x, y, z) => {
     const ax = Math.abs(x);
-    const outseam = y < 0.8 && ax > KNEE[0] ? Math.abs(z + 0.012) : 1;
-    const pocket = z > -0.02 && y > 0.8 ? Math.max(Math.abs(Math.hypot((ax - 0.25) * 1.1, (y - 0.99) * 0.75) - 0.115), 0.82 - y) : 1;
-    return Math.min(outseam, pocket, Math.abs(y - TROUSER_CUFF - 0.035));
+    const outseam = y < 0.8 && ax > KNEE[0] ? z + 0.012 : 1;
+    const pocket = z > -0.02 && y > 0.8 ? stitchedWithin(Math.hypot((ax - 0.25) * 1.1, (y - 0.99) * 0.75) - 0.115, 0.82 - y) : 1;
+    return nearestSeam(outseam, pocket, y - TROUSER_CUFF - 0.035);
   },
   rib: (x, y, z) => ({
     amount: smoothstep(TROUSER_CUFF + 0.037, TROUSER_CUFF + 0.033, y),
@@ -160,6 +159,15 @@ export const TROUSERS: GarmentPattern = {
   overHips: 0,
   grain: () => [0, -1, 0],
 };
+
+function nearestSeam(...signed: number[]): number {
+  return signed.reduce((nearest, seam) => (Math.abs(seam) < Math.abs(nearest) ? seam : nearest));
+}
+
+/** A seam that stops where `outside` turns positive. */
+function stitchedWithin(seam: number, outside: number): number {
+  return outside > Math.abs(seam) ? outside : seam;
+}
 
 function normalize([x, y, z]: Vec3): Vec3 {
   const length = Math.hypot(x, y, z);

@@ -4,7 +4,7 @@ import {
 import { buildParts } from './build/build-parts';
 import type { Parts } from './build/parts';
 import { characterFingerJoints } from './hands/build-hand';
-import { BUN } from './hair/styles';
+import { BUN } from './hair/bun';
 import { CENTIMETRE, HEAD_ORIGIN } from './head/build-head';
 import { createCashmereMaterial } from './materials/cashmere';
 import { createHairMaterial } from './materials/hair';
@@ -97,10 +97,10 @@ function createMaterials() {
     skin: createSkinMaterial(skinRelief()),
     cashmere: createCashmereMaterial(knitRelief()),
     hair: createHairMaterial('scalp', { root: new Color(0x1a110b), tip: new Color(0x4b3323), shine: 1 }),
-    beard: createHairMaterial('beard', { root: new Color(0x1c120c), tip: new Color(0x54382a), shine: 0.6 }),
-    leather: new MeshPhysicalMaterial({ color: 0x141416, roughness: 0.55, sheen: 0.2, sheenRoughness: 0.6 }),
-    laces: new MeshStandardMaterial({ color: 0x17171a, roughness: 0.9 }),
-    sole: new MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.62 }),
+    beard: createHairMaterial('beard', { root: new Color(0x140d09), tip: new Color(0x402a1e), shine: 0.5 }),
+    leather: new MeshPhysicalMaterial({ color: 0x19191c, roughness: 0.72, vertexColors: true }),
+    laces: new MeshStandardMaterial({ color: 0x2b2b30, roughness: 0.95, vertexColors: true }),
+    sole: new MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.62, vertexColors: true }),
     frame: new MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
     lens: new MeshPhysicalMaterial({ color: 0x06070a, roughness: 0.03, ior: 2.2, envMapIntensity: 2.2, transparent: true, opacity: 0.97 }),
     hairCore: new MeshStandardMaterial({ color: 0x0b0705, roughness: 1 }),

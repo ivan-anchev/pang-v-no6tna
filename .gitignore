@@ -3,3 +3,6 @@ dist
 *.local
 .DS_Store
 captures/
+
+# Likeness data made from private photos. Never commit.
+local-assets/

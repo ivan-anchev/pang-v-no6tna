@@ -41,7 +41,7 @@ export function createSkinMaterial(relief: Texture): MeshPhysicalMaterial {
       vec3 slope = vec3(0.0, poreX.g - 0.5, poreX.r - 0.5) * poreWeights.x
         + vec3(poreY.r - 0.5, 0.0, poreY.g - 0.5) * poreWeights.y
         + vec3(poreZ.r - 0.5, poreZ.g - 0.5, 0.0) * poreWeights.z;
-      normal = normalize(normal - restToView(slope) * 1.7 * vSurface.w);`,
+      normal = normalize(normal - restToView(slope) * 1.3 * vSurface.w);`,
     direct: `${DIRECT_LIGHTING} {
       vec3 L = directLight.direction;
       vec3 light = directLight.color;

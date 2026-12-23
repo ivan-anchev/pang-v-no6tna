@@ -13,7 +13,7 @@ export const HEAD = {
 
 /** Lip line height; the corners lift into an easy smile. */
 export function mouthLineY(ax: number): number {
-  return -7.05 + 0.5 * smoothstep(0.6, 3.1, ax) - 0.05 * Math.exp(-ax * ax * 6);
+  return -7.05 + 0.34 * smoothstep(0.6, 3.0, ax) - 0.05 * Math.exp(-ax * ax * 6);
 }
 
 export function sculptHead(x: number, y: number, z: number): number {
@@ -44,9 +44,9 @@ function skullAndNeck(x: number, y: number, z: number): number {
 }
 
 function neck(x: number, y: number, z: number): number {
-  let d = taperedCapsule(x * 0.98, y, z, 0, -6, -2.5, 0, -28, -4.4, 5.5, 7.6);
+  let d = taperedCapsule(x * 0.98, y, z, 0, -6, -2.3, 0, -28, -4.2, 5.95, 8.0);
   // Sternomastoid from behind the ear to the pit of the neck.
-  d = smin(d, taperedCapsule(x, y, z, 5.5, -5.5, -1.6, 1.7, -19.5, 2.6, 1.2, 1.1), 1.8);
+  d = smin(d, taperedCapsule(x, y, z, 5.5, -5.5, -1.6, 1.7, -19.5, 2.9, 1.2, 1.0), 2.2);
   d = smin(d, ellipsoid(x, y, z, 0, -15.2, 1.7, 1.7, 1.7, 1.5), 1.6);
   return d;
 }
@@ -62,7 +62,7 @@ function facialMass(x: number, y: number, z: number): number {
   d = smin(d, ellipsoid(x, y, z, 0, -7.3, 5.6, 3.5, 3.3, 4.15), 1.6);
   d = smin(d, ellipsoid(x, y, z, 0, -10.5, 7.3, 2.2, 1.5, 2.2), 1.3);
   // Soft weight under the chin.
-  return smin(d, ellipsoid(x, y, z, 0, -10.6, 2.8, 4.2, 2.6, 4.6), 2.4);
+  return smin(d, ellipsoid(x, y, z, 0, -10.9, 2.6, 4.5, 2.9, 4.8), 2.4);
 }
 
 function features(x: number, y: number, z: number, d: number): number {
@@ -111,9 +111,9 @@ function eyes(x: number, y: number, z: number, d: number): number {
 
 function nose(x: number, y: number, z: number, d: number): number {
   let n = taperedCapsule(x, y, z, 0, 0.9, 8.15, 0, -3.5, 10.85, 0.72, 0.72);
-  n = smin(n, taperedCapsule(x, y, z, 0.5, -0.6, 8.3, 0.75, -3.7, 9.9, 0.7, 0.8), 0.9);
-  n = smin(n, sphere(x, y, z, 0.27, -4.1, 11.1, 0.83), 0.6);
-  n = smin(n, ellipsoid(x, y, z, 1.35, -4.4, 9.6, 0.58, 0.66, 0.95), 0.6);
+  n = smin(n, taperedCapsule(x, y, z, 0.45, -0.6, 8.3, 0.66, -3.7, 9.9, 0.68, 0.74), 0.9);
+  n = smin(n, sphere(x, y, z, 0.24, -4.1, 11.1, 0.72), 0.6);
+  n = smin(n, ellipsoid(x, y, z, 1.25, -4.4, 9.6, 0.52, 0.62, 0.95), 0.6);
   n = smin(n, taperedCapsule(x, y, z, 0, -4.75, 10.9, 0, -5.2, 9.6, 0.36, 0.42), 0.4);
   d = smin(d, n, 0.9);
   const nostril = ellipsoid(x + (z - 10.3) * 0.25, y, z, 0.74, -5.08, 10.3, 0.33, 0.4, 0.66);
@@ -126,17 +126,17 @@ function mouth(x: number, y: number, z: number, d: number): number {
   if (x > 4.5 || y > -5 || y < -10.5) return d;
   const line = mouthLineY(x);
   const depth = 9.72 - 0.13 * x * x - 0.02 * x * x * x;
-  const taper = Math.sqrt(clamp(1 - (x / 2.75) ** 2, 0, 1));
+  const taper = Math.sqrt(clamp(1 - (x / 2.5) ** 2, 0, 1));
   // Philtrum.
   d = smax(d, -taperedCapsule(x, y, z, 0, -5.6, 10.35, 0, -6.35, 10.4, 0.18, 0.24), 0.4);
   const bow = 0.09 * Math.exp(-((x - 0.55) ** 2) * 5) - 0.07 * Math.exp(-x * x * 14);
-  const upper = lipRoll(y - (line + 0.3 + bow * taper), z - (depth - 0.12), 0.33 * taper);
-  const lower = lipRoll(y - (line - 0.42), z - (depth - 0.06), 0.5 * taper);
-  if (x < 2.75) d = smin(smin(d, upper, 0.45), lower, 0.45);
+  const upper = lipRoll(y - (line + 0.3 + bow * taper), z - (depth - 0.12), 0.27 * taper);
+  const lower = lipRoll(y - (line - 0.42), z - (depth - 0.06), 0.36 * taper);
+  if (x < 2.5) d = smin(smin(d, upper, 0.45), lower, 0.45);
   const seam = Math.hypot(y - line, (z - depth - 0.33) * 0.4) - 0.05;
   if (x < 3) d = smax(d, -seam, 0.18);
   // Dimple at the corner and the hollow above the chin.
-  d = smax(d, -sphere(x, y, z, 3.05, mouthLineY(3) - 0.02, 8.9, 0.22), 0.8);
+  d = smax(d, -sphere(x, y, z, 2.8, mouthLineY(2.8) - 0.02, 9.1, 0.2), 0.8);
   return smax(d, -taperedCapsule(x, y, z, 0, -8.85, 10.3, 1.4, -8.8, 9.95, 0.3, 0.2), 1.1);
 }
 
@@ -171,7 +171,7 @@ function ear(px: number, py: number, pz: number): number {
   d = smin(d, helix, 0.18);
   const antihelix = Math.hypot((Math.hypot((u - 0.55) / 1.0, (v + 0.35) / 1.75) - 1) * 0.95, w - 0.42) - 0.2;
   if (u > 0.35) d = smin(d, antihelix, 0.3);
-  const concha = ellipsoid(u, v, w, 0.25, -0.65, 0.55, 0.72, 1.15, 0.7);
+  const concha = ellipsoid(u, v, w, 0.25, -0.65, 0.6, 0.72, 1.1, 0.6);
   d = smax(d, -concha, 0.25);
   // The back of the ear runs into the skull.
   d = smin(d, ellipsoid(u, v, w, 0.1, -0.5, -0.75, 0.9, 1.7, 0.7), 0.4);
