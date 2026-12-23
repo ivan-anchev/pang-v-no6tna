@@ -17,20 +17,26 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       attribute vec4 aCloth;
       attribute vec4 aFinish;
       attribute vec2 aRib;
+      attribute vec2 aZip;
       varying vec4 vFinish;
       varying vec2 vRib;
+      varying vec2 vZip;
       varying float vGrain;`,
     vertexMain: `${REST_VERTEX_MAIN}
       vRest = aCloth.xyz;
       vGrain = aCloth.w;
       vFinish = aFinish;
-      vRib = aRib;`,
+      vRib = aRib;
+      vZip = aZip;`,
     fragmentPars: `${REST_FRAGMENT_PARS}
       uniform sampler2D knit;
       uniform vec3 fuzzColour;
       varying vec4 vFinish; // depth in a fold, signed distance to a seam, rib, inside the garment
       varying vec2 vRib;
+      varying vec2 vZip; // distance across from the middle of the zip, distance into the opening above it
       varying float vGrain;
+      float zipTooth;
+      float zipTape;
       float knitHeight;
       float fuzz;
       float clothNoise(vec3 p) {
@@ -47,6 +53,7 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
     colour: `
       // The folded-in edge only shows through its own opening, never through the cloth in front of it.
       if (!gl_FrontFacing && vFinish.w > 0.34) discard;
+      if (vZip.y > 0.0) discard;
       // Knit runs down each panel: straight down the body and legs, along the arm on sleeves.
       float sleeve = abs(vGrain) > 0.32 ? sign(vGrain) * 0.643 : 0.0;
       vec3 down = vec3(sleeve, -sqrt(1.0 - sleeve * sleeve), 0.0);
@@ -64,7 +71,7 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       float ribGroove = vFinish.z * smoothstep(0.1, -0.9, ribWave);
       // Signed distance crosses zero cleanly on a seam; where the nearest seam changes it jumps, faster than distance can.
       float seamSlope = length(vec2(dFdx(vFinish.y), dFdy(vFinish.y))) / max(length(vec2(length(dFdx(vRest)), length(dFdy(vRest)))), 1e-6);
-      float fromSeam = abs(vFinish.y) + smoothstep(1.1, 1.5, seamSlope);
+      float fromSeam = abs(vFinish.y) + smoothstep(1.7, 2.4, seamSlope);
       float seamGroove = smoothstep(0.0022, 0.0004, fromSeam);
       float stitching = smoothstep(0.0011, 0.0004, abs(fromSeam - 0.0052)) * (1.0 - vFinish.z);
       float cloud = clothNoise(vRest * 90.0) * 0.6 + clothNoise(vRest * 260.0) * 0.4;
@@ -73,7 +80,14 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       diffuseColor.rgb *= 0.94 + 0.12 * heather;
       diffuseColor.rgb *= 0.66 + 0.56 * knitHeight;
       diffuseColor.rgb *= 1.0 - 0.38 * ribGroove - 0.5 * seamGroove - 0.12 * stitching;
-      diffuseColor.rgb *= mix(1.0, 0.55, vFinish.w);`,
+      diffuseColor.rgb *= mix(1.0, 0.55, vFinish.w);
+      // A woven tape either side of a row of metal teeth.
+      float fromZip = abs(vZip.x);
+      zipTape = smoothstep(0.0072, 0.0064, fromZip);
+      zipTooth = smoothstep(0.0029, 0.0023, fromZip);
+      float bite = smoothstep(-0.35, 0.35, sin(vRest.y * 3400.0 + step(0.0, vZip.x) * 3.14159));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.075, 0.082), zipTape);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05), vec3(0.3, 0.29, 0.28), bite), zipTooth);`,
     normal: `
       vec3 knitSlope = across * ((knitTop.r - 0.5) * knitWeights.y + (knitFront.r - 0.5) * knitWeights.z)
         + down * ((knitSide.g - 0.5) * knitWeights.x + (knitFront.g - 0.5) * knitWeights.z)
@@ -82,7 +96,7 @@ export function createCashmereMaterial(knit: Texture): MeshPhysicalMaterial {
       normal = normalize(normal - restToView(knitSlope) * 1.5 + restToView(across * clump.x + down * clump.y) * 0.14);
       vec3 ribAcross = cross(normal, restToView(down));
       normal = normalize(normal + ribAcross * sin(atan(vRib.y, vRib.x) * 58.0) * 0.42 * vFinish.z);
-      fuzz = pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 2.6);`,
+      fuzz = (1.0 - zipTape) * pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 2.6);`,
     direct: `${DIRECT_LIGHTING} {
       vec3 L = directLight.direction;
       float facing = dot(geometryNormal, L);

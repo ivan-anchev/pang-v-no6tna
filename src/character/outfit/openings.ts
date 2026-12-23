@@ -49,10 +49,12 @@ export function foldOpenings(indices: Uint32Array, vertexCount: number): Lip {
       EDGE_FOLD.forEach(({ inward, back }, level) => rim.forEach((v) => {
         const i = v * 3;
         const to = ring(level + 1, v) * 3;
-        const into = intoGarment(pattern, bind[i]!, bind[i + 1]!, bind[i + 2]!);
+        const at: Vec3 = [bind[i]!, bind[i + 1]!, bind[i + 2]!];
+        const into = intoGarment(pattern, ...at);
+        const turned = back * pattern.hem(...at);
         for (let axis = 0; axis < 3; axis++) {
           const n = normals[i + axis]!;
-          outPositions[to + axis] = positions[i + axis]! - n * inward + into[axis]! * back;
+          outPositions[to + axis] = positions[i + axis]! - n * inward + into[axis]! * turned;
           outNormals[to + axis] = level === 0 ? -into[axis]! : -n;
         }
       }));

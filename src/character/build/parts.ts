@@ -1,9 +1,11 @@
 import { buildHand, characterFingerJoints } from '../hands/build-hand';
 import { DRAPE_POSES } from '../motion/drape-poses';
+import { buildCollar } from '../outfit/collar';
 import { buildGarment } from '../outfit/garment';
-import { buildHood } from '../outfit/hood';
-import { HOODIE, TROUSERS } from '../outfit/patterns';
+import { JACKET, TROUSERS } from '../outfit/patterns';
 import { buildShoe } from '../outfit/shoes';
+import { buildTShirt } from '../outfit/t-shirt';
+import { buildZipSlider } from '../outfit/zip-slider';
 import { buildFrame, buildLenses } from '../props/sunglasses';
 import { Rig } from '../rig/rig';
 
@@ -11,9 +13,11 @@ import { Rig } from '../rig/rig';
 export const PART_BUILDERS = {
   handL: () => buildHand('L'),
   handR: () => buildHand('R'),
-  hoodie: () => buildGarment(HOODIE, new Rig(characterFingerJoints()), DRAPE_POSES),
+  jacket: () => buildGarment(JACKET, new Rig(characterFingerJoints()), DRAPE_POSES),
   trousers: () => buildGarment(TROUSERS, new Rig(characterFingerJoints()), DRAPE_POSES),
-  hood: buildHood,
+  collar: buildCollar,
+  zipSlider: buildZipSlider,
+  tShirt: buildTShirt,
   shoeUpperL: () => buildShoe('L', 'upper'),
   shoeUpperR: () => buildShoe('R', 'upper'),
   shoeSoleL: () => buildShoe('L', 'sole'),

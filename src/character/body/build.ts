@@ -54,7 +54,7 @@ function bothSides(build: (side: SideHelper) => BodyPart[]): BodyPart[] {
 }
 
 /** Distance, in metres, over which one body part hands cloth over to the next. */
-const JOINT_SOFTNESS = 0.018;
+const JOINT_SOFTNESS = 0.045;
 
 /** Makes clothes follow whichever parts of the body they lie on. */
 export function bindToBody(positions: Float32Array): SkinWeights {

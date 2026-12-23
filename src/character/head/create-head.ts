@@ -1,11 +1,10 @@
 import {
   BufferAttribute, Group, Mesh, MeshPhysicalMaterial, Object3D, type BufferGeometry, type Material,
 } from 'three';
-import { smoothstep } from '../../geometry/sdf';
+import { bindNeck } from '../body/neck';
 import { ribbons } from '../hair/strands';
 import { createHairMaterial } from '../materials/hair';
 import { createEyeball } from '../props/eyes';
-import { BONE_INDEX } from '../rig/skeleton';
 import { CENTIMETRE, HEAD_ORIGIN } from './head-space';
 import type { HairRegion, Likeness } from './load-likeness';
 
@@ -40,20 +39,11 @@ function placeEyeball(anchor: Object3D): Mesh {
   return eye;
 }
 
-/** Moves the skin into character space and shares its neck between the head, neck and chest bones. */
+/** Moves the skin into character space and ties it to the bones. */
 export function bindSkin(skin: BufferGeometry): BufferGeometry {
-  const geometry = skin.clone();
-  const at = geometry.getAttribute('position');
-  const bones = new Uint16Array(at.count * 4);
-  const weights = new Float32Array(at.count * 4);
-  for (let v = 0; v < at.count; v++) {
-    const [y, z] = [at.getY(v), at.getZ(v)];
-    const onHead = smoothstep(-15, -8.5, y + z * 0.35);
-    const onChest = smoothstep(-15, -20, y);
-    bones.set([BONE_INDEX.head, BONE_INDEX.neck, BONE_INDEX.chest, 0], v * 4);
-    weights.set([onHead, (1 - onHead) * (1 - onChest), (1 - onHead) * onChest, 0], v * 4);
-  }
-  geometry.setAttribute('skinIndex', new BufferAttribute(bones, 4));
+  const geometry = skin.clone().scale(CENTIMETRE, CENTIMETRE, CENTIMETRE).translate(...HEAD_ORIGIN);
+  const { indices, weights } = bindNeck(geometry.getAttribute('position').array);
+  geometry.setAttribute('skinIndex', new BufferAttribute(indices, 4));
   geometry.setAttribute('skinWeight', new BufferAttribute(weights, 4));
-  return geometry.scale(CENTIMETRE, CENTIMETRE, CENTIMETRE).translate(...HEAD_ORIGIN);
+  return geometry;
 }

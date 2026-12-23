@@ -1,8 +1,8 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { smoothstep, type Vec3 } from '../../geometry/sdf';
+import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import { meshSdf } from '../../geometry/surface-nets';
 import { collectEdges, compact, subdivide, vertexNormals, type Subdivision } from '../../geometry/topology';
-import { BODY, bindToBody, type BodyPart } from '../body/build';
+import { BODY, type BodyPart } from '../body/build';
 import type { Pose } from '../rig/pose';
 import type { Rig } from '../rig/rig';
 import { BONE_INDEX, BONE_NAMES } from '../rig/skeleton';
@@ -22,12 +22,12 @@ const SETTLE_STEPS = 45;
  */
 export function buildGarment(pattern: GarmentPattern, rig: Rig, poses: readonly Pose[]): SkinnedPart {
   const cut = cutFabric(pattern);
-  const skin = bindToBody(cut.positions);
+  const skin = pattern.bind(cut.positions);
   const fine = subdivide(cut.indices, cut.positions.length / 3);
   const fineSkin = averageWeights(skin, fine.parents);
 
   const drapes = drapeOverPoses(pattern, cut, skin, rig, poses).map(({ positions, matrices }) => {
-    const posed = fine.smooth(positions);
+    const posed = fine.smooth(relaxStrain(positions, cut, pattern));
     const normals = vertexNormals(posed, fine.indices);
     return { hollow: foldDepth(posed, normals, fine.indices), ...unskin({ positions: posed, normals }, fineSkin, matrices) };
   });
@@ -109,6 +109,47 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
   });
 }
 
+const RELAX_PASSES = 40;
+
+/** Evens out cloth where the simulation left it crushed or overstretched next to a fold, as it does round the armholes. Sewn edges stay put. */
+function relaxStrain(draped: Float32Array, fabric: Fabric, pattern: GarmentPattern): Float32Array {
+  const edges = [...collectEdges(fabric.indices).values()].filter(({ opposite }) => opposite.length === 2);
+  const count = draped.length / 3;
+  const strain = new Float32Array(count);
+  const degree = new Uint8Array(count);
+  for (const { a, b } of edges) {
+    const strained = Math.abs(edgeLength(draped, a, b) / edgeLength(fabric.positions, a, b) - 1);
+    for (const v of [a, b]) {
+      strain[v] = Math.max(strain[v]!, strained);
+      degree[v]!++;
+    }
+  }
+  const free = (v: number) => 1 - pattern.hold(fabric.positions[v * 3]!, fabric.positions[v * 3 + 1]!, fabric.positions[v * 3 + 2]!);
+  const share = strain.map((value, v) => 0.7 * smoothstep(0.12, 0.45, value) * free(v));
+  let positions = draped;
+  for (let pass = 0; pass < RELAX_PASSES; pass++) {
+    const sum = new Float32Array(positions.length);
+    for (const { a, b } of edges)
+      for (let axis = 0; axis < 3; axis++) {
+        sum[a * 3 + axis]! += positions[b * 3 + axis]!;
+        sum[b * 3 + axis]! += positions[a * 3 + axis]!;
+      }
+    positions = positions.map((value, i) => {
+      const v = (i / 3) | 0;
+      return degree[v] === 0 ? value : lerp(value, sum[i]! / degree[v]!, share[v]!);
+    });
+  }
+  return positions;
+}
+
+function edgeLength(positions: Float32Array, a: number, b: number): number {
+  return Math.hypot(
+    positions[a * 3]! - positions[b * 3]!,
+    positions[a * 3 + 1]! - positions[b * 3 + 1]!,
+    positions[a * 3 + 2]! - positions[b * 3 + 2]!,
+  );
+}
+
 function edgeSlack(pattern: GarmentPattern, a: Vec3, b: Vec3): number {
   const [x, y, z] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
   const { along, across } = pattern.slack(x, y, z);
@@ -180,6 +221,7 @@ function finishGarment(
     aCloth: { array: new Float32Array(total * 4), size: 4 },
     aFinish: { array: new Float32Array(total * 4), size: 4 },
     aRib: { array: new Float32Array(total * 2), size: 2 },
+    aZip: { array: new Float32Array(total * 2), size: 2 },
   };
   for (let v = 0; v < total; v++) {
     const s = source(v) * 3;
@@ -190,6 +232,8 @@ function finishGarment(
     extras['aCloth']!.array.set([x, y, z, grain[0]], v * 4);
     extras['aFinish']!.array.set([base.hollow[source(v)]!, pattern.seam(x, y, z), amount, inside], v * 4);
     extras['aRib']!.array.set([Math.cos(angle), Math.sin(angle)], v * 2);
+    const { across, parted } = pattern.zip(x, y, z);
+    extras['aZip']!.array.set([across, parted], v * 2);
   }
 
   const skinIndices = new Uint16Array(total * 4);

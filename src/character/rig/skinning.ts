@@ -59,6 +59,22 @@ export function averageWeights(source: SkinWeights, pairs: readonly (readonly [n
   return result;
 }
 
+/** Goes from one binding of the same vertices to another: `share` says how far, from 0 to 1, per vertex. */
+export function mixWeights(from: SkinWeights, to: SkinWeights, share: (vertex: number) => number): SkinWeights {
+  const count = from.weights.length / 4;
+  const result: SkinWeights = { indices: new Uint16Array(count * 4), weights: new Float32Array(count * 4) };
+  const perBone = new Map<number, number>();
+  for (let v = 0; v < count; v++) {
+    perBone.clear();
+    const towards = share(v);
+    for (const [source, part] of [[from, 1 - towards], [to, towards]] as const)
+      for (let slot = v * 4; slot < v * 4 + 4; slot++)
+        perBone.set(source.indices[slot]!, (perBone.get(source.indices[slot]!) ?? 0) + source.weights[slot]! * part);
+    writeStrongest(result, v, perBone);
+  }
+  return result;
+}
+
 /** The blended bone matrix of a vertex, row by row in `out` (3 × 4). */
 export function blendMatrix(out: Float64Array, skin: SkinWeights, matrices: readonly Matrix4[], vertex: number): void {
   out.fill(0);

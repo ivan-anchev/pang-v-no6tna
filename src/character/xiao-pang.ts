@@ -1,5 +1,5 @@
 import {
-  Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material,
+  DoubleSide, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material,
 } from 'three';
 import { buildParts } from './build/build-parts';
 import type { Parts } from './build/parts';
@@ -57,8 +57,10 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
     return mesh;
   };
   for (const hand of [parts.handL, parts.handR]) wear(toSkinnedGeometry(hand), materials.skin);
-  const clothes = [parts.hoodie, parts.trousers].map((garment) => wear(toSkinnedGeometry(garment), materials.cashmere));
-  wear(toSkinnedGeometry(parts.hood), materials.cashmere);
+  const clothes = [parts.jacket, parts.trousers].map((garment) => wear(toSkinnedGeometry(garment), materials.cashmere));
+  wear(toSkinnedGeometry(parts.collar), materials.cashmere);
+  wear(toSkinnedGeometry(parts.zipSlider), materials.zip);
+  wear(toSkinnedGeometry(parts.tShirt), materials.cotton);
   for (const upper of [parts.shoeUpperL, parts.shoeUpperR]) wear(toSkinnedGeometry(upper), materials.leather);
   for (const laces of [parts.shoeLacesL, parts.shoeLacesR]) wear(toSkinnedGeometry(laces), materials.laces);
   for (const sole of [parts.shoeSoleL, parts.shoeSoleR]) wear(toSkinnedGeometry(sole), materials.sole);
@@ -108,6 +110,8 @@ function createMaterials() {
   return {
     skin: createSkinMaterial(skinRelief()),
     cashmere: createCashmereMaterial(knitRelief()),
+    zip: new MeshStandardMaterial({ color: 0xb9b6b0, roughness: 0.32, metalness: 1 }),
+    cotton: new MeshStandardMaterial({ color: 0xd8d4cb, roughness: 0.95, vertexColors: true, side: DoubleSide }),
     leather: new MeshPhysicalMaterial({ color: 0x19191c, roughness: 0.72, vertexColors: true }),
     laces: new MeshStandardMaterial({ color: 0x2b2b30, roughness: 0.95, vertexColors: true }),
     sole: new MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.62, vertexColors: true }),
