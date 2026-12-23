@@ -1,4 +1,4 @@
-import type { PartialPose, Pose } from '../rig/pose';
+import type { Pose } from '../rig/pose';
 import { GUARD } from './guard';
 import { createMove, throughTheChain, type Move } from './track';
 
@@ -73,46 +73,25 @@ export const HEAVY_REACH: Pose = {
   footTurnR: [0.6, -0.35, 0.15],
 };
 
-/** The fist sinks a little past the reach before it comes back. */
-const FOLLOW_THROUGH: PartialPose = {
-  ...HEAVY_REACH,
-  torsoTurn: [0.33, 0.56, -0.12],
-  upperArmR: [0.62, 0.16, -0.1],
-  forearmR: [0.42, -1.0, 0],
-};
-
 export type Attack = 'light' | 'heavy';
 
 export const MOVES: Record<Attack, Move> = {
   light: createMove(GUARD, 0.46, [
     { time: 0.05, pose: { hipsTurn: [0.02, -0.6, 0] } },
-    { time: 0.15, pose: LIGHT_REACH },
-    { time: 0.19, pose: LIGHT_REACH },
+    { time: 0.17, pose: LIGHT_REACH },
   ]),
-  heavy: createMove(GUARD, 1.45, [
-    // The hand drops past his ribs with the elbow behind him.
-    { time: 0.17, pose: { upperArmR: [0.2, -1.0, 0.2], forearmR: [1.9, 0.4, 0], footL: [0.125, 0.05, 0.33] } },
-    { time: 0.3, pose: { footL: [0.13, 0, 0.38] } },
-    ...throughTheChain(0.415, 0.025, HEAVY_WINDUP),
-    ...throughTheChain(0.55, 0.02, HEAVY_OVER),
-    ...throughTheChain(0.665, 0.014, HEAVY_REACH),
-    ...throughTheChain(0.79, 0.01, FOLLOW_THROUGH),
-    // The elbow leads the way back at shoulder height, out to his side, until the fist is by his shoulder.
-    {
-      time: 0.92,
-      pose: {
-        hips: [0.02, 0.9, 0.1],
-        hipsTurn: [0.14, 0.02, -0.02],
-        torsoTurn: [0.22, 0.25, -0.05],
-        upperArmR: [0.5, 0.08, 0],
-        forearmR: [1.6, -0.5, 0],
-        footTurnR: [0.4, -0.5, 0.08],
-        footL: [0.14, 0, 0.42],
-      },
-    },
-    { time: 1.03, pose: { torsoTurn: [0.13, -0.02, 0], upperArmR: [0.4, -0.08, 0.3], forearmR: [1.92, 0, 0] } },
-    { time: 1.15, pose: { upperArmR: [0.75, -0.42, 0.55] } },
-    { time: 1.24, pose: { footL: [0.13, 0.03, 0.33] } },
-    { time: 1.32, pose: { footL: [0.12, 0, 0.27] } },
+  heavy: createMove(GUARD, 1.15, [
+    // The hand drops past his ribs with the elbow behind him while the front foot steps out.
+    { time: 0.11, pose: { upperArmR: [0.7, -0.76, 0.2], footL: [0.125, 0.05, 0.33] } },
+    { time: 0.23, pose: { footL: [0.13, 0, 0.38] } },
+    ...throughTheChain(0.215, 0.025, HEAVY_WINDUP),
+    // Hips and trunk turn through in one go; only the arm is steered over the top.
+    ...throughTheChain(0.35, 0.02, { shoulderR: HEAVY_OVER.shoulderR, upperArmR: HEAVY_OVER.upperArmR, forearmR: HEAVY_OVER.forearmR }),
+    ...throughTheChain(0.485, 0.012, HEAVY_REACH),
+    // Every joint makes one movement of the way back and they settle together. The forearm starts folding
+    // before the upper arm leaves, so the elbow stays up and leads.
+    { time: 0.57, pose: { upperArmR: HEAVY_REACH.upperArmR, footL: HEAVY_REACH.footL } },
+    { time: 0.86, pose: { footL: [0.13, 0.03, 0.345] } },
+    { time: 1.02, pose: { forearmR: GUARD.forearmR } },
   ]),
 };

@@ -73,9 +73,12 @@ function sampleChannel(keys: readonly ChannelKey[], time: number): Vec3 {
   const b = keys[next]!;
   const span = b.time - a.time;
   const t = (time - a.time) / span;
-  const t2 = t * t, t3 = t2 * t;
+  // Quintic, with no acceleration at the keys: joints ease into and out of every key instead of being jolted.
+  const t3 = t ** 3, t4 = t ** 4, t5 = t ** 5;
+  const arrived = 10 * t3 - 15 * t4 + 6 * t5;
+  const leaving = (t - 6 * t3 + 8 * t4 - 3 * t5) * span;
+  const arriving = (-4 * t3 + 7 * t4 - 3 * t5) * span;
   const blend = (axis: 0 | 1 | 2) =>
-    (2 * t3 - 3 * t2 + 1) * a.value[axis] + (t3 - 2 * t2 + t) * span * a.slope[axis] +
-    (3 * t2 - 2 * t3) * b.value[axis] + (t3 - t2) * span * b.slope[axis];
+    a.value[axis] + (b.value[axis] - a.value[axis]) * arrived + a.slope[axis] * leaving + b.slope[axis] * arriving;
   return [blend(0), blend(1), blend(2)];
 }

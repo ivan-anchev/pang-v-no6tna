@@ -141,7 +141,7 @@ describe.each(['light', 'heavy'] as const)('the punching arm in the %s attack', 
   it('moves every joint without a jump', () => {
     const steps = frames.slice(1).map((frame, i) => furthestApart(frame, frames[i]!));
     const jerks = steps.slice(1).map((step, i) => Math.abs(step - steps[i]!));
-    expect(Math.max(...steps)).toBeLessThan(0.21);
+    expect(Math.max(...steps)).toBeLessThan(0.24);
     expect(Math.max(...jerks)).toBeLessThan(0.07);
   });
 
@@ -153,9 +153,27 @@ describe.each(['light', 'heavy'] as const)('the punching arm in the %s attack', 
   });
 });
 
+describe.each(['light', 'heavy'] as const)('the way back from the %s attack', (attack) => {
+  const { joints, points } = speedsAfterReach(attack);
+
+  it.each(joints)('turns the $bone in one movement, never stopping and starting again', ({ speeds }) => {
+    expect(deepestLull(speeds)).toBeLessThan(0.2);
+  });
+
+  it.each(joints)('turns the $bone without a jolt', ({ speeds }) => {
+    const accelerations = speeds.slice(1).map((speed, i) => (speed - speeds[i]!) * SAMPLE_RATE);
+    const jolts = accelerations.slice(1).map((acceleration, i) => Math.abs(acceleration - accelerations[i]!));
+    expect(Math.max(...jolts)).toBeLessThan(60);
+  });
+
+  it.each(points)('brings the $bone home in one movement', ({ speeds }) => {
+    expect(deepestLull(speeds)).toBeLessThan(0.2);
+  });
+});
+
 it('starts the heavy swing in the hips, then chest, upper arm and elbow, each a little ahead of the next', () => {
   const swing = Array.from({ length: 300 }, (_, i) => {
-    const joints = jointsAt('heavy', 0.4 + i / 1000);
+    const joints = jointsAt('heavy', 0.2 + i / 1000);
     const upperArm = joints.forearmR!.clone().sub(joints.upperArmR!);
     return [heading(facing('hips')), heading(facing('chest')), heading(upperArm), -elbowBend(joints)];
   });
@@ -175,6 +193,42 @@ function facing(bone: BodyBone): Vector3 {
 function heading({ x, z }: Vector3): number {
   const seam = 0.75 * Math.PI;
   return (Math.atan2(x, z) - seam + 2 * Math.PI) % (2 * Math.PI);
+}
+
+const SAMPLE_RATE = 240;
+const TURNING: readonly BodyBone[] = [
+  'hips', 'spine', 'belly', 'chest', 'neck', 'head', 'clavicleR', 'upperArmR', 'forearmR', 'wristTwistR', 'handR', 'upperArmL', 'forearmL',
+];
+const TRAVELLING: readonly BodyBone[] = ['handR', 'handL', 'footL', 'hips', 'head'];
+
+/** How fast each joint turns (rad/s) and moves (m/s) from the straightest arm until well into the idle. */
+function speedsAfterReach(attack: Attack) {
+  const animator = new Animator();
+  animator.attack(attack);
+  const samples = Array.from({ length: 1.6 * SAMPLE_RATE }, () => {
+    const joints = jointsOf(animator);
+    const turns = TURNING.map((bone) => rig.bones[bone].quaternion.clone());
+    animator.advance(1 / SAMPLE_RATE);
+    return { joints, turns, bend: elbowBend(joints) };
+  });
+  const straightest = samples.reduce((best, { bend }, i) => (bend < samples[best]!.bend ? i : best), 0);
+  const after = samples.slice(straightest);
+  const pairs = after.slice(1).map((now, i) => [after[i]!, now] as const);
+  return {
+    joints: TURNING.map((bone, i) => ({ bone, speeds: pairs.map(([a, b]) => a.turns[i]!.angleTo(b.turns[i]!) * SAMPLE_RATE) })),
+    points: TRAVELLING.map((bone) => ({ bone, speeds: pairs.map(([a, b]) => a.joints[bone]!.distanceTo(b.joints[bone]!) * SAMPLE_RATE) })),
+  };
+}
+
+/** The most a speed drops before it picks up again by as much: near 0 when it only rises and then falls. */
+function deepestLull(speeds: readonly number[]): number {
+  let peak = 0, low = 0, deepest = 0;
+  for (const speed of speeds) {
+    if (speed >= peak) peak = low = speed;
+    low = Math.min(low, speed);
+    deepest = Math.max(deepest, Math.min(peak, speed) - low);
+  }
+  return deepest;
 }
 
 /** 0 for a straight arm. */
