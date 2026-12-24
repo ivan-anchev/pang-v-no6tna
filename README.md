@@ -69,7 +69,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 
 Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in `motion/drape-poses.ts`. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. If a move shows a sleeve passing into the jacket, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
 
-During play those drapes, blended and carried by his bones, say where the cloth would hang if he stood still. Every vertex is drawn there like a weight on a spring, so cloth lags, swings past and settles. Threads keep their length, his body and the garment underneath keep it out, and it strays at most a few centimetres, so it can't tear or blow up. A tab that was hidden goes on from where it was.
+During play those drapes, blended and carried by his bones, say where the cloth would hang if he stood still. Every vertex is drawn there like a weight on a spring, so cloth lags, swings past and settles. Threads keep their length, his body and the garment underneath keep it out, and it strays at most a few centimetres, so it can't tear or blow up. A tab that was hidden goes on from where it was. Cloth squeezed between his arm and his side stays as close to both as it was draped, and slow movement rubs itself to a stop, so nothing quivers while he only breathes.
 
 Seams, topstitching, pocket edges and zip teeth are strips of their own, sewn onto the cloth by `outfit/trims.ts`, and go wherever it goes. The knit and its loose fibres are in `materials/cashmere.ts`.
 

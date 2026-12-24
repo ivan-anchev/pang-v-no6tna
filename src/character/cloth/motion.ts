@@ -12,16 +12,23 @@ import type { WornGarment } from './worn';
 /** Even, because each pass writes where the next one reads. */
 const PULLS = 6;
 /** How far past the average of what its links want a vertex goes, which gets there in fewer passes. */
-const EAGERNESS = 1.35;
+const EAGERNESS = 1.1;
 /**
  * Cloth that was draped squeezed to this share of its length, in the bend of an elbow say, lies in folds too fine for this
  * mesh. It no longer pushes back there, or it would push through itself.
  */
-const CRUSHED = { wholly: 0.56, notAtAll: 0.83 };
+const CRUSHED = { wholly: 0.75, notAtAll: 0.97 };
 /** How much still air slows the cloth, per second. */
 const AIR = 1.1;
+/** Cloth that moves slower than this against him rubs itself to a stop, so that its folds don't quiver as he breathes, in metres a second. */
+const STICKS_BELOW = 0.08;
 /** Thickness of the cloth against his own limb, and against another, which wears a sleeve or a leg of its own, in metres. */
 const CLEARANCE = { own: 0.005, other: 0.014 };
+/**
+ * Cloth squeezed between his arm and his side hangs closer to both than it would like to, and settled for that when it was
+ * draped. It is let that close again here, up to this many metres, or the two would push it to and fro.
+ */
+const SQUEEZED = 0.035;
 /** Furthest a vertex is moved out of his body at once: one that is deep inside is eased out, not thrown. */
 const EASED_OUT = 0.02;
 /** Nothing he wears moves faster than this, in metres a second. */
@@ -158,11 +165,12 @@ export class ClothMotion {
       const [before, now] = [this.hungBefore.element(instanceIndex).xyz, this.hanging.element(instanceIndex).xyz];
       const carried = now.sub(before).div(this.frame).toVar();
       const { x: pull, y: drag } = this.traits.element(instanceIndex);
-      const speed = this.velocity.element(instanceIndex).xyz.toVar();
+      const drift = this.velocity.element(instanceIndex).xyz.sub(carried).toVar();
+      drift.mulAssign(smoothstep(0, STICKS_BELOW, length(drift)));
       const short = mix(before, now, to).sub(here.xyz.add(carried.mul(seconds)));
       // Solved for the end of the step, so that no spring is ever too stiff for it.
-      const swung = speed.sub(carried).add(short.mul(pull).mul(seconds)).div(seconds.mul(drag).add(seconds.mul(seconds).mul(pull)).add(1));
-      const next = carried.add(swung).sub(speed.mul(seconds.mul(AIR)));
+      const swung = drift.add(short.mul(pull).mul(seconds)).div(seconds.mul(drag).add(seconds.mul(seconds).mul(pull)).add(1));
+      const next = carried.add(swung).sub(carried.add(drift).mul(seconds.mul(AIR)));
       this.started.element(instanceIndex).assign(here);
       this.at.element(instanceIndex).assign(vec4(here.xyz.add(next.mul(seconds)), here.w));
     })().compute(this.cloth.count);
@@ -209,14 +217,18 @@ export class ClothMotion {
           const [start, end] = [endAt(0), endAt(1)];
           const { x: partLimb, y: underTrousers, z: sparesLegs } = this.bodyNow.element(slot.add(2));
           const axis = end.xyz.sub(start.xyz).toVar();
-          const along = clamp(dot(place.sub(start.xyz), axis).div(dot(axis, axis)), 0, 1).toVar();
-          const out = place.sub(start.xyz.add(axis.mul(along))).toVar();
           const clearance = select(abs(partLimb.sub(limb)).lessThan(0.5), float(CLEARANCE.own), float(CLEARANCE.other)).add(underTrousers.mul(underneath));
-          const distance = max(length(out), 1e-5).toVar();
-          const inside = mix(start.w, end.w, along).add(clearance).sub(distance);
+          const outFrom = (point: Node<'vec3'>) => {
+            const along = clamp(dot(point.sub(start.xyz), axis).div(dot(axis, axis)), 0, 1).toVar();
+            const out = point.sub(start.xyz.add(axis.mul(along))).toVar();
+            const distance = max(length(out), 1e-5).toVar();
+            return { way: out.div(distance), inside: mix(start.w, end.w, along).add(clearance).sub(distance) };
+          };
+          const { way, inside } = outFrom(place);
           const minds = sparesLegs.lessThan(0.5).or(limb.lessThan(2.5));
           If(inside.greaterThan(0).and(minds), () => {
-            place.addAssign(out.div(distance).mul(min(inside, EASED_OUT)));
+            const squeezed = clamp(outFrom(hangs).inside, 0, SQUEEZED);
+            place.addAssign(way.mul(clamp(inside.sub(squeezed), 0, EASED_OUT)));
           });
         });
       });
