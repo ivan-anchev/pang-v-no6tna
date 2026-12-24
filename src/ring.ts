@@ -50,12 +50,12 @@ export class Ring {
     await this.bring(cast, () => {
       this.takePlaces(facing);
       this.play(Math.max(0, cast.indexOf(played)));
+      this.hold(still);
       this.lookFrom(view);
       if (camera) this.view.look(camera.from, camera.at);
       for (const { fighter } of this.on) fighter.wearsSunglasses = sunglasses;
       this.hud.showSunglasses(sunglasses);
       this.picture.bounce = bounce;
-      this.hold(still);
     });
   }
 

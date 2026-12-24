@@ -91,6 +91,7 @@ export class StageCamera {
     const { from, at } = (this.opponent && FACING_SOMEONE[view]) || PLACEMENTS[view];
     const turned = new Vector3(TOWARDS[this.man.facing], 1, 1);
     this.followed.along = this.focus;
+    this.followed.up = this.height;
     const moved = new Vector3(this.followed.along, this.followed.up, 0);
     this.look(from.clone().multiply(turned).add(moved), at.clone().multiply(turned).add(moved));
   }
@@ -113,7 +114,7 @@ export class StageCamera {
   follow(deltaSeconds: number): void {
     const glide = (from: number, to: number, delay: number) => (to - from) * (1 - Math.exp(-deltaSeconds / delay));
     const along = glide(this.followed.along, this.focus, FOLLOW_DELAY.along);
-    const up = glide(this.followed.up, Math.max(0, this.man.rise - HEADROOM), FOLLOW_DELAY.up);
+    const up = glide(this.followed.up, this.height, FOLLOW_DELAY.up);
     this.followed.along += along;
     this.followed.up += up;
     for (const point of [this.camera.position, this.controls.target]) point.add(new Vector3(along, up, 0));
@@ -126,5 +127,10 @@ export class StageCamera {
   /** What it goes along with. */
   private get focus(): number {
     return SHOWS_BOTH.has(this.view) ? this.middle : this.man.place;
+  }
+
+  /** How far up it goes with him. */
+  private get height(): number {
+    return Math.max(0, this.man.rise - HEADROOM);
   }
 }
