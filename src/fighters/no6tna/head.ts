@@ -28,12 +28,12 @@ export const HEAD: HeadLook = {
     const tail = new Tail(PONYTAIL);
     return {
       regions: {
-        scalp: { shine: 0.7, cover: 1.4, body: 'mass', curl: 1.3 },
+        scalp: { shine: 0.7, cover: 1.1, body: 'mass', curl: 0.7 },
         // Hairs that slip out at the temples and nape, and flyaways.
         loose: { shine: 0.9, cover: 1, body: 'wisps', carry: crown.carrying(flyaway) },
-        tail: { shine: 0.8, cover: 1.3, body: 'mass', curl: 3.5, carry: tail.carry },
+        tail: { shine: 0.8, cover: 0.8, body: 'mass', curl: 1.3, carry: tail.carry },
         // Fine hairs that stand off the ponytail and soften its edge.
-        frizz: { shine: 0.6, cover: 1, body: 'wisps', curl: 3.5, carry: tail.carry },
+        frizz: { shine: 0.6, cover: 1, body: 'wisps', curl: 1.3, carry: tail.carry },
         beard: { shine: 0.3, cover: 1, body: 'wisps', carry: cheeks.carrying(cheekShare) },
         // With the lashes.
         brows: { shine: 0.3, cover: 1, body: 'wisps' },
