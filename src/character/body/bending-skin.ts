@@ -1,6 +1,6 @@
 import { Mesh, Vector4 } from 'three';
 import type { MeshPhysicalNodeMaterial, Node, UniformArrayNode } from 'three/webgpu';
-import { Fn, attribute, cross, dot, length, normalGeometry, normalLocal, positionGeometry, select, uniformArray, vec4 } from 'three/tsl';
+import { Fn, attribute, cross, dot, exp, int, length, log, normalGeometry, normalLocal, normalize, positionGeometry, select, sign, uniformArray, vec4 } from 'three/tsl';
 import { Detail } from '../detail';
 import type { Follower, Stance } from '../following';
 import { movedFrom } from '../materials/moved-from';
@@ -8,26 +8,27 @@ import { PER_BONE, toRigids } from '../rig/dual-quaternion';
 import { BONE_NAMES } from '../rig/skeleton';
 import type { SkinnedPart } from '../skinned-part';
 import { toSkinnedGeometry } from '../to-buffer-geometry';
+import { FOLD_COUNT, FOLD_SOFTNESS, foldPlanes, foldShares } from './folds';
 
-/** Each bone's turn and shift, one after the other. */
-type Rigids = UniformArrayNode<'vec4'>;
+/** Where he is: each bone's turn and shift, one after the other, then a point and a way for each fold of his limbs. */
+type Carried = UniformArrayNode<'vec4'>;
 const PER_RIGID = PER_BONE / 4;
+const FIRST_FOLD = BONE_NAMES.length * PER_RIGID;
 
 /**
- * Bare skin that keeps its thickness however far a joint bends or twists: see `dual-quaternion.ts`. It is drawn in the space he
- * walks about in, not hung on his bones.
+ * Bare skin that keeps its thickness however far a joint bends or twists (see `dual-quaternion.ts`), and whose limbs press flat
+ * where they fold (see `folds.ts`). It is drawn in the space he walks about in, not hung on his bones.
  */
 export class BendingSkin implements Follower {
   readonly object: Mesh;
-  private readonly now = rigids();
-  private readonly before = rigids();
-  private readonly bones: Record<'now' | 'before', Rigids>;
+  private readonly now = nowhere();
+  private readonly before = nowhere();
   private readonly detail: Detail | undefined;
 
   constructor(part: SkinnedPart, material: MeshPhysicalNodeMaterial) {
-    this.bones = { now: uniformArray<'vec4'>(this.now, 'vec4'), before: uniformArray<'vec4'>(this.before, 'vec4') };
-    material.positionNode = movedFrom(bent(this.bones.before).place, bentWithNormal(this.bones.now));
-    const geometry = toSkinnedGeometry(part);
+    const [now, before] = [this.now, this.before].map((values) => uniformArray<'vec4'>(values, 'vec4')) as [Carried, Carried];
+    material.positionNode = movedFrom(pressed(bent(before), before).place, pressedWithNormal(now));
+    const geometry = toSkinnedGeometry(withFolds(part));
     if (part.coarseIndices) this.detail = new Detail(geometry, part.coarseIndices);
     this.object = new Mesh(geometry, material);
     this.object.frustumCulled = false;
@@ -50,22 +51,52 @@ export class BendingSkin implements Follower {
 
   private put(matrices: Stance['matrices']): void {
     const numbers = toRigids(matrices);
-    this.now.forEach((value, i) => value.fromArray(numbers, i * 4));
+    for (let i = 0; i < FIRST_FOLD; i++) this.now[i]!.fromArray(numbers, i * 4);
+    foldPlanes(matrices).forEach(({ point, towardsUpper }, fold) => {
+      this.now[FIRST_FOLD + fold * 2]!.set(...point.toArray(), 0);
+      this.now[FIRST_FOLD + fold * 2 + 1]!.set(...towardsUpper.toArray(), 0);
+    });
   }
 }
 
-const rigids = () => Array.from({ length: BONE_NAMES.length * PER_RIGID }, () => new Vector4());
+const nowhere = () => Array.from({ length: FIRST_FOLD + FOLD_COUNT * 2 }, () => new Vector4());
 
-function bentWithNormal(bones: Rigids): Node<'vec3'> {
+function withFolds(part: SkinnedPart): SkinnedPart {
+  const shares = foldShares(part.positions, { indices: part.skinIndices, weights: part.skinWeights });
+  return { ...part, extras: { ...part.extras, aFold: { array: shares, size: 2 } } };
+}
+
+function pressedWithNormal(carried: Carried): Node<'vec3'> {
   return Fn(() => {
-    const { place, turn } = bent(bones);
-    normalLocal.assign(turned(turn, normalGeometry));
+    const bend = bent(carried);
+    const { place, along, squeezed } = pressed(bend, carried);
+    const normal = turned(bend.turn, normalGeometry);
+    // What is pressed flat faces the other half: the more squeezed, the more nearly.
+    normalLocal.assign(normalize(normal.add(along.mul(dot(normal, along)).mul(squeezed.div(squeezed.oneMinus())))));
     return place;
   })();
 }
 
+interface Bend {
+  place: Node<'vec3'>;
+  turn: Node<'vec4'>;
+}
+
+/** Keeps a vertex on its own half of a limb that folds. `squeezed` is how much of the depth `along` the way between the halves is gone: 0 none. */
+function pressed({ place }: Bend, carried: Carried) {
+  const [fold, share] = [int(attribute<'vec2'>('aFold', 'vec2').x), attribute<'vec2'>('aFold', 'vec2').y];
+  const at = fold.mul(2).add(FIRST_FOLD);
+  const [point, along] = [carried.element(at).xyz, carried.element(at.add(1)).xyz];
+  const over = exp(dot(place.sub(point), along).mul(sign(share)).div(-FOLD_SOFTNESS));
+  return {
+    place: place.add(along.mul(share.mul(FOLD_SOFTNESS).mul(log(over.add(1))))),
+    along,
+    squeezed: share.abs().mul(over.div(over.add(1))).min(0.95),
+  };
+}
+
 /** Where the bones have carried a vertex, and how they turned it there. */
-function bent(bones: Rigids): { place: Node<'vec3'>; turn: Node<'vec4'> } {
+function bent(bones: Carried): Bend {
   const [carriers, shares] = [attribute('skinIndex', 'uvec4'), attribute('skinWeight', 'vec4')];
   const rigidOf = (slot: 'x' | 'y' | 'z' | 'w') => {
     const at = carriers[slot].mul(PER_RIGID);

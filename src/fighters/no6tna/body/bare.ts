@@ -43,9 +43,9 @@ const drawnIn: Sdf = (x, y, z) => {
   // Behind the shoulder, which comes back when he reaches, sooner than on top of it.
   const from = x > 0 ? 0.03 : lerp(0.012, 0.055, smoothstep(-0.055, -0.03, onArm.front));
   const underSleeve = y > 1.1 ? smoothstep(from, from + 0.02, toEnd) : 0;
-  // His chest swells in front of the pushed-up sleeve when that arm goes back.
+  // His chest swells in front of the pushed-up sleeve when that arm goes back. Not the bare arm below it, which has an inner side of its own.
   const [near, deep] = x > 0 ? [0.066, 0.024] : [0.032, 0.045];
-  const underShirt = y > 1.1 && out < 0 ? deep * smoothstep(near, near + 0.022, away) : 0;
+  const underShirt = y > 1.1 && out < 0 ? deep * smoothstep(near, near + 0.022, away) * smoothstep(0, 0.03, toEnd) : 0;
   // The roll and the socks lie close on him where they end.
   const underRoll = x < 0 && y > 1.1 ? smoothstep(-0.006, 0, toEnd) : 0;
   return Math.max(0.034 * underShorts, underShirt * smoothstep(0, 0.03, insideCollar(x, y, z)), 0.004 * smoothstep(0.03, 0, insideCollar(x, y, z)), (x > 0 ? 0.034 : lerp(0.017, 0.025, smoothstep(0, 0.03, onArm.front))) * underSleeve, 0.003 * underRoll, 0.003 * smoothstep(SOCK_TOP, SOCK_TOP - 0.006, y));

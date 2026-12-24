@@ -26,12 +26,12 @@ const UPPER_ARM: readonly Form[] = [
   // Triceps: a head on either side of the flat tendon above the elbow.
   form(0.46, 145, 0.05, 0.02, 0.0038), form(0.5, -145, 0.055, 0.024, 0.0036), form(0.76, 180, 0.04, 0.015, -0.0036),
   // The bones either side of the elbow.
-  form(0.97, 105, 0.011, 0.011, 0.0032), form(0.955, -100, 0.012, 0.012, 0.0055),
+  form(0.97, 105, 0.013, 0.013, 0.0028), form(0.955, -100, 0.014, 0.014, 0.0042),
 ];
 
 const FOREARM: readonly Form[] = [
-  // The point of the elbow, and the hollows beside it.
-  form(-0.02, 180, 0.013, 0.011, 0.0085), form(-0.03, 128, 0.013, 0.008, -0.0035), form(-0.03, -128, 0.013, 0.008, -0.0035), form(0.14, 180, 0.03, 0.006, 0.0018),
+  // The blunt end of the elbow, broad enough to stay round when it is folded, and the hollows beside it.
+  form(-0.03, 180, 0.018, 0.019, 0.0045), form(-0.03, 128, 0.016, 0.01, -0.0016), form(-0.03, -128, 0.016, 0.01, -0.0016), form(0.14, 180, 0.03, 0.006, 0.0018),
   // The muscles that bend it and those that lift the hand, with a line between them down to the wrist.
   form(0.16, 55, 0.05, 0.02, 0.0042), form(0.26, 125, 0.05, 0.016, 0.0028), form(0.24, 92, 0.055, 0.007, -0.002), form(0.24, -75, 0.055, 0.026, 0.0036),
   form(0.42, 158, 0.08, 0.007, -0.0022), form(0.1, -5, 0.028, 0.012, -0.003),
