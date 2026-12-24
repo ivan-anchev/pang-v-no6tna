@@ -1,8 +1,9 @@
-import { Vector3 } from 'three';
+import type { Vector3 } from 'three';
 import { smoothstep } from '../../geometry/sdf';
 import type { Rig } from '../rig/rig';
 import { BONE_INDEX } from '../rig/skeleton';
 import { mixWeights, type SkinWeights } from '../rig/skinning';
+import { Lagging } from './lagging';
 
 /** Lets the front of a jacket follow the paunch under it, down to just above the hem, which stays on his hips. */
 export function bindToPaunch(positions: Float32Array, skin: SkinWeights): SkinWeights {
@@ -19,55 +20,36 @@ export function bindToPaunch(positions: Float32Array, skin: SkinWeights): SkinWe
 }
 
 /** Swings a couple of times a second and is still within two or three swings. */
-const STIFFNESS = (2 * Math.PI * 2.7) ** 2;
-const DAMPING = 2 * 0.42 * Math.sqrt(STIFFNESS);
-const STEP = 1 / 240;
+const SWING = { perSecond: 2.7, damping: 0.42 };
 /** Furthest it gets from where it rests, in metres. */
 const GIVE = 0.02;
 
 /** His belly lags behind his body a little and catches up again. */
 export class Paunch {
-  private readonly at: Vector3;
-  private readonly velocity = new Vector3();
-  private readonly anchor: Vector3;
-  private spare = 0;
+  private readonly bulk = new Lagging(SWING);
 
-  constructor(private readonly rig: Rig) {
-    this.anchor = rig.restingPaunch();
-    this.at = this.anchor.clone();
-  }
+  constructor(private readonly rig: Rig) {}
 
   /** Puts it at rest, for when he is moved in one jump. */
   settle(place: number): void {
-    this.follow(place);
-    this.at.copy(this.anchor);
-    this.velocity.set(0, 0, 0);
+    this.bulk.settle(this.rests(place));
     this.show();
   }
 
   /** Moves it on after the body has been posed. `place` is how far forward he stands. */
   update(deltaSeconds: number, place: number): void {
-    const from = this.anchor.clone();
-    this.follow(place);
-    this.spare += deltaSeconds;
-    const steps = Math.floor(this.spare / STEP);
-    this.spare -= steps * STEP;
-    for (let i = 1; i <= steps; i++) {
-      const pull = from.clone().lerp(this.anchor, i / steps).sub(this.at).multiplyScalar(STIFFNESS);
-      const carried = this.anchor.clone().sub(from).divideScalar(steps * STEP);
-      this.velocity.addScaledVector(pull, STEP).addScaledVector(this.velocity.clone().sub(carried), -DAMPING * STEP);
-      this.at.addScaledVector(this.velocity, STEP);
-    }
+    this.bulk.advance(deltaSeconds, this.rests(place));
     this.show();
   }
 
-  private follow(place: number): void {
-    this.anchor.copy(this.rig.restingPaunch());
-    this.anchor.z += place;
+  private rests(place: number): Vector3 {
+    const resting = this.rig.restingPaunch();
+    resting.z += place;
+    return resting;
   }
 
   private show(): void {
-    const swing = this.at.clone().sub(this.anchor);
+    const swing = this.bulk.behind;
     const distance = swing.length();
     // Gives freely at first, then less and less.
     if (distance > 0) swing.multiplyScalar((GIVE * Math.tanh(distance / GIVE)) / distance);
