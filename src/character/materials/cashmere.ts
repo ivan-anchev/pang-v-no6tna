@@ -97,6 +97,15 @@ function readCut(): Cut {
   };
 }
 
+/** How much cloth one pixel covers, in metres. */
+const pixelOf = (flat: Node<'vec3'>) => length(vec2(length(dFdx(flat)), length(dFdy(flat))));
+
+/** Pixels as small as the first show every stitch; from the second on only the nap is seen, smooth and matt. */
+const STITCHES = { distinct: 0.0002, gone: 0.0005 };
+/** What the relief map's height comes to over a whole tile. */
+const LEVEL = 0.5;
+
+/** Stitches from close by, under a nap that hides them from further off. */
 function knitted(knit: Texture, { flat, across, down }: Cut) {
   // Which way the cloth faced before it was draped: a fold turns the cloth, but not the stitches in it.
   const facing = normalize(cross(dFdx(flat), dFdy(flat)));
@@ -104,15 +113,18 @@ function knitted(knit: Texture, { flat, across, down }: Cut) {
   const panel = onPanel(flat).div(KNIT.tile);
   const relief = triplanar(knit, panel, onPanel(facing), 6);
   const { x: side, y: top, z: front, weights } = relief;
+  const pixel = pixelOf(flat).toVar();
   const [cloud, lumps] = [valueNoise(flat.mul(120)).toVar(), valueNoise(flat.mul(190)).toVar()];
-  const heather = valueNoise(panel.mul(vec3(9, 1.6, 9)));
+  const near = smoothstep(STITCHES.distinct, STITCHES.gone, pixel).oneMinus().toVar();
+  // The nap felts into tufts, the size of what is still seen of it across a room.
+  const tufts = valueNoise(flat.mul(vec3(520, 430, 520))).sub(0.5).mul(smoothstep(0.0006, 0.0016, pixel).oneMinus()).toVar();
   const clump = vec2(lumps, cloud).sub(0.5);
   const slope = across.mul(top.r.sub(0.5).mul(weights.y).add(front.r.sub(0.5).mul(weights.z)))
     .add(down.mul(side.g.sub(0.5).mul(weights.x).add(front.g.sub(0.5).mul(weights.z))))
     .add(vec3(0, 0, 1).mul(side.r.sub(0.5).mul(weights.x).add(top.g.sub(0.5).mul(weights.y))));
   return {
-    shade: cloud.add(lumps).mul(0.06).add(0.94).mul(heather.mul(0.12).add(0.94)).mul(reliefHeight(relief).mul(0.56).add(0.66)),
-    slope: slope.mul(1.5).sub(across.mul(clump.x).add(down.mul(clump.y)).mul(0.14)),
+    shade: cloud.add(lumps).mul(0.06).add(0.94).mul(tufts.mul(0.13).add(1)).mul(mix(LEVEL, reliefHeight(relief), near).mul(0.56).add(0.71)),
+    slope: slope.mul(near).mul(1.5).sub(across.mul(clump.x).add(down.mul(clump.y)).mul(0.14)),
   };
 }
 
@@ -130,7 +142,7 @@ const SEAM = { depth: 0.0013, width: 0.0017, plump: 0.0007, topstitch: 0.0062, s
 function sewing({ seam, rib, flat }: Cut) {
   // Signed distance crosses zero cleanly on a seam; where the nearest seam changes it jumps, faster than distance can.
   const [stepX, stepY] = [dFdx(seam), dFdy(seam)];
-  const pixel = length(vec2(length(dFdx(flat)), length(dFdy(flat))));
+  const pixel = pixelOf(flat);
   const jump = smoothstep(1.2, 1.5, length(vec2(stepX, stepY)).div(max(pixel, 1e-6)));
   const from = abs(seam).add(jump);
   // Further off than a stitch is long, single stitches would only flicker.
