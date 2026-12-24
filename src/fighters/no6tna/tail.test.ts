@@ -45,6 +45,11 @@ function deepest(frames: ReturnType<typeof play>): number {
   })));
 }
 
+/** The sharpest bend between two pieces of it, in degrees. */
+const sharpestBend = (line: readonly Vector3[]) => {
+  const pieces = line.slice(1).map((at, i) => at.clone().sub(line[i]!));
+  return Math.max(...pieces.slice(1).map((piece, i) => piece.angleTo(pieces[i]!) * (180 / Math.PI)));
+};
 const lengthOf = (line: readonly Vector3[]) => line.slice(1).reduce((sum, at, i) => sum + at.distanceTo(line[i]!), 0);
 /** Where its end is as seen from his head. */
 const tipIn = ({ line, head }: ReturnType<typeof play>[number]) => line.at(-1)!.clone().applyMatrix4(head.clone().invert());
@@ -58,6 +63,10 @@ describe('his ponytail', () => {
     expect(deepest(frames)).toBeLessThan(0);
     const resting = lengthOf(frames[0]!.line);
     for (const { line } of frames) expect(Math.abs(lengthOf(line) / resting - 1)).toBeLessThan(0.05);
+  });
+
+  it.each([null, 'light', 'heavy', 'jump', 'leap'] as const)('lies over his back in a curve and never folds up, playing %s', (press) => {
+    for (const { line } of play(press, 1.6)) expect(sharpestBend(line)).toBeLessThan(75);
   });
 
   it('swings when he jumps, and two seconds after landing moves no more than when he never jumped', () => {

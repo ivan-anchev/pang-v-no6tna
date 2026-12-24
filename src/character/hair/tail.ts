@@ -1,6 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { Node } from 'three/webgpu';
-import { clamp, float, floor, int, mix, uniformArray, vec4 } from 'three/tsl';
+import { clamp, dot, floor, int, mix, smoothstep as eased, uniformArray, vec3, vec4 } from 'three/tsl';
 import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import type { BodyPart } from '../body/body-part';
 import type { Follower, Stance } from '../following';
@@ -10,7 +10,7 @@ import { BONE_INDEX } from '../rig/skeleton';
 
 /** Long hair tied together that hangs free from there. */
 export interface TailShape {
-  /** Its middle line at rest in head space, from where it is tied to its end, each point equally far below the one before. */
+  /** Its middle line at rest in head space, from where it is tied to its end, each point equally far along `AWAY` from the one before. */
   middle: readonly Vec3[];
   /** How far the body keeps the middle line off itself, in metres, at the tie and at the end. */
   thickness: readonly [number, number];
@@ -18,12 +18,17 @@ export interface TailShape {
   body: readonly BodyPart[];
 }
 
+/** Down and backwards, the way a ponytail leaves the head, in head space. How far along it a hair is says which points carry it. */
+const AWAY: Vec3 = [0, -0.8, -0.6];
+const away = (point: Vec3) => point[0] * AWAY[0] + point[1] * AWAY[1] + point[2] * AWAY[2];
 /** The longest it goes without looking where it is pulled, in seconds. */
 const LONGEST_STEP = 1 / 240;
 /** How often it swings a second when left alone, at the tie and at the end, and how soon it stops: at 1 it never swings past. */
 const SWINGS = { tied: 7, free: 1.35, damping: 0.2 };
 /** How much of it hangs straight down however he holds his head. The rest goes along with the head. */
 const HANGS = 0.85;
+/** How strongly its middle line keeps the curve it has at rest, from 0 to 1, so that it lies over his back instead of folding up. */
+const STIFFNESS = 0.25;
 /** The share of its speed along him that hair loses each step it lies on him. */
 const RUBS = 0.06;
 
@@ -46,14 +51,14 @@ export class Tail implements Follower {
     this.uniforms = { now: uniformArray<'mat4'>(this.now, 'mat4'), before: uniformArray<'mat4'>(this.before, 'mat4') };
   }
 
-  /** Each point of a hair goes with the two points of the middle line it is between. */
+  /** Each point of a hair goes with the two points of the middle line it is between, easing from one to the other so that it never kinks. */
   readonly carry: Carry = (at, _along, frame) => {
     const { middle } = this.shape;
-    const [top, end] = [middle[0]![1], middle.at(-1)![1]];
-    const place = clamp(float(top).sub(at.y).div(top - end).mul(middle.length - 1), 0, middle.length - 1.001).toVar();
+    const [tie, end] = [away(middle[0]!), away(middle.at(-1)!)];
+    const place = clamp(dot(at, vec3(...AWAY)).sub(tie).div(end - tie).mul(middle.length - 1), 0, middle.length - 1.001).toVar();
     const above = int(floor(place)).toVar();
     const carriedBy = (point: Node<'int'>) => this.uniforms[frame].element(point).mul(vec4(at, 1)).xyz;
-    return mix(carriedBy(above), carriedBy(above.add(1)), place.sub(floor(place)));
+    return mix(carriedBy(above), carriedBy(above.add(1)), eased(0, 1, place.sub(floor(place))));
   };
 
   /** Its middle line where he is, from the tie to the end. */
@@ -69,7 +74,7 @@ export class Tail implements Follower {
       velocity.set(0, 0, 0);
     });
     const solids = this.solids(stance);
-    for (let i = 0; i < 40; i++) this.keepTogether(solids);
+    for (let i = 0; i < 40; i++) this.keepTogether(goals, solids);
     // Twice, so that the frame before this one also shows it here.
     this.show();
     this.show();
@@ -108,15 +113,15 @@ export class Tail implements Follower {
       at.addScaledVector(velocity, seconds);
     });
     this.points[0]!.at.copy(goals[0]!);
-    const touching = this.keepTogether(solids);
+    const touching = this.keepTogether(goals, solids);
     this.points.forEach(({ at, velocity }, i) => {
       velocity.copy(at).sub(from[i]!).divideScalar(seconds);
       if (touching[i]) velocity.multiplyScalar(1 - RUBS);
     });
   }
 
-  /** Keeps its length and keeps it out of him. Says which points lie on him. */
-  private keepTogether(solids: readonly Solid[]): boolean[] {
+  /** Keeps its length and its curve, and keeps it out of him. Says which points lie on him. */
+  private keepTogether(goals: readonly Vector3[], solids: readonly Solid[]): boolean[] {
     const touching = this.points.map(() => false);
     for (let round = 0; round < 4; round++) {
       this.lengths.forEach((length, i) => {
@@ -126,12 +131,22 @@ export class Tail implements Follower {
         above.addScaledVector(apart, i === 0 ? 0 : 0.5);
         below.addScaledVector(apart, i === 0 ? -1 : -0.5);
       });
+      this.keepCurve(goals);
       this.points.forEach(({ at }, i) => {
         if (i > 1 && this.keepOut(at, i, solids)) touching[i] = true;
       });
     }
     this.takeUpStretch(solids);
     return touching;
+  }
+
+  /** Draws each point between two others to where it belongs from the middle of them. */
+  private keepCurve(goals: readonly Vector3[]): void {
+    const middleOf = (a: Vector3, b: Vector3) => a.clone().add(b).multiplyScalar(0.5);
+    for (let i = 1; i < this.points.length - 1; i++) {
+      const bulge = goals[i]!.clone().sub(middleOf(goals[i - 1]!, goals[i + 1]!));
+      this.points[i]!.at.lerp(middleOf(this.points[i - 1]!.at, this.points[i + 1]!.at).add(bulge), STIFFNESS);
+    }
   }
 
   /** From the tie down, draws each point back to its length from the one above, sliding it over him where it lies on him. */
