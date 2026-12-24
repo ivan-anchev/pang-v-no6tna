@@ -14,8 +14,8 @@ const HEM = 0.915;
 /** A raised thigh pushes the shirt's hem up; it doesn't carry it along. */
 const ABOVE_LEGS = BODY.filter(({ bone }) => !/^(thigh|shin|foot)/.test(bone));
 const NECKBAND = 0.019;
-/** Over 2, the outline of his neck is fuller than an ellipse: behind, it makes room for the muscles that run down to his shoulders. */
-const NECK_FULLNESS = { front: 2.1, behind: 2.35 };
+/** Over 2, the outline of his neck is fuller than an ellipse: it makes room for the ends of his collarbones in front, and behind for the muscles that run down to his shoulders. */
+const NECK_FULLNESS = { front: 2.5, behind: 2.35 };
 /** A trace of the cut shape keeps loose fabric from creeping while the drape settles. */
 const SHAPE_MEMORY = 0.02;
 
@@ -52,7 +52,7 @@ function neckColumn(x: number, z: number): number {
 }
 /** The cloth follows his neck as it spreads into his collarbones and shoulders. It is a little looser in front and at the nape than at the sides, where any gap shows against his shoulder. */
 function neckline(x: number, y: number, z: number): number {
-  const loose = 0.009 * smoothstep(0, 0.04, z) + 0.006 * smoothstep(-0.03, -0.055, z);
+  const loose = 0.012 * smoothstep(0, 0.04, z) + 0.006 * smoothstep(-0.03, -0.055, z);
   return neckColumn(x, z) - 0.75 * clamp(loose - aboveCollar(x, y, z), 0, 0.045) - 0.002;
 }
 const nearNeck = (x: number, y: number, z: number) => smoothstep(0.05, 0.035, neckColumn(x, z)) * smoothstep(-0.05, -0.02, aboveCollar(x, y, z));
