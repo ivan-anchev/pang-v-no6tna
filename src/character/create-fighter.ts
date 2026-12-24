@@ -4,14 +4,13 @@ import { Flesh } from './body/flesh';
 import { loadParts } from './build/load-parts';
 import type { FighterDefinition } from './definition';
 import { Detail } from './detail';
-import { LEADING_FOOT, TOWARDS, type Facing } from './facing';
+import { LEADING_FOOT, TOWARDS, postureFacing, type Facing } from './facing';
 import type { Stance } from './following';
 import { Blinking } from './head/blinking';
 import { createHead } from './head/create-head';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
 import type { Pose } from './rig/pose';
-import { switchFeet } from './rig/switched';
 import { BONE_NAMES } from './rig/skeleton';
 import type { SkinnedPart } from './skinned-part';
 import { toSkinnedGeometry } from './to-buffer-geometry';
@@ -96,16 +95,14 @@ function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition
   const flesh = new Flesh(rig, definition.flesh);
   const animator = new Animator(definition.moves);
   const blinking = new Blinking();
-  const guard = definition.carriage(definition.moves.guard);
   let facing: Facing = LEADING_FOOT.right === rig.guards ? 'right' : 'left';
   let stood = 0;
   /** Along the stage, for so many metres ahead of where he was put. */
   const alongStage = (ahead: number) => stood + TOWARDS[facing] * ahead;
   const ahead = (place: number) => (place - stood) * TOWARDS[facing];
   const show = (): Pose => {
-    const pose = definition.carriage(animator.pose());
-    // His poses put the foot in front that goes with the hand he guards with.
-    rig.apply(LEADING_FOOT[facing] === rig.guards ? pose : switchFeet(pose, guard), pose);
+    const pose = animator.pose();
+    rig.apply(postureFacing(facing, rig.guards, pose, definition.moves.guard));
     body.position.z = animator.place;
     return pose;
   };

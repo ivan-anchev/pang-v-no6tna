@@ -120,8 +120,9 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
     onCast: (listener) => castButtons.forEach(({ cast, digit, button }) => bindPress(button, [`Digit${digit}`], () => listener(cast))),
     showPlayer: (contender, facing) => {
       relabel(switchPlayer, `Playing ${contender.title}`);
-      relabel(pressButtons.trick, contender.calls.trick);
-      relabel(pressButtons.leap, contender.calls.leap);
+      relabel(pressButtons.trick, contender.trick);
+      relabel(pressButtons.leap, contender.leap ?? '');
+      pressButtons.leap.hidden = !contender.leap;
       for (const way of ['left', 'right'] as const) relabel(holdButtons[way], way === facing ? 'Forward' : 'Back');
     },
     onSwitchPlayer: (listener) => bindPress(switchPlayer, ['KeyC'], listener),

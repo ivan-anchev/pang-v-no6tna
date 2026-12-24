@@ -1,4 +1,5 @@
 import type { WornGarment } from '../../../character/cloth/worn-garment';
+import { asWritten } from '../../../character/rig/pose';
 import type { Parts } from '../parts';
 import { BASE_DRAPE, JACKET_DRAPES, TROUSER_DRAPES } from '../motion/drape-poses';
 
@@ -13,13 +14,13 @@ export function wornGarments(parts: Parts): WornGarment[] {
         ...parts.jacketRecoiling, ...parts.jacketRecovering, ...parts.jacketLowCoil, ...parts.jacketLowPunches, ...parts.jacketFromAbove,
         ...parts.jacketOpenArms,
       ],
-      poses: [BASE_DRAPE, ...Object.values(JACKET_DRAPES).flat()],
+      postures: [BASE_DRAPE, ...Object.values(JACKET_DRAPES).flat()].map(asWritten),
       movedBy: ['spine', 'belly', 'chest', 'clavicleL', 'clavicleR', 'upperArmL', 'upperArmR', 'forearmL', 'forearmR'],
     },
     {
       garment: parts.trousers,
       drapes: [...parts.trousersAtRest, ...parts.trousersLunging, ...parts.trousersLow, ...parts.trousersLeaping],
-      poses: [BASE_DRAPE, ...Object.values(TROUSER_DRAPES).flat()],
+      postures: [BASE_DRAPE, ...Object.values(TROUSER_DRAPES).flat()].map(asWritten),
       movedBy: ['spine', 'thighL', 'thighR', 'shinL', 'shinR'],
     },
   ];

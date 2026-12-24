@@ -1,18 +1,18 @@
 import type { Quaternion } from 'three';
-import type { Pose } from './pose';
+import type { Posture } from './pose';
 import type { Rig } from './rig';
 import type { BodyBone } from './skeleton';
 
 /** How clearly the nearest pose wins. Lower, and poses close to his stance creep into it as he breathes. */
 const SHARPNESS = 2.5;
 
-/** Says how close some of the rig's joints are to a few reference poses, as weights that add up to one. */
+/** Says how close some of the rig's joints are to a few reference postures, as weights that add up to one. */
 export class PoseProximity {
   private readonly references: Quaternion[][];
 
-  constructor(poses: readonly Pose[], private readonly joints: readonly BodyBone[], private readonly rig: Rig) {
-    this.references = poses.map((pose) => {
-      rig.apply(pose);
+  constructor(postures: readonly Posture[], private readonly joints: readonly BodyBone[], private readonly rig: Rig) {
+    this.references = postures.map((posture) => {
+      rig.apply(posture);
       return this.bend();
     });
   }

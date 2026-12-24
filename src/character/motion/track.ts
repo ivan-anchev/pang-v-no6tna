@@ -87,6 +87,9 @@ function throughKeys(values: readonly TimedValue[]): Course {
   return (time) => sampleChannel(keys, time);
 }
 
+/** A course through some values, at rest at the first and the last of them. */
+export const courseThrough = (keys: readonly (readonly [time: number, value: Vec3])[]): Course => throughKeys(keys.map(([time, value]) => ({ time, value, speed: undefined })));
+
 function valuesOf(channel: Channel, keys: readonly Key[]): TimedValue[] {
   return keys.flatMap(({ time, pose, speed }) => (pose[channel] ? [{ time, value: pose[channel], speed: speed?.[channel] }] : []));
 }

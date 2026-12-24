@@ -27,7 +27,7 @@ export class Clothes implements Follower {
   constructor(renderer: WebGPURenderer, parts: Parts, rig: Rig, createCashmere: CashmereMaker) {
     const worn = wornGarments(parts);
     this.cloth = new LiveCloth(renderer, worn, BODY);
-    this.closeness = worn.map(({ poses, movedBy }) => new PoseProximity(poses, movedBy, rig));
+    this.closeness = worn.map(({ postures, movedBy }) => new PoseProximity(postures, movedBy, rig));
     const { surface, geometry, metal } = this.cloth;
     this.object.add(
       showCloth(surface, geometry, createCashmere(varying(surface.facing.element(vertexIndex).w))),

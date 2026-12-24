@@ -53,11 +53,11 @@ export function noteCast(cast: Cast): void {
 }
 
 /** Reads `legs:seconds`, `hands:seconds` or both, joined by a plus. His own trick goes by what he calls it, as in `smoke:0.4`. */
-function parseMoment(text: string, { calls }: Contender): Moment {
+function parseMoment(text: string, { trick }: Contender): Moment {
   return text.split(/[+ ]/).reduce<Moment>((moment, part) => {
     const [name, time] = part.split(':');
     const legs = LEGS.find((known) => known === name);
-    const hands = name === calls.trick.toLowerCase() ? 'trick' : HANDS.find((known) => known === name);
+    const hands = name === trick.toLowerCase() ? 'trick' : HANDS.find((known) => known === name);
     if (legs) return { ...moment, legs, legsTime: Number(time ?? 0) };
     return hands ? { ...moment, hands, handsTime: Number(time ?? 0) } : moment;
   }, AT_REST);

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createCharacterRig } from './rig';
 import { GUARD } from './motion/guard';
 import { DRAWING } from './motion/moves/smoke';
-import type { Pose } from '../../character/rig/pose';
+import { asWritten, type Pose } from '../../character/rig/pose';
 import { FINGERS, type BoneName } from '../../character/rig/skeleton';
 
 const FINGERTIP_JOINTS = FINGERS.filter((finger) => finger !== 'thumb').map((finger): BoneName => `${finger}3R`);
@@ -11,7 +11,7 @@ const FINGERTIP_JOINTS = FINGERS.filter((finger) => finger !== 'thumb').map((fin
 /** How far the last joint of each long finger is from his right wrist, in metres. */
 function reachOfFingers(pose: Pose): number[] {
   const rig = createCharacterRig();
-  rig.apply(pose);
+  rig.apply(asWritten(pose));
   const at = (bone: BoneName) => new Vector3().setFromMatrixPosition(rig.placement(bone));
   return FINGERTIP_JOINTS.map((joint) => at(joint).distanceTo(at('handR')));
 }

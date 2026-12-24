@@ -4,7 +4,9 @@ import type { Doing } from '../../../../character/motion/animator';
 import { GUARD } from '../guard';
 import { FLOOR_LIMIT } from '../../../../character/motion/legs';
 import { deviceClearance, kneesToBelly, stickEndTo } from '../testing/clearance';
-import { deepestLull, furthestApart, furthestSlide, hold, perform, press, roughness, speedsOf, worstPop, type Sample } from '../testing/performance';
+import { PLANTED } from '../../../../character/testing/clean';
+import { deepestLull, furthestApart, furthestSlide, hold, press, roughness, speedsOf, worstPop, type Sample } from '../../../../character/testing/performance';
+import { perform } from '../testing/performance';
 import { WALK_BACK, WALK_FORWARD } from './walk';
 
 const during = (samples: readonly Sample[], doing: Partial<Doing>) =>
@@ -14,8 +16,6 @@ const at = (samples: readonly Sample[], time: number) => samples.find((sample) =
 
 /** How far clothes stand off the body. */
 const SLEEVE_THICKNESS = 0.03;
-/** Metres a foot may creep while it touches the floor: less than can be seen from across the ring. */
-const PLANTED = 0.005;
 /** Metres a joint may be off its own path in one sample. */
 const UNSEEN = 0.002;
 

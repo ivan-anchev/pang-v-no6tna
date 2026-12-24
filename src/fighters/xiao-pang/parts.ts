@@ -7,35 +7,39 @@ import { JACKET, TROUSERS } from './outfit/patterns';
 import { buildShoe } from '../../character/outfit/shoes';
 import { buildTShirt } from './outfit/t-shirt';
 import { buildZipSlider } from './outfit/zip-slider';
+import { asWritten, type Pose } from '../../character/rig/pose';
+import type { GarmentPattern } from '../../character/outfit/pattern';
 import { withCoarse, type BuiltParts } from '../../character/build/parts';
 import { buildFrame, buildLenses } from './props/sunglasses';
+
+const draped = (pattern: GarmentPattern, poses: readonly Pose[]) => () => drapeGarment(pattern, createCharacterRig(), BASE_DRAPE, poses.map(asWritten));
 
 /** Every piece of geometry that takes real time to make. Each can be made in a worker of its own. */
 export const PART_BUILDERS = {
   handL: () => withCoarse(buildHeldHand('grip'), 0.0032),
   handR: () => withCoarse(buildFist(), 0.0032),
   jacket: () => buildGarment(JACKET),
-  jacketAtRest: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, []),
-  jacketReaching: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.reaching),
-  jacketSwinging: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.swinging),
-  jacketLow: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.low),
-  jacketWalking: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.walking),
-  jacketJumping: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.jumping),
-  jacketLanding: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.landing),
-  jacketDrawing: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.drawing),
-  jacketRaising: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.raising),
-  jacketLowering: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.lowering),
-  jacketRecoiling: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.recoiling),
-  jacketRecovering: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.recovering),
-  jacketLowCoil: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.lowCoil),
-  jacketLowPunches: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.lowPunches),
-  jacketFromAbove: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.fromAbove),
-  jacketOpenArms: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, JACKET_DRAPES.openArms),
+  jacketAtRest: draped(JACKET, []),
+  jacketReaching: draped(JACKET, JACKET_DRAPES.reaching),
+  jacketSwinging: draped(JACKET, JACKET_DRAPES.swinging),
+  jacketLow: draped(JACKET, JACKET_DRAPES.low),
+  jacketWalking: draped(JACKET, JACKET_DRAPES.walking),
+  jacketJumping: draped(JACKET, JACKET_DRAPES.jumping),
+  jacketLanding: draped(JACKET, JACKET_DRAPES.landing),
+  jacketDrawing: draped(JACKET, JACKET_DRAPES.drawing),
+  jacketRaising: draped(JACKET, JACKET_DRAPES.raising),
+  jacketLowering: draped(JACKET, JACKET_DRAPES.lowering),
+  jacketRecoiling: draped(JACKET, JACKET_DRAPES.recoiling),
+  jacketRecovering: draped(JACKET, JACKET_DRAPES.recovering),
+  jacketLowCoil: draped(JACKET, JACKET_DRAPES.lowCoil),
+  jacketLowPunches: draped(JACKET, JACKET_DRAPES.lowPunches),
+  jacketFromAbove: draped(JACKET, JACKET_DRAPES.fromAbove),
+  jacketOpenArms: draped(JACKET, JACKET_DRAPES.openArms),
   trousers: () => buildGarment(TROUSERS),
-  trousersAtRest: () => drapeGarment(TROUSERS, createCharacterRig(), BASE_DRAPE, []),
-  trousersLunging: () => drapeGarment(TROUSERS, createCharacterRig(), BASE_DRAPE, TROUSER_DRAPES.lunging),
-  trousersLow: () => drapeGarment(TROUSERS, createCharacterRig(), BASE_DRAPE, TROUSER_DRAPES.low),
-  trousersLeaping: () => drapeGarment(TROUSERS, createCharacterRig(), BASE_DRAPE, TROUSER_DRAPES.leaping),
+  trousersAtRest: draped(TROUSERS, []),
+  trousersLunging: draped(TROUSERS, TROUSER_DRAPES.lunging),
+  trousersLow: draped(TROUSERS, TROUSER_DRAPES.low),
+  trousersLeaping: draped(TROUSERS, TROUSER_DRAPES.leaping),
   collar: () => withCoarse(buildCollar(), 0.005),
   zipSlider: buildZipSlider,
   tShirt: buildTShirt,

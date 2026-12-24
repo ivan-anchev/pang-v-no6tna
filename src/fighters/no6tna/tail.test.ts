@@ -3,19 +3,19 @@ import { describe, expect, it } from 'vitest';
 import type { Stance } from '../../character/following';
 import { Tail } from '../../character/hair/tail';
 import { AT_REST, Animator, type Press } from '../../character/motion/animator';
+import { asWritten } from '../../character/rig/pose';
 import { BONE_INDEX } from '../../character/rig/skeleton';
 import { NECK_AND_SHOULDERS, PONYTAIL } from './head';
 import { standingBody } from './body/standing';
-import { carry } from './motion/carriage';
 import { createCharacterRig } from './rig';
-import { MOVES } from '../xiao-pang/motion';
+import { MOVES } from './motion';
 
 const FRAME = 1 / 60;
 const rig = createCharacterRig(standingBody().hands);
 
 function stanceOf(animator: Animator): Stance {
-  const pose = carry(animator.pose());
-  rig.apply(pose);
+  const pose = animator.pose();
+  rig.apply(asWritten(pose));
   const forward = new Matrix4().makeTranslation(0, 0, animator.place);
   return { pose, expression: { aroundStick: 0, pursed: 0, blink: 0, strain: 0 }, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
 }
@@ -60,14 +60,14 @@ const tipIn = ({ line, head }: ReturnType<typeof play>[number]) => line.at(-1)!.
 const fastest = (tips: readonly Vector3[]) => Math.max(...tips.slice(1).map((tip, i) => tip.distanceTo(tips[i]!)));
 
 describe('his ponytail', () => {
-  it.each(['light', 'heavy', 'jump', 'leap'] as const)('stays out of his neck, back and shoulders and keeps its length through a %s', (press) => {
+  it.each(['light', 'heavy', 'jump'] as const)('stays out of his neck, back and shoulders and keeps its length through a %s', (press) => {
     const frames = play(press, 1.6);
     expect(deepest(frames)).toBeLessThan(0);
     const resting = lengthOf(frames[0]!.line);
     for (const { line } of frames) expect(Math.abs(lengthOf(line) / resting - 1)).toBeLessThan(0.05);
   });
 
-  it.each([null, 'light', 'heavy', 'jump', 'leap'] as const)('lies over his back in a curve and never folds up, playing %s', (press) => {
+  it.each([null, 'light', 'heavy', 'jump'] as const)('lies over his back in a curve and never folds up, playing %s', (press) => {
     for (const { line } of play(press, 1.6)) expect(sharpestBend(line)).toBeLessThan(75);
   });
 

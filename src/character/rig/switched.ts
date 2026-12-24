@@ -1,8 +1,8 @@
-import type { Vec3 } from '../../geometry/sdf';
+import { lerp, type Vec3 } from '../../geometry/sdf';
 import type { Pose } from './pose';
 
-/** How much of a turn thrown into a blow he keeps when the arm that throws it is in front already. */
-const KEEPS_TURNING = 0.15;
+/** How much of a turn thrown into a blow he keeps: little when the arm that throws it is in front already, and all of it, the other way, with a leg. */
+const KEEPS_TURNING = { withAnArm: 0.15, withALeg: -1 };
 /** How much of what his chest turns away from ahead his head makes up for in his neck. */
 const NECK_TAKES = 0.45;
 
@@ -11,7 +11,9 @@ const NECK_TAKES = 0.45;
  * What it says of his arms is left as it is: hang those from the pose it was made from. `guard` is how he stands ready.
  */
 export function switchFeet(pose: Pose, guard: Pose): Pose {
-  const turned = (now: number, ready: number) => -ready + KEEPS_TURNING * (now - ready);
+  const [kicksLeft, kicksRight] = pose.kick;
+  const keeps = lerp(KEEPS_TURNING.withAnArm, KEEPS_TURNING.withALeg, kicksLeft + kicksRight);
+  const turned = (now: number, ready: number) => -ready + keeps * (now - ready);
   const hipsYaw = turned(pose.hipsTurn[1], guard.hipsTurn[1]);
   const torsoYaw = turned(pose.torsoTurn[1], guard.torsoTurn[1]);
   const looks = pose.hipsTurn[1] + pose.torsoTurn[1] + pose.neckTurn[1] + pose.headTurn[1];
@@ -28,6 +30,7 @@ export function switchFeet(pose: Pose, guard: Pose): Pose {
     footR: acrossFrom(pose.footL),
     footTurnL: turnedAcross(pose.footTurnR),
     footTurnR: turnedAcross(pose.footTurnL),
+    kick: [kicksRight, kicksLeft, 0],
   };
 }
 

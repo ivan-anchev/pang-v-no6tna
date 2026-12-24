@@ -25,13 +25,19 @@ export const SOCK_TOP = 0.212;
 /** The tops of his shoulders, which can be looked down on inside his collar. His neck itself comes with his head. */
 const insideCollar: Sdf = (x, y, z) => Math.max(aboveCollar(x, y, z) + 0.004, -0.09 - aboveCollar(x, y, z), Math.hypot(x, z + 0.015) - 0.12);
 
-/** Where his clothes always hide him: his trunk, and his feet. */
+/** Lower than his shirt goes. His hands hang there too, further out. */
+const isLeg = (x: number, y: number) => y < 0.98 && Math.abs(x) < 0.33;
+/** Further up the legs of his shorts than anyone can see, in metres above their hems. */
+const OUT_OF_SIGHT = 0.2;
+
+/** Where his clothes always hide him: his trunk, his seat, and his feet. */
 const covered: Sdf = (x, y, z) => {
   // Down to his armpit, which a sleeve may show. The rolled one shows his ribs and the front of his shoulder as well when he reaches.
   const underArm = x > 0 ? lerp(0.205, 0.183, smoothstep(1.34, 1.38, y)) : lerp(0.205, 0.12, smoothstep(1.2, 1.23, y));
   const side = y > 1.5 ? 0.15 : underArm;
   const onTrunk = y > 0.98 && Math.abs(x) < side && insideCollar(x, y, z) > 0;
-  return onTrunk || y < SOCK_TOP - 0.03 ? 1 : -1;
+  const inShorts = isLeg(x, y) && aboveHem(y, z) > OUT_OF_SIGHT;
+  return onTrunk || inShorts || y < SOCK_TOP - 0.03 ? 1 : -1;
 };
 
 /** Skin this far short of the end of a sleeve or a leg starts to count as under it, and this far up all of it does, in metres: they ride up and down as he moves. */
@@ -45,8 +51,6 @@ function upSleeve(x: number, y: number, z: number): number {
   return x > 0 ? LEFT_SLEEVE - onArm.down : ROLL_END - alongRoll(onArm);
 }
 const onTrunk = (x: number) => smoothstep(0.2, 0.18, Math.abs(x));
-/** Lower than his shirt goes. His hands hang there too, further out. */
-const isLeg = (x: number, y: number) => y < 0.95 && Math.abs(x) < 0.33;
 
 const under: Sdf = (x, y, z) => {
   if (isLeg(x, y)) return SET_BACK * smoothstep(HIDES.from, HIDES.wholly, aboveHem(y, z));

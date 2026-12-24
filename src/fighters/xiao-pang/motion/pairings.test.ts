@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { BETWEEN_HIS_LIPS, HEAD_SPACE } from '../head-seat';
 import type { ActName } from '../../../character/motion/move-set';
-import type { Legs } from '../../../character/motion/legs';
+import { LEGS as LEGS_NAMES, type AskedLegs } from '../../../character/motion/legs';
 import { deviceClearance, stickEndTo } from './testing/clearance';
-import { furthestApart, furthestSlide, hold, perform, press, roughness, worstPop, type Input, type Sample } from './testing/performance';
+import { expectToBeClean } from '../../../character/testing/clean';
+import { furthestApart, hold, press, type Input, type Sample } from '../../../character/testing/performance';
+import { perform } from './testing/performance';
 
 const SLEEVE_THICKNESS = 0.03;
-const PLANTED = 0.005;
 const FRAME = 1 / 60;
 
 /** Gets his legs doing each thing at some moment, and keeps them at it. */
-const LEGS: Record<Legs, (at: number) => Input> = {
+const LEGS: Record<AskedLegs, (at: number) => Input> = {
   stand: (at) => hold(at, {}),
   'walk-forward': (at) => hold(at, { walk: 'forward' }),
   'walk-back': (at) => hold(at, { walk: 'back' }),
@@ -19,23 +20,10 @@ const LEGS: Record<Legs, (at: number) => Input> = {
   leap: (at) => press(at, 'leap'),
 };
 /** What takes him off the floor breaks off a smoke, and waits until he is back on it. */
-const isLeaving = (legs: Legs) => legs === 'jump' || legs === 'leap';
-const startOn = (legs: Legs) => (isLeaving(legs) ? 0.08 : 0.5);
-const LEGS_NAMES = Object.keys(LEGS) as Legs[];
+const isLeaving = (legs: AskedLegs) => legs === 'jump' || legs === 'leap';
+const startOn = (legs: AskedLegs) => (isLeaving(legs) ? 0.08 : 0.5);
 const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.33, over: 0.75 }, trick: { lands: 0.25, over: 1.5 } };
 const ACT_NAMES = Object.keys(ACTS) as ActName[];
-
-/** No joint leaves its own path for a sample, nothing is flung about, and his feet stay where they stand and out of the floor. */
-function expectToBeClean(samples: readonly Sample[]): void {
-  const { moved, turned } = worstPop(samples);
-  expect(moved.value, `${moved.joint} pops at ${moved.time}`).toBeLessThan(0.0025);
-  expect(turned.value, `${turned.joint} pops at ${turned.time}`).toBeLessThan(0.02);
-  const { speed, turn } = roughness(samples);
-  expect(speed.value, `${speed.joint} at ${speed.time}`).toBeLessThan(31);
-  expect(turn.value, `${turn.joint} at ${turn.time}`).toBeLessThan(65);
-  expect(furthestSlide(samples)).toBeLessThan(PLANTED);
-  expect(Math.min(...samples.map(({ pose }) => Math.min(pose.footL[1], pose.footR[1])))).toBeGreaterThan(-0.001);
-}
 
 function expectRoomForTheIqos(samples: readonly Sample[]): void {
   const now = samples.filter((_, i) => i % 4 === 0);
@@ -109,7 +97,7 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
 });
 
 describe('the punches of each stance', () => {
-  const landed = (legs: Legs, act: 'light' | 'heavy') => {
+  const landed = (legs: AskedLegs, act: 'light' | 'heavy') => {
     const start = startOn(legs);
     const samples = perform([LEGS[legs](0), press(start, act)], 1.2);
     return samples.find(({ time }) => time >= start + ACTS[act].lands)!.joints;

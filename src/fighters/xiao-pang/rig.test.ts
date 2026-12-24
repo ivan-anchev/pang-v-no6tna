@@ -4,7 +4,7 @@ import { bindToBody } from '../../character/body/body-part';
 import { BODY } from './body/build';
 import { createCharacterRig } from './rig';
 import { GUARD } from './motion/guard';
-import type { Pose } from '../../character/rig/pose';
+import { asWritten, type Pose } from '../../character/rig/pose';
 import type { Rig } from '../../character/rig/rig';
 import { BIND_JOINTS, type BodyBone } from '../../character/rig/skeleton';
 import { skinPositions, unskin } from '../../character/rig/skinning';
@@ -14,7 +14,7 @@ const HIPS_WELL_WITHIN_REACH: Pose['hips'] = [0, 0.75, 0];
 
 function posed(changes: Partial<Pose> = {}): Rig {
   const rig = createCharacterRig();
-  rig.apply({ ...GUARD, ...changes });
+  rig.apply(asWritten({ ...GUARD, ...changes }));
   return rig;
 }
 
@@ -69,7 +69,7 @@ describe('Rig', () => {
   it('gives the same pose however many times it is applied', () => {
     const rig = posed();
     const first = at(rig, 'handL');
-    for (let i = 0; i < 20_000; i++) rig.apply(GUARD);
+    for (let i = 0; i < 20_000; i++) rig.apply(asWritten(GUARD));
     expect(at(rig, 'handL').distanceTo(first)).toBeLessThan(1e-9);
   });
 });

@@ -6,7 +6,8 @@ import { IDLE_LOOP } from '../../../character/motion/idle';
 import { MOVES } from '.';
 import type { Attack } from './moves/attacks';
 import { deviceClearance } from './testing/clearance';
-import { SAMPLE_RATE, deepestLull, elbowBend, furthestApart, jointsOf, rig, type Joints } from './testing/performance';
+import { SAMPLE_RATE, deepestLull, elbowBend, furthestApart, type Joints } from '../../../character/testing/performance';
+import { jointsOf, rig } from './testing/performance';
 
 const FRAME = 1 / 60;
 /** How far clothes stand off the body. */

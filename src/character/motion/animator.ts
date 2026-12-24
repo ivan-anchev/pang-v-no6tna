@@ -2,8 +2,7 @@ import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { addPose, type Pose } from '../rig/pose';
 import { HandsLayer } from './hands';
 import { Heft } from './heft';
-import { withIdle } from './idle';
-import { LegsLayer, type Held, type Leaving, type Legs, type Room } from './legs';
+import { LegsLayer, type AskedLegs, type Held, type Leaving, type Legs, type Room } from './legs';
 import type { ActName, Hands, MoveSet } from './move-set';
 
 /** What plays once when asked for. */
@@ -16,15 +15,17 @@ export interface Doing {
 }
 
 /** One moment of a pairing, with how long each half has been at it, in seconds. */
-export interface Moment extends Doing {
+export interface Moment {
+  legs: AskedLegs;
+  hands: Hands;
   legsTime: number;
   handsTime: number;
 }
 
 /**
  * Decides what he does and where he stands. His legs hold him up in some pose and place, and what his upper body does
- * is added to that. The two only meet at the start of something: a punch is thrown to suit the stance he is in
- * and may take a step with it if he is standing still, and leaving the floor breaks off a trick. The idle's sway and the drag of his own weight go on top of everything.
+ * is added to that. The two only meet at the start of something: a blow is thrown to suit the stance he is in, a punch
+ * may take a step with it if he is standing still, a kick takes his legs along, and leaving the floor breaks off a trick. The idle's sway and the drag of his own weight go on top of everything.
  */
 export class Animator {
   private readonly legs: LegsLayer;
@@ -36,6 +37,7 @@ export class Animator {
     this.legs = new LegsLayer(moves, (how) => this.hands.onTakeOff(how));
     this.hands = new HandsLayer(moves, {
       stance: () => this.legs.stance,
+      carried: (ahead) => this.legs.poseIn(ahead),
       onFootwork: (footwork) => this.legs.stepAlong(footwork),
     });
     this.heft.settle(this.bearing(), this.place);
@@ -87,12 +89,14 @@ export class Animator {
   seek({ legs, legsTime, hands, handsTime }: Moment): void {
     this.legs.seek(legs, legsTime);
     this.hands.seek(hands, handsTime);
+    const { footwork } = this.hands;
+    if (footwork?.seenThrough) this.legs.seekStrike(footwork, handsTime);
     this.idleTime = legs === 'stand' || legs === 'crouch' ? legsTime : 0;
     this.heft.settle(this.bearing(), this.place);
   }
 
   pose(): Pose {
-    return withIdle(this.heft.weighDown(this.bearing()), this.idleTime);
+    return addPose(this.heft.weighDown(this.bearing()), this.moves.idle(this.idleTime));
   }
 
   /** How he carries himself, before the idle and his weight have their say. */

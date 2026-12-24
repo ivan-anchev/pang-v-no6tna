@@ -1,7 +1,8 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { bladeFollowing, pointArm } from './arm';
-import type { Pose } from './pose';
+import type { Pose, Posture } from './pose';
+import { BENDS, softExcess, trunkBend, turnOf } from './trunk';
 import {
   BIND_JOINTS, BONE_NAMES, FINGERS, PHALANGES, SIDES, bindHandFrame, createBones,
   type BodyBone, type BoneMap, type BoneName, type Finger, type FingerPoints, type HandFrame, type Side, type SoftBone,
@@ -17,9 +18,6 @@ const LEG_REACH = { share: 0.975, softness: 0.03 };
 
 /** Up to one height off the floor a foot holds his hips down that way, and from the other on it swings freely, in metres. */
 const HOLDS_HIM_DOWN = { full: 0.05, none: 0.9 };
-
-/** How far his belly lets him fold forwards, hips and trunk together, in radians, and over how much that sets in. */
-const FOLD = { most: 0.78, softness: 0.06 };
 
 /** Up to one heel lift his toes stay flat on the floor, and from the other on they are in line with the foot, in radians. */
 const TOES = { flatUpTo: 0.9, pointFrom: 1.7 };
@@ -64,6 +62,8 @@ export interface Holding {
 /** What his arms hang from. */
 interface Shoulders {
   chest: Quaternion;
+  /** Where his chest is. */
+  place: Matrix4;
   guarding: Vector3;
   /** How far his trunk is below where the pose has it. */
   sunk: number;
@@ -111,12 +111,13 @@ export class Rig {
     return this.holding.hand;
   }
 
-  /** With `arms`, his arms go where that pose has them, however he stands. */
-  apply(pose: Pose, arms: Pose = pose): void {
+  /** His arms go where the posture's `arms` have them, however he stands. In a kick they stay with his chest instead. */
+  apply({ pose, arms }: Posture): void {
     const meant = this.poseShoulders(arms);
     const shoulders = arms === pose ? meant : this.poseShoulders(pose);
-    this.poseGuardingArm(arms, meant, shoulders);
-    this.posePunchingArm(arms, meant.chest);
+    const withChest = arms.kick[0] + arms.kick[1];
+    this.poseGuardingArm(arms, meant, shoulders, withChest);
+    this.posePunchingArm(arms, meant.chest.clone().slerp(shoulders.chest, withChest));
     for (const side of SIDES) this.poseLeg(pose, side);
     if (this.holding.hand === 'R') this.turnRound();
   }
@@ -166,20 +167,18 @@ export class Rig {
     this.bones.hips.position.y -= sunk;
     this.poseShoulder('L', pose.shoulderL);
     const guarding = new Vector3().setFromMatrixPosition(this.placement('upperArmL'));
-    return { chest: new Quaternion().setFromRotationMatrix(this.placement('chest')), guarding, sunk };
+    const place = this.placement('chest');
+    return { chest: new Quaternion().setFromRotationMatrix(place), place, guarding, sunk };
   }
 
   private poseTrunk(pose: Pose): void {
-    const { hips, spine, belly, chest, neck, head } = this.bones;
+    const { hips, neck, head } = this.bones;
     hips.position.set(...pose.hips);
-    hips.quaternion.setFromEuler(euler(pose.hipsTurn));
-    const [pitch, yaw, roll] = pose.torsoTurn;
-    const bend: Vec3 = [pitch - softExcess(pose.hipsTurn[0] + pitch - FOLD.most, FOLD.softness), yaw, roll];
-    spine.quaternion.setFromEuler(euler(bend, 0.3));
-    belly.quaternion.setFromEuler(euler(bend, 0.35));
-    chest.quaternion.setFromEuler(euler(bend, 0.35));
-    neck.quaternion.setFromEuler(euler(pose.neckTurn));
-    head.quaternion.setFromEuler(euler(pose.headTurn));
+    hips.quaternion.setFromEuler(turnOf(pose.hipsTurn));
+    const bend = trunkBend(pose);
+    for (const [bone, share] of BENDS) this.bones[bone].quaternion.setFromEuler(turnOf(bend, share));
+    neck.quaternion.setFromEuler(turnOf(pose.neckTurn));
+    head.quaternion.setFromEuler(turnOf(pose.headTurn));
   }
 
   /** How much too high his hips are for the feet he stands on to be where they should. One in the air doesn't hold him down. */
@@ -191,24 +190,28 @@ export class Rig {
       const reach = (upperLength + lowerLength) * LEG_REACH.share;
       const sideways = Math.min(Math.hypot(hip.x - ankle.x, hip.z - ankle.z), reach * 0.95);
       const holds = smoothstep(HOLDS_HIM_DOWN.none, HOLDS_HIM_DOWN.full, pose[`foot${side}`][1]);
-      return holds * softExcess(hip.y - ankle.y - Math.sqrt(reach ** 2 - sideways ** 2), LEG_REACH.softness);
+      return (1 - kicking(pose, side)) * holds * softExcess(hip.y - ankle.y - Math.sqrt(reach ** 2 - sideways ** 2), LEG_REACH.softness);
     });
     return Math.max(...over);
   }
 
-  /** `meant` is where the pose has his shoulders, and `now` where they are. */
-  private poseGuardingArm(pose: Pose, meant: Shoulders, now: Shoulders): void {
-    const { wrist, knuckles, back } = this.guardingHand(pose, now.guarding.clone().sub(meant.guarding).multiplyScalar(HAND_FOLLOWS).setY(-meant.sunk));
-    const lowerRotation = this.reachLimb(this.arms.L, wrist, new Vector3(...pose.elbowL));
-    this.poseHand('L', lowerRotation, knuckles, back);
+  /** `meant` is where the pose has his shoulders, and `now` where they are. `withChest` says how far the arm goes along with all his chest does. */
+  private poseGuardingArm(pose: Pose, meant: Shoulders, now: Shoulders, withChest: number): void {
+    const carried = now.guarding.clone().sub(meant.guarding).multiplyScalar(HAND_FOLLOWS).setY(-meant.sunk);
+    const onChest = new Vector3(...pose.wristL).applyMatrix4(now.place.clone().multiply(meant.place.clone().invert()));
+    const wrist = new Vector3(...pose.wristL).add(carried).lerp(onChest, withChest);
+    const turn = new Quaternion().slerp(now.chest.clone().multiply(meant.chest.clone().invert()), withChest);
+    const hand = this.guardingHand(pose, wrist, turn);
+    const lowerRotation = this.reachLimb(this.arms.L, hand.wrist, new Vector3(...pose.elbowL).applyQuaternion(turn));
+    this.poseHand('L', lowerRotation, hand.knuckles, hand.back);
   }
 
-  /** Where the pose has the left hand, drawn towards the place where what it holds meets his lips. */
-  private guardingHand({ wristL, knucklesL, backL, stickToLips: [share] }: Pose, carried: Vector3) {
+  /** The left hand at `held`, turned by `turn` from the way the pose has it, and drawn towards the place where what it holds meets his lips. */
+  private guardingHand({ knucklesL, backL, stickToLips: [share] }: Pose, held: Vector3, turn: Quaternion) {
     const { sip } = this.holding;
-    const wrist = new Vector3(...wristL).add(carried);
-    const knuckles = new Vector3(...knucklesL).normalize();
-    const back = new Vector3(...backL).normalize();
+    const wrist = held.clone();
+    const knuckles = new Vector3(...knucklesL).normalize().applyQuaternion(turn);
+    const back = new Vector3(...backL).normalize().applyQuaternion(turn);
     if (sip && share > 0) {
       const head = this.placement('head').multiply(this.bindInverses.head);
       knuckles.lerp(new Vector3(...sip.knuckles).transformDirection(head), share).normalize();
@@ -263,9 +266,10 @@ export class Rig {
     const heading = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn);
     const foot = heading.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), lift));
     const ankleFromBall = new Vector3(...BIND_JOINTS[`foot${side}`]).sub(new Vector3(...BIND_JOINTS[`toes${side}`]));
-    const ankle = ankleFromBall.applyQuaternion(foot).add(new Vector3(...pose[`foot${side}`]));
+    const at = new Vector3(...pose[`foot${side}`]);
+    const ankle = ankleFromBall.applyQuaternion(foot).add(at);
     ankle.y += BALL_HEIGHT;
-    return { heading, foot, ankle };
+    return { heading, foot, ankle: ankle.lerp(at, kicking(pose, side)) };
   }
 
   private poseLeg(pose: Pose, side: Side): void {
@@ -276,8 +280,10 @@ export class Rig {
     const swing = new Quaternion().setFromUnitVectors(new Vector3(0, -1, 0), ankle.clone().sub(hip).normalize());
     const knee = new Vector3(0, 0, 1).applyQuaternion(heading).add(new Vector3(kneeDrift, 0, 0)).applyQuaternion(swing);
     const lowerRotation = this.reachLimb(this.legs[side], ankle, knee);
-    this.bones[`foot${side}`].quaternion.copy(lowerRotation.invert().multiply(foot));
-    this.bones[`toes${side}`].quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -toeBend(lift));
+    const kicks = kicking(pose, side);
+    const pointed = new Quaternion().setFromAxisAngle(ACROSS, lift);
+    this.bones[`foot${side}`].quaternion.copy(lowerRotation.invert().multiply(foot)).slerp(pointed, kicks);
+    this.bones[`toes${side}`].quaternion.setFromAxisAngle(ACROSS, -toeBend(lift) * (1 - kicks));
   }
 
   /** Points the limb at the target with its middle joint towards `pole`; returns the lower segment's rotation. */
@@ -309,6 +315,12 @@ export class Rig {
   }
 }
 
+/** The axis his ankles and toes bend about, in the bind pose. */
+const ACROSS = new Vector3(1, 0, 0);
+
+/** How far that leg has left its stance for a kick. */
+const kicking = ({ kick: [left, right] }: Pose, side: Side) => (side === 'L' ? left : right);
+
 /** The same bone on his other side. One in the middle is its own. */
 const acrossFrom = (name: BoneName) => name.replace(/[LR]$/, (side) => (side === 'L' ? 'R' : 'L')) as BoneName;
 
@@ -328,11 +340,6 @@ function offsetFrom(parent: BodyBone, bone: BodyBone): Vector3 {
 /** How far his toes stay flat on the floor as the heel comes up. A foot turned further than that is off the floor, and points. */
 function toeBend(lift: number): number {
   return lift * smoothstep(TOES.pointFrom, TOES.flatUpTo, lift);
-}
-
-/** What is above 0 of `over`, setting in smoothly around it. */
-function softExcess(over: number, softness: number): number {
-  return softness * Math.log1p(Math.exp(over / softness));
 }
 
 /** How far a limb goes for a target `wanted` away, both as shares of its length. */
@@ -370,8 +377,4 @@ function twistAbout(rotation: Quaternion, axis: Vector3): Quaternion {
   const along = rotation.x * axis.x + rotation.y * axis.y + rotation.z * axis.z;
   const twist = new Quaternion(axis.x * along, axis.y * along, axis.z * along, rotation.w).normalize();
   return twist.w < 0 ? new Quaternion(-twist.x, -twist.y, -twist.z, -twist.w) : twist;
-}
-
-function euler([pitch, yaw, roll]: Vec3, share = 1): Euler {
-  return new Euler(pitch * share, yaw * share, roll * share, 'YXZ');
 }

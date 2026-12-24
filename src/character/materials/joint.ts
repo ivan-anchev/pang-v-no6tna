@@ -1,16 +1,34 @@
 import { MeshPhysicalNodeMaterial } from 'three/webgpu';
-import { atan, color, float, length, mix, positionGeometry, sin, smoothstep, time, vec2, vec3 } from 'three/tsl';
+import { atan, color, float, length, mix, positionGeometry, sin, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl';
 import { valueNoise } from './surface';
 
-/** Where along it the paper starts, is burnt to, and the ash ends, in centimetres. */
 interface Burning {
+  /** Where along it the paper starts and what it is burnt to, in centimetres. */
   lipEnd: number;
   burntTo: number;
-  ashEnd: number;
+  ember: Ember;
+}
+
+/** How much of the way to what is asked of it an ember goes in a second: it flares up at once and dies down slowly. */
+const FLARES = 14;
+const DIES_DOWN = 2.6;
+
+/** How brightly it burns, from 0, left to itself, to 1 with somebody drawing on it. */
+export class Ember {
+  readonly glow = uniform(0);
+
+  settle(drawn: number): void {
+    this.glow.value = drawn;
+  }
+
+  advance(seconds: number, drawn: number): void {
+    const towards = drawn > this.glow.value ? FLARES : DIES_DOWN;
+    this.glow.value += (drawn - this.glow.value) * (1 - Math.exp(-towards * seconds));
+  }
 }
 
 /** Thin white paper over what is rolled in it, scorched where it burns, with a soft glow under grey ash. */
-export function createJointMaterial({ lipEnd, burntTo }: Burning): MeshPhysicalNodeMaterial {
+export function createJointMaterial({ lipEnd, burntTo, ember }: Burning): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ metalness: 0, specularIntensity: 0.35 });
   const { x, y, z } = positionGeometry;
   const round = atan(y, x);
@@ -33,8 +51,8 @@ export function createJointMaterial({ lipEnd, burntTo }: Burning): MeshPhysicalN
 
   // It glows in a ring under the ash and through its cracks, and never quite evenly.
   const breathing = sin(time.mul(1.7)).mul(0.5).add(sin(time.mul(4.1).add(round)).mul(0.25)).mul(0.18).add(0.82);
-  const ring = smoothstep(0.1, 0.0, edge.sub(0.03).abs());
+  const ring = smoothstep(mix(0.1, 0.24, ember.glow), 0.0, edge.sub(0.03).abs());
   const cracks = smoothstep(0.62, 0.8, coarse).mul(smoothstep(0.5, 0.05, edge)).mul(smoothstep(0, 0.05, edge)).mul(0.5);
-  material.emissiveNode = mix(color(0xff3b08), color(0xffa03a), ring.mul(grain)).mul(ring.mul(grain.mul(0.8).add(0.35)).add(cracks)).mul(breathing).mul(2.2);
+  material.emissiveNode = mix(color(0xff3b08), color(0xffa03a), ring.mul(grain)).mul(ring.mul(grain.mul(0.8).add(0.35)).add(cracks)).mul(breathing).mul(mix(2.2, 9, ember.glow));
   return material;
 }

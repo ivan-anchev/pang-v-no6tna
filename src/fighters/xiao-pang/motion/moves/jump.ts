@@ -1,12 +1,14 @@
 import type { PartialPose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
 import { createMove, type Move } from '../../../../character/motion/track';
-import { footAt, riseOver, takeOffSpeed, trunkAt, trunkSpeed } from './flight';
+import { footAt, riseOver, takeOffSpeed, trunkOf, trunkSpeed } from '../../../../character/motion/flight';
 import { TUCKED } from './stances';
 
 /** How far a jump with a walk key held carries him, in metres. */
 export const JUMP_FORWARD = 1.1;
 export const JUMP_BACK = -0.9;
+
+const trunkAt = trunkOf(GUARD);
 
 const DIPPED = 0.022;
 const OFF_THE_FLOOR = 0.056;

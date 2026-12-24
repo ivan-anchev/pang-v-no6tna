@@ -1,16 +1,21 @@
 import type { Pose } from '../rig/pose';
 import { movedForward } from '../rig/pose-space';
-import type { Stance } from './act';
+import type { Footwork, Stance } from './act';
 import { Transition, motionOf, type Motion } from './blend';
-import type { Flight, MoveSet } from './move-set';
+import type { MoveSet } from './move-set';
 import { Remembered } from './remembered';
+import type { Stride } from './stride';
 import type { Move } from './track';
 
+/** Everything that can be asked of his legs. */
+export const LEGS = ['stand', 'walk-forward', 'walk-back', 'crouch', 'jump', 'leap'] as const;
+export type AskedLegs = (typeof LEGS)[number];
 /** What takes him off the floor. It runs its course before his legs do anything else. */
-export type Leaving = 'jump' | 'leap';
+export type Leaving = Extract<AskedLegs, 'jump' | 'leap'>;
 /** What his legs do otherwise, for as long as it is held. */
-type Grounded = 'stand' | 'walk-forward' | 'walk-back' | 'crouch';
-export type Legs = Grounded | Leaving;
+type Grounded = Exclude<AskedLegs, Leaving>;
+/** They strike when an act needs them for itself, as a kick does, and see that through as well. */
+export type Legs = AskedLegs | 'strike';
 
 /** What is being held down right now. */
 export interface Held {
@@ -19,9 +24,7 @@ export interface Held {
 }
 
 /** How long his legs take to pass into each from whatever they were doing. */
-const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, jump: 0.08, leap: 0.08 };
-
-export const LEGS = Object.keys(EASE_IN) as Legs[];
+const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, jump: 0.08, leap: 0.08, strike: 0.08 };
 
 const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'leap';
 
@@ -46,6 +49,8 @@ export class LegsLayer {
   room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT];
   private readonly transition = new Transition();
   private readonly early = new Remembered<Leaving>();
+  /** How he was held when he last struck. */
+  private struckFrom: Stance = 'standing';
 
   constructor(private readonly moves: MoveSet, private readonly onTakeOff: (how: Leaving) => void) {
     this.standing = holding(moves.guard);
@@ -59,7 +64,8 @@ export class LegsLayer {
 
   /** How his legs hold him, or are about to: a jump or leap counts from the press until he has landed. */
   get stance(): Stance {
-    if (isLeaving(this.current) && this.time < this.moves[this.current].lands) return 'airborne';
+    if (this.current === 'strike') return this.struckFrom;
+    if (isLeaving(this.current) && !this.hasLanded(this.current)) return 'airborne';
     return this.current === 'crouch' ? 'low' : 'standing';
   }
 
@@ -71,40 +77,61 @@ export class LegsLayer {
   steer(held: Held): void {
     this.held = held;
     const wanted = this.whatIsHeld();
-    if (!isLeaving(this.current) && wanted !== this.current) this.enter(wanted);
+    if (!this.isBusy && wanted !== this.current) this.enter(wanted);
   }
 
-  /** Jumps or leaps, or remembers to if he has yet to recover from the last one. */
+  /** Jumps or leaps, or remembers to if he has yet to recover from the last one or from a kick. Does nothing if it is no move of his. */
   takeOff(how: Leaving): void {
-    if (isLeaving(this.current)) this.early.keep(how);
+    if (!this.moves[how]) return;
+    if (this.isBusy) this.early.keep(how);
     else this.enter(how);
   }
 
-  /** Puts his feet through the steps that go with what his hands do. They only do so when nothing else is asked of them. */
-  stepAlong(footwork: Move): void {
-    if (this.current === 'stand') this.play('stand', () => footwork);
+  /** Puts his feet through the steps that go with what his hands do. */
+  stepAlong(footwork: Footwork): void {
+    if (footwork.seenThrough) {
+      this.struckFrom = this.stance;
+      this.play('strike', () => this.asHeld(footwork));
+    } else if (this.current === 'stand') this.play('stand', () => this.asHeld(footwork));
   }
 
   advance(deltaSeconds: number): void {
     this.time += deltaSeconds;
     this.transition.advance(deltaSeconds);
     this.early.advance(deltaSeconds);
-    if (isLeaving(this.current) && this.time >= this.moves[this.current].lands && this.held.crouch) this.enter(this.early.take() ?? 'crouch');
+    if (isLeaving(this.current) && this.hasLanded(this.current) && this.held.crouch) this.enter(this.early.take() ?? 'crouch');
     while (this.time >= this.move.duration) this.finish();
   }
 
   /** Puts him at one moment of something, where he was put and with nothing left of what came before. */
-  seek(legs: Legs, time: number): void {
-    this.current = legs;
+  seek(legs: AskedLegs, time: number): void {
     this.standsAt = 0;
-    this.move = this.moveFor(legs);
+    this.current = legs === 'leap' && !this.moves.leap ? 'stand' : legs;
+    this.move = this.moveFor(this.current);
     this.time = time;
     this.transition.clear();
     this.early.forget();
   }
 
+  /** Puts him at one moment of a blow his legs throw, out of the way `seek` has left him. */
+  seekStrike(footwork: Footwork, time: number): void {
+    this.struckFrom = this.stance;
+    this.current = 'strike';
+    this.move = this.asHeld(footwork);
+    this.time = time;
+  }
+
   poseIn(ahead: number): Pose {
     return this.transition.apply(this.move.sample(this.time + ahead), ahead);
+  }
+
+  /** Whether he is in the middle of something his legs see through. */
+  private get isBusy(): boolean {
+    return this.current === 'strike' || isLeaving(this.current);
+  }
+
+  private hasLanded(how: Leaving): boolean {
+    return this.time >= (this.moves[how]?.lands ?? 0);
   }
 
   /** What the held keys ask for, once he stands at `place`. */
@@ -114,24 +141,24 @@ export class LegsLayer {
     return walk && this.shareOf(this.moves.walk[walk].travel, place) === 1 ? `walk-${walk}` : 'stand';
   }
 
-  private moveFor(legs: Legs): Move {
+  private moveFor(legs: AskedLegs): Move {
     switch (legs) {
       case 'stand': return this.standing;
       case 'crouch': return this.crouching;
       case 'walk-forward': return this.moves.walk.forward;
       case 'walk-back': return this.moves.walk.back;
       case 'jump':
-      case 'leap': return this.asHeld(this.moves[legs]);
+      case 'leap': return this.asHeld(this.moves[legs] ?? this.moves.jump);
     }
   }
 
-  private asHeld({ create, reach }: Flight): Move {
+  private asHeld({ create, reach }: Stride): Move {
     const { walk } = this.held;
     const distance = walk === null ? reach.free : reach.held[walk];
     return create(distance * this.shareOf(distance, this.standsAt));
   }
 
-  private enter(legs: Legs): void {
+  private enter(legs: AskedLegs): void {
     this.play(legs, () => this.moveFor(legs));
     if (isLeaving(legs)) this.onTakeOff(legs);
   }

@@ -9,12 +9,10 @@ import { createCharacterRig } from './rig';
 export const XIAO_PANG: FighterDefinition<Parts> = {
   name: 'xiao-pang',
   title: 'Xiao Pang',
-  calls: { trick: 'Smoke', leap: 'Leap' },
+  trick: 'Smoke',
   partsUrl,
   createRig: createCharacterRig,
   moves: MOVES,
-  // His moves were made on him.
-  carriage: (pose) => pose,
   // A heavy man's belly and chest are still again within two or three swings.
   flesh: {
     paunch: { perSecond: 2.7, damping: 0.42, give: 0.02 },

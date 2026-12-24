@@ -1,10 +1,9 @@
-import { mapPose, type Pose } from '../rig/pose';
-import type { Addition, Stance } from './act';
+import type { Pose } from '../rig/pose';
+import { nothingFor, type Act, type Footwork, type Stance } from './act';
 import { Transition, motionOf } from './blend';
 import type { Leaving } from './legs';
 import type { ActName, Hands, MoveSet } from './move-set';
 import { Remembered } from './remembered';
-import type { Move } from './track';
 
 export const HANDS = ['guard', 'light', 'heavy', 'trick', 'open-arms'] as const satisfies readonly Hands[];
 
@@ -19,32 +18,28 @@ const GIVES_WAY: Record<Exclude<Hands, 'guard'>, Partial<Record<ActName, number>
   'open-arms': { light: 0, heavy: 0, trick: 0 },
 };
 
-/** Adds nothing to `pose`, for as long as it goes on. */
-function nothingTo(pose: Pose): Addition {
-  const nothing = mapPose(pose, () => [0, 0, 0]);
-  return { duration: Infinity, sample: () => nothing };
-}
+const GUARDING = nothingFor(Infinity);
 
 interface Surroundings {
   /** How his legs hold him now. An act is thrown for that stance, and stays so whatever they do next. */
   stance: () => Stance;
+  /** The pose they hold him in, `ahead` seconds from now. */
+  carried: (ahead: number) => Pose;
   /** Hears of the steps that go with an act. */
-  onFootwork: (footwork: Move) => void;
+  onFootwork: (footwork: Footwork) => void;
 }
 
 /** His trunk, arms and head, as what they add to the pose his legs hold him in. */
 export class HandsLayer {
   private current: Hands = 'guard';
-  private readonly guarding: Addition;
-  private addition: Addition;
+  private addition = GUARDING;
+  /** The steps that go with what he does, from where he does it. */
+  footwork: Footwork | undefined;
   private time = 0;
   private readonly transition = new Transition();
   private readonly early = new Remembered<ActName>();
 
-  constructor(private readonly moves: MoveSet, private readonly around: Surroundings) {
-    this.guarding = nothingTo(moves.guard);
-    this.addition = this.guarding;
-  }
+  constructor(private readonly moves: MoveSet, private readonly around: Surroundings) {}
 
   get doing(): Hands {
     return this.current;
@@ -81,24 +76,36 @@ export class HandsLayer {
 
   /** What to add to the pose his legs hold him in, `ahead` seconds from now. */
   additionIn(ahead: number): Pose {
-    return this.transition.apply(this.addition.sample(this.time + ahead), ahead);
+    return this.transition.apply(this.sample(this.time + ahead, ahead), ahead);
   }
 
   private letsIn(act: ActName): boolean {
     return this.current === 'guard' || this.time >= (GIVES_WAY[this.current][act] ?? Infinity);
   }
 
+  /** The act he is in the middle of, `time` seconds from its start and `ahead` seconds from now. */
+  private sample(time: number, ahead: number): Pose {
+    return this.addition.sample(time, this.around.carried(ahead));
+  }
+
   private take(hands: Hands, time: number): void {
-    this.current = hands;
-    this.addition = hands === 'guard' ? this.guarding : this.moves.acts[hands][this.around.stance()];
+    const stance = this.around.stance();
+    const act = this.actOf(hands);
+    this.current = act ? hands : 'guard';
+    this.addition = act?.[stance] ?? GUARDING;
+    this.footwork = stance === 'airborne' ? undefined : act?.footwork?.[stance];
     this.time = time;
+  }
+
+  private actOf(hands: Hands): Act | undefined {
+    if (hands === 'guard') return undefined;
+    return hands === 'open-arms' ? this.moves.leap?.arms : this.moves.acts[hands];
   }
 
   private enter(hands: Hands): void {
     const from = motionOf((ahead) => this.additionIn(ahead));
     this.take(hands, 0);
-    this.transition.start(from, motionOf((ahead) => this.addition.sample(ahead)), EASE_IN[hands]);
-    const footwork = hands === 'guard' ? undefined : this.moves.acts[hands].footwork;
-    if (footwork) this.around.onFootwork(footwork);
+    this.transition.start(from, motionOf((ahead) => this.sample(ahead, ahead)), EASE_IN[hands]);
+    if (this.footwork) this.around.onFootwork(this.footwork);
   }
 }

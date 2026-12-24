@@ -31,7 +31,7 @@ export class Clothes implements Follower {
   constructor(renderer: WebGPURenderer, parts: Parts, rig: Rig) {
     const worn = wornGarments(parts);
     this.cloth = new LiveCloth(renderer, worn, BODY);
-    this.closeness = worn.map(({ poses, movedBy }) => new PoseProximity(poses, movedBy, rig));
+    this.closeness = worn.map(({ postures, movedBy }) => new PoseProximity(postures, movedBy, rig));
     const { surface, pieces } = this.cloth;
     const foldDepth = varying(surface.facing.element(vertexIndex).w);
     this.object.add(...COTTONS.map(({ look, under }, garment) => showCloth(surface, pieces[garment]!, createCottonMaterial(look, foldDepth), { under })));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Doing } from '../../../character/motion/animator';
-import { hold, perform, press, type Input } from './testing/performance';
+import { hold, press, type Input } from '../../../character/testing/performance';
+import { perform } from './testing/performance';
 
 const doingAt = (inputs: Input[], time: number): Doing => perform(inputs, time + 0.01).at(-1)!.doing;
 /** When his hands start on something, from the first time it is asked for. */

@@ -1,11 +1,12 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
+import type { Follower, Stance } from '../../../character/following';
 import { seatInHand } from '../../../character/hands/placement';
-import { createJointMaterial } from '../../../character/materials/joint';
+import { Ember, createJointMaterial } from '../../../character/materials/joint';
 import { createRandom } from '../../../geometry/noise';
 import { lerp, smoothstep, type Vec3 } from '../../../geometry/sdf';
 
 /** Rolled by hand and partly smoked. Its own space is in centimetres: z from the end for his lips to the burning one, 0 where he pinches it. */
-const [LIP_END, BURNT_TO, ASH_END] = [-2.4, 4.0, 4.75];
+const [FROM, BURNT_TO, ASH_END] = [-2.4, 4.0, 4.75];
 /** It widens from one end to the other. */
 const RADIUS = { atLips: 0.25, burning: 0.4 };
 
@@ -16,17 +17,33 @@ const [ALONG, ACROSS]: [Vec3, Vec3] = [[0.954, 0.293, 0.06], [-0.293, 0.956, 0]]
 /** A point on it, so far along from where he pinches it, in hand space. */
 export const alongJoint = (from: number): Vec3 => [PINCHED_AT[0] + ALONG[0] * from, PINCHED_AT[1] + ALONG[1] * from, PINCHED_AT[2] + ALONG[2] * from];
 
-/** Where it burns, in hand space. */
+/** The end for his lips, and where it burns, in hand space. */
+export const LIP_END = alongJoint(FROM);
 export const EMBER = alongJoint(BURNT_TO);
 
 /** The joint, in his right hand: white paper twisted round a slip of card, with a stub of ash on its end. */
-export function createJoint(): Mesh {
-  const joint = new Mesh(roll(), createJointMaterial({ lipEnd: LIP_END, burntTo: BURNT_TO, ashEnd: ASH_END }));
-  joint.name = 'joint';
-  joint.castShadow = joint.receiveShadow = true;
-  seatInHand(joint, 'R', PINCHED_AT, ACROSS, ALONG);
-  return joint;
+export class Joint implements Follower {
+  readonly object: Mesh;
+  private readonly ember = new Ember();
+
+  constructor() {
+    this.object = new Mesh(roll(), createJointMaterial({ lipEnd: FROM, burntTo: BURNT_TO, ember: this.ember }));
+    this.object.name = 'joint';
+    this.object.castShadow = this.object.receiveShadow = true;
+    seatInHand(this.object, 'R', PINCHED_AT, ACROSS, ALONG);
+  }
+
+  settle(stance: Stance): void {
+    this.ember.settle(drawing(stance));
+  }
+
+  /** It flares up while he draws on it. */
+  advance(seconds: number, stance: Stance): void {
+    this.ember.advance(seconds, drawing(stance));
+  }
 }
+
+const drawing = ({ pose: { stickToLips: [atHisLips], mouth: [closed] } }: Stance) => smoothstep(0.8, 1, atHisLips * closed);
 
 const [ROUND, RINGS] = [40, 72];
 
@@ -54,8 +71,8 @@ const LUMPS = lumps();
 /** One of its rings, `share` of the way along: what is rolled in it makes it a little uneven, and never quite straight. */
 function ringAt(share: number) {
   // The end for his lips is cut off flat: its first ring closes the second.
-  const z = lerp(LIP_END, ASH_END, Math.max(0, share - 1 / RINGS) / (1 - 1 / RINGS));
-  const along = (z - LIP_END) / (BURNT_TO - LIP_END);
+  const z = lerp(FROM, ASH_END, Math.max(0, share - 1 / RINGS) / (1 - 1 / RINGS));
+  const along = (z - FROM) / (BURNT_TO - FROM);
   const ash = smoothstep(BURNT_TO, ASH_END, z);
   const full = lerp(RADIUS.atLips, RADIUS.burning, Math.min(1, along) ** 0.8) * Math.sqrt(Math.max(0, 1 - ash ** 5)) * lerp(1, 0.9, smoothstep(BURNT_TO, BURNT_TO + 0.12, z));
   const closed = share === 0 || share === 1 ? 0 : 1;

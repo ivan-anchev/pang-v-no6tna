@@ -8,7 +8,6 @@ import type { Swing, Swinging } from './head/swing';
 import type { HairLook } from './materials/hair';
 import type { MoveSet } from './motion/move-set';
 import type { EyeLook } from './props/eyes';
-import type { Pose } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { SkinnedPart } from './skinned-part';
 
@@ -17,14 +16,12 @@ export interface FighterDefinition<Parts> {
   /** Names his folder in `local-assets/` and what the page's address calls him. */
   name: string;
   title: string;
-  /** What the controls call the moves nobody else does. */
-  calls: Record<'trick' | 'leap', string>;
+  /** What the controls call his trick, which nobody else does. */
+  trick: string;
   /** Where the geometry made ahead of time by his `parts.ts` is fetched from. */
   partsUrl: string;
   createRig: (parts: Parts) => Rig;
   moves: MoveSet;
-  /** How he carries himself: makes any pose of his moves his own. */
-  carriage: (pose: Pose) => Pose;
   flesh: FleshLook;
   head: HeadLook;
   dress: (parts: Parts, fitting: Fitting) => Outfit;

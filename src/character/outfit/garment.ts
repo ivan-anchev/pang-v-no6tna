@@ -4,7 +4,7 @@ import { meshSdf } from '../../geometry/surface-nets';
 import { applyStencil, blendAt, blendOfBlends, collectEdges, compact, createStencil, subdivide, type Edge, type Stencil } from '../../geometry/topology';
 import type { BodyPart } from '../body/body-part';
 import { inCuttingStance, standForCutting } from '../body/cutting-stance';
-import type { Pose } from '../rig/pose';
+import { asWritten, type Pose, type Posture } from '../rig/pose';
 import type { Rig } from '../rig/rig';
 import { BONE_INDEX, BONE_NAMES } from '../rig/skeleton';
 import { skinPositions, unskinPositions, type SkinWeights } from '../rig/skinning';
@@ -76,13 +76,13 @@ export function buildGarment(pattern: GarmentPattern): Garment {
   };
 }
 
-/** How the garment hangs on him in each of `poses`, coming from `base` one after the other: positions of the coarse cloth, in the bind pose. */
-export function drapeGarment(pattern: GarmentPattern, rig: Rig, base: Pose, poses: readonly Pose[]): Float32Array[] {
+/** How the garment hangs on him in each of `postures`, coming from `base` one after the other: positions of the coarse cloth, in the bind pose. */
+export function drapeGarment(pattern: GarmentPattern, rig: Rig, base: Pose, postures: readonly Posture[]): Float32Array[] {
   const fabric = cutFabric(pattern);
   const skin = pattern.bind(fabric.positions);
   const at = placeOf(fabric);
   const tucked = Float32Array.from({ length: fabric.positions.length / 3 }, (_, v) => pattern.tucked(...at(v)));
-  return drapeOverPoses(pattern, fabric, skin, rig, [base, ...poses]).slice(poses.length === 0 ? 0 : 1).map(({ positions, matrices }) => {
+  return drapeOverPoses(pattern, fabric, skin, rig, [asWritten(base), ...postures]).slice(postures.length === 0 ? 0 : 1).map(({ positions, matrices }) => {
     const finished = evenHems(pressFlat(relaxStrain(positions, fabric, pattern), fabric, pattern), fabric, pattern);
     return unskinPositions(tuckIn(finished, tucked, pattern.body, matrices), skin, matrices);
   });
@@ -130,7 +130,7 @@ interface Drape {
   matrices: Matrix4[];
 }
 
-function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeights, rig: Rig, poses: readonly Pose[]): Drape[] {
+function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeights, rig: Rig, postures: readonly Posture[]): Drape[] {
   const at = placeOf(fabric);
   const sim = new ClothSim({
     positions: fabric.positions,
@@ -159,8 +159,8 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
 
   let from = BONE_NAMES.map((name) => rig.bones[name].quaternion.clone());
   let fromHips = rig.root.position.clone();
-  return poses.map((pose) => {
-    rig.apply(pose);
+  return postures.map((posture) => {
+    rig.apply(posture);
     const to = BONE_NAMES.map((name) => rig.bones[name].quaternion.clone());
     const toHips = rig.root.position.clone();
     for (let i = 1; i <= MOVE_STEPS + SETTLE_STEPS; i++) {

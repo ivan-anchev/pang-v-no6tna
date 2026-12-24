@@ -200,6 +200,14 @@ const heavyFrom = (base: Pose, windup: Pose, reach: Pose, onTheWay: readonly Key
   { time: HEAVY.folded, pose: { forearmR: base.forearmR } },
 ].sort((a, b) => a.time - b.time)));
 
+/** The front foot goes out ahead of the punch and is drawn back after it. */
+const STEP_IN = createMove(GUARD, HEAVY.over, [], 0, {
+  footL: footsteps(GUARD.footL, [
+    { from: 0.02, to: 0.17, at: HEAVY_REACH.footL, lift: 0.05 },
+    { from: 0.44, to: 0.62, at: GUARD.footL, lift: 0.035 },
+  ]),
+});
+
 export const ATTACKS: Record<Attack, Act> = {
   light: {
     standing: lightFrom(GUARD, LIGHT_REACH),
@@ -214,12 +222,6 @@ export const ATTACKS: Record<Attack, Act> = {
     ]),
     low: heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH),
     airborne: heavyFrom(TUCKED, AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH),
-    // The front foot goes out ahead of the punch and is drawn back after it.
-    footwork: createMove(GUARD, HEAVY.over, [], 0, {
-      footL: footsteps(GUARD.footL, [
-        { from: 0.02, to: 0.17, at: HEAVY_REACH.footL, lift: 0.05 },
-        { from: 0.44, to: 0.62, at: GUARD.footL, lift: 0.035 },
-      ]),
-    }),
+    footwork: { standing: { create: () => STEP_IN, reach: { held: { forward: 0, back: 0 }, free: 0 }, seenThrough: false } },
   },
 };

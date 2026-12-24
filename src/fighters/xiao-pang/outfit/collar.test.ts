@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { asWritten } from '../../../character/rig/pose';
 import { describe, expect, it } from 'vitest';
 import { taperedCapsule } from '../../../geometry/sdf';
 import { BODY } from '../body/build';
@@ -36,7 +37,7 @@ describe('the track jacket collar', () => {
   ])('never cuts into his neck in %s', (_, pose) => {
     const neck = BODY.find(({ bone }) => bone === 'neck')!;
     const rig = createCharacterRig();
-    rig.apply(pose);
+    rig.apply(asWritten(pose));
     const matrices = rig.skinMatrices();
     const posed = new Float32Array(collar.positions.length);
     skinPositions(collar.positions, { indices: collar.skinIndices, weights: collar.skinWeights }, matrices, posed);

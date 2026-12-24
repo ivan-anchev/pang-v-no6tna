@@ -1,31 +1,21 @@
 import { drapeGarment } from '../../../character/outfit/garment';
 import type { GarmentPattern } from '../../../character/outfit/pattern';
-import type { Pose } from '../../../character/rig/pose';
+import type { Posture } from '../../../character/rig/pose';
 import { standingBody } from '../body/standing';
 import { SHORTS } from '../outfit/shorts';
 import { T_SHIRT } from '../outfit/t-shirt';
-import { carry } from '../motion/carriage';
 import { createCharacterRig } from '../rig';
-import { BASE_DRAPE, LEG_DRAPES, TOP_DRAPES } from './drape-poses';
+import { BASE_DRAPE, SHIRT_DRAPES, SHORTS_DRAPES } from './drape-poses';
 
-const draped = (pattern: GarmentPattern, poses: readonly Pose[]) => () => drapeGarment(pattern, createCharacterRig(standingBody().hands), carry(BASE_DRAPE), poses.map(carry));
+type Garment = 'shirt' | 'shorts';
+type Builders<Of extends Garment, Name extends string> = Record<`${Of} ${Name | 'atRest'}`, () => Float32Array[]>;
+
+const drape = (pattern: GarmentPattern, postures: readonly Posture[]) => () => drapeGarment(pattern, createCharacterRig(standingBody().hands), BASE_DRAPE, postures);
+
+const buildersOf = <Of extends Garment, Name extends string>(garment: Of, pattern: GarmentPattern, postures: Record<Name, Posture>) => Object.fromEntries([
+  [`${garment} atRest`, drape(pattern, [])],
+  ...Object.entries<Posture>(postures).map(([name, posture]) => [`${garment} ${name}`, drape(pattern, [posture])]),
+]) as Builders<Of, Name>;
 
 /** Every way each garment hangs. They are simulated side by side, one builder each. */
-export const DRAPE_BUILDERS = {
-  shirtAtRest: draped(T_SHIRT, []),
-  shirtReaching: draped(T_SHIRT, TOP_DRAPES.reaching),
-  shirtSwinging: draped(T_SHIRT, TOP_DRAPES.swinging),
-  shirtLow: draped(T_SHIRT, TOP_DRAPES.low),
-  shirtJumping: draped(T_SHIRT, TOP_DRAPES.jumping),
-  shirtLanding: draped(T_SHIRT, TOP_DRAPES.landing),
-  shirtDrawing: draped(T_SHIRT, TOP_DRAPES.drawing),
-  shirtLowCoil: draped(T_SHIRT, TOP_DRAPES.lowCoil),
-  shirtLowPunches: draped(T_SHIRT, TOP_DRAPES.lowPunches),
-  shirtFromAbove: draped(T_SHIRT, TOP_DRAPES.fromAbove),
-  shirtOpenArms: draped(T_SHIRT, TOP_DRAPES.openArms),
-  shirtComingDown: draped(T_SHIRT, TOP_DRAPES.comingDown),
-  shortsAtRest: draped(SHORTS, []),
-  shortsLunging: draped(SHORTS, LEG_DRAPES.lunging),
-  shortsLow: draped(SHORTS, LEG_DRAPES.low),
-  shortsLeaping: draped(SHORTS, LEG_DRAPES.leaping),
-};
+export const DRAPE_BUILDERS = { ...buildersOf('shirt', T_SHIRT, SHIRT_DRAPES), ...buildersOf('shorts', SHORTS, SHORTS_DRAPES) };

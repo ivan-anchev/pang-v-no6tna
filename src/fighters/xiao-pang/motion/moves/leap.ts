@@ -3,10 +3,12 @@ import { addPose, type PartialPose, type Pose } from '../../../../character/rig/
 import { additionTo, type Act } from '../../../../character/motion/act';
 import { GUARD } from '../guard';
 import { createMove, type Key, type Move } from '../../../../character/motion/track';
-import { footAt, riseOver, takeOffSpeed, trunkAt, trunkSpeed } from './flight';
+import { footAt, riseOver, takeOffSpeed, trunkOf, trunkSpeed } from '../../../../character/motion/flight';
 
 /** How far a split leap carries him, in metres. */
 export const LEAP_FORWARD = 1.4;
+
+const trunkAt = trunkOf(GUARD);
 
 const DIPPED = 0.022;
 const OFF_THE_FLOOR = 0.07;
@@ -101,7 +103,10 @@ const OPENING = additionTo(GUARD, createMove(GUARD, 0.7, [
 /** What his arms do in a leap when they have nothing better to do. */
 export const OPEN_ARMS: Act = { standing: OPENING, low: OPENING, airborne: OPENING };
 
-const onTheSpotAt = (time: number): Pose => addPose(createLeap(0).sample(time), OPENING.sample(time));
+function onTheSpotAt(time: number): Pose {
+  const leaping = createLeap(0).sample(time);
+  return addPose(leaping, OPENING.sample(time, leaping));
+}
 /** On his way up, front knee high and the back leg just off the floor. */
 export const LEAPING_UP = onTheSpotAt(0.16);
 /** The split at the top of a leap. */

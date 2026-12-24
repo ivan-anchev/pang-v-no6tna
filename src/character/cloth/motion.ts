@@ -86,7 +86,7 @@ export class ClothMotion {
     [this.at, this.spare, this.started, this.velocity] = [memory.vectors(count), memory.vectors(count), memory.vectors(count), memory.vectors(count)];
     [this.hanging, this.hungBefore] = [memory.vectors(count), memory.vectors(count)];
     [this.traits, this.links, this.spans] = [memory.fours(cloth.traits), memory.fours(cloth.links), memory.wholeFours(cloth.spans)];
-    this.closeness = worn.map(({ poses }) => poses.map(() => 0));
+    this.closeness = worn.map(({ postures }) => postures.map(() => 0));
     this.follow = worn.map((garment, g) => this.followBody(garment, g, memory));
     this.drop = this.dropInPlace();
   }

@@ -1,30 +1,28 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { LEADING_FOOT, TOWARDS, type Facing } from '../character/facing';
+import { LEADING_FOOT, TOWARDS, postureFacing, type Facing } from '../character/facing';
 import { AT_REST, Animator, type Moment } from '../character/motion/animator';
-import type { Pose } from '../character/rig/pose';
+import type { MoveSet } from '../character/motion/move-set';
 import type { Rig } from '../character/rig/rig';
 import type { BodyBone } from '../character/rig/skeleton';
-import { switchFeet } from '../character/rig/switched';
 import { standingBody } from './no6tna/body/standing';
-import { carry } from './no6tna/motion/carriage';
+import { MOVES as NO6TNAS } from './no6tna/motion';
 import { createCharacterRig as createNo6tnasRig } from './no6tna/rig';
-import { MOVES } from './xiao-pang/motion';
+import { MOVES as XIAO_PANGS } from './xiao-pang/motion';
 import { createCharacterRig as createXiaoPangsRig } from './xiao-pang/rig';
 
 /** Both men, and the hand each of them holds something in. */
-const MEN: { name: string; rig: Rig; carriage: (pose: Pose) => Pose }[] = [
-  { name: 'Xiao Pang', rig: createXiaoPangsRig(), carriage: (pose) => pose },
-  { name: 'No6tna', rig: createNo6tnasRig(standingBody().hands), carriage: carry },
+const MEN: { name: string; rig: Rig; moves: MoveSet }[] = [
+  { name: 'Xiao Pang', rig: createXiaoPangsRig(), moves: XIAO_PANGS },
+  { name: 'No6tna', rig: createNo6tnasRig(standingBody().hands), moves: NO6TNAS },
 ];
 const WAYS: Facing[] = ['left', 'right'];
 
-describe.each(MEN.flatMap((man) => WAYS.map((facing) => ({ ...man, facing }))))('$name facing $facing', ({ rig, carriage, facing }) => {
+describe.each(MEN.flatMap((man) => WAYS.map((facing) => ({ ...man, facing }))))('$name facing $facing', ({ rig, moves, facing }) => {
   function stand(moment: Partial<Moment> = {}): void {
-    const animator = new Animator(MOVES);
+    const animator = new Animator(moves);
     animator.seek({ ...AT_REST, ...moment });
-    const pose = carriage(animator.pose());
-    rig.apply(LEADING_FOOT[facing] === rig.guards ? pose : switchFeet(pose, carriage(MOVES.guard)), pose);
+    rig.apply(postureFacing(facing, rig.guards, animator.pose(), moves.guard));
   }
   /** On the stage: x along it, z towards the side camera. */
   const onStage = ({ x, y, z }: Vector3) => new Vector3(TOWARDS[facing] * z, y, -TOWARDS[facing] * x);

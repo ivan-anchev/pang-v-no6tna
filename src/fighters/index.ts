@@ -4,7 +4,9 @@ import { NO6TNA } from './no6tna';
 import { XIAO_PANG } from './xiao-pang';
 
 /** Someone who can be picked. */
-export interface Contender extends Pick<FighterDefinition<never>, 'name' | 'title' | 'calls'> {
+export interface Contender extends Pick<FighterDefinition<never>, 'name' | 'title' | 'trick'> {
+  /** What the controls call his leap, if he has one. */
+  leap: string | undefined;
   /** Which way he faces from his side of the stage. */
   faces: Facing;
   create: (renderer: WebGPURenderer) => Promise<Fighter>;
@@ -14,8 +16,8 @@ export interface Contender extends Pick<FighterDefinition<never>, 'name' | 'titl
 export type Cast = readonly [Contender] | readonly [Contender, Contender];
 
 function contender<Parts>(definition: FighterDefinition<Parts>, faces: Facing): Contender {
-  const { name, title, calls } = definition;
-  return { name, title, calls, faces, create: (renderer) => createFighter(renderer, definition) };
+  const { name, title, trick, moves } = definition;
+  return { name, title, trick, leap: moves.leap?.called, faces, create: (renderer) => createFighter(renderer, definition) };
 }
 
 /** The first one is there when nobody has been picked, and has the left side of the stage. */
