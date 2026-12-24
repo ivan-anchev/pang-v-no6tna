@@ -12,6 +12,9 @@ const OTHER_LEG = 3;
  */
 const WAISTBAND = { from: 0.9, to: 0.97, distrust: { behind: 0.15, front: 0.015 } };
 
+/** How much further off his feet seem: the cuffs mostly go with his shins, or a pointed toe would crush them behind the heel. */
+const FEET = 0.025;
+
 /** Makes trousers follow his legs, each side its own, with the gusset between them and the waistband on his hips. */
 export function bindTrousers(positions: Float32Array): SkinWeights {
   const influences = BODY.map(({ bone, from, to, fromRadius, toRadius }) => {
@@ -20,6 +23,7 @@ export function bindTrousers(positions: Float32Array): SkinWeights {
       bone: BONE_INDEX[bone],
       distance: (x: number, y: number, z: number) => {
         const distance = taperedCapsule(x, y, z, ...from, ...to, fromRadius, toRadius);
+        if (/^(foot|toes)/.test(bone)) return distance + FEET;
         if (thigh === 0) return distance;
         return distance + OTHER_LEG * Math.max(0, -thigh * x) + distrust(y, z);
       },

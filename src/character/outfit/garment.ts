@@ -13,6 +13,7 @@ import { linkCloth, type ClothLinks, type Fabric } from './cloth-links';
 import { ClothSim, type Collider } from './cloth-sim';
 import { foldOpenings, type Lip } from './openings';
 import type { GarmentPattern } from './patterns';
+import { tuckIn } from './tuck-in';
 
 const FABRIC_CELL = 0.0135;
 const MOVE_STEPS = 45;
@@ -76,9 +77,11 @@ export function buildGarment(pattern: GarmentPattern): Garment {
 export function drapeGarment(pattern: GarmentPattern, rig: Rig, base: Pose, poses: readonly Pose[]): Float32Array[] {
   const fabric = cutFabric(pattern);
   const skin = pattern.bind(fabric.positions);
+  const at = placeOf(fabric);
+  const tucked = Float32Array.from({ length: fabric.positions.length / 3 }, (_, v) => pattern.tucked(...at(v)));
   return drapeOverPoses(pattern, fabric, skin, rig, [base, ...poses]).slice(poses.length === 0 ? 0 : 1).map(({ positions, matrices }) => {
     const finished = evenHems(pressFlat(relaxStrain(positions, fabric, pattern), fabric, pattern), fabric, pattern);
-    return unskinPositions(finished, skin, matrices);
+    return unskinPositions(tuckIn(finished, tucked, matrices), skin, matrices);
   });
 }
 

@@ -21,6 +21,8 @@ export interface GarmentPattern {
   hold: Sdf;
   /** How far the cloth can swing from the way it hangs, in metres, where nothing holds it. */
   give: Sdf;
+  /** 1 where another garment covers it and it lies flat on his hips. */
+  tucked: Sdf;
   /** How much of an opening's edge is turned back inside: 1 where it shows, less where another piece covers it. */
   hem: Sdf;
   /** Distance to the nearest sewn line, with opposite signs on its two sides. */
@@ -115,6 +117,7 @@ export const JACKET: GarmentPattern = {
   },
   // Sleeves have the most room; over his shoulders the cloth lies on him.
   give: (x, y, z) => lerp(lerp(0.012, 0.034, smoothstep(1.44, 1.2, y)), 0.034, smoothstep(0.02, 0.2, downSleeve(x, y, z))),
+  tucked: () => 0,
   hem: (x, y, z) => 1 - atNeckline(x, y, z),
   seam: (x, y, z) =>
     nearestSeam(
@@ -203,8 +206,9 @@ export const TROUSERS: GarmentPattern = {
   },
   firmness: (_x, y) => KNIT_FIRMNESS + 0.3 * smoothstep(0.6, 0.45, y),
   hold: (_x, y, z) => Math.max(SHAPE_MEMORY, smoothstep(0.035, 0.01, aboveCuff(y, z)) * 0.5, grippedWaist(y, z)),
-  // The seat has little room, and the legs have plenty.
-  give: (_x, y) => 0.016 + 0.016 * smoothstep(0.93, 0.8, y) + 0.013 * smoothstep(0.8, 0.55, y),
+  // The seat has little room, the legs have plenty, and what is under the jacket has none.
+  give: (_x, y) => 0.004 + 0.012 * smoothstep(0.98, 0.93, y) + 0.016 * smoothstep(0.93, 0.8, y) + 0.013 * smoothstep(0.8, 0.55, y),
+  tucked: (_x, y) => smoothstep(0.88, 0.95, y),
   hem: () => 1,
   seam: (x, y, z) => {
     const ax = Math.abs(x);
