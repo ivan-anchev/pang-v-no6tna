@@ -4,7 +4,7 @@ import { bendPoints, toRigids } from '../../rig/dual-quaternion';
 import { BIND_JOINTS, BONE_INDEX, BONE_NAMES, FINGERS, SIDES, bindHandFrame, type BoneName, type Finger, type FingerPoints, type HandFrame, type Side } from '../../rig/skeleton';
 import { regrouped, type SkinWeights } from '../../rig/skinning';
 import { fighterBone } from './bones';
-import { closing, hanging } from './fist';
+import { GRIPS, gripping, type Grip } from './grips';
 import type { Human } from './human';
 
 /** How big he is against MakeHuman's man, for what no shape in `human.pack` changes. */
@@ -22,11 +22,11 @@ export interface Stature {
 /** What the rig needs to know about his hands, in plain numbers, so that it can be kept in a file. */
 export interface Hands {
   fingers: Record<Side, FingerPoints>;
-  /** What each part of the right hand's fingers does when it lets go: a quaternion. */
-  lettingGo: Record<Finger, readonly QuaternionTuple[]>;
+  /** What each part of a hand's fingers does when it lets go: a quaternion. */
+  lettingGo: Record<Side, Record<Finger, readonly QuaternionTuple[]>>;
 }
 
-/** A body on a fighter's skeleton in its bind pose, with both hands closed. */
+/** A body on a fighter's skeleton in its bind pose, with its hands closed round whatever they hold. */
 export interface StandingBody {
   positions: Float32Array;
   indices: Uint32Array;
@@ -41,10 +41,10 @@ const LIMBS = {
 } as const;
 type LimbBone = (typeof LIMBS)[keyof typeof LIMBS][number][0];
 
-/** Turns every part of the body the way its bone points, closes the hands, then stretches each part to the length of its bone. */
-export function standOnBones(human: Human, stature: Stature): StandingBody {
+/** Turns every part of the body the way its bone points, closes the hands (each in one of `grips`), then stretches each part to the length of its bone. */
+export function standOnBones(human: Human, stature: Stature, grips: Record<Side, Grip>): StandingBody {
   const skin = regrouped(human.hold, human.bones.map((name) => BONE_INDEX[fighterBone(name)]));
-  const sides = { L: turnSide(human, 'L'), R: turnSide(human, 'R') };
+  const sides = { L: turnSide(human, 'L', grips.L), R: turnSide(human, 'R', grips.R) };
   const matrices = BONE_NAMES.map((name) => sides.L.matrices.get(name) ?? sides.R.matrices.get(name) ?? new Matrix4());
   const posed = bendPoints(human.positions, skin, toRigids(matrices));
   const stretch = stretches(human, sides, stature);
@@ -54,7 +54,7 @@ export function standOnBones(human: Human, stature: Stature): StandingBody {
     skin,
     hands: {
       fingers: { L: fingerPoints(sides.L, stretch.get('handL')!), R: fingerPoints(sides.R, stretch.get('handR')!) },
-      lettingGo: sides.R.lettingGo,
+      lettingGo: { L: sides.L.lettingGo, R: sides.R.lettingGo },
     },
   };
 }
@@ -64,12 +64,12 @@ interface TurnedSide {
   /** Where the joints are once everything is turned, before anything is stretched. */
   joints: Map<LimbBone, Vector3>;
   fingers: FingerPoints;
-  lettingGo: Hands['lettingGo'];
+  lettingGo: Hands['lettingGo'][Side];
 }
 
-function turnSide(human: Human, side: Side): TurnedSide {
+function turnSide(human: Human, side: Side, grip: Grip): TurnedSide {
   const joint = (name: string) => new Vector3(...human.joints[`${name}.${side}`]!);
-  const turned: TurnedSide = { matrices: new Map(), joints: new Map(), fingers: {} as FingerPoints, lettingGo: {} as Hands['lettingGo'] };
+  const turned: TurnedSide = { matrices: new Map(), joints: new Map(), fingers: {} as FingerPoints, lettingGo: {} as Hands['lettingGo'][Side] };
   const turns = limbTurns(joint, side);
   for (const limb of Object.values(LIMBS)) {
     let above: Matrix4 | undefined;
@@ -80,7 +80,7 @@ function turnSide(human: Human, side: Side): TurnedSide {
       turned.joints.set(bone, at);
     }
   }
-  closeHand(turned, joint, side, turns.hand);
+  closeHand(turned, joint, side, turns.hand, grip);
   return turned;
 }
 
@@ -127,14 +127,14 @@ function openHandFrame(joint: (name: string) => Vector3, side: Side): HandFrame 
   return { out, back, thumb: side === 'L' ? new Vector3().crossVectors(out, back) : new Vector3().crossVectors(back, out) };
 }
 
-function closeHand(turned: TurnedSide, joint: (name: string) => Vector3, side: Side, hand: Quaternion): void {
+function closeHand(turned: TurnedSide, joint: (name: string) => Vector3, side: Side, hand: Quaternion, grip: Grip): void {
   const carried = turned.matrices.get(`hand${side}`)!;
   const place = (finger: number, part: number) => joint(`finger${finger}-${part > 2 ? 'tip' : part + 1}`);
   const pointing = (finger: Finger, part: number) => {
     const n = FINGERS.indexOf(finger) + 1;
     return place(n, part + 1).sub(place(n, part)).applyQuaternion(hand).normalize();
   };
-  const [closed, loose] = [closing(bindHandFrame(side), pointing), hanging(bindHandFrame(side), pointing)];
+  const [closed, loose] = [grip, GRIPS.hanging].map((each) => gripping(each, bindHandFrame(side), pointing)) as [ReturnType<typeof gripping>, ReturnType<typeof gripping>];
   FINGERS.forEach((finger, i) => {
     let above = carried;
     const points = closed[finger].map((turn, part) => {

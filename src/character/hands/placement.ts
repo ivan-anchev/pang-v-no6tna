@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Matrix4, Vector3, type Object3D } from 'three';
 import type { Vec3 } from '../../geometry/sdf';
 import { BIND_JOINTS, bindHandFrame, type FingerPoints, type Side } from '../rig/skeleton';
 import { fingerPoints, type HandShape } from './sculpt';
@@ -23,6 +23,18 @@ export function handFromCharacter(side: Side, [x, y, z]: Vec3): Vec3 {
   const wrist = BIND_JOINTS[`hand${side}`];
   const from = new Vector3(x - wrist[0], y - wrist[1], z - wrist[2]).divideScalar(CENTIMETRE);
   return [from.dot(out), from.dot(back), from.dot(thumb)];
+}
+
+/**
+ * Puts something made in centimetres into a hand, to be carried by the hand's bone: its middle at `centre` in hand space,
+ * and its x and z pointing these ways there.
+ */
+export function seatInHand(object: Object3D, side: Side, centre: Vec3, x: Vec3, z: Vec3): void {
+  const inHand = (point: Vec3) => new Vector3(...directionToCharacter(side, point));
+  const [acrossIt, alongIt] = [inHand(x), inHand(z)];
+  object.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(acrossIt, new Vector3().crossVectors(alongIt, acrossIt), alongIt));
+  object.position.copy(inHand(centre)).multiplyScalar(CENTIMETRE);
+  object.scale.setScalar(CENTIMETRE);
 }
 
 export function fingersInCharacter(side: Side, shape: HandShape): FingerPoints {

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { bendPoints, toRigids } from '../../../character/rig/dual-quaternion';
-import { BIND_JOINTS, BONE_INDEX, SIDES, type BodyBone } from '../../../character/rig/skeleton';
+import { BIND_JOINTS, BONE_INDEX, type BodyBone } from '../../../character/rig/skeleton';
 import type { Pose } from '../../../character/rig/pose';
 import { TROUSER_DRAPES } from '../../xiao-pang/motion/drape-poses';
 import { carry } from '../motion/carriage';
@@ -44,13 +44,11 @@ describe('his bare body', () => {
     expect(Math.abs(lowest)).toBeLessThan(0.02);
   });
 
-  it('has both hands closed, with every fingertip near its palm', () => {
-    for (const side of SIDES) {
-      const { index, middle, ring, little } = body.hands.fingers[side];
-      for (const finger of [index, middle, ring, little]) {
-        const [knuckle, , , tip] = finger.map((point) => new Vector3(...point)) as [Vector3, Vector3, Vector3, Vector3];
-        expect(tip.distanceTo(knuckle)).toBeLessThan(0.05);
-      }
+  it('has his free hand closed, with every fingertip near its palm', () => {
+    const { index, middle, ring, little } = body.hands.fingers.L;
+    for (const finger of [index, middle, ring, little]) {
+      const [knuckle, , , tip] = finger.map((point) => new Vector3(...point)) as [Vector3, Vector3, Vector3, Vector3];
+      expect(tip.distanceTo(knuckle)).toBeLessThan(0.05);
     }
   });
 

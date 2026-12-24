@@ -10,8 +10,10 @@ import { createTrainerKnitMaterial } from '../../character/materials/trainer-kni
 import { toBufferGeometry } from '../../character/to-buffer-geometry';
 import { Clothes } from './cloth/clothes';
 import type { Parts } from './parts';
+import { createJoint } from './props/joint';
+import { createSmoke } from './props/smoke';
 
-/** A washed light-blue T-shirt, olive shorts and light trainers. His hands are empty. */
+/** A washed light-blue T-shirt, olive shorts and light trainers, with a joint in his right hand. */
 export function dress(parts: Parts, { renderer, rig, wear }: Fitting): Outfit {
   const materials = createMaterials();
   const clothes = new Clothes(renderer, parts, rig);
@@ -21,7 +23,11 @@ export function dress(parts: Parts, { renderer, rig, wear }: Fitting): Outfit {
   for (const laces of [parts.shoeLacesL, parts.shoeLacesR]) wear(laces, materials.laces);
   for (const foam of [parts.shoeMidsoleL, parts.shoeMidsoleR]) wear(foam, materials.foam);
   for (const rubber of [parts.shoeOutsoleL, parts.shoeOutsoleR]) wear(rubber, materials.rubber);
-  return { loose: [...onSkin.map(({ object }) => object), clothes.object], followers: [...onSkin, clothes], sunglasses: createSunglasses(parts, materials), seenClose: (close) => skin.seenClose(close) };
+  const smoke = createSmoke();
+  rig.bones.handR.add(createJoint());
+  return {
+    loose: [...onSkin.map(({ object }) => object), clothes.object, smoke.object], followers: [...onSkin, clothes, smoke], sunglasses: createSunglasses(parts, materials), seenClose: (close) => skin.seenClose(close),
+  };
 }
 
 type Materials = ReturnType<typeof createMaterials>;

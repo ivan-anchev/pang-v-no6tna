@@ -10,6 +10,9 @@ const LIGHTER: PartialPose = {
   shoulderL: [-0.05, -0.05, 0],
   shoulderR: [-0.05, -0.04, 0],
   elbowL: [-0.12, 0, 0],
+  // Turned so that what he pinches points up and ahead of him, and his fingertips to the middle.
+  knucklesL: [-0.12, -0.16, 0.06],
+  backL: [-0.1, -0.12, 0.08],
 };
 
 /** How much of a turn of his head his neck takes over. */

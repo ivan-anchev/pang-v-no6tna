@@ -1,10 +1,10 @@
 import {
-  CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, Vector2, Vector3, type BufferGeometry,
+  CylinderGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, Vector2, type BufferGeometry,
 } from 'three';
 import { roundedBox, smax, type Sdf, type Vec3 } from '../../../geometry/sdf';
 import { meshSdf } from '../../../geometry/surface-nets';
+import { seatInHand } from '../../../character/hands/placement';
 import { GRIPPED_BOX } from '../../../character/hands/sculpt';
-import { bindHandFrame } from '../../../character/rig/skeleton';
 import { createDeviceMaterial } from '../../../character/materials/device';
 import { toBufferGeometry } from '../../../character/to-buffer-geometry';
 
@@ -73,16 +73,8 @@ function createStick(): Group {
   return stick;
 }
 
-/** Sits the device in the hollow the left hand was sculpted around, relative to the hand bone. */
+/** Sits the device in the hollow the left hand was sculpted around. */
 function placeInGrip(device: Group): void {
   const { centre, tilt } = GRIPPED_BOX;
-  const { out, back, thumb } = bindHandFrame('L');
-  const inHand = (a: number, b: number, c: number) =>
-    new Vector3().addScaledVector(out, a).addScaledVector(back, b).addScaledVector(thumb, c);
-  const x = inHand(Math.cos(tilt), 0, -Math.sin(tilt));
-  const y = inHand(0, 1, 0);
-  const z = inHand(Math.sin(tilt), 0, Math.cos(tilt));
-  device.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
-  device.position.copy(inHand(...centre).multiplyScalar(0.01));
-  device.scale.setScalar(0.01);
+  seatInHand(device, 'L', centre, [Math.cos(tilt), 0, -Math.sin(tilt)], [Math.sin(tilt), 0, Math.cos(tilt)]);
 }

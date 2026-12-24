@@ -5,6 +5,6 @@ import { FINGERS } from '../../character/rig/skeleton';
 
 /** The rig with his own hands on it. His right one keeps guard. */
 export function createCharacterRig({ fingers, lettingGo }: Hands): Rig {
-  const turns = Object.fromEntries(FINGERS.map((finger) => [finger, lettingGo[finger].map((turn) => new Quaternion(...turn))]));
+  const turns = Object.fromEntries(FINGERS.map((finger) => [finger, lettingGo.L[finger].map((turn) => new Quaternion(...turn))]));
   return new Rig(fingers, turns as unknown as FingerTurns, { hand: 'R' });
 }

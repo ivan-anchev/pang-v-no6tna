@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
-import type { Follower, Stance } from '../../../character/following';
-import { BIND_JOINTS, BONE_INDEX, type BodyBone } from '../../../character/rig/skeleton';
+import type { Follower, Stance } from '../following';
+import { BIND_JOINTS, BONE_INDEX, type BodyBone } from '../rig/skeleton';
 
 /** What pushes air about when he moves, and from how near it, in metres. */
 const PADDLES: readonly { bone: BodyBone; reach: number }[] = [

@@ -81,7 +81,12 @@ export class Rig {
   private readonly handBind: Record<Side, Quaternion>;
   private readonly bindInverses: Record<BoneName, Matrix4>;
 
-  constructor(fingers: Record<Side, FingerPoints>, private readonly lettingGo: FingerTurns, private readonly holding: Holding) {
+  /** For a right hand, like his poses. */
+  private readonly lettingGo: FingerTurns;
+
+  /** `lettingGo` is for the hand that is free. */
+  constructor(fingers: Record<Side, FingerPoints>, lettingGo: FingerTurns, private readonly holding: Holding) {
+    this.lettingGo = holding.hand === 'L' ? lettingGo : inMirror(lettingGo);
     this.bones = createBones(fingers);
     this.arms = {
       L: createLimb('clavicleL', 'upperArmL', 'forearmL', 'handL', new Vector3(0, 0, 1)),
@@ -309,6 +314,10 @@ const acrossFrom = (name: BoneName) => name.replace(/[LR]$/, (side) => (side ===
 
 /** The same turn seen in a mirror that stands between his left and his right. */
 const mirrored = ({ x, y, z, w }: Quaternion) => new Quaternion(x, -y, -z, w);
+
+const inMirror = (turns: FingerTurns) => (
+  Object.fromEntries(FINGERS.map((finger) => [finger, turns[finger].map(mirrored)])) as unknown as FingerTurns
+);
 
 const CARRIED_BY = { paunch: 'belly', breast: 'chest' } as const satisfies Record<SoftBone, BodyBone>;
 
