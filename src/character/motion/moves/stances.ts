@@ -1,0 +1,32 @@
+import type { Pose } from '../../rig/pose';
+import { GUARD } from '../guard';
+
+/** Down behind his guard: hips below the knees' height and back, trunk pitched to keep his weight over his feet, rear heel up. */
+export const CROUCHED: Pose = {
+  ...GUARD,
+  hips: [0.0, 0.605, -0.055],
+  hipsTurn: [0.3, -0.5, 0],
+  torsoTurn: [0.42, -0.12, 0.02],
+  neckTurn: [-0.12, 0.22, 0],
+  headTurn: [-0.3, 0.24, 0],
+  shoulderL: [0.14, 0.26, 0],
+  wristL: [0.1, 1.02, 0.52],
+  upperArmR: [1.6, -0.72, 0.5],
+  footTurnL: [0, -0.02, 0.3],
+  footTurnR: [0.62, -0.78, -0.2],
+};
+
+/** Off the floor with his feet drawn up under him. */
+export const TUCKED: Pose = {
+  ...GUARD,
+  hips: [0, 1.28, 0],
+  hipsTurn: [0.12, -0.5, 0],
+  torsoTurn: [0.34, -0.18, 0.02],
+  neckTurn: [-0.05, 0.22, 0],
+  headTurn: [-0.12, 0.28, 0],
+  wristL: [0.12, 1.56, 0.54],
+  footL: [0.12, 0.5, 0.2],
+  footR: [-0.14, 0.44, -0.2],
+  footTurnL: [0.35, 0, 0.1],
+  footTurnR: [0.8, -0.55, -0.05],
+};

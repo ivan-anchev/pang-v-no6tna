@@ -1,0 +1,255 @@
+import { length, clamp, lerp, roundedBox, smax, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { ambientLight } from '../../geometry/occlusion';
+import { fbm3 } from '../../geometry/noise';
+import { meshSdf } from '../../geometry/surface-nets';
+import { BIND_JOINTS, BONE_INDEX, type Side } from '../rig/skeleton';
+import type { SkinnedPart } from '../skinned-part';
+
+/** Shoe space: metres, y up from the ground, z forward from the ankle, x outward from the foot's middle. */
+const SHOE_CELL = 0.0023;
+const LACE_CELL = 0.0011;
+const HEEL = -0.098;
+const TOE = 0.214;
+
+interface Extent {
+  min: Vec3;
+  max: Vec3;
+  cell: number;
+}
+
+type ShoePiece = 'upper' | 'midsole' | 'outsole' | 'laces';
+const SHAPES: Record<ShoePiece, Sdf> = { upper, midsole, outsole, laces };
+const WHOLE = { min: [-0.08, -0.012, -0.125], max: [0.08, 0.22, 0.24], cell: SHOE_CELL } satisfies Extent;
+const EXTENTS: Record<ShoePiece, Extent> = { upper: WHOLE, midsole: WHOLE, outsole: WHOLE, laces: { min: [-0.05, 0.06, -0.01], max: [0.05, 0.17, 0.125], cell: LACE_CELL } };
+const wholeShoe: Sdf = (x, y, z) => Math.min(upper(x, y, z), midsole(x, y, z), outsole(x, y, z));
+
+export function buildShoe(side: Side, piece: ShoePiece): SkinnedPart {
+  const ankle = BIND_JOINTS[`foot${side}`];
+  const mirror = side === 'L' ? 1 : -1;
+  const shape = SHAPES[piece];
+  const sdf: Sdf = (x, y, z) => shape(x * mirror, y, z);
+  const { min, max, cell } = EXTENTS[piece];
+  const { positions, normals, indices } = meshSdf(sdf, { min, max }, cell);
+  const count = positions.length / 3;
+  const colour = new Float32Array(count * 3);
+  const panel = new Float32Array(count);
+  const ambient = ambientLight((x, y, z) => wholeShoe(x * mirror, y, z), positions, normals, 0.02);
+  const skinIndices = new Uint16Array(count * 4);
+  const skinWeights = new Float32Array(count * 4);
+  const placed = new Float32Array(positions.length);
+  for (let v = 0; v < count; v++) {
+    const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
+    placed.set([x + ankle[0], y, z + ankle[2]], v * 3);
+    colour.set(wornTint(piece, x, y, z).map((share) => share * ambient[v]!), v * 3);
+    panel[v] = panels(x, y, z);
+    const onToes = smoothstep(0.115, 0.165, z);
+    const onShin = smoothstep(0.125, 0.18, y);
+    skinIndices.set([BONE_INDEX[`foot${side}`], BONE_INDEX[`toes${side}`], BONE_INDEX[`shin${side}`], 0], v * 4);
+    skinWeights.set([(1 - onToes) * (1 - onShin), onToes * (1 - onShin), onShin, 0], v * 4);
+  }
+  const extras: SkinnedPart['extras'] = { color: { array: colour, size: 3 }, ...(piece === 'upper' && { aPanel: { array: panel, size: 1 } }) };
+  return { positions: placed, normals, indices, extras, skinIndices, skinWeights, morphs: [] };
+}
+
+/** What wear has done to the colour of a shoe: street dirt low on the foam and round the toe, dust in the tread and on the knit. */
+function wornTint(piece: ShoePiece, x: number, y: number, z: number): Vec3 {
+  const blotches = clamp(0.5 + 1.1 * fbm3(x * 70, y * 110, z * 70, 3), 0, 1);
+  const low = smoothstep(0.034, 0.012, y - ground(z));
+  const atEnds = smoothstep(0.15, TOE, z) + 0.6 * smoothstep(-0.06, HEEL, z);
+  if (piece === 'midsole') return mixed([1, 1, 1], [0.5, 0.42, 0.33], 0.12 + 0.5 * blotches * clamp(low + 0.5 * atEnds, 0, 1));
+  if (piece === 'outsole') return mixed([1, 1, 1], [1.9, 1.75, 1.55], 0.6 * blotches);
+  if (piece === 'upper' && y > collarHeight(z) + 0.012 && sock(x, y, z) < shoeBody(x, y, z)) return SOCK_TINT;
+  if (piece === 'upper') return mixed([1, 1, 1], [1.45, 1.38, 1.26], 0.45 * blotches * smoothstep(0.085, 0.045, y));
+  return [1, 1, 1];
+}
+
+function mixed(from: Vec3, to: Vec3, share: number): Vec3 {
+  return [lerp(from[0], to[0], share), lerp(from[1], to[1], share), lerp(from[2], to[2], share)];
+}
+
+/** Distance from the outline of the foot seen from above: a round heel, a narrow arch, and a wide toe box turned slightly in. */
+function footprint(x: number, z: number, grow: number): number {
+  const t = clamp((z - HEEL) / (TOE - HEEL), 0, 1);
+  const middle = 0.007 * Math.sin(t * Math.PI) - 0.01 * t * t;
+  const half = 0.037 + 0.016 * smoothstep(0.32, 0.7, t) - 0.003 * Math.sin(clamp(t * 2.2, 0, 1) * Math.PI);
+  const heelCentre = HEEL + 0.036;
+  const toeCentre = TOE - 0.062;
+  if (z < heelCentre) return superellipse(x - middle, half, heelCentre - z, heelCentre - HEEL) - grow;
+  if (z > toeCentre) return superellipse(x - middle, half, z - toeCentre, TOE - toeCentre) - grow;
+  return Math.abs(x - middle) - half - grow;
+}
+
+const FULLNESS = 2.5;
+
+/** The rounded end of a shoe, fuller than an ellipse. */
+function superellipse(x: number, halfWidth: number, z: number, length: number): number {
+  const reach = (Math.abs(x / halfWidth) ** FULLNESS + Math.abs(z / length) ** FULLNESS) ** (1 / FULLNESS);
+  return (reach - 1) * Math.min(halfWidth, length);
+}
+
+/** Underside of the shoe: flat under the ball, curling up at the toe and a touch at the heel. */
+function ground(z: number): number {
+  return 0.02 * smoothstep(0.115, TOE + 0.012, z) ** 1.6 + 0.007 * smoothstep(-0.055, HEEL - 0.006, z) ** 2;
+}
+
+/** Where the white foam meets the upper: high round the heel, dipping at the arch, wrapping up over the toe. */
+function foamTop(z: number): number {
+  return 0.036 + 0.012 * smoothstep(-0.02, HEEL, z) + 0.011 * smoothstep(0.13, TOE, z);
+}
+
+/** Where the dark rubber stops and the foam starts: a thin tread that climbs at the toe. */
+function rubberTop(z: number): number {
+  return ground(z) + 0.0055 + 0.0085 * smoothstep(0.1, 0.19, z) + 0.004 * smoothstep(-0.05, HEEL, z);
+}
+
+function midsole(x: number, y: number, z: number): number {
+  const bottom = rubberTop(z) - 0.001;
+  const top = foamTop(z);
+  const up = clamp((y - bottom) / (top - bottom), 0, 1);
+  // Flared at the ground and pinched under the upper, with a scooped wall through the arch.
+  const scoop = 0.0055 * smoothstep(0.075, 0.02, Math.abs(z - 0.03)) * Math.sin(up * Math.PI);
+  const flare = 0.0095 - 0.005 * up ** 1.5 - scoop;
+  const body = smax(footprint(x, z, flare), Math.max(bottom - y, y - top), 0.005);
+  // A line pressed into the wall sweeps from the heel down to the ball of the foot.
+  const line = length(footprint(x, z, flare + 0.0014), y - top + 0.0105 + 0.007 * smoothstep(0.02, 0.12, z)) - 0.0017;
+  return smax(body, -line, 0.0018);
+}
+
+function outsole(x: number, y: number, z: number): number {
+  const tread = 0.0014 * smoothstep(-0.2, 0.5, Math.sin(z * 520));
+  return smax(footprint(x, z, 0.009), Math.max(ground(z) - y + tread, y - rubberTop(z)), 0.003);
+}
+
+/** Top of the foot above the ground: a rounded toe box climbing to the tongue. */
+function instepHeight(z: number): number {
+  return 0.07 + 0.058 * smoothstep(0.16, 0.012, z) - 0.008 * smoothstep(0.17, TOE, z);
+}
+
+/** The knitted upper without the seams and openings cut into it. */
+function lastShape(x: number, y: number, z: number): number {
+  const roof = y - instepHeight(z) - 0.008 * smoothstep(-0.02, -0.08, z);
+  const lean = footprint(x, z, -0.0005 - 0.02 * smoothstep(0.05, 0.13, y));
+  // The knit creases across the ball, where the toes bend.
+  const crease = 0.0011 * Math.sin((z + 0.25 * Math.abs(x)) * 420) * smoothstep(0.028, 0.012, Math.abs(z - 0.128)) * smoothstep(0.045, 0.06, y);
+  return smax(smax(lean, roof + 7 * x * x, 0.03), 0.02 - y, 0.004) - crease;
+}
+
+/** Negative on the suede panels sewn over the knit, by how far from their edge: a rand round the toe, a heel counter and the eyestay. */
+function panels(x: number, y: number, z: number): number {
+  const rand = y - 0.05 - 0.014 * smoothstep(0.15, TOE, z);
+  const counter = z + 0.026 + (y - 0.05) * 0.55 + 0.012 * Math.sin(clamp((y - 0.04) / 0.07, 0, 1) * Math.PI);
+  const eyestay = Math.max(Math.abs(x) - 0.03 - 0.004 * smoothstep(0.05, 0.1, z), 0.05 - y, z - 0.112 + 6 * x * x, 0.002 - z);
+  return Math.min(rand, counter, eyestay);
+}
+
+function upper(x: number, y: number, z: number): number {
+  return Math.min(shoeBody(x, y, z), sock(x, y, z));
+}
+
+function shoeBody(x: number, y: number, z: number): number {
+  let d = lastShape(x, y, z);
+  d = Math.min(d, smax(Math.abs(d) - 0.0018, panels(x, y, z), 0.0016));
+  const throat = roundedBox(x, y - 0.1, z - 0.052, 0.0125, 0.06, 0.05, 0.011);
+  d = smax(d, -Math.max(throat, -d - 0.004), 0.002);
+  const opening = taperedCapsule(x, y, z, 0, 0.17, -0.03, 0, 0.1, -0.018, 0.043, 0.03);
+  const shell = smax(d, -opening, 0.008);
+  return Math.min(shell, tongue(x, y, z), collarRoll(x, y, z));
+}
+
+/** His sock against the yarn of the shoe: grey wool, so that a trouser leg that rides up shows an ankle in it. */
+const SOCK_TINT: Vec3 = [3.2, 3.15, 3.05];
+
+/** A sock up his ankle, for when the trouser leg rides up. */
+function sock(x: number, y: number, z: number): number {
+  return smax(taperedCapsule(x, y, z, 0, 0.06, -0.014, 0, 0.27, 0.002, 0.025, 0.033), y - 0.205, 0.004);
+}
+
+/** Stands up in front of the ankle, out from under the laces. */
+function tongue(x: number, y: number, z: number): number {
+  const lean = z - 0.022 + (y - 0.115) * 0.55;
+  return smax(roundedBox(x, y - 0.122, lean, 0.02 + 0.1 * Math.max(0, y - 0.115), 0.026, 0.0052, 0.004), -0.004 - lean - 9 * x * x, 0.002);
+}
+
+function collarHeight(z: number): number {
+  return 0.106 + 0.012 * smoothstep(-0.03, -0.075, z);
+}
+
+/** The padded edge round the ankle. */
+function collarRoll(x: number, y: number, z: number): number {
+  const round = length((x) / 0.0375, (z + 0.028) / 0.043) - 1;
+  return z > 0.006 ? 1 : length(round * 0.038, y - collarHeight(z)) - 0.0062;
+}
+
+/** Half as wide and half as thick as a lace is. */
+const LACE = { width: 0.003, thickness: 0.0012 };
+const EYELETS = [0.1, 0.079, 0.058, 0.037, 0.016];
+/** How far to either side of the middle the eyelets are. */
+const EYELET_OUT = 0.0215;
+
+/** Flat laces, pulled snug over the tongue and crossed from eyelet to eyelet, one always over the other, tied in a loose bow. */
+const KNOT = onUpper(0, 0.012, 0.0058);
+
+const LACED = laceRuns().flatMap((run) => run.slice(1).map((to, i) => ribbon(run[i]!, to)));
+
+function laces(x: number, y: number, z: number): number {
+  const [kx, ky, kz] = KNOT;
+  const tied = length((x - kx) / 1.25, y - ky, (z - kz) / 1.1) - 0.0046;
+  return LACED.reduce((near, piece) => Math.min(near, piece(x, y, z)), tied);
+}
+
+function laceRuns(): Vec3[][] {
+  const across = [-1, -0.6, -0.2, 0.2, 0.6, 1].map((share) => onUpper(share * EYELET_OUT, EYELETS[0]!, tucked(share)));
+  const crossings = EYELETS.slice(1).flatMap((to, i) => [-1, 1].map((side) =>
+    [-1, -0.7, -0.4, -0.15, 0.15, 0.4, 0.7, 1].map((share) =>
+      onUpper(side * share * EYELET_OUT, lerp(EYELETS[i]!, to, (share + 1) / 2), tucked(share) + (side > 0 ? 0.0021 * smoothstep(0.5, 0.15, Math.abs(share)) : 0)))));
+  const bow = [-1, 1].flatMap((side) => [
+    [KNOT, onUpper(side * 0.011, 0.02, 0.006), onUpper(side * 0.023, 0.034, 0.007), onUpper(side * 0.029, 0.045, 0.005), onUpper(side * 0.0255, 0.052, 0.0028), onUpper(side * 0.017, 0.043, 0.0032), onUpper(side * 0.008, 0.026, 0.0034), KNOT],
+    [KNOT, onUpper(side * 0.007, 0.03, 0.0056), onUpper(side * 0.014, 0.05, 0.0044), onUpper(side * 0.0235, 0.066, 0.0034), onUpper(side * 0.0305, 0.074, 0.0022)],
+  ]);
+  return [across, ...crossings, ...bow];
+}
+
+/** How high a lace lies on its way across, by its share of the way out: it dives under the eyestay at the eyelets. */
+function tucked(share: number): number {
+  return lerp(0.0012, -0.003, smoothstep(0.86, 1, Math.abs(share)));
+}
+
+/** The point \`above\` the upper there, seen from straight above. */
+function onUpper(x: number, z: number, above: number): Vec3 {
+  let [low, high] = [0.03, 0.2];
+  for (let step = 0; step < 18; step++) {
+    const middle = (low + high) / 2;
+    if (lastShape(x, middle, z) - 0.0018 > 0) high = middle;
+    else low = middle;
+  }
+  return [x, low + above, z];
+}
+
+/** A length of flat lace from one point to the next, lying face up. */
+function ribbon(from: Vec3, to: Vec3): Sdf {
+  const run: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+  const long = Math.hypot(...run);
+  const along = scaled(run, 1 / long);
+  // Flat on a shoe that slopes down towards the toe and off to the sides.
+  const middle = (from[0] + to[0]) / 2;
+  const across = crossed(along, [16 * middle, 1, 0.45]);
+  const side = scaled(across, 1 / Math.hypot(...across));
+  const up = crossed(side, along);
+  return (x, y, z) => {
+    const at: Vec3 = [x - from[0], y - from[1], z - from[2]];
+    const t = dotted(at, along);
+    return roundedBox(t - long / 2, dotted(at, up), dotted(at, side), long / 2 + LACE.thickness, LACE.thickness, LACE.width, LACE.thickness * 0.9);
+  };
+}
+
+function scaled([x, y, z]: Vec3, by: number): Vec3 {
+  return [x * by, y * by, z * by];
+}
+
+function dotted(a: Vec3, b: Vec3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function crossed(a: Vec3, b: Vec3): Vec3 {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}

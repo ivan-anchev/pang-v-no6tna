@@ -1,0 +1,99 @@
+import type { ComputeNode, Node } from 'three/webgpu';
+import { Fn, If, Loop, cross, dot, float, instanceIndex, length, max, normalize, select, uint, vec3, vec4 } from 'three/tsl';
+import { pairs, vectors, wholeFours, wholePairs, type Vectors, type WholeFours, type WholePairs } from './buffers';
+import { OUT_FROM, type SurfaceLayout } from './layout';
+import type { ClothMotion } from './motion';
+
+/** The fine surface that is seen, worked out from the coarse cloth: smooth, shaded by its folds, with its edges turned in and everything sewn on. */
+export class ClothSurface {
+  /** Where each vertex is, and where it was in the last frame. */
+  readonly at: Vectors;
+  readonly before: Vectors;
+  /** Which way each vertex faces, and how deep in a fold it lies, in metres. */
+  readonly facing: Vectors;
+  /** Run these in order once the cloth has moved. */
+  readonly passes: ComputeNode[];
+
+  constructor(cloth: ClothMotion, clothCount: number, private readonly layout: SurfaceLayout) {
+    [this.at, this.before, this.facing] = [vectors(layout.count), vectors(layout.count), vectors(layout.count)];
+    const [soft, softer, softSurface] = [vectors(clothCount), vectors(clothCount), vectors(layout.count)];
+    const [spans, corners, off] = [wholeFours(layout.spans), wholePairs(layout.corners), wholeFours(layout.off)];
+    this.passes = [
+      soften(cloth, cloth.at, soft, clothCount), soften(cloth, soft, softer, clothCount), soften(cloth, softer, soft, clothCount),
+      this.blend(cloth.at, soft, softSurface, spans), this.face(softSurface, spans, corners), this.standOff(off), this.faceSewnOn(off, spans, corners),
+    ];
+  }
+
+  /** Blends the cloth into a finer mesh, and the same cloth without its folds into another. */
+  private blend(cloth: Vectors, soft: Vectors, softSurface: Vectors, spans: WholeFours): ComputeNode {
+    const terms = pairs(this.layout.blends);
+    return Fn(() => {
+      const span = spans.element(instanceIndex);
+      const [place, softPlace] = [vec3(0).toVar(), vec3(0).toVar()];
+      Loop({ start: span.x, end: span.y, type: 'uint' }, ({ i }) => {
+        const term = terms.element(i).toVar();
+        const from = uint(term.x).toVar();
+        place.addAssign(cloth.element(from).xyz.mul(term.y));
+        softPlace.addAssign(soft.element(from).xyz.mul(term.y));
+      });
+      this.before.element(instanceIndex).assign(this.at.element(instanceIndex));
+      this.at.element(instanceIndex).assign(vec4(place, 1));
+      softSurface.element(instanceIndex).assign(vec4(softPlace, 1));
+    })().compute(this.layout.count);
+  }
+
+  /** Averages the triangles round each vertex. How far it lies below the cloth without folds says how deep in one it is. */
+  private face(softSurface: Vectors, spans: WholeFours, corners: WholePairs): ComputeNode {
+    return Fn(() => {
+      const place = this.at.element(instanceIndex).xyz.toVar();
+      const normal = this.normalAt(place, spans.element(instanceIndex), corners);
+      this.facing.element(instanceIndex).assign(vec4(normal, dot(softSurface.element(instanceIndex).xyz.sub(place), normal)));
+    })().compute(this.layout.count);
+  }
+
+  private normalAt(place: Node<'vec3'>, span: Node<'uvec4'>, corners: WholePairs): Node<'vec3'> {
+    const outwards = vec3(0).toVar();
+    Loop({ start: span.z, end: span.w, type: 'uint' }, ({ i }) => {
+      const pair = corners.element(i).toVar();
+      outwards.addAssign(cross(this.at.element(pair.x).xyz.sub(place), this.at.element(pair.y).xyz.sub(place)));
+    });
+    return outwards.div(max(length(outwards), 1e-12)).toVar();
+  }
+
+  /** Moves whatever stands off the cloth, which the blend left lying on it, to in front of it or behind. */
+  private standOff(off: WholeFours): ComputeNode {
+    return Fn(() => {
+      const { x: vertex, y: nearest, z: above, w: micrometres } = off.element(instanceIndex).toVar();
+      const shared = this.facing.element(nearest).toVar();
+      const onRim = above.lessThan(uint(this.layout.count));
+      const outOfEdge = this.at.element(nearest).xyz.sub(this.at.element(select(onRim, above, nearest)).xyz);
+      const out = float(micrometres).sub(OUT_FROM).mul(1e-6);
+      this.at.element(vertex).assign(vec4(this.at.element(vertex).xyz.add(shared.xyz.mul(out)), 1));
+      this.facing.element(vertex).assign(vec4(select(onRim, normalize(outOfEdge.add(vec3(0, -1e-7, 0))), shared.xyz.negate()), shared.w));
+    })().compute(this.layout.off.length / 4);
+  }
+
+  /** What is sewn on has a shape of its own, so it is only known which way it faces once it stands off the cloth. */
+  private faceSewnOn(off: WholeFours, spans: WholeFours, corners: WholePairs): ComputeNode {
+    return Fn(() => {
+      const vertex = off.element(instanceIndex).x;
+      const span = spans.element(vertex).toVar();
+      If(span.w.greaterThan(span.z), () => {
+        const normal = this.normalAt(this.at.element(vertex).xyz.toVar(), span, corners);
+        this.facing.element(vertex).assign(vec4(normal, this.facing.element(vertex).w));
+      });
+    })().compute(this.layout.off.length / 4);
+  }
+}
+
+/** Moves every vertex to the middle of those it shares a thread with. */
+function soften({ spans, links }: ClothMotion, source: Vectors, result: Vectors, count: number): ComputeNode {
+  return Fn(() => {
+    const span = spans.element(instanceIndex);
+    const sum = vec3(0).toVar();
+    Loop({ start: span.x, end: span.y, type: 'uint' }, ({ i }) => {
+      sum.addAssign(source.element(uint(links.element(i).x)).xyz);
+    });
+    result.element(instanceIndex).assign(vec4(sum.div(float(span.y.sub(span.x))), 1));
+  })().compute(count);
+}

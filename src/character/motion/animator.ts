@@ -1,0 +1,108 @@
+import { smoothstep, type Vec3 } from '../../geometry/sdf';
+import { addPose, type Pose } from '../rig/pose';
+import { GUARD } from './guard';
+import { HandsLayer, type ActName, type Hands } from './hands';
+import { Heft } from './heft';
+import { withIdle } from './idle';
+import { LegsLayer, type Held, type Leaving, type Legs } from './legs';
+
+/** What plays once when asked for. */
+export type Press = ActName | Leaving;
+
+/** What he is doing: his legs and his upper body each go their own way, in any pairing. */
+export interface Doing {
+  legs: Legs;
+  hands: Hands;
+}
+
+/** One moment of a pairing, with how long each half has been at it, in seconds. */
+export interface Moment extends Doing {
+  legsTime: number;
+  handsTime: number;
+}
+
+/**
+ * Decides what he does and where he stands. His legs hold him up in some pose and place, and what his upper body does
+ * is added to that. The two only meet at the start of something: a punch is thrown to suit the stance he is in
+ * and may take a step with it if he is standing still, and leaving the floor breaks off a smoke. The idle's sway and the drag of his own weight go on top of everything.
+ */
+export class Animator {
+  private readonly legs = new LegsLayer((how) => this.hands.onTakeOff(how));
+  private readonly hands = new HandsLayer({
+    stance: () => this.legs.stance,
+    onFootwork: (footwork) => this.legs.stepAlong(footwork),
+  });
+  private readonly heft = new Heft();
+  private idleTime = 0;
+
+  constructor() {
+    this.heft.settle(this.bearing(), this.place);
+  }
+
+  get doing(): Doing {
+    return { legs: this.legs.doing, hands: this.hands.doing };
+  }
+
+  /** Metres forward of where he was put. `pose` is relative to this, so it changes a step at a time. */
+  get place(): number {
+    return this.legs.place;
+  }
+
+  /** How far forward his weight is, in the same metres. It glides where `place` steps. */
+  get whereabouts(): number {
+    return this.legs.place + this.legs.poseIn(0).hips[2] - GUARD.hips[2];
+  }
+
+  /** How far his hips are above where they are in his guard, in metres; below it is negative. */
+  get rise(): number {
+    return this.legs.poseIn(0).hips[1] - GUARD.hips[1];
+  }
+
+  /** Starts a move at once, or as soon as he can if that is within a moment. */
+  press(press: Press): void {
+    if (press === 'jump' || press === 'leap') this.legs.takeOff(press);
+    else this.hands.start(press);
+  }
+
+  /** Says what is held. */
+  steer(held: Held): void {
+    this.legs.steer(held);
+  }
+
+  advance(deltaSeconds: number): void {
+    this.idleTime += deltaSeconds;
+    this.legs.advance(deltaSeconds);
+    this.hands.advance(deltaSeconds);
+    this.heft.advance(deltaSeconds, this.bearing(), this.place);
+  }
+
+  /** Puts him at one moment of a pairing, where he was put and with nothing left of what came before. */
+  seek({ legs, legsTime, hands, handsTime }: Moment): void {
+    this.legs.seek(legs, legsTime);
+    this.hands.seek(hands, handsTime);
+    this.idleTime = legs === 'stand' || legs === 'crouch' ? legsTime : 0;
+    this.heft.settle(this.bearing(), this.place);
+  }
+
+  pose(): Pose {
+    return withIdle(this.heft.weighDown(this.bearing()), this.idleTime);
+  }
+
+  /** How he carries himself, before the idle and his weight have their say. */
+  private bearing(): Pose {
+    const legs = this.legs.poseIn(0);
+    const hands = this.hands.additionIn(0);
+    return addPose(addPose(legs, hands), { footL: carriedBy(hands.hips, legs.footL), footR: carriedBy(hands.hips, legs.footR) });
+  }
+}
+
+/** From where to where up from the floor a foot goes from staying put to going wherever his hips are thrown, in metres. */
+const LOOSE = { from: 0.08, to: 0.6 };
+
+function carriedBy([x, y, z]: Vec3, foot: Vec3): Vec3 {
+  const share = smoothstep(LOOSE.from, LOOSE.to, foot[1]);
+  return [x * share, y * share, z * share];
+}
+
+/** Standing in his guard. */
+export const AT_REST: Moment = { legs: 'stand', legsTime: 0, hands: 'guard', handsTime: 0 };

@@ -1,0 +1,71 @@
+import type { Vec3 } from '../../geometry/sdf';
+
+/**
+ * A pose is a set of animatable channels, all three numbers, so any two poses blend channel by channel.
+ * Positions are metres in character space. Rotations are radians as [pitch, yaw, roll]: pitch bends
+ * forward, yaw turns to his left, roll tips to his right.
+ *
+ * The right arm throws the punches, so it hangs off the chest as one chain of joint angles: whatever the
+ * trunk does carries it along. The left arm guards and the feet stand, so those are targets for IK.
+ */
+export interface Pose {
+  hips: Vec3;
+  hipsTurn: Vec3;
+  /** Bend spread over the lower spine, belly and chest. */
+  torsoTurn: Vec3;
+  neckTurn: Vec3;
+  headTurn: Vec3;
+  /** [raise, bring forward, unused] of each shoulder girdle, for the right one on top of following its arm. */
+  shoulderL: Vec3;
+  shoulderR: Vec3;
+  wristL: Vec3;
+  /** Where the elbow points. */
+  elbowL: Vec3;
+  /** Direction from wrist to knuckles, and from the palm to the back of the hand. */
+  knucklesL: Vec3;
+  backL: Vec3;
+  /** Upper arm seen from the chest: [swing from straight out to the side towards the front, lift above level, turn of the forearm from forwards to upwards]. */
+  upperArmR: Vec3;
+  /** [bend of the elbow, turn of the palm upwards, unused] */
+  forearmR: Vec3;
+  /** Bend of the wrist: [towards the back of the hand, towards the thumb, unused]. */
+  handR: Vec3;
+  /** [how far the right fist hangs open, 0 to 1, unused, unused] */
+  openR: Vec3;
+  /** Ball of each foot on the floor. */
+  footL: Vec3;
+  footR: Vec3;
+  /** [heel lift, turn out to his left, knee drift to his left] */
+  footTurnL: Vec3;
+  footTurnR: Vec3;
+  /** [how far the left hand has brought the IQOS's stick to his lips, 0 to 1, unused, unused]. At 1 it stays there wherever his head goes. */
+  stickToLips: Vec3;
+  /** [lips closed round the stick, lips pursed to blow, breath blown out], each 0 to 1. */
+  mouth: Vec3;
+  /** [strain of throwing his weight into something, how far his lids have come down, unused], each 1 at most. Below 0 his brows ease up and his eyes open wider than the face he was photographed with. */
+  face: Vec3;
+}
+
+export type Channel = keyof Pose;
+export type PartialPose = Partial<Pose>;
+
+export function mapPose(pose: Pose, map: (value: Vec3, channel: Channel) => Vec3): Pose {
+  return Object.fromEntries(
+    Object.entries(pose).map(([channel, value]) => [channel, map(value, channel as Channel)]),
+  ) as unknown as Pose;
+}
+
+/** Works out one pose from the matching numbers of others. */
+export function combinePoses(poses: readonly [Pose, ...Pose[]], combine: (...values: number[]) => number): Pose {
+  return mapPose(poses[0], (_, channel) => {
+    const along = (axis: 0 | 1 | 2) => combine(...poses.map((pose) => pose[channel][axis]));
+    return [along(0), along(1), along(2)];
+  });
+}
+
+export function addPose(base: Pose, offset: PartialPose): Pose {
+  return mapPose(base, (value, channel) => {
+    const o = offset[channel];
+    return o ? [value[0] + o[0], value[1] + o[1], value[2] + o[2]] : value;
+  });
+}
