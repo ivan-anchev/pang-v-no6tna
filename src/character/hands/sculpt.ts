@@ -1,4 +1,4 @@
-import { clamp, ellipsoid, lerp, roundedBox, smax, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { length, clamp, ellipsoid, lerp, roundedBox, smax, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
 import { noise3 } from '../../geometry/noise';
 import type { Finger, FingerPoints } from '../rig/skeleton';
 
@@ -142,20 +142,30 @@ export function palm(a: number, b: number, c: number): number {
 
 function roundedRectangle(x: number, y: number, halfX: number, halfY: number, rounding: number): number {
   const qx = Math.abs(x) - halfX + rounding, qy = Math.abs(y) - halfY + rounding;
-  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rounding;
+  return length(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rounding;
+}
+
+/** So far from a finger's side that nothing blends with it any more, in centimetres. */
+const OUT_OF_REACH = 1.5;
+
+/** How far to the side of the whole finger's middle line a point is, at least. */
+function asideFrom([a, b, c, d]: FingerPose['points'], side: number): number {
+  return Math.max(Math.min(a[2], b[2], c[2], d[2]) - side, side - Math.max(a[2], b[2], c[2], d[2]));
 }
 
 /** A finger bends in its own flat slice of the hand, so its sides can lie against its neighbours. */
 function longFinger(a: number, b: number, c: number, { points, radii }: FingerPose, halfWidth: number): number {
+  const beside = asideFrom(points, c) - halfWidth;
+  if (beside > OUT_OF_REACH) return beside;
   let profile = Infinity;
   let sideways = 0;
   let total = 0;
   for (let phalanx = 0; phalanx < 3; phalanx++) {
-    const [from, to] = [points[phalanx]!, points[phalanx + 1]!];
-    const [da, db] = [to[0] - from[0], to[1] - from[1]];
+    const from = points[phalanx]!, to = points[phalanx + 1]!;
+    const da = to[0] - from[0], db = to[1] - from[1];
     const t = clamp(((a - from[0]) * da + (b - from[1]) * db) / (da * da + db * db), 0, 1);
     const padding = 0.07 * Math.sin(Math.PI * t);
-    const d = Math.hypot(a - from[0] - da * t, b - from[1] - db * t) - lerp(radii[phalanx]!, radii[phalanx + 1]!, t) - padding;
+    const d = length(a - from[0] - da * t, b - from[1] - db * t) - lerp(radii[phalanx]!, radii[phalanx + 1]!, t) - padding;
     profile = smin(profile, d, 0.35);
     const narrowed = lerp(1, 0.92, smoothstep(1.6, 3, phalanx + t));
     // Where the finger folds back on itself, its sides pass gradually from one segment to the next.
@@ -168,7 +178,7 @@ function longFinger(a: number, b: number, c: number, { points, radii }: FingerPo
 
 /** A few faint folds in the skin over a bent joint. */
 function creases(a: number, b: number, c: number, [ja, jb]: Vec3): number {
-  const near = smoothstep(1.7, 0.9, Math.hypot(a - ja, b - jb));
+  const near = smoothstep(1.7, 0.9, length(a - ja, b - jb));
   if (near === 0) return 0;
   const uneven = noise3(a * 1.3, b * 1.3, c * 1.3);
   return 0.006 * near * (0.6 + uneven) * Math.cos(Math.atan2(b - jb, a - ja) * 14 + 3 * uneven);

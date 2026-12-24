@@ -16,6 +16,11 @@ export function smoothstep(edge0: number, edge1: number, value: number): number 
   return t * t * (3 - 2 * t);
 }
 
+/** What Math.hypot gives, many times faster: shapes ask for it millions of times. */
+export function length(x: number, y: number, z = 0): number {
+  return Math.sqrt(x * x + y * y + z * z);
+}
+
 /** Union with a fillet of radius ~k where the two surfaces meet. */
 export function smin(a: number, b: number, k: number): number {
   const h = Math.max(k - Math.abs(a - b), 0) / k;
@@ -27,7 +32,7 @@ export function smax(a: number, b: number, k: number): number {
 }
 
 export function sphere(x: number, y: number, z: number, cx: number, cy: number, cz: number, r: number): number {
-  return Math.hypot(x - cx, y - cy, z - cz) - r;
+  return length(x - cx, y - cy, z - cz) - r;
 }
 
 export function ellipsoid(
@@ -53,7 +58,7 @@ export function taperedCapsule(
   const dx = bx - ax, dy = by - ay, dz = bz - az;
   const px = x - ax, py = y - ay, pz = z - az;
   const t = clamp((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz), 0, 1);
-  return Math.hypot(px - dx * t, py - dy * t, pz - dz * t) - (ra + (rb - ra) * t);
+  return length(px - dx * t, py - dy * t, pz - dz * t) - (ra + (rb - ra) * t);
 }
 
 /** Axis-aligned box with rounded edges, centred on the origin; h holds half sizes including the rounding. */
@@ -61,6 +66,6 @@ export function roundedBox(x: number, y: number, z: number, hx: number, hy: numb
   const qx = Math.abs(x) - hx + r;
   const qy = Math.abs(y) - hy + r;
   const qz = Math.abs(z) - hz + r;
-  const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0));
+  const outside = length(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0));
   return outside + Math.min(Math.max(qx, qy, qz), 0) - r;
 }

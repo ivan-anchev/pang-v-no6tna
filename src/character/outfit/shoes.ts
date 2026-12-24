@@ -1,4 +1,4 @@
-import { clamp, roundedBox, smax, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { length, clamp, roundedBox, smax, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
 import { ambientLight } from '../../geometry/occlusion';
 import { meshSdf } from '../../geometry/surface-nets';
 import { BIND_JOINTS, BONE_INDEX, type Side } from '../rig/skeleton';
@@ -81,7 +81,7 @@ function midsole(x: number, y: number, z: number): number {
   const flare = 0.0095 - 0.005 * up ** 1.5 - scoop;
   const body = smax(footprint(x, z, flare), Math.max(bottom - y, y - top), 0.005);
   // A line pressed into the wall sweeps from the heel down to the ball of the foot.
-  const line = Math.hypot(footprint(x, z, flare + 0.0014), y - top + 0.0105 + 0.007 * smoothstep(0.02, 0.12, z)) - 0.0017;
+  const line = length(footprint(x, z, flare + 0.0014), y - top + 0.0105 + 0.007 * smoothstep(0.02, 0.12, z)) - 0.0017;
   return smax(body, -line, 0.0018);
 }
 
@@ -132,8 +132,8 @@ function tongue(x: number, y: number, z: number): number {
 /** The padded edge round the ankle. */
 function collarRoll(x: number, y: number, z: number): number {
   const at = 0.106 + 0.012 * smoothstep(-0.03, -0.075, z);
-  const round = Math.hypot((x) / 0.0375, (z + 0.028) / 0.043) - 1;
-  return z > 0.006 ? 1 : Math.hypot(round * 0.038, y - at) - 0.0062;
+  const round = length((x) / 0.0375, (z + 0.028) / 0.043) - 1;
+  return z > 0.006 ? 1 : length(round * 0.038, y - at) - 0.0062;
 }
 
 const LACE = 0.0024;
@@ -151,7 +151,7 @@ function laces(x: number, y: number, z: number): number {
     for (const s of [-1, 1]) strand([over(from, s * 0.019), lifted(over((from + to) / 2, 0), s > 0 ? 0.0026 : 0), over(to, -s * 0.019)]);
   });
   const knot = lifted(over(0.01, 0), 0.006);
-  d = smin(d, Math.hypot(x - knot[0], y - knot[1], z - knot[2]) - 0.0052, 0.003);
+  d = smin(d, length(x - knot[0], y - knot[1], z - knot[2]) - 0.0052, 0.003);
   for (const s of [-1, 1]) {
     strand([knot, [s * 0.016, knot[1] + 0.007, 0.02], [s * 0.033, knot[1] - 0.004, 0.034], [s * 0.036, knot[1] - 0.017, 0.04], [s * 0.024, knot[1] - 0.014, 0.032], knot]);
     strand([knot, [s * 0.014, knot[1] - 0.004, 0.035], [s * 0.029, knot[1] - 0.03, 0.057], [s * 0.034, knot[1] - 0.045, 0.063]]);

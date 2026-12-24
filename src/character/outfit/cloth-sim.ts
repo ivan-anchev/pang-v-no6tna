@@ -1,3 +1,4 @@
+import { clamp } from '../../geometry/sdf';
 import { collectEdges } from '../../geometry/topology';
 
 /** A tapered capsule the cloth must stay outside of, with last step's ends so contacts can drag cloth along. */
@@ -38,6 +39,14 @@ const VELOCITY_KEPT = 0.88;
 const FRICTION = 0.55;
 const CLEARANCE = 0.005;
 const OTHER_LIMB_CLEARANCE = 0.014;
+/** Further than cloth ever moves against the body in one step, clearances included, in metres. */
+const STEP_REACH = 0.06;
+
+/** A collider with the vertices worth testing against it during one step. */
+interface Contact {
+  collider: Collider;
+  near: Uint32Array;
+}
 
 interface Links {
   a: Uint32Array;
@@ -76,15 +85,16 @@ export class ClothSim {
   }
 
   step(anchors: Float32Array, colliders: readonly Collider[]): void {
+    const contacts = colliders.map((collider): Contact => ({ collider, near: this.nearTo(collider) }));
     this.predict();
     for (let i = 0; i < ITERATIONS; i++) {
       satisfy(this.positions, this.stretch, 1, COMPRESSION_STIFFNESS);
       satisfy(this.positions, this.bend, BEND_STIFFNESS, BEND_STIFFNESS);
       resistFolding(this.positions, this.body, this.firmness);
       this.holdSeams(anchors);
-      if (i % 3 === 0) this.collide(colliders);
+      if (i % 3 === 0) this.collide(contacts);
     }
-    this.collide(colliders);
+    this.collide(contacts);
     this.updateVelocities();
   }
 
@@ -104,16 +114,34 @@ export class ClothSim {
     }
   }
 
-  private collide(colliders: readonly Collider[]): void {
-    for (const collider of colliders) this.pushOutOf(collider);
+  private collide(contacts: readonly Contact[]): void {
+    for (const contact of contacts) this.pushOutOf(contact);
   }
 
-  private pushOutOf(c: Collider): void {
+  /** The vertices that could reach a collider within one step. */
+  private nearTo({ from, to, fromRadius, toRadius, padding }: Collider): Uint32Array {
+    const { positions } = this;
+    const reach = Math.max(fromRadius, toRadius) + padding + STEP_REACH;
+    const ax = from[0]!, ay = from[1]!, az = from[2]!;
+    const dx = to[0]! - ax, dy = to[1]! - ay, dz = to[2]! - az;
+    const lengthSquared = dx * dx + dy * dy + dz * dz;
+    const near: number[] = [];
+    for (let v = 0, i = 0; i < positions.length; v++, i += 3) {
+      const px = positions[i]! - ax, py = positions[i + 1]! - ay, pz = positions[i + 2]! - az;
+      const t = clamp((px * dx + py * dy + pz * dz) / lengthSquared, 0, 1);
+      const nx = px - dx * t, ny = py - dy * t, nz = pz - dz * t;
+      if (nx * nx + ny * ny + nz * nz < reach * reach) near.push(v);
+    }
+    return Uint32Array.from(near);
+  }
+
+  private pushOutOf({ collider: c, near }: Contact): void {
     const { positions, previous, setup } = this;
     const ax = c.from[0]!, ay = c.from[1]!, az = c.from[2]!;
     const dx = c.to[0]! - ax, dy = c.to[1]! - ay, dz = c.to[2]! - az;
     const lengthSquared = dx * dx + dy * dy + dz * dz;
-    for (let v = 0, i = 0; v < setup.limb.length; v++, i += 3) {
+    for (let n = 0; n < near.length; n++) {
+      const v = near[n]!, i = v * 3;
       const px = positions[i]! - ax, py = positions[i + 1]! - ay, pz = positions[i + 2]! - az;
       const along = (px * dx + py * dy + pz * dz) / lengthSquared;
       const t = along < 0 ? 0 : along > 1 ? 1 : along;

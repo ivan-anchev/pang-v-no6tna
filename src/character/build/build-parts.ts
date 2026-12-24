@@ -17,7 +17,7 @@ export async function buildParts(onProgress: (share: number) => void): Promise<P
     }
     worker.terminate();
   };
-  const poolSize = Math.min(Math.max(navigator.hardwareConcurrency - 2, 2), 8);
+  const poolSize = Math.min(Math.max(navigator.hardwareConcurrency - 4, 2), 12);
   await Promise.all(Array.from({ length: poolSize }, runQueue));
   return Object.fromEntries(built) as Parts;
 }
