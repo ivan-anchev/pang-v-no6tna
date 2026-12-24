@@ -45,7 +45,8 @@ export function castSoftShadows({ shadow }: DirectionalLight, lamp: number): voi
       });
     });
 
-    const lit = float(1).toVar();
+    // So few looks can miss something thin or near, which then shades with a sharp edge.
+    const lit = texture(depthTexture, at).compare(depth).toVar();
     If(blocked.greaterThan(0), () => {
       const blur = max(between.div(blocked).mul(deep).min(FURTHEST).mul(lamp), metres.x.mul(SHARPEST / texels)).toVar();
       lit.assign(0);

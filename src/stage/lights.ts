@@ -34,7 +34,7 @@ function createLight({ colour, intensity, from }: { colour: number; intensity: n
 }
 
 function createKeyLight(): DirectionalLight {
-  const key = createLight({ colour: 0xfff1e2, intensity: 3.3, from: KEY_LIGHT_AT });
+  const key = createLight({ colour: 0xfff1e2, intensity: 2.5, from: KEY_LIGHT_AT });
   key.castShadow = true;
   key.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
   key.shadow.bias = -0.0003;

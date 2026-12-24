@@ -1,7 +1,7 @@
 import type { Texture } from 'three';
 import type { Node } from 'three/webgpu';
 import {
-  cross, dFdx, dFdy, dot, float, floor, fract, length, max, min, mix, normalize, positionView, sign, sin, texture, vec3,
+  cross, dFdx, dFdy, dot, floor, fract, length, max, min, mix, normalize, positionView, sign, sin, texture, vec3,
 } from 'three/tsl';
 
 /** A point or a slope on the surface as it was modelled, before any pose moved it. */
@@ -64,4 +64,3 @@ export function valueNoise(at: Node<'vec3'>): Node<'float'> {
 }
 
 /** `n` with a decimal point, as a node. */
-export const grey = (n: number): Node<'vec3'> => vec3(float(n));

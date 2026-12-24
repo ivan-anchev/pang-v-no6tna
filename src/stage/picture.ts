@@ -18,7 +18,7 @@ const BOUNCE_SCALE = 0.5;
 const UNCOVERED = 0.004;
 
 /** How the light between surfaces is gathered. */
-const BOUNCE = { slices: 1, steps: 8, radius: 6, thickness: 0.25, strength: 6 };
+const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 18, darkness: 2.2 };
 
 /**
  * Takes the picture. A first pass sees what is where and how it moved. From that and the last picture comes the light
@@ -51,7 +51,9 @@ export class Picture {
     this.gathered.giIntensity.value = BOUNCE.strength;
     const noisy = vec4(this.gathered.getGINode().rgb, this.gathered.getAONode().r);
     const smooth = temporalDenoise(noisy, { depth, normal, camera, velocity: movement, alpha: true }).getTextureNode().sample(screenUV);
-    lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), smooth.a.oneMinus()), this.bounced));
+    // Deepened only once smooth: before, it would deepen the noise too.
+    const open = smooth.a.pow(BOUNCE.darkness);
+    lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced));
 
     const sharp = taau(lit.getTextureNode(), depth, movement, camera);
     // Three.js reads this into its shader, where a node does as well as a number.

@@ -1,6 +1,6 @@
 import { BackSide, BoxGeometry, BufferAttribute, DoubleSide, InstancedMesh, Matrix4, Mesh, PlaneGeometry, type BufferGeometry, type DirectionalLight, type Object3D } from 'three';
 import { MeshStandardNodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu';
-import { abs, color, dFdx, dFdy, float, length, lights, max, mix, normalView, normalize, positionView, positionWorld, sign, smoothstep, texture, vec4 } from 'three/tsl';
+import { abs, color, dFdx, dFdy, float, length, lights, max, mix, normalView, normalize, positionView, positionWorld, sign, smoothstep, texture, vec2, vec4 } from 'three/tsl';
 import { layeredNoise, paint, tileNoise } from './painted';
 
 /** A room to be photographed in: a concrete floor, a hand-painted canvas hung behind him, and dark walls. Fighters use `reach` metres either way from its middle. */
@@ -63,8 +63,7 @@ const HANG = { z: -3, turn: 0.55, front: -1.55, top: 6.2 };
 function createCanvas(renderer: WebGPURenderer, reach: number): SetPiece {
   const paintwork = paint(renderer, 2048, (at) => {
     const clouds = layeredNoise(at, 3, 4, 11);
-    const strokes = layeredNoise(at.add(clouds.mul(0.12)), 9, 5, 29);
-    return vec4(clouds, strokes, layeredNoise(at, 128, 3, 53), 1);
+    return vec4(clouds, brushed(at.add(clouds.mul(0.09))), layeredNoise(at, 128, 3, 53), 1);
   });
   const width = 2 * reach + 9;
   const [across, along] = [220, 60];
@@ -83,11 +82,19 @@ function createCanvas(renderer: WebGPURenderer, reach: number): SetPiece {
   geometry.computeVertexNormals();
   const painted = texture(paintwork);
   const material = new MeshStandardNodeMaterial({ metalness: 0, roughness: 0.93, side: DoubleSide });
-  const pigment = mix(color(0x5e5a56), color(0x857f78), smoothstep(0.2, 0.8, painted.r.mul(0.6).add(painted.g.mul(0.4))));
-  material.colorNode = vec4(mix(pigment, color(0x7b8083), smoothstep(0.5, 0.75, painted.g).mul(0.3)).mul(painted.b.mul(0.14).add(0.93)), 1);
+  const pigment = mix(color(0x625e59), color(0x857f78), smoothstep(0.2, 0.8, painted.r.mul(0.78).add(painted.g.mul(0.22))));
+  material.colorNode = vec4(mix(pigment, color(0x747b80), smoothstep(0.55, 0.8, painted.r).mul(0.35)).mul(painted.b.mul(0.2).add(0.9)), 1);
   const canvas = new Mesh(geometry, material);
   canvas.receiveShadow = true;
   return canvas;
+}
+
+/** Broad brush strokes from 0 to 1, laid criss-cross: where one way fades out, the other takes over. */
+function brushed(at: Node<'vec2'>): Node<'float'> {
+  const strokes = (along: Node<'vec2'>, seed: number) =>
+    tileNoise(along, 5, seed, 22).mul(0.5).add(tileNoise(along, 7, seed + 1, 61).mul(0.32)).add(tileNoise(along, 9, seed + 2, 190).mul(0.18));
+  const [rising, falling] = [vec2(at.x.add(at.y), at.y.sub(at.x)), vec2(at.x.sub(at.y), at.x.add(at.y))];
+  return mix(strokes(rising, 29), strokes(falling, 37), smoothstep(0.2, 0.8, tileNoise(at, 13, 43)));
 }
 
 /** A point `run` metres along the canvas from its front edge: over the floor, round the turn, then up. */
