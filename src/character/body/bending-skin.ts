@@ -4,7 +4,7 @@ import { Fn, attribute, cross, dot, exp, int, length, log, normalGeometry, norma
 import { Detail } from '../detail';
 import type { Follower, Stance } from '../following';
 import { movedFrom } from '../materials/moved-from';
-import { setBack } from '../materials/set-back';
+import { beforeSetBack, setBack } from '../materials/set-back';
 import { PER_BONE, toRigids } from '../rig/dual-quaternion';
 import { BONE_NAMES } from '../rig/skeleton';
 import type { SkinnedPart } from '../skinned-part';
@@ -28,8 +28,10 @@ export class BendingSkin implements Follower {
 
   constructor(part: SkinnedPart, material: MeshPhysicalNodeMaterial) {
     const [now, before] = [this.now, this.before].map((values) => uniformArray<'vec4'>(values, 'vec4')) as [Carried, Carried];
-    const seen = (place: Node<'vec3'>) => (part.extras['aUnder'] ? setBack(place, attribute<'float'>('aUnder', 'float')) : place);
+    const under = part.extras['aUnder'] && attribute<'float'>('aUnder', 'float');
+    const seen = (place: Node<'vec3'>) => (under ? setBack(place, under) : place);
     material.positionNode = movedFrom(seen(pressed(bent(before), before).place), seen(pressedWithNormal(now)));
+    if (under) material.receivedShadowPositionNode = beforeSetBack(under);
     const geometry = toSkinnedGeometry(withFolds(part));
     if (part.coarseIndices) this.detail = new Detail(geometry, part.coarseIndices);
     this.object = new Mesh(geometry, material);
