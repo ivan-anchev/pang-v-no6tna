@@ -98,8 +98,8 @@ export const T_SHIRT: GarmentPattern = {
   tucked: () => 0,
   // Any wider, and the side turned in would come through such thin cloth where it ripples.
   hem: () => 0.35,
-  hemThickness: 0.4,
-  evenEdges: 0.012,
+  hemThickness: 0.28,
+  evenEdges: 0.022,
   seam: (x, y, z) => nearestSeam(
     armhole(x, y),
     y - HEM - 0.02,
