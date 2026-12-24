@@ -99,6 +99,6 @@ export function knitRelief(): DataTexture {
     const twist = 0.5 + 0.5 * Math.sin(2 * Math.PI * (course * 2 + leg * 0.9));
     const sunk = 0.5 + 0.5 * Math.cos((2 * Math.PI * (wale - 0.5)) / SUNK_EVERY);
     const fibre = fuzz[Math.floor(v * size) * size + Math.floor(u * size)]!;
-    return clamp(0.1 + loop * (0.5 + 0.1 * twist) + 0.24 * (1 - sunk) + 0.14 * fibre, 0, 1);
+    return clamp(0.1 + loop * (0.5 + 0.1 * twist) + 0.19 * (1 - sunk) + 0.14 * fibre, 0, 1);
   });
 }
