@@ -6,8 +6,8 @@ const IRIS_RADIUS = 0.6;
 const PUPIL_RADIUS = 0.19;
 /** How many times steeper the cornea is than the eyeball under it. */
 const CORNEA_TILT = 1.8;
-/** Refractive index; stronger than a real eye's, so that the glint still shows from across the ring. */
-const MIRRORING = 2.1;
+/** Refractive index; a little stronger than a real eye's, so that the glint of a lamp still shows. */
+const MIRRORING = 1.7;
 
 /** An eyeball looking along +z, in centimetres. */
 export function createEyeball(radius: number): Mesh {
@@ -19,7 +19,7 @@ export function createEyeball(radius: number): Mesh {
   domeCornea(geometry);
   return new Mesh(geometry, new MeshPhysicalMaterial({
     vertexColors: true,
-    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius), roughness: 0.07, ior: MIRRORING, envMapIntensity: 0.6,
+    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius), roughness: 0.22, ior: MIRRORING, envMapIntensity: 0.12,
   }));
 }
 
@@ -39,15 +39,15 @@ function lidShade({ attributes: { position } }: SphereGeometry): BufferAttribute
   const shade = new Float32Array(position!.count * 3);
   for (let i = 0; i < position!.count; i++) {
     const [x, y] = [Math.abs(position!.getX(i)), position!.getY(i)];
-    shade.fill(0.8 * (1 - 0.7 * smoothstep(-0.12, 0.36, y)) * (1 - 0.6 * smoothstep(0.5, 1.2, x)) * (1 - 0.2 * smoothstep(-0.2, -0.45, y)), i * 3, i * 3 + 3);
+    shade.fill(0.72 * (1 - 0.8 * smoothstep(-0.2, 0.34, y)) * (1 - 0.6 * smoothstep(0.5, 1.2, x)) * (1 - 0.2 * smoothstep(-0.2, -0.45, y)), i * 3, i * 3 + 3);
   }
   return new BufferAttribute(shade, 3);
 }
 
-const SCLERA: Vec3 = [168, 150, 140];
-const VEIN: Vec3 = [186, 128, 116];
-const IRIS_OUTER: Vec3 = [62, 67, 56];
-const IRIS_INNER: Vec3 = [92, 69, 44];
+const SCLERA: Vec3 = [138, 116, 104];
+const VEIN: Vec3 = [150, 98, 86];
+const IRIS_OUTER: Vec3 = [46, 46, 37];
+const IRIS_INNER: Vec3 = [74, 53, 33];
 
 /** Hazel: amber round the pupil, grey-green further out, with a dark rim. */
 function eyeTexture(irisRadius: number, pupilRadius: number): DataTexture {
