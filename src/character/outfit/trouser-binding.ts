@@ -1,23 +1,24 @@
-import { lerp, smoothstep, taperedCapsule } from '../../../geometry/sdf';
-import { BODY } from '../body/build';
-import { BONE_INDEX } from '../../../character/rig/skeleton';
-import { bindToInfluences, type SkinWeights } from '../../../character/rig/skinning';
+import { lerp, smoothstep, taperedCapsule } from '../../geometry/sdf';
+import type { BodyPart } from '../body/body-part';
+import { BONE_INDEX } from '../rig/skeleton';
+import { bindToInfluences, type SkinWeights } from '../rig/skinning';
 
 const JOINT_SOFTNESS = 0.045;
 /** How much further off a thigh seems for every metre a point lies on the other leg's side. */
 const OTHER_LEG = 3;
-/**
- * The waistband sits on his hips however high he lifts a leg: where that sets in, and how much further off his thighs seem
- * there. In front a raised thigh pushes it up under his belly, so there it goes with the thigh.
- */
-const WAISTBAND = { from: 0.9, to: 0.97, distrust: { behind: 0.15, front: 0.015 } };
+/** A waistband sits on his hips however high he lifts a leg: at which heights that sets in, and how much further off his thighs seem there. */
+export interface Waistband {
+  from: number;
+  to: number;
+  distrust: { behind: number; front: number };
+}
 
 /** How much further off his feet seem: the cuffs mostly go with his shins, or a pointed toe would crush them behind the heel. */
 const FEET = 0.025;
 
 /** Makes trousers follow his legs, each side its own, with the gusset between them and the waistband on his hips. */
-export function bindTrousers(positions: Float32Array): SkinWeights {
-  const influences = BODY.map(({ bone, from, to, fromRadius, toRadius }) => {
+export function bindTrousers(positions: Float32Array, body: readonly BodyPart[], waistband: Waistband): SkinWeights {
+  const influences = body.map(({ bone, from, to, fromRadius, toRadius }) => {
     const thigh = bone === 'thighL' ? 1 : bone === 'thighR' ? -1 : 0;
     return {
       bone: BONE_INDEX[bone],
@@ -25,7 +26,7 @@ export function bindTrousers(positions: Float32Array): SkinWeights {
         const distance = taperedCapsule(x, y, z, ...from, ...to, fromRadius, toRadius);
         if (/^(foot|toes)/.test(bone)) return distance + FEET;
         if (thigh === 0) return distance;
-        return distance + OTHER_LEG * Math.max(0, -thigh * x) + distrust(y, z);
+        return distance + OTHER_LEG * Math.max(0, -thigh * x) + distrust(waistband, y, z);
       },
     };
   });
@@ -34,8 +35,7 @@ export function bindTrousers(positions: Float32Array): SkinWeights {
   return skin;
 }
 
-function distrust(y: number, z: number): number {
-  const { from, to, distrust: { behind, front } } = WAISTBAND;
+function distrust({ from, to, distrust: { behind, front } }: Waistband, y: number, z: number): number {
   return lerp(behind, front, smoothstep(-0.02, 0.09, z)) * smoothstep(from, to, y);
 }
 

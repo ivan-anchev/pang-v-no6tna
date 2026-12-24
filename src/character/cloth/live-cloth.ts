@@ -23,6 +23,8 @@ export class LiveCloth {
   readonly geometry: BufferGeometry;
   /** The same, for the parts made of metal. */
   readonly metal: BufferGeometry;
+  /** Each garment by itself, in the order they were given, for those that aren't all made of one fabric. */
+  readonly pieces: BufferGeometry[];
   readonly surface: ClothSurface;
   private readonly motion: ClothMotion;
 
@@ -33,6 +35,7 @@ export class LiveCloth {
     this.motion = new ClothMotion(worn, cloth, body);
     this.surface = new ClothSurface(this.motion, cloth.count, skin);
     this.geometry = toClothGeometry(garments.map(({ surface }) => surface.extras), skin.indices);
+    this.pieces = skin.pieces.map(({ from, count }) => partOf(this.geometry, from, count));
     this.metal = this.geometry.clone().setIndex(new BufferAttribute(skin.metal, 1));
   }
 
@@ -52,4 +55,13 @@ export class LiveCloth {
   private run(motion: ComputeNode[]): void {
     this.renderer.compute([...motion, ...this.surface.passes]);
   }
+}
+
+/** Some of a geometry's triangles, on the same vertices. */
+function partOf(whole: BufferGeometry, from: number, count: number): BufferGeometry {
+  const part = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(whole.attributes)) part.setAttribute(name, attribute);
+  part.setIndex(whole.index);
+  part.setDrawRange(from, count);
+  return part;
 }

@@ -18,7 +18,7 @@ export interface FighterDefinition<Parts> {
   calls: Record<'trick' | 'leap', string>;
   /** Where the geometry made ahead of time by his `parts.ts` is fetched from. */
   partsUrl: string;
-  createRig: () => Rig;
+  createRig: (parts: Parts) => Rig;
   moves: MoveSet;
   flesh: FleshLook;
   head: HeadLook;

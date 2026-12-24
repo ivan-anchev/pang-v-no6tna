@@ -5,11 +5,12 @@ import { Tail } from '../../character/hair/tail';
 import { AT_REST, Animator, type Press } from '../../character/motion/animator';
 import { BONE_INDEX } from '../../character/rig/skeleton';
 import { NECK_AND_SHOULDERS, PONYTAIL } from './head';
+import { standingBody } from './body/standing';
 import { createCharacterRig } from './rig';
 import { MOVES } from '../xiao-pang/motion';
 
 const FRAME = 1 / 60;
-const rig = createCharacterRig();
+const rig = createCharacterRig(standingBody().hands);
 
 function stanceOf(animator: Animator): Stance {
   const pose = animator.pose();

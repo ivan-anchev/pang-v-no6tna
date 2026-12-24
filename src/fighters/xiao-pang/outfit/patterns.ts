@@ -2,13 +2,14 @@ import { clamp, lerp, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } fr
 import { inCuttingStance, withArmRaised } from '../../../character/body/cutting-stance';
 import { bindToFlesh } from '../../../character/body/flesh';
 import { BIND_JOINTS } from '../../../character/rig/skeleton';
-import { bindTrousers } from './trouser-binding';
+import { bindTrousers } from '../../../character/outfit/trouser-binding';
 import type { GarmentPattern } from '../../../character/outfit/pattern';
 import { slitPocket } from '../../../character/outfit/trims';
 import { BODY } from '../body/build';
 import { ZIP_TOP, aboveSeam, atNeckline, bindOuterwear, insideOpening, neckColumn } from './neckline';
 
 const KNIT_FIRMNESS = 0.2;
+const KNIT_MESH = 0.0135;
 const JACKET_HEM = 0.93;
 const HEM_RIB = 0.065;
 const CUFF_RIB = 0.062;
@@ -67,6 +68,7 @@ const neckHole: Sdf = (x, y, z) => Math.max(Math.min(aboveSeam(x, y, z) - 0.006,
 export const JACKET: GarmentPattern = {
   body: BODY,
   shape: (x, y, z) => smin(smin(torso(x, y, z), sleeve(x, y, z), 0.05), neckColumn(x, y, z), 0.035),
+  mesh: KNIT_MESH,
   bounds: { min: [-0.82, 0.8, -0.28], max: [0.82, 1.62, 0.33] },
   cut: (x, y, z) => Math.max(JACKET_HEM - y, downSleeve(x, y, z) - SLEEVE_LENGTH, neckHole(x, y, z)),
   slack: (x, y, z) => {
@@ -160,6 +162,9 @@ function breaks(x: number, y: number, z: number): number {
   }, 0);
 }
 
+/** In front a raised thigh pushes the waistband up under his belly, so there it goes with the thigh. */
+const WAISTBAND = { from: 0.9, to: 0.97, distrust: { behind: 0.15, front: 0.015 } };
+
 /** How much shorter than the cloth above it the hem is, so that it closes round his ankle when his foot is off the floor. */
 const DRAWN_IN = 0.3;
 
@@ -171,6 +176,7 @@ export const TROUSERS: GarmentPattern = {
     seat = smin(seat, taperedCapsule(ax, y, z, 0.02, 0.9, -0.032, 0.091, 0.9, -0.043, 0.1345, 0.1305), 0.05);
     return smin(seat, trouserLeg(x, y, z), 0.045);
   },
+  mesh: KNIT_MESH,
   bounds: { min: [-0.38, 0.0, -0.26], max: [0.38, 1.22, 0.26] },
   cut: (_x, y, z) => Math.max(-aboveCuff(y, z), y - TROUSER_WAIST),
   slack: (_x, y, z) => {
@@ -195,7 +201,7 @@ export const TROUSERS: GarmentPattern = {
   zip: () => ({ across: 1, parted: -1 }),
   rib: () => ({ amount: 0, angle: 0 }),
   strips: slitPocket((t) => [lerp(0.219, 0.156, t), lerp(0.835, 0.975, t)], 28),
-  bind: bindTrousers,
+  bind: (positions) => bindTrousers(positions, BODY, WAISTBAND),
   overHips: 0,
   grain: () => [0, -1, 0],
 };

@@ -49,7 +49,7 @@ export async function createFighter<Parts>(renderer: WebGPURenderer, definition:
 }
 
 function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition<Parts>, parts: Parts, likeness: Likeness | null): Fighter {
-  const rig = definition.createRig();
+  const rig = definition.createRig(parts);
   const object = new Group();
   object.name = definition.name;
   const body = new Group().add(rig.root);

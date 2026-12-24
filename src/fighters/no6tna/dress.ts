@@ -1,24 +1,27 @@
-import { DoubleSide, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from 'three';
+import { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from 'three';
+import { attribute } from 'three/tsl';
+import { BendingSkin } from '../../character/body/bending-skin';
 import type { Fitting, Outfit } from '../../character/definition';
-import { Fist } from '../../character/hands/fist';
+import { createCottonMaterial } from '../../character/materials/cotton';
 import { createSkinMaterial } from '../../character/materials/skin';
+import { createSockKnitMaterial } from '../../character/materials/sock-knit';
 import { skinRelief } from '../../character/materials/textures';
 import { createTrainerKnitMaterial } from '../../character/materials/trainer-knit';
 import { toBufferGeometry } from '../../character/to-buffer-geometry';
+import { Clothes, JERSEY } from './cloth/clothes';
 import type { Parts } from './parts';
 
 /** A washed light-blue T-shirt, olive shorts and light trainers. His hands are empty. */
-export function dress(parts: Parts, { wear }: Fitting): Outfit {
+export function dress(parts: Parts, { renderer, rig, wear }: Fitting): Outfit {
   const materials = createMaterials();
-  wear(parts.handL, materials.skin);
-  const fist = new Fist(wear(parts.handR, materials.skin));
-  wear(parts.limbs, materials.skin);
-  for (const cloth of [parts.shirt, parts.shorts]) wear(cloth, materials.cotton);
+  const clothes = new Clothes(renderer, parts, rig);
+  const skin = new BendingSkin(parts.skin, materials.skin);
+  const onSkin = [skin, new BendingSkin(parts.socks, materials.sockKnit), new BendingSkin(parts.rolledSleeve, materials.jersey)];
   for (const upper of [parts.shoeUpperL, parts.shoeUpperR]) wear(upper, materials.trainerKnit);
   for (const laces of [parts.shoeLacesL, parts.shoeLacesR]) wear(laces, materials.laces);
   for (const foam of [parts.shoeMidsoleL, parts.shoeMidsoleR]) wear(foam, materials.foam);
   for (const rubber of [parts.shoeOutsoleL, parts.shoeOutsoleR]) wear(rubber, materials.rubber);
-  return { loose: [], followers: [fist], sunglasses: createSunglasses(parts, materials), seenClose: () => {} };
+  return { loose: [...onSkin.map(({ object }) => object), clothes.object], followers: [...onSkin, clothes], sunglasses: createSunglasses(parts, materials), seenClose: (close) => skin.seenClose(close) };
 }
 
 type Materials = ReturnType<typeof createMaterials>;
@@ -26,7 +29,8 @@ type Materials = ReturnType<typeof createMaterials>;
 function createMaterials() {
   return {
     skin: createSkinMaterial(skinRelief('hands')),
-    cotton: new MeshStandardMaterial({ roughness: 0.95, vertexColors: true, side: DoubleSide }),
+    jersey: createCottonMaterial(JERSEY, attribute<'float'>('aFold', 'float')),
+    sockKnit: createSockKnitMaterial(0x8b8c8e),
     trainerKnit: createTrainerKnitMaterial(0xa9acb0),
     laces: new MeshStandardMaterial({ color: 0xd9d9d6, roughness: 0.9, vertexColors: true }),
     foam: new MeshStandardMaterial({ color: 0xe6e4df, roughness: 0.78, vertexColors: true }),

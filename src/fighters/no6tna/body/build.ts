@@ -3,26 +3,25 @@ import { BIND_JOINTS } from '../../../character/rig/skeleton';
 
 const J = BIND_JOINTS;
 
-/** Lean and athletic: a flat stomach under a chest that is broader than his waist, square shoulders and defined arms, with nothing on them that isn't used. */
+/** His body in round shapes, for cloth and hair to lie on. Fitted to `standingBody`, within a centimetre nearly everywhere, and rather too thick than too thin. */
 export const BODY: readonly BodyPart[] = [
-  across('hips', 0.985, -0.008, 0.072, 0.098),
-  across('hips', 0.92, -0.035, 0.074, 0.096),
-  across('spine', 1.075, 0.002, 0.066, 0.09),
-  across('belly', 1.17, 0.002, 0.07, 0.09),
-  across('belly', 1.25, -0.002, 0.08, 0.096),
-  across('chest', 1.335, 0.004, 0.086, 0.106),
-  across('chest', 1.395, -0.012, 0.094, 0.1),
+  across('hips', 0.93, 0.002, 0.068, 0.088),
+  across('hips', 1.0, 0.012, 0.04, 0.108),
+  across('spine', 1.08, 0.026, 0.047, 0.094),
+  across('belly', 1.17, 0.018, 0.04, 0.096),
+  across('belly', 1.26, 0.007, 0.037, 0.109),
+  across('chest', 1.34, 0.001, 0.061, 0.116),
+  across('chest', 1.41, -0.017, 0.117, 0.1),
   ...bothSides((s) => [
-    part(`clavicle${s.name}`, s.at(0.05, 1.5, -0.026), s.at(0.172, 1.456, -0.014), 0.044, 0.056),
-    part(`upperArm${s.name}`, J[`upperArm${s.name}`], J[`forearm${s.name}`], 0.056, 0.041),
-    part(`forearm${s.name}`, J[`forearm${s.name}`], J[`wristTwist${s.name}`], 0.043, 0.036),
-    part(`wristTwist${s.name}`, J[`wristTwist${s.name}`], J[`hand${s.name}`], 0.036, 0.0275),
-    part(`thigh${s.name}`, J[`thigh${s.name}`], J[`shin${s.name}`], 0.086, 0.055),
-    part(`shin${s.name}`, J[`shin${s.name}`], J[`foot${s.name}`], 0.052, 0.036),
+    part(`clavicle${s.name}`, s.at(0.05, 1.49, -0.031), s.at(0.172, 1.456, -0.014), 0.05, 0.063),
+    part(`upperArm${s.name}`, s.at(0.198, 1.455, -0.031), s.at(0.391, 1.225, 0.002), 0.06, 0.044),
+    part(`forearm${s.name}`, J[`forearm${s.name}`], J[`wristTwist${s.name}`], 0.049, 0.044),
+    part(`wristTwist${s.name}`, J[`wristTwist${s.name}`], J[`hand${s.name}`], 0.038, 0.028),
+    part(`thigh${s.name}`, s.at(0.092, 0.96, 0.022), J[`shin${s.name}`], 0.092, 0.063),
+    part(`shin${s.name}`, s.at(0.142, 0.52, -0.02), J[`foot${s.name}`], 0.063, 0.04),
     part(`foot${s.name}`, J[`foot${s.name}`], J[`toes${s.name}`], 0.046, 0.042),
   ]),
   // Where his neck spreads into his shoulders.
-  across('chest', 1.505, -0.004, 0.02, 0.085),
-  across('chest', 1.51, -0.03, 0.025, 0.087),
+  across('chest', 1.505, -0.012, 0.02, 0.08),
   { bone: 'neck', from: J.neck, to: J.head, fromRadius: 0.062, toRadius: 0.06 },
 ];

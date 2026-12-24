@@ -10,6 +10,8 @@ export interface GarmentPattern {
   body: readonly BodyPart[];
   shape: Sdf;
   bounds: Bounds;
+  /** How far apart the vertices of the cloth are, in metres: a thin fabric folds finer than a thick one. */
+  mesh: number;
   /** Positive where the garment has been cut away. */
   cut: Sdf;
   /** How much longer than the shape the fabric is, across and along the limb. */

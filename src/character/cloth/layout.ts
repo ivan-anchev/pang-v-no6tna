@@ -22,6 +22,8 @@ export interface SurfaceLayout {
   /** Where each garment's surface starts. */
   starts: number[];
   indices: Uint32Array;
+  /** Which of `indices` belong to each garment. */
+  pieces: { from: number; count: number }[];
   /** Per vertex: where its blend starts and ends, then where the triangles round it start and end. */
   spans: Uint32Array;
   /** Per term of a blend: the vertex of the cloth, and its weight. */
@@ -115,6 +117,7 @@ export function layOutSurface(garments: readonly Garment[], clothStarts: readonl
   });
   return {
     count, starts, spans,
+    pieces: runningTotal(surfaces.map(({ indices: cloth }) => cloth.length)).map((from, g) => ({ from, count: surfaces[g]!.indices.length })),
     indices: Uint32Array.from(indices!), metal: Uint32Array.from(metal!), blends: Float32Array.from(blends!), corners: Uint32Array.from(corners!), off: Uint32Array.from(off!),
   };
 }

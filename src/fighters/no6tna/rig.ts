@@ -1,8 +1,10 @@
-import { FIST_LETTING_GO } from '../../character/hands/letting-go';
-import { fingersInCharacter } from '../../character/hands/placement';
-import { Rig } from '../../character/rig/rig';
+import { Quaternion } from 'three';
+import type { Hands } from '../../character/body/human/stand';
+import { Rig, type FingerTurns } from '../../character/rig/rig';
+import { FINGERS } from '../../character/rig/skeleton';
 
 /** The rig with both his hands on it, closed and empty. */
-export function createCharacterRig(): Rig {
-  return new Rig({ L: fingersInCharacter('L', 'fist'), R: fingersInCharacter('R', 'fist') }, FIST_LETTING_GO);
+export function createCharacterRig({ fingers, lettingGo }: Hands): Rig {
+  const turns = Object.fromEntries(FINGERS.map((finger) => [finger, lettingGo[finger].map((turn) => new Quaternion(...turn))]));
+  return new Rig(fingers, turns as unknown as FingerTurns);
 }

@@ -1,0 +1,15 @@
+import { withAnatomy } from '../../../character/body/human/anatomy';
+import { shapeHuman } from '../../../character/body/human/human';
+import { standOnBones, type StandingBody } from '../../../character/body/human/stand';
+
+/** His build, from his limbs measured in the video and in a photo of him sitting: athletic and lean, with strong forearms and calves. */
+const SHAPE = { muscular: 0.6, ideal: 0.7, lean: 0.1 };
+const STATURE = { girth: { upperArm: 0.92, forearm: 1.12, thigh: 0.96, shin: 1.03 }, hands: 1.04, feet: 1.02, hips: 0.92, chest: 1, depth: 1 };
+
+/** How clearly his muscles and bones show. */
+const DEFINITION = 1.4;
+
+let made: StandingBody | undefined;
+
+/** His bare body, which his skin, his rig and his clothes are all made from. It takes time: the page gets what was baked from it. */
+export const standingBody = (): StandingBody => (made ??= withAnatomy(standOnBones(shapeHuman(SHAPE), STATURE), DEFINITION));

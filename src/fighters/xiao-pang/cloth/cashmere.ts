@@ -1,10 +1,11 @@
 import { Color, DoubleSide, type Texture } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
-  abs, atan, attribute, clamp, color, cos, cross, dFdx, dFdy, diffuseColor, dot, float, frontFacing, fwidth, length, materialColor, max, mix, normalView,
-  normalize, positionViewDirection, sign, sin, smoothstep, sqrt, step, vec2, vec3, vec4,
+  abs, clamp, color, cross, dFdx, dFdy, diffuseColor, dot, float, frontFacing, fwidth, length, materialColor, max, mix, normalView,
+  normalize, positionViewDirection, sin, smoothstep, step, vec2, vec3, vec4,
 } from 'three/tsl';
 import { SLEEVE_LEAN } from '../outfit/patterns';
+import { pixelOf, readCut, ribbing, sewing, type Cut } from '../../../character/materials/cut';
 import { reflected } from '../../../character/materials/lighting';
 import { reliefHeight, tiltBySlope, triplanar, valueNoise } from '../../../character/materials/surface';
 import { KNIT } from '../../../character/materials/textures';
@@ -14,7 +15,6 @@ const CASHMERE_COLOUR = new Color(0x5f4d4d);
 const FUZZ_COLOUR = new Color(0xbda69f);
 const NAP_COLOUR = new Color(0x8d7774);
 
-const RIBS_ROUND = 58;
 const ZIP_TEETH_PER_METRE = 3400;
 
 /** Makes the material for a surface that knows how deep in a fold each point lies. */
@@ -23,7 +23,7 @@ export type CashmereMaker = (foldDepth: Node<'float'>) => MeshPhysicalNodeMateri
 /** Matte knit wool: no shine, light wrapping softly round folds, and a halo of fibre at grazing angles. `foldDepth` is how deep in a fold a point lies, in metres. */
 export function createCashmereMaterial(knit: Texture, foldDepth: Node<'float'>): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ color: CASHMERE_COLOUR, roughness: 1, metalness: 0, specularIntensity: 0.25, side: DoubleSide });
-  const cut = readCut();
+  const cut = readCut(SLEEVE_LEAN);
   const yarn = knitted(knit, cut);
   const rib = ribbing(cut);
   const seams = sewing(cut);
@@ -53,7 +53,7 @@ const NAP = 0.0021;
  */
 export function createNapMaterial(level: number): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ color: NAP_COLOUR, roughness: 1, metalness: 0, specularIntensity: 0, transparent: true, depthWrite: false });
-  const { flat, inside, parted } = readCut();
+  const { flat, inside, parted } = readCut(SLEEVE_LEAN);
   // Fibres lie every way, longer than they are thick; from far off only how many there are can be seen.
   const fibre = valueNoise(flat.mul(vec3(2600, 900, 1700))).mul(valueNoise(flat.mul(vec3(800, 2300, 1300)).add(17)));
   const distinct = smoothstep(0.0003, 0.0012, length(fwidth(flat))).oneMinus();
@@ -67,38 +67,6 @@ export function createNapMaterial(level: number): MeshPhysicalNodeMaterial {
 
 /** How far out that layer stands, in metres. */
 export const napHeight = (level: number): number => level * NAP;
-
-/** Where a point lies on the garment as it was cut out, before it was draped. */
-interface Cut {
-  flat: Node<'vec3'>;
-  /** Across the knit's columns, and down along them. */
-  across: Node<'vec3'>;
-  down: Node<'vec3'>;
-  /** Signed distance to the nearest seam. */
-  seam: Node<'float'>;
-  rib: Node<'float'>;
-  /** Which way round a cuff or a hem the point is. */
-  round: Node<'float'>;
-  /** How far inside the garment the turned-in edge has got, from 0 to 1. */
-  inside: Node<'float'>;
-  /** Distance across from the middle of the zip, and into the opening above it. */
-  zip: Node<'float'>;
-  parted: Node<'float'>;
-}
-
-function readCut(): Cut {
-  const [cloth, finish, rib, zip] = [attribute('aCloth', 'vec4'), attribute('aFinish', 'vec3'), attribute('aRib', 'vec2'), attribute('aZip', 'vec2')];
-  // Knit runs down each panel: straight down the body and legs, along the arm on sleeves.
-  const sleeve = abs(cloth.w).greaterThan(SLEEVE_LEAN / 2).select(sign(cloth.w).mul(SLEEVE_LEAN), float(0));
-  const down = vec3(sleeve, sqrt(sleeve.mul(sleeve).oneMinus()).negate(), 0);
-  return {
-    flat: cloth.xyz, across: vec3(down.y.negate(), down.x, 0), down,
-    seam: finish.x, rib: finish.y, round: atan(rib.y, rib.x), inside: finish.z, zip: zip.x, parted: zip.y,
-  };
-}
-
-/** How much cloth one pixel covers, in metres. */
-const pixelOf = (flat: Node<'vec3'>) => length(vec2(length(dFdx(flat)), length(dFdy(flat))));
 
 /** Pixels as small as the first show every stitch; from the second on only the nap is seen, smooth and matt. */
 const STITCHES = { distinct: 0.0002, gone: 0.0005 };
@@ -125,44 +93,6 @@ function knitted(knit: Texture, { flat, across, down }: Cut) {
   return {
     shade: cloud.add(lumps).mul(0.06).add(0.94).mul(tufts.mul(0.13).add(1)).mul(mix(LEVEL, reliefHeight(relief), near).mul(0.56).add(0.71)),
     slope: slope.mul(near).mul(1.5).sub(across.mul(clump.x).add(down.mul(clump.y)).mul(0.14)),
-  };
-}
-
-function ribbing({ rib, round, across }: Cut) {
-  const turn = round.mul(RIBS_ROUND);
-  return {
-    groove: rib.mul(smoothstep(-0.9, 0.1, cos(turn)).oneMinus()),
-    slope: across.mul(sin(turn).mul(-0.42).mul(rib)),
-  };
-}
-
-/** The two sides of a seam pull down into it, and a row of stitches holds each of them flat a little further out. */
-const SEAM = { depth: 0.0013, width: 0.0017, plump: 0.0007, topstitch: 0.0062, stitch: 0.0036 };
-
-function sewing({ seam, rib, flat }: Cut) {
-  // Signed distance crosses zero cleanly on a seam; where the nearest seam changes it jumps, faster than distance can.
-  const [stepX, stepY] = [dFdx(seam), dFdy(seam)];
-  const pixel = pixelOf(flat);
-  const jump = smoothstep(1.2, 1.5, length(vec2(stepX, stepY)).div(max(pixel, 1e-6)));
-  const from = abs(seam).add(jump);
-  // Further off than a stitch is long, single stitches would only flicker.
-  const near = smoothstep(0.0018, 0.0007, pixel).mul(rib.oneMinus());
-
-  const bump = (at: number, width: number) => {
-    const off = from.sub(at).div(width);
-    const height = off.mul(off).negate().exp();
-    return { height, slope: height.mul(off).mul(-2 / width) };
-  };
-  const [groove, plump, held] = [bump(0, SEAM.width), bump(0.0036, 0.0018), bump(SEAM.topstitch, 0.0011)];
-  const along = flat.x.add(flat.y).add(flat.z.mul(0.7)).div(SEAM.stitch);
-  const thread = smoothstep(0.62, 0.5, abs(along.fract().sub(0.5)).mul(2)).mul(near);
-  const yarn = bump(SEAM.topstitch, 0.0005);
-  const steepness = groove.slope.mul(-SEAM.depth).add(plump.slope.mul(SEAM.plump)).add(held.slope.mul(-0.0006)).add(yarn.slope.mul(thread).mul(0.00045));
-  return {
-    groove: groove.height,
-    stitching: yarn.height.mul(thread),
-    hole: held.height.mul(thread.oneMinus()).mul(near),
-    relief: { screen: vec2(stepX, stepY).mul(sign(seam)).mul(steepness), steepness: abs(steepness) },
   };
 }
 

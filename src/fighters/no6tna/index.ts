@@ -12,7 +12,7 @@ export const NO6TNA: FighterDefinition<Parts> = {
   title: 'No6tna',
   calls: { trick: 'Flex', leap: 'Leap' },
   partsUrl,
-  createRig: createCharacterRig,
+  createRig: ({ hands }) => createCharacterRig(hands),
   moves: MOVES,
   // Next to nothing on him shakes.
   flesh: {
