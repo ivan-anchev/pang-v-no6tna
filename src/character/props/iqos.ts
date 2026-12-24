@@ -1,10 +1,11 @@
 import {
-  CylinderGeometry, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Vector3, type BufferGeometry,
+  CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, Vector2, Vector3, type BufferGeometry,
 } from 'three';
 import { roundedBox, smax, type Sdf, type Vec3 } from '../../geometry/sdf';
 import { meshSdf } from '../../geometry/surface-nets';
 import { GRIPPED_BOX } from '../hands/sculpt';
 import { bindHandFrame } from '../rig/skeleton';
+import { createDeviceMaterial } from '../materials/device';
 import { toBufferGeometry } from '../to-buffer-geometry';
 
 /**
@@ -25,21 +26,20 @@ function alongDevice(from: number): Vec3 {
   return [a + from * Math.sin(tilt), b, c + from * Math.cos(tilt)];
 }
 
+/** Lines let into the shell: where the lid turns, and round the button on the side away from his palm. */
+const SEAMS = { lid: 4.35, button: { along: 2.6, radius: 0.42 } };
+
 const body: Sdf = (x, y, z) => {
-  let d = roundedBox(x, y, z, HALF_WIDTH, HALF_DEPTH, HALF_LENGTH, 0.78);
-  // Seam of the sliding top, the thumb button, and the mouth the stick goes into.
-  d = smax(d, -(Math.max(Math.abs(z - 4.35) - 0.025, -d - 0.05)), 0.02);
-  const button = Math.hypot(x, (z - 2.6) * 0.62) - 0.42;
-  d = smax(d, -Math.max(Math.abs(button) - 0.022, -d - 0.04, y), 0.02);
-  return smax(d, -Math.max(Math.hypot(x, y) - STICK_RADIUS - 0.05, 5.2 - z), 0.05);
+  const shell = roundedBox(x, y, z, HALF_WIDTH, HALF_DEPTH, HALF_LENGTH, 0.78);
+  const mouth = Math.max(Math.hypot(x, y) - STICK_RADIUS - 0.05, 5.2 - z);
+  return smax(shell, -mouth, 0.05);
 };
 
 export function createIqos(): Group {
   const device = new Group();
   device.name = 'iqos';
-  const mossGreen = new MeshPhysicalMaterial({ color: 0x4d5a2c, roughness: 0.42, metalness: 0.35, clearcoat: 0.25, clearcoatRoughness: 0.35 });
   const shell = meshSdf(body, { min: [-1.8, -1.1, -6.4], max: [1.8, 1.1, 6.4] }, 0.055);
-  device.add(new Mesh(toBufferGeometry({ ...shell, extras: {} }), mossGreen));
+  device.add(new Mesh(toBufferGeometry({ ...shell, extras: {} }), createDeviceMaterial(SEAMS)));
 
   const light = new Mesh(new CylinderGeometry(0.045, 0.045, 0.9, 8).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfeee2, emissiveIntensity: 0.9 }));
   light.position.set(0, -HALF_DEPTH - 0.005, 1.3);
@@ -51,11 +51,11 @@ export function createIqos(): Group {
   return device;
 }
 
-/** White paper, an amber band where it meets the device, and the filter's paper rim at the lip end. */
+/** White paper, two amber bands where it meets the device, and a hollow filter inside a paper rim at the lip end. */
 function createStick(): Group {
-  const paper = new MeshStandardMaterial({ color: 0xf1eee6, roughness: 0.82 });
-  const band = new MeshStandardMaterial({ color: 0xb9742c, roughness: 0.55 });
-  const filter = new MeshStandardMaterial({ color: 0xd9d4c6, roughness: 0.95 });
+  const paper = new MeshStandardMaterial({ color: 0xeeeae0, roughness: 0.88 });
+  const band = new MeshStandardMaterial({ color: 0xa9692b, roughness: 0.6 });
+  const filter = new MeshStandardMaterial({ color: 0xcfc6b2, roughness: 1 });
   const stick = new Group();
   const top = HALF_LENGTH + STICK_SHOWING;
   const addPiece = (geometry: BufferGeometry, material: MeshStandardMaterial, z: number) => {
@@ -64,10 +64,12 @@ function createStick(): Group {
     piece.castShadow = piece.receiveShadow = true;
     stick.add(piece);
   };
-  addPiece(new CylinderGeometry(STICK_RADIUS, STICK_RADIUS, 3.4, 40, 1, true), paper, top - 1.7);
-  addPiece(new CylinderGeometry(STICK_RADIUS + 0.004, STICK_RADIUS + 0.004, 0.12, 40, 1, true), band, HALF_LENGTH + 0.62);
-  addPiece(new CylinderGeometry(STICK_RADIUS + 0.004, STICK_RADIUS + 0.004, 0.05, 40, 1, true), band, HALF_LENGTH + 0.8);
-  addPiece(new CylinderGeometry(STICK_RADIUS - 0.015, STICK_RADIUS - 0.015, 0.02, 40), filter, top - 0.03);
+  const [hollow, inside, rim] = [0.13, STICK_RADIUS - 0.022, STICK_RADIUS - 0.012];
+  const turned = (profile: [number, number][]) => new LatheGeometry(profile.map(([radius, along]) => new Vector2(radius, along)), 40);
+  addPiece(turned([[STICK_RADIUS, -3.4], [STICK_RADIUS, -0.012], [rim, 0], [inside, -0.012], [inside, -0.09]]), paper, top);
+  addPiece(turned([[inside, -0.07], [hollow + 0.02, -0.06], [hollow, -0.08], [hollow * 0.9, -0.5], [0, -0.5]]), filter, top);
+  addPiece(new CylinderGeometry(STICK_RADIUS + 0.002, STICK_RADIUS + 0.002, 0.12, 40, 1, true), band, HALF_LENGTH + 0.62);
+  addPiece(new CylinderGeometry(STICK_RADIUS + 0.002, STICK_RADIUS + 0.002, 0.05, 40, 1, true), band, HALF_LENGTH + 0.8);
   return stick;
 }
 

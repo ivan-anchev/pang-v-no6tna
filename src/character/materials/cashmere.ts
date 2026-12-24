@@ -1,7 +1,7 @@
 import { Color, DoubleSide, type Texture } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
-  abs, atan, attribute, clamp, color, cos, cross, dFdx, dFdy, diffuseColor, dot, float, frontFacing, length, materialColor, max, mix, normalView,
+  abs, atan, attribute, clamp, color, cos, cross, dFdx, dFdy, diffuseColor, dot, float, frontFacing, fwidth, length, materialColor, max, mix, normalView,
   normalize, positionViewDirection, sign, sin, smoothstep, sqrt, step, vec2, vec3, vec4,
 } from 'three/tsl';
 import { SLEEVE_LEAN } from '../outfit/patterns';
@@ -12,6 +12,7 @@ import { KNIT } from './textures';
 /** A warm brown with purple in it. The key lamp is warm and the light round him cool, so the shadows bring the purple out. */
 const CASHMERE_COLOUR = new Color(0x5f4d4d);
 const FUZZ_COLOUR = new Color(0xbda69f);
+const NAP_COLOUR = new Color(0x8d7774);
 
 const RIBS_ROUND = 58;
 const ZIP_TEETH_PER_METRE = 3400;
@@ -44,17 +45,23 @@ export function createCashmereMaterial(knit: Texture, foldDepth: Node<'float'>):
 }
 
 /** Height the nap stands over the knit, in metres. */
-const NAP = 0.0026;
+const NAP = 0.0021;
 
-/** One layer of the loose fibres that stand over the knit, `level` of the way up them. Only those seen against what is behind them are drawn. */
+/**
+ * One layer of the fibres that stand off the yarn, `level` of the way out, seen where the cloth turns away and
+ * they line up against what is behind him. See-through, because a fibre is far finer than a pixel.
+ */
 export function createNapMaterial(level: number): MeshPhysicalNodeMaterial {
-  const material = new MeshPhysicalNodeMaterial({ color: FUZZ_COLOUR, roughness: 1, metalness: 0, specularIntensity: 0 });
+  const material = new MeshPhysicalNodeMaterial({ color: NAP_COLOUR, roughness: 1, metalness: 0, specularIntensity: 0, transparent: true, depthWrite: false });
   const { flat, inside, parted } = readCut();
-  // Fibres lie every way, longer than they are thick.
+  // Fibres lie every way, longer than they are thick; from far off only how many there are can be seen.
   const fibre = valueNoise(flat.mul(vec3(2600, 900, 1700))).mul(valueNoise(flat.mul(vec3(800, 2300, 1300)).add(17)));
-  const facing = clamp(dot(normalView, positionViewDirection), 0, 1);
-  const thin = mix(float(0.3), float(0.62), level).add(facing.mul(0.75));
-  material.maskNode = fibre.greaterThan(thin).and(inside.lessThan(0.1)).and(parted.lessThan(0)).and(frontFacing);
+  const distinct = smoothstep(0.0003, 0.0012, length(fwidth(flat))).oneMinus();
+  const tufts = smoothstep(0.3, 0.7, valueNoise(flat.mul(140))).mul(0.7).add(0.45);
+  const strands = mix(float(0.45), smoothstep(mix(0.18, 0.34, level), 0.62, fibre).mul(1.5), distinct);
+  const edgeOn = smoothstep(0.62, 0.12, abs(dot(normalView, positionViewDirection)));
+  material.opacityNode = clamp(strands.mul(tufts).mul(edgeOn).mul(mix(0.42, 0.13, level)), 0, 1);
+  material.maskNode = edgeOn.greaterThan(0.02).and(inside.lessThan(0.1)).and(parted.lessThan(0)).and(frontFacing);
   return material;
 }
 

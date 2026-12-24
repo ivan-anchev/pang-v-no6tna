@@ -1,16 +1,26 @@
-import { length, clamp, roundedBox, smax, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { length, clamp, lerp, roundedBox, smax, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
 import { ambientLight } from '../../geometry/occlusion';
+import { fbm3 } from '../../geometry/noise';
 import { meshSdf } from '../../geometry/surface-nets';
 import { BIND_JOINTS, BONE_INDEX, type Side } from '../rig/skeleton';
 import type { SkinnedPart } from '../skinned-part';
 
 /** Shoe space: metres, y up from the ground, z forward from the ankle, x outward from the foot's middle. */
 const SHOE_CELL = 0.0023;
+const LACE_CELL = 0.0011;
 const HEEL = -0.098;
 const TOE = 0.214;
 
+interface Extent {
+  min: Vec3;
+  max: Vec3;
+  cell: number;
+}
+
 type ShoePiece = 'upper' | 'midsole' | 'outsole' | 'laces';
 const SHAPES: Record<ShoePiece, Sdf> = { upper, midsole, outsole, laces };
+const WHOLE = { min: [-0.08, -0.012, -0.125], max: [0.08, 0.21, 0.24], cell: SHOE_CELL } satisfies Extent;
+const EXTENTS: Record<ShoePiece, Extent> = { upper: WHOLE, midsole: WHOLE, outsole: WHOLE, laces: { min: [-0.05, 0.06, -0.01], max: [0.05, 0.17, 0.125], cell: LACE_CELL } };
 const wholeShoe: Sdf = (x, y, z) => Math.min(upper(x, y, z), midsole(x, y, z), outsole(x, y, z));
 
 export function buildShoe(side: Side, piece: ShoePiece): SkinnedPart {
@@ -18,9 +28,11 @@ export function buildShoe(side: Side, piece: ShoePiece): SkinnedPart {
   const mirror = side === 'L' ? 1 : -1;
   const shape = SHAPES[piece];
   const sdf: Sdf = (x, y, z) => shape(x * mirror, y, z);
-  const { positions, normals, indices } = meshSdf(sdf, { min: [-0.08, -0.012, -0.125], max: [0.08, 0.21, 0.24] }, SHOE_CELL);
+  const { min, max, cell } = EXTENTS[piece];
+  const { positions, normals, indices } = meshSdf(sdf, { min, max }, cell);
   const count = positions.length / 3;
-  const shading = new Float32Array(count * 3);
+  const colour = new Float32Array(count * 3);
+  const panel = new Float32Array(count);
   const ambient = ambientLight((x, y, z) => wholeShoe(x * mirror, y, z), positions, normals, 0.02);
   const skinIndices = new Uint16Array(count * 4);
   const skinWeights = new Float32Array(count * 4);
@@ -28,13 +40,30 @@ export function buildShoe(side: Side, piece: ShoePiece): SkinnedPart {
   for (let v = 0; v < count; v++) {
     const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
     placed.set([x + ankle[0], y, z + ankle[2]], v * 3);
-    shading.fill(ambient[v]!, v * 3, v * 3 + 3);
+    colour.set(wornTint(piece, x, y, z).map((share) => share * ambient[v]!), v * 3);
+    panel[v] = panels(x, y, z);
     const onToes = smoothstep(0.115, 0.165, z);
     const onShin = smoothstep(0.125, 0.18, y);
     skinIndices.set([BONE_INDEX[`foot${side}`], BONE_INDEX[`toes${side}`], BONE_INDEX[`shin${side}`], 0], v * 4);
     skinWeights.set([(1 - onToes) * (1 - onShin), onToes * (1 - onShin), onShin, 0], v * 4);
   }
-  return { positions: placed, normals, indices, extras: { color: { array: shading, size: 3 } }, skinIndices, skinWeights, morphs: [] };
+  const extras: SkinnedPart['extras'] = { color: { array: colour, size: 3 }, ...(piece === 'upper' && { aPanel: { array: panel, size: 1 } }) };
+  return { positions: placed, normals, indices, extras, skinIndices, skinWeights, morphs: [] };
+}
+
+/** What wear has done to the colour of a shoe: street dirt low on the foam and round the toe, dust in the tread and on the knit. */
+function wornTint(piece: ShoePiece, x: number, y: number, z: number): Vec3 {
+  const blotches = clamp(0.5 + 1.1 * fbm3(x * 70, y * 110, z * 70, 3), 0, 1);
+  const low = smoothstep(0.034, 0.012, y - ground(z));
+  const atEnds = smoothstep(0.15, TOE, z) + 0.6 * smoothstep(-0.06, HEEL, z);
+  if (piece === 'midsole') return mixed([1, 1, 1], [0.5, 0.42, 0.33], 0.12 + 0.5 * blotches * clamp(low + 0.5 * atEnds, 0, 1));
+  if (piece === 'outsole') return mixed([1, 1, 1], [1.9, 1.75, 1.55], 0.6 * blotches);
+  if (piece === 'upper') return mixed([1, 1, 1], [1.7, 1.62, 1.5], 0.45 * blotches * smoothstep(0.085, 0.045, y));
+  return [1, 1, 1];
+}
+
+function mixed(from: Vec3, to: Vec3, share: number): Vec3 {
+  return [lerp(from[0], to[0], share), lerp(from[1], to[1], share), lerp(from[2], to[2], share)];
 }
 
 /** Distance from the outline of the foot seen from above: a round heel, a narrow arch, and a wide toe box turned slightly in. */
@@ -104,13 +133,17 @@ function lastShape(x: number, y: number, z: number): number {
   return smax(smax(lean, roof + 7 * x * x, 0.03), 0.02 - y, 0.004) - crease;
 }
 
+/** Negative on the suede panels sewn over the knit, by how far from their edge: a rand round the toe, a heel counter and the eyestay. */
+function panels(x: number, y: number, z: number): number {
+  const rand = y - 0.05 - 0.014 * smoothstep(0.15, TOE, z);
+  const counter = z + 0.026 + (y - 0.05) * 0.55 + 0.012 * Math.sin(clamp((y - 0.04) / 0.07, 0, 1) * Math.PI);
+  const eyestay = Math.max(Math.abs(x) - 0.03 - 0.004 * smoothstep(0.05, 0.1, z), 0.05 - y, z - 0.112 + 6 * x * x, 0.002 - z);
+  return Math.min(rand, counter, eyestay);
+}
+
 function upper(x: number, y: number, z: number): number {
   let d = lastShape(x, y, z);
-  // Panels stand a little proud of the knit: a rand round the toe, a heel counter and the eyestay.
-  const rand = smax(Math.abs(d) - 0.0015, y - 0.05 - 0.01 * smoothstep(0.15, TOE, z), 0.002);
-  const counter = smax(Math.abs(d) - 0.0022, z + 0.034 + (y - 0.05) * 0.55, 0.002);
-  const eyestay = smax(Math.abs(d) - 0.002, Math.max(Math.abs(x) - 0.031, 0.05 - y, z - 0.108, 0.002 - z), 0.002);
-  d = Math.min(d, rand, counter, eyestay);
+  d = Math.min(d, smax(Math.abs(d) - 0.0018, panels(x, y, z), 0.0016));
   const throat = roundedBox(x, y - 0.1, z - 0.052, 0.0125, 0.06, 0.05, 0.011);
   d = smax(d, -Math.max(throat, -d - 0.004), 0.002);
   const opening = taperedCapsule(x, y, z, 0, 0.17, -0.03, 0, 0.1, -0.018, 0.043, 0.03);
@@ -136,29 +169,76 @@ function collarRoll(x: number, y: number, z: number): number {
   return z > 0.006 ? 1 : length(round * 0.038, y - at) - 0.0062;
 }
 
-const LACE = 0.0024;
+/** Half as wide and half as thick as a lace is. */
+const LACE = { width: 0.003, thickness: 0.0012 };
 const EYELETS = [0.1, 0.079, 0.058, 0.037, 0.016];
+/** How far to either side of the middle the eyelets are. */
+const EYELET_OUT = 0.0215;
 
-/** Round laces, crossed from eyelet to eyelet, with a loose bow that falls to the outside. */
+/** Flat laces, pulled snug over the tongue and crossed from eyelet to eyelet, one always over the other, tied in a loose bow. */
+const KNOT = onUpper(0, 0.012, 0.0058);
+
+const LACED = laceRuns().flatMap((run) => run.slice(1).map((to, i) => ribbon(run[i]!, to)));
+
 function laces(x: number, y: number, z: number): number {
-  const over = (at: number, across: number): Vec3 => [across, instepHeight(at) - 8 * across * across + 0.0028, at];
-  let d = 1;
-  const strand = (points: readonly Vec3[]) =>
-    points.slice(1).forEach((to, i) => (d = Math.min(d, taperedCapsule(x, y, z, ...points[i]!, ...to, LACE, LACE))));
-  strand([over(EYELETS[0]!, -0.019), over(EYELETS[0]!, 0), over(EYELETS[0]!, 0.019)]);
-  EYELETS.slice(1).forEach((to, i) => {
-    const from = EYELETS[i]!;
-    for (const s of [-1, 1]) strand([over(from, s * 0.019), lifted(over((from + to) / 2, 0), s > 0 ? 0.0026 : 0), over(to, -s * 0.019)]);
-  });
-  const knot = lifted(over(0.01, 0), 0.006);
-  d = smin(d, length(x - knot[0], y - knot[1], z - knot[2]) - 0.0052, 0.003);
-  for (const s of [-1, 1]) {
-    strand([knot, [s * 0.016, knot[1] + 0.007, 0.02], [s * 0.033, knot[1] - 0.004, 0.034], [s * 0.036, knot[1] - 0.017, 0.04], [s * 0.024, knot[1] - 0.014, 0.032], knot]);
-    strand([knot, [s * 0.014, knot[1] - 0.004, 0.035], [s * 0.029, knot[1] - 0.03, 0.057], [s * 0.034, knot[1] - 0.045, 0.063]]);
-  }
-  return d;
+  const [kx, ky, kz] = KNOT;
+  const tied = length((x - kx) / 1.25, y - ky, (z - kz) / 1.1) - 0.0046;
+  return LACED.reduce((near, piece) => Math.min(near, piece(x, y, z)), tied);
 }
 
-function lifted([x, y, z]: Vec3, by: number): Vec3 {
-  return [x, y + by, z];
+function laceRuns(): Vec3[][] {
+  const across = [-1, -0.6, -0.2, 0.2, 0.6, 1].map((share) => onUpper(share * EYELET_OUT, EYELETS[0]!, tucked(share)));
+  const crossings = EYELETS.slice(1).flatMap((to, i) => [-1, 1].map((side) =>
+    [-1, -0.7, -0.4, -0.15, 0.15, 0.4, 0.7, 1].map((share) =>
+      onUpper(side * share * EYELET_OUT, lerp(EYELETS[i]!, to, (share + 1) / 2), tucked(share) + (side > 0 ? 0.0021 * smoothstep(0.5, 0.15, Math.abs(share)) : 0)))));
+  const bow = [-1, 1].flatMap((side) => [
+    [KNOT, onUpper(side * 0.011, 0.02, 0.006), onUpper(side * 0.023, 0.034, 0.007), onUpper(side * 0.029, 0.045, 0.005), onUpper(side * 0.0255, 0.052, 0.0028), onUpper(side * 0.017, 0.043, 0.0032), onUpper(side * 0.008, 0.026, 0.0034), KNOT],
+    [KNOT, onUpper(side * 0.007, 0.03, 0.0056), onUpper(side * 0.014, 0.05, 0.0044), onUpper(side * 0.0235, 0.066, 0.0034), onUpper(side * 0.0305, 0.074, 0.0022)],
+  ]);
+  return [across, ...crossings, ...bow];
+}
+
+/** How high a lace lies on its way across, by its share of the way out: it dives under the eyestay at the eyelets. */
+function tucked(share: number): number {
+  return lerp(0.0012, -0.003, smoothstep(0.86, 1, Math.abs(share)));
+}
+
+/** The point \`above\` the upper there, seen from straight above. */
+function onUpper(x: number, z: number, above: number): Vec3 {
+  let [low, high] = [0.03, 0.2];
+  for (let step = 0; step < 18; step++) {
+    const middle = (low + high) / 2;
+    if (lastShape(x, middle, z) - 0.0018 > 0) high = middle;
+    else low = middle;
+  }
+  return [x, low + above, z];
+}
+
+/** A length of flat lace from one point to the next, lying face up. */
+function ribbon(from: Vec3, to: Vec3): Sdf {
+  const run: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+  const long = Math.hypot(...run);
+  const along = scaled(run, 1 / long);
+  // Flat on a shoe that slopes down towards the toe and off to the sides.
+  const middle = (from[0] + to[0]) / 2;
+  const across = crossed(along, [16 * middle, 1, 0.45]);
+  const side = scaled(across, 1 / Math.hypot(...across));
+  const up = crossed(side, along);
+  return (x, y, z) => {
+    const at: Vec3 = [x - from[0], y - from[1], z - from[2]];
+    const t = dotted(at, along);
+    return roundedBox(t - long / 2, dotted(at, up), dotted(at, side), long / 2 + LACE.thickness, LACE.thickness, LACE.width, LACE.thickness * 0.9);
+  };
+}
+
+function scaled([x, y, z]: Vec3, by: number): Vec3 {
+  return [x * by, y * by, z * by];
+}
+
+function dotted(a: Vec3, b: Vec3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function crossed(a: Vec3, b: Vec3): Vec3 {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }

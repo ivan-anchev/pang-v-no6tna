@@ -103,7 +103,7 @@ export function sculptHand(shape: HandShape): Sdf {
     d = smin(d, thumb(a, b, c, pose.thumb), lerp(0.2, 1.1, smoothstep(6.4, 4, a)));
     if (shape === 'fist') d = smin(d, curledFlesh(a, b, c), 0.5);
     for (const nail of nails) d += nailRelief(nail, a, b, c);
-    d += skinFolds(a, b, c);
+    d += skinFolds(a, b, c) + wristFolds(a, b, c);
     return shape === 'grip' ? smax(d, -grippedBox(a, b, c), 0.12) : d;
   };
 }
@@ -173,15 +173,24 @@ function longFinger(a: number, b: number, c: number, { points, radii }: FingerPo
     sideways += pull * (Math.abs(c - lerp(from[2], to[2], t)) - halfWidth * narrowed);
     total += pull;
   }
-  return smax(profile, sideways / total, 1) + creases(a, b, c, points[1]);
+  return smax(profile, sideways / total, 1) + creases(a, b, c, points[1], 0.016) + creases(a, b, c, points[2], 0.011);
 }
 
-/** A few faint folds in the skin over a bent joint. */
-function creases(a: number, b: number, c: number, [ja, jb]: Vec3): number {
-  const near = smoothstep(1.7, 0.9, length(a - ja, b - jb));
+/** The folds in the skin over a finger joint: a few lines across the finger, that wander, fork and give out. */
+function creases(a: number, b: number, c: number, [ja, jb]: Vec3, depth: number): number {
+  const near = smoothstep(1.6, 0.95, length(a - ja, b - jb));
   if (near === 0) return 0;
-  const uneven = noise3(a * 1.3, b * 1.3, c * 1.3);
-  return 0.006 * near * (0.6 + uneven) * Math.cos(Math.atan2(b - jb, a - ja) * 14 + 3 * uneven);
+  const uneven = noise3(a * 1.3, b * 1.3, c * 1.9);
+  const line = Math.cos(Math.atan2(b - jb, a - ja) * 13 + 2.6 * uneven);
+  return depth * near * clamp(0.75 + uneven, 0, 1) * Math.max(0, line) ** 3;
+}
+
+/** Two folds round the inside of a plump wrist, where the hand bends on the arm. */
+function wristFolds(a: number, b: number, c: number): number {
+  const inside = smoothstep(1.4, -0.6, b);
+  const wander = 0.16 * noise3(c * 0.7, b * 0.7, 3) + 0.05 * c * 0.3;
+  const fold = (at: number, depth: number) => depth * Math.exp(-(((a - at - wander) / 0.13) ** 2));
+  return inside * (fold(-0.35, 0.07) + fold(-1.35, 0.05));
 }
 
 function thumb(a: number, b: number, c: number, { points: [k, p, m, t], radii: [rk, rp, rm, rt] }: FingerPose): number {
@@ -219,23 +228,34 @@ export function nailPlates(shape: HandShape): NailPlate[] {
   });
 }
 
-/** 0 at the middle of a nail, 1 at its edge, more beyond; Infinity away from the nail's face of the finger. */
-export function nailEdge({ centre, along, up, halfWidth, halfLength }: NailPlate, a: number, b: number, c: number): number {
-  const da = a - centre[0], db = b - centre[1], dc = c - centre[2];
-  const square = da * da + db * db + dc * dc;
-  if (square > 1.6) return Infinity;
-  const height = da * up[0] + db * up[1] + dc * up[2];
-  if (height < -0.42) return Infinity;
-  const forward = da * along[0] + db * along[1] + dc * along[2];
-  const sideways = Math.sqrt(Math.max(0, square - forward * forward - height * height));
-  return ((sideways / halfWidth) ** 4 + (forward / halfLength) ** 4) ** 0.25;
+/** Where a point is on a nail. */
+export interface OnNail {
+  /** 0 at the middle, 1 at the edge, more beyond; Infinity away from the nail's face of the finger. */
+  edge: number;
+  /** From -1 at the root to 1 at the tip. */
+  forward: number;
 }
 
-/** A flat plate sunk into a groove of skin. */
+const OFF_NAIL: OnNail = { edge: Infinity, forward: 0 };
+
+export function onNail({ centre, along, up, halfWidth, halfLength }: NailPlate, [a, b, c]: Vec3): OnNail {
+  const da = a - centre[0], db = b - centre[1], dc = c - centre[2];
+  const square = da * da + db * db + dc * dc;
+  if (square > 1.6) return OFF_NAIL;
+  const height = da * up[0] + db * up[1] + dc * up[2];
+  if (height < -0.42) return OFF_NAIL;
+  const forward = da * along[0] + db * along[1] + dc * along[2];
+  const sideways = Math.sqrt(Math.max(0, square - forward * forward - height * height));
+  return { edge: ((sideways / halfWidth) ** 4 + (forward / halfLength) ** 4) ** 0.25, forward: forward / halfLength };
+}
+
+/** A plate sunk into a groove of skin at its sides and root, whose free edge stands clear of the fingertip. */
 function nailRelief(nail: NailPlate, a: number, b: number, c: number): number {
-  const edge = nailEdge(nail, a, b, c);
+  const { edge, forward } = onNail(nail, [a, b, c]);
   if (edge > 1.6) return 0;
-  return 0.045 * Math.exp(-((edge - 1.05) ** 2) * 90) - 0.02 * smoothstep(1, 0.9, edge);
+  const free = smoothstep(0.55, 0.95, forward);
+  const fold = -0.025 * (1 - free) * Math.exp(-((edge - 1.3) ** 2) * 60);
+  return 0.055 * Math.exp(-((edge - 1.05) ** 2) * 90) + fold - (0.02 + 0.03 * free) * smoothstep(1, 0.9, edge);
 }
 
 /** The pads of the fingers and palm press together inside a closed fist, so no daylight shows through the curl. */
@@ -244,7 +264,7 @@ export function curledFlesh(a: number, b: number, c: number): number {
 }
 
 function skinFolds(a: number, b: number, c: number): number {
-  return 0.022 * noise3(a * 1.6, b * 1.6, c * 1.6) + 0.008 * noise3(a * 4.5, b * 4.5, c * 4.5);
+  return 0.014 * noise3(a * 1.6, b * 1.6, c * 1.6) + 0.007 * noise3(a * 4.5, b * 4.5, c * 4.5);
 }
 
 function unit([x, y, z]: Vec3): Vec3 {

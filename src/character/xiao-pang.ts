@@ -98,7 +98,7 @@ function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | n
     const { object: fittings, hair, beard } = createHeadFittings(likeness);
     rig.bones.head.add(inHeadSpace('head').add(fittings, sunglasses));
     const cheeks = new Moving();
-    face = wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief(), { ...likeness, cheeks, gives: (at) => cheekShare(characterToHead(at)) }));
+    face = wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief('face'), { ...likeness, cheeks, gives: (at) => cheekShare(characterToHead(at)) }));
     followers.push(new HeadSway({ hair, beard, cheeks }));
   }
 
@@ -161,13 +161,13 @@ type Materials = ReturnType<typeof createMaterials>;
 
 function createMaterials() {
   return {
-    skin: createSkinMaterial(skinRelief()),
+    skin: createSkinMaterial(skinRelief('hands')),
     zip: new MeshStandardMaterial(ZIP_METAL),
     cotton: new MeshStandardMaterial({ color: 0xd8d4cb, roughness: 0.95, vertexColors: true, side: DoubleSide }),
     trainerKnit: createTrainerKnitMaterial(),
-    laces: new MeshStandardMaterial({ color: 0x17181b, roughness: 0.9, vertexColors: true }),
-    foam: new MeshStandardMaterial({ color: 0xe2ded6, roughness: 0.7, vertexColors: true }),
-    rubber: new MeshStandardMaterial({ color: 0x2f3035, roughness: 0.85, vertexColors: true }),
+    laces: new MeshStandardMaterial({ color: 0x1d1c1d, roughness: 0.9, vertexColors: true }),
+    foam: new MeshStandardMaterial({ color: 0xe0dace, roughness: 0.78, vertexColors: true }),
+    rubber: new MeshStandardMaterial({ color: 0x232223, roughness: 0.85, vertexColors: true }),
     frame: new MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
     lens: new MeshPhysicalMaterial({ color: 0x06070a, roughness: 0.03, ior: 2.2, envMapIntensity: 2.2, transparent: true, opacity: 0.97 }),
   };

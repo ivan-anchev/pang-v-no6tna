@@ -31,9 +31,22 @@ function encode(slope: number): number {
   return clamp(slope * 0.5 + 0.5, 0, 1) * 255;
 }
 
+/** How skin is grained: cells across a tile, how deep the pores are, and how deep the lines that cross between them. */
+interface Grain {
+  cells: number;
+  pit: number;
+  lines: number;
+}
+
+const GRAIN = {
+  face: { cells: 34, pit: 0.5, lines: 0.26 },
+  /** The back of a hand is lined all over, and its pores hardly show. */
+  hands: { cells: 31, pit: 0.3, lines: 0.32 },
+} satisfies Record<string, Grain>;
+
 /** Pores and the fine crossed lines between them: a wrapped cellular pattern. */
-export function skinRelief(): DataTexture {
-  const cells = 34;
+export function skinRelief(of: keyof typeof GRAIN): DataTexture {
+  const { cells, pit: pitDepth, lines: lineDepth } = GRAIN[of];
   const random = createRandom(71);
   const pores = Array.from({ length: cells * cells }, () => ({ x: random(), y: random(), size: 0.5 + 0.8 * random() }));
   return reliefTexture(512, 0.055, (u, v) => {
@@ -49,7 +62,7 @@ export function skinRelief(): DataTexture {
       }
     const pit = smoothstep(0.3 * size, 0, nearest);
     const lines = smoothstep(0.16, 0, second - nearest);
-    return 0.75 - 0.5 * pit - 0.26 * lines;
+    return 0.75 - pitDepth * pit - lineDepth * lines;
   });
 }
 

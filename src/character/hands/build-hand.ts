@@ -7,7 +7,7 @@ import { bindToInfluences, skinPositions, unskin, type SkinWeights } from '../ri
 import { joinSkinned, type Morph, type SkinnedPart } from '../skinned-part';
 import { lettingGoMatrices } from './letting-go';
 import { directionToCharacter, handFromCharacter, handToCharacter } from './placement';
-import { FOREARM_INSIDE_SLEEVE, curledFlesh, digitSegments, nailEdge, nailPlates, palm, sculptHand, type HandShape } from './sculpt';
+import { FOREARM_INSIDE_SLEEVE, curledFlesh, digitSegments, nailPlates, onNail, palm, sculptHand, type HandShape, type OnNail } from './sculpt';
 
 const SCULPT_CELL = 0.1;
 /** How gradually skin passes from one bone to the next: the grip never moves, the fist opens. */
@@ -123,9 +123,10 @@ function complexion(sculpted: Float32Array, shape: HandShape, closed: Float32Arr
   const pointOf = (points: Float32Array, v: number): Vec3 => [points[v * 3]!, points[v * 3 + 1]!, points[v * 3 + 2]!];
   for (let v = 0; v < count; v++) {
     const point = pointOf(closed, v);
-    const nail = smoothstep(1.03, 0.96, Math.min(...nails.map((plate) => nailEdge(plate, ...pointOf(sculpted, v)))));
-    colour.set([...handColour(point, nail), ambient[v]!], v * 4);
-    surface.set([lerp(lerp(0.84, 0.95, overKnuckles(point)), 0.42, nail), 1, 0.12, 0.7 * (1 - nail)], v * 4);
+    const at = nails.map((plate) => onNail(plate, pointOf(sculpted, v))).reduce((near, other) => (other.edge < near.edge ? other : near));
+    const nail = smoothstep(1.03, 0.96, at.edge);
+    colour.set([...mix3(skinTone(point), nailTone(at), nail), ambient[v]!], v * 4);
+    surface.set([lerp(lerp(0.74, 0.86, overKnuckles(point)), 0.36, nail), 1, 0.12, 0.9 * (1 - nail)], v * 4);
   }
   return { color: { array: colour, size: 4 }, aSurface: { array: surface, size: 4 } };
 }
@@ -142,11 +143,24 @@ function overKnuckles([a, b]: Vec3): number {
   return Math.max(smoothstep(7.2, 8.6, a) * smoothstep(0.2, 1, b), smoothstep(9.8, 10.9, a) * smoothstep(-2.2, -3.2, b));
 }
 
-/** The colour of his face and neck, slightly redder at the knuckles and fingertips, paler and pinker under the nails. */
-function handColour(point: Vec3, nail: number): Vec3 {
+/** Linear colours, measured on his face and neck so the hands belong to the same man: where little blood shows, and where much does. */
+const [PALE, FLUSHED, SALLOW]: readonly Vec3[] = [[0.62, 0.345, 0.283], [0.56, 0.228, 0.18], [0.55, 0.34, 0.25]];
+
+/** Blotched all over, redder at the knuckles, finger joints and fingertips. */
+function skinTone(point: Vec3): Vec3 {
   const [a, b, c] = point;
-  const mottle = fbm3(a * 0.8, b * 0.8, c * 0.8, 3);
-  const flush = clamp(0.2 + 0.4 * overKnuckles(point) + 0.25 * smoothstep(-3, -5.5, b) + 0.4 * mottle, 0, 1);
-  const skin: Vec3 = [lerp(0.5, 0.49, flush), lerp(0.285, 0.195, flush), lerp(0.235, 0.165, flush)];
-  return [lerp(skin[0], 0.58, nail), lerp(skin[1], 0.36, nail), lerp(skin[2], 0.3, nail)];
+  const blotches = fbm3(a * 0.7, b * 0.7, c * 0.7, 3);
+  const flecks = fbm3(a * 2.6 + 9, b * 2.6, c * 2.6, 2);
+  const flush = clamp(0.22 + 0.34 * overKnuckles(point) + 0.22 * smoothstep(-3, -5.5, b) + 0.75 * blotches + 0.35 * flecks, 0, 1);
+  return mix3(mix3(PALE, FLUSHED, flush), SALLOW, clamp(0.25 - blotches, 0, 0.6));
+}
+
+/** Pink over the bed, with a pale half moon at the root and a paler free edge. */
+function nailTone({ forward }: OnNail): Vec3 {
+  const moon = mix3([0.64, 0.375, 0.31], [0.7, 0.5, 0.42], smoothstep(-0.55, -0.72, forward));
+  return mix3(moon, [0.74, 0.66, 0.54], smoothstep(0.66, 0.78, forward));
+}
+
+function mix3(from: Vec3, to: Vec3, share: number): Vec3 {
+  return [lerp(from[0], to[0], share), lerp(from[1], to[1], share), lerp(from[2], to[2], share)];
 }
