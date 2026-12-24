@@ -29,7 +29,6 @@ const PRESSES: Record<Press, Control> = {
 };
 
 export interface Hud {
-  showProgress: (share: number) => void;
   ready: () => void;
   /** How much of the window, up from its lower edge, the controls take. */
   coveredHeight: () => number;
@@ -47,7 +46,7 @@ export interface Hud {
 
 /** On-screen keys: each control is a button and a keyboard shortcut for the same thing. */
 export function createHud(): Hud {
-  const loading = element('p', 'loading', 'Tailoring…');
+  const loading = element('p', 'loading', 'Dressing him…');
   loading.setAttribute('role', 'status');
   const panel = element('nav', 'controls');
   panel.setAttribute('aria-label', 'Controls');
@@ -71,7 +70,6 @@ export function createHud(): Hud {
   );
 
   return {
-    showProgress: (share) => (loading.textContent = `Tailoring… ${Math.round(share * 100)}%`),
     ready: () => {
       loading.remove();
       panel.hidden = false;
@@ -91,6 +89,13 @@ export function createHud(): Hud {
       document.body.append(notice);
     },
   };
+}
+
+/** Says plainly why nothing can be shown, in place of everything else. */
+export function explainNoPicture(reason: string): void {
+  const notice = element('p', 'loading', reason);
+  notice.setAttribute('role', 'alert');
+  document.body.replaceChildren(notice);
 }
 
 const withModifier = (event: KeyboardEvent) => event.metaKey || event.ctrlKey || event.altKey;

@@ -1,4 +1,4 @@
-import { clamp, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { clamp, lerp, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
 import type { Bounds } from '../../geometry/surface-nets';
 import { CUTTING_BODY, withArmRaised } from '../body/cutting-stance';
 import { bindToPaunch } from '../body/paunch';
@@ -19,6 +19,8 @@ export interface GarmentPattern {
   firmness: Sdf;
   /** 1 where elastic or a seam keeps the cloth on the body, 0 where it hangs free. */
   hold: Sdf;
+  /** How far the cloth can swing from the way it hangs, in metres, where nothing holds it. */
+  give: Sdf;
   /** How much of an opening's edge is turned back inside: 1 where it shows, less where another piece covers it. */
   hem: Sdf;
   /** Distance to the nearest sewn line, with opposite signs on its two sides. */
@@ -111,6 +113,8 @@ export const JACKET: GarmentPattern = {
     const hem = smoothstep(HEM_RIB * 0.9, HEM_RIB * 0.4, y - JACKET_HEM);
     return clamp(Math.max(cuff * 0.6, hem * 0.12, atNeckline(x, y, z), SHAPE_MEMORY), 0, 1);
   },
+  // Sleeves have the most room; over his shoulders the cloth lies on him.
+  give: (x, y, z) => lerp(lerp(0.012, 0.034, smoothstep(1.44, 1.2, y)), 0.034, smoothstep(0.02, 0.2, downSleeve(x, y, z))),
   hem: (x, y, z) => 1 - atNeckline(x, y, z),
   seam: (x, y, z) =>
     nearestSeam(
@@ -199,6 +203,7 @@ export const TROUSERS: GarmentPattern = {
   },
   firmness: (_x, y) => KNIT_FIRMNESS + 0.3 * smoothstep(0.6, 0.45, y),
   hold: (_x, y, z) => Math.max(SHAPE_MEMORY, smoothstep(0.035, 0.01, aboveCuff(y, z)) * 0.5, smoothstep(TROUSER_WAIST - 0.05, TROUSER_WAIST - 0.02, y)),
+  give: (_x, y) => lerp(0.016, 0.045, smoothstep(0.92, 0.55, y)),
   hem: () => 1,
   seam: (x, y, z) => {
     const ax = Math.abs(x);

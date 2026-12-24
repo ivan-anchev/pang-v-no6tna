@@ -1,39 +1,41 @@
-import { Timer, Vector2, Vector3 } from 'three';
-import { AT_REST, FLOOR_LIMIT, HANDS, LEGS, createXiaoPang, hairViewport, type Fighter, type Moment } from './character';
+import { Timer, Vector3 } from 'three';
+import { AT_REST, FLOOR_LIMIT, HANDS, LEGS, createXiaoPang, type Fighter, type Moment } from './character';
 import { StageCamera, VIEWS, type View } from './stage/cameras';
-import { createHud, type Hud } from './stage/hud';
-import { createRenderer, createStage } from './stage/stage';
+import { createHud, explainNoPicture, type Hud } from './stage/hud';
+import { Picture } from './stage/picture';
+import { CannotDraw, createRenderer } from './stage/renderer';
+import { createStage } from './stage/stage';
 
 const MAX_PIXEL_RATIO = 2;
 /** Longest step the animation takes after a stall, so a hidden tab never skips through a punch. */
 const LONGEST_FRAME = 0.1;
 
 async function start(): Promise<void> {
-  const renderer = createRenderer();
+  const renderer = await createRenderer();
   document.body.prepend(renderer.domElement);
   const stage = createStage(renderer, FLOOR_LIMIT);
   const view = new StageCamera(renderer.domElement);
   const hud = createHud();
+  const picture = new Picture(renderer, stage.scene, view.camera);
 
   const fitToWindow = () => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
     renderer.setSize(innerWidth, innerHeight);
-    renderer.getDrawingBufferSize(hairViewport.value as Vector2);
+    picture.resize();
     view.resize(innerWidth, innerHeight, hud.coveredHeight());
   };
   fitToWindow();
   addEventListener('resize', fitToWindow);
 
-  const fighter = await createXiaoPang(hud.showProgress);
+  const fighter = await createXiaoPang(renderer);
   // He faces along the stage, so his way forward is the camera's right.
   fighter.object.rotation.y = Math.PI / 2;
   stage.scene.add(fighter.object);
-  await renderer.compileAsync(stage.scene, view.camera);
 
   if (!fighter.hasHead) hud.explainMissingHead();
   connectControls(hud, fighter, view);
-  let still = applyAddress(fighter, view, hud);
-  addEventListener('hashchange', () => (still = applyAddress(fighter, view, hud)));
+  let still = applyAddress(fighter, view, hud, picture);
+  addEventListener('hashchange', () => (still = applyAddress(fighter, view, hud, picture)));
   const timer = new Timer();
   timer.connect(document);
   renderer.setAnimationLoop((now) => {
@@ -44,7 +46,7 @@ async function start(): Promise<void> {
     stage.follow(fighter.place);
     hud.showDoing(fighter.doing);
     view.update();
-    renderer.render(stage.scene, view.camera);
+    picture.take();
   });
   hud.ready();
 }
@@ -66,9 +68,9 @@ function wearSunglasses(hud: Hud, fighter: Fighter, worn: boolean): void {
 
 /**
  * `#view=face` opens on another camera, and `#still=crouch:0.4+heavy:0.33` holds him that far into each.
- * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else, and `#sunglasses=off` takes them off. Returns whether the figure is held still.
+ * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else, `#sunglasses=off` takes them off, and `#bounce=off` stops surfaces lighting each other. Returns whether the figure is held still.
  */
-function applyAddress(fighter: Fighter, view: StageCamera, hud: Hud): boolean {
+function applyAddress(fighter: Fighter, view: StageCamera, hud: Hud, picture: Picture): boolean {
   const query = new URLSearchParams(location.hash.slice(1));
   const requested = VIEWS.find((name) => name === query.get('view')) ?? ('side' satisfies View);
   view.show(requested);
@@ -77,6 +79,7 @@ function applyAddress(fighter: Fighter, view: StageCamera, hud: Hud): boolean {
   if (from && at) view.look(parsePoint(from), parsePoint(at));
 
   wearSunglasses(hud, fighter, query.get('sunglasses') !== 'off');
+  picture.bounce = query.get('bounce') !== 'off';
 
   const still = query.get('still');
   if (still === null) return false;
@@ -100,4 +103,7 @@ function parsePoint(text: string): Vector3 {
   return new Vector3(x, y, z);
 }
 
-void start();
+start().catch((error: unknown) => {
+  explainNoPicture(error instanceof CannotDraw ? error.message : 'Something went wrong while he was getting ready. The browser console says what.');
+  throw error;
+});

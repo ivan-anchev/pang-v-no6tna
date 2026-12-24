@@ -1,0 +1,127 @@
+/**
+ * Hair as the graphics card reads it: thousands of hairs, each a polyline, in a few bytes a point. The hairs lie
+ * in random order, so any number of them from the start is an even sample of the whole.
+ */
+export interface PackedStrands {
+  strandCount: number;
+  pointsPerStrand: number;
+  /** The corner and the size of the box the points are measured in, in centimetres. */
+  corner: Vec3;
+  size: Vec3;
+  /** Two words a point. See `packPoint`. */
+  points: Uint32Array;
+  /** Two words a hair. See `packStrand`. */
+  strands: Uint32Array;
+  /** Furthest a morph moves a point along any axis, in centimetres. */
+  reach: number;
+  /** One word a point for each morph. See `packMove`. */
+  morphs: Uint32Array[];
+}
+
+/** The same hairs as they were modelled: polylines with `pointsPerStrand` points each. */
+export interface LooseStrands {
+  pointsPerStrand: number;
+  positions: Float32Array;
+  /** Out of the skin, to light a hair as part of the mass. */
+  normals: Float32Array;
+  colours: Float32Array;
+  /** Per point, though each hair has only one of each: its width in centimetres, a random shade, and how exposed it is. */
+  looks: Float32Array;
+  morphs: Float32Array[];
+}
+
+type Vec3 = [number, number, number];
+
+/** Bits an axis of a position gets, and of a morph's move. */
+export const POSITION_BITS = 14;
+export const MOVE_BITS = 10;
+/** Brightness along a hair, against its brightest point. */
+export const SHADE_BITS = 6;
+/** The largest values a hair's width (centimetres) and exposure can have. */
+export const WIDEST = 0.02;
+export const MOST_EXPOSED = 1.28;
+
+export function packStrands(loose: LooseStrands, random: () => number): PackedStrands {
+  const { pointsPerStrand, positions } = loose;
+  const pointCount = positions.length / 3;
+  const strandCount = pointCount / pointsPerStrand;
+  const { corner, size } = boxRound(positions);
+  const reach = Math.max(1e-6, ...loose.morphs.map((moves) => moves.reduce((most, move) => Math.max(most, Math.abs(move)), 0)));
+  const packed: PackedStrands = {
+    strandCount, pointsPerStrand, corner, size, reach,
+    points: new Uint32Array(pointCount * 2),
+    strands: new Uint32Array(strandCount * 2),
+    morphs: loose.morphs.map(() => new Uint32Array(pointCount)),
+  };
+  shuffled(strandCount, random).forEach((from, to) => {
+    const brightest = brightestPoint(loose, from);
+    packed.strands.set(packStrand(loose, brightest), to * 2);
+    for (let step = 0; step < pointsPerStrand; step++) {
+      const [source, target] = [from * pointsPerStrand + step, to * pointsPerStrand + step];
+      packed.points.set(packPoint(loose, source, { corner, size }, loose.colours[source * 3 + 1]! / loose.colours[brightest * 3 + 1]!), target * 2);
+      packed.morphs.forEach((moves, m) => (moves[target] = packMove(vectorAt(loose.morphs[m]!, source), reach)));
+    }
+  });
+  return packed;
+}
+
+/** Position in 14 bits an axis, then the normal folded onto an octahedron in 8 bits each way, then 6 bits of shade. */
+function packPoint({ positions, normals }: LooseStrands, point: number, { corner, size }: { corner: Vec3; size: Vec3 }, shade: number): [number, number] {
+  const [x, y, z] = vectorAt(positions, point).map((value, axis) => quantise((value - corner[axis]!) / size[axis]!, POSITION_BITS)) as Vec3;
+  const [u, v] = foldOntoOctahedron(vectorAt(normals, point)).map((value) => quantise(value * 0.5 + 0.5, 8)) as [number, number];
+  return [(x | (y << 14) | ((z & 0xf) << 28)) >>> 0, ((z >> 4) | (u << 10) | (v << 18) | (quantise(shade, SHADE_BITS) << 26)) >>> 0];
+}
+
+/** Square root of the colour in 10 bits a channel, then the width in 16 bits, and the shade and exposure in 8 each. */
+function packStrand({ colours, looks }: LooseStrands, brightest: number): [number, number] {
+  const [r, g, b] = vectorAt(colours, brightest).map((value) => quantise(Math.sqrt(value), 10)) as Vec3;
+  const [width, shade, exposure] = vectorAt(looks, brightest);
+  return [
+    (r | (g << 10) | (b << 20)) >>> 0,
+    (quantise(width / WIDEST, 16) | (quantise(shade, 8) << 16) | (quantise(exposure / MOST_EXPOSED, 8) << 24)) >>> 0,
+  ];
+}
+
+function packMove(move: Vec3, reach: number): number {
+  const [x, y, z] = move.map((value) => quantise((value / reach) * 0.5 + 0.5, MOVE_BITS)) as Vec3;
+  return (x | (y << 10) | (z << 20)) >>> 0;
+}
+
+function quantise(share: number, bits: number): number {
+  const most = 2 ** bits - 1;
+  return Math.round(Math.min(Math.max(share, 0), 1) * most);
+}
+
+function vectorAt(array: Float32Array, i: number): Vec3 {
+  return [array[i * 3]!, array[i * 3 + 1]!, array[i * 3 + 2]!];
+}
+
+function brightestPoint({ colours, pointsPerStrand }: LooseStrands, strand: number): number {
+  const points = Array.from({ length: pointsPerStrand }, (_, step) => strand * pointsPerStrand + step);
+  return points.reduce((best, point) => (colours[point * 3 + 1]! > colours[best * 3 + 1]! ? point : best));
+}
+
+function foldOntoOctahedron([x, y, z]: Vec3): [number, number] {
+  const sum = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
+  const [u, v] = [x / sum, y / sum];
+  if (z >= 0) return [u, v];
+  return [(1 - Math.abs(v)) * (u < 0 ? -1 : 1), (1 - Math.abs(u)) * (v < 0 ? -1 : 1)];
+}
+
+function boxRound(positions: Float32Array): { corner: Vec3; size: Vec3 } {
+  const [low, high]: [Vec3, Vec3] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+  positions.forEach((value, i) => {
+    low[i % 3] = Math.min(low[i % 3]!, value);
+    high[i % 3] = Math.max(high[i % 3]!, value);
+  });
+  return { corner: low, size: [high[0] - low[0], high[1] - low[1], high[2] - low[2]] };
+}
+
+function shuffled(count: number, random: () => number): number[] {
+  const order = Array.from({ length: count }, (_, i) => i);
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
+  return order;
+}

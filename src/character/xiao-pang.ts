@@ -1,14 +1,20 @@
 import {
-  DoubleSide, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material,
+  DoubleSide, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material,
 } from 'three';
-import { buildParts } from './build/build-parts';
+import type { WebGPURenderer } from 'three/webgpu';
+import { varying, vertexColor, vertexIndex } from 'three/tsl';
+import { loadParts } from './build/load-parts';
 import type { Parts } from './build/parts';
+import { LiveCloth } from './cloth/live-cloth';
+import { showCloth } from './cloth/wear';
+import { wornGarments } from './cloth/worn';
 import { Paunch } from './body/paunch';
 import { createCharacterRig } from './character-rig';
 import { bindSkin, createHeadFittings } from './head/create-head';
 import { LIPS, headToCharacter, inHeadSpace } from './head/head-space';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import { createCashmereMaterial } from './materials/cashmere';
+import type { HairMotion } from './materials/hair';
 import { createSkinMaterial } from './materials/skin';
 import { createTrainerKnitMaterial } from './materials/trainer-knit';
 import { knitRelief, skinRelief } from './materials/textures';
@@ -19,7 +25,7 @@ import { Vapour, type Breath } from './props/vapour';
 import type { Pose } from './rig/pose';
 import type { Rig } from './rig/rig';
 import { BIND_JOINTS, BONE_NAMES } from './rig/skeleton';
-import { DrapeBlend, garmentsOf } from './outfit/drape-blend';
+import { PoseProximity } from './rig/pose-proximity';
 import { toBufferGeometry, toSkinnedGeometry } from './to-buffer-geometry';
 
 /** A character the stage can place, light and drive without knowing how he is made. */
@@ -44,12 +50,12 @@ export interface Fighter {
   seek: (moment: Moment) => void;
 }
 
-export async function createXiaoPang(onProgress: (share: number) => void = () => {}): Promise<Fighter> {
-  const [parts, likeness] = await Promise.all([buildParts(onProgress), loadLikeness()]);
-  return assemble(parts, likeness);
+export async function createXiaoPang(renderer: WebGPURenderer): Promise<Fighter> {
+  const [parts, likeness] = await Promise.all([loadParts(), loadLikeness()]);
+  return assemble(renderer, parts, likeness);
 }
 
-function assemble(parts: Parts, likeness: Likeness | null): Fighter {
+function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | null): Fighter {
   const rig = createCharacterRig();
   const object = new Group();
   object.name = 'xiao-pang';
@@ -60,6 +66,7 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
   object.updateMatrixWorld(true);
   const skeleton = new Skeleton(BONE_NAMES.map((name) => rig.bones[name]));
   const materials = createMaterials();
+  const knit = knitRelief();
 
   const wear = (geometry: BufferGeometry, material: Material) => {
     const mesh = new SkinnedMesh(geometry, material);
@@ -71,11 +78,15 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
   };
   wear(toSkinnedGeometry(parts.handL), materials.skin);
   const fist = wear(toSkinnedGeometry(parts.handR), materials.skin);
-  const drapes = garmentsOf(parts).map((garment) => {
-    const mesh = wear(toSkinnedGeometry(garment.part), materials.cashmere);
-    return new DrapeBlend(mesh, garment, rig);
+  const { jacket, trousers } = wornGarments(parts);
+  const cloth = new LiveCloth(renderer, [jacket, trousers]);
+  object.add(showCloth(cloth, createCashmereMaterial(knit, varying(cloth.surface.facing.element(vertexIndex).w))));
+  const closeness = [jacket, trousers].map(({ poses, movedBy }) => new PoseProximity(poses, movedBy, rig));
+  const wearer = () => ({
+    matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(new Matrix4().makeTranslation(body.position))),
+    closeness: closeness.map((proximity) => proximity.weights()),
   });
-  wear(toSkinnedGeometry(parts.collar), materials.cashmere);
+  wear(toSkinnedGeometry(parts.collar), createCashmereMaterial(knit, vertexColor().a));
   wear(toSkinnedGeometry(parts.zipSlider), materials.zip);
   wear(toSkinnedGeometry(parts.tShirt), materials.cotton);
   for (const upper of [parts.shoeUpperL, parts.shoeUpperR]) wear(toSkinnedGeometry(upper), materials.trainerKnit);
@@ -85,11 +96,13 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
   rig.bones.handL.add(createIqos());
 
   const sunglasses = createSunglasses(parts, materials);
-  const mouth: Mesh[] = [];
+  let face: Mesh | undefined;
+  let hair: HairMotion | undefined;
   if (likeness) {
     const fittings = createHeadFittings(likeness);
     rig.bones.head.add(inHeadSpace('head').add(fittings.object, sunglasses));
-    mouth.push(wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief(), likeness)), fittings.beard);
+    face = wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief(), likeness));
+    hair = fittings.hair;
   }
 
   const paunch = new Paunch(rig);
@@ -98,16 +111,17 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
     const pose = animator.pose();
     rig.apply(pose);
     body.position.z = animator.place;
-    for (const drape of drapes) drape.update();
     fist.morphTargetInfluences = [pose.openR[0]];
     const [aroundStick, pursed] = pose.mouth;
-    for (const mesh of mouth) mesh.morphTargetInfluences = [aroundStick, pursed];
+    if (face) face.morphTargetInfluences = [aroundStick, pursed];
+    hair?.move([aroundStick, pursed], new Vector3());
     return pose;
   };
   const seek = (moment: Moment) => {
     animator.seek(moment);
     show();
     paunch.settle(animator.place);
+    cloth.settle(wearer());
     vapour.clear();
   };
   seek(AT_REST);
@@ -135,6 +149,7 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
       animator.advance(deltaSeconds);
       const pose = show();
       paunch.update(deltaSeconds, animator.place);
+      cloth.advance(deltaSeconds, wearer());
       vapour.update(deltaSeconds, breathOf(rig, pose, animator.place));
     },
     seek,
@@ -155,7 +170,6 @@ type Materials = ReturnType<typeof createMaterials>;
 function createMaterials() {
   return {
     skin: createSkinMaterial(skinRelief()),
-    cashmere: createCashmereMaterial(knitRelief()),
     zip: new MeshStandardMaterial({ color: 0xb9b6b0, roughness: 0.32, metalness: 1 }),
     cotton: new MeshStandardMaterial({ color: 0xd8d4cb, roughness: 0.95, vertexColors: true, side: DoubleSide }),
     trainerKnit: createTrainerKnitMaterial(),

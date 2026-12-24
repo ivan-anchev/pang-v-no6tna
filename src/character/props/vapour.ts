@@ -1,7 +1,8 @@
-import {
-  InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NormalBlending, PlaneGeometry, ShaderMaterial, Vector3,
-} from 'three';
+import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Vector3 } from 'three';
+import { MeshBasicNodeMaterial, type NodeMaterial } from 'three/webgpu';
+import { attribute, cameraProjectionMatrix, length, modelViewMatrix, positionGeometry, smoothstep, varying, vec3, vec4 } from 'three/tsl';
 import { createRandom } from '../../geometry/noise';
+import { valueNoise } from '../materials/surface';
 
 /** Puffs in the air at once, and how many he lets go each second at a full breath. */
 const MOST_PUFFS = 160;
@@ -91,40 +92,21 @@ export class Vapour {
   }
 }
 
-function createVapourMaterial(): ShaderMaterial {
-  return new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: NormalBlending,
-    vertexShader: `
-      attribute vec4 aPuff; // where it is, and its radius
-      attribute vec2 aFade; // age from 0 to 1, seed
-      varying vec2 vAt;
-      varying vec2 vFade;
-      void main() {
-        vAt = position.xy;
-        vFade = aFade;
-        vec4 centre = modelViewMatrix * vec4(aPuff.xyz, 1.0);
-        centre.xy += position.xy * aPuff.w;
-        gl_Position = projectionMatrix * centre;
-      }`,
-    fragmentShader: `
-      varying vec2 vAt;
-      varying vec2 vFade;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float noise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-      }
-      void main() {
-        float edge = 1.0 - smoothstep(0.0, 1.0, length(vAt));
-        vec2 at = vAt * 1.6 + vFade.y;
-        float wisp = 0.65 * noise(at * 1.4) + 0.35 * noise(at * 3.4 + vFade.x * 1.5);
-        float alpha = edge * edge * smoothstep(0.18, 0.85, wisp) * smoothstep(0.0, 0.06, vFade.x) * pow(1.0 - vFade.x, 1.6);
-        gl_FragColor = vec4(vec3(0.86, 0.88, 0.9), alpha * 0.2);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
+/** Quads that face the camera, each with a wisp of noise that opens up and thins out as it ages. */
+function createVapourMaterial(): NodeMaterial {
+  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  const [puff, fade] = [attribute('aPuff', 'vec4'), attribute('aFade', 'vec2')];
+  const [age, seed] = [varying(fade.x), varying(fade.y)];
+  const corner = positionGeometry.xy;
+  const centre = modelViewMatrix.mul(vec4(puff.xyz, 1));
+  material.positionNode = puff.xyz;
+  material.vertexNode = cameraProjectionMatrix.mul(vec4(centre.xy.add(corner.mul(puff.w)), centre.zw));
+
+  const at = varying(corner);
+  const edge = smoothstep(0, 1, length(at)).oneMinus();
+  const curl = at.mul(1.6).add(seed);
+  const wisp = valueNoise(vec3(curl.mul(1.4), 0)).mul(0.65).add(valueNoise(vec3(curl.mul(3.4).add(age.mul(1.5)), 7)).mul(0.35));
+  const thinning = smoothstep(0, 0.06, age).mul(age.oneMinus().pow(1.6));
+  material.colorNode = vec4(vec3(0.86, 0.88, 0.9), edge.mul(edge).mul(smoothstep(0.18, 0.85, wisp)).mul(thinning).mul(0.2));
+  return material;
 }

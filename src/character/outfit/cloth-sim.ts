@@ -1,5 +1,5 @@
 import { clamp } from '../../geometry/sdf';
-import { collectEdges } from '../../geometry/topology';
+import type { ClothLinks, Links } from './cloth-links';
 
 /** A tapered capsule the cloth must stay outside of, with last step's ends so contacts can drag cloth along. */
 export interface Collider {
@@ -16,12 +16,9 @@ export interface Collider {
 }
 
 interface ClothSetup {
+  /** Where each vertex starts. */
   positions: Float32Array;
-  indices: Uint32Array;
-  /** How much longer the fabric is cut than the shape it starts in, per edge. */
-  slack: (a: number, b: number) => number;
-  /** How strongly the fabric resists folding over a few centimetres, from 0 to 1, per pair of vertices. */
-  firmness: (a: number, b: number) => number;
+  links: ClothLinks;
   /** 0 = free, 1 = sewn to the body, per vertex. */
   hold: Float32Array;
   limb: Uint8Array;
@@ -32,8 +29,6 @@ const TIME_STEP = 1 / 60;
 const GRAVITY = 3;
 const ITERATIONS = 10;
 const BEND_STIFFNESS = 0.22;
-/** Firmness acts between vertices this many edges apart: the body of a thick knit, which makes few, broad folds. */
-const BODY_REACH = 3;
 const COMPRESSION_STIFFNESS = 0.85;
 const VELOCITY_KEPT = 0.88;
 const FRICTION = 0.55;
@@ -48,35 +43,16 @@ interface Contact {
   near: Uint32Array;
 }
 
-interface Links {
-  a: Uint32Array;
-  b: Uint32Array;
-  rest: Float32Array;
-}
-
-/** Position-based cloth. It only has to look right once settled: it runs while loading, never per frame. */
+/** Position-based cloth, for draping a garment over a pose. It only has to look right once settled: it runs while the parts are built, never per frame. */
 export class ClothSim {
   readonly positions: Float32Array;
   private readonly previous: Float32Array;
   private readonly velocities: Float32Array;
-  private readonly stretch: Links;
-  private readonly bend: Links;
-  private readonly body: Links;
-  private readonly firmness: Float32Array;
 
   constructor(private readonly setup: ClothSetup) {
     this.positions = setup.positions.slice();
     this.previous = setup.positions.slice();
     this.velocities = new Float32Array(setup.positions.length);
-    const edges = [...collectEdges(setup.indices).values()];
-    this.stretch = createLinks(edges.map(({ a, b }) => [a, b]), setup);
-    this.bend = createLinks(
-      edges.flatMap(({ opposite: [c, d] }): [number, number][] => (c === undefined || d === undefined ? [] : [[c, d]])),
-      setup,
-    );
-    const spans = acrossRings(edges, setup.positions.length / 3);
-    this.body = createLinks(spans, setup);
-    this.firmness = Float32Array.from(spans, ([a, b]) => setup.firmness(a, b));
   }
 
   /** Moves the cloth with the skinned shape it is worn on; `anchors` is where that shape is now. */
@@ -85,12 +61,13 @@ export class ClothSim {
   }
 
   step(anchors: Float32Array, colliders: readonly Collider[]): void {
+    const { stretch, bend, body, firmness } = this.setup.links;
     const contacts = colliders.map((collider): Contact => ({ collider, near: this.nearTo(collider) }));
     this.predict();
     for (let i = 0; i < ITERATIONS; i++) {
-      satisfy(this.positions, this.stretch, 1, COMPRESSION_STIFFNESS);
-      satisfy(this.positions, this.bend, BEND_STIFFNESS, BEND_STIFFNESS);
-      resistFolding(this.positions, this.body, this.firmness);
+      satisfy(this.positions, stretch, 1, COMPRESSION_STIFFNESS);
+      satisfy(this.positions, bend, BEND_STIFFNESS, BEND_STIFFNESS);
+      resistFolding(this.positions, body, firmness);
       this.holdSeams(anchors);
       if (i % 3 === 0) this.collide(contacts);
     }
@@ -166,40 +143,6 @@ export class ClothSim {
     for (let i = 0; i < positions.length; i++)
       velocities[i] = ((positions[i]! - previous[i]!) / TIME_STEP) * VELOCITY_KEPT;
   }
-}
-
-/** Pairs every vertex with those `BODY_REACH` edges away from it, each pair once. */
-function acrossRings(edges: readonly { a: number; b: number }[], count: number): [number, number][] {
-  const neighbours = Array.from({ length: count }, (): number[] => []);
-  for (const { a, b } of edges) {
-    neighbours[a]!.push(b);
-    neighbours[b]!.push(a);
-  }
-  return neighbours.flatMap((_, v) => {
-    const seen = new Set([v]);
-    let ring = [v];
-    for (let step = 0; step < BODY_REACH; step++) {
-      ring = [...new Set(ring.flatMap((at) => neighbours[at]!))].filter((at) => !seen.has(at));
-      ring.forEach((at) => seen.add(at));
-    }
-    return ring.filter((far, i) => far > v && i % 3 === 0).map((far): [number, number] => [v, far]);
-  });
-}
-
-function createLinks(pairs: [number, number][], { positions, slack }: ClothSetup): Links {
-  const rest = pairs.map(([a, b]) => {
-    const length = Math.hypot(
-      positions[a * 3]! - positions[b * 3]!,
-      positions[a * 3 + 1]! - positions[b * 3 + 1]!,
-      positions[a * 3 + 2]! - positions[b * 3 + 2]!,
-    );
-    return length * slack(a, b);
-  });
-  return {
-    a: Uint32Array.from(pairs, ([a]) => a),
-    b: Uint32Array.from(pairs, ([, b]) => b),
-    rest: Float32Array.from(rest),
-  };
 }
 
 /** Pushes pairs that have come too close apart again, and leaves the others be. */

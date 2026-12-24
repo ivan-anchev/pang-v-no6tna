@@ -1,5 +1,6 @@
-import { lerp, type Vec3 } from '../../geometry/sdf';
-import { collectEdges } from '../../geometry/topology';
+import type { Vec3 } from '../../geometry/sdf';
+import { collectEdges, type Share } from '../../geometry/topology';
+import type { Fabric } from './cloth-links';
 import type { GarmentPattern } from './patterns';
 
 /** How an edge turns back on itself, step by step, in metres: how far under the cloth it lies and how far back up along it. */
@@ -12,77 +13,69 @@ const EDGE_FOLD = [
 /** Rings of vertices to look at above an edge; more than the turned-in side is long. */
 const RINGS_UP = 3;
 
-interface Lip {
+/** The turned-in side of every opening: strips of cloth added on to a surface. Its vertices come after the surface's own. */
+export interface Lip {
+  /** The surface's triangles and the strips'. */
   indices: Uint32Array;
-  /** The outer vertex each vertex was copied from. */
-  source: number[];
-  /** 0 on the outside, rising to 1 up inside the opening. */
-  depth: number[];
-  extend: (
-    positions: Float32Array, normals: Float32Array, flat: Float32Array, pattern: GarmentPattern,
-  ) => { positions: Float32Array; normals: Float32Array };
+  turned: TurnedVertex[];
 }
 
-/** Turns every open edge back into the garment, which gives hems and cuffs their thickness. */
-export function foldOpenings(indices: Uint32Array, vertexCount: number): Lip {
+/** A vertex on the turned-in side. It lies against the cloth above the edge, however that flares or curls. */
+export interface TurnedVertex {
+  /** The vertex of the edge it was turned in from. */
+  edge: number;
+  /** The place on the cloth it lies behind, as a blend of the surface's vertices. */
+  behind: Share[];
+  /** The surface's vertex nearest to that place, which says which way the cloth faces there. */
+  nearest: number;
+  /** How far behind the cloth it lies, in metres. */
+  inward: number;
+  /** The next vertex up the cloth, for the very rim, which faces away from it. Further in, it faces against the cloth. */
+  rimBelow: number | null;
+  /** From just over 0 at the rim to 1 up inside the opening. */
+  depth: number;
+}
+
+/** Turns every open edge of a flat garment back into it, which gives hems and cuffs their thickness. `hem` says how much of an edge is turned in. */
+export function foldOpenings({ positions: flat, indices }: Fabric, hem: GarmentPattern['hem']): Lip {
+  const vertexCount = flat.length / 3;
   const edges = [...collectEdges(indices).values()];
   const open = edges.filter(({ opposite }) => opposite.length === 1);
   const rim = [...new Set(open.flatMap(({ a, b }) => [a, b]))];
   const slot = new Map(rim.map((v, i) => [v, i]));
   const ring = (level: number, v: number) => (level === 0 ? v : vertexCount + (level - 1) * rim.length + slot.get(v)!);
   const paths = pathsUpCloth(rim, neighboursOf(edges, vertexCount));
-  const source = Array.from({ length: vertexCount }, (_, v) => v);
-  const depth = source.map(() => 0);
-  EDGE_FOLD.forEach((_, level) => rim.forEach((v) => {
-    source.push(v);
-    depth.push((level + 1) / EDGE_FOLD.length);
+
+  const turned = EDGE_FOLD.flatMap(({ inward, back }, level) => rim.map((v, i): TurnedVertex => {
+    const showing = hem(flat[v * 3]!, flat[v * 3 + 1]!, flat[v * 3 + 2]!);
+    const { behind, nearest } = walk(paths[i]!, flat, back * showing);
+    return { edge: v, behind, nearest, inward, rimBelow: level === 0 ? paths[i]![1]![0]! : null, depth: (level + 1) / EDGE_FOLD.length };
   }));
   const strip: number[] = [];
   for (const { a, b } of open)
     for (let level = 0; level < EDGE_FOLD.length; level++)
       strip.push(ring(level, b), ring(level, a), ring(level + 1, a), ring(level, b), ring(level + 1, a), ring(level + 1, b));
-
-  return {
-    indices: Uint32Array.from([...indices, ...strip]),
-    source,
-    depth,
-    extend: (positions, normals, flat, pattern) => {
-      const outPositions = new Float32Array(source.length * 3);
-      const outNormals = new Float32Array(source.length * 3);
-      outPositions.set(positions);
-      outNormals.set(normals);
-      rim.forEach((v, i) => {
-        const upCloth = paths[i]!.map((vertices): ClothPoint => ({ at: average(positions, vertices), facing: unit(average(normals, vertices)) }));
-        const showing = pattern.hem(flat[v * 3]!, flat[v * 3 + 1]!, flat[v * 3 + 2]!);
-        EDGE_FOLD.forEach(({ inward, back }, level) => {
-          // The turned-in side lies against the cloth above the edge, however that flares or curls.
-          const { at, facing } = walk(upCloth, back * showing);
-          const to = ring(level + 1, v) * 3;
-          outPositions.set(at.map((value, axis) => value - facing[axis]! * inward), to);
-          outNormals.set((level === 0 ? directionBetween(upCloth[1]!.at, upCloth[0]!.at) : facing.map((value) => -value)), to);
-        });
-      });
-      return { positions: outPositions, normals: outNormals };
-    },
-  };
+  return { indices: Uint32Array.from([...indices, ...strip]), turned };
 }
 
-interface ClothPoint {
-  at: Vec3;
-  facing: Vec3;
-}
-
-/** The point of the cloth `distance` along a path. */
-function walk(path: readonly ClothPoint[], distance: number): ClothPoint {
+/** The place `distance` up a path, measured on the flat cloth. */
+function walk(path: readonly number[][], flat: Float32Array, distance: number): Pick<TurnedVertex, 'behind' | 'nearest'> {
   let left = distance;
   for (let i = 1; i < path.length; i++) {
     const [from, to] = [path[i - 1]!, path[i]!];
-    const length = Math.hypot(to.at[0] - from.at[0], to.at[1] - from.at[1], to.at[2] - from.at[2]);
-    if (left <= length) return { at: between(from.at, to.at, left / length), facing: unit(between(from.facing, to.facing, left / length)) };
+    const [start, end] = [average(flat, from), average(flat, to)];
+    const length = Math.hypot(end[0] - start[0], end[1] - start[1], end[2] - start[2]);
+    if (left <= length) {
+      const share = left / length;
+      return { behind: [...evenly(from, 1 - share), ...evenly(to, share)], nearest: (share < 0.5 ? from : to)[0]! };
+    }
     left -= length;
   }
-  return path.at(-1)!;
+  const last = path.at(-1)!;
+  return { behind: evenly(last, 1), nearest: last[0]! };
 }
+
+const evenly = (vertices: readonly number[], total: number) => vertices.map((v): Share => [v, total / vertices.length]);
 
 /** For each vertex of an edge, the vertices at every step from it straight into the cloth. */
 function pathsUpCloth(rim: readonly number[], neighbours: readonly (readonly number[])[]): number[][][] {
@@ -115,17 +108,4 @@ function neighboursOf(edges: readonly { a: number; b: number }[], vertexCount: n
 function average(values: Float32Array, vertices: readonly number[]): Vec3 {
   const along = (axis: 0 | 1 | 2) => vertices.reduce((sum, v) => sum + values[v * 3 + axis]!, 0) / vertices.length;
   return [along(0), along(1), along(2)];
-}
-
-function between(a: Vec3, b: Vec3, share: number): Vec3 {
-  return [lerp(a[0], b[0], share), lerp(a[1], b[1], share), lerp(a[2], b[2], share)];
-}
-
-function directionBetween(from: Vec3, to: Vec3): Vec3 {
-  return unit([to[0] - from[0], to[1] - from[1], to[2] - from[2]]);
-}
-
-function unit([x, y, z]: Vec3): Vec3 {
-  const length = Math.hypot(x, y, z) || 1;
-  return [x / length, y / length, z / length];
 }

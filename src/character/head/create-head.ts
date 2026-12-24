@@ -1,49 +1,49 @@
 import {
-  BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, Object3D, type BufferGeometry, type Material,
+  BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, Object3D, type BufferGeometry,
 } from 'three';
+import type { Node } from 'three/webgpu';
+import { float, smoothstep } from 'three/tsl';
 import { bindNeck } from '../body/neck';
-import { ribbons } from '../hair/strands';
-import { createHairMaterial } from '../materials/hair';
+import { createHair } from '../hair/create-hair';
+import { HairMotion } from '../materials/hair';
 import { createEyeball } from '../props/eyes';
 import { CENTIMETRE, HEAD_ORIGIN } from './head-space';
-import type { HairRegion, Likeness } from './load-likeness';
+import type { Likeness } from './load-likeness';
+
+/** Where the bun starts and how far back it goes, along z in head space. */
+const [TIED_AT, FURTHEST_BACK] = [-8.6, -14.5];
 
 /** Teeth as they look in the shade of a mouth that hardly opens. */
 const BEHIND_HIS_LIPS = 0x4a3a30;
 
-/** Everything on the head that isn't skin, in head space. The beard moves with the mouth it grows round. */
+/** Everything on the head that isn't skin, in head space. */
 export interface HeadFittings {
   object: Group;
-  beard: Mesh;
+  /** Moves the beard with the mouth it grows round, and swings what hangs loose. */
+  hair: HairMotion;
 }
 
 export function createHeadFittings(likeness: Likeness): HeadFittings {
   const object = new Group();
-  const hair = createHairMaterial('hair', { shine: 0.85, cover: 2, body: 'mass' });
-  const fine = createHairMaterial('fine-hair', { shine: 0.9, cover: 1, body: 'wisps' });
-  const coarse = createHairMaterial('beard', { shine: 0.35, cover: 1, body: 'wisps' });
-  const beard = createHair(likeness, 'beard', coarse);
+  const hair = new HairMotion();
+  const { scalp, loose, bun, beard, brows } = likeness.strands;
   object.add(
     ...likeness.eyes.map(placeEyeball),
     new Mesh(likeness.teeth, new MeshPhysicalMaterial({ color: BEHIND_HIS_LIPS, roughness: 0.5, envMapIntensity: 0.2 })),
     new Mesh(likeness.gums, new MeshPhysicalMaterial({ color: 0x5a2522, roughness: 0.4 })),
-    createHair(likeness, 'scalp', hair),
-    createHair(likeness, 'loose', fine),
-    createHair(likeness, 'bun', hair),
-    beard,
-    createHair(likeness, 'brows', coarse),
+    createHair(scalp, { shine: 0.85, cover: 2, body: 'mass', loose: combedDown }, hair),
+    createHair(loose, { shine: 0.9, cover: 1, body: 'wisps', loose: flyaway }, hair),
+    createHair(bun, { shine: 0.85, cover: 2, body: 'mass', loose: hanging }, hair),
+    createHair(beard, { shine: 0.35, cover: 1, body: 'wisps', loose: combedDown }, hair),
+    createHair(brows, { shine: 0.35, cover: 1, body: 'wisps', loose: combedDown }, hair),
   );
-  return { object, beard };
+  return { object, hair };
 }
 
-function createHair(likeness: Likeness, region: HairRegion, material: Material): Mesh {
-  const mesh = new Mesh(ribbons(likeness.strands[region]), material);
-  mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
-  // See-through hair goes before the lenses in front of it.
-  if (material.transparent) mesh.renderOrder = -1;
-  return mesh;
-}
+const combedDown = () => float(0);
+/** The bun gives more the further it hangs out from where it is tied. */
+const hanging = (at: Node<'vec3'>) => smoothstep(TIED_AT, FURTHEST_BACK, at.z);
+const flyaway = (_at: Node<'vec3'>, along: Node<'float'>) => along.mul(along).mul(0.8);
 
 function placeEyeball(anchor: Object3D): Mesh {
   const eye = createEyeball(anchor.userData['radius']);

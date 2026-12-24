@@ -1,0 +1,63 @@
+import type { DepthTexture, DirectionalLight } from 'three';
+import type { Node } from 'three/webgpu';
+import {
+  Fn, If, Loop, clamp, float, frameId, interleavedGradientNoise, ivec2, max, screenCoordinate, texture, textureLoad, vec2, vogelDiskSample,
+} from 'three/tsl';
+
+const LOOKS = 10;
+const SAMPLES = 14;
+/** The furthest a surface is looked for between a point and the light, in metres: beyond it shadows get no softer. */
+const FURTHEST = 1.6;
+/** Sharpest edge a shadow has, in texels of the shadow map. */
+const SHARPEST = 1.3;
+
+/** What three.js hands a shadow filter: the light's depth picture, and where in it the point being lit is. */
+type ShadowLookup = {
+  depthTexture: DepthTexture;
+  shadowCoord: Node<'vec3'>;
+};
+
+/**
+ * Shadows as a lamp of some size casts them: sharp where things touch, softer the further the shadow falls.
+ * `lamp` is half the lamp's width over its distance. The noise it leaves is smoothed out from frame to frame.
+ */
+export function castSoftShadows({ shadow }: DirectionalLight, lamp: number): void {
+  const { left, right, top, bottom, near, far } = shadow.camera;
+  const metres = vec2(right - left, top - bottom);
+  const deep = far - near;
+  const texels = shadow.mapSize.x;
+
+  const filter = Fn(({ depthTexture, shadowCoord }: ShadowLookup) => {
+    const at = shadowCoord.xy.toVar();
+    const depth = shadowCoord.z.toVar();
+    const turn = interleavedGradientNoise(screenCoordinate.xy.add(float(frameId.mod(64)).mul(5.588238))).mul(2 * Math.PI).toVar();
+
+    // How far away, on average, is whatever stands between here and the lamp?
+    const reach = vec2(FURTHEST * lamp).div(metres).mul(0.5);
+    const [blocked, between] = [float(0).toVar(), float(0).toVar()];
+    Loop(LOOKS, ({ i }) => {
+      const spot = at.add(vogelDiskSample(i, LOOKS, turn).mul(reach));
+      const nearest = textureLoad(depthTexture, ivec2(clamp(spot, 0, 0.9999).mul(texels))).r;
+      const gap = depth.sub(nearest).sub(vogelDiskSample(i, LOOKS, turn).length().mul(FURTHEST * lamp * 0.5 / deep));
+      If(gap.greaterThan(0), () => {
+        blocked.addAssign(1);
+        between.addAssign(gap);
+      });
+    });
+
+    const lit = float(1).toVar();
+    If(blocked.greaterThan(0), () => {
+      const blur = max(between.div(blocked).mul(deep * lamp), metres.x.mul(SHARPEST / texels)).toVar();
+      lit.assign(0);
+      Loop(SAMPLES, ({ i }) => {
+        const offset = vogelDiskSample(i, SAMPLES, turn).mul(blur).toVar();
+        // The wider it looks, the more a sloping surface would shade itself.
+        const slope = offset.length().mul(0.8 / deep);
+        lit.addAssign(texture(depthTexture, at.add(offset.div(metres))).compare(depth.sub(slope)));
+      });
+      lit.divAssign(SAMPLES);
+    });
+    return lit;
+  });
+  shadow.filterNode = filter as unknown as typeof shadow.filterNode;
+}

@@ -25,10 +25,39 @@ export function collectEdges(indices: Uint32Array): Map<number, Edge> {
 
 export interface Subdivision {
   indices: Uint32Array;
-  /** The two parents of each vertex; an original vertex has itself twice. */
-  parents: (readonly [number, number])[];
-  /** Applies Loop's smoothing rules to per-vertex triples. */
-  smooth: (positions: Float32Array) => Float32Array;
+  /** Loop's smoothing rules: how each new vertex blends the original ones. */
+  stencil: Stencil;
+}
+
+/** Points that are each a blend of other points: the ones point `i` takes from are at `start[i]` up to `start[i + 1]`. */
+export interface Stencil {
+  start: Uint32Array;
+  from: Uint32Array;
+  weight: Float32Array;
+}
+
+/** One term of a blend. */
+export type Share = readonly [from: number, weight: number];
+
+export function createStencil(blends: readonly (readonly Share[])[]): Stencil {
+  const start = new Uint32Array(blends.length + 1);
+  blends.forEach((blend, i) => (start[i + 1] = start[i]! + blend.length));
+  const terms = blends.flat();
+  return { start, from: Uint32Array.from(terms, ([from]) => from), weight: Float32Array.from(terms, ([, weight]) => weight) };
+}
+
+/** The blend that makes point `i`. */
+export function blendAt({ start, from, weight }: Stencil, i: number): Share[] {
+  return Array.from({ length: start[i + 1]! - start[i]! }, (_, n) => [from[start[i]! + n]!, weight[start[i]! + n]!]);
+}
+
+/** Works the blends out for per-point triples. */
+export function applyStencil({ start, from, weight }: Stencil, points: Float32Array): Float32Array {
+  const out = new Float32Array((start.length - 1) * 3);
+  for (let i = 0; i < start.length - 1; i++)
+    for (let term = start[i]!; term < start[i + 1]!; term++)
+      for (let axis = 0; axis < 3; axis++) out[i * 3 + axis]! += points[from[term]! * 3 + axis]! * weight[term]!;
+  return out;
 }
 
 /** One level of Loop subdivision; the topology is worked out once and reused for every pose. */
@@ -39,11 +68,7 @@ export function subdivide(indices: Uint32Array, vertexCount: number): Subdivisio
   const rings = vertexRings(edges, vertexCount);
   return {
     indices: splitTriangles(indices, (a, b) => midpoint.get(edgeKey(a, b, stride))!),
-    parents: [
-      ...Array.from({ length: vertexCount }, (_, v) => [v, v] as const),
-      ...edges.map(({ a, b }) => [a, b] as const),
-    ],
-    smooth: (positions) => smoothLoop(positions, edges, rings),
+    stencil: createStencil([...rings.map(roundVertex), ...edges.map(alongEdge)]),
   };
 }
 
@@ -80,28 +105,16 @@ function vertexRings(edges: Edge[], vertexCount: number): Ring[] {
   return rings;
 }
 
-function smoothLoop(positions: Float32Array, edges: Edge[], rings: Ring[]): Float32Array {
-  const out = new Float32Array((rings.length + edges.length) * 3);
-  rings.forEach(({ neighbours, border }, v) => {
-    const ring = border.length === 2 ? border : neighbours;
-    const beta = border.length === 2 ? 1 / 8 : loopBeta(ring.length);
-    for (let axis = 0; axis < 3; axis++) {
-      let sum = 0;
-      for (const neighbour of ring) sum += positions[neighbour * 3 + axis]!;
-      out[v * 3 + axis] = positions[v * 3 + axis]! * (1 - beta * ring.length) + sum * beta;
-    }
-  });
-  edges.forEach(({ a, b, opposite }, e) => {
-    const [c, d] = opposite;
-    for (let axis = 0; axis < 3; axis++) {
-      const ends = positions[a * 3 + axis]! + positions[b * 3 + axis]!;
-      out[(rings.length + e) * 3 + axis] =
-        c === undefined || d === undefined || opposite.length > 2
-          ? ends / 2
-          : ends * 0.375 + (positions[c * 3 + axis]! + positions[d * 3 + axis]!) * 0.125;
-    }
-  });
-  return out;
+function roundVertex({ neighbours, border }: Ring, v: number): Share[] {
+  const ring = border.length === 2 ? border : neighbours;
+  const beta = border.length === 2 ? 1 / 8 : loopBeta(ring.length);
+  return [[v, 1 - beta * ring.length], ...ring.map((neighbour): Share => [neighbour, beta])];
+}
+
+function alongEdge({ a, b, opposite }: Edge): Share[] {
+  const [c, d] = opposite;
+  if (c === undefined || d === undefined || opposite.length > 2) return [[a, 0.5], [b, 0.5]];
+  return [[a, 0.375], [b, 0.375], [c, 0.125], [d, 0.125]];
 }
 
 function loopBeta(valence: number): number {

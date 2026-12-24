@@ -1,48 +1,89 @@
 import { Matrix4, Vector3 } from 'three';
 import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import { meshSdf } from '../../geometry/surface-nets';
-import { collectEdges, compact, subdivide, vertexNormals, type Edge, type Subdivision } from '../../geometry/topology';
+import { applyStencil, blendAt, collectEdges, compact, createStencil, subdivide, type Edge, type Share, type Stencil } from '../../geometry/topology';
 import { BODY, type BodyPart } from '../body/build';
 import { CUTTING_BODY, standForCutting } from '../body/cutting-stance';
 import type { Pose } from '../rig/pose';
 import type { Rig } from '../rig/rig';
 import { BONE_INDEX, BONE_NAMES } from '../rig/skeleton';
-import { averageWeights, skinPositions, unskin, unskinPositions, type SkinWeights } from '../rig/skinning';
-import type { Morph, SkinnedPart } from '../skinned-part';
+import { skinPositions, unskinPositions, type SkinWeights } from '../rig/skinning';
+import type { PartGeometry } from '../skinned-part';
+import { linkCloth, type ClothLinks, type Fabric } from './cloth-links';
 import { ClothSim, type Collider } from './cloth-sim';
-import { foldOpenings } from './openings';
+import { foldOpenings, type Lip } from './openings';
 import type { GarmentPattern } from './patterns';
 
 const FABRIC_CELL = 0.0135;
 const MOVE_STEPS = 45;
 const SETTLE_STEPS = 45;
 
-/**
- * Cuts a garment around the cutting stance, then drapes it over the body in each pose with a cloth
- * simulation. The first pose becomes the base shape and the others become morphs of it.
- */
-export function buildGarment(pattern: GarmentPattern, rig: Rig, poses: readonly Pose[]): SkinnedPart {
-  const cut = cutFabric(pattern);
-  const skin = pattern.bind(cut.positions);
-  const fine = subdivide(cut.indices, cut.positions.length / 3);
-  const fineSkin = averageWeights(skin, fine.parents);
-
-  const drapes = drapeOverPoses(pattern, cut, skin, rig, poses).map(({ positions, matrices }) => {
-    const posed = fine.smooth(evenHems(pressFlat(relaxStrain(positions, cut, pattern), cut, pattern), cut, pattern));
-    const normals = vertexNormals(posed, fine.indices);
-    return { hollow: foldDepth(posed, normals, fine.indices), ...unskin({ positions: posed, normals }, fineSkin, matrices) };
-  });
-  return finishGarment(pattern, cut.positions, fine, fineSkin, drapes);
+/** A garment ready to be worn: a coarse cloth that moves, and the fine surface that goes along with it. */
+export interface Garment {
+  cloth: GarmentCloth;
+  surface: GarmentSurface;
 }
 
-/** Morphs from the garment as it hangs in `base` to how it hangs in each of `poses`. */
-export function drapeFurther(pattern: GarmentPattern, rig: Rig, base: Pose, poses: readonly Pose[]): Morph[] {
-  return buildGarment(pattern, rig, [base, ...poses]).morphs;
+/** What moves. Everything here is per vertex of the coarse cloth. */
+export interface GarmentCloth {
+  skin: SkinWeights;
+  links: ClothLinks;
+  /** How firmly it is sewn to the body, from 0 to 1. */
+  hold: Float32Array;
+  /** How far it can swing from the way it hangs, in metres. */
+  give: Float32Array;
+  /** The limb it is worn on. */
+  limb: Uint8Array;
+  /** Room it leaves over the hips and thighs for clothes worn underneath, in metres. */
+  overHips: number;
 }
 
-interface Fabric {
-  positions: Float32Array;
+/** What is seen. Its vertices blend those of the cloth; the turned-in edges come last. */
+export interface GarmentSurface {
   indices: Uint32Array;
+  /** Where each vertex lies on the cloth, or the place on it that a turned-in one lies behind. */
+  stencil: Stencil;
+  /** How many vertices there are before the turned-in ones. */
+  outerCount: number;
+  /** For each turned-in vertex: the surface's vertex whose facing it shares, how far behind the cloth it is, and the vertex above it if it is on the very rim. */
+  turned: { nearest: Uint32Array; inward: Float32Array; rimBelow: Uint32Array };
+  extras: PartGeometry['extras'];
+}
+
+/** Stands in `rimBelow` for a vertex that isn't on the rim. */
+export const NOT_ON_RIM = 0xffffffff;
+
+/** Cuts a garment out around the cutting stance and sews on its edges. */
+export function buildGarment(pattern: GarmentPattern): Garment {
+  const fabric = cutFabric(pattern);
+  const skin = pattern.bind(fabric.positions);
+  const at = placeOf(fabric);
+  const each = <Result>(of: (...place: Vec3) => Result) => Array.from({ length: fabric.positions.length / 3 }, (_, v) => of(...at(v)));
+  return {
+    cloth: {
+      skin,
+      links: linkCloth(fabric, weaveOf(pattern, fabric)),
+      hold: Float32Array.from(each(pattern.hold)),
+      give: Float32Array.from(each(pattern.give)),
+      limb: limbsOf(skin),
+      overHips: pattern.overHips,
+    },
+    surface: finishSurface(pattern, fabric),
+  };
+}
+
+/** How the garment hangs on him in each of `poses`, coming from `base` one after the other: positions of the coarse cloth, in the bind pose. */
+export function drapeGarment(pattern: GarmentPattern, rig: Rig, base: Pose, poses: readonly Pose[]): Float32Array[] {
+  const fabric = cutFabric(pattern);
+  const skin = pattern.bind(fabric.positions);
+  return drapeOverPoses(pattern, fabric, skin, rig, [base, ...poses]).slice(poses.length === 0 ? 0 : 1).map(({ positions, matrices }) => {
+    const finished = evenHems(pressFlat(relaxStrain(positions, fabric, pattern), fabric, pattern), fabric, pattern);
+    return unskinPositions(finished, skin, matrices);
+  });
+}
+
+function placeOf({ positions }: Fabric): (v: number) => Vec3 {
+  return (v) => [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
 }
 
 function cutFabric({ shape, bounds, cut }: GarmentPattern): Fabric {
@@ -66,20 +107,30 @@ function trimToCut(positions: Float32Array, cut: GarmentPattern['cut']): void {
   }
 }
 
+function weaveOf(pattern: GarmentPattern, fabric: Fabric) {
+  const at = placeOf(fabric);
+  return {
+    slack: (a: number, b: number) => edgeSlack(pattern, at(a), at(b)),
+    firmness: (a: number, b: number) => pattern.firmness(...middle(at(a), at(b))),
+  };
+}
+
+function limbsOf(skin: SkinWeights): Uint8Array {
+  return Uint8Array.from({ length: skin.weights.length / 4 }, (_, v) => limbOf(BONE_NAMES[skin.indices[v * 4]!]!));
+}
+
 interface Drape {
   positions: Float32Array;
   matrices: Matrix4[];
 }
 
 function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeights, rig: Rig, poses: readonly Pose[]): Drape[] {
-  const count = fabric.positions.length / 3;
-  const at = (v: number): Vec3 => [fabric.positions[v * 3]!, fabric.positions[v * 3 + 1]!, fabric.positions[v * 3 + 2]!];
+  const at = placeOf(fabric);
   const sim = new ClothSim({
-    ...fabric,
-    slack: (a, b) => edgeSlack(pattern, at(a), at(b)),
-    firmness: (a, b) => pattern.firmness(...middle(at(a), at(b))),
-    hold: Float32Array.from({ length: count }, (_, v) => pattern.hold(...at(v))),
-    limb: Uint8Array.from({ length: count }, (_, v) => limbOf(BONE_NAMES[skin.indices[v * 4]!]!)),
+    positions: fabric.positions,
+    links: linkCloth(fabric, weaveOf(pattern, fabric)),
+    hold: Float32Array.from({ length: fabric.positions.length / 3 }, (_, v) => pattern.hold(...at(v))),
+    limb: limbsOf(skin),
   });
   standForCutting(rig.bones);
   const bind = unskinPositions(fabric.positions, skin, rig.skinMatrices());
@@ -87,7 +138,7 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
     from: Float64Array.from(part.from), to: Float64Array.from(part.to),
     previousFrom: Float64Array.from(part.from), previousTo: Float64Array.from(part.to),
     fromRadius: part.fromRadius, toRadius: part.toRadius, limb: limbOf(part.bone),
-    padding: /^(hips|spine|thigh)/.test(part.bone) ? pattern.overHips : 0,
+    padding: isUnderTrousers(part.bone) ? pattern.overHips : 0,
   }));
 
   let anchors = fabric.positions.slice();
@@ -197,10 +248,15 @@ function edgeSlack(pattern: GarmentPattern, a: Vec3, b: Vec3): number {
   return Math.sqrt((along * cos) ** 2 + across * across * (1 - cos * cos));
 }
 
-function limbOf(bone: string): number {
+/** 0 for the trunk, then one number for each arm and leg. */
+export function limbOf(bone: string): number {
   if (/^(upperArm|forearm|wrist|hand)/.test(bone)) return bone.endsWith('L') ? 1 : 2;
   if (/^(thigh|shin|foot|toes)/.test(bone)) return bone.endsWith('L') ? 3 : 4;
   return 0;
+}
+
+export function isUnderTrousers(bone: string): boolean {
+  return /^(hips|spine|thigh)/.test(bone);
 }
 
 function moveCollider(collider: Collider, part: BodyPart, matrix: Matrix4): void {
@@ -210,98 +266,57 @@ function moveCollider(collider: Collider, part: BodyPart, matrix: Matrix4): void
   new Vector3(...part.to).applyMatrix4(matrix).toArray(collider.to);
 }
 
-/** How far each vertex sits below its smoothed surroundings: positive in the valleys of folds. */
-function foldDepth(positions: Float32Array, normals: Float32Array, indices: Uint32Array): Float32Array {
-  const edges = [...collectEdges(indices).values()];
-  const count = positions.length / 3;
-  let smooth = positions;
-  for (let pass = 0; pass < 14; pass++) {
-    const sum = new Float32Array(positions.length);
-    const degree = new Uint8Array(count);
-    for (const { a, b } of edges) {
-      degree[a]!++;
-      degree[b]!++;
-      for (let axis = 0; axis < 3; axis++) {
-        sum[a * 3 + axis]! += smooth[b * 3 + axis]!;
-        sum[b * 3 + axis]! += smooth[a * 3 + axis]!;
-      }
-    }
-    smooth = sum.map((value, i) => value / degree[(i / 3) | 0]!);
-  }
-  return Float32Array.from({ length: count }, (_, v) => {
-    const i = v * 3;
-    return (
-      (smooth[i]! - positions[i]!) * normals[i]! +
-      (smooth[i + 1]! - positions[i + 1]!) * normals[i + 1]! +
-      (smooth[i + 2]! - positions[i + 2]!) * normals[i + 2]!
-    );
-  });
+/** The surface that is seen: the cloth made smooth, with its edges turned in, and what the knit needs to know about each place on it. */
+function finishSurface(pattern: GarmentPattern, fabric: Fabric): GarmentSurface {
+  const fine = subdivide(fabric.indices, fabric.positions.length / 3);
+  const flat = applyStencil(fine.stencil, fabric.positions);
+  const outerCount = flat.length / 3;
+  const lip = foldOpenings({ positions: flat, indices: fine.indices }, pattern.hem);
+  const { turned } = lip;
+  return {
+    indices: lip.indices,
+    outerCount,
+    stencil: createStencil([
+      ...Array.from({ length: outerCount }, (_, v) => blendAt(fine.stencil, v)),
+      ...turned.map(({ behind }) => blendOfBlends(behind, fine.stencil)),
+    ]),
+    turned: {
+      nearest: Uint32Array.from(turned, ({ nearest }) => nearest),
+      inward: Float32Array.from(turned, ({ inward }) => inward),
+      rimBelow: Uint32Array.from(turned, ({ rimBelow }) => rimBelow ?? NOT_ON_RIM),
+    },
+    extras: describeCloth(pattern, flat, lip),
+  };
 }
 
-/** Vertex colours that carry the depth of folds in their alpha, the only shader input that changes with the drape. */
-function foldShades({ hollow }: FineDrape, source: readonly number[]): Float32Array {
-  const shades = new Float32Array(source.length * 4).fill(1);
-  source.forEach((from, v) => (shades[v * 4 + 3] = hollow[from]!));
-  return shades;
+/** A blend of points that are themselves blends, in terms of what those are made of. */
+function blendOfBlends(blend: readonly Share[], stencil: Stencil): Share[] {
+  const total = new Map<number, number>();
+  for (const [point, share] of blend) for (const [from, weight] of blendAt(stencil, point)) total.set(from, (total.get(from) ?? 0) + weight * share);
+  return [...total];
 }
 
-interface FineDrape {
-  positions: Float32Array;
-  normals: Float32Array;
-  hollow: Float32Array;
-}
-
-function finishGarment(
-  pattern: GarmentPattern, coarseCut: Float32Array, fine: Subdivision, skin: SkinWeights, drapes: readonly FineDrape[],
-): SkinnedPart {
-  const lip = foldOpenings(fine.indices, fine.parents.length);
-  const base = drapes[0]!;
-  const flat = fine.smooth(coarseCut);
-  const lipped = drapes.map((drape) => lip.extend(drape.positions, drape.normals, flat, pattern));
-  const source = (v: number) => lip.source[v]!;
-  const total = lip.source.length;
-
-  const extras: SkinnedPart['extras'] = {
+/** What the cashmere looks like at each vertex, which goes by where that lay on the flat garment. */
+function describeCloth(pattern: GarmentPattern, flat: Float32Array, { turned }: Lip): PartGeometry['extras'] {
+  const outerCount = flat.length / 3;
+  const total = outerCount + turned.length;
+  const extras = {
     // Where the vertex was on the flat garment: xyz drives the knit, w tells sleeves from body.
     aCloth: { array: new Float32Array(total * 4), size: 4 },
     aFinish: { array: new Float32Array(total * 3), size: 3 },
-    color: { array: foldShades(base, lip.source), size: 4 },
     aRib: { array: new Float32Array(total * 2), size: 2 },
     aZip: { array: new Float32Array(total * 2), size: 2 },
   };
   for (let v = 0; v < total; v++) {
-    const s = source(v) * 3;
+    const inside = turned[v - outerCount];
+    const s = (inside?.edge ?? v) * 3;
     const [x, y, z] = [flat[s]!, flat[s + 1]!, flat[s + 2]!];
-    const grain = pattern.grain(x, y, z);
     const { amount, angle } = pattern.rib(x, y, z);
-    const inside = lip.depth[v]!;
-    extras['aCloth']!.array.set([x, y, z, grain[0]], v * 4);
-    extras['aFinish']!.array.set([pattern.seam(x, y, z), amount, inside], v * 3);
-    extras['aRib']!.array.set([Math.cos(angle), Math.sin(angle)], v * 2);
     const { across, parted } = pattern.zip(x, y, z);
-    extras['aZip']!.array.set([across, parted], v * 2);
+    extras.aCloth.array.set([x, y, z, pattern.grain(x, y, z)[0]], v * 4);
+    extras.aFinish.array.set([pattern.seam(x, y, z), amount, inside?.depth ?? 0], v * 3);
+    extras.aRib.array.set([Math.cos(angle), Math.sin(angle)], v * 2);
+    extras.aZip.array.set([across, parted], v * 2);
   }
-
-  const skinIndices = new Uint16Array(total * 4);
-  const skinWeights = new Float32Array(total * 4);
-  for (let v = 0; v < total; v++) {
-    const s = source(v) * 4;
-    skinIndices.set(skin.indices.subarray(s, s + 4), v * 4);
-    skinWeights.set(skin.weights.subarray(s, s + 4), v * 4);
-  }
-  const [first, ...rest] = lipped.map((drape, i) => ({ ...drape, colours: foldShades(drapes[i]!, lip.source) }));
-  const changeFrom = (before: Float32Array, after: Float32Array) => after.map((value, i) => value - before[i]!);
-  return {
-    positions: first!.positions,
-    normals: first!.normals,
-    indices: lip.indices,
-    extras,
-    skinIndices,
-    skinWeights,
-    morphs: rest.map((drape) => ({
-      positions: changeFrom(first!.positions, drape.positions),
-      normals: changeFrom(first!.normals, drape.normals),
-      colours: changeFrom(first!.colours, drape.colours),
-    })),
-  };
+  return extras;
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../../geometry/sdf';
 import { foldOpenings } from './openings';
-import { TROUSERS } from './patterns';
 
 const AROUND = 48;
 const ROWS = 8;
@@ -34,11 +33,13 @@ function flaredCuff() {
 
 describe('a turned-in edge', () => {
   const cuff = flaredCuff();
-  const vertexCount = cuff.positions.length / 3;
-  const lip = foldOpenings(cuff.indices, vertexCount);
-  const { positions } = lip.extend(cuff.positions, cuff.normals, cuff.positions, TROUSERS);
-  const turnedIn = Array.from({ length: positions.length / 3 - vertexCount }, (_, i) => (vertexCount + i) * 3)
-    .map((at) => ({ height: positions[at + 1]!, radius: Math.hypot(positions[at]!, positions[at + 2]!) }))
+  const lip = foldOpenings(cuff, () => 1);
+  const [positions, normals] = [cuff.positions, cuff.normals];
+  const turnedIn = lip.turned
+    .map(({ behind, nearest, inward }) => [0, 1, 2].map((axis) => (
+      behind.reduce((sum, [from, weight]) => sum + positions[from * 3 + axis]! * weight, 0) - normals[nearest * 3 + axis]! * inward
+    )) as unknown as Vec3)
+    .map(([x, y, z]) => ({ height: y, radius: Math.hypot(x, z) }))
     .filter(({ height }) => height < (ROWS * ROW_HEIGHT) / 2);
 
   it('stays inside the cloth however sharply that flares', () => {

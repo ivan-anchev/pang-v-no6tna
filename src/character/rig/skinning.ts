@@ -51,19 +51,6 @@ function writeStrongest(out: SkinWeights, vertex: number, perBone: Map<number, n
   });
 }
 
-/** Averages two vertices' bindings, for vertices added halfway along an edge. */
-export function averageWeights(source: SkinWeights, pairs: readonly (readonly [number, number])[]): SkinWeights {
-  const count = pairs.length;
-  const result: SkinWeights = { indices: new Uint16Array(count * 4), weights: new Float32Array(count * 4) };
-  const perBone = new Map<number, number>();
-  pairs.forEach((pair, v) => {
-    perBone.clear();
-    for (const from of pair) addWeights(perBone, source, from, 1);
-    writeStrongest(result, v, perBone);
-  });
-  return result;
-}
-
 /** Goes from one binding of the same vertices to another: `share` says how far, from 0 to 1, per vertex. */
 export function mixWeights(from: SkinWeights, to: SkinWeights, share: (vertex: number) => number): SkinWeights {
   const count = from.weights.length / 4;

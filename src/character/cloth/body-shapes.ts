@@ -1,0 +1,38 @@
+import { Matrix4, Vector3, Vector4 } from 'three';
+import { BODY } from '../body/build';
+import { isUnderTrousers, limbOf } from '../outfit/garment';
+import { BONE_INDEX } from '../rig/skeleton';
+
+/** Numbers of four a body part takes: its two ends with their radii, then its limb and whether trousers cover it. */
+export const PER_PART = 3;
+export const PART_COUNT = BODY.length;
+
+/** The body under the clothes, laid out for the graphics card as tapered capsules. */
+export class BodyShapes {
+  readonly now = blank();
+  readonly before = blank();
+  private readonly end = new Vector3();
+
+  /** Moves the body to where his bones are. */
+  follow(matrices: readonly Matrix4[]): void {
+    this.now.forEach((value, i) => this.before[i]!.copy(value));
+    BODY.forEach(({ bone, from, to, fromRadius, toRadius }, i) => {
+      const matrix = matrices[BONE_INDEX[bone]]!;
+      this.place(i * PER_PART, from, fromRadius, matrix);
+      this.place(i * PER_PART + 1, to, toRadius, matrix);
+      this.now[i * PER_PART + 2]!.set(limbOf(bone), isUnderTrousers(bone) ? 1 : 0, 0, 0);
+    });
+  }
+
+  /** Forgets where the body came from, for when he is put somewhere else in one jump. */
+  settle(): void {
+    this.now.forEach((value, i) => this.before[i]!.copy(value));
+  }
+
+  private place(slot: number, point: readonly [number, number, number], radius: number, matrix: Matrix4): void {
+    const { x, y, z } = this.end.set(...point).applyMatrix4(matrix);
+    this.now[slot]!.set(x, y, z, radius);
+  }
+}
+
+const blank = () => Array.from({ length: PART_COUNT * PER_PART }, () => new Vector4());

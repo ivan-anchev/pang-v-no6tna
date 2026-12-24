@@ -1,0 +1,228 @@
+import { Matrix4 } from 'three';
+import type { ComputeNode, Node } from 'three/webgpu';
+import {
+  Fn, If, Loop, abs, clamp, dot, float, instanceIndex, length, max, min, mix, select, tanh, uint, uniform, uniformArray, vec3, vec4,
+} from 'three/tsl';
+import { BONE_NAMES } from '../rig/skeleton';
+import { BodyShapes, PART_COUNT, PER_PART } from './body-shapes';
+import { fours, vectors, wholeFours, type Fours, type Vectors, type WholeFours } from './buffers';
+import type { ClothLayout } from './layout';
+import type { WornGarment } from './worn';
+
+/** Even, because each pass writes where the next one reads. */
+const PULLS = 6;
+/** How far past the average of what its links want a vertex goes, which gets there in fewer passes. */
+const EAGERNESS = 1.35;
+/** How much still air slows the cloth, per second. */
+const AIR = 1.1;
+/** Thickness of the cloth against his own limb, and against another, which wears a sleeve or a leg of its own, in metres. */
+const CLEARANCE = { own: 0.005, other: 0.014 };
+/** Furthest a vertex is moved out of his body at once: one that is deep inside is eased out, not thrown. */
+const EASED_OUT = 0.02;
+/** Nothing he wears moves faster than this, in metres a second. */
+const FASTEST = 30;
+
+/** Where his body is, for the cloth to follow. */
+export interface Wearer {
+  /** From the bind pose to where each bone is now, in the space the clothes are drawn in. */
+  matrices: readonly Matrix4[];
+  /** For each garment, how close he is to each of the poses it was draped in: shares of 1. */
+  closeness: readonly (readonly number[])[];
+}
+
+/** The part of a frame one step covers, from 0 to 1. */
+interface Step {
+  from: ReturnType<typeof share>;
+  to: ReturnType<typeof share>;
+  passes: ComputeNode[];
+}
+
+const share = () => uniform(0);
+
+/** Moves the coarse cloth. Every pass runs once for each of its vertices. */
+export class ClothMotion {
+  /** Where each vertex is, and 1 where it is free to move or 0 where it is sewn on. */
+  readonly at: Vectors;
+  readonly spans: WholeFours;
+  readonly links: Fours;
+
+  private readonly spare: Vectors;
+  private readonly started: Vectors;
+  private readonly velocity: Vectors;
+  /** Where each vertex would hang if he stood still, now and at the start of the frame. */
+  private readonly hanging: Vectors;
+  private readonly hungBefore: Vectors;
+  private readonly traits: Fours;
+
+  private readonly matrices = BONE_NAMES.map(() => new Matrix4());
+  private readonly bones = uniformArray<'mat4'>(this.matrices, 'mat4');
+  private readonly body = new BodyShapes();
+  private readonly bodyNow = uniformArray<'vec4'>(this.body.now, 'vec4');
+  private readonly bodyBefore = uniformArray<'vec4'>(this.body.before, 'vec4');
+  /** Per garment, how close he is to each pose it was draped in. */
+  private readonly closeness: number[][];
+  private readonly frame = uniform(1 / 60);
+  private readonly follow: ComputeNode[];
+  private readonly drop: ComputeNode;
+  private readonly steps: Step[] = [];
+
+  constructor(worn: readonly WornGarment[], private readonly cloth: ClothLayout) {
+    const { count } = cloth;
+    [this.at, this.spare, this.started, this.velocity] = [vectors(count), vectors(count), vectors(count), vectors(count)];
+    [this.hanging, this.hungBefore] = [vectors(count), vectors(count)];
+    [this.traits, this.links, this.spans] = [fours(cloth.traits), fours(cloth.links), wholeFours(cloth.spans)];
+    this.closeness = worn.map(({ poses }) => poses.map(() => 0));
+    this.follow = worn.map((garment, g) => this.followBody(garment, g));
+    this.drop = this.dropInPlace();
+  }
+
+  /** The passes that move the cloth on by `seconds`, in `count` steps. Run them before asking again. */
+  advance(wearer: Wearer, seconds: number, count: number): ComputeNode[] {
+    this.lookAt(wearer);
+    return [...this.follow, ...this.stepsFor(seconds, count)];
+  }
+
+  /** The same, but from hanging still where he is now, however he got there. */
+  settle(wearer: Wearer, seconds: number, count: number): ComputeNode[] {
+    this.lookAt(wearer);
+    this.body.settle();
+    return [...this.follow, this.drop, ...this.stepsFor(seconds, count)];
+  }
+
+  private lookAt({ matrices, closeness }: Wearer): void {
+    matrices.forEach((matrix, i) => this.matrices[i]!.copy(matrix));
+    closeness.forEach((shares, g) => shares.forEach((value, i) => (this.closeness[g]![i] = value)));
+    this.body.follow(matrices);
+  }
+
+  private stepsFor(seconds: number, count: number): ComputeNode[] {
+    while (this.steps.length < count) this.steps.push(this.createStep());
+    this.frame.value = seconds;
+    return this.steps.slice(0, count).flatMap((step, i) => {
+      step.from.value = i / count;
+      step.to.value = (i + 1) / count;
+      return step.passes;
+    });
+  }
+
+  private createStep(): Step {
+    const [from, to] = [share(), share()];
+    const pulls = Array.from({ length: PULLS / 2 }, () => [this.pullTogether(this.at, this.spare), this.pullTogether(this.spare, this.at)]);
+    return { from, to, passes: [this.swing(from, to), ...pulls.flat(), this.keepOffBody(from, to)] };
+  }
+
+  /** Where a garment would hang if he had always stood like this: its drapes blended by how close he is to each pose, and carried by his bones. */
+  private followBody({ garment: { cloth }, drapes }: WornGarment, g: number): ComputeNode {
+    const count = cloth.hold.length;
+    const hung = new Float32Array(count * drapes.length * 4);
+    drapes.forEach((drape, d) => {
+      for (let v = 0; v < count; v++) hung.set(drape.subarray(v * 3, v * 3 + 3), (d * count + v) * 4);
+    });
+    const [drapeAt, weightOf, boneOf] = [fours(hung), fours(cloth.skin.weights), wholeFours(Uint32Array.from(cloth.skin.indices))];
+    const closeness = uniformArray<'float'>(this.closeness[g]!, 'float');
+    return Fn(() => {
+      const inBind = vec3(0).toVar();
+      Loop(drapes.length, ({ i }) => {
+        inBind.addAssign(drapeAt.element(uint(i).mul(uint(count)).add(instanceIndex)).xyz.mul(closeness.element(i)));
+      });
+      const [bones, weights] = [boneOf.element(instanceIndex), weightOf.element(instanceIndex)];
+      const carriedBy = (bone: Node<'uint'>, weight: Node<'float'>) => this.bones.element(bone).mul(vec4(inBind, 1)).xyz.mul(weight);
+      const placed = carriedBy(bones.x, weights.x).add(carriedBy(bones.y, weights.y)).add(carriedBy(bones.z, weights.z)).add(carriedBy(bones.w, weights.w));
+      const slot = instanceIndex.add(uint(this.cloth.starts[g]!));
+      this.hungBefore.element(slot).assign(this.hanging.element(slot));
+      this.hanging.element(slot).assign(vec4(placed, 1));
+    })().compute(count);
+  }
+
+  /** Puts the cloth where it hangs, at rest. */
+  private dropInPlace(): ComputeNode {
+    return Fn(() => {
+      const hangs = this.hanging.element(instanceIndex).xyz;
+      const free = this.traits.element(instanceIndex).z.greaterThan(1e-4).select(float(1), float(0));
+      this.hungBefore.element(instanceIndex).assign(vec4(hangs, 1));
+      this.at.element(instanceIndex).assign(vec4(hangs, free));
+      this.velocity.element(instanceIndex).assign(vec4(0));
+    })().compute(this.cloth.count);
+  }
+
+  /** Lets each vertex go on the way it was going, drawn towards where it hangs. */
+  private swing(from: Node<'float'>, to: Node<'float'>): ComputeNode {
+    return Fn(() => {
+      const seconds = this.frame.mul(to.sub(from)).toVar();
+      const here = this.at.element(instanceIndex).toVar();
+      const [before, now] = [this.hungBefore.element(instanceIndex).xyz, this.hanging.element(instanceIndex).xyz];
+      const carried = now.sub(before).div(this.frame).toVar();
+      const { x: pull, y: drag } = this.traits.element(instanceIndex);
+      const speed = this.velocity.element(instanceIndex).xyz.toVar();
+      const short = mix(before, now, to).sub(here.xyz.add(carried.mul(seconds)));
+      // Solved for the end of the step, so that no spring is ever too stiff for it.
+      const swung = speed.sub(carried).add(short.mul(pull).mul(seconds)).div(seconds.mul(drag).add(seconds.mul(seconds).mul(pull)).add(1));
+      const next = carried.add(swung).sub(speed.mul(seconds.mul(AIR)));
+      this.started.element(instanceIndex).assign(here);
+      this.at.element(instanceIndex).assign(vec4(here.xyz.add(next.mul(seconds)), here.w));
+    })().compute(this.cloth.count);
+  }
+
+  /** Moves each vertex towards where all its links would have it, reading from one buffer and writing to the other. */
+  private pullTogether(source: Vectors, result: Vectors): ComputeNode {
+    return Fn(() => {
+      const here = source.element(instanceIndex).toVar();
+      const span = this.spans.element(instanceIndex);
+      const [wanted, strength] = [vec3(0).toVar(), float(0).toVar()];
+      Loop({ start: span.x, end: span.z, type: 'uint' }, ({ i }) => {
+        const link = this.links.element(i).toVar();
+        const there = source.element(uint(link.x)).toVar();
+        const across = there.xyz.sub(here.xyz).toVar();
+        const apart = max(length(across), 1e-6).toVar();
+        const excess = apart.sub(link.y).toVar();
+        const stiffness = select(excess.greaterThan(0), link.z, link.w).toVar();
+        // Whatever is sewn on stays put, so its neighbour goes the whole way.
+        const portion = float(1).div(there.w.add(1));
+        wanted.addAssign(across.mul(excess.div(apart).mul(stiffness).mul(portion)));
+        strength.addAssign(stiffness);
+      });
+      const moved = here.xyz.add(wanted.mul(here.w).mul(EAGERNESS).div(max(strength, 1)));
+      result.element(instanceIndex).assign(vec4(moved, here.w));
+    })().compute(this.cloth.count);
+  }
+
+  /** Keeps each vertex within its garment's give and outside his body, and notes how fast it got there. */
+  private keepOffBody(from: Node<'float'>, to: Node<'float'>): ComputeNode {
+    return Fn(() => {
+      const here = this.at.element(instanceIndex).toVar();
+      const { z: give, w: limb } = this.traits.element(instanceIndex);
+      const hangs = mix(this.hungBefore.element(instanceIndex).xyz, this.hanging.element(instanceIndex).xyz, to).toVar();
+      const place = hangs.add(withinGive(here.xyz.sub(hangs).toVar(), give)).toVar();
+      If(here.w.greaterThan(0.5), () => {
+        const underneath = float(this.spans.element(instanceIndex).w).mul(1e-4).toVar();
+        Loop(PART_COUNT, ({ i }) => {
+          const slot = i.mul(PER_PART).toVar();
+          const endAt = (offset: number) => mix(this.bodyBefore.element(slot.add(offset)), this.bodyNow.element(slot.add(offset)), to).toVar();
+          const [start, end] = [endAt(0), endAt(1)];
+          const { x: partLimb, y: underTrousers } = this.bodyNow.element(slot.add(2));
+          const axis = end.xyz.sub(start.xyz).toVar();
+          const along = clamp(dot(place.sub(start.xyz), axis).div(dot(axis, axis)), 0, 1).toVar();
+          const out = place.sub(start.xyz.add(axis.mul(along))).toVar();
+          const clearance = select(abs(partLimb.sub(limb)).lessThan(0.5), float(CLEARANCE.own), float(CLEARANCE.other)).add(underTrousers.mul(underneath));
+          const distance = max(length(out), 1e-5).toVar();
+          const inside = mix(start.w, end.w, along).add(clearance).sub(distance);
+          If(inside.greaterThan(0), () => {
+            place.addAssign(out.div(distance).mul(min(inside, EASED_OUT)));
+          });
+        });
+      });
+      const speed = place.sub(this.started.element(instanceIndex).xyz).div(this.frame.mul(to.sub(from))).toVar();
+      this.velocity.element(instanceIndex).assign(vec4(speed.mul(min(1, float(FASTEST).div(max(length(speed), 1e-6)))), 0));
+      this.at.element(instanceIndex).assign(vec4(place, here.w));
+    })().compute(this.cloth.count);
+  }
+}
+
+/** Shortens how far cloth has strayed, gently from half its give on, so that it never quite reaches all of it. */
+function withinGive(strayed: Node<'vec3'>, give: Node<'float'>): Node<'vec3'> {
+  const far = max(length(strayed), 1e-6);
+  const half = max(give.mul(0.5), 1e-6);
+  // On some cards tanh of a large number isn't a number, and it is 1 long before that.
+  const beyond = tanh(min(far.sub(half).div(half), 8));
+  return strayed.mul(select(far.lessThan(half), far, half.add(half.mul(beyond))).div(far));
+}
