@@ -1,6 +1,6 @@
 import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Vector3 } from 'three';
 import { MeshBasicNodeMaterial, type NodeMaterial } from 'three/webgpu';
-import { attribute, cameraProjectionMatrix, length, modelViewMatrix, positionGeometry, smoothstep, varying, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraProjectionMatrix, float, length, mix, modelViewMatrix, positionGeometry, screenSize, smoothstep, varying, vec3, vec4 } from 'three/tsl';
 import { createRandom } from '../../geometry/noise';
 import type { Follower, Stance } from '../following';
 import { valueNoise } from '../materials/surface';
@@ -29,8 +29,10 @@ export interface VapourLook {
 export interface VapourSource {
   /** How much, from 0 to 1. */
   strength: (stance: Stance) => number;
-  /** Where a puff starts, and how fast. `random` goes from 0 to 1. */
-  puff: (stance: Stance, random: () => number) => { at: Vector3; velocity: Vector3 };
+  /** Where puffs start. */
+  from: (stance: Stance) => Vector3;
+  /** How fast one is let go, and which way. `random` goes from 0 to 1. */
+  velocity: (stance: Stance, random: () => number) => Vector3;
   /** Sets which way a puff wanders. Puffs with much the same number stay together. */
   seed: (random: () => number) => number;
 }
@@ -53,6 +55,8 @@ export class Vapour implements Follower {
   private readonly geometry = new InstancedBufferGeometry();
   private readonly wind = new Wind();
   private due = 0;
+  /** Where the last picture had them start. */
+  private startedAt = new Vector3();
 
   constructor(private readonly look: VapourLook, private readonly source: VapourSource) {
     this.placed = new InstancedBufferAttribute(new Float32Array(look.most * 4), 4);
@@ -70,6 +74,7 @@ export class Vapour implements Follower {
 
   settle(stance: Stance): void {
     this.puffs.length = 0;
+    this.startedAt = this.source.from(stance);
     this.wind.settle(stance);
     this.show();
   }
@@ -78,15 +83,28 @@ export class Vapour implements Follower {
     this.wind.advance(seconds, stance);
     for (const puff of this.puffs) this.drift(puff, seconds);
     this.puffs.splice(0, this.puffs.length, ...this.puffs.filter(({ age, life }) => age < life));
-    this.due += seconds * this.look.perSecond * this.source.strength(stance);
-    for (; this.due >= 1; this.due--) if (this.puffs.length < this.look.most) this.puffs.push(this.letGo(stance));
+    this.letGo(seconds, stance);
     this.show();
   }
 
-  private letGo(stance: Stance): Puff {
+  /** Lets go of what is due, spread evenly over the time and the way since the last picture. All at once, it would come in clumps. */
+  private letGo(seconds: number, stance: Stance): void {
+    const perPicture = seconds * this.look.perSecond * this.source.strength(stance);
+    const now = this.source.from(stance);
+    this.due += perPicture;
+    for (; this.due >= 1; this.due--) {
+      if (this.puffs.length >= this.look.most) continue;
+      const ago = Math.min(1, (this.due - 1) / perPicture);
+      const puff = this.puffAt(now.clone().lerp(this.startedAt, ago), stance);
+      this.drift(puff, seconds * ago);
+      this.puffs.push(puff);
+    }
+    this.startedAt = now;
+  }
+
+  private puffAt(at: Vector3, stance: Stance): Puff {
     const [least, most] = this.look.lasts;
-    const { at, velocity } = this.source.puff(stance, this.random);
-    return { at, velocity, age: 0, life: least + (most - least) * this.random(), seed: this.source.seed(this.random) };
+    return { at, velocity: this.source.velocity(stance, this.random), age: 0, life: least + (most - least) * this.random(), seed: this.source.seed(this.random) };
   }
 
   private drift(puff: Puff, seconds: number): void {
@@ -113,6 +131,13 @@ export class Vapour implements Follower {
   }
 }
 
+/** The least a puff's radius takes up on the screen, in pixels. A smaller one is drawn that big and as much fainter, or it would twinkle. */
+const LEAST_PIXELS = 2.5;
+/** From how many pixels to how many a puff's wisps come out. In fewer they are finer than the pixels, and come out as grain. */
+const WISPS_SHOW = { from: 5, to: 28 };
+/** How much of a puff its wisps cover all in all. */
+const EVEN = 0.48;
+
 /** Quads that face the camera, each with a wisp of noise that opens up and thins out as it ages. */
 function createVapourMaterial({ colour, opacity }: VapourLook): NodeMaterial {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
@@ -120,14 +145,19 @@ function createVapourMaterial({ colour, opacity }: VapourLook): NodeMaterial {
   const [age, seed] = [varying(fade.x), varying(fade.y)];
   const corner = positionGeometry.xy;
   const centre = modelViewMatrix.mul(vec4(puff.xyz, 1));
+  const pixelsPerMetre = cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y.mul(screenSize.y).div(centre.z.negate().mul(2));
+  const radius = puff.w.max(pixelsPerMetre.reciprocal().mul(LEAST_PIXELS));
+  const pixels = varying(radius.mul(pixelsPerMetre));
+  const fainter = varying(puff.w.div(radius).pow(2));
   material.positionNode = puff.xyz;
-  material.vertexNode = cameraProjectionMatrix.mul(vec4(centre.xy.add(corner.mul(puff.w)), centre.zw));
+  material.vertexNode = cameraProjectionMatrix.mul(vec4(centre.xy.add(corner.mul(radius)), centre.zw));
 
   const at = varying(corner);
   const edge = smoothstep(0, 1, length(at)).oneMinus();
   const curl = at.mul(1.6).add(seed);
   const wisp = valueNoise(vec3(curl.mul(1.4), 0)).mul(0.65).add(valueNoise(vec3(curl.mul(3.4).add(age.mul(1.5)), 7)).mul(0.35));
+  const cover = mix(float(EVEN), smoothstep(0.18, 0.85, wisp), smoothstep(WISPS_SHOW.from, WISPS_SHOW.to, pixels));
   const thinning = smoothstep(0, 0.06, age).mul(age.oneMinus().pow(1.6));
-  material.colorNode = vec4(vec3(...colour), edge.mul(edge).mul(smoothstep(0.18, 0.85, wisp)).mul(thinning).mul(opacity));
+  material.colorNode = vec4(vec3(...colour), edge.mul(edge).mul(cover).mul(thinning).mul(fainter).mul(opacity));
   return material;
 }

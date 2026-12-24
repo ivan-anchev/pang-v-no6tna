@@ -15,7 +15,7 @@ const WISP: VapourLook = {
 /** Thicker and whiter than vapour, and it hangs about. */
 const BREATH: VapourLook = {
   most: 420, perSecond: 230, drag: 2.7, rises: 0.09, wanders: 0.07, lasts: [1.1, 2.3],
-  size: { from: 0.007, grows: 0.15, perSecond: 1.5 }, colour: [0.8, 0.82, 0.86], opacity: 0.17,
+  size: { from: 0.011, grows: 0.15, perSecond: 1.5 }, colour: [0.8, 0.82, 0.86], opacity: 0.17,
 };
 
 /** What he breathes out after a pull. */
@@ -24,16 +24,13 @@ export const createBreath = () => new Vapour(BREATH, breathOf(HEAD_SPACE, LIPS))
 /** The smoke that comes off the joint while it burns by itself. */
 export function createSmoke(): Vapour {
   const ember = new Vector3(...handToCharacter('R', EMBER));
-  /** How far it rises between two pictures, over which those let go in one are spread. */
-  const step = WISP.rises / 60;
   let drifting = 0;
   return new Vapour(WISP, {
     strength: () => 1,
-    puff: ({ matrices }, random) => {
+    from: ({ matrices }) => ember.clone().applyMatrix4(matrices[BONE_INDEX.handR]!),
+    velocity: (_, random) => {
       const scatter = () => (random() - 0.5) * 0.02;
-      const at = ember.clone().applyMatrix4(matrices[BONE_INDEX.handR]!);
-      at.y += step * random();
-      return { at, velocity: new Vector3(scatter(), scatter(), scatter()) };
+      return new Vector3(scatter(), scatter(), scatter());
     },
     // Each puff goes much the same way as the one before it, so that they make one thread.
     seed: (random) => (drifting += 0.035 + 0.02 * random()),
