@@ -1,10 +1,10 @@
 import { clamp, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
 import type { Bounds } from '../../geometry/surface-nets';
-import { bindToBody } from '../body/build';
 import { CUTTING_BODY, withArmRaised } from '../body/cutting-stance';
 import { bindToPaunch } from '../body/paunch';
 import { BIND_JOINTS } from '../rig/skeleton';
 import type { SkinWeights } from '../rig/skinning';
+import { bindTrousers } from './trouser-binding';
 import { ZIP_TOP, aboveSeam, atNeckline, bindOuterwear, insideOpening, neckColumn } from './neckline';
 
 /** How a garment is cut: its shape around the cutting stance, its openings, and where fabric is spare or sewn. */
@@ -41,7 +41,8 @@ const HEM_RIB = 0.065;
 const CUFF_RIB = 0.062;
 /** The line of stitching either side of the zip. */
 const ZIP_STITCHING = 0.013;
-const TROUSER_WAIST = 0.995;
+/** Above his hip joints by more than a thigh is thick, so that a raised knee never rides over it. The jacket covers it. */
+const TROUSER_WAIST = 1.06;
 
 /** A trace of the cut shape keeps loose fabric from creeping while the drape settles. */
 const SHAPE_MEMORY = 0.012;
@@ -197,7 +198,7 @@ export const TROUSERS: GarmentPattern = {
     return { along: 1 + free * (0.004 + 0.1 * overShoe), across: 1 + free * 0.02 };
   },
   firmness: (_x, y) => KNIT_FIRMNESS + 0.3 * smoothstep(0.6, 0.45, y),
-  hold: (_x, y, z) => Math.max(SHAPE_MEMORY, smoothstep(0.035, 0.01, aboveCuff(y, z)) * 0.5, smoothstep(0.93, 0.965, y)),
+  hold: (_x, y, z) => Math.max(SHAPE_MEMORY, smoothstep(0.035, 0.01, aboveCuff(y, z)) * 0.5, smoothstep(TROUSER_WAIST - 0.05, TROUSER_WAIST - 0.02, y)),
   hem: () => 1,
   seam: (x, y, z) => {
     const ax = Math.abs(x);
@@ -210,7 +211,7 @@ export const TROUSERS: GarmentPattern = {
     amount: smoothstep(0.032, 0.028, aboveCuff(y, z)),
     angle: Math.atan2(Math.abs(x) - ANKLE[0], z - ANKLE[2]),
   }),
-  bind: bindToBody,
+  bind: bindTrousers,
   overHips: 0,
   grain: () => [0, -1, 0],
 };

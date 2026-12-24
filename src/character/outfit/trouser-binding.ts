@@ -1,0 +1,43 @@
+import { smoothstep, taperedCapsule } from '../../geometry/sdf';
+import { BODY } from '../body/build';
+import { BONE_INDEX } from '../rig/skeleton';
+import { bindToInfluences, type SkinWeights } from '../rig/skinning';
+
+const JOINT_SOFTNESS = 0.045;
+/** How much further off a thigh seems for every metre a point lies on the other leg's side. */
+const OTHER_LEG = 3;
+/** The waistband sits on his hips however high he lifts a leg: where that sets in, and how much further off his thighs seem there. */
+const WAISTBAND = { from: 0.9, to: 0.97, distrust: 0.15 };
+
+/** Makes trousers follow his legs, each side its own, with the gusset between them and the waistband on his hips. */
+export function bindTrousers(positions: Float32Array): SkinWeights {
+  const influences = BODY.map(({ bone, from, to, fromRadius, toRadius }) => {
+    const thigh = bone === 'thighL' ? 1 : bone === 'thighR' ? -1 : 0;
+    return {
+      bone: BONE_INDEX[bone],
+      distance: (x: number, y: number, z: number) => {
+        const distance = taperedCapsule(x, y, z, ...from, ...to, fromRadius, toRadius);
+        if (thigh === 0) return distance;
+        return distance + OTHER_LEG * Math.max(0, -thigh * x) + WAISTBAND.distrust * smoothstep(WAISTBAND.from, WAISTBAND.to, y);
+      },
+    };
+  });
+  const skin = bindToInfluences(positions, influences, JOINT_SOFTNESS);
+  hangTheGusset(skin);
+  return skin;
+}
+
+/** Whatever both thighs pull at alike goes with his hips instead: legs that open wide would tear it in half. */
+function hangTheGusset({ indices, weights }: SkinWeights): void {
+  for (let vertex = 0; vertex < weights.length; vertex += 4) {
+    const slotOf = (bone: number) => [0, 1, 2, 3].map((slot) => vertex + slot).find((slot) => indices[slot] === bone && weights[slot]! > 0);
+    const [left, right, hips] = [BONE_INDEX.thighL, BONE_INDEX.thighR, BONE_INDEX.hips].map(slotOf);
+    if (left === undefined || right === undefined) continue;
+    const shared = Math.min(weights[left]!, weights[right]!);
+    weights[left]! -= shared;
+    weights[right]! -= shared;
+    const spare = hips ?? (weights[left] === 0 ? left : right);
+    indices[spare] = BONE_INDEX.hips;
+    weights[spare]! += 2 * shared;
+  }
+}
