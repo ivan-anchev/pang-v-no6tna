@@ -24,8 +24,7 @@ function placeOnFinger(joints: Joints, point: Vector3): OnFinger {
     return { n, run, share, bone, away: bone.distanceTo(point) };
   });
   const { n, run, share, bone } = parts.reduce((nearest, part) => (part.away < nearest.away ? part : nearest));
-  // Its last two bones say which way it folds, for a thumb as well, whose first one turns every way.
-  const side = joints[2].clone().sub(joints[1]).cross(joints[3].clone().sub(joints[2])).normalize();
+  const side = joints[1].clone().sub(joints[0]).cross(joints[2].clone().sub(joints[1])).normalize();
   // Past either end it goes on along the bone it is nearest to.
   const beyond = (n === 1 && share < 0) || (n === 3 && share > 1);
   return { along: n - 1 + (beyond ? share : Math.min(Math.max(share, 0), 1)), bone, side, back: run.clone().cross(side).normalize() };
