@@ -33,7 +33,7 @@ export interface Head {
 export function createHead(likeness: Likeness, look: HeadLook, wear: (skin: BufferGeometry, material: Material) => SkinnedMesh): Head {
   const cheeks = new Swing(look.cheeks);
   const skin = wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief('face'), {
-    ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(characterToHead(at)),
+    face: { ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(characterToHead(at)) },
   }));
   const eyes = likeness.eyes.map((anchor) => placeEyeball(anchor, look.eyes));
   const insideMouth = new Group().add(

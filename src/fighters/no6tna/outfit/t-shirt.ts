@@ -9,7 +9,7 @@ import { BODY } from '../body/build';
 
 const HEM = 0.885;
 /** How far down his arm each sleeve comes, in metres from the shoulder joint. The right one ends inside its own roll: see `rolled-sleeve.ts`. */
-const SLEEVES = { left: 0.185, right: 0.035 };
+const SLEEVES = { left: 0.185, right: 0.05 };
 /** A raised thigh pushes the shirt's hem up; it doesn't carry it along. */
 const ABOVE_LEGS = BODY.filter(({ bone }) => !/^(thigh|shin|foot)/.test(bone));
 const NECKBAND = 0.019;
@@ -56,7 +56,7 @@ function torso(x: number, y: number, z: number): number {
 
 /** A loose sleeve widens towards its hem; a rolled one is pulled tight over the shoulder. */
 function sleeve(x: number, y: number, z: number, ofLeft: boolean): number {
-  const [top, bottom] = ofLeft ? [0.074, 0.083] : [0.071, 0.068];
+  const [top, bottom] = ofLeft ? [0.074, 0.083] : [0.071, 0.058];
   return taperedCapsule(x, y, z, 0.165, 1.44, -0.014, ELBOW[0], ELBOW[1], ELBOW[2], top, bottom);
 }
 

@@ -13,7 +13,6 @@ import { linkCloth, type ClothLinks, type Fabric } from './cloth-links';
 import { ClothSim, type Collider } from './cloth-sim';
 import { foldOpenings, type Lip } from './openings';
 import type { GarmentPattern } from './pattern';
-import { trimToCut } from './trim-to-cut';
 import { buildTrims, type Trims } from './trims';
 import { tuckIn } from './tuck-in';
 
@@ -98,6 +97,19 @@ function cutFabric({ shape, bounds, mesh, cut }: GarmentPattern): Fabric {
   const fabric = compact(solid, (a, b, c) => !(outside(a) && outside(b) && outside(c)));
   trimToCut(fabric.positions, cut);
   return fabric;
+}
+
+/** Slides vertices that overhang the cut back onto it, leaving a clean opening. */
+function trimToCut(positions: Float32Array, cut: GarmentPattern['cut']): void {
+  const e = 1e-4;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i]!, y = positions[i + 1]!, z = positions[i + 2]!;
+    const over = cut(x, y, z);
+    if (over <= 0) continue;
+    positions[i]! -= over * ((cut(x + e, y, z) - cut(x - e, y, z)) / (2 * e));
+    positions[i + 1]! -= over * ((cut(x, y + e, z) - cut(x, y - e, z)) / (2 * e));
+    positions[i + 2]! -= over * ((cut(x, y, z + e) - cut(x, y, z - e)) / (2 * e));
+  }
 }
 
 function weaveOf(pattern: GarmentPattern, fabric: Fabric) {

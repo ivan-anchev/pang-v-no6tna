@@ -84,7 +84,7 @@ function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition
   const animator = new Animator(definition.moves);
   const blinking = new Blinking();
   const show = (): Pose => {
-    const pose = animator.pose();
+    const pose = definition.carriage(animator.pose());
     rig.apply(pose);
     body.position.z = animator.place;
     return pose;

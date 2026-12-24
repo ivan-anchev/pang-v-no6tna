@@ -14,6 +14,8 @@ export interface Complexion {
   /** Linear colours: where his skin is palest, and where blood shows through. */
   pale: Vec3;
   flushed: Vec3;
+  /** How thickly hair grows, from 0 to 1. */
+  hairy: Sdf;
 }
 
 /** What clothes do to the skin under them. */
@@ -43,18 +45,20 @@ export function buildSkin(body: StandingBody, complexion: Complexion, { covered,
   };
 }
 
-function describeSkin(positions: Float32Array, open: readonly number[], blood: Sdf, { pale, flushed }: Complexion): SkinnedPart['extras'] {
+function describeSkin(positions: Float32Array, open: readonly number[], blood: Sdf, { pale, flushed, hairy }: Complexion): SkinnedPart['extras'] {
+  const hair = new Float32Array(open.length);
   const colour = new Float32Array(open.length * 4);
   const surface = new Float32Array(open.length * 4);
   open.forEach((light, v) => {
     const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
     const mottled = fbm3(x * 26, y * 26, z * 26, 3);
-    const flush = clamp(0.3 + 0.35 * mottled + 0.6 * blood(x, y, z), 0, 1);
-    const shade = 1 + 0.07 * fbm3(x * 9 + 40, y * 9, z * 9, 2);
+    const flush = clamp(0.3 + 0.6 * mottled + 0.6 * blood(x, y, z), 0, 1);
+    const shade = 1 + 0.1 * fbm3(x * 9 + 40, y * 9, z * 9, 2) + 0.07 * fbm3(x * 45, y * 45 + 7, z * 45, 2);
     colour.set([...pale.map((share, i) => shade * lerp(share, flushed[i]!, flush)), light], v * 4);
     surface.set([0.6, 1, 0.05, 0.75], v * 4);
+    hair[v] = hairy(x, y, z);
   });
-  return { color: { array: colour, size: 4 }, aSurface: { array: surface, size: 4 } };
+  return { color: { array: colour, size: 4 }, aSurface: { array: surface, size: 4 }, aHair: { array: hair, size: 1 } };
 }
 
 /** Skin is reddest where it lies close over bone: his knuckles, elbows and knees. */

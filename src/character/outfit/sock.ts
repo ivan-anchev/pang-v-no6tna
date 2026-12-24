@@ -5,7 +5,7 @@ import type { SkinnedPart } from '../skinned-part';
 import { layOverSkin } from './skin-layer';
 
 /** The edge of a shoe, in metres from the ground, which squeezes his ankle and what is on it: under it nothing shows. */
-const SHOE = { from: 0.125, edge: 0.104, hidden: 0.088, squeeze: 0.0105 };
+const SHOE = { from: 0.105, edge: 0.082, hidden: 0.064, squeeze: 0.007 };
 const THICK = 0.0032;
 
 /** Both socks: a layer of knit over the feet and ankles of a body, up to `top` metres from the ground. */

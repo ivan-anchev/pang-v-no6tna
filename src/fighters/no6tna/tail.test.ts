@@ -6,6 +6,7 @@ import { AT_REST, Animator, type Press } from '../../character/motion/animator';
 import { BONE_INDEX } from '../../character/rig/skeleton';
 import { NECK_AND_SHOULDERS, PONYTAIL } from './head';
 import { standingBody } from './body/standing';
+import { carry } from './motion/carriage';
 import { createCharacterRig } from './rig';
 import { MOVES } from '../xiao-pang/motion';
 
@@ -13,7 +14,7 @@ const FRAME = 1 / 60;
 const rig = createCharacterRig(standingBody().hands);
 
 function stanceOf(animator: Animator): Stance {
-  const pose = animator.pose();
+  const pose = carry(animator.pose());
   rig.apply(pose);
   const forward = new Matrix4().makeTranslation(0, 0, animator.place);
   return { pose, expression: { aroundStick: 0, pursed: 0, blink: 0, strain: 0 }, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };

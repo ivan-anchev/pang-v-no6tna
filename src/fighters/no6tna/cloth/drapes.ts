@@ -5,9 +5,10 @@ import type { Pose } from '../../../character/rig/pose';
 import { standingBody } from '../body/standing';
 import { SHORTS } from '../outfit/shorts';
 import { T_SHIRT } from '../outfit/t-shirt';
+import { carry } from '../motion/carriage';
 import { createCharacterRig } from '../rig';
 
-const draped = (pattern: GarmentPattern, poses: readonly Pose[]) => () => drapeGarment(pattern, createCharacterRig(standingBody().hands), BASE_DRAPE, poses);
+const draped = (pattern: GarmentPattern, poses: readonly Pose[]) => () => drapeGarment(pattern, createCharacterRig(standingBody().hands), carry(BASE_DRAPE), poses.map(carry));
 
 /** Every way each garment hangs. They are simulated side by side, one builder each. */
 export const DRAPE_BUILDERS = {

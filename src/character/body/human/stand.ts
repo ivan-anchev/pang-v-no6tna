@@ -153,6 +153,8 @@ function closeHand(turned: TurnedSide, joint: (name: string) => Vector3, side: S
 /** MakeHuman's man has his hips and thighs further forward of their joints than a fighter's skeleton has, and further out, by this much, in metres. */
 const HIPS_BACK = 0.015;
 const HIPS_IN = 0.008;
+/** And his ankles, by this much. */
+const ANKLES_BACK = 0.009;
 
 type Stretch = (point: Vector3) => Vector3;
 
@@ -162,7 +164,7 @@ function stretches(human: Human, sides: Record<Side, TurnedSide>, { girth, hands
   for (const side of SIDES) {
     const { joints } = sides[side];
     const bone = (name: LimbBone) => new Vector3(...BIND_JOINTS[`${name}${side}`]);
-    const along = (name: keyof typeof girth, next: LimbBone, shift = new Vector3()): Stretch => {
+    const along = (name: keyof typeof girth, next: LimbBone, atTop = new Vector3(), atBottom = new Vector3()): Stretch => {
       const [from, to, goal] = [joints.get(name)!, joints.get(next)!, bone(name)];
       const direction = bone(next).sub(goal).normalize();
       const [length, target] = [to.distanceTo(from), bone(next).distanceTo(goal)];
@@ -170,14 +172,14 @@ function stretches(human: Human, sides: Record<Side, TurnedSide>, { girth, hands
       return (point) => {
         const offset = point.clone().sub(from);
         const down = offset.dot(direction);
-        return offset.addScaledVector(direction, -down).multiplyScalar(girth[name]).addScaledVector(direction, down * longer).add(goal).addScaledVector(shift, 1 - down / length);
+        return offset.addScaledVector(direction, -down).multiplyScalar(girth[name]).addScaledVector(direction, down * longer).add(goal).addScaledVector(atTop, 1 - down / length).addScaledVector(atBottom, down / length);
       };
     };
     const sized = (name: LimbBone, size: number): Stretch => (point) => point.clone().sub(joints.get(name)!).multiplyScalar(size).add(bone(name));
     const lowerArm = along('forearm', 'hand');
     const parts: Record<LimbBone, Stretch> = {
       upperArm: along('upperArm', 'forearm'), forearm: lowerArm, wristTwist: lowerArm, hand: sized('hand', hands),
-      thigh: along('thigh', 'shin', new Vector3(side === 'L' ? -HIPS_IN : HIPS_IN, 0, -HIPS_BACK)), shin: along('shin', 'foot'), foot: sized('foot', feet), toes: sized('foot', feet),
+      thigh: along('thigh', 'shin', new Vector3(side === 'L' ? -HIPS_IN : HIPS_IN, 0, -HIPS_BACK)), shin: along('shin', 'foot', undefined, new Vector3(0, 0, -ANKLES_BACK)), foot: sized('foot', feet), toes: sized('foot', feet),
     };
     for (const [name, stretch] of Object.entries(parts)) found.set(`${name as LimbBone}${side}`, stretch);
     for (const finger of FINGERS) for (const part of [1, 2, 3] as const) found.set(`${finger}${part}${side}`, parts.hand);

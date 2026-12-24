@@ -6,6 +6,7 @@ import type { Swing, Swinging } from './head/swing';
 import type { HairLook } from './materials/hair';
 import type { MoveSet } from './motion/move-set';
 import type { EyeLook } from './props/eyes';
+import type { Pose } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { SkinnedPart } from './skinned-part';
 
@@ -20,6 +21,8 @@ export interface FighterDefinition<Parts> {
   partsUrl: string;
   createRig: (parts: Parts) => Rig;
   moves: MoveSet;
+  /** How he carries himself: makes any pose of his moves his own. */
+  carriage: (pose: Pose) => Pose;
   flesh: FleshLook;
   head: HeadLook;
   dress: (parts: Parts, fitting: Fitting) => Outfit;

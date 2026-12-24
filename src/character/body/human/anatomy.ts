@@ -1,7 +1,5 @@
-import { Vector3 } from 'three';
-import type { Vec3 } from '../../../geometry/sdf';
 import { vertexNormals } from '../../../geometry/topology';
-import { BIND_JOINTS, type BodyBone } from '../../rig/skeleton';
+import { limb, type OnLimb } from '../limb';
 import { finer } from './finer';
 import type { StandingBody } from './stand';
 
@@ -63,27 +61,10 @@ const SHIN: readonly Form[] = [
   form(0.985, -92, 0.013, 0.014, 0.0035), form(1.02, 98, 0.015, 0.014, 0.0035),
 ];
 
-/** One limb between two joints of the left side, with its forms set out along it. */
-interface Limb {
-  from: Vector3;
-  along: Vector3;
-  front: Vector3;
-  outside: Vector3;
-  forms: readonly Form[];
-  length: number;
-}
-
-const LIMBS = [limb('upperArmL', 'forearmL', UPPER_ARM), limb('forearmL', 'handL', FOREARM), limb('thighL', 'shinL', THIGH), limb('shinL', 'footL', SHIN)];
-
-function limb(from: BodyBone, to: BodyBone, forms: readonly Form[]): Limb {
-  const start = new Vector3(...BIND_JOINTS[from]);
-  const along = new Vector3(...BIND_JOINTS[to]).sub(start);
-  const length = along.length();
-  along.normalize();
-  const front = new Vector3(0, 0, 1);
-  front.addScaledVector(along, -front.dot(along)).normalize();
-  return { from: start, along, front, outside: new Vector3().crossVectors(along, front).negate(), forms, length };
-}
+const LIMBS = [
+  { limb: limb('upperArmL', 'forearmL'), forms: UPPER_ARM }, { limb: limb('forearmL', 'handL'), forms: FOREARM },
+  { limb: limb('thighL', 'shinL'), forms: THIGH }, { limb: limb('shinL', 'footL'), forms: SHIN },
+];
 
 /** How far from its bone the skin of a limb can be, in metres. */
 const REACH = 0.1;
@@ -97,25 +78,22 @@ export function withAnatomy(body: StandingBody, definition: number): StandingBod
   const normals = vertexNormals(positions, indices);
   const lifted = positions.slice();
   for (let i = 0; i < positions.length; i += 3) {
-    const lift = definition * liftOfSkin([positions[i]!, positions[i + 1]!, positions[i + 2]!]);
+    const lift = definition * liftOfSkin(positions[i]!, positions[i + 1]!, positions[i + 2]!);
     for (const axis of [0, 1, 2]) lifted[i + axis]! += normals[i + axis]! * lift;
   }
   return { ...body, positions: lifted, indices, skin };
 }
 
 /** How far the skin of a body in its bind pose is lifted at a point by what lies under it. */
-function liftOfSkin([x, y, z]: Vec3): number {
-  const at = new Vector3(Math.abs(x), y, z);
-  return LIMBS.reduce((total, limb) => total + liftOnLimb(at.clone().sub(limb.from), limb), 0);
+function liftOfSkin(x: number, y: number, z: number): number {
+  return LIMBS.reduce((total, { limb, forms }) => total + liftOnLimb(limb.at(x, y, z), limb.length, forms), 0);
 }
 
-function liftOnLimb(offset: Vector3, { along, front, outside, forms, length }: Limb): number {
-  const [down, before, out] = [offset.dot(along), offset.dot(front), offset.dot(outside)];
-  const radius = Math.hypot(before, out);
-  if (radius > REACH || down < -REACH || down > length + REACH) return 0;
-  const angle = Math.atan2(out, before);
+function liftOnLimb({ down, front, out, away }: OnLimb, length: number, forms: readonly Form[]): number {
+  if (away > REACH || down < -REACH || down > length + REACH) return 0;
+  const angle = Math.atan2(out, front);
   return forms.reduce((total, { down: at, round, long, wide, rise }) => {
-    const across = turnsApart(angle, (round * Math.PI) / 180) * radius;
+    const across = turnsApart(angle, (round * Math.PI) / 180) * away;
     return total + rise * Math.exp(-0.5 * (((down - at * length) / long) ** 2 + (across / wide) ** 2));
   }, 0);
 }

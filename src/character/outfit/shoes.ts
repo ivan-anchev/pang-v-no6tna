@@ -24,7 +24,14 @@ const WHOLE = { min: [-0.08, -0.012, -0.125], max: [0.08, 0.22, 0.24], cell: SHO
 const EXTENTS: Record<ShoePiece, Extent> = { upper: WHOLE, openUpper: WHOLE, midsole: WHOLE, outsole: WHOLE, laces: { min: [-0.05, 0.06, -0.01], max: [0.05, 0.17, 0.125], cell: LACE_CELL } };
 const wholeShoe: Sdf = (x, y, z) => Math.min(upper(x, y, z), midsole(x, y, z), outsole(x, y, z));
 
-export function buildShoe(side: Side, piece: ShoePiece): SkinnedPart {
+/** How a shoe sits on a foot: how long it is against the one modelled here, and how much further forward, in metres. */
+export interface ShoeFit {
+  long: number;
+  forward: number;
+}
+const AS_MODELLED: ShoeFit = { long: 1, forward: 0 };
+
+export function buildShoe(side: Side, piece: ShoePiece, { long, forward } = AS_MODELLED): SkinnedPart {
   const ankle = BIND_JOINTS[`foot${side}`];
   const mirror = side === 'L' ? 1 : -1;
   const shape = SHAPES[piece];
@@ -40,7 +47,7 @@ export function buildShoe(side: Side, piece: ShoePiece): SkinnedPart {
   const placed = new Float32Array(positions.length);
   for (let v = 0; v < count; v++) {
     const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
-    placed.set([x + ankle[0], y, z + ankle[2]], v * 3);
+    placed.set([x + ankle[0], y, z * long + forward + ankle[2]], v * 3);
     colour.set(wornTint(piece, x, y, z).map((share) => share * ambient[v]!), v * 3);
     panel[v] = panels(x, y, z);
     const onToes = smoothstep(0.115, 0.165, z);
@@ -128,10 +135,10 @@ function instepHeight(z: number): number {
   return 0.07 + 0.058 * smoothstep(0.16, 0.012, z) - 0.008 * smoothstep(0.17, TOE, z);
 }
 
-/** The knitted upper without the seams and openings cut into it. */
-function lastShape(x: number, y: number, z: number): number {
+/** The knitted upper without the seams and openings cut into it. `drawnIn` is how much narrower it is at the top. */
+function lastShape(x: number, y: number, z: number, drawnIn = 0.02): number {
   const roof = y - instepHeight(z) - 0.008 * smoothstep(-0.02, -0.08, z);
-  const lean = footprint(x, z, -0.0005 - 0.02 * smoothstep(0.05, 0.13, y));
+  const lean = footprint(x, z, -0.0005 - drawnIn * smoothstep(0.05, 0.13, y));
   // The knit creases across the ball, where the toes bend.
   const crease = 0.0011 * Math.sin((z + 0.25 * Math.abs(x)) * 420) * smoothstep(0.028, 0.012, Math.abs(z - 0.128)) * smoothstep(0.045, 0.06, y);
   return smax(smax(lean, roof + 7 * x * x, 0.03), 0.02 - y, 0.004) - crease;
@@ -149,25 +156,38 @@ function upper(x: number, y: number, z: number): number {
   return Math.min(shoeBody(x, y, z), sock(x, y, z));
 }
 
-/** Room for an ankle of its own thickness, which pushes the tongue forward. */
-const TONGUE_FORWARD = 0.024;
-
+/** The upper of a shoe with an ankle of its own in it: hollow, wide enough at the heel, and padded round the edge, which dips under the ankle bones. */
 function openUpper(x: number, y: number, z: number): number {
-  return Math.min(shell(x, y, z), tongue(x, y, z - TONGUE_FORWARD));
+  const last = lastShape(x, y, z, lerp(0.001, 0.02, smoothstep(0.02, 0.07, z)));
+  const top = collarLine(z) - y;
+  const padded = last - 0.0035 * smoothstep(0.034, 0.012, top) * smoothstep(0.045, 0.02, z);
+  const hollow = Math.max(last + 0.0045, 0.045 - y, z - 0.05);
+  const wall = smax(smax(sewn(padded, x, y, z), -hollow, 0.003), -Math.max(top, z - 0.042), 0.007);
+  return Math.min(wall, wideTongue(x, y, z));
+}
+
+/** Height of its edge: up the heel, down under the ankle bones, and up again to the laces. */
+function collarLine(z: number): number {
+  return 0.083 + 0.034 * smoothstep(-0.045, -0.092, z) + 0.032 * smoothstep(-0.008, 0.036, z);
+}
+
+/** Bent round the front of his ankle. */
+function wideTongue(x: number, y: number, z: number): number {
+  const lean = z - 0.047 + (y - 0.115) * 0.42 + 12 * x * x;
+  return roundedBox(x, y - 0.121, lean, 0.026, 0.024, 0.0038, 0.0034);
 }
 
 function shoeBody(x: number, y: number, z: number): number {
-  return Math.min(shell(x, y, z), tongue(x, y, z));
+  const d = sewn(lastShape(x, y, z), x, y, z);
+  const opening = taperedCapsule(x, y, z, 0, 0.17, -0.03, 0, 0.1, -0.018, 0.043, 0.03);
+  return Math.min(smax(d, -opening, 0.008), tongue(x, y, z), collarRoll(x, y, z));
 }
 
-/** The upper with its padded collar, but no tongue. */
-function shell(x: number, y: number, z: number): number {
-  let d = lastShape(x, y, z);
-  d = Math.min(d, smax(Math.abs(d) - 0.0018, panels(x, y, z), 0.0016));
+/** Panels sewn over a plain upper, which is `d` away, and the opening for the tongue cut into it. */
+function sewn(d: number, x: number, y: number, z: number): number {
+  const layered = Math.min(d, smax(Math.abs(d) - 0.0018, panels(x, y, z), 0.0016));
   const throat = roundedBox(x, y - 0.1, z - 0.052, 0.0125, 0.06, 0.05, 0.011);
-  d = smax(d, -Math.max(throat, -d - 0.004), 0.002);
-  const opening = taperedCapsule(x, y, z, 0, 0.17, -0.03, 0, 0.1, -0.018, 0.043, 0.03);
-  return Math.min(smax(d, -opening, 0.008), collarRoll(x, y, z));
+  return smax(layered, -Math.max(throat, -layered - 0.004), 0.002);
 }
 
 /** His sock against the yarn of the shoe: grey wool, so that a trouser leg that rides up shows an ankle in it. */
