@@ -4,11 +4,14 @@ import type { ActName } from '../../../character/motion/move-set';
 import type { AskedLegs } from '../../../character/motion/legs';
 import { expectToBeClean } from '../../../character/testing/clean';
 import { hold, press, type Input, type Sample } from '../../../character/testing/performance';
-import { jointClearance, limbClearance } from './testing/clearance';
+import { jointClearance, limbClearance, lowestSole } from './testing/clearance';
 import { performer } from './testing/performer';
 
 /** Metres the joint keeps off him, and its ember, which burns. */
 const CLEAR = { joint: 0.02, ember: 0.025 };
+
+/** Metres a sole may sink into the floor for a moment as it leaves it or lands. */
+const SINKS = 0.016;
 
 /** Gets his legs doing each thing at some moment, and keeps them at it. */
 const LEGS = {
@@ -24,7 +27,7 @@ const ACT_NAMES = Object.keys(ACTS) as ActName[];
 /** When to do something else, seconds after the act began. */
 const LATER = [0.03, 0.12, 0.24, 0.42, 0.6];
 
-/** Nothing he does is thrown about, and neither his limbs nor the joint run into the rest of him. */
+/** Nothing he does is thrown about, and neither his limbs nor the joint run into the rest of him or the floor. */
 function expectToHoldTogether(samples: readonly Sample[]): void {
   expectToBeClean(samples);
   samples.filter((_, i) => i % 6 === 0).forEach(({ posture, pose, time }) => {
@@ -34,6 +37,7 @@ function expectToHoldTogether(samples: readonly Sample[]): void {
     expect(ember, `ember at ${time}`).toBeGreaterThan(CLEAR.ember);
     const { value, limb } = limbClearance(performer.rig);
     expect(value, `${limb} at ${time}`).toBeGreaterThan(0);
+    expect(lowestSole(performer.rig), `sole at ${time}`).toBeGreaterThan(-SINKS);
   });
 }
 

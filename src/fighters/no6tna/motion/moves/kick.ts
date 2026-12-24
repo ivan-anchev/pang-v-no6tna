@@ -56,13 +56,12 @@ function createHighKick(distance: number): Move {
 
 /** The same leg swept round at the other man's ankles. */
 const LOW = new ThrownLeg([
-  { time: 0.11, share: 0, ankle: [-0.14, -0.36, -0.24], turn: [0.7, -0.7, 0] },
-  { time: 0.21, share: 1, ankle: [-0.55, -0.31, -0.18], turn: [0.3, -0.4, 0] },
-  { time: 0.31, share: 1, ankle: [-0.62, -0.33, 0.4], turn: [0.35, 0.3, 0] },
-  { time: LANDS, share: 1, ankle: [-0.04, -0.32, 0.79], turn: [0.45, 0.8, 0] },
-  { time: 0.46, share: 1, ankle: [0.3, -0.31, 0.66], turn: [0.45, 0.9, 0] },
-  { time: 0.6, share: 1, ankle: [-0.02, -0.27, 0.16], turn: [0.4, 0, 0] },
-  { time: 0.72, share: 0, ankle: [-0.1, -0.36, -0.16], turn: [0.6, -0.7, 0] },
+  { time: 0.105, share: 0, ankle: [-0.2, -0.36, -0.3], turn: [0.6, -0.7, 0] },
+  { time: 0.265, share: 1, ankle: [-0.62, -0.32, 0.02], turn: [0.32, 0, 0] },
+  { time: LANDS, share: 1, ankle: [0, -0.32, 0.79], turn: [0.45, 0.8, 0] },
+  { time: 0.47, share: 1, ankle: [0.2, -0.31, 0.72], turn: [0.45, 0.9, 0] },
+  { time: 0.6, share: 1, ankle: [-0.1, -0.31, 0.2], turn: [0.3, 0, 0] },
+  { time: 0.72, share: 0, ankle: [-0.14, -0.34, -0.16], turn: [0.6, -0.7, 0] },
 ]);
 
 function createSweep(distance: number): Move {

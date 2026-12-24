@@ -27,7 +27,7 @@ function createJump(distance: number): Move {
     { time: OFF_THE_FLOOR - 0.01, pose: { footL, footR } },
     { time: OFF_THE_FLOOR, pose: {
       ...trunkAt(0.985, along(OFF_THE_FLOOR), 0.1), hipsTurn: [0.02 + lean * 0.5, hipsTurn[1], 0], torsoTurn: [0.08 + lean * 0.3, torsoTurn[1], 0.02], headTurn: [-0.04 - lean * 0.7, headTurn[1], headTurn[2]],
-      footTurnL: [0.75, footTurnL[1], 0.05], footTurnR: [0.95, footTurnR[1], 0],
+      footTurnL: [0.75, footTurnL[1], 0.05], footTurnR: [0.8, footTurnR[1], 0],
     }, speed: trunkSpeed(TAKE_OFF_SPEED, drift) },
     { time: 0.18, pose: { upperArmR: [upperArmR[0] - 0.1, upperArmR[1] + 0.2, upperArmR[2]] } },
     { time: TOP, pose: {

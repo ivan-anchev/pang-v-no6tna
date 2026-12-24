@@ -1,6 +1,7 @@
 import type { BodyPart } from '../../../../character/body/body-part';
 import { handToCharacter } from '../../../../character/hands/placement';
 import type { Rig } from '../../../../character/rig/rig';
+import { BIND_JOINTS, SIDES } from '../../../../character/rig/skeleton';
 import { leastDistance, placed, type Part } from '../../../../character/testing/clearance';
 import { BODY } from '../../body/build';
 import { HEAD_SPACE } from '../../head-seat';
@@ -44,4 +45,12 @@ export function legsApart(rig: Rig): number {
   const [shin] = partsOn(/^shinR/);
   const points = [0.2, 0.5, 0.8].map((share) => placed(rig, 'shinR', [0, 1, 2].map((axis) => shin!.from[axis]! + (shin!.to[axis]! - shin!.from[axis]!) * share) as [number, number, number]));
   return leastDistance(rig, points, partsOn(/^(shin|thigh)L/));
+}
+
+/** The ends of a sole, in the bind pose: his heel, and the tip of his toes. */
+const SOLE = { foot: -0.075, toes: 0.165 } as const;
+
+/** How high over the floor the lowest end of either sole is, in metres. Shoes sink a few millimetres into their own tread. */
+export function lowestSole(rig: Rig): number {
+  return Math.min(...SIDES.flatMap((side) => (['foot', 'toes'] as const).map((bone) => placed(rig, `${bone}${side}`, [BIND_JOINTS[`toes${side}`][0], 0, SOLE[bone]]).y)));
 }

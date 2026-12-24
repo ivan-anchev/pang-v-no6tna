@@ -21,7 +21,7 @@ export const WALK_BACK = createBoxStep(GUARD, {
   feet: { footR: { from: 0, to: 0.48, lift: 0.05 }, footL: { from: 0.4, to: 0.95, lift: 0.045 } },
   turns: [
     [0, { footTurnR: [0.1, 0, 0], upperArmR: [0, 0.02, 0], footTurnL: [0.06, 0, 0] }],
-    [0.24, { footTurnR: [0.36, 0, 0], hipsTurn: [-0.03, -0.08, -0.03], torsoTurn: [-0.04, 0.07, 0.02], headTurn: [0.03, 0, 0] }],
+    [0.24, { footTurnR: [0.3, 0, 0], hipsTurn: [-0.03, -0.08, -0.03], torsoTurn: [-0.04, 0.07, 0.02], headTurn: [0.03, 0, 0] }],
     [0.4, { footTurnL: [0.3, 0, 0] }],
     [0.52, { upperArmR: [-0.04, -0.05, 0] }],
     [0.58, { footTurnR: [0.04, 0, 0] }],

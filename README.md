@@ -3,7 +3,7 @@
 A browser prototype of two fighters for a side-camera fighting game, alone or facing each other. Built with TypeScript, three.js and Vite.
 
 - **Xiao Pang** stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, throws a quick straight right and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air.
-- **No6tna** stands across from him in a T-shirt with one sleeve pushed up, shorts and trainers, with a smouldering joint between the finger and thumb of his right hand. His body, head and clothes are his own. Until he has his own moves he borrows Xiao Pang's, carried his own way.
+- **No6tna** stands across from him in a T-shirt with one sleeve pushed up, shorts and trainers, with a smouldering joint between the finger and thumb of his right hand. He is lighter on his feet, jabs with his free left hand, and for his heavy takes two quick steps and kicks at head height. The same kick is a sweep from a crouch and a flying kick in a jump. And he takes a hit from the joint whenever there is a moment for it.
 
 Xiao Pang has the left side of the stage and No6tna the right. Together, neither can walk through the other.
 
@@ -37,18 +37,18 @@ The heads come from private files that are not in this repository. Without a fig
 |---|---|
 | `A` `D` or `←` `→` | Walk left and right while held: whichever is towards the opponent is forward |
 | `W` or `↑` | Jump, or jump back or forward with a walk key held |
-| `I` | Split leap: forward, or on the spot with back held |
+| `I` | Xiao Pang's split leap: forward, or on the spot with back held. No6tna has none, so for him the key does nothing and has no button |
 | `S` or `↓` | Crouch while held |
-| `J` | Light punch |
-| `K` | Heavy punch |
-| `L` | His own trick, which for Xiao Pang is a smoke; a punch, a jump or a leap breaks it off |
+| `J` | Light: a quick punch |
+| `K` | Heavy: Xiao Pang's overhand punch, No6tna's kick |
+| `L` | His own trick: a smoke for Xiao Pang, a hit from the joint for No6tna. A strike, a jump or a leap breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
 | `5` `6` `7` | Xiao Pang, No6tna, both together |
 | `C` | With both on: hands the keys to the other man |
 | `G` | Sunglasses on or off |
 | Drag, scroll | Orbit, zoom |
 
-Punches and the smoke work standing, walking, crouching and in the air, and the crouched and airborne punches are moves of their own. A press that comes up to 0.15 s too early is kept and plays as soon as it can.
+Strikes and tricks work standing, walking, crouching and in the air, and the crouched and airborne strikes are moves of their own. A press that comes up to 0.15 s too early is kept and plays as soon as it can.
 
 The address can open the page on an exact picture. Options combine with `&`:
 
@@ -56,7 +56,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `#fighter=both&played=no6tna` says who the keys go to.
 - `#facing=right` turns a man who is alone to face `left` or `right`.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
-- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke`), in seconds. Either half can be left out.
+- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
 - `#sunglasses=off` takes them off.
 - `#bounce=off` stops surfaces lighting and shading each other, to see what that adds.
@@ -70,7 +70,7 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `cloth` moves clothes on the graphics card, every frame. `body/flesh.ts`, `head/swing.ts` and `hair/tail.ts` do the same for belly and chest, for cheeks and loose hair, and for a ponytail.
   - `head` loads the private likeness and moves the face: `face-moves.ts` names what it can do, `face.ts` keeps the eyes on whoever is in front of him, and `blinking.ts` blinks. `hair` turns strands into ribbons on the graphics card.
   - `rig` and `motion` hold the skeleton and what plays the moves.
-    - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in.
+    - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a kick does, and then the legs see that through first. `motion/thrown-leg.ts` throws a leg from the hip.
     - `motion/blend.ts` carries any moment of one move into the start of another, and `motion/heft.ts` lets his trunk lag behind his hips.
   - `materials` holds the skin, hair, trainer and device shaders.
 - `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them.
@@ -85,11 +85,10 @@ A fighter is a `FighterDefinition` in `src/fighters/<name>/index.ts`:
 
 | Field | What it says |
 |---|---|
-| `name`, `title`, `calls` | What the address and `local-assets/` call him, what the page calls him, and what the buttons call his own two moves |
+| `name`, `title`, `trick` | What the address and `local-assets/` call him, what the page calls him, and what the button calls his own trick |
 | `partsUrl` | Where to load the geometry baked from his `parts.ts`, which lists every part of him made in code |
 | `createRig` | The shared skeleton with his hands on it, and which of them holds something |
-| `moves` | His `MoveSet`: poses and timings for everything the legs and hands can do |
-| `carriage` | How he carries himself: changes any pose of his moves a little to make it his |
+| `moves` | His `MoveSet`: poses and timings for everything the legs and hands can do. A leap is optional: without one its key does nothing and its button isn't shown |
 | `flesh` | How freely his belly and chest give |
 | `head` | How his eyes look, cheeks, and how each region of his hair looks and moves |
 | `dress` | Puts his clothes and shoes on him, and hands back his sunglasses and anything that moves by itself |
@@ -104,7 +103,7 @@ Poses are written once, for a man who guards with his left hand and has his left
 
 ### Clothes
 
-Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in the fighter's `motion/drape-poses.ts`. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. If a move shows a sleeve passing into the jacket, or shorts coming through a shirt, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
+Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in the fighter's `motion/drape-poses.ts`. He is draped facing each way, as his front foot, his arms and the camera's side of him change with it. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. If a move shows a sleeve passing into the jacket, or shorts coming through a shirt, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
 
 During play those drapes, blended and carried by his bones, say where the cloth would hang if he stood still. Every vertex is drawn there like a weight on a spring, so cloth lags, swings past and settles. Threads keep their length, his body and the garment underneath keep it out, and it strays at most a few centimetres, so it can't tear or blow up. A tab that was hidden goes on from where it was. Cloth squeezed between his arm and his side stays as close to both as it was draped, and slow movement rubs itself to a stop, so nothing quivers while he only breathes.
 

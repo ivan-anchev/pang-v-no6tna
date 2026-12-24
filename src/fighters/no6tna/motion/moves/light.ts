@@ -18,7 +18,7 @@ export const LIGHT_REACH: Pose = {
   handR: [0, 0, 0],
   shoulderL: [0.06, -0.04, 0],
   wristL: [0.21, 1.33, 0.3],
-  footTurnR: [0.75, -0.42, 0.1],
+  footTurnR: [0.63, -0.42, 0.1],
   face: [0.45, 0, 0],
 };
 

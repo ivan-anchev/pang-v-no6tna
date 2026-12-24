@@ -22,11 +22,26 @@ const HOLDS_HIM_DOWN = { full: 0.05, none: 0.9 };
 /** Up to one heel lift his toes stay flat on the floor, and from the other on they are in line with the foot, in radians. */
 const TOES = { flatUpTo: 0.9, pointFrom: 1.7 };
 
+/** How far a leg has left its stance before that foot is picked up clear of the floor, and over how many metres that sets in. */
+const PICKED_UP = { from: 0.08, softness: 0.008 };
+
+/** Where the ends of a sole are along the foot, in the bind pose. */
+const SOLE = { heel: -0.075, tip: 0.165 };
+
 /** Sole of the shoe below the ball-of-foot joint. */
 const BALL_HEIGHT = 0.03;
 
 /** How much of the way his guarding hand goes along with a shoulder that is further back, or further forward, than his poses have it. */
 const HAND_FOLLOWS = 0.55;
+
+interface FootPlacement {
+  /** Which way it points. */
+  heading: Quaternion;
+  /** How it is turned. */
+  foot: Quaternion;
+  /** Where that puts the ankle over it. */
+  ankle: Vector3;
+}
 
 /** How he holds something to his lips, all as in the bind pose: where its end is in his left hand, his lips, and how the hand is turned then. */
 export interface Sip {
@@ -260,8 +275,7 @@ export class Rig {
     return handRotation({ out, back }).multiply(this.handBind[side].clone().invert());
   }
 
-  /** Which way a foot points, how it is turned, and where that puts the ankle over it. */
-  private footPlacement(pose: Pose, side: Side) {
+  private footPlacement(pose: Pose, side: Side): FootPlacement {
     const [lift, turn] = pose[`footTurn${side}`];
     const heading = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn);
     const foot = heading.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), lift));
@@ -273,8 +287,24 @@ export class Rig {
   }
 
   private poseLeg(pose: Pose, side: Side): void {
+    const placed = this.footPlacement(pose, side);
+    this.reachWithLeg(pose, side, placed);
+    const swings = smoothstep(0, PICKED_UP.from, kicking(pose, side));
+    if (swings === 0) return;
+    const up = new Vector3(0, swings * softExcess(-this.lowestSole(side), PICKED_UP.softness), 0);
+    this.reachWithLeg(pose, side, { ...placed, ankle: placed.ankle.clone().add(up) });
+  }
+
+  /** How high over the floor the lower end of his sole is: the heel or the tip. */
+  private lowestSole(side: Side): number {
+    const heightOf = (bone: BodyBone, z: number) => (
+      new Vector3(BIND_JOINTS[bone][0], 0, z).applyMatrix4(this.placement(bone).multiply(this.bindInverses[bone])).y
+    );
+    return Math.min(heightOf(`foot${side}`, SOLE.heel), heightOf(`toes${side}`, SOLE.tip));
+  }
+
+  private reachWithLeg(pose: Pose, side: Side, { heading, foot, ankle }: FootPlacement): void {
     const [lift, , kneeDrift] = pose[`footTurn${side}`];
-    const { heading, foot, ankle } = this.footPlacement(pose, side);
     const hip = new Vector3().setFromMatrixPosition(this.placement(this.legs[side].upper));
     // His knee points ahead of him under a leg he stands on, and swings up or back with the leg.
     const swing = new Quaternion().setFromUnitVectors(new Vector3(0, -1, 0), ankle.clone().sub(hip).normalize());
