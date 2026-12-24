@@ -134,6 +134,7 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
   const at = placeOf(fabric);
   const sim = new ClothSim({
     positions: fabric.positions,
+    indices: fabric.indices,
     links: linkCloth(fabric, weaveOf(pattern, fabric)),
     hold: Float32Array.from({ length: fabric.positions.length / 3 }, (_, v) => pattern.hold(...at(v))),
     limb: limbsOf(skin),

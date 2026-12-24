@@ -19,8 +19,10 @@ export function wornGarments(parts: Parts): WornGarment[] {
     {
       garment: parts.jacket,
       drapes: [
-        ...parts.jacketAtRest, ...parts.jacketReaching, ...parts.jacketSwinging, ...parts.jacketLow, ...parts.jacketDrawing,
-        ...parts.jacketLowCoil, ...parts.jacketLowPunches, ...parts.jacketFromAbove, ...parts.jacketOpenArms,
+        ...parts.jacketAtRest, ...parts.jacketReaching, ...parts.jacketSwinging, ...parts.jacketLow, ...parts.jacketWalking,
+        ...parts.jacketJumping, ...parts.jacketLanding, ...parts.jacketDrawing, ...parts.jacketRaising, ...parts.jacketLowering,
+        ...parts.jacketRecoiling, ...parts.jacketRecovering, ...parts.jacketLowCoil, ...parts.jacketLowPunches, ...parts.jacketFromAbove,
+        ...parts.jacketOpenArms,
       ],
       poses: [BASE_DRAPE, ...Object.values(JACKET_DRAPES).flat()],
       movedBy: ['spine', 'belly', 'chest', 'clavicleL', 'clavicleR', 'upperArmL', 'upperArmR', 'forearmL', 'forearmR'],
