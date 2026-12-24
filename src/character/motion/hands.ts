@@ -23,6 +23,8 @@ const GUARDING = nothingFor(Infinity);
 interface Surroundings {
   /** How his legs hold him now. An act is thrown for that stance, and stays so whatever they do next. */
   stance: () => Stance;
+  /** Seconds until he lands: none when he is on the floor. */
+  untilLanding: () => number;
   /** The pose they hold him in, `ahead` seconds from now. */
   carried: (ahead: number) => Pose;
   /** Hears of the steps that go with an act. */
@@ -45,9 +47,9 @@ export class HandsLayer {
     return this.current;
   }
 
-  /** Starts an act, or remembers to when the one he is in the middle of has yet to let it in. */
+  /** Starts an act, or remembers to when he can't yet: he is in the middle of another one, or about to land. */
   start(act: ActName): void {
-    if (this.letsIn(act)) this.enter(act);
+    if (this.canStart(act)) this.enter(act);
     else this.early.keep(act);
   }
 
@@ -61,10 +63,11 @@ export class HandsLayer {
   advance(deltaSeconds: number): void {
     this.time += deltaSeconds;
     this.transition.advance(deltaSeconds);
-    this.early.advance(deltaSeconds);
+    // What only waits for the floor is not forgotten: it is never far off.
+    if (!this.early.has((act) => this.letsIn(act) && this.isTooLateInTheAir(act))) this.early.advance(deltaSeconds);
     // Every act ends in the guard it began in, so there is nothing to pass through.
     if (this.time >= this.addition.duration) this.take('guard', this.time - this.addition.duration);
-    const next = this.early.take((act) => this.letsIn(act));
+    const next = this.early.take((act) => this.canStart(act));
     if (next) this.enter(next);
   }
 
@@ -79,6 +82,16 @@ export class HandsLayer {
     return this.transition.apply(this.sample(this.time + ahead, ahead), ahead);
   }
 
+  private canStart(act: ActName): boolean {
+    return this.letsIn(act) && !this.isTooLateInTheAir(act);
+  }
+
+  private isTooLateInTheAir(act: ActName): boolean {
+    const left = this.around.untilLanding();
+    return left > 0 && left < (this.moves.acts[act].airTime ?? 0);
+  }
+
+  /** Whether what he is in the middle of makes way for it. */
   private letsIn(act: ActName): boolean {
     return this.current === 'guard' || this.time >= (GIVES_WAY[this.current][act] ?? Infinity);
   }

@@ -109,6 +109,9 @@ const FLYING_TRUNK: readonly Key[] = [
   { time: 0.34, pose: { hipsTurn: [0.02, 0.1, -0.06], torsoTurn: [0.2, -0.05, -0.06] } },
 ];
 
+/** Started later than this before he lands, in seconds, his foot would have to come down before it is out. */
+const FLYING_AIR_TIME = 0.29;
+
 /** From where to where up from the floor his foot becomes free to kick, and his hips to throw it, in metres. */
 const FREE = { from: 0, to: 0.42 };
 
@@ -134,5 +137,6 @@ export const KICK: Act = {
   standing: nothingFor(DURATION),
   low: nothingFor(DURATION),
   airborne: flyingKick(),
+  airTime: FLYING_AIR_TIME,
   footwork: { standing: stepsInto(createHighKick, REACH), low: stepsInto(createSweep, LOW_REACH) },
 };

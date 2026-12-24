@@ -37,6 +37,7 @@ export class Animator {
     this.legs = new LegsLayer(moves, (how) => this.hands.onTakeOff(how));
     this.hands = new HandsLayer(moves, {
       stance: () => this.legs.stance,
+      untilLanding: () => this.legs.untilLanding,
       carried: (ahead) => this.legs.poseIn(ahead),
       onFootwork: (footwork) => this.legs.stepAlong(footwork),
     });

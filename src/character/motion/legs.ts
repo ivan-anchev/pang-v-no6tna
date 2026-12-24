@@ -65,8 +65,13 @@ export class LegsLayer {
   /** How his legs hold him, or are about to: a jump or leap counts from the press until he has landed. */
   get stance(): Stance {
     if (this.current === 'strike') return this.struckFrom;
-    if (isLeaving(this.current) && !this.hasLanded(this.current)) return 'airborne';
+    if (this.untilLanding > 0) return 'airborne';
     return this.current === 'crouch' ? 'low' : 'standing';
+  }
+
+  /** Seconds until he lands from a jump or leap: none once he has, or if he is in neither. */
+  get untilLanding(): number {
+    return isLeaving(this.current) ? Math.max(0, (this.moves[this.current]?.lands ?? 0) - this.time) : 0;
   }
 
   /** Metres forward of where he was put. `poseIn` is relative to this. */
@@ -99,7 +104,7 @@ export class LegsLayer {
     this.time += deltaSeconds;
     this.transition.advance(deltaSeconds);
     this.early.advance(deltaSeconds);
-    if (isLeaving(this.current) && this.hasLanded(this.current) && this.held.crouch) this.enter(this.early.take() ?? 'crouch');
+    if (isLeaving(this.current) && this.untilLanding === 0 && this.held.crouch) this.enter(this.early.take() ?? 'crouch');
     while (this.time >= this.move.duration) this.finish();
   }
 
@@ -128,10 +133,6 @@ export class LegsLayer {
   /** Whether he is in the middle of something his legs see through. */
   private get isBusy(): boolean {
     return this.current === 'strike' || isLeaving(this.current);
-  }
-
-  private hasLanded(how: Leaving): boolean {
-    return this.time >= (this.moves[how]?.lands ?? 0);
   }
 
   /** What the held keys ask for, once he stands at `place`. */

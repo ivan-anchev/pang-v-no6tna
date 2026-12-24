@@ -32,5 +32,7 @@ export interface Footwork extends Stride {
 
 /** Something his upper body does, as what it adds to the pose each stance holds him in, with the steps that go with it. */
 export type Act = Record<Stance, Addition> & {
+  /** How long before he lands he has to start it to do it in the air, in seconds. Later than that, he does it once he is down. Without it, any moment will do. */
+  airTime?: number;
   footwork?: Partial<Record<Exclude<Stance, 'airborne'>, Footwork>>;
 };
