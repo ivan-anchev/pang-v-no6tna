@@ -61,7 +61,8 @@ export class Rig {
   private readonly handBind: Record<Side, Quaternion>;
   private readonly bindInverses: Record<BoneName, Matrix4>;
 
-  constructor(fingers: Record<Side, FingerPoints>, private readonly sip: Sip, private readonly lettingGo: FingerTurns) {
+  /** Without `sip` he has nothing to bring to his lips. */
+  constructor(fingers: Record<Side, FingerPoints>, private readonly lettingGo: FingerTurns, private readonly sip?: Sip) {
     this.bones = createBones(fingers);
     this.arms = {
       L: createLimb('clavicleL', 'upperArmL', 'forearmL', 'handL', new Vector3(0, 0, 1)),
@@ -156,7 +157,7 @@ export class Rig {
     const wrist = new Vector3(x, y - sunk, z);
     const knuckles = new Vector3(...knucklesL).normalize();
     const back = new Vector3(...backL).normalize();
-    if (share > 0) {
+    if (this.sip && share > 0) {
       const head = this.placement('head').multiply(this.bindInverses.head);
       knuckles.lerp(new Vector3(...this.sip.knuckles).transformDirection(head), share).normalize();
       back.lerp(new Vector3(...this.sip.back).transformDirection(head), share).normalize();

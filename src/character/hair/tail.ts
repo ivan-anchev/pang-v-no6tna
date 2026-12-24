@@ -1,0 +1,210 @@
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import type { Node } from 'three/webgpu';
+import { clamp, float, floor, int, mix, uniformArray, vec4 } from 'three/tsl';
+import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
+import type { BodyPart } from '../body/body-part';
+import type { Follower, Stance } from '../following';
+import { CENTIMETRE, headToCharacter } from '../head/head-space';
+import type { Carry } from '../materials/hair';
+import { BONE_INDEX } from '../rig/skeleton';
+
+/** Long hair tied together that hangs free from there. */
+export interface TailShape {
+  /** Its middle line at rest in head space, from where it is tied to its end, each point equally far below the one before. */
+  middle: readonly Vec3[];
+  /** How far the body keeps the middle line off itself, in metres, at the tie and at the end. */
+  thickness: readonly [number, number];
+  /** What it rests on and never goes through, in the bind pose. */
+  body: readonly BodyPart[];
+}
+
+/** The longest it goes without looking where it is pulled, in seconds. */
+const LONGEST_STEP = 1 / 240;
+/** How often it swings a second when left alone, at the tie and at the end, and how soon it stops: at 1 it never swings past. */
+const SWINGS = { tied: 7, free: 1.35, damping: 0.2 };
+/** How much of it hangs straight down however he holds his head. The rest goes along with the head. */
+const HANGS = 0.85;
+/** The share of its speed along him that hair loses each step it lies on him. */
+const RUBS = 0.06;
+
+/** A ponytail: a chain that swings from the back of his head, and takes every hair in it along. */
+export class Tail implements Follower {
+  private readonly rest: Vector3[];
+  private readonly points: Point[];
+  private readonly lengths: number[];
+  private readonly now: Matrix4[];
+  private readonly before: Matrix4[];
+  private readonly uniforms;
+  private head = new Matrix4();
+
+  constructor(private readonly shape: TailShape) {
+    this.rest = shape.middle.map((point) => new Vector3(...headToCharacter(point)));
+    this.points = this.rest.map((at) => ({ at: at.clone(), velocity: new Vector3() }));
+    this.lengths = this.rest.slice(1).map((at, i) => at.distanceTo(this.rest[i]!));
+    this.now = this.rest.map(() => new Matrix4());
+    this.before = this.rest.map(() => new Matrix4());
+    this.uniforms = { now: uniformArray<'mat4'>(this.now, 'mat4'), before: uniformArray<'mat4'>(this.before, 'mat4') };
+  }
+
+  /** Each point of a hair goes with the two points of the middle line it is between. */
+  readonly carry: Carry = (at, _along, frame) => {
+    const { middle } = this.shape;
+    const [top, end] = [middle[0]![1], middle.at(-1)![1]];
+    const place = clamp(float(top).sub(at.y).div(top - end).mul(middle.length - 1), 0, middle.length - 1.001).toVar();
+    const above = int(floor(place)).toVar();
+    const carriedBy = (point: Node<'int'>) => this.uniforms[frame].element(point).mul(vec4(at, 1)).xyz;
+    return mix(carriedBy(above), carriedBy(above.add(1)), place.sub(floor(place)));
+  };
+
+  /** Its middle line where he is, from the tie to the end. */
+  get middle(): Vector3[] {
+    return this.points.map(({ at }) => at.clone());
+  }
+
+  settle(stance: Stance): void {
+    this.head = headIn(stance).clone();
+    const goals = this.goals(this.head);
+    this.points.forEach(({ at, velocity }, i) => {
+      at.copy(goals[i]!);
+      velocity.set(0, 0, 0);
+    });
+    const solids = this.solids(stance);
+    for (let i = 0; i < 40; i++) this.keepTogether(solids);
+    // Twice, so that the frame before this one also shows it here.
+    this.show();
+    this.show();
+  }
+
+  advance(seconds: number, stance: Stance): void {
+    const [from, to] = [this.head, headIn(stance).clone()];
+    this.head = to;
+    if (seconds > 0) {
+      const steps = Math.ceil(seconds / LONGEST_STEP - 1e-6);
+      const [start, end] = [this.goals(from), this.goals(to)];
+      const solids = this.solids(stance);
+      for (let step = 1; step <= steps; step++)
+        this.step(seconds / steps, start.map((goal, i) => goal.clone().lerp(end[i]!, step / steps)), solids);
+    }
+    this.show();
+  }
+
+  /** Where it would hang if he kept still. */
+  private goals(head: Matrix4): Vector3[] {
+    const forwards = new Vector3(0, 0, 1).transformDirection(head);
+    const upright = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(forwards.x, forwards.z));
+    const tie = this.rest[0]!.clone().applyMatrix4(head);
+    return this.rest.map((at, i) => {
+      const hanging = at.clone().sub(this.rest[0]!).applyQuaternion(upright).add(tie);
+      return at.clone().applyMatrix4(head).lerp(hanging, HANGS * smoothstep(0, 0.45, this.share(i)));
+    });
+  }
+
+  private step(seconds: number, goals: readonly Vector3[], solids: readonly Solid[]): void {
+    const from = this.points.map(({ at }) => at.clone());
+    this.points.forEach(({ at, velocity }, i) => {
+      const pace = 2 * Math.PI * lerp(SWINGS.tied, SWINGS.free, smoothstep(0, 0.6, this.share(i)));
+      const pull = goals[i]!.clone().sub(at).multiplyScalar(pace ** 2);
+      velocity.addScaledVector(pull, seconds).multiplyScalar(Math.exp(-2 * SWINGS.damping * pace * seconds));
+      at.addScaledVector(velocity, seconds);
+    });
+    this.points[0]!.at.copy(goals[0]!);
+    const touching = this.keepTogether(solids);
+    this.points.forEach(({ at, velocity }, i) => {
+      velocity.copy(at).sub(from[i]!).divideScalar(seconds);
+      if (touching[i]) velocity.multiplyScalar(1 - RUBS);
+    });
+  }
+
+  /** Keeps its length and keeps it out of him. Says which points lie on him. */
+  private keepTogether(solids: readonly Solid[]): boolean[] {
+    const touching = this.points.map(() => false);
+    for (let round = 0; round < 4; round++) {
+      this.lengths.forEach((length, i) => {
+        const [above, below] = [this.points[i]!.at, this.points[i + 1]!.at];
+        const apart = below.clone().sub(above);
+        apart.multiplyScalar(1 - length / apart.length());
+        above.addScaledVector(apart, i === 0 ? 0 : 0.5);
+        below.addScaledVector(apart, i === 0 ? -1 : -0.5);
+      });
+      this.points.forEach(({ at }, i) => {
+        if (i > 1 && this.keepOut(at, i, solids)) touching[i] = true;
+      });
+    }
+    this.takeUpStretch(solids);
+    return touching;
+  }
+
+  /** From the tie down, draws each point back to its length from the one above, sliding it over him where it lies on him. */
+  private takeUpStretch(solids: readonly Solid[]): void {
+    this.lengths.forEach((length, i) => {
+      const [above, below] = [this.points[i]!.at, this.points[i + 1]!.at];
+      for (let slide = 0; slide < 3; slide++) {
+        below.sub(above).setLength(length).add(above);
+        if (i === 0 || !this.keepOut(below, i + 1, solids)) return;
+      }
+    });
+  }
+
+  private keepOut(at: Vector3, i: number, solids: readonly Solid[]): boolean {
+    return pushOut(at, solids, lerp(...this.shape.thickness, this.share(i)));
+  }
+
+  private solids({ matrices }: Stance): Solid[] {
+    return this.shape.body.map(({ bone, from, to, fromRadius, toRadius }) => {
+      const matrix = matrices[BONE_INDEX[bone]]!;
+      return { from: new Vector3(...from).applyMatrix4(matrix), to: new Vector3(...to).applyMatrix4(matrix), fromRadius, toRadius };
+    });
+  }
+
+  /** Hands the graphics card how each point of the middle line has moved and turned, in head space. */
+  private show(): void {
+    this.now.forEach((matrix, i) => this.before[i]!.copy(matrix));
+    const inverse = this.head.clone().invert();
+    const placed = this.points.map(({ at }) => at.clone().applyMatrix4(inverse));
+    placed.forEach((at, i) => {
+      const turned = new Quaternion().setFromUnitVectors(directionAt(this.rest, i), directionAt(placed, i));
+      const [restInHead, atInHead] = [new Vector3(...this.shape.middle[i]!), toHead(at)];
+      this.now[i]!.makeRotationFromQuaternion(turned).setPosition(atInHead.sub(restInHead.applyQuaternion(turned)));
+    });
+  }
+
+  private share(i: number): number {
+    return i / (this.rest.length - 1);
+  }
+}
+
+interface Point {
+  at: Vector3;
+  velocity: Vector3;
+}
+
+/** A round-ended piece of his body where it is right now. */
+interface Solid {
+  from: Vector3;
+  to: Vector3;
+  fromRadius: number;
+  toRadius: number;
+}
+
+const ORIGIN = new Vector3(...headToCharacter([0, 0, 0]));
+const toHead = (at: Vector3) => at.clone().sub(ORIGIN).divideScalar(CENTIMETRE);
+const headIn = ({ matrices }: Stance): Matrix4 => matrices[BONE_INDEX.head]!;
+
+function directionAt(line: readonly Vector3[], i: number): Vector3 {
+  return line[Math.min(i + 1, line.length - 1)]!.clone().sub(line[Math.max(i - 1, 0)]!).normalize();
+}
+
+/** Moves a point to `thickness` off anything it is closer to, and says whether it was. */
+function pushOut(at: Vector3, solids: readonly Solid[], thickness: number): boolean {
+  let pushed = false;
+  for (const { from, to, fromRadius, toRadius } of solids) {
+    const axis = to.clone().sub(from);
+    const along = Math.min(Math.max(at.clone().sub(from).dot(axis) / axis.lengthSq(), 0), 1);
+    const out = at.clone().sub(from.clone().addScaledVector(axis, along));
+    const [distance, wanted] = [out.length(), lerp(fromRadius, toRadius, along) + thickness];
+    if (distance >= wanted) continue;
+    at.addScaledVector(out, (wanted - distance) / distance);
+    pushed = true;
+  }
+  return pushed;
+}

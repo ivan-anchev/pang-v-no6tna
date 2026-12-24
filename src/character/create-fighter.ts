@@ -72,7 +72,7 @@ function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition
   };
 
   const { loose, followers: worn, sunglasses, seenClose } = definition.dress(parts, { renderer, rig, wear });
-  object.add(...loose);
+  for (const each of loose) object.add(each);
   const head = likeness && createHead(likeness, definition.head, bind);
   if (head) {
     rig.bones.head.add(inHeadSpace('head').add(head.fittings, sunglasses));

@@ -8,9 +8,9 @@ const GAUGE = 620;
 /** Metres from the edge of a panel to its row of stitches, and from one stitch to the next. */
 const [STITCHED_IN, STITCH] = [0.0028, 0.0032];
 
-/** The trainers' uppers: charcoal yarn, closely woven, with lighter threads through it, and darker suede panels stitched over that. */
-export function createTrainerKnitMaterial(): MeshPhysicalNodeMaterial {
-  const material = new MeshPhysicalNodeMaterial({ color: 0x484a4f, roughness: 0.92, specularIntensity: 0.5 });
+/** The trainers' uppers: yarn of one `colour`, closely woven, with lighter threads through it, and darker suede panels stitched over that. */
+export function createTrainerKnitMaterial(colour: number): MeshPhysicalNodeMaterial {
+  const material = new MeshPhysicalNodeMaterial({ color: colour, roughness: 0.92, specularIntensity: 0.5 });
   const at = positionGeometry;
   const straight = vec2(at.z, abs(normalGeometry.y).greaterThan(0.6).select(at.x, at.y)).mul(GAUGE);
   const weave = vec2(straight.x.add(step(1, mod(straight.y, 2)).mul(0.5)), straight.y);

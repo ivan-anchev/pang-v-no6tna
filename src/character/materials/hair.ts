@@ -21,6 +21,8 @@ export interface HairLook {
    * whose own photographed hair shows between them.
    */
   body: 'mass' | 'wisps';
+  /** How many times more often than straight hair it has to bend to look round. */
+  curl?: number;
   /** What moves it when his head does. Left out for hair that lies still. */
   carry?: Carry;
 }

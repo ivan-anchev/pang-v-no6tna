@@ -1,5 +1,6 @@
 import type { WebGPURenderer } from 'three/webgpu';
 import { createFighter, type Fighter, type FighterDefinition } from '../character';
+import { NO6TNA } from './no6tna';
 import { XIAO_PANG } from './xiao-pang';
 
 /** Someone who can be picked. */
@@ -13,4 +14,4 @@ function contender<Parts>(definition: FighterDefinition<Parts>): Contender {
 }
 
 /** The first one is there when nobody has been picked. */
-export const ROSTER: readonly [Contender, ...Contender[]] = [contender(XIAO_PANG)];
+export const ROSTER: readonly [Contender, ...Contender[]] = [contender(XIAO_PANG), contender(NO6TNA)];

@@ -1,5 +1,5 @@
 import { createCharacterRig } from './rig';
-import { buildFist, buildGrip } from '../../character/hands/build-hand';
+import { buildFist, buildHeldHand } from '../../character/hands/build-hand';
 import { BASE_DRAPE, JACKET_DRAPES, TROUSER_DRAPES } from './motion/drape-poses';
 import { buildCollar } from './outfit/collar';
 import { buildGarment, drapeGarment } from '../../character/outfit/garment';
@@ -12,7 +12,7 @@ import { buildFrame, buildLenses } from './props/sunglasses';
 
 /** Every piece of geometry that takes real time to make. Each can be made in a worker of its own. */
 export const PART_BUILDERS = {
-  handL: () => withCoarse(buildGrip(), 0.0032),
+  handL: () => withCoarse(buildHeldHand('grip'), 0.0032),
   handR: () => withCoarse(buildFist(), 0.0032),
   jacket: () => buildGarment(JACKET),
   jacketAtRest: () => drapeGarment(JACKET, createCharacterRig(), BASE_DRAPE, []),

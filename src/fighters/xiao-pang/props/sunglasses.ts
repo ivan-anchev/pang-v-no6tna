@@ -1,5 +1,6 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { clamp, lerp, roundedBox, smax, smin, smoothstep, type Sdf } from '../../../geometry/sdf';
+import { lerp, roundedBox, smax, smin, smoothstep, type Sdf } from '../../../geometry/sdf';
+import { outlineDistance } from '../../../geometry/outline';
 import { meshSdf } from '../../../geometry/surface-nets';
 import type { PartGeometry } from '../../../character/skinned-part';
 
@@ -22,21 +23,7 @@ function fromFront(x: number, z: number): number {
   return z - FRONT_Z + 0.02 * x * x;
 }
 
-/** Signed distance to the edge of a lens opening: a closed outline of short straight edges. */
-function lensOutline(x: number, y: number): number {
-  let inside = -Infinity;
-  let outside = Infinity;
-  LENS_OUTLINE.forEach(({ x: ax, y: ay }, i) => {
-    const { x: bx, y: by } = LENS_OUTLINE[(i + 1) % LENS_OUTLINE.length]!;
-    const [edgeX, edgeY] = [bx - ax, by - ay];
-    const [px, py] = [x - ax, y - ay];
-    const length = Math.hypot(edgeX, edgeY);
-    const along = clamp((px * edgeX + py * edgeY) / length ** 2, 0, 1);
-    inside = Math.max(inside, (py * edgeX - px * edgeY) / length);
-    outside = Math.min(outside, Math.hypot(px - edgeX * along, py - edgeY * along));
-  });
-  return inside > 0 ? outside : inside;
-}
+const lensOutline = (x: number, y: number) => outlineDistance(LENS_OUTLINE, x, y);
 
 const frame: Sdf = (px, y, z) => {
   const x = Math.abs(px);

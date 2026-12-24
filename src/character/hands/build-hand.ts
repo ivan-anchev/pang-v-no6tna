@@ -10,20 +10,20 @@ import { directionToCharacter, handFromCharacter, handToCharacter } from './plac
 import { FOREARM_INSIDE_SLEEVE, curledFlesh, digitSegments, nailPlates, onNail, palm, sculptHand, type HandShape, type OnNail } from './sculpt';
 
 const SCULPT_CELL = 0.1;
-/** How gradually skin passes from one bone to the next: the grip never moves, the fist opens. */
-const JOINT_SOFTNESS = { grip: 0.18, loose: 0.4 };
+/** How gradually skin passes from one bone to the next: a held hand never moves, one that opens does. */
+const JOINT_SOFTNESS = { grip: 0.18, fist: 0.18, loose: 0.4 };
 /** How far skin folded out of the open hand may still be from the fist it belongs on, in centimetres. */
 const FOLDING_ERROR = 0.35;
 
-/** The left hand, closed round the IQOS for good. */
-export function buildGrip(): SkinnedPart {
-  const { positions, normals, indices, sdf } = sculpted('grip');
+/** The left hand, closed for good: round something, or into a fist. */
+export function buildHeldHand(shape: 'grip' | 'fist'): SkinnedPart {
+  const { positions, normals, indices, sdf } = sculpted(shape);
   return {
     positions: placed('L', positions),
     normals: turned('L', normals),
     indices,
-    extras: complexion(positions, 'grip', positions, ambientLight(sdf, positions, normals, LIGHT_REACH)),
-    ...bound(positions, 'L', 'grip'),
+    extras: complexion(positions, shape, positions, ambientLight(sdf, positions, normals, LIGHT_REACH)),
+    ...bound(positions, 'L', shape),
     morphs: [],
   };
 }

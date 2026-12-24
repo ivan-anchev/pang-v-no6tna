@@ -3,7 +3,7 @@ import { createHairMaterial, shareDrawn, type HairLook, type HairOnFace } from '
 import type { PackedStrands } from './packed';
 import { Polylines } from './polyline';
 
-/** Hairs bend no more often than every so many pixels, because nobody can see that they do. */
+/** Hairs bend no more often than every so many pixels, because nobody can see that they do. For straight hair. */
 const PIXELS_PER_BEND = 8;
 
 /** Draws one region of hair: every hair an instance of the same strip, bent into shape on the graphics card. */
@@ -24,7 +24,7 @@ export function createHair(packed: PackedStrands, look: HairLook, face: HairOnFa
   mesh.onBeforeRender = (renderer, _scene, camera) => {
     const zoom = pixelsPerCentimetre(mesh, camera, renderer.getDrawingBufferSize(pixels).y);
     geometry.instanceCount = Math.ceil(strandCount * shareDrawn(look, typical.width * zoom));
-    const bends = (typical.length * zoom) / PIXELS_PER_BEND;
+    const bends = ((look.curl ?? 1) * typical.length * zoom) / PIXELS_PER_BEND;
     const strip = strips.findLast(({ indices }) => indices.length / 6 >= bends) ?? strips[0]!;
     geometry.setDrawRange(strip.start, strip.indices.length);
   };

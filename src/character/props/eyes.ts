@@ -44,17 +44,21 @@ function lidShade({ attributes: { position } }: SphereGeometry): BufferAttribute
   return new BufferAttribute(shade, 3);
 }
 
-const SCLERA: Vec3 = [138, 116, 104];
-const VEIN: Vec3 = [150, 98, 86];
+/** What blood shows through the white leaves of its red, green and blue. */
+const VEINED: Vec3 = [1.087, 0.845, 0.827];
 
-/** The colour of an iris round the pupil and further out, as sRGB from 0 to 255. Its rim is always darker. */
+/** The colours of an eye, as sRGB from 0 to 255. */
 export interface EyeColours {
+  /** The iris round the pupil. */
   inner: Vec3;
+  /** The iris further out. Its rim is always darker. */
   outer: Vec3;
+  white: Vec3;
 }
 
-function eyeTexture(irisRadius: number, pupilRadius: number, { inner, outer }: EyeColours): DataTexture {
+function eyeTexture(irisRadius: number, pupilRadius: number, { inner, outer, white }: EyeColours): DataTexture {
   const size = 768;
+  const veined: Vec3 = [white[0] * VEINED[0], white[1] * VEINED[1], white[2] * VEINED[2]];
   const data = new Uint8Array(size * size * 4);
   for (let row = 0; row < size; row++)
     for (let column = 0; column < size; column++) {
@@ -64,8 +68,8 @@ function eyeTexture(irisRadius: number, pupilRadius: number, { inner, outer }: E
       const fibres = 0.72 + 0.5 * noise3((x / r) * 16, (y / r) * 16, across * 1.6);
       const iris = mix(inner, outer, smoothstep(0.35, 0.75, across + 0.25 * noise3(x * 30, y * 30, 4)));
       const rim = 1 - 0.65 * smoothstep(0.78, 1, across);
-      const white = mix(SCLERA, VEIN, 0.5 * smoothstep(0.45, 1, r) + 0.25 * smoothstep(0.35, 0.6, noise3(x * 9, y * 22, 9)));
-      const shaded = mix(mix([0, 0, 0], iris, fibres * rim), white, smoothstep(0.96, 1.05, across));
+      const ball = mix(white, veined, 0.5 * smoothstep(0.45, 1, r) + 0.25 * smoothstep(0.35, 0.6, noise3(x * 9, y * 22, 9)));
+      const shaded = mix(mix([0, 0, 0], iris, fibres * rim), ball, smoothstep(0.96, 1.05, across));
       const pupil = 1 - 0.97 * smoothstep(pupilRadius * 1.08, pupilRadius * 0.94, r);
       data.set([...shaded.map((c) => clamp(c * pupil, 0, 255)), 255], (row * size + column) * 4);
     }
