@@ -19,6 +19,7 @@ export const DRAWING: Pose = {
   openR: [0.4, 0, 0],
   stickToLips: [1, 0, 0],
   mouth: [1, 0, 0],
+  face: [0.1, 0.3, 0],
 };
 
 const AT_HIS_LIPS = 0.25;
@@ -32,12 +33,12 @@ const DRAG = additionTo(GUARD, createMove(GUARD, 1.5, [
   { time: 0.06, pose: { wristL: [0.082, 1.36, 0.398], stickToLips: [0.08, 0, 0] } },
   { time: AT_HIS_LIPS, pose: DRAWING },
   // His chest fills.
-  { time: DRAWN, pose: { ...DRAWING, torsoTurn: [-0.03, -0.04, 0], shoulderL: [0.04, 0.0, 0], shoulderR: [0.07, -0.03, 0] } },
+  { time: DRAWN, pose: { ...DRAWING, face: [0.22, 0.5, 0], torsoTurn: [-0.03, -0.04, 0], shoulderL: [0.04, 0.0, 0], shoulderR: [0.07, -0.03, 0] } },
   { time: DRAWN + 0.16, pose: { mouth: [0, 1, 0] } },
   // The hand is home while he lifts his chin to blow.
-  { time: BACK_IN_GUARD, pose: { ...GUARD, torsoTurn: [0.06, -0.18, 0.02], shoulderR: [0.05, -0.04, 0], headTurn: [-0.17, 0.3, 0.04], neckTurn: [0.03, 0.24, 0], mouth: [0, 1, 1] } },
+  { time: BACK_IN_GUARD, pose: { ...GUARD, torsoTurn: [0.06, -0.18, 0.02], shoulderR: [0.05, -0.04, 0], headTurn: [-0.17, 0.3, 0.04], neckTurn: [0.03, 0.24, 0], mouth: [0, 1, 1], face: [0, 0.3, 0] } },
   { time: BLOWN_OUT - 0.2, pose: { mouth: [0, 1, 0.7], headTurn: [-0.15, 0.3, 0.03], torsoTurn: [0.16, -0.2, 0.02] } },
-  { time: BLOWN_OUT, pose: { mouth: [0, 0.2, 0] } },
+  { time: BLOWN_OUT, pose: { mouth: [0, 0.2, 0], face: [0, 0.1, 0] } },
 ]));
 
 /** The stick meets his lips wherever his head is, so one drag does for every stance. */

@@ -1,3 +1,5 @@
+import type { FaceMove } from '../head/face-moves';
+
 /**
  * Hair as the graphics card reads it: thousands of hairs, each a polyline, in a few bytes a point. The hairs lie
  * in random order, so any number of them from the start is an even sample of the whole.
@@ -14,10 +16,10 @@ export interface PackedStrands {
   points: Uint32Array;
   /** Two words a hair. See `packStrand`. */
   strands: Uint32Array;
-  /** Furthest a morph moves a point along any axis, in centimetres. */
+  /** Furthest his face moves a point along any axis, in centimetres. */
   reach: number;
-  /** One word a point for each morph. See `packMove`. */
-  morphs: Uint32Array[];
+  /** One word a point for each way his face can move this hair. See `packMove`. */
+  moves: Partial<Record<FaceMove, Uint32Array>>;
 }
 
 /** The same hairs as they were modelled: polylines with `pointsPerStrand` points each. */
@@ -29,7 +31,7 @@ export interface LooseStrands {
   colours: Float32Array;
   /** Per point, though each hair has only one of each: its width in centimetres, a random shade, and how exposed it is. */
   looks: Float32Array;
-  morphs: Float32Array[];
+  moves: Partial<Record<FaceMove, Float32Array>>;
 }
 
 type Vec3 = [number, number, number];
@@ -48,13 +50,13 @@ export function packStrands(loose: LooseStrands, random: () => number): PackedSt
   const pointCount = positions.length / 3;
   const strandCount = pointCount / pointsPerStrand;
   const { corner, size } = boxRound(positions);
-  const reach = Math.max(1e-6, ...loose.morphs.map((moves) => moves.reduce((most, move) => Math.max(most, Math.abs(move)), 0)));
+  const reach = Math.max(1e-6, ...Object.values(loose.moves).map((moves) => moves.reduce((most, move) => Math.max(most, Math.abs(move)), 0)));
   const packed: PackedStrands = {
     strandCount, pointsPerStrand, corner, size, reach,
     typical: typicalStrand(loose, strandCount),
     points: new Uint32Array(pointCount * 2),
     strands: new Uint32Array(strandCount * 2),
-    morphs: loose.morphs.map(() => new Uint32Array(pointCount)),
+    moves: Object.fromEntries(Object.keys(loose.moves).map((name) => [name, new Uint32Array(pointCount)])),
   };
   shuffled(strandCount, random).forEach((from, to) => {
     const brightest = brightestPoint(loose, from);
@@ -62,7 +64,7 @@ export function packStrands(loose: LooseStrands, random: () => number): PackedSt
     for (let step = 0; step < pointsPerStrand; step++) {
       const [source, target] = [from * pointsPerStrand + step, to * pointsPerStrand + step];
       packed.points.set(packPoint(loose, source, { corner, size }, loose.colours[source * 3 + 1]! / loose.colours[brightest * 3 + 1]!), target * 2);
-      packed.morphs.forEach((moves, m) => (moves[target] = packMove(vectorAt(loose.morphs[m]!, source), reach)));
+      for (const [name, moves] of Object.entries(loose.moves)) packed.moves[name as FaceMove]![target] = packMove(vectorAt(moves, source), reach);
     }
   });
   return packed;

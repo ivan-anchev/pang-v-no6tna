@@ -50,7 +50,7 @@ export function createJump(distance: number): Move {
     { time: TOUCHDOWN + 0.033, pose: landed },
     { time: TOUCHDOWN + 0.05, pose: { footTurnL: [0, footTurnL[1], 0.12] } },
     { time: ABSORBED, pose: {
-      ...trunkAt(0.8, distance, 0.48), hipsTurn: [0.18, hipsTurn[1], 0], torsoTurn: [0.3, torsoTurn[1], 0.02], headTurn: [-0.2, headTurn[1], 0],
+      ...trunkAt(0.8, distance, 0.48), hipsTurn: [0.18, hipsTurn[1], 0], torsoTurn: [0.3, torsoTurn[1], 0.02], headTurn: [-0.2, headTurn[1], 0], face: [0.6, 0.1, 0],
       upperArmR: [upperArmR[0] - 0.1, upperArmR[1] - 0.12, upperArmR[2]], footTurnL: [0, footTurnL[1], 0.14], footTurnR: [0.2, footTurnR[1], -0.08],
     } },
   ], distance);

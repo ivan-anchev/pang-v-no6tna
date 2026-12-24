@@ -9,8 +9,10 @@ import type { Parts } from './build/parts';
 import { createCharacterRig } from './character-rig';
 import { Clothes, ZIP_METAL } from './cloth/clothes';
 import type { Follower, Stance } from './following';
+import { Blinking } from './head/blinking';
 import { cheekShare } from './head/cheeks';
 import { bindSkin, createHeadFittings } from './head/create-head';
+import { Face } from './head/face';
 import { characterToHead, inHeadSpace } from './head/head-space';
 import { HeadSway } from './head/head-sway';
 import { loadLikeness, type Likeness } from './head/load-likeness';
@@ -93,32 +95,33 @@ function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | n
   const followers: Follower[] = [clothes, zip, vapour];
 
   const sunglasses = createSunglasses(parts, materials);
-  let face: Mesh | undefined;
   if (likeness) {
-    const { object: fittings, hair, beard } = createHeadFittings(likeness);
+    const { object: fittings, eyes, hair, beard } = createHeadFittings(likeness);
     rig.bones.head.add(inHeadSpace('head').add(fittings, sunglasses));
     const cheeks = new Moving();
-    face = wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief('face'), { ...likeness, cheeks, gives: (at) => cheekShare(characterToHead(at)) }));
-    followers.push(new HeadSway({ hair, beard, cheeks }));
+    const skin = wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief('face'), { ...likeness, cheeks, gives: (at) => cheekShare(characterToHead(at)) }));
+    followers.push(new Face({ skin, eyes }), new HeadSway({ hair, beard, cheeks }));
   }
 
   const flesh = new Flesh(rig);
   const animator = new Animator();
+  const blinking = new Blinking();
   const show = (): Pose => {
     const pose = animator.pose();
     rig.apply(pose);
     body.position.z = animator.place;
     fist.morphTargetInfluences = [pose.openR[0]];
-    const [aroundStick, pursed] = pose.mouth;
-    if (face) face.morphTargetInfluences = [aroundStick, pursed];
     return pose;
   };
   const stance = (pose: Pose): Stance => {
     const forward = new Matrix4().makeTranslation(body.position);
-    return { pose, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
+    const { mouth: [aroundStick, pursed], face: [strain, lids] } = pose;
+    const expression = { aroundStick, pursed, blink: Math.max(lids, blinking.closed), strain };
+    return { pose, expression, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
   };
   const seek = (moment: Moment) => {
     animator.seek(moment);
+    blinking.settle();
     const pose = show();
     flesh.settle(animator.place);
     const now = stance(pose);
@@ -148,6 +151,7 @@ function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | n
     seenFrom: (distance) => clothes.seenFrom(distance),
     update: (deltaSeconds) => {
       animator.advance(deltaSeconds);
+      blinking.advance(deltaSeconds);
       const pose = show();
       flesh.advance(deltaSeconds, animator.place);
       const now = stance(pose);

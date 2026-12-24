@@ -1,4 +1,5 @@
 import type { Matrix4 } from 'three';
+import type { Expression } from './head/face-moves';
 import type { Pose } from './rig/pose';
 
 /** How his body is right now, for whatever trails behind it. */
@@ -6,6 +7,8 @@ export interface Stance {
   /** For each bone, from the bind pose to where it is, in the space he walks about in. */
   matrices: readonly Matrix4[];
   pose: Pose;
+  /** The face his pose asks for, and his blinking on top. */
+  expression: Expression;
 }
 
 /** Something on or round him that takes its time to go where his body goes. */

@@ -4,9 +4,10 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { BufferGeometry, Mesh } from 'three';
+import type { Mesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { runnerImport } from 'vite';
+import type { FaceMove } from '../src/character/head/face-moves';
 import type { LooseStrands } from '../src/character/hair/packed';
 
 const { module: { packStrands } } = await runnerImport<typeof import('../src/character/hair/packed')>('./src/character/hair/packed.ts');
@@ -22,16 +23,16 @@ const random = createRandom(5);
 const pack = writePack(Object.fromEntries(REGIONS.map((name) => {
   const mesh = scene.getObjectByName(name) as Mesh | undefined;
   if (!mesh) throw new Error(`hair.glb has no "${name}"`);
-  return [name, packStrands(looseStrands(mesh.geometry), random)];
+  return [name, packStrands(looseStrands(mesh), random)];
 })));
 await writeFile(join(folder, 'hair.pack'), pack);
 console.log(`hair.pack: ${(pack.byteLength / 1e6).toFixed(1)} MB, from ${(glb.byteLength / 1e6).toFixed(1)} MB`);
 
-function looseStrands(geometry: BufferGeometry): LooseStrands {
+function looseStrands({ geometry, morphTargetDictionary = {} }: Mesh): LooseStrands {
   const array = (name: string) => Float32Array.from(geometry.getAttribute(name).array);
   return {
     pointsPerStrand: geometry.userData['pointsPerStrand'],
     positions: array('position'), normals: array('normal'), colours: array('color'), looks: array('_strand'),
-    morphs: (geometry.morphAttributes.position ?? []).map(({ array: moves }) => Float32Array.from(moves)),
+    moves: Object.fromEntries(Object.entries(morphTargetDictionary).map(([name, at]) => [name as FaceMove, Float32Array.from(geometry.morphAttributes.position![at]!.array)])),
   };
 }

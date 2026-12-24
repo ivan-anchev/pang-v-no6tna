@@ -35,11 +35,10 @@ export class HeadSway implements Follower {
   }
 
   private show(stance: Stance): void {
-    const { pose: { mouth: [aroundStick, pursed] } } = stance;
     const upright = new Quaternion().setFromRotationMatrix(headIn(stance)).invert();
     const inHeadSpace = (swing: Vector3) => swing.applyQuaternion(upright).divideScalar(CENTIMETRE);
-    this.shown.hair.move([aroundStick, pursed], inHeadSpace(this.bun.swing));
-    this.shown.beard.move([aroundStick, pursed], inHeadSpace(this.cheeks.swing));
+    this.shown.hair.move(stance.expression, inHeadSpace(this.bun.swing));
+    this.shown.beard.move(stance.expression, inHeadSpace(this.cheeks.swing));
     this.shown.cheeks.move(this.cheeks.swing);
   }
 }

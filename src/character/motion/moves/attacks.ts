@@ -20,6 +20,7 @@ export const LIGHT_REACH: Pose = {
   shoulderL: [0.06, -0.05, 0],
   wristL: [0.15, 1.32, 0.34],
   footTurnR: [0.45, -0.5, 0.1],
+  face: [0.6, 0, 0],
 };
 
 /** Coiled over the back leg: upper arm level out behind him, forearm folded forwards, left hand up in guard. */
@@ -38,6 +39,7 @@ export const HEAVY_WINDUP: Pose = {
   wristL: [0.06, 1.4, 0.36],
   footL: [0.14, 0, 0.42],
   footTurnR: [0.05, -0.95, -0.05],
+  face: [0.45, 0, 0],
 };
 
 /** Over the top: hips turned, elbow at its highest, the forearm still folded behind it. */
@@ -55,6 +57,7 @@ export const HEAVY_OVER: Pose = {
   wristL: [0.14, 1.33, 0.44],
   footL: [0.14, 0, 0.42],
   footTurnR: [0.35, -0.65, 0.05],
+  face: [0.8, 0, 0],
 };
 
 /** Weight driven onto the front foot, chin behind the punching shoulder, arm level and nearly straight from it. */
@@ -74,6 +77,7 @@ export const HEAVY_REACH: Pose = {
   footL: [0.14, 0, 0.42],
   footTurnL: [0, -0.1, 0.1],
   footTurnR: [0.6, -0.35, 0.15],
+  face: [1, 0.12, 0],
 };
 
 /** Down behind his guard he drives the fist straight out at belt height, chest over his front knee. */
@@ -90,6 +94,7 @@ export const LOW_LIGHT_REACH: Pose = {
   handR: [0, 0, 0],
   shoulderL: [0.1, -0.02, 0],
   wristL: [0.17, 1.0, 0.44],
+  face: [0.6, 0, 0],
 };
 
 /** Coiled low over the back leg, the fist down by his hip. */
@@ -105,6 +110,7 @@ export const LOW_HEAVY_WINDUP: Pose = {
   handR: [0, 0, 0],
   shoulderL: [0.16, 0.3, 0],
   wristL: [0.08, 1.08, 0.48],
+  face: [0.45, 0, 0],
 };
 
 /** Driven up out of his legs into the ribs: hips through, elbow under the fist, palm up. */
@@ -122,6 +128,7 @@ export const LOW_HEAVY_REACH: Pose = {
   shoulderL: [0.1, -0.05, 0],
   wristL: [0.3, 1.06, 0.48],
   footTurnR: [0.75, -0.45, -0.1],
+  face: [1, 0.12, 0],
 };
 
 /** In the air his right goes straight down at whoever is under him. */
@@ -137,6 +144,7 @@ export const AIRBORNE_LIGHT_REACH: Pose = {
   handR: [0, 0, 0],
   shoulderL: [0.1, 0.05, 0],
   wristL: [0.22, 1.58, 0.47],
+  face: [0.6, 0, 0],
 };
 
 /** Reared back in the air, the fist cocked above his ear. */
@@ -152,6 +160,7 @@ export const AIRBORNE_HEAVY_RAISED: Pose = {
   handR: [0, 0, 0],
   shoulderL: [0.12, 0.3, 0],
   wristL: [0.1, 1.64, 0.53],
+  face: [0.5, 0, 0],
 };
 
 /** Hammered down in front of him with all of his trunk behind it. */
@@ -167,6 +176,7 @@ export const AIRBORNE_HEAVY_REACH: Pose = {
   handR: [0, 0, 0],
   shoulderL: [0.1, 0, 0],
   wristL: [0.33, 1.45, 0.46],
+  face: [1, 0.12, 0],
 };
 
 export type Attack = 'light' | 'heavy';

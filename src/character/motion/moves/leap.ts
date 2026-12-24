@@ -28,7 +28,7 @@ const SPLIT_TURNS = { footTurnL: [0.15, -0.05, 0], footTurnR: [2.98, -0.12, 0] }
 /** Pelvis tipped forwards to let the back leg up, chest lifted against it, eyes ahead. */
 const SPLIT_TRUNK = {
   hipsTurn: [0.24, GUARD.hipsTurn[1], 0], torsoTurn: [-0.24, GUARD.torsoTurn[1], 0],
-  neckTurn: [0.02, GUARD.neckTurn[1], 0], headTurn: [-0.12, GUARD.headTurn[1], 0],
+  neckTurn: [0.02, GUARD.neckTurn[1], 0], headTurn: [-0.12, GUARD.headTurn[1], 0], face: [0.7, 0, 0],
 } satisfies PartialPose;
 
 /**
@@ -47,7 +47,7 @@ export function createLeap(distance: number): Move {
     { time: CLOSING, pose: SPLIT_TRUNK },
     { time: TOUCHDOWN, pose: { ...trunkAt(0.92, along(TOUCHDOWN), 0.2), hipsTurn: [0.12, hipsTurn[1], 0], torsoTurn: [0.06, torsoTurn[1], 0], neckTurn, headTurn: [-0.1, headTurn[1], 0] }, speed: trunkSpeed(-TAKE_OFF_SPEED, drift * 0.8) },
     // All of him arrives on one bent leg, then the other foot takes its share.
-    { time: ABSORBED, pose: { ...trunkAt(0.775, distance + 0.02, 0.5), hipsTurn: [0.2, hipsTurn[1], 0], torsoTurn: [0.3, torsoTurn[1], 0.02], headTurn: [-0.2, headTurn[1], 0] } },
+    { time: ABSORBED, pose: { ...trunkAt(0.775, distance + 0.02, 0.5), hipsTurn: [0.2, hipsTurn[1], 0], torsoTurn: [0.3, torsoTurn[1], 0.02], headTurn: [-0.2, headTurn[1], 0], face: [0.6, 0.1, 0] } },
   ], distance);
 
   /** The split, carried along by his hips as they pass through `time`. */

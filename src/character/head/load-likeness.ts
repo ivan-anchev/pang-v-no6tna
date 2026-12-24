@@ -10,7 +10,7 @@ const LIKENESS_FOLDER = '/local-assets/xiao-pang/';
 export interface Likeness {
   /**
    * Has `uv` for the maps below and `_surface`: roughness, ambient light, translucency, pore depth.
-   * Its two morphs are his mouth closed round a stick, and pursed to blow; the beard has the same two.
+   * Its morphs are `FACE_MOVES`; the beard, brows and lashes have those that move them.
    */
   skin: BufferGeometry;
   teeth: BufferGeometry;

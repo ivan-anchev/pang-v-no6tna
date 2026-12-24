@@ -42,6 +42,8 @@ export interface Pose {
   stickToLips: Vec3;
   /** [lips closed round the stick, lips pursed to blow, breath blown out], each 0 to 1. */
   mouth: Vec3;
+  /** [strain of throwing his weight into something, how far his lids have come down, unused], each 0 to 1. */
+  face: Vec3;
 }
 
 export type Channel = keyof Pose;
