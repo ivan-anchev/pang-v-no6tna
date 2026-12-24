@@ -10,7 +10,7 @@ const CORNEA_TILT = 1.8;
 const MIRRORING = 1.7;
 
 /** An eyeball looking along +z, in centimetres. */
-export function createEyeball(radius: number): Mesh {
+export function createEyeball(radius: number, colours: EyeColours): Mesh {
   const geometry = new SphereGeometry(radius, 64, 48).rotateX(Math.PI / 2);
   // Map the texture straight onto the front, so the iris gets most of its pixels.
   const { position, uv } = geometry.attributes;
@@ -19,7 +19,7 @@ export function createEyeball(radius: number): Mesh {
   domeCornea(geometry);
   return new Mesh(geometry, new MeshPhysicalMaterial({
     vertexColors: true,
-    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius), roughness: 0.22, ior: MIRRORING, envMapIntensity: 0.12,
+    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius, colours), roughness: 0.22, ior: MIRRORING, envMapIntensity: 0.12,
   }));
 }
 
@@ -46,11 +46,14 @@ function lidShade({ attributes: { position } }: SphereGeometry): BufferAttribute
 
 const SCLERA: Vec3 = [138, 116, 104];
 const VEIN: Vec3 = [150, 98, 86];
-const IRIS_OUTER: Vec3 = [46, 46, 37];
-const IRIS_INNER: Vec3 = [74, 53, 33];
 
-/** Hazel: amber round the pupil, grey-green further out, with a dark rim. */
-function eyeTexture(irisRadius: number, pupilRadius: number): DataTexture {
+/** The colour of an iris round the pupil and further out, as sRGB from 0 to 255. Its rim is always darker. */
+export interface EyeColours {
+  inner: Vec3;
+  outer: Vec3;
+}
+
+function eyeTexture(irisRadius: number, pupilRadius: number, { inner, outer }: EyeColours): DataTexture {
   const size = 768;
   const data = new Uint8Array(size * size * 4);
   for (let row = 0; row < size; row++)
@@ -59,7 +62,7 @@ function eyeTexture(irisRadius: number, pupilRadius: number): DataTexture {
       const r = Math.hypot(x, y);
       const across = r / irisRadius;
       const fibres = 0.72 + 0.5 * noise3((x / r) * 16, (y / r) * 16, across * 1.6);
-      const iris = mix(IRIS_INNER, IRIS_OUTER, smoothstep(0.35, 0.75, across + 0.25 * noise3(x * 30, y * 30, 4)));
+      const iris = mix(inner, outer, smoothstep(0.35, 0.75, across + 0.25 * noise3(x * 30, y * 30, 4)));
       const rim = 1 - 0.65 * smoothstep(0.78, 1, across);
       const white = mix(SCLERA, VEIN, 0.5 * smoothstep(0.45, 1, r) + 0.25 * smoothstep(0.35, 0.6, noise3(x * 9, y * 22, 9)));
       const shaded = mix(mix([0, 0, 0], iris, fibres * rim), white, smoothstep(0.96, 1.05, across));

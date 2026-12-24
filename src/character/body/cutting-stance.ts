@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Vec3 } from '../../geometry/sdf';
 import { BIND_JOINTS, SIDES, type BodyBone, type BoneMap } from '../rig/skeleton';
-import { BODY, type BodyPart } from './build';
+import type { BodyPart } from './body-part';
 
 /**
  * Jackets are cut for arms held half up, or there isn't enough cloth between hip and armpit to lift
@@ -23,11 +23,13 @@ export function withArmRaised(point: Vec3, side: 'L' | 'R'): Vec3 {
   return new Vector3(...point).sub(shoulder).applyQuaternion(turnOf(side)).add(shoulder).toArray();
 }
 
-/** The body in that stance. */
-export const CUTTING_BODY: readonly BodyPart[] = BODY.map((part) => {
-  const side = armSide(part.bone);
-  return side ? { ...part, from: withArmRaised(part.from, side), to: withArmRaised(part.to, side) } : part;
-});
+/** A body in that stance. */
+export function inCuttingStance(body: readonly BodyPart[]): BodyPart[] {
+  return body.map((part) => {
+    const side = armSide(part.bone);
+    return side ? { ...part, from: withArmRaised(part.from, side), to: withArmRaised(part.to, side) } : part;
+  });
+}
 
 function armSide(bone: BodyBone): 'L' | 'R' | undefined {
   if (!/^(upperArm|forearm|wristTwist|hand)/.test(bone)) return undefined;

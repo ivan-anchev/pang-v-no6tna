@@ -1,0 +1,57 @@
+import { Vector3 } from 'three';
+import { AT_REST, HANDS, LEGS, type Moment } from './character';
+import { ROSTER, type Contender } from './fighters';
+import { VIEWS, type View } from './stage/cameras';
+
+/** The exact picture the page's address asks for. */
+export interface Address {
+  contender: Contender;
+  view: View;
+  /** Where the camera stands instead, and what it looks at. */
+  camera: { from: Vector3; at: Vector3 } | null;
+  sunglasses: boolean;
+  bounce: boolean;
+  /** The moment he is held in. */
+  still: Moment | null;
+}
+
+/**
+ * `#fighter=xiao-pang` picks who, `#view=face` opens on another camera, and `#still=crouch:0.4+heavy:0.33` holds him that far into each.
+ * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else, `#sunglasses=off` takes them off, and `#bounce=off` stops surfaces lighting each other.
+ */
+export function readAddress(): Address {
+  const query = new URLSearchParams(location.hash.slice(1));
+  const contender = ROSTER.find(({ name }) => name === query.get('fighter')) ?? ROSTER[0];
+  const [from, at, still] = [query.get('from'), query.get('at'), query.get('still')];
+  return {
+    contender,
+    view: VIEWS.find((name) => name === query.get('view')) ?? 'side',
+    camera: from && at ? { from: parsePoint(from), at: parsePoint(at) } : null,
+    sunglasses: query.get('sunglasses') !== 'off',
+    bounce: query.get('bounce') !== 'off',
+    still: still === null ? null : parseMoment(still, contender),
+  };
+}
+
+/** Keeps the address on whoever is shown, so that a reload brings him back. */
+export function noteFighter({ name }: Contender): void {
+  const query = new URLSearchParams(location.hash.slice(1));
+  query.set('fighter', name);
+  history.replaceState(null, '', `#${query}`);
+}
+
+/** Reads `legs:seconds`, `hands:seconds` or both, joined by a plus. His own trick goes by what he calls it, as in `smoke:0.4`. */
+function parseMoment(text: string, { calls }: Contender): Moment {
+  return text.split(/[+ ]/).reduce<Moment>((moment, part) => {
+    const [name, time] = part.split(':');
+    const legs = LEGS.find((known) => known === name);
+    const hands = name === calls.trick.toLowerCase() ? 'trick' : HANDS.find((known) => known === name);
+    if (legs) return { ...moment, legs, legsTime: Number(time ?? 0) };
+    return hands ? { ...moment, hands, handsTime: Number(time ?? 0) } : moment;
+  }, AT_REST);
+}
+
+function parsePoint(text: string): Vector3 {
+  const [x = 0, y = 0, z = 0] = text.split(',').map(Number);
+  return new Vector3(x, y, z);
+}

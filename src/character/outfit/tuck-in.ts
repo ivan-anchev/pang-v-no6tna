@@ -1,6 +1,6 @@
 import { Vector3, type Matrix4 } from 'three';
 import { taperedCapsule } from '../../geometry/sdf';
-import { BODY } from '../body/build';
+import type { BodyPart } from '../body/body-part';
 import { BONE_INDEX } from '../rig/skeleton';
 
 /** How far off his skin tucked-in cloth lies, in metres. */
@@ -8,8 +8,8 @@ const THICKNESS = 0.006;
 const E = 1e-4;
 
 /** Lays cloth flat on his hips by each vertex's `share`, where another garment covers it: left loose there it would poke out through that. */
-export function tuckIn(positions: Float32Array, share: Float32Array, matrices: readonly Matrix4[]): Float32Array {
-  const toHips = distanceToHips(matrices);
+export function tuckIn(positions: Float32Array, share: Float32Array, body: readonly BodyPart[], matrices: readonly Matrix4[]): Float32Array {
+  const toHips = distanceToHips(body, matrices);
   const tucked = positions.slice();
   share.forEach((amount, v) => {
     const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
@@ -22,8 +22,8 @@ export function tuckIn(positions: Float32Array, share: Float32Array, matrices: r
   return tucked;
 }
 
-function distanceToHips(matrices: readonly Matrix4[]): (x: number, y: number, z: number) => number {
-  const parts = BODY.filter(({ bone }) => /^(hips|spine|belly|thigh)/.test(bone)).map(({ bone, from, to, fromRadius, toRadius }) => {
+function distanceToHips(body: readonly BodyPart[], matrices: readonly Matrix4[]): (x: number, y: number, z: number) => number {
+  const parts = body.filter(({ bone }) => /^(hips|spine|belly|thigh)/.test(bone)).map(({ bone, from, to, fromRadius, toRadius }) => {
     const [start, end] = [from, to].map((point) => new Vector3(...point).applyMatrix4(matrices[BONE_INDEX[bone]]!));
     return [start!.x, start!.y, start!.z, end!.x, end!.y, end!.z, fromRadius, toRadius] as const;
   });

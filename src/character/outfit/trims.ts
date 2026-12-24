@@ -1,7 +1,7 @@
 import { clamp, smoothstep, type Sdf, type Vec3 } from '../../geometry/sdf';
 import type { Share } from '../../geometry/topology';
 import type { Fabric } from './cloth-links';
-import type { GarmentPattern } from './patterns';
+import type { GarmentPattern } from './pattern';
 
 /** What is sewn on top of a garment: pocket edges, the folds of cloth beside a zip, and the zip's teeth. */
 export interface Trims {

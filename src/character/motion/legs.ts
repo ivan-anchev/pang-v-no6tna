@@ -2,11 +2,7 @@ import type { Pose } from '../rig/pose';
 import { movedForward } from '../rig/pose-space';
 import type { Stance } from './act';
 import { Transition, motionOf, type Motion } from './blend';
-import { GUARD } from './guard';
-import { JUMP_BACK, JUMP_FORWARD, LANDED, createJump } from './moves/jump';
-import { LEAP_FORWARD, LEAP_LANDED, createLeap } from './moves/leap';
-import { CROUCHED } from './moves/stances';
-import { WALK_BACK, WALK_FORWARD } from './moves/walk';
+import type { Flight, MoveSet } from './move-set';
 import { Remembered } from './remembered';
 import type { Move } from './track';
 
@@ -27,28 +23,30 @@ const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk
 
 export const LEGS = Object.keys(EASE_IN) as Legs[];
 
-/** When each has him back on the floor, in seconds from its start. */
-const LANDS: Record<Leaving, number> = { jump: LANDED, leap: LEAP_LANDED };
-const isLeaving = (legs: Legs): legs is Leaving => legs in LANDS;
+const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'leap';
 
 /** How far he can go either way from where he was put, in metres. */
 export const FLOOR_LIMIT = 4;
 
 const holding = (pose: Pose): Move => ({ duration: Infinity, travel: 0, sample: () => pose });
-const STANDING = holding(GUARD);
-const CROUCHING = holding(CROUCHED);
 
 /** His legs, and the trunk and guard they carry. They go wherever the held keys send them, once he is on the floor. */
 export class LegsLayer {
   private current: Legs = 'stand';
-  private move: Move = STANDING;
+  private readonly standing: Move;
+  private readonly crouching: Move;
+  private move: Move;
   private time = 0;
   private held: Held = { walk: null, crouch: false };
   private standsAt = 0;
   private readonly transition = new Transition();
   private readonly early = new Remembered<Leaving>();
 
-  constructor(private readonly onTakeOff: (how: Leaving) => void) {}
+  constructor(private readonly moves: MoveSet, private readonly onTakeOff: (how: Leaving) => void) {
+    this.standing = holding(moves.guard);
+    this.crouching = holding(moves.crouched);
+    this.move = this.standing;
+  }
 
   get doing(): Legs {
     return this.current;
@@ -56,7 +54,7 @@ export class LegsLayer {
 
   /** How his legs hold him, or are about to: a jump or leap counts from the press until he has landed. */
   get stance(): Stance {
-    if (isLeaving(this.current) && this.time < LANDS[this.current]) return 'airborne';
+    if (isLeaving(this.current) && this.time < this.moves[this.current].lands) return 'airborne';
     return this.current === 'crouch' ? 'low' : 'standing';
   }
 
@@ -86,7 +84,7 @@ export class LegsLayer {
     this.time += deltaSeconds;
     this.transition.advance(deltaSeconds);
     this.early.advance(deltaSeconds);
-    if (isLeaving(this.current) && this.time >= LANDS[this.current] && this.held.crouch) this.enter(this.early.take() ?? 'crouch');
+    if (isLeaving(this.current) && this.time >= this.moves[this.current].lands && this.held.crouch) this.enter(this.early.take() ?? 'crouch');
     while (this.time >= this.move.duration) this.finish();
   }
 
@@ -108,29 +106,24 @@ export class LegsLayer {
   private whatIsHeld(place = this.standsAt): Grounded {
     if (this.held.crouch) return 'crouch';
     const { walk } = this.held;
-    return walk && roomFor(walk === 'forward' ? WALK_FORWARD.travel : WALK_BACK.travel, place) === 1 ? `walk-${walk}` : 'stand';
+    return walk && roomFor(this.moves.walk[walk].travel, place) === 1 ? `walk-${walk}` : 'stand';
   }
 
   private moveFor(legs: Legs): Move {
     switch (legs) {
-      case 'stand': return STANDING;
-      case 'crouch': return CROUCHING;
-      case 'walk-forward': return WALK_FORWARD;
-      case 'walk-back': return WALK_BACK;
-      case 'jump': return this.jumpAsHeld();
-      case 'leap': return this.leapAsHeld();
+      case 'stand': return this.standing;
+      case 'crouch': return this.crouching;
+      case 'walk-forward': return this.moves.walk.forward;
+      case 'walk-back': return this.moves.walk.back;
+      case 'jump':
+      case 'leap': return this.asHeld(this.moves[legs]);
     }
   }
 
-  private jumpAsHeld(): Move {
+  private asHeld({ create, reach }: Flight): Move {
     const { walk } = this.held;
-    const distance = walk === null ? 0 : walk === 'forward' ? JUMP_FORWARD : JUMP_BACK;
-    return createJump(distance * roomFor(distance, this.standsAt));
-  }
-
-  /** A leap goes forward unless he is held back. There is no leaping backwards: he would land on the wrong foot. */
-  private leapAsHeld(): Move {
-    return createLeap(this.held.walk === 'back' ? 0 : LEAP_FORWARD * roomFor(LEAP_FORWARD, this.standsAt));
+    const distance = walk === null ? reach.free : reach.held[walk];
+    return create(distance * roomFor(distance, this.standsAt));
   }
 
   private enter(legs: Legs): void {
@@ -141,7 +134,7 @@ export class LegsLayer {
   /** Passes into a move, which may depend on where he will be standing by then. */
   private play(legs: Legs, moveFrom: () => Move): void {
     const from = motionOf((ahead) => this.poseIn(ahead));
-    const shift = plantedShift(from);
+    const shift = plantedShift(from, this.moves.guard);
     this.standsAt += shift;
     this.current = legs;
     this.move = moveFrom();
@@ -179,8 +172,8 @@ const GROUNDED = 0.002;
  * How far to move the spot he stands on so that the foot bearing his weight is already where his guard has it,
  * and only the other has to move. With both down, he stays over the one he was moving towards.
  */
-function plantedShift({ pose: { footL, footR }, speed }: Motion): number {
-  const [left, right] = [footL[2] - GUARD.footL[2], footR[2] - GUARD.footR[2]];
+function plantedShift({ pose: { footL, footR }, speed }: Motion, guard: Pose): number {
+  const [left, right] = [footL[2] - guard.footL[2], footR[2] - guard.footR[2]];
   if (footL[1] > GROUNDED || footR[1] > GROUNDED) return footL[1] < footR[1] ? left : right;
   return speed.hips[2] < 0 ? Math.min(left, right) : Math.max(left, right);
 }

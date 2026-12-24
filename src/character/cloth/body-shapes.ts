@@ -1,23 +1,27 @@
 import { Matrix4, Vector3, Vector4 } from 'three';
-import { BODY } from '../body/build';
+import type { BodyPart } from '../body/body-part';
 import { isUnderTrousers, limbOf, pushes } from '../outfit/garment';
 import { BONE_INDEX } from '../rig/skeleton';
 
 /** Numbers of four a body part takes: its two ends with their radii, then its limb, whether trousers cover it, and whether it leaves the cloth of his legs alone. */
 export const PER_PART = 3;
 const LEGS = ['thighL', 'thighR'].map(limbOf);
-export const PART_COUNT = BODY.length;
 
 /** The body under the clothes, laid out for the graphics card as tapered capsules. */
 export class BodyShapes {
-  readonly now = blank();
-  readonly before = blank();
+  readonly now: Vector4[];
+  readonly before: Vector4[];
   private readonly end = new Vector3();
+
+  constructor(private readonly body: readonly BodyPart[]) {
+    this.now = blankFor(body);
+    this.before = blankFor(body);
+  }
 
   /** Moves the body to where his bones are. */
   follow(matrices: readonly Matrix4[]): void {
     this.now.forEach((value, i) => this.before[i]!.copy(value));
-    BODY.forEach(({ bone, from, to, fromRadius, toRadius }, i) => {
+    this.body.forEach(({ bone, from, to, fromRadius, toRadius }, i) => {
       const matrix = matrices[BONE_INDEX[bone]]!;
       this.place(i * PER_PART, from, fromRadius, matrix);
       this.place(i * PER_PART + 1, to, toRadius, matrix);
@@ -36,4 +40,4 @@ export class BodyShapes {
   }
 }
 
-const blank = () => Array.from({ length: PART_COUNT * PER_PART }, () => new Vector4());
+const blankFor = (body: readonly BodyPart[]) => Array.from({ length: body.length * PER_PART }, () => new Vector4());

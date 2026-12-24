@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { Lagging } from './lagging';
 
-interface Softness {
+export interface Softness {
   /** How often it swings a second when left alone. */
   perSecond: number;
   /** How soon it stops: at 1 it never swings past. */

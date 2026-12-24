@@ -1,0 +1,35 @@
+import type { Node } from 'three/webgpu';
+import { smoothstep } from 'three/tsl';
+import type { HeadLook } from '../../character/definition';
+import { cheekShare } from '../../character/head/cheeks';
+import { Swing } from '../../character/head/swing';
+
+/** Where the bun starts and how far back it goes, along z in head space. */
+const [TIED_AT, FURTHEST_BACK] = [-8.6, -14.5];
+
+export const HEAD: HeadLook = {
+  // Hazel: amber round the pupil, grey-green further out.
+  eyes: { inner: [74, 53, 33], outer: [46, 46, 37] },
+  cheeks: { middle: [0, -6, 6], perSecond: 6, damping: 0.4, give: 0.0035 },
+  createHair: (cheeks) => {
+    const bun = new Swing({ middle: [0, 2, -12], perSecond: 3.2, damping: 0.2, give: 0.02 });
+    return {
+      regions: {
+        scalp: { shine: 0.85, cover: 2, body: 'mass' },
+        // Hairs that escape the comb or thin out along the hairline.
+        loose: { shine: 0.9, cover: 1, body: 'wisps', carry: bun.carrying(flyaway) },
+        // The length wound up at the back.
+        bun: { shine: 0.85, cover: 2, body: 'mass', carry: bun.carrying(hanging) },
+        beard: { shine: 0.35, cover: 1, body: 'wisps', carry: cheeks.carrying(cheekShare) },
+        // With the lashes.
+        brows: { shine: 0.35, cover: 1, body: 'wisps' },
+      },
+      followers: [bun],
+      worn: [],
+    };
+  },
+};
+
+/** The bun gives more the further it hangs out from where it is tied. */
+const hanging = (at: Node<'vec3'>) => smoothstep(FURTHEST_BACK, TIED_AT, at.z).oneMinus();
+const flyaway = (_at: Node<'vec3'>, along: Node<'float'>) => along.mul(along).mul(0.8);

@@ -4,11 +4,12 @@ import {
   cameraProjectionMatrix, clamp, cross, diffuseColor, dot, float, fract, instanceIndex, length, mat3, max, min, mix, modelViewMatrix,
   normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniform, varying, vec3, vec4, vertexIndex,
 } from 'three/tsl';
-import { Vector4, type Vector3 } from 'three';
+import { Vector4 } from 'three';
 import type { FaceUniform, Polylines } from '../hair/polyline';
-import { FACE_MOVES, type Expression } from '../head/face-moves';
+import type { Follower, Stance } from '../following';
+import { FACE_MOVES } from '../head/face-moves';
 import { reflected } from './lighting';
-import { Moving, movedFrom } from './moved-from';
+import { movedFrom } from './moved-from';
 
 export interface HairLook {
   /** Strength of the highlight that slides along the strands. */
@@ -20,9 +21,12 @@ export interface HairLook {
    * whose own photographed hair shows between them.
    */
   body: 'mass' | 'wisps';
-  /** How freely a point swings with the hair, from 0 where it is held to 1. */
-  loose: (at: Node<'vec3'>, along: Node<'float'>) => Node<'float'>;
+  /** What moves it when his head does. Left out for hair that lies still. */
+  carry?: Carry;
 }
+
+/** Says where a point of hair that rests `at`, that far `along` its strand from 0 to 1, is in this frame or was in the last. All in head space. */
+export type Carry = (at: Node<'vec3'>, along: Node<'float'>, frame: 'now' | 'before') => Node<'vec3'>;
 
 /** Strands never get thinner than this many pixels. */
 const THINNEST_PIXELS = 0.9;
@@ -33,17 +37,19 @@ const THINNEST_PIXELS = 0.9;
  */
 const BODIES = { mass: { faintest: 1, kept: 0.12 }, wisps: { faintest: 0.07, kept: 0 } };
 
-/** What moves hair from one frame to the next, with where it was in the last. All of it in the hair's own space. */
-export class HairMotion {
-  readonly face: FaceUniform = uniform(new Vector4());
-  readonly faceBefore: FaceUniform = uniform(new Vector4());
-  readonly swing = new Moving();
+/** The face he is making and the one he made in the last frame, for the hair that grows on it. */
+export class HairOnFace implements Follower {
+  readonly now: FaceUniform = uniform(new Vector4());
+  readonly before: FaceUniform = uniform(new Vector4());
 
-  /** Call once a frame, with the face he is making and how far the hair has swung. */
-  move(expression: Expression, swing: Vector3): void {
-    this.faceBefore.value.copy(this.face.value);
-    this.face.value.fromArray(FACE_MOVES.map((name) => expression[name]));
-    this.swing.move(swing);
+  settle(stance: Stance): void {
+    this.advance(0, stance);
+    this.advance(0, stance);
+  }
+
+  advance(_seconds: number, { expression }: Stance): void {
+    this.before.value.copy(this.now.value);
+    this.now.value.fromArray(FACE_MOVES.map((name) => expression[name]));
   }
 }
 
@@ -57,7 +63,7 @@ export function shareDrawn({ cover, body }: HairLook, pixels: number): number {
  * Ribbons turned to face the camera and lit as fibres: a sharp highlight off the surface, a wider
  * coloured one from light that crossed the hair, and a glow when lit from behind.
  */
-export function createHairMaterial(lines: Polylines, pointsPerStrand: number, look: HairLook, motion: HairMotion): MeshPhysicalNodeMaterial {
+export function createHairMaterial(lines: Polylines, pointsPerStrand: number, look: HairLook, face: HairOnFace): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ roughness: 0.5, metalness: 0, side: DoubleSide });
   if (look.body === 'wisps') Object.assign(material, { transparent: true, depthWrite: false });
   const { faintest, kept } = BODIES[look.body];
@@ -68,15 +74,15 @@ export function createHairMaterial(lines: Polylines, pointsPerStrand: number, lo
   const first = instanceIndex.mul(uint(pointsPerStrand));
   const point = first.add(step);
   const along = float(step).div(pointsPerStrand - 1);
-  const swung = (at: Node<'uint'>, face: FaceUniform, swing: Moving['now']) => {
-    const resting = lines.position(at, face).toVar();
-    return resting.add(swing.mul(look.loose(resting, along)));
+  const placed = (at: Node<'uint'>, frame: 'now' | 'before') => {
+    const resting = lines.position(at, face[frame]).toVar();
+    return look.carry ? look.carry(resting, float(at.sub(first)).div(pointsPerStrand - 1), frame) : resting;
   };
-  const now = (at: Node<'uint'>) => swung(at, motion.face, motion.swing.now);
+  const now = (at: Node<'uint'>) => placed(at, 'now');
   const next = select(step.equal(uint(pointsPerStrand - 1)), point, point.add(uint(1)));
   const before = select(step.equal(uint(0)), point, point.sub(uint(1)));
 
-  material.positionNode = movedFrom(swung(point, motion.faceBefore, motion.swing.before), now(point));
+  material.positionNode = movedFrom(placed(point, 'before'), now(point));
 
   const centre = modelViewMatrix.mul(vec4(now(point), 1)).xyz.toVar();
   const tangent = normalize(mat3(modelViewMatrix).mul(now(next).sub(now(before)))).toVar();

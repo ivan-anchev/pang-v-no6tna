@@ -1,4 +1,5 @@
 import type { Doing, Hands, Held, Legs, Press } from '../character';
+import type { Contender } from '../fighters';
 import { VIEWS, type View } from './cameras';
 
 const VIEW_LABELS: Record<View, string> = { side: 'Side', front: 'Front', 'three-quarter': 'Three-quarter', face: 'Face' };
@@ -19,12 +20,13 @@ const HOLDS = {
 } as const satisfies Record<string, Control>;
 type Hold = keyof typeof HOLDS;
 
+/** The ones without a label are called what each fighter calls them. */
 const PRESSES: Record<Press, Control> = {
   jump: { key: 'W', label: 'Jump', codes: ['KeyW', 'ArrowUp'], plays: 'jump' },
-  leap: { key: 'I', label: 'Leap', codes: ['KeyI'], plays: 'leap' },
+  leap: { key: 'I', label: '', codes: ['KeyI'], plays: 'leap' },
   light: { key: 'J', label: 'Light', codes: ['KeyJ'], plays: 'light' },
   heavy: { key: 'K', label: 'Heavy', codes: ['KeyK'], plays: 'heavy' },
-  smoke: { key: 'L', label: 'Smoke', codes: ['KeyL'], plays: 'smoke' },
+  trick: { key: 'L', label: '', codes: ['KeyL'], plays: 'trick' },
 };
 
 export interface Hud {
@@ -41,12 +43,13 @@ export interface Hud {
   onHold: (listener: (held: Held) => void) => void;
   showSunglasses: (worn: boolean) => void;
   onSunglasses: (listener: () => void) => void;
-  /** Explains a headless figure: the private files his head is made from are not in this copy. */
-  explainMissingHead: () => void;
+  /** Marks who is on and names his moves. One without a head is explained: the private files it is made from are not in this copy. */
+  showFighter: (contender: Contender, hasHead: boolean) => void;
+  onFighter: (listener: (contender: Contender) => void) => void;
 }
 
 /** On-screen keys: each control is a button and a keyboard shortcut for the same thing. */
-export function createHud(): Hud {
+export function createHud(roster: readonly Contender[]): Hud {
   const loading = element('p', 'loading');
   loading.setAttribute('role', 'status');
   const panel = element('nav', 'controls');
@@ -54,9 +57,18 @@ export function createHud(): Hud {
   panel.hidden = true;
   document.body.append(loading, panel);
 
+  const notice = element('p', 'notice');
+  notice.setAttribute('role', 'status');
+  notice.hidden = true;
+  document.body.append(notice);
+
   const viewButtons = VIEWS.map((view, i) => ({ view, button: keyButton(String(i + 1), VIEW_LABELS[view]) }));
   const holdButtons = { back: buttonFor(HOLDS.back), forward: buttonFor(HOLDS.forward), crouch: buttonFor(HOLDS.crouch) };
-  const pressButtons = { jump: buttonFor(PRESSES.jump), leap: buttonFor(PRESSES.leap), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), smoke: buttonFor(PRESSES.smoke) };
+  const pressButtons = { jump: buttonFor(PRESSES.jump), leap: buttonFor(PRESSES.leap), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), trick: buttonFor(PRESSES.trick) };
+  const fighterButtons = roster.map((contender, i) => {
+    const digit = VIEWS.length + 1 + i;
+    return { contender, digit, button: keyButton(String(digit), contender.title) };
+  });
   const playButtons = [
     ...entriesOf(holdButtons).map(([hold, button]) => ({ plays: HOLDS[hold].plays as Legs | Hands, button })),
     ...entriesOf(pressButtons).map(([press, button]) => ({ plays: PRESSES[press].plays, button })),
@@ -64,16 +76,21 @@ export function createHud(): Hud {
   const sunglasses = keyButton('G', 'Sunglasses');
   panel.append(
     group('Move', holdButtons.back, holdButtons.forward, pressButtons.jump, pressButtons.leap, holdButtons.crouch),
-    group('Act', pressButtons.light, pressButtons.heavy, pressButtons.smoke),
+    group('Act', pressButtons.light, pressButtons.heavy, pressButtons.trick),
     group('View', ...viewButtons.map(({ button }) => button)),
     group('Wear', sunglasses),
+    group('Fighter', ...fighterButtons.map(({ button }) => button)),
     element('p', 'hint', 'Drag to orbit, scroll to zoom'),
   );
 
   return {
-    showLoading: (step) => (loading.textContent = step),
+    showLoading: (step) => {
+      loading.textContent = step;
+      loading.hidden = false;
+      delete document.body.dataset['ready'];
+    },
     ready: () => {
-      loading.remove();
+      loading.hidden = true;
       panel.hidden = false;
       document.body.dataset['ready'] = 'true';
     },
@@ -85,11 +102,15 @@ export function createHud(): Hud {
     onHold: (listener) => bindHolds(holdButtons, listener),
     showSunglasses: (worn) => sunglasses.setAttribute('aria-pressed', String(worn)),
     onSunglasses: (listener) => bindPress(sunglasses, ['KeyG'], listener),
-    explainMissingHead: () => {
-      const notice = element('p', 'notice', 'His head is missing: it is made from private photos and is not part of the repository. Copy the likeness files into local-assets/xiao-pang and reload.');
-      notice.setAttribute('role', 'status');
-      document.body.append(notice);
+    showFighter: (contender, hasHead) => {
+      document.title = `${contender.title} — fighter prototype`;
+      for (const entry of fighterButtons) entry.button.setAttribute('aria-pressed', String(entry.contender === contender));
+      relabel(pressButtons.trick, contender.calls.trick);
+      relabel(pressButtons.leap, contender.calls.leap);
+      notice.hidden = hasHead;
+      notice.textContent = `His head is missing: it is made from private photos and is not part of the repository. Copy the likeness files into local-assets/${contender.name} and reload.`;
     },
+    onFighter: (listener) => fighterButtons.forEach(({ contender, digit, button }) => bindPress(button, [`Digit${digit}`], () => listener(contender))),
   };
 }
 
@@ -162,13 +183,16 @@ function entriesOf<Name extends string, Value>(record: Record<Name, Value>): [Na
 const buttonFor = ({ key, label }: Control) => keyButton(key, label);
 
 function keyButton(key: string, label: string): HTMLButtonElement {
-  const button = element('button', 'key', label);
+  const button = element('button', 'key');
   button.type = 'button';
-  button.prepend(element('kbd', '', key));
+  button.append(element('kbd', '', key), label);
   // A clicked button that kept the focus would stay outlined while the keys are used.
   button.addEventListener('mousedown', (event) => event.preventDefault());
   return button;
 }
+
+/** Its key cap stays. */
+const relabel = (button: HTMLButtonElement, label: string) => (button.lastChild!.textContent = label);
 
 function group(name: string, ...children: HTMLElement[]): HTMLElement {
   const wrapper = element('div', 'group');

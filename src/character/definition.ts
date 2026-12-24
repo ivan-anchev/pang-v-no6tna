@@ -1,0 +1,61 @@
+import type { Object3D, Material, SkinnedMesh } from 'three';
+import type { WebGPURenderer } from 'three/webgpu';
+import type { FleshLook } from './body/flesh';
+import type { Follower } from './following';
+import type { Swing, Swinging } from './head/swing';
+import type { HairLook } from './materials/hair';
+import type { MoveSet } from './motion/move-set';
+import type { EyeColours } from './props/eyes';
+import type { Rig } from './rig/rig';
+import type { SkinnedPart } from './skinned-part';
+
+/** Everything that makes a fighter the man he is. What all fighters share is in `src/character`, and knows none of them by name. */
+export interface FighterDefinition<Parts> {
+  /** Names his folder in `local-assets/` and what the page's address calls him. */
+  name: string;
+  title: string;
+  /** What the controls call the moves nobody else does. */
+  calls: Record<'trick' | 'leap', string>;
+  /** Where the geometry made ahead of time by his `parts.ts` is fetched from. */
+  partsUrl: string;
+  createRig: () => Rig;
+  moves: MoveSet;
+  flesh: FleshLook;
+  head: HeadLook;
+  dress: (parts: Parts, fitting: Fitting) => Outfit;
+}
+
+export interface HeadLook {
+  eyes: EyeColours;
+  /** What his cheeks do when his head moves. */
+  cheeks: Swinging;
+  /** Says how his hair looks and moves. The regions are those of his `hair.pack`. */
+  createHair: (cheeks: Swing) => HairStyle;
+}
+
+export interface HairStyle {
+  regions: Record<string, HairLook>;
+  /** What hangs loose, and carries some of the hair with it. */
+  followers: readonly Follower[];
+  /** What is worn in the hair, in head space. */
+  worn: readonly Object3D[];
+}
+
+/** What is there to dress him with. */
+export interface Fitting {
+  renderer: WebGPURenderer;
+  rig: Rig;
+  /** Puts something on him that bends with his bones. */
+  wear: (part: SkinnedPart, material: Material) => SkinnedMesh;
+}
+
+export interface Outfit {
+  /** What moves by itself in the space he walks about in, instead of being carried by his bones. */
+  loose: readonly Object3D[];
+  followers: readonly Follower[];
+  /** In head space. */
+  sunglasses: Object3D;
+  /** Hears whether he is looked at from near enough to see the finest detail. */
+  seenClose: (close: boolean) => void;
+}
+

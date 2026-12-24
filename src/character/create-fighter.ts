@@ -1,0 +1,143 @@
+import { Group, Matrix4, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
+import type { WebGPURenderer } from 'three/webgpu';
+import { Flesh } from './body/flesh';
+import { loadParts } from './build/load-parts';
+import type { FighterDefinition } from './definition';
+import { Detail } from './detail';
+import type { Stance } from './following';
+import { Blinking } from './head/blinking';
+import { createHead } from './head/create-head';
+import { inHeadSpace } from './head/head-space';
+import { loadLikeness, type Likeness } from './head/load-likeness';
+import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
+import type { Held } from './motion/legs';
+import type { Pose } from './rig/pose';
+import { BONE_NAMES } from './rig/skeleton';
+import type { SkinnedPart } from './skinned-part';
+import { toSkinnedGeometry } from './to-buffer-geometry';
+
+/** A character the stage can place, light and drive without knowing how he is made. */
+export interface Fighter {
+  /** Stands on y = 0 at its origin, facing +z. He walks about inside it. */
+  readonly object: Object3D;
+  /** What his legs and his upper body are up to. */
+  readonly doing: Doing;
+  /** How far forward of the object's origin he is, in metres. */
+  readonly place: number;
+  /** How far he is above where he stands in his guard, in metres; negative when he is down. */
+  readonly rise: number;
+  /** False when this copy of the project lacks the private files his head is made from; he then has no head. */
+  readonly hasHead: boolean;
+  wearsSunglasses: boolean;
+  /** Starts a move that plays once, or remembers it for a moment when it comes a little too early. */
+  press: (press: Press) => void;
+  /** Says what is held: he walks or stays down for as long as it is. */
+  steer: (held: Held) => void;
+  update: (deltaSeconds: number) => void;
+  /** Says how far off he is looked at from, in metres: some of him is too fine to draw from far away. */
+  seenFrom: (distance: number) => void;
+  /** Puts him at an exact moment, for stills and frame-by-frame checks. */
+  seek: (moment: Moment) => void;
+}
+
+/** From further off than this, in metres, his finest detail is smaller than a pixel. */
+const CLOSE = 2.4;
+
+export async function createFighter<Parts>(renderer: WebGPURenderer, definition: FighterDefinition<Parts>): Promise<Fighter> {
+  const [parts, likeness] = await Promise.all([loadParts<Parts>(definition.partsUrl), loadLikeness(definition.name)]);
+  return assemble(renderer, definition, parts, likeness);
+}
+
+function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition<Parts>, parts: Parts, likeness: Likeness | null): Fighter {
+  const rig = definition.createRig();
+  const object = new Group();
+  object.name = definition.name;
+  const body = new Group().add(rig.root);
+  object.add(body);
+  object.updateMatrixWorld(true);
+  const skeleton = new Skeleton(BONE_NAMES.map((name) => rig.bones[name]));
+  const details: Detail[] = [];
+  const bind = (geometry: BufferGeometry, material: Material) => {
+    const mesh = new SkinnedMesh(geometry, material);
+    mesh.bind(skeleton);
+    mesh.frustumCulled = false;
+    mesh.castShadow = mesh.receiveShadow = true;
+    body.add(mesh);
+    return mesh;
+  };
+  const wear = (part: SkinnedPart, material: Material) => {
+    const mesh = bind(toSkinnedGeometry(part), material);
+    if (part.coarseIndices) details.push(new Detail(mesh.geometry, part.coarseIndices));
+    return mesh;
+  };
+
+  const { loose, followers: worn, sunglasses, seenClose } = definition.dress(parts, { renderer, rig, wear });
+  object.add(...loose);
+  const head = likeness && createHead(likeness, definition.head, bind);
+  if (head) {
+    rig.bones.head.add(inHeadSpace('head').add(head.fittings, sunglasses));
+    details.push(head.detail);
+  }
+  const followers = [...worn, ...(head?.followers ?? [])];
+
+  const flesh = new Flesh(rig, definition.flesh);
+  const animator = new Animator(definition.moves);
+  const blinking = new Blinking();
+  const show = (): Pose => {
+    const pose = animator.pose();
+    rig.apply(pose);
+    body.position.z = animator.place;
+    return pose;
+  };
+  const stance = (pose: Pose): Stance => {
+    const forward = new Matrix4().makeTranslation(body.position);
+    const { mouth: [aroundStick, pursed], face: [strain, lids] } = pose;
+    const expression = { aroundStick, pursed, blink: lids + (1 - lids) * blinking.closed, strain };
+    return { pose, expression, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
+  };
+  const seek = (moment: Moment) => {
+    animator.seek(moment);
+    blinking.settle();
+    const pose = show();
+    flesh.settle(animator.place);
+    const now = stance(pose);
+    for (const follower of followers) follower.settle(now);
+  };
+  seek(AT_REST);
+  return {
+    object,
+    hasHead: head !== null,
+    get wearsSunglasses() {
+      return sunglasses.visible;
+    },
+    set wearsSunglasses(worn) {
+      sunglasses.visible = worn;
+    },
+    get doing() {
+      return animator.doing;
+    },
+    get place() {
+      return animator.whereabouts;
+    },
+    get rise() {
+      return animator.rise;
+    },
+    press: (press) => animator.press(press),
+    steer: (held) => animator.steer(held),
+    seenFrom: (distance) => {
+      const close = distance < CLOSE;
+      seenClose(close);
+      if (head) head.insideMouth.visible = close;
+      for (const detail of details) detail.show(close);
+    },
+    update: (deltaSeconds) => {
+      animator.advance(deltaSeconds);
+      blinking.advance(deltaSeconds);
+      const pose = show();
+      flesh.advance(deltaSeconds, animator.place);
+      const now = stance(pose);
+      for (const follower of followers) follower.advance(deltaSeconds, now);
+    },
+    seek,
+  };
+}

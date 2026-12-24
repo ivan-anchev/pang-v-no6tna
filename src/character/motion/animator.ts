@@ -1,10 +1,10 @@
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { addPose, type Pose } from '../rig/pose';
-import { GUARD } from './guard';
-import { HandsLayer, type ActName, type Hands } from './hands';
+import { HandsLayer } from './hands';
 import { Heft } from './heft';
 import { withIdle } from './idle';
 import { LegsLayer, type Held, type Leaving, type Legs } from './legs';
+import type { ActName, Hands, MoveSet } from './move-set';
 
 /** What plays once when asked for. */
 export type Press = ActName | Leaving;
@@ -24,18 +24,20 @@ export interface Moment extends Doing {
 /**
  * Decides what he does and where he stands. His legs hold him up in some pose and place, and what his upper body does
  * is added to that. The two only meet at the start of something: a punch is thrown to suit the stance he is in
- * and may take a step with it if he is standing still, and leaving the floor breaks off a smoke. The idle's sway and the drag of his own weight go on top of everything.
+ * and may take a step with it if he is standing still, and leaving the floor breaks off a trick. The idle's sway and the drag of his own weight go on top of everything.
  */
 export class Animator {
-  private readonly legs = new LegsLayer((how) => this.hands.onTakeOff(how));
-  private readonly hands = new HandsLayer({
-    stance: () => this.legs.stance,
-    onFootwork: (footwork) => this.legs.stepAlong(footwork),
-  });
+  private readonly legs: LegsLayer;
+  private readonly hands: HandsLayer;
   private readonly heft = new Heft();
   private idleTime = 0;
 
-  constructor() {
+  constructor(private readonly moves: MoveSet) {
+    this.legs = new LegsLayer(moves, (how) => this.hands.onTakeOff(how));
+    this.hands = new HandsLayer(moves, {
+      stance: () => this.legs.stance,
+      onFootwork: (footwork) => this.legs.stepAlong(footwork),
+    });
     this.heft.settle(this.bearing(), this.place);
   }
 
@@ -50,12 +52,12 @@ export class Animator {
 
   /** How far forward his weight is, in the same metres. It glides where `place` steps. */
   get whereabouts(): number {
-    return this.legs.place + this.legs.poseIn(0).hips[2] - GUARD.hips[2];
+    return this.legs.place + this.legs.poseIn(0).hips[2] - this.moves.guard.hips[2];
   }
 
   /** How far his hips are above where they are in his guard, in metres; below it is negative. */
   get rise(): number {
-    return this.legs.poseIn(0).hips[1] - GUARD.hips[1];
+    return this.legs.poseIn(0).hips[1] - this.moves.guard.hips[1];
   }
 
   /** Starts a move at once, or as soon as he can if that is within a moment. */

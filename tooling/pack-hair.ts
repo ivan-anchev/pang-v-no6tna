@@ -1,10 +1,10 @@
 /**
- * Packs the hair of a likeness into the file the page loads: `pnpm pack-hair` turns
+ * Packs the hair of a likeness into the file the page loads: `pnpm pack-hair xiao-pang` turns
  * local-assets/xiao-pang/hair.glb into local-assets/xiao-pang/hair.pack. Run it again whenever hair.glb changes.
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Mesh } from 'three';
+import { Mesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { runnerImport } from 'vite';
 import type { FaceMove } from '../src/character/head/face-moves';
@@ -14,17 +14,15 @@ const { module: { packStrands } } = await runnerImport<typeof import('../src/cha
 const { module: { writePack } } = await runnerImport<typeof import('../src/character/pack-file')>('./src/character/pack-file.ts');
 const { module: { createRandom } } = await runnerImport<typeof import('../src/geometry/noise')>('./src/geometry/noise.ts');
 
-const REGIONS = ['scalp', 'loose', 'bun', 'beard', 'brows'];
-const folder = join(import.meta.dirname, '../local-assets/xiao-pang');
+const [fighter] = process.argv.slice(2);
+if (!fighter) throw new Error('Usage: pnpm pack-hair <fighter>');
+const folder = join(import.meta.dirname, '../local-assets', fighter);
 
 const glb = await readFile(join(folder, 'hair.glb'));
 const { scene } = await new GLTFLoader().parseAsync(new Uint8Array(glb).buffer, '');
 const random = createRandom(5);
-const pack = writePack(Object.fromEntries(REGIONS.map((name) => {
-  const mesh = scene.getObjectByName(name) as Mesh | undefined;
-  if (!mesh) throw new Error(`hair.glb has no "${name}"`);
-  return [name, packStrands(looseStrands(mesh), random)];
-})));
+const regions = scene.children.filter((child) => child instanceof Mesh);
+const pack = writePack(Object.fromEntries(regions.map((mesh) => [mesh.name, packStrands(looseStrands(mesh), random)])));
 await writeFile(join(folder, 'hair.pack'), pack);
 console.log(`hair.pack: ${(pack.byteLength / 1e6).toFixed(1)} MB, from ${(glb.byteLength / 1e6).toFixed(1)} MB`);
 

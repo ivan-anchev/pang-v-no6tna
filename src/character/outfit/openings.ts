@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../geometry/sdf';
 import { collectEdges, type Share } from '../../geometry/topology';
 import type { Fabric } from './cloth-links';
-import type { GarmentPattern } from './patterns';
+import type { GarmentPattern } from './pattern';
 
 /** How an edge turns back on itself, step by step, in metres: how far under the cloth it lies and how far back up along it. */
 const EDGE_FOLD = [

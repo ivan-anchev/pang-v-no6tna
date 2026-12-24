@@ -1,10 +1,11 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { ComputeNode, WebGPURenderer } from 'three/webgpu';
+import type { BodyPart } from '../body/body-part';
 import { toClothGeometry } from '../to-buffer-geometry';
 import { layOutCloth, layOutSurface } from './layout';
 import { ClothMotion, type Wearer } from './motion';
 import { ClothSurface } from './surface';
-import type { WornGarment } from './worn';
+import type { WornGarment } from './worn-garment';
 
 /** The longest the cloth goes without being pulled back into shape, in seconds. */
 const LONGEST_STEP = 1 / 110;
@@ -25,11 +26,11 @@ export class LiveCloth {
   readonly surface: ClothSurface;
   private readonly motion: ClothMotion;
 
-  constructor(private readonly renderer: WebGPURenderer, worn: readonly WornGarment[]) {
+  constructor(private readonly renderer: WebGPURenderer, worn: readonly WornGarment[], body: readonly BodyPart[]) {
     const garments = worn.map(({ garment }) => garment);
     const cloth = layOutCloth(garments);
     const skin = layOutSurface(garments, cloth.starts);
-    this.motion = new ClothMotion(worn, cloth);
+    this.motion = new ClothMotion(worn, cloth, body);
     this.surface = new ClothSurface(this.motion, cloth.count, skin);
     this.geometry = toClothGeometry(garments.map(({ surface }) => surface.extras), skin.indices);
     this.metal = this.geometry.clone().setIndex(new BufferAttribute(skin.metal, 1));

@@ -1,35 +1,29 @@
 import { mapPose, type Pose } from '../rig/pose';
-import type { Act, Addition, Stance } from './act';
+import type { Addition, Stance } from './act';
 import { Transition, motionOf } from './blend';
-import { GUARD } from './guard';
 import type { Leaving } from './legs';
-import { ATTACKS, type Attack } from './moves/attacks';
-import { OPEN_ARMS } from './moves/leap';
-import { SMOKE } from './moves/smoke';
+import type { ActName, Hands, MoveSet } from './move-set';
 import { Remembered } from './remembered';
 import type { Move } from './track';
 
-/** What his upper body plays once when asked for. */
-export type ActName = Attack | 'smoke';
-/** What his upper body does, whatever his legs are doing. A leap opens his arms of its own accord. */
-export type Hands = 'guard' | 'open-arms' | ActName;
-
-const ACTS: Record<Exclude<Hands, 'guard'>, Act> = { ...ATTACKS, smoke: SMOKE, 'open-arms': OPEN_ARMS };
-export const HANDS = ['guard', ...Object.keys(ACTS)] as Hands[];
+export const HANDS = ['guard', 'light', 'heavy', 'trick', 'open-arms'] as const satisfies readonly Hands[];
 
 /** How long his upper body takes to pass into each from whatever it was doing. */
-const EASE_IN: Record<Hands, number> = { guard: 0.08, light: 0.05, heavy: 0.06, smoke: 0.06, 'open-arms': 0.06 };
+const EASE_IN: Record<Hands, number> = { guard: 0.08, light: 0.05, heavy: 0.06, trick: 0.06, 'open-arms': 0.06 };
 
 /** When each lets the others in before it is over, in seconds from its start. */
 const GIVES_WAY: Record<Exclude<Hands, 'guard'>, Partial<Record<ActName, number>>> = {
   light: { light: 0.15, heavy: 0.15 },
   heavy: {},
-  smoke: { light: 0, heavy: 0 },
-  'open-arms': { light: 0, heavy: 0, smoke: 0 },
+  trick: { light: 0, heavy: 0 },
+  'open-arms': { light: 0, heavy: 0, trick: 0 },
 };
 
-const GUARDING: Addition = { duration: Infinity, sample: () => NOTHING };
-const NOTHING = mapPose(GUARD, () => [0, 0, 0]);
+/** Adds nothing to `pose`, for as long as it goes on. */
+function nothingTo(pose: Pose): Addition {
+  const nothing = mapPose(pose, () => [0, 0, 0]);
+  return { duration: Infinity, sample: () => nothing };
+}
 
 interface Surroundings {
   /** How his legs hold him now. An act is thrown for that stance, and stays so whatever they do next. */
@@ -41,12 +35,16 @@ interface Surroundings {
 /** His trunk, arms and head, as what they add to the pose his legs hold him in. */
 export class HandsLayer {
   private current: Hands = 'guard';
-  private addition = GUARDING;
+  private readonly guarding: Addition;
+  private addition: Addition;
   private time = 0;
   private readonly transition = new Transition();
   private readonly early = new Remembered<ActName>();
 
-  constructor(private readonly around: Surroundings) {}
+  constructor(private readonly moves: MoveSet, private readonly around: Surroundings) {
+    this.guarding = nothingTo(moves.guard);
+    this.addition = this.guarding;
+  }
 
   get doing(): Hands {
     return this.current;
@@ -58,11 +56,11 @@ export class HandsLayer {
     else this.early.keep(act);
   }
 
-  /** A jump or a leap breaks off a smoke, and a leap opens his arms unless they are busy with a punch. */
+  /** A jump or a leap breaks off a trick, and a leap opens his arms unless they are busy with a punch. */
   onTakeOff(how: Leaving): void {
-    const free = this.current === 'guard' || this.current === 'smoke';
+    const free = this.current === 'guard' || this.current === 'trick';
     if (free && how === 'leap') this.enter('open-arms');
-    else if (this.current === 'smoke') this.enter('guard');
+    else if (this.current === 'trick') this.enter('guard');
   }
 
   advance(deltaSeconds: number): void {
@@ -92,7 +90,7 @@ export class HandsLayer {
 
   private take(hands: Hands, time: number): void {
     this.current = hands;
-    this.addition = hands === 'guard' ? GUARDING : ACTS[hands][this.around.stance()];
+    this.addition = hands === 'guard' ? this.guarding : this.moves.acts[hands][this.around.stance()];
     this.time = time;
   }
 
@@ -100,7 +98,7 @@ export class HandsLayer {
     const from = motionOf((ahead) => this.additionIn(ahead));
     this.take(hands, 0);
     this.transition.start(from, motionOf((ahead) => this.addition.sample(ahead)), EASE_IN[hands]);
-    const footwork = hands === 'guard' ? undefined : ACTS[hands].footwork;
+    const footwork = hands === 'guard' ? undefined : this.moves.acts[hands].footwork;
     if (footwork) this.around.onFootwork(footwork);
   }
 }

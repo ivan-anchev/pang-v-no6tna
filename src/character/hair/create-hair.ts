@@ -1,5 +1,5 @@
 import { BufferAttribute, InstancedBufferGeometry, Mesh, PerspectiveCamera, Vector2, Vector3, type Camera } from 'three';
-import { HairMotion, createHairMaterial, shareDrawn, type HairLook } from '../materials/hair';
+import { createHairMaterial, shareDrawn, type HairLook, type HairOnFace } from '../materials/hair';
 import type { PackedStrands } from './packed';
 import { Polylines } from './polyline';
 
@@ -7,14 +7,14 @@ import { Polylines } from './polyline';
 const PIXELS_PER_BEND = 8;
 
 /** Draws one region of hair: every hair an instance of the same strip, bent into shape on the graphics card. */
-export function createHair(packed: PackedStrands, look: HairLook, motion: HairMotion): Mesh {
+export function createHair(packed: PackedStrands, look: HairLook, face: HairOnFace): Mesh {
   const { strandCount, pointsPerStrand, typical } = packed;
   const geometry = new InstancedBufferGeometry();
   const strips = createStrips(pointsPerStrand);
   geometry.setIndex(new BufferAttribute(Uint16Array.from(strips.flatMap(({ indices }) => indices)), 1));
   // Three.js wants positions, though these are worked out from the packed hairs.
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(pointsPerStrand * 6), 3));
-  const mesh = new Mesh(geometry, createHairMaterial(new Polylines(packed), pointsPerStrand, look, motion));
+  const mesh = new Mesh(geometry, createHairMaterial(new Polylines(packed), pointsPerStrand, look, face));
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   // See-through hair goes before the lenses in front of it.

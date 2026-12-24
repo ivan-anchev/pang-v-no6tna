@@ -2,8 +2,8 @@ import { Matrix4, Vector3 } from 'three';
 import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import { meshSdf } from '../../geometry/surface-nets';
 import { applyStencil, blendAt, collectEdges, compact, createStencil, subdivide, type Edge, type Share, type Stencil } from '../../geometry/topology';
-import { BODY, type BodyPart } from '../body/build';
-import { CUTTING_BODY, standForCutting } from '../body/cutting-stance';
+import type { BodyPart } from '../body/body-part';
+import { inCuttingStance, standForCutting } from '../body/cutting-stance';
 import type { Pose } from '../rig/pose';
 import type { Rig } from '../rig/rig';
 import { BONE_INDEX, BONE_NAMES } from '../rig/skeleton';
@@ -12,7 +12,7 @@ import type { PartGeometry } from '../skinned-part';
 import { linkCloth, type ClothLinks, type Fabric } from './cloth-links';
 import { ClothSim, type Collider } from './cloth-sim';
 import { foldOpenings, type Lip } from './openings';
-import type { GarmentPattern } from './patterns';
+import type { GarmentPattern } from './pattern';
 import { buildTrims, type Trims } from './trims';
 import { tuckIn } from './tuck-in';
 
@@ -84,7 +84,7 @@ export function drapeGarment(pattern: GarmentPattern, rig: Rig, base: Pose, pose
   const tucked = Float32Array.from({ length: fabric.positions.length / 3 }, (_, v) => pattern.tucked(...at(v)));
   return drapeOverPoses(pattern, fabric, skin, rig, [base, ...poses]).slice(poses.length === 0 ? 0 : 1).map(({ positions, matrices }) => {
     const finished = evenHems(pressFlat(relaxStrain(positions, fabric, pattern), fabric, pattern), fabric, pattern);
-    return unskinPositions(tuckIn(finished, tucked, matrices), skin, matrices);
+    return unskinPositions(tuckIn(finished, tucked, pattern.body, matrices), skin, matrices);
   });
 }
 
@@ -141,7 +141,7 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
   });
   standForCutting(rig.bones);
   const bind = unskinPositions(fabric.positions, skin, rig.skinMatrices());
-  const colliders = CUTTING_BODY.map((part): Collider => ({
+  const colliders = inCuttingStance(pattern.body).map((part): Collider => ({
     from: Float64Array.from(part.from), to: Float64Array.from(part.to),
     previousFrom: Float64Array.from(part.from), previousTo: Float64Array.from(part.to),
     fromRadius: part.fromRadius, toRadius: part.toRadius, limb: limbOf(part.bone), pushes: (limb) => pushes(part.bone, limb),
@@ -154,7 +154,7 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
     skinPositions(bind, skin, matrices, next);
     sim.carry(next, anchors);
     anchors = next;
-    colliders.forEach((collider, i) => moveCollider(collider, BODY[i]!, matrices[BONE_INDEX[BODY[i]!.bone]]!));
+    colliders.forEach((collider, i) => moveCollider(collider, pattern.body[i]!, matrices[BONE_INDEX[pattern.body[i]!.bone]]!));
   };
 
   let from = BONE_NAMES.map((name) => rig.bones[name].quaternion.clone());
