@@ -21,6 +21,8 @@ const BEHIND_HIS_LIPS = 0x4a3a30;
 export interface HeadFittings {
   object: Group;
   eyes: Object3D[];
+  /** Teeth, gums and tongue, which only show from close by. */
+  insideMouth: Object3D;
   /** Swings what hangs loose at the back of his head. */
   hair: HairMotion;
   /** Moves the beard with the mouth and cheeks it grows on. */
@@ -32,17 +34,20 @@ export function createHeadFittings(likeness: Likeness): HeadFittings {
   const [hair, face] = [new HairMotion(), new HairMotion()];
   const { scalp, loose, bun, beard, brows } = likeness.strands;
   const eyes = likeness.eyes.map(placeEyeball);
-  object.add(
-    ...eyes,
+  const insideMouth = new Group().add(
     new Mesh(likeness.teeth, new MeshPhysicalMaterial({ color: BEHIND_HIS_LIPS, roughness: 0.5, envMapIntensity: 0.2 })),
     new Mesh(likeness.gums, new MeshPhysicalMaterial({ color: 0x5a2522, roughness: 0.4 })),
+  );
+  object.add(
+    ...eyes,
+    insideMouth,
     createHair(scalp, { shine: 0.85, cover: 2, body: 'mass', loose: combedDown }, hair),
     createHair(loose, { shine: 0.9, cover: 1, body: 'wisps', loose: flyaway }, hair),
     createHair(bun, { shine: 0.85, cover: 2, body: 'mass', loose: hanging }, hair),
     createHair(beard, { shine: 0.35, cover: 1, body: 'wisps', loose: cheekShare }, face),
     createHair(brows, { shine: 0.35, cover: 1, body: 'wisps', loose: combedDown }, hair),
   );
-  return { object, eyes, hair, beard: face };
+  return { object, eyes, insideMouth, hair, beard: face };
 }
 
 const combedDown = () => float(0);

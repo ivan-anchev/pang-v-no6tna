@@ -8,6 +8,8 @@ export interface PartGeometry {
 }
 
 export interface SkinnedPart extends PartGeometry {
+  /** The same part in fewer triangles, for when it is too far off to tell. */
+  coarseIndices?: Uint32Array;
   skinIndices: Uint16Array;
   skinWeights: Float32Array;
   /** Bind-space offsets for each further pose the part was shaped in. */

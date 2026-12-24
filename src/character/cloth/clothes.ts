@@ -10,9 +10,8 @@ import { LiveCloth } from './live-cloth';
 import { showCloth } from './wear';
 import { wornGarments } from './worn';
 
-/** The layers of loose fibre over the knit, and how near one has to be to see them, in metres: further off they are thinner than a pixel. */
+/** The layers of loose fibre over the knit. */
 const NAP_LAYERS = [0.35, 0.7, 1];
-const NAP_SHOWS_WITHIN = 2.4;
 
 /** Brushed nickel. */
 export const ZIP_METAL = { color: 0xb9b6b0, roughness: 0.32, metalness: 1 };
@@ -37,9 +36,9 @@ export class Clothes implements Follower {
     this.nap.add(...NAP_LAYERS.map((level) => showCloth(surface, geometry, createNapMaterial(level), napHeight(level))));
   }
 
-  /** Says how far off he is looked at from, in metres. */
-  seenFrom(distance: number): void {
-    this.nap.visible = distance < NAP_SHOWS_WITHIN;
+  /** Says whether he is looked at from near enough to see loose fibres: further off they are thinner than a pixel. */
+  seenClose(close: boolean): void {
+    this.nap.visible = close;
   }
 
   advance(seconds: number, stance: Stance): void {

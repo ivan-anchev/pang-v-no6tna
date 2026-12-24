@@ -38,7 +38,7 @@ const body: Sdf = (x, y, z) => {
 export function createIqos(): Group {
   const device = new Group();
   device.name = 'iqos';
-  const shell = meshSdf(body, { min: [-1.8, -1.1, -6.4], max: [1.8, 1.1, 6.4] }, 0.055);
+  const shell = meshSdf(body, { min: [-1.8, -1.1, -6.4], max: [1.8, 1.1, 6.4] }, 0.09);
   device.add(new Mesh(toBufferGeometry({ ...shell, extras: {} }), createDeviceMaterial(SEAMS)));
 
   const light = new Mesh(new CylinderGeometry(0.045, 0.045, 0.9, 8).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfeee2, emissiveIntensity: 0.9 }));

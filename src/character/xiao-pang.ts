@@ -28,7 +28,8 @@ import { createIqos } from './props/iqos';
 import { Vapour } from './props/vapour';
 import type { Pose } from './rig/pose';
 import { BONE_NAMES } from './rig/skeleton';
-import { toBufferGeometry, toSkinnedGeometry } from './to-buffer-geometry';
+import type { SkinnedPart } from './skinned-part';
+import { drawDetail, toBufferGeometry, toSkinnedGeometry } from './to-buffer-geometry';
 
 /** A character the stage can place, light and drive without knowing how he is made. */
 export interface Fighter {
@@ -53,6 +54,9 @@ export interface Fighter {
   /** Puts him at an exact moment, for stills and frame-by-frame checks. */
   seek: (moment: Moment) => void;
 }
+
+/** From further off than this, in metres, his finest detail is smaller than a pixel. */
+const CLOSE = 2.4;
 
 export async function createXiaoPang(renderer: WebGPURenderer): Promise<Fighter> {
   const [parts, likeness] = await Promise.all([loadParts(), loadLikeness()]);
@@ -80,14 +84,21 @@ function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | n
     body.add(mesh);
     return mesh;
   };
-  wear(toSkinnedGeometry(parts.handL), materials.skin);
-  const fist = wear(toSkinnedGeometry(parts.handR), materials.skin);
-  wear(toSkinnedGeometry(parts.collar), createCashmere(vertexColor().a));
-  wear(toSkinnedGeometry(parts.tShirt), materials.cotton);
-  for (const upper of [parts.shoeUpperL, parts.shoeUpperR]) wear(toSkinnedGeometry(upper), materials.trainerKnit);
-  for (const laces of [parts.shoeLacesL, parts.shoeLacesR]) wear(toSkinnedGeometry(laces), materials.laces);
-  for (const foam of [parts.shoeMidsoleL, parts.shoeMidsoleR]) wear(toSkinnedGeometry(foam), materials.foam);
-  for (const rubber of [parts.shoeOutsoleL, parts.shoeOutsoleR]) wear(toSkinnedGeometry(rubber), materials.rubber);
+  const onlyClose: Object3D[] = [];
+  const detailed: { geometry: BufferGeometry; part: SkinnedPart }[] = [];
+  const wearPart = (part: SkinnedPart, material: Material) => {
+    const mesh = wear(toSkinnedGeometry(part), material);
+    detailed.push({ geometry: mesh.geometry, part });
+    return mesh;
+  };
+  wearPart(parts.handL, materials.skin);
+  const fist = wearPart(parts.handR, materials.skin);
+  wearPart(parts.collar, createCashmere(vertexColor().a));
+  wearPart(parts.tShirt, materials.cotton);
+  for (const upper of [parts.shoeUpperL, parts.shoeUpperR]) wearPart(upper, materials.trainerKnit);
+  for (const laces of [parts.shoeLacesL, parts.shoeLacesR]) wearPart(laces, materials.laces);
+  for (const foam of [parts.shoeMidsoleL, parts.shoeMidsoleR]) wearPart(foam, materials.foam);
+  for (const rubber of [parts.shoeOutsoleL, parts.shoeOutsoleR]) wearPart(rubber, materials.rubber);
   rig.bones.handL.add(createIqos());
 
   const [clothes, zip, vapour] = [new Clothes(renderer, parts, rig, createCashmere), new Zip(parts.zipSlider, materials.zip), new Vapour()];
@@ -96,8 +107,9 @@ function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | n
 
   const sunglasses = createSunglasses(parts, materials);
   if (likeness) {
-    const { object: fittings, eyes, hair, beard } = createHeadFittings(likeness);
+    const { object: fittings, eyes, insideMouth, hair, beard } = createHeadFittings(likeness);
     rig.bones.head.add(inHeadSpace('head').add(fittings, sunglasses));
+    onlyClose.push(insideMouth);
     const cheeks = new Moving();
     const skin = wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief('face'), { ...likeness, cheeks, gives: (at) => cheekShare(characterToHead(at)) }));
     followers.push(new Face({ skin, eyes }), new HeadSway({ hair, beard, cheeks }));
@@ -148,7 +160,12 @@ function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | n
     },
     press: (press) => animator.press(press),
     steer: (held) => animator.steer(held),
-    seenFrom: (distance) => clothes.seenFrom(distance),
+    seenFrom: (distance) => {
+      const close = distance < CLOSE;
+      clothes.seenClose(close);
+      for (const object of onlyClose) object.visible = close;
+      for (const { geometry, part } of detailed) drawDetail(geometry, part, close);
+    },
     update: (deltaSeconds) => {
       animator.advance(deltaSeconds);
       blinking.advance(deltaSeconds);

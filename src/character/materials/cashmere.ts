@@ -104,14 +104,14 @@ function knitted(knit: Texture, { flat, across, down }: Cut) {
   const panel = onPanel(flat).div(KNIT.tile);
   const relief = triplanar(knit, panel, onPanel(facing), 6);
   const { x: side, y: top, z: front, weights } = relief;
-  const cloud = valueNoise(flat.mul(90)).mul(0.6).add(valueNoise(flat.mul(260)).mul(0.4));
+  const [cloud, lumps] = [valueNoise(flat.mul(120)).toVar(), valueNoise(flat.mul(190)).toVar()];
   const heather = valueNoise(panel.mul(vec3(9, 1.6, 9)));
-  const clump = vec2(valueNoise(flat.mul(160)), valueNoise(flat.mul(160).add(31))).sub(0.5);
+  const clump = vec2(lumps, cloud).sub(0.5);
   const slope = across.mul(top.r.sub(0.5).mul(weights.y).add(front.r.sub(0.5).mul(weights.z)))
     .add(down.mul(side.g.sub(0.5).mul(weights.x).add(front.g.sub(0.5).mul(weights.z))))
     .add(vec3(0, 0, 1).mul(side.r.sub(0.5).mul(weights.x).add(top.g.sub(0.5).mul(weights.y))));
   return {
-    shade: cloud.mul(0.12).add(0.94).mul(heather.mul(0.12).add(0.94)).mul(reliefHeight(relief).mul(0.56).add(0.66)),
+    shade: cloud.add(lumps).mul(0.06).add(0.94).mul(heather.mul(0.12).add(0.94)).mul(reliefHeight(relief).mul(0.56).add(0.66)),
     slope: slope.mul(1.5).sub(across.mul(clump.x).add(down.mul(clump.y)).mul(0.14)),
   };
 }
