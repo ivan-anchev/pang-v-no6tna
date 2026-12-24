@@ -4,6 +4,7 @@ import {
 import type { Node } from 'three/webgpu';
 import { float, smoothstep } from 'three/tsl';
 import { bindNeck } from '../body/neck';
+import { coarserTriangles } from '../../geometry/coarser';
 import { createHair } from '../hair/create-hair';
 import { HairMotion } from '../materials/hair';
 import { createEyeball } from '../props/eyes';
@@ -70,4 +71,13 @@ export function bindSkin(skin: BufferGeometry): BufferGeometry {
   geometry.setAttribute('skinIndex', new BufferAttribute(indices, 4));
   geometry.setAttribute('skinWeight', new BufferAttribute(weights, 4));
   return geometry;
+}
+
+/** Size of what is left out of his face from far off, in metres. */
+const TOO_SMALL_FROM_AFAR = 0.0035;
+
+/** The triangles of his skin that show from far off. */
+export function coarserSkin(skin: BufferGeometry): Uint32Array {
+  const [positions, normals, uvs] = ['position', 'normal', 'uv'].map((name) => skin.getAttribute(name).array as Float32Array);
+  return coarserTriangles({ positions: positions!, normals: normals!, uvs: uvs!, indices: Uint32Array.from(skin.index!.array) }, TOO_SMALL_FROM_AFAR);
 }

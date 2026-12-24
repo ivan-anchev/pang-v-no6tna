@@ -11,7 +11,7 @@ import { Clothes, ZIP_METAL } from './cloth/clothes';
 import type { Follower, Stance } from './following';
 import { Blinking } from './head/blinking';
 import { cheekShare } from './head/cheeks';
-import { bindSkin, createHeadFittings } from './head/create-head';
+import { bindSkin, coarserSkin, createHeadFittings } from './head/create-head';
 import { Face } from './head/face';
 import { characterToHead, inHeadSpace } from './head/head-space';
 import { HeadSway } from './head/head-sway';
@@ -29,7 +29,8 @@ import { Vapour } from './props/vapour';
 import type { Pose } from './rig/pose';
 import { BONE_NAMES } from './rig/skeleton';
 import type { SkinnedPart } from './skinned-part';
-import { drawDetail, toBufferGeometry, toSkinnedGeometry } from './to-buffer-geometry';
+import { Detail } from './detail';
+import { toBufferGeometry, toSkinnedGeometry } from './to-buffer-geometry';
 
 /** A character the stage can place, light and drive without knowing how he is made. */
 export interface Fighter {
@@ -85,10 +86,10 @@ function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | n
     return mesh;
   };
   const onlyClose: Object3D[] = [];
-  const detailed: { geometry: BufferGeometry; part: SkinnedPart }[] = [];
+  const details: Detail[] = [];
   const wearPart = (part: SkinnedPart, material: Material) => {
     const mesh = wear(toSkinnedGeometry(part), material);
-    detailed.push({ geometry: mesh.geometry, part });
+    if (part.coarseIndices) details.push(new Detail(mesh.geometry, part.coarseIndices));
     return mesh;
   };
   wearPart(parts.handL, materials.skin);
@@ -112,6 +113,7 @@ function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | n
     onlyClose.push(insideMouth);
     const cheeks = new Moving();
     const skin = wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief('face'), { ...likeness, cheeks, gives: (at) => cheekShare(characterToHead(at)) }));
+    details.push(new Detail(skin.geometry, coarserSkin(skin.geometry)));
     followers.push(new Face({ skin, eyes }), new HeadSway({ hair, beard, cheeks }));
   }
 
@@ -164,7 +166,7 @@ function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | n
       const close = distance < CLOSE;
       clothes.seenClose(close);
       for (const object of onlyClose) object.visible = close;
-      for (const { geometry, part } of detailed) drawDetail(geometry, part, close);
+      for (const detail of details) detail.show(close);
     },
     update: (deltaSeconds) => {
       animator.advance(deltaSeconds);

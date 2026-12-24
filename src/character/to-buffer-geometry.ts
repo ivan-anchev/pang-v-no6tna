@@ -39,11 +39,8 @@ export function toClothGeometry(pieces: readonly PartGeometry['extras'][], indic
   return geometry;
 }
 
-/** Drawn with all of its triangles until `drawDetail` says otherwise. */
 export function toSkinnedGeometry(part: SkinnedPart): BufferGeometry {
-  const { indices, coarseIndices } = part;
-  const geometry = toBufferGeometry(coarseIndices ? { ...part, indices: Uint32Array.from([...indices, ...coarseIndices]) } : part);
-  if (coarseIndices) geometry.setDrawRange(0, indices.length);
+  const geometry = toBufferGeometry(part);
   geometry.setAttribute('skinIndex', new BufferAttribute(part.skinIndices, 4));
   geometry.setAttribute('skinWeight', new BufferAttribute(part.skinWeights, 4));
   if (part.morphs.length > 0) {
@@ -53,10 +50,4 @@ export function toSkinnedGeometry(part: SkinnedPart): BufferGeometry {
     geometry.morphAttributes['color'] = part.morphs.map(({ colours }) => new BufferAttribute(colours, 4));
   }
   return geometry;
-}
-
-/** Draws a skinned part with all of its triangles, or only the few that show from far away. */
-export function drawDetail(geometry: BufferGeometry, { indices, coarseIndices }: SkinnedPart, close: boolean): void {
-  if (close || !coarseIndices) geometry.setDrawRange(0, indices.length);
-  else geometry.setDrawRange(indices.length, coarseIndices.length);
 }

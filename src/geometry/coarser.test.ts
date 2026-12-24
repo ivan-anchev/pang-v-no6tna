@@ -11,6 +11,17 @@ it('keeps a closed surface closed and about as big, in a fraction of the triangl
   expect(volumeOf(coarse)).toBeGreaterThan(0.93 * volumeOf(ball.indices));
 });
 
+it('keeps the two sides of a seam apart, so that no triangle reaches across the picture', () => {
+  // Two triangles that meet along an edge, which has its own two vertices on each side of the seam.
+  const seam = {
+    positions: Float32Array.from([0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0]),
+    normals: Float32Array.from([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    uvs: Float32Array.from([1, 0, 1, 1, 0.9, 0, 0, 0, 0, 1, 0.1, 0]),
+    indices: Uint32Array.from([0, 1, 2, 3, 5, 4]),
+  };
+  expect([...coarserTriangles(seam, 0.1)]).toEqual([0, 1, 2, 3, 5, 4]);
+});
+
 /** Only right for a closed surface: any hole leaves out the cone behind it. */
 function volumeOf(indices: Uint32Array): number {
   let volume = 0;

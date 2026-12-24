@@ -4,7 +4,7 @@ import type { PackedStrands } from './packed';
 import { Polylines } from './polyline';
 
 /** Hairs bend no more often than every so many pixels, because nobody can see that they do. */
-const PIXELS_PER_BEND = 7;
+const PIXELS_PER_BEND = 8;
 
 /** Draws one region of hair: every hair an instance of the same strip, bent into shape on the graphics card. */
 export function createHair(packed: PackedStrands, look: HairLook, motion: HairMotion): Mesh {
@@ -31,10 +31,10 @@ export function createHair(packed: PackedStrands, look: HairLook, motion: HairMo
   return mesh;
 }
 
-/** The strip in several versions, from one that bends at every point to one that bends at every fifth. */
+/** The strip in several versions, from one that bends at every point to one that bends at every sixth. */
 function createStrips(points: number): { start: number; indices: number[] }[] {
   let start = 0;
-  return [1, 2, 3, 5].map((stride) => {
+  return [1, 2, 3, 4, 5, 6].map((stride) => {
     const indices = stripIndices(points, stride);
     start += indices.length;
     return { start: start - indices.length, indices };

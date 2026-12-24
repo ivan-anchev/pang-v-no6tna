@@ -75,7 +75,7 @@ Seams, topstitching, pocket edges and zip teeth are strips of their own, sewn on
 
 ### Detail by distance
 
-From further than 2.4 m, which every whole-body view is, his hands, shoes and collar are drawn with coarser triangles, and his loose fibres, teeth and gums not at all: they would be smaller than a pixel. `Fighter.seenFrom()` decides.
+From further than 2.4 m, which every whole-body view is, his head, hands, shoes and collar are drawn with coarser triangles, his hair with fewer, straighter strands, and his loose fibres, teeth and gums not at all: they would be smaller than a pixel. `Fighter.seenFrom()` decides.
 
 ### Loading
 
