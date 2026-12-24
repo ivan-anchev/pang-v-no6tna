@@ -282,7 +282,7 @@ function finishSurface(pattern: GarmentPattern, fabric: Fabric): GarmentSurface 
   const fine = subdivide(fabric.indices, fabric.positions.length / 3);
   const flat = applyStencil(fine.stencil, fabric.positions);
   const outerCount = flat.length / 3;
-  const lip = foldOpenings({ positions: flat, indices: fine.indices }, pattern.hem);
+  const lip = foldOpenings({ positions: flat, indices: fine.indices }, pattern);
   const trims = buildTrims(pattern, { positions: flat, indices: fine.indices });
   const { turned } = lip;
   const sewnOn = (corner: number) => outerCount + turned.length + corner;

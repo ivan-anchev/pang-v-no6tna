@@ -36,8 +36,8 @@ export interface TurnedVertex {
   depth: number;
 }
 
-/** Turns every open edge of a flat garment back into it, which gives hems and cuffs their thickness. `hem` says how much of an edge is turned in. */
-export function foldOpenings({ positions: flat, indices }: Fabric, hem: GarmentPattern['hem']): Lip {
+/** Turns every open edge of a flat garment back into it, which gives hems and cuffs their thickness. */
+export function foldOpenings({ positions: flat, indices }: Fabric, { hem, hemThickness }: Pick<GarmentPattern, 'hem' | 'hemThickness'>): Lip {
   const vertexCount = flat.length / 3;
   const edges = [...collectEdges(indices).values()];
   const open = edges.filter(({ opposite }) => opposite.length === 1);
@@ -49,7 +49,7 @@ export function foldOpenings({ positions: flat, indices }: Fabric, hem: GarmentP
   const turned = EDGE_FOLD.flatMap(({ inward, back }, level) => rim.map((v, i): TurnedVertex => {
     const showing = hem(flat[v * 3]!, flat[v * 3 + 1]!, flat[v * 3 + 2]!);
     const { behind, nearest } = walk(paths[i]!, flat, back * showing);
-    return { edge: v, behind, nearest, inward, rimBelow: level === 0 ? paths[i]![1]![0]! : null, depth: (level + 1) / EDGE_FOLD.length };
+    return { edge: v, behind, nearest, inward: inward * hemThickness, rimBelow: level === 0 ? paths[i]![1]![0]! : null, depth: (level + 1) / EDGE_FOLD.length };
   }));
   const strip: number[] = [];
   for (const { a, b } of open)

@@ -99,6 +99,7 @@ export const T_SHIRT: GarmentPattern = {
   },
   tucked: () => 0,
   hem: (x, y, z) => 1 - 0.5 * nearNeck(x, y, z),
+  hemThickness: 0.4,
   seam: (x, y, z) => nearestSeam(
     armhole(x, y),
     y - HEM - 0.02,

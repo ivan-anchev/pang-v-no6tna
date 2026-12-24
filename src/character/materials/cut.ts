@@ -50,7 +50,7 @@ export function ribbing({ rib, round, across }: Cut, deep = 1) {
 /** The two sides of a seam pull down into it, and a row of stitches holds each of them flat a little further out. */
 const SEAM = { depth: 0.0013, width: 0.0017, plump: 0.0007, topstitch: 0.0062, stitch: 0.0036 };
 
-/** `raised` is 1 where thick cloth is topstitched, and next to 0 where a thin one is sewn from the inside. */
+/** What a seam does to the cloth, `away` metres from it. `raised` is 1 where thick cloth is topstitched, and next to 0 where a thin one is sewn from the inside. */
 export function sewing({ seam, rib, flat }: Cut, raised = 1) {
   // Signed distance crosses zero cleanly on a seam; where the nearest seam changes it jumps, faster than distance can.
   const [stepX, stepY] = [dFdx(seam), dFdy(seam)];
@@ -71,6 +71,7 @@ export function sewing({ seam, rib, flat }: Cut, raised = 1) {
   const yarn = bump(SEAM.topstitch, 0.0005);
   const steepness = groove.slope.mul(-SEAM.depth).add(plump.slope.mul(SEAM.plump)).add(held.slope.mul(-0.0006)).add(yarn.slope.mul(thread).mul(0.00045)).mul(raised);
   return {
+    away: from,
     groove: groove.height.mul(raised),
     stitching: yarn.height.mul(thread).mul(raised),
     hole: held.height.mul(thread.oneMinus()).mul(near).mul(raised),

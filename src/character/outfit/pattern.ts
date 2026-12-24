@@ -27,6 +27,8 @@ export interface GarmentPattern {
   tucked: Sdf;
   /** How much of an opening's edge is turned back inside: 1 where it shows, less where another piece covers it. */
   hem: Sdf;
+  /** How thick that makes an edge, from 0 for next to nothing to 1 for a doubled knit. */
+  hemThickness: number;
   /** Distance to the nearest sewn line, with opposite signs on its two sides. */
   seam: Sdf;
   /** Distance across from the middle of a closed zip, and how far inside the opening above it; far off where there is none. */

@@ -53,6 +53,7 @@ export const SHORTS: GarmentPattern = {
   // In front the shirt lies over a raised thigh as well.
   tucked: (_x, y, z) => (z > 0 ? smoothstep(0.75, 0.82, y) : smoothstep(0.87, 0.93, y)),
   hem: () => 1,
+  hemThickness: 1,
   seam: (x, y, z) => {
     const ax = Math.abs(x);
     const outseam = ax > KNEE[0] ? z - 0.004 : 1;
