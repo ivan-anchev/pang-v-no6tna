@@ -19,7 +19,7 @@ export function createEyeball(radius: number): Mesh {
   domeCornea(geometry);
   return new Mesh(geometry, new MeshPhysicalMaterial({
     vertexColors: true,
-    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius), roughness: 0.07, ior: MIRRORING, envMapIntensity: 0.9,
+    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius), roughness: 0.07, ior: MIRRORING, envMapIntensity: 0.6,
   }));
 }
 

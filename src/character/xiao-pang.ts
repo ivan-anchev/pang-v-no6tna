@@ -128,7 +128,7 @@ function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | n
   const stance = (pose: Pose): Stance => {
     const forward = new Matrix4().makeTranslation(body.position);
     const { mouth: [aroundStick, pursed], face: [strain, lids] } = pose;
-    const expression = { aroundStick, pursed, blink: Math.max(lids, blinking.closed), strain };
+    const expression = { aroundStick, pursed, blink: lids + (1 - lids) * blinking.closed, strain };
     return { pose, expression, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
   };
   const seek = (moment: Moment) => {

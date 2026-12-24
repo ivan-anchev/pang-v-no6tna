@@ -2,5 +2,5 @@
 export const FACE_MOVES = ['aroundStick', 'pursed', 'blink', 'strain'] as const;
 export type FaceMove = (typeof FACE_MOVES)[number];
 
-/** How much of each he is making, from 0 to 1. */
+/** How much of each he is making: 1 for all of it, and less than 0 for a little of its opposite. */
 export type Expression = Readonly<Record<FaceMove, number>>;

@@ -23,5 +23,5 @@ export const GUARD: Pose = {
   footTurnR: [0.12, -0.8, 0],
   stickToLips: [0, 0, 0],
   mouth: [0, 0, 0],
-  face: [0, 0, 0],
+  face: [-0.4, -0.15, 0],
 };

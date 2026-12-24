@@ -98,7 +98,7 @@ class SkinLighting extends PhysicalLightingModel {
     directDiffuse.addAssign(light.mul(through).mul(this.traits.translucency).mul(vec3(0.5, 0.09, 0.045)));
 
     const highlight = (rough: Node<'float'>) => shineOff(this.pitted, toLight, rough);
-    const oily = max(roughness.mul(0.55), 0.16);
+    const oily = max(roughness.mul(0.6), 0.27);
     const shine = highlight(roughness).mul(0.72).add(highlight(oily).mul(0.28));
     directSpecular.addAssign((input.lightColor as Node<'vec3'>).mul(clamp(grain, 0, 1)).mul(shine));
   }
@@ -108,18 +108,18 @@ class SkinLighting extends PhysicalLightingModel {
     const { directDiffuse, directSpecular, indirectDiffuse, indirectSpecular } = reflected(builder.context);
     const { open } = this.traits;
     // What little light finds its way into a crease has been through skin, and comes out red.
-    const bounce = mix(vec3(open), vec3(1), vec3(0.32, 0.12, 0.08).mul(open.oneMinus()));
+    const bounce = mix(vec3(open), vec3(1), vec3(0.25, 0.14, 0.115).mul(open.oneMinus()));
     indirectDiffuse.mulAssign(bounce);
     directDiffuse.mulAssign(mix(vec3(1), bounce, 0.45));
     indirectSpecular.mulAssign(open.mul(open));
-    directSpecular.mulAssign(smoothstep(0.1, 0.7, open));
+    directSpecular.mulAssign(smoothstep(0.38, 0.8, open));
   }
 }
 
 /** The light that reaches skin, with a warm edge to every shadow: under the skin, red light carries on past it. */
 function scattered(input: LightingModelDirectInput): Node<'vec3'> {
   const share = litShare(input);
-  return (input.lightColor as Node<'vec3'>).mul(vec3(pow(share, -0.35), 1, pow(share, 0.12)));
+  return (input.lightColor as Node<'vec3'>).mul(vec3(pow(share, -0.22), 1, pow(share, 0.08)));
 }
 
 /** Three.js takes the normal to shine off, but its types leave it out. */
