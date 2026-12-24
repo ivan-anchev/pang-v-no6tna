@@ -53,12 +53,16 @@ export function bakedParts(): Plugin {
       files.set(address, file);
       return `export default ${JSON.stringify(address)};`;
     },
-    configureServer: ({ middlewares }) => void middlewares.use((request, response, next) => {
-      const file = files.get(request.url ?? '');
-      if (!file) return next();
-      response.setHeader('Content-Type', 'application/octet-stream');
-      response.setHeader('Cache-Control', 'max-age=31536000, immutable');
-      createReadStream(file).pipe(response);
-    }),
+    async configureServer({ middlewares, httpServer }) {
+      middlewares.use((request, response, next) => {
+        const file = files.get(request.url ?? '');
+        if (!file) return next();
+        response.setHeader('Content-Type', 'application/octet-stream');
+        response.setHeader('Cache-Control', 'max-age=31536000, immutable');
+        createReadStream(file).pipe(response);
+      });
+      // Before the server says it is ready, so that the first page doesn't wait for it. The unit tests start one without HTTP and need no parts.
+      if (httpServer) await bakeParts();
+    },
   };
 }
