@@ -33,9 +33,7 @@ export function createCashmereMaterial(knit: Texture, foldDepth: Node<'float'>):
   const wool = materialColor.rgb
     .mul(yarn.shade)
     .mul(rib.groove.mul(0.38).add(seams.groove.mul(0.5)).add(seams.stitching.mul(0.12)).oneMinus())
-    .mul(mix(1, 0.35, cut.inside))
-    // Little light finds its way inside.
-    .mul(frontFacing.select(float(1), float(0.35)));
+    .mul(mix(1, 0.35, cut.inside));
   material.colorNode = vec4(mix(mix(wool, vec3(0.1, 0.075, 0.082), zip.tape), zip.metal, zip.tooth), 1);
 
   // The nap stands over the stitches, so its halo follows the cloth and not each of them.
@@ -142,11 +140,11 @@ class WoolLighting extends PhysicalLightingModel {
   override indirect(builder: NodeBuilder): void {
     super.indirect(builder);
     const { directDiffuse, indirectDiffuse, indirectSpecular } = reflected(builder.context);
-    const inFold = smoothstep(-0.001, 0.0075, this.foldDepth).mul(0.62).oneMinus();
+    const inFold = smoothstep(-0.001, 0.0075, this.foldDepth).mul(0.36).oneMinus();
     const open = inFold.mul(this.cut.inside.mul(-0.6).add(1));
     indirectDiffuse.mulAssign(open);
     indirectDiffuse.addAssign(indirectDiffuse.div(max(diffuseColor.rgb, 0.02)).mul(FUZZ_COLOUR).mul(this.fuzz).mul(0.3));
-    directDiffuse.mulAssign(mix(1, open, 0.6));
+    directDiffuse.mulAssign(mix(1, open, 0.35));
     indirectSpecular.mulAssign(open.mul(0.15));
   }
 }

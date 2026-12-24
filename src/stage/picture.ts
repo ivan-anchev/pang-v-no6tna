@@ -28,6 +28,8 @@ const MOVING = 0.0006;
 const NEWEST = 0.09;
 /** How much of the detail that smoothing takes is given back: 0 for all it can, 2 for hardly any. */
 const SHARPENING = 0.3;
+/** The pixels round the rim never quite forget the pictures before, so the ones just inside stand in for them. A share of the width and height. */
+const RIM = 0.002;
 
 /** How the light between surfaces is gathered. */
 const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 18, darkness: 2.2 };
@@ -78,7 +80,8 @@ export class Picture {
     });
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
-    this.pipeline.outputNode = Fn(() => grade(sharpen(renderOutput(smoothed as unknown as Node<'vec4'>), SHARPENING, true).getTextureNode()))();
+    const sharp = sharpen(renderOutput(smoothed as unknown as Node<'vec4'>), SHARPENING, true).getTextureNode();
+    this.pipeline.outputNode = Fn(() => grade(sharp.sample(uv().clamp(RIM, 1 - RIM))))();
   }
 
   /** Whether surfaces light each other. Off, every corner gets the same light from all round. */
