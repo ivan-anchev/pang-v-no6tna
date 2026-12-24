@@ -2,7 +2,7 @@ import { HalfFloatType, UnsignedByteType, Vector2, type PerspectiveCamera, type 
 import { RenderPipeline, type Node, type WebGPURenderer } from 'three/webgpu';
 import {
   Fn, builtinIndirectDiffuseContext, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, rtt, sample, uniform, unpackRGBToNormal,
-  vec3, vec4, velocity, velocityViewZ,
+  uv, vec3, vec4, velocity, velocityViewZ,
 } from 'three/tsl';
 import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
@@ -18,6 +18,11 @@ const MOST_PIXELS = 1920 * 1200;
 const BOUNCE_SCALE = 0.5;
 /** How much further off something has to be than what the last picture shows in its place, to count as uncovered since: a share of its distance. */
 const UNCOVERED = 0.004;
+
+/** How far apart in depth neighbours have to be to make an edge, as the graphics card keeps depth. */
+const EDGE = 0.001;
+/** How far something has to move between two pictures to count as moving, where the picture is 2 wide and 2 high. */
+const MOVING = 0.0006;
 
 /** The share of the newest frame in the smoothed picture. Much less, and his skin blurs as he sways; much more, and his hair frays. */
 const NEWEST = 0.09;
@@ -64,8 +69,13 @@ export class Picture {
     lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced));
 
     const smoothed = taau(lit.getTextureNode(), depth, movement, camera);
+    // Three.js holds on to the old colour of anything thin whose depth hasn't changed. On moving cloth that is every
+    // other rib of the knit, which speckles as a fold darkens. So what moves counts as changed, and as fit to blend.
+    const moving = movement.sample(uv()).xy.length().greaterThan(MOVING);
     // Three.js reads these into its shader, where a node does as well as a number.
-    Object.assign(smoothed, { depthThreshold: this.uncovered, currentFrameWeight: NEWEST });
+    Object.assign(smoothed, {
+      depthThreshold: moving.select(0, this.uncovered), edgeDepthDiff: moving.select(-1, EDGE), currentFrameWeight: NEWEST,
+    });
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     this.pipeline.outputNode = Fn(() => grade(sharpen(renderOutput(smoothed as unknown as Node<'vec4'>), SHARPENING, true).getTextureNode()))();
