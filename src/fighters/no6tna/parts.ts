@@ -5,7 +5,6 @@ import { buildSocks } from '../../character/outfit/sock';
 import { buildBareSkin, SOCK_TOP } from './body/bare';
 import { standingBody } from './body/standing';
 import { DRAPE_BUILDERS } from './cloth/drapes';
-import { buildRolledSleeve } from './outfit/rolled-sleeve';
 import { SHORTS } from './outfit/shorts';
 import { T_SHIRT } from './outfit/t-shirt';
 import { buildBracelet } from './props/bracelet';
@@ -17,7 +16,6 @@ export const PART_BUILDERS = {
   hands: () => standingBody().hands,
   skin: buildBareSkin,
   shirt: () => buildGarment(T_SHIRT),
-  rolledSleeve: buildRolledSleeve,
   shorts: () => buildGarment(SHORTS),
   ...DRAPE_BUILDERS,
   socks: () => buildSocks(standingBody(), SOCK_TOP),

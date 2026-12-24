@@ -2,6 +2,7 @@ import type { Sdf, Vec3 } from '../../geometry/sdf';
 import type { Bounds } from '../../geometry/surface-nets';
 import type { BodyPart } from '../body/body-part';
 import type { SkinWeights } from '../rig/skinning';
+import type { PushedUp } from './pushed-up';
 import type { Strip, Teeth } from './trims';
 
 /** How a garment is cut: its shape around the cutting stance, its openings, and where fabric is spare or sewn. */
@@ -35,6 +36,8 @@ export interface GarmentPattern {
   /** What is sewn on along lines of its own, and the teeth of its zip. */
   strips: readonly Strip[];
   teeth?: Teeth;
+  /** A sleeve or leg that he pushed up into folds. */
+  pushedUp?: PushedUp;
   /** How it follows the body between the poses it was draped in. */
   bind: (positions: Float32Array) => SkinWeights;
   /** Extra room over the hips and thighs for clothes worn underneath. */

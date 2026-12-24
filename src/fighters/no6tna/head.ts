@@ -6,6 +6,7 @@ import { cheekShare } from '../../character/head/cheeks';
 import { Swing } from '../../character/head/swing';
 import type { Vec3 } from '../../geometry/sdf';
 import { BODY } from './body/build';
+import { HEAD_SPACE, NECK } from './head-seat';
 
 /** The middle of his ponytail when he stands still, from the tie low at the nape to its tip behind his shoulder. */
 const TAIL: readonly [Vec3, Vec3, ...Vec3[]] = [
@@ -14,14 +15,16 @@ const TAIL: readonly [Vec3, Vec3, ...Vec3[]] = [
 ];
 /** What the ponytail can lie on. */
 export const NECK_AND_SHOULDERS = BODY.filter(({ bone }) => /^(neck|clavicle|chest|upperArm)/.test(bone));
-export const PONYTAIL: TailShape = { middle: TAIL, thickness: [0.014, 0.044], body: NECK_AND_SHOULDERS };
+export const PONYTAIL: TailShape = { space: HEAD_SPACE, middle: TAIL, thickness: [0.014, 0.044], body: NECK_AND_SHOULDERS };
 
 export const HEAD: HeadLook = {
+  space: HEAD_SPACE,
+  neck: NECK,
   // Dark brown all the way out.
   eyes: { inner: [134, 82, 46], outer: [92, 56, 34], white: [206, 184, 172], lidLowered: 0.1, spark: 0.6 },
   cheeks: { middle: [0, -6, 6], perSecond: 7, damping: 0.5, give: 0.0014 },
   createHair: (cheeks) => {
-    const crown = new Swing({ middle: [0, 6, -4], perSecond: 3, damping: 0.25, give: 0.012 });
+    const crown = new Swing(HEAD_SPACE, { middle: [0, 6, -4], perSecond: 3, damping: 0.25, give: 0.012 });
     const tail = new Tail(PONYTAIL);
     return {
       regions: {

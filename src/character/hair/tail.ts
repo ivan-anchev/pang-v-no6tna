@@ -4,12 +4,14 @@ import { clamp, dot, floor, int, mix, smoothstep as eased, uniformArray, vec3, v
 import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import type { BodyPart } from '../body/body-part';
 import type { Follower, Stance } from '../following';
-import { CENTIMETRE, headToCharacter } from '../head/head-space';
+import { CENTIMETRE, type HeadSpace } from '../head/head-space';
 import type { Carry } from '../materials/hair';
 import { BONE_INDEX } from '../rig/skeleton';
 
 /** Long hair tied together that hangs free from there. */
 export interface TailShape {
+  /** That of the head it hangs from. */
+  space: HeadSpace;
   /** Its middle line at rest in head space, from where it is tied to its end, each point equally far along `AWAY` from the one before. */
   middle: readonly Vec3[];
   /** How far the body keeps the middle line off itself, in metres, at the tie and at the end. */
@@ -43,7 +45,7 @@ export class Tail implements Follower {
   private head = new Matrix4();
 
   constructor(private readonly shape: TailShape) {
-    this.rest = shape.middle.map((point) => new Vector3(...headToCharacter(point)));
+    this.rest = shape.middle.map((point) => new Vector3(...shape.space.toCharacter(point)));
     this.points = this.rest.map((at) => ({ at: at.clone(), velocity: new Vector3() }));
     this.lengths = this.rest.slice(1).map((at, i) => at.distanceTo(this.rest[i]!));
     this.now = this.rest.map(() => new Matrix4());
@@ -176,9 +178,10 @@ export class Tail implements Follower {
     this.now.forEach((matrix, i) => this.before[i]!.copy(matrix));
     const inverse = this.head.clone().invert();
     const placed = this.points.map(({ at }) => at.clone().applyMatrix4(inverse));
+    const origin = new Vector3(...this.shape.space.origin);
     placed.forEach((at, i) => {
       const turned = new Quaternion().setFromUnitVectors(directionAt(this.rest, i), directionAt(placed, i));
-      const [restInHead, atInHead] = [new Vector3(...this.shape.middle[i]!), toHead(at)];
+      const [restInHead, atInHead] = [new Vector3(...this.shape.middle[i]!), at.clone().sub(origin).divideScalar(CENTIMETRE)];
       this.now[i]!.makeRotationFromQuaternion(turned).setPosition(atInHead.sub(restInHead.applyQuaternion(turned)));
     });
   }
@@ -201,8 +204,6 @@ interface Solid {
   toRadius: number;
 }
 
-const ORIGIN = new Vector3(...headToCharacter([0, 0, 0]));
-const toHead = (at: Vector3) => at.clone().sub(ORIGIN).divideScalar(CENTIMETRE);
 const headIn = ({ matrices }: Stance): Matrix4 => matrices[BONE_INDEX.head]!;
 
 function directionAt(line: readonly Vector3[], i: number): Vector3 {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BETWEEN_HIS_LIPS, headToCharacter } from '../../../../character/head/head-space';
+import { BETWEEN_HIS_LIPS, HEAD_SPACE } from '../../head-seat';
 import type { Doing } from '../../../../character/motion/animator';
 import { GUARD } from '../guard';
 import { FLOOR_LIMIT } from '../../../../character/motion/legs';
@@ -205,7 +205,7 @@ describe('the crouch', () => {
 describe('the smoke', () => {
   const samples = perform([press(0, 'trick')], 2.6);
   const smoking = during(samples, { hands: 'trick' });
-  const lips = headToCharacter(BETWEEN_HIS_LIPS);
+  const lips = HEAD_SPACE.toCharacter(BETWEEN_HIS_LIPS);
   const drawing = smoking.filter(({ pose }) => pose.stickToLips[0] > 0.999);
 
   it('takes 1.5 s and ends in his guard', () => {

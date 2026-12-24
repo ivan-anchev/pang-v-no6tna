@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BETWEEN_HIS_LIPS, headToCharacter } from '../../../character/head/head-space';
+import { BETWEEN_HIS_LIPS, HEAD_SPACE } from '../head-seat';
 import type { ActName } from '../../../character/motion/move-set';
 import type { Legs } from '../../../character/motion/legs';
 import { deviceClearance, stickEndTo } from './testing/clearance';
@@ -69,7 +69,7 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
       it('meets his lips', () => {
         const drawing = acting.filter(({ pose }) => pose.stickToLips[0] > 0.999);
         expect(drawing[0]!.time - START).toBeLessThan(lands * 1.1);
-        for (const { pose } of drawing) expect(stickEndTo(headToCharacter(BETWEEN_HIS_LIPS), pose)).toBeLessThan(0.004);
+        for (const { pose } of drawing) expect(stickEndTo(HEAD_SPACE.toCharacter(BETWEEN_HIS_LIPS), pose)).toBeLessThan(0.004);
       });
     else
       it('lands in time, out in front of him', () => {

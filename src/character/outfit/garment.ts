@@ -263,11 +263,11 @@ export function limbOf(bone: string): number {
 
 /** Whether cloth on `limb` minds this part of him. His belly rests on a raised thigh with the trousers squeezed flat in between, so it never pushes them out. */
 export function pushes(bone: string, limb: number): boolean {
-  return limb < 3 || !/^(spine|belly)/.test(bone);
+  return limb < 3 || !/^(spine|belly|paunch)/.test(bone);
 }
 
 export function isUnderTrousers(bone: string): boolean {
-  return /^(hips|spine|thigh)/.test(bone);
+  return /^(hips|spine|paunch|thigh)/.test(bone);
 }
 
 function moveCollider(collider: Collider, part: BodyPart, matrix: Matrix4): void {

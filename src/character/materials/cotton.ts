@@ -10,6 +10,8 @@ export interface CottonLook {
   weave: 'jersey' | 'twill';
   /** How much paler it has been washed where it rubs, along its seams and edges, from 0 to 1. */
   washed: number;
+  /** How far its seams and ribs stand out, from next to 0 on a thin T-shirt to 1. */
+  sewn: number;
   sleeveLean: number;
 }
 
@@ -19,10 +21,10 @@ const WEAVES = { jersey: { across: 1500, down: 1100, steep: 0.22 }, twill: { acr
 const THREADS = { distinct: 0.00012, gone: 0.0004 };
 
 /** Plain cotton cloth, matt and a little worn. `foldDepth` is how deep in a fold a point lies, in metres. */
-export function createCottonMaterial({ colour, weave, washed, sleeveLean }: CottonLook, foldDepth: Node<'float'>): MeshPhysicalNodeMaterial {
+export function createCottonMaterial({ colour, weave, washed, sewn, sleeveLean }: CottonLook, foldDepth: Node<'float'>): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ color: colour, roughness: 0.92, metalness: 0, specularIntensity: 0.35, side: DoubleSide });
   const cut = readCut(sleeveLean);
-  const [threads, rib, seams] = [woven(cut, WEAVES[weave], weave), ribbing(cut), sewing(cut)];
+  const [threads, rib, seams] = [woven(cut, WEAVES[weave], weave), ribbing(cut, sewn), sewing(cut, sewn)];
   // The turned-in edge only shows through its own opening, never through the cloth in front of it.
   material.maskNode = frontFacing.not().and(cut.inside.greaterThan(0.34)).not();
   const rubbed = smoothstep(0.012, 0.001, abs(cut.seam)).mul(0.6).add(valueNoise(cut.flat.mul(38)).sub(0.5).mul(0.5)).add(smoothstep(0.004, -0.004, foldDepth).mul(0.25));
@@ -41,7 +43,7 @@ function woven({ flat, across, down }: Cut, { across: columns, down: rows, steep
   const ridge = weave === 'twill' ? side.add(along) : side;
   const slub = valueNoise(flat.mul(vec3(900, 160, 900))).sub(0.5);
   return {
-    shade: sin(ridge).mul(near).mul(0.07).add(slub.mul(0.07)).add(1),
+    shade: sin(ridge).mul(near).mul(0.07).add(slub.mul(0.045)).add(1),
     slope: across.mul(sin(ridge.add(Math.PI / 2))).add(down.mul(sin(along)).mul(0.6)).mul(near).mul(steep),
   };
 }

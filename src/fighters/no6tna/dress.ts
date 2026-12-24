@@ -1,16 +1,14 @@
 import { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from 'three';
 import { MeshPhysicalNodeMaterial } from 'three/webgpu';
-import { attribute } from 'three/tsl';
 import { BendingSkin } from '../../character/body/bending-skin';
 import type { Fitting, Outfit } from '../../character/definition';
 import { growBodyHair } from '../../character/materials/body-hair';
-import { createCottonMaterial } from '../../character/materials/cotton';
 import { createSkinMaterial } from '../../character/materials/skin';
 import { createSockKnitMaterial } from '../../character/materials/sock-knit';
 import { skinRelief } from '../../character/materials/textures';
 import { createTrainerKnitMaterial } from '../../character/materials/trainer-knit';
 import { toBufferGeometry } from '../../character/to-buffer-geometry';
-import { Clothes, JERSEY } from './cloth/clothes';
+import { Clothes } from './cloth/clothes';
 import type { Parts } from './parts';
 
 /** A washed light-blue T-shirt, olive shorts and light trainers. His hands are empty. */
@@ -18,7 +16,7 @@ export function dress(parts: Parts, { renderer, rig, wear }: Fitting): Outfit {
   const materials = createMaterials();
   const clothes = new Clothes(renderer, parts, rig);
   const skin = new BendingSkin(parts.skin, materials.skin);
-  const onSkin = [skin, new BendingSkin(parts.socks, materials.sockKnit), new BendingSkin(parts.rolledSleeve, materials.jersey), new BendingSkin(parts.bracelet, materials.string)];
+  const onSkin = [skin, new BendingSkin(parts.socks, materials.sockKnit), new BendingSkin(parts.bracelet, materials.string)];
   for (const upper of [parts.shoeUpperL, parts.shoeUpperR]) wear(upper, materials.trainerKnit);
   for (const laces of [parts.shoeLacesL, parts.shoeLacesR]) wear(laces, materials.laces);
   for (const foam of [parts.shoeMidsoleL, parts.shoeMidsoleR]) wear(foam, materials.foam);
@@ -31,7 +29,6 @@ type Materials = ReturnType<typeof createMaterials>;
 function createMaterials() {
   return {
     skin: createSkinMaterial(skinRelief('hands'), { hair: growBodyHair([0.045, 0.028, 0.02]) }),
-    jersey: createCottonMaterial(JERSEY, attribute<'float'>('aFold', 'float')),
     sockKnit: createSockKnitMaterial(0x8b8c8e),
     string: new MeshPhysicalNodeMaterial({ color: 0xa3121c, roughness: 0.8, specularIntensity: 0.4 }),
     trainerKnit: createTrainerKnitMaterial(0xa9acb0),

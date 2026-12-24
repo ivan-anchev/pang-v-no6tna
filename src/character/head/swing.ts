@@ -6,7 +6,7 @@ import type { Follower, Stance } from '../following';
 import type { Carry } from '../materials/hair';
 import { Moving } from '../materials/moved-from';
 import { BONE_INDEX } from '../rig/skeleton';
-import { CENTIMETRE, headToCharacter } from './head-space';
+import { CENTIMETRE, type HeadSpace } from './head-space';
 
 export interface Swinging extends Softness {
   /** Its middle, in head space. */
@@ -21,9 +21,9 @@ export class Swing implements Follower {
   private readonly soft: Soft;
   private readonly middle: Vector3;
 
-  constructor({ middle, ...softness }: Swinging) {
+  constructor(space: HeadSpace, { middle, ...softness }: Swinging) {
     this.soft = new Soft(softness);
-    this.middle = new Vector3(...headToCharacter(middle));
+    this.middle = new Vector3(...space.toCharacter(middle));
   }
 
   /** Takes hair along: `share` says how freely a point goes with it, from 0 where it is held to 1. */

@@ -3,9 +3,10 @@ import { buildSkin, type Complexion } from '../../../character/body/human/skin';
 import { limb } from '../../../character/body/limb';
 import type { SkinnedPart } from '../../../character/skinned-part';
 import { lerp, smoothstep, type Sdf } from '../../../geometry/sdf';
+import { ROLL_END, UPPER_ARM, alongRoll } from '../outfit/roll';
 import { standingBody } from './standing';
 
-const [UPPER_ARM, FOREARM] = [limb('upperArmL', 'forearmL'), limb('forearmL', 'handL')];
+const FOREARM = limb('forearmL', 'handL');
 
 /** Thick on his shins and the outside of his forearms, thin on his calves, over his knees and inside his arms, and none on his hands. */
 const hairy: Sdf = (x, y, z) => {
@@ -31,13 +32,16 @@ const covered: Sdf = (x, y) => {
 /** Under the shirt and the shorts, from a hand's breadth in from where they end. */
 const drawnIn: Sdf = (x, y, z) => {
   const underShorts = lerp(0.4, 1, smoothstep(0.64, 0.8, y)) * smoothstep(0.6, 0.66, y) * smoothstep(0.3, 0.25, Math.abs(x) + Math.max(0, y - 1));
-  const { down: downArm, out, away } = UPPER_ARM.at(x, y, z);
-  const [from, to] = x > 0 ? [0.178, 0.14] : [0.04, 0.025];
-  const underSleeve = y > 1.1 ? smoothstep(from, to, downArm) : 0;
+  const onArm = UPPER_ARM.at(x, y, z);
+  const { out, away } = onArm;
+  const toEnd = x > 0 ? 0.188 - onArm.down : ROLL_END - alongRoll(onArm);
+  // Behind the shoulder, which comes back when he reaches, sooner than on top of it.
+  const from = x > 0 ? 0.03 : lerp(0.012, 0.055, smoothstep(-0.055, -0.03, onArm.front));
+  const underSleeve = y > 1.1 ? smoothstep(from, from + 0.02, toEnd) : 0;
   const underShirt = y > 1.1 && out < 0 ? smoothstep(0.066, 0.09, away) : 0;
   // The roll and the socks lie close on him where they end.
-  const underRoll = x < 0 && y > 1.1 ? smoothstep(0.053, 0.047, downArm) : 0;
-  return Math.max(0.034 * underShorts, 0.024 * underShirt, (x > 0 ? 0.034 : 0.022) * underSleeve, 0.003 * underRoll, 0.003 * smoothstep(SOCK_TOP, SOCK_TOP - 0.006, y));
+  const underRoll = x < 0 && y > 1.1 ? smoothstep(-0.006, 0, toEnd) : 0;
+  return Math.max(0.034 * underShorts, 0.024 * underShirt, (x > 0 ? 0.034 : 0.017) * underSleeve, 0.003 * underRoll, 0.003 * smoothstep(SOCK_TOP, SOCK_TOP - 0.006, y));
 };
 
 export const buildBareSkin = (): SkinnedPart => withCoarse(buildSkin(standingBody(), COMPLEXION, { covered, drawnIn }), 0.0055);

@@ -1,7 +1,9 @@
 import type { Object3D, Material, SkinnedMesh } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { FleshLook } from './body/flesh';
+import type { NeckBend } from './body/neck';
 import type { Follower } from './following';
+import type { HeadSpace } from './head/head-space';
 import type { Swing, Swinging } from './head/swing';
 import type { HairLook } from './materials/hair';
 import type { MoveSet } from './motion/move-set';
@@ -29,6 +31,9 @@ export interface FighterDefinition<Parts> {
 }
 
 export interface HeadLook {
+  /** Where his head sits. Everything on it is placed in this space. */
+  space: HeadSpace;
+  neck: NeckBend;
   eyes: EyeLook;
   /** What his cheeks do when his head moves. */
   cheeks: Swinging;

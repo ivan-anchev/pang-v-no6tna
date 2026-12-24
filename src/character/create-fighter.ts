@@ -7,7 +7,6 @@ import { Detail } from './detail';
 import type { Stance } from './following';
 import { Blinking } from './head/blinking';
 import { createHead } from './head/create-head';
-import { inHeadSpace } from './head/head-space';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
 import type { Held } from './motion/legs';
@@ -75,7 +74,7 @@ function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition
   for (const each of loose) object.add(each);
   const head = likeness && createHead(likeness, definition.head, bind);
   if (head) {
-    rig.bones.head.add(inHeadSpace('head').add(head.fittings, sunglasses));
+    rig.bones.head.add(definition.head.space.groupOn('head').add(head.fittings, sunglasses));
     details.push(head.detail);
   }
   const followers = [...worn, ...(head?.followers ?? [])];

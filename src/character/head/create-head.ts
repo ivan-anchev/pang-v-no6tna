@@ -13,7 +13,7 @@ import { skinRelief } from '../materials/textures';
 import { createEyeball, type EyeLook } from '../props/eyes';
 import { cheekShare } from './cheeks';
 import { Face } from './face';
-import { CENTIMETRE, HEAD_ORIGIN, characterToHead } from './head-space';
+import { CENTIMETRE } from './head-space';
 import type { Likeness } from './load-likeness';
 import { Swing } from './swing';
 
@@ -31,9 +31,9 @@ export interface Head {
 
 /** Puts a head together. `wear` ties its skin to his bones. */
 export function createHead(likeness: Likeness, look: HeadLook, wear: (skin: BufferGeometry, material: Material) => SkinnedMesh): Head {
-  const cheeks = new Swing(look.cheeks);
-  const skin = wear(bindSkin(likeness.skin), createSkinMaterial(skinRelief('face'), {
-    face: { ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(characterToHead(at)) },
+  const cheeks = new Swing(look.space, look.cheeks);
+  const skin = wear(bindSkin(likeness.skin, look), createSkinMaterial(skinRelief('face'), {
+    face: { ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) },
   }));
   const eyes = likeness.eyes.map((anchor) => placeEyeball(anchor, look.eyes));
   const insideMouth = new Group().add(
@@ -62,9 +62,9 @@ function placeEyeball(anchor: Object3D, look: EyeLook): Mesh {
 }
 
 /** Moves the skin into character space and ties it to the bones. */
-function bindSkin(skin: BufferGeometry): BufferGeometry {
-  const geometry = skin.clone().scale(CENTIMETRE, CENTIMETRE, CENTIMETRE).translate(...HEAD_ORIGIN);
-  const { indices, weights } = bindNeck(geometry.getAttribute('position').array);
+function bindSkin(skin: BufferGeometry, { space, neck }: HeadLook): BufferGeometry {
+  const geometry = skin.clone().scale(CENTIMETRE, CENTIMETRE, CENTIMETRE).translate(...space.origin);
+  const { indices, weights } = bindNeck(geometry.getAttribute('position').array, neck);
   for (const morphs of Object.values(geometry.morphAttributes))
     for (const morph of morphs) (morph as BufferAttribute).applyMatrix4(new Matrix4().makeScale(CENTIMETRE, CENTIMETRE, CENTIMETRE));
   geometry.setAttribute('skinIndex', new BufferAttribute(indices, 4));

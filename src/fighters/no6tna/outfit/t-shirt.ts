@@ -6,15 +6,17 @@ import { mixWeights } from '../../../character/rig/skinning';
 import { BIND_JOINTS } from '../../../character/rig/skeleton';
 import { clamp, length, lerp, smin, smoothstep, taperedCapsule, type Vec3 } from '../../../geometry/sdf';
 import { BODY } from '../body/build';
+import { ROLL_END, ROLL_SLANT } from './roll';
+import { NECK } from '../head-seat';
 
-const HEM = 0.885;
-/** How far down his arm each sleeve comes, in metres from the shoulder joint. The right one ends inside its own roll: see `rolled-sleeve.ts`. */
-const SLEEVES = { left: 0.185, right: 0.04 };
+const HEM = 0.915;
+/** How far down his arm the left sleeve comes, in metres from the shoulder joint. He pushed the right one up. */
+const LEFT_SLEEVE = 0.185;
 /** A raised thigh pushes the shirt's hem up; it doesn't carry it along. */
 const ABOVE_LEGS = BODY.filter(({ bone }) => !/^(thigh|shin|foot)/.test(bone));
 const NECKBAND = 0.019;
-/** Over 2, the outline of his neck is fuller than an ellipse: it makes room for the muscles that run down to his shoulders. */
-const NECK_FULLNESS = 2.4;
+/** Over 2, the outline of his neck is fuller than an ellipse: behind, it makes room for the muscles that run down to his shoulders. */
+const NECK_FULLNESS = { front: 1.9, behind: 2.35 };
 /** A trace of the cut shape keeps loose fabric from creeping while the drape settles. */
 const SHAPE_MEMORY = 0.02;
 
@@ -29,34 +31,48 @@ export const SLEEVE_LEAN = ARM[0];
 function downSleeve(x: number, y: number, z: number): number {
   return (Math.abs(x) - SHOULDER[0]) * ARM[0] + (y - SHOULDER[1]) * ARM[1] + (z - SHOULDER[2]) * ARM[2];
 }
+/** How far a place is from the middle of the right arm, and which way round it: 1 on top of the arm, -1 in his armpit. */
+function roundArm(x: number, y: number, z: number): { away: number; onTop: number } {
+  const [out, up, forward] = [-x - SHOULDER[0], y - SHOULDER[1], z - SHOULDER[2]];
+  const top = up * ARM[0] - out * ARM[1];
+  const away = Math.max(0.03, Math.hypot(top, forward));
+  return { away, onTop: top / away };
+}
 /** Distance past the end of a sleeve. His side and his hips, which lie as far down as his arm does, are never past it. */
-const pastSleeve = (x: number, y: number, z: number) => (
-  Math.min(downSleeve(x, y, z) - (x > 0 ? SLEEVES.left : SLEEVES.right), Math.abs(x) - 0.2, y - 1.2)
-);
+function pastSleeve(x: number, y: number, z: number): number {
+  if (x > 0) return Math.min(downSleeve(x, y, z) - LEFT_SLEEVE, x - 0.2, y - 1.2);
+  const { away, onTop } = roundArm(x, y, z);
+  return Math.min(downSleeve(x, y, z) + ROLL_SLANT * onTop - ROLL_END, 0.088 - away);
+}
 
 /** Height above the top of the neckband, which lies on his collarbones and rides up at the nape. */
-const aboveNeck = (y: number, z: number) => y - 1.521 - 0.32 * (0.07 - z);
+const aboveNeck = (x: number, y: number, z: number) => y - 1.512 - 0.32 * (0.07 - z) - 0.15 * Math.abs(x);
 
 /** Distance from the sleeve of cloth round the bottom of his neck. */
 function neckColumn(x: number, z: number): number {
-  const [halfWidth, depth] = [0.083, 0.08];
-  return ((Math.abs(x / halfWidth) ** NECK_FULLNESS + Math.abs((z + 0.018) / depth) ** NECK_FULLNESS) ** (1 / NECK_FULLNESS) - 1) * depth;
+  const [halfWidth, depth] = [0.06, 0.056];
+  const full = lerp(NECK_FULLNESS.behind, NECK_FULLNESS.front, smoothstep(-0.03, 0.01, z));
+  return ((Math.abs(x / halfWidth) ** full + Math.abs((z + 0.01) / depth) ** full) ** (1 / full) - 1) * depth;
 }
 /** The cloth follows his neck as it spreads into his collarbones and shoulders. */
-const neckline = (x: number, y: number, z: number) => neckColumn(x, z) - 0.75 * clamp(0.014 - aboveNeck(y, z), 0, 0.045) - 0.002;
-const nearNeck = (x: number, y: number, z: number) => smoothstep(0.05, 0.035, neckColumn(x, z)) * smoothstep(-0.05, -0.02, aboveNeck(y, z));
+const neckline = (x: number, y: number, z: number) => neckColumn(x, z) - 0.75 * clamp(0.014 - aboveNeck(x, y, z), 0, 0.045) - 0.002;
+const nearNeck = (x: number, y: number, z: number) => smoothstep(0.05, 0.035, neckColumn(x, z)) * smoothstep(-0.05, -0.02, aboveNeck(x, y, z));
+
+/** Pushed up, the sleeve's hem is stretched over his shoulder and grips it: how much shorter it is than what it goes round. */
+const ROLL_PULLS = 0.2;
+const nearRoll = (x: number, y: number, z: number) => (x < 0 ? smoothstep(-0.035, -0.012, pastSleeve(x, y, z)) : 0);
 
 function torso(x: number, y: number, z: number): number {
   let d = taperedCapsule(x, y, z, 0, 1.375, -0.002, 0.075, 1.37, -0.006, 0.127, 0.119);
-  d = smin(d, taperedCapsule(x, y, z, 0, 1.17, 0.012, 0.068, 1.17, 0.009, 0.123, 0.119), 0.09);
-  d = smin(d, taperedCapsule(x, y, z, 0, 0.98, 0.011, 0.07, 0.98, 0.007, 0.127, 0.124), 0.08);
-  d = smin(d, taperedCapsule(x, y, z, 0, 0.86, 0.008, 0.072, 0.86, 0.005, 0.13, 0.127), 0.05);
-  return smin(d, taperedCapsule(x, y, z, 0.05, 1.488, -0.034, 0.17, 1.448, -0.015, 0.057, 0.067), 0.05);
+  d = smin(d, taperedCapsule(x, y, z, 0, 1.17, 0.02, 0.08, 1.17, 0.014, 0.121, 0.117), 0.09);
+  d = smin(d, taperedCapsule(x, y, z, 0, 1.03, 0.026, 0.07, 1.03, 0.014, 0.126, 0.122), 0.08);
+  d = smin(d, taperedCapsule(x, y, z, 0, 0.88, 0.018, 0.056, 0.88, 0.01, 0.119, 0.118), 0.06);
+  return smin(d, taperedCapsule(x, y, z, 0.045, 1.492, -0.034, 0.17, 1.448, -0.015, 0.051, 0.067), 0.05);
 }
 
 /** A loose sleeve widens towards its hem; a rolled one is pulled tight over the shoulder. */
 function sleeve(x: number, y: number, z: number, ofLeft: boolean): number {
-  const [top, bottom] = ofLeft ? [0.074, 0.083] : [0.071, 0.058];
+  const [top, bottom] = ofLeft ? [0.074, 0.083] : [0.071, 0.064];
   return taperedCapsule(x, y, z, 0.165, 1.44, -0.014, ELBOW[0], ELBOW[1], ELBOW[2], top, bottom);
 }
 
@@ -66,16 +82,16 @@ const armhole = (x: number, y: number) => Math.abs(x) - 0.205 - 0.05 * smoothste
 export const T_SHIRT: GarmentPattern = {
   body: BODY,
   shape: (x, y, z) => smin(smin(torso(Math.abs(x), y, z), sleeve(Math.abs(x), y, z, x > 0), 0.045), neckline(x, y, z) + Math.max(0, 1.45 - y), 0.02),
-  mesh: 0.0118,
+  mesh: 0.0104,
   bounds: { min: [-0.5, 0.8, -0.22], max: [0.62, 1.63, 0.22] },
-  cut: (x, y, z) => Math.max(HEM - y, pastSleeve(x, y, z), Math.min(aboveNeck(y, z), 0.04 - neckColumn(x, z))),
+  cut: (x, y, z) => Math.max(HEM - y, pastSleeve(x, y, z), Math.min(aboveNeck(x, y, z), 0.02 - neckColumn(x, z))),
   slack: (x, y, z) => {
     const spare = 1 - nearNeck(x, y, z);
     const onSleeve = smoothstep(0, 0.08, downSleeve(x, y, z));
-    return { along: 1 + spare * (0.015 + 0.03 * onSleeve), across: 1 + spare * 0.03 };
+    return { along: 1 + spare * (0.03 + 0.02 * onSleeve), across: 1 + spare * 0.03 - ROLL_PULLS * nearRoll(x, y, z) };
   },
   firmness: (x, y, z) => 0.05 + 0.35 * nearNeck(x, y, z),
-  hold: (x, y, z) => Math.max(nearNeck(x, y, z), x < 0 ? 0.9 * smoothstep(-0.05, -0.02, pastSleeve(x, y, z)) : 0, SHAPE_MEMORY),
+  hold: (x, y, z) => Math.max(nearNeck(x, y, z), 0.12 * nearRoll(x, y, z), SHAPE_MEMORY),
   give: (x, y, z) => {
     const onShoulders = smoothstep(1.42, 1.48, y) * smoothstep(0.1, 0, downSleeve(x, y, z));
     return lerp(lerp(0.018, 0.04, smoothstep(1.4, 1.0, y)), 0.008, onShoulders);
@@ -86,20 +102,28 @@ export const T_SHIRT: GarmentPattern = {
     armhole(x, y),
     y - HEM - 0.02,
     x > 0 && y > 1.2 ? -pastSleeve(x, y, z) - 0.02 : 1,
-    aboveNeck(y, z) + NECKBAND + 0.4 * Math.max(0, neckColumn(x, z) - 0.04),
+    aboveNeck(x, y, z) + NECKBAND + 0.4 * Math.max(0, neckColumn(x, z) - 0.04),
     // Over the shoulders, from the neck to the sleeve.
     y > 1.45 && Math.abs(x) > 0.08 ? z + 0.022 : 1,
   ),
   zip: () => ({ across: 1, parted: -1 }),
   rib: (x, y, z) => ({
-    amount: smoothstep(-NECKBAND - 0.001, -NECKBAND + 0.001, aboveNeck(y, z)) * smoothstep(0.05, 0.04, neckColumn(x, z)),
-    angle: 1.6 * Math.atan2(x, z + 0.018),
+    amount: smoothstep(-NECKBAND - 0.001, -NECKBAND + 0.001, aboveNeck(x, y, z)) * smoothstep(0.05, 0.04, neckColumn(x, z)),
+    angle: 3 * Math.atan2(x, z + 0.01),
   }),
   strips: [],
-  bind: (positions) => mixWeights(bindToBody(positions, inCuttingStance(ABOVE_LEGS)), bindNeck(positions), (v) => (
+  pushedUp: {
+    middle: [-SHOULDER[0], SHOULDER[1], SHOULDER[2]],
+    down: [-ARM[0], ARM[1], ARM[2]],
+    top: [ARM[1], ARM[0], 0],
+    edge: (onTop) => ROLL_END - ROLL_SLANT * onTop,
+    // The folds run together in his armpit.
+    reach: (onTop) => lerp(0.014, 0.055, smoothstep(-0.7, 0.2, onTop)),
+  },
+  bind: (positions) => mixWeights(bindToBody(positions, inCuttingStance(ABOVE_LEGS)), bindNeck(positions, NECK), (v) => (
     nearNeck(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!)
   )),
-  overHips: 0.015,
+  overHips: 0.02,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };
 

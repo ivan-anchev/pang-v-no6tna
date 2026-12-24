@@ -3,6 +3,7 @@ import { clamp, lerp, smax, smoothstep, type Sdf } from '../../../geometry/sdf';
 import { meshSdf } from '../../../geometry/surface-nets';
 import { bindNeck } from '../../../character/body/neck';
 import type { SkinnedPart } from '../../../character/skinned-part';
+import { NECK } from '../head-seat';
 import { JACKET } from './patterns';
 
 /** Only what can show inside the jacket's neckline is made: some of the chest, and little more than the band behind. */
@@ -44,6 +45,6 @@ export function buildTShirt(): SkinnedPart {
     const stitch = 1 - 0.25 * smoothstep(0.0014, 0.0004, Math.abs(height + NECKBAND + 0.001));
     colour.fill((1 - 0.16 * ribbed * groove) * stitch * lerp(0.45, 1, ambient[v]!), v * 3, v * 3 + 3);
   }
-  const skin = bindNeck(positions);
+  const skin = bindNeck(positions, NECK);
   return { positions, normals, indices, skinIndices: skin.indices, skinWeights: skin.weights, morphs: [], extras: { color: { array: colour, size: 3 } } };
 }

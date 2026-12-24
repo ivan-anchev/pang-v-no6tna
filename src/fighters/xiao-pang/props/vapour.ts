@@ -3,9 +3,9 @@ import { MeshBasicNodeMaterial, type NodeMaterial } from 'three/webgpu';
 import { attribute, cameraProjectionMatrix, length, modelViewMatrix, positionGeometry, smoothstep, varying, vec3, vec4 } from 'three/tsl';
 import { createRandom } from '../../../geometry/noise';
 import type { Follower, Stance } from '../../../character/following';
-import { LIPS, headToCharacter } from '../../../character/head/head-space';
 import { valueNoise } from '../../../character/materials/surface';
 import { BONE_INDEX } from '../../../character/rig/skeleton';
+import { HEAD_SPACE, LIPS } from '../head-seat';
 import { Wind } from './wind';
 
 /** Puffs in the air at once, and how many he lets go each second at a full breath. */
@@ -70,7 +70,7 @@ export class Vapour implements Follower {
     const scatter = () => (this.random() - 0.5) * 0.2;
     const direction = new Vector3(0, -0.12, 1).transformDirection(head).add(new Vector3(scatter(), scatter(), scatter())).normalize();
     const velocity = direction.multiplyScalar(BREATH_SPEED * (0.6 + 0.4 * strength) * (0.75 + 0.5 * this.random()));
-    return { at: new Vector3(...headToCharacter(LIPS)).applyMatrix4(head), velocity, age: 0, life: 0.7 + 0.6 * this.random(), seed: this.random() * 100 };
+    return { at: new Vector3(...HEAD_SPACE.toCharacter(LIPS)).applyMatrix4(head), velocity, age: 0, life: 0.7 + 0.6 * this.random(), seed: this.random() * 100 };
   }
 
   private drift(puff: Puff, seconds: number): void {

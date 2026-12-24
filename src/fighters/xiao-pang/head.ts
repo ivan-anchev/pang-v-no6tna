@@ -3,16 +3,19 @@ import { smoothstep } from 'three/tsl';
 import type { HeadLook } from '../../character/definition';
 import { cheekShare } from '../../character/head/cheeks';
 import { Swing } from '../../character/head/swing';
+import { HEAD_SPACE, NECK } from './head-seat';
 
 /** Where the bun starts and how far back it goes, along z in head space. */
 const [TIED_AT, FURTHEST_BACK] = [-8.6, -14.5];
 
 export const HEAD: HeadLook = {
+  space: HEAD_SPACE,
+  neck: NECK,
   // Hazel: amber round the pupil, grey-green further out.
   eyes: { inner: [74, 53, 33], outer: [46, 46, 37], white: [138, 116, 104], lidLowered: 0, spark: 0 },
   cheeks: { middle: [0, -6, 6], perSecond: 6, damping: 0.4, give: 0.0035 },
   createHair: (cheeks) => {
-    const bun = new Swing({ middle: [0, 2, -12], perSecond: 3.2, damping: 0.2, give: 0.02 });
+    const bun = new Swing(HEAD_SPACE, { middle: [0, 2, -12], perSecond: 3.2, damping: 0.2, give: 0.02 });
     return {
       regions: {
         scalp: { shine: 0.85, cover: 2, body: 'mass' },

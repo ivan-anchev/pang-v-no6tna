@@ -16,9 +16,9 @@ export const NO6TNA: FighterDefinition<Parts> = {
   createRig: ({ hands }) => createCharacterRig(hands),
   moves: MOVES,
   carriage: carry,
-  // Next to nothing on him shakes.
+  // His belly gives a little. Next to nothing else on him does.
   flesh: {
-    paunch: { perSecond: 5, damping: 0.6, give: 0.002 },
+    paunch: { perSecond: 3.4, damping: 0.5, give: 0.007 },
     breast: { perSecond: 5, damping: 0.6, give: 0.002 },
   },
   head: HEAD,

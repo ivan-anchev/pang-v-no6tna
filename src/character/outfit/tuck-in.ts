@@ -23,7 +23,7 @@ export function tuckIn(positions: Float32Array, share: Float32Array, body: reado
 }
 
 function distanceToHips(body: readonly BodyPart[], matrices: readonly Matrix4[]): (x: number, y: number, z: number) => number {
-  const parts = body.filter(({ bone }) => /^(hips|spine|belly|thigh)/.test(bone)).map(({ bone, from, to, fromRadius, toRadius }) => {
+  const parts = body.filter(({ bone }) => /^(hips|spine|belly|paunch|thigh)/.test(bone)).map(({ bone, from, to, fromRadius, toRadius }) => {
     const [start, end] = [from, to].map((point) => new Vector3(...point).applyMatrix4(matrices[BONE_INDEX[bone]]!));
     return [start!.x, start!.y, start!.z, end!.x, end!.y, end!.z, fromRadius, toRadius] as const;
   });

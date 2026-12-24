@@ -12,8 +12,18 @@ const LIGHTER: PartialPose = {
   elbowL: [-0.12, 0, 0],
 };
 
+/** How much of a turn of his head his neck takes over. */
+const NECK_TAKES = 0.4;
+
 export function carry(pose: Pose): Pose {
   const [strain, lids, unused] = pose.face;
   // Xiao Pang eases his brows up when he rests. His own stay level.
-  return { ...addPose(pose, LIGHTER), face: [Math.max(strain, 0), Math.max(lids, 0), unused] };
+  return { ...turnedFromTheShoulders(addPose(pose, LIGHTER)), face: [Math.max(strain, 0), Math.max(lids, 0), unused] };
+}
+
+/** Shares out how far he looks to a side over his neck, so that it bends along instead of being wrung under his chin. */
+function turnedFromTheShoulders(pose: Pose): Pose {
+  const [nod, turn, tilt] = pose.headTurn;
+  const [bend, neckTurn, lean] = pose.neckTurn;
+  return { ...pose, headTurn: [nod, turn * (1 - NECK_TAKES), tilt], neckTurn: [bend, neckTurn + turn * NECK_TAKES, lean] };
 }

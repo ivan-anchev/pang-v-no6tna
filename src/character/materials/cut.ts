@@ -38,19 +38,20 @@ export function readCut(sleeveLean: number): Cut {
 /** How much cloth one pixel covers, in metres. */
 export const pixelOf = (flat: Node<'vec3'>) => length(vec2(length(dFdx(flat)), length(dFdy(flat))));
 
-/** The grooves of a ribbed cuff, hem or neckband. */
-export function ribbing({ rib, round, across }: Cut) {
+/** The grooves of a ribbed cuff, hem or neckband. `deep` is 1 in a thick knit. */
+export function ribbing({ rib, round, across }: Cut, deep = 1) {
   const turn = round.mul(RIBS_ROUND);
   return {
-    groove: rib.mul(smoothstep(-0.9, 0.1, cos(turn)).oneMinus()),
-    slope: across.mul(sin(turn).mul(-0.42).mul(rib)),
+    groove: rib.mul(deep).mul(smoothstep(-0.9, 0.1, cos(turn)).oneMinus()),
+    slope: across.mul(sin(turn).mul(-0.42 * deep).mul(rib)),
   };
 }
 
 /** The two sides of a seam pull down into it, and a row of stitches holds each of them flat a little further out. */
 const SEAM = { depth: 0.0013, width: 0.0017, plump: 0.0007, topstitch: 0.0062, stitch: 0.0036 };
 
-export function sewing({ seam, rib, flat }: Cut) {
+/** `raised` is 1 where thick cloth is topstitched, and next to 0 where a thin one is sewn from the inside. */
+export function sewing({ seam, rib, flat }: Cut, raised = 1) {
   // Signed distance crosses zero cleanly on a seam; where the nearest seam changes it jumps, faster than distance can.
   const [stepX, stepY] = [dFdx(seam), dFdy(seam)];
   const pixel = pixelOf(flat);
@@ -68,11 +69,11 @@ export function sewing({ seam, rib, flat }: Cut) {
   const along = flat.x.add(flat.y).add(flat.z.mul(0.7)).div(SEAM.stitch);
   const thread = smoothstep(0.62, 0.5, abs(along.fract().sub(0.5)).mul(2)).mul(near);
   const yarn = bump(SEAM.topstitch, 0.0005);
-  const steepness = groove.slope.mul(-SEAM.depth).add(plump.slope.mul(SEAM.plump)).add(held.slope.mul(-0.0006)).add(yarn.slope.mul(thread).mul(0.00045));
+  const steepness = groove.slope.mul(-SEAM.depth).add(plump.slope.mul(SEAM.plump)).add(held.slope.mul(-0.0006)).add(yarn.slope.mul(thread).mul(0.00045)).mul(raised);
   return {
-    groove: groove.height,
-    stitching: yarn.height.mul(thread),
-    hole: held.height.mul(thread.oneMinus()).mul(near),
+    groove: groove.height.mul(raised),
+    stitching: yarn.height.mul(thread).mul(raised),
+    hole: held.height.mul(thread.oneMinus()).mul(near).mul(raised),
     relief: { screen: vec2(stepX, stepY).mul(sign(seam)).mul(steepness), steepness: abs(steepness) },
   };
 }
