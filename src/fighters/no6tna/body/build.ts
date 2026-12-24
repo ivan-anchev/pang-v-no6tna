@@ -10,8 +10,12 @@ export const BODY: readonly BodyPart[] = [
   across('spine', 1.08, 0.028, 0.051, 0.096),
   // A slight beer belly: 3 cm further out than a flat stomach, fullest just below his navel.
   across('paunch', 1.072, 0.046, 0.05, 0.09),
+  // Close together here, or his shirt would hang over each of them behind like over the rungs of a ladder.
+  across('spine', 1.125, 0.028, 0.048, 0.098),
   across('belly', 1.17, 0.026, 0.046, 0.1),
+  across('belly', 1.215, 0.017, 0.042, 0.105),
   across('belly', 1.26, 0.007, 0.037, 0.109),
+  across('chest', 1.3, 0.003, 0.049, 0.113),
   across('chest', 1.34, 0.001, 0.061, 0.116),
   across('chest', 1.41, -0.017, 0.117, 0.1),
   ...bothSides((s) => [

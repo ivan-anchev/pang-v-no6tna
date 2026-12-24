@@ -6,11 +6,14 @@ import {
 } from 'three/tsl';
 import { reliefHeight, reliefSlope, tiltBySlope, triplanar } from './surface';
 import type { BodyHair } from './body-hair';
+import type { HandMarks } from './hands';
 import { litShare, reflected } from './lighting';
 import { movedFrom, type Moving } from './moved-from';
 
 /** Tiles of pore relief per metre of skin. */
 const PORE_SCALE = 34;
+
+const NAIL_ROUGHNESS = 0.36;
 
 /** Metres between the lowest and highest point the relief map can hold. */
 const RELIEF_DEPTH = 0.0008;
@@ -40,15 +43,18 @@ interface SkinTraits {
  * Skin that lets light in: red light carries furthest past the shadow line, thin ears glow when lit
  * from behind, and two highlights (oily film over rough skin) break up over pore relief.
  */
-export function createSkinMaterial(relief: Texture, { face, hair }: { face?: Face; hair?: BodyHair } = {}): MeshPhysicalNodeMaterial {
+export function createSkinMaterial(relief: Texture, { face, hair, hands }: { face?: Face; hair?: BodyHair; hands?: HandMarks } = {}): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ roughness: 1, metalness: 0, ior: 1.4 });
   const traits = face ? photographed(face) : modelled();
   const pores = triplanar(relief, positionGeometry.mul(PORE_SCALE), normalize(normalGeometry), 4);
   const poreDepth = float(0.75).sub(reliefHeight(pores)).mul(traits.pores);
-  const pitted = tiltBySlope(face ? embossed(normalView, texture(face.relief, uv()).r.mul(RELIEF_DEPTH)) : normalView, positionGeometry, reliefSlope(pores).mul(2.2).mul(traits.pores));
-  const bare = traits.tone.mul(poreDepth.mul(-0.42).add(1));
+  const raised = face ? texture(face.relief, uv()).r.mul(RELIEF_DEPTH) : hands?.height;
+  const pitted = tiltBySlope(raised ? embossed(normalView, raised) : normalView, positionGeometry, reliefSlope(pores).mul(2.2).mul(traits.pores));
+  const plain = traits.tone.mul(poreDepth.mul(-0.42).add(1));
+  const bare = hands ? plain.mul(hands.tint) : plain;
   material.colorNode = vec4(hair ? mix(bare, hair.colour, hair.cover) : bare, 1);
-  material.roughnessNode = clamp(traits.roughness.add(poreDepth.mul(0.25)), 0.2, 1);
+  const rough = traits.roughness.add(poreDepth.mul(0.25));
+  material.roughnessNode = clamp(hands ? mix(rough, float(NAIL_ROUGHNESS), hands.nail) : rough, 0.2, 1);
   if (face) material.positionNode = lagging(face);
   material.setupLightingModel = () => new SkinLighting(traits, pitted);
   return material;

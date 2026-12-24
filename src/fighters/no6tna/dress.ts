@@ -3,6 +3,7 @@ import { MeshPhysicalNodeMaterial } from 'three/webgpu';
 import { BendingSkin } from '../../character/body/bending-skin';
 import type { Fitting, Outfit } from '../../character/definition';
 import { growBodyHair } from '../../character/materials/body-hair';
+import { drawHands } from '../../character/materials/hands';
 import { createSkinMaterial } from '../../character/materials/skin';
 import { createSockKnitMaterial } from '../../character/materials/sock-knit';
 import { skinRelief } from '../../character/materials/textures';
@@ -34,7 +35,7 @@ type Materials = ReturnType<typeof createMaterials>;
 
 function createMaterials() {
   return {
-    skin: createSkinMaterial(skinRelief('hands'), { hair: growBodyHair([0.045, 0.028, 0.02]) }),
+    skin: createSkinMaterial(skinRelief('hands'), { hair: growBodyHair([0.045, 0.028, 0.02]), hands: drawHands() }),
     sockKnit: createSockKnitMaterial(0x8b8c8e),
     string: new MeshPhysicalNodeMaterial({ color: 0xa3121c, roughness: 0.8, specularIntensity: 0.4 }),
     trainerKnit: createTrainerKnitMaterial(0xa9acb0),

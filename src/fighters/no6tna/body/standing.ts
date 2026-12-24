@@ -1,6 +1,7 @@
 import { withAnatomy } from '../../../character/body/human/anatomy';
 import { shapeHuman } from '../../../character/body/human/human';
 import { GRIPS } from '../../../character/body/human/grips';
+import { slimmerFingers } from '../../../character/body/human/fingers';
 import { standOnBones, type StandingBody } from '../../../character/body/human/stand';
 
 /** His build, from his limbs measured in the video and in a photo of him sitting: athletic and lean, with strong forearms and calves. */
@@ -13,7 +14,10 @@ const HANDS = { L: GRIPS.fist, R: GRIPS.pinch };
 /** How clearly his muscles and bones show. */
 const DEFINITION = 1.4;
 
+/** How much slimmer his fingers are than MakeHuman's. */
+const SLIMMER = 0.1;
+
 let made: StandingBody | undefined;
 
 /** His bare body, which his skin, his rig and his clothes are all made from. It takes time: the page gets what was baked from it. */
-export const standingBody = (): StandingBody => (made ??= withAnatomy(standOnBones(shapeHuman(SHAPE), STATURE, HANDS), DEFINITION));
+export const standingBody = (): StandingBody => (made ??= slimmerFingers(withAnatomy(standOnBones(shapeHuman(SHAPE), STATURE, HANDS), DEFINITION), SLIMMER));

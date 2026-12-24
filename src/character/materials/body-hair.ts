@@ -10,10 +10,16 @@ export interface BodyHair {
   cover: Node<'float'>;
 }
 
-/** Hairs lie in cells, one to a cell: metres down the limb and how many go round it. Layers of them overlap, each at its own slant. */
-const CELL = { long: 0.016, round: 92 };
-const LAYERS = [{ seed: 3, slant: 0.55 }, { seed: 17, slant: -0.3 }, { seed: 41, slant: 0.2 }, { seed: 67, slant: 0.9 }, { seed: 89, slant: -0.05 }, { seed: 103, slant: 0.4 }];
-const THICK = 0.0003;
+/**
+ * Hairs lie in cells, one to a cell: metres down the limb and how many go round it. Layers of them overlap. The cells of each
+ * wind round the limb at a slant of their own, so that hairs can be long and lie along it, swept to one side.
+ */
+const CELL = { long: 0.027, round: 84 };
+const LAYERS = [{ seed: 3, slant: 0.3 }, { seed: 17, slant: 0.05 }, { seed: 41, slant: 0.42 }, { seed: 67, slant: 0.18 }, { seed: 89, slant: 0.55 }, { seed: 103, slant: -0.08 }];
+const THICK = 0.00026;
+
+/** How thick a limb is about half-way, in metres. */
+const USUAL_RADIUS = 0.04;
 
 /** Grows where `aHair` says: see `Complexion.hairy`. */
 export function growBodyHair([r, g, b]: Vec3): BodyHair {
@@ -41,7 +47,7 @@ function alongLimb(from: BodyBone, to: BodyBone): Node<'vec3'> {
 
 /** One layer: how much of a pixel its hair covers, which on the whole stays the same however far off that is. */
 function hairOf({ x: down, y: round, z: radius }: Node<'vec3'>, thickness: Node<'float'>, pixel: Node<'float'>, { seed, slant }: (typeof LAYERS)[number]): Node<'float'> {
-  const turns = round.div(2 * Math.PI).add(0.5).mul(CELL.round).add(seed * 0.37);
+  const turns = round.div(2 * Math.PI).add(0.5).mul(CELL.round).add(seed * 0.37).add(down.mul((slant * CELL.round) / (2 * Math.PI * USUAL_RADIUS)));
   const column = floor(turns);
   // Neighbouring columns start at different heights.
   const fall = down.div(CELL.long).add(random(vec2(mod(column, CELL.round), seed)));
@@ -50,9 +56,9 @@ function hairOf({ x: down, y: round, z: radius }: Node<'vec3'>, thickness: Node<
   const wide = radius.mul((2 * Math.PI) / CELL.round);
   const at = vec2(fract(turns).sub(0.5).mul(wide), fract(fall).sub(0.5).mul(CELL.long));
   // It curves a little on its way down.
-  const lean = bend.sub(0.5).mul(1.1).add(slant * 0.45);
+  const lean = bend.sub(0.5).mul(0.16);
   const share = at.y.div(CELL.long / 2);
-  const middle = lean.mul(at.y).add(share.mul(share).sub(0.5).mul(bend.sub(0.5)).mul(0.0022));
+  const middle = lean.mul(at.y).add(share.mul(share).sub(0.5).mul(bend.sub(0.5)).mul(0.0024));
   const from = abs(at.x.sub(middle)).mul(cos(lean));
   const reach = mix(0.45, 0.95, long);
   const tapered = float(THICK).mul(smoothstep(reach, reach.mul(0.2), abs(share)));

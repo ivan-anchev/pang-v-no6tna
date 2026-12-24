@@ -5,7 +5,11 @@ import { compact, vertexNormals } from '../../../geometry/topology';
 import { BIND_JOINTS, FINGERS, SIDES } from '../../rig/skeleton';
 import { pickWeights } from '../../rig/skinning';
 import type { SkinnedPart } from '../../skinned-part';
+import { fingerPlaces } from './fingers';
 import type { Hands, StandingBody } from './stand';
+
+/** How far out his hands are in the bind pose, in metres: their skin is the most uneven in tone. */
+const HANDS_FROM = 0.54;
 
 /** How far off another part of him still takes light away, in metres. */
 const SHADED_WITHIN = 0.035;
@@ -37,6 +41,7 @@ export function buildSkin(body: StandingBody, complexion: Complexion, { covered,
   const pressed = body.positions.map((value, i) => value - normals[i]! * drawnIn(...at((i / 3) | 0)));
   const { positions, indices, source } = compact({ positions: pressed, indices: body.indices }, (a, b, c) => !(hidden(a) && hidden(b) && hidden(c)));
   const skin = pickWeights(body.skin, source);
+  const fingers = fingerPlaces(body);
   return {
     positions, indices,
     normals: Float32Array.from(source.flatMap((v) => [...normals.subarray(v * 3, v * 3 + 3)])),
@@ -45,6 +50,7 @@ export function buildSkin(body: StandingBody, complexion: Complexion, { covered,
     morphs: [],
     extras: {
       ...describeSkin(positions, source.map((v) => open[v]!), bloodNear(body.hands), complexion),
+      aFinger: { array: Float32Array.from(source.flatMap((v) => [...fingers.subarray(v * 3, v * 3 + 3)])), size: 3 },
       aUnder: { array: Float32Array.from(source, (v) => under(...at(v))), size: 1 },
     },
   };
@@ -56,11 +62,11 @@ function describeSkin(positions: Float32Array, open: readonly number[], blood: S
   const surface = new Float32Array(open.length * 4);
   open.forEach((light, v) => {
     const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
-    const mottled = fbm3(x * 26, y * 26, z * 26, 3);
+    const mottled = fbm3(x * 26, y * 26, z * 26, 3) + (Math.abs(x) > HANDS_FROM ? 0.5 * fbm3(x * 80 + 9, y * 80, z * 80, 2) : 0);
     const flush = clamp(0.3 + 0.6 * mottled + 0.6 * blood(x, y, z), 0, 1);
     const shade = 1 + 0.1 * fbm3(x * 9 + 40, y * 9, z * 9, 2) + 0.07 * fbm3(x * 45, y * 45 + 7, z * 45, 2);
     colour.set([...pale.map((share, i) => shade * lerp(share, flushed[i]!, flush)), light], v * 4);
-    surface.set([0.6, 1, 0.05, 0.75], v * 4);
+    surface.set([0.68, 1, 0.05, 0.62], v * 4);
     hair[v] = hairy(x, y, z);
   });
   return { color: { array: colour, size: 4 }, aSurface: { array: surface, size: 4 }, aHair: { array: hair, size: 1 } };
