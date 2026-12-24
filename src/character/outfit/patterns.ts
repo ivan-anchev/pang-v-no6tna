@@ -199,11 +199,12 @@ export const TROUSERS: GarmentPattern = {
   slack: (_x, y, z) => {
     const free = smoothstep(0.02, 0.05, aboveCuff(y, z)) * smoothstep(0.95, 0.88, y);
     const overShoe = smoothstep(0.24, 0.14, aboveCuff(y, z));
-    return { along: 1 + free * (0.004 + 0.1 * overShoe), across: 1 + free * 0.02 };
+    return { along: 1 + free * (0.015 + 0.09 * overShoe), across: 1 + free * 0.05 };
   },
   firmness: (_x, y) => KNIT_FIRMNESS + 0.3 * smoothstep(0.6, 0.45, y),
-  hold: (_x, y, z) => Math.max(SHAPE_MEMORY, smoothstep(0.035, 0.01, aboveCuff(y, z)) * 0.5, smoothstep(TROUSER_WAIST - 0.05, TROUSER_WAIST - 0.02, y)),
-  give: (_x, y) => lerp(0.016, 0.045, smoothstep(0.92, 0.55, y)),
+  hold: (_x, y, z) => Math.max(SHAPE_MEMORY, smoothstep(0.035, 0.01, aboveCuff(y, z)) * 0.5, grippedWaist(y, z)),
+  // The seat has little room, and the legs have plenty.
+  give: (_x, y) => 0.016 + 0.016 * smoothstep(0.93, 0.8, y) + 0.013 * smoothstep(0.8, 0.55, y),
   hem: () => 1,
   seam: (x, y, z) => {
     const ax = Math.abs(x);
@@ -220,6 +221,11 @@ export const TROUSERS: GarmentPattern = {
   overHips: 0,
   grain: () => [0, -1, 0],
 };
+
+/** The waistband grips behind and at the sides. In front his belly hangs over it, and a raised thigh pushes it up. */
+function grippedWaist(y: number, z: number): number {
+  return smoothstep(TROUSER_WAIST - 0.09, TROUSER_WAIST - 0.045, y) * smoothstep(0.06, 0, z);
+}
 
 function nearestSeam(...signed: number[]): number {
   return signed.reduce((nearest, seam) => (Math.abs(seam) < Math.abs(nearest) ? seam : nearest));

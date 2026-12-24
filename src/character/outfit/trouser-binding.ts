@@ -1,4 +1,4 @@
-import { smoothstep, taperedCapsule } from '../../geometry/sdf';
+import { lerp, smoothstep, taperedCapsule } from '../../geometry/sdf';
 import { BODY } from '../body/build';
 import { BONE_INDEX } from '../rig/skeleton';
 import { bindToInfluences, type SkinWeights } from '../rig/skinning';
@@ -6,8 +6,11 @@ import { bindToInfluences, type SkinWeights } from '../rig/skinning';
 const JOINT_SOFTNESS = 0.045;
 /** How much further off a thigh seems for every metre a point lies on the other leg's side. */
 const OTHER_LEG = 3;
-/** The waistband sits on his hips however high he lifts a leg: where that sets in, and how much further off his thighs seem there. */
-const WAISTBAND = { from: 0.9, to: 0.97, distrust: 0.15 };
+/**
+ * The waistband sits on his hips however high he lifts a leg: where that sets in, and how much further off his thighs seem
+ * there. In front a raised thigh pushes it up under his belly, so there it goes with the thigh.
+ */
+const WAISTBAND = { from: 0.9, to: 0.97, distrust: { behind: 0.15, front: 0.015 } };
 
 /** Makes trousers follow his legs, each side its own, with the gusset between them and the waistband on his hips. */
 export function bindTrousers(positions: Float32Array): SkinWeights {
@@ -18,13 +21,18 @@ export function bindTrousers(positions: Float32Array): SkinWeights {
       distance: (x: number, y: number, z: number) => {
         const distance = taperedCapsule(x, y, z, ...from, ...to, fromRadius, toRadius);
         if (thigh === 0) return distance;
-        return distance + OTHER_LEG * Math.max(0, -thigh * x) + WAISTBAND.distrust * smoothstep(WAISTBAND.from, WAISTBAND.to, y);
+        return distance + OTHER_LEG * Math.max(0, -thigh * x) + distrust(y, z);
       },
     };
   });
   const skin = bindToInfluences(positions, influences, JOINT_SOFTNESS);
   hangTheGusset(skin);
   return skin;
+}
+
+function distrust(y: number, z: number): number {
+  const { from, to, distrust: { behind, front } } = WAISTBAND;
+  return lerp(behind, front, smoothstep(-0.02, 0.09, z)) * smoothstep(from, to, y);
 }
 
 /** Whatever both thighs pull at alike goes with his hips instead: legs that open wide would tear it in half. */

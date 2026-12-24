@@ -137,7 +137,7 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
   const colliders = CUTTING_BODY.map((part): Collider => ({
     from: Float64Array.from(part.from), to: Float64Array.from(part.to),
     previousFrom: Float64Array.from(part.from), previousTo: Float64Array.from(part.to),
-    fromRadius: part.fromRadius, toRadius: part.toRadius, limb: limbOf(part.bone),
+    fromRadius: part.fromRadius, toRadius: part.toRadius, limb: limbOf(part.bone), pushes: (limb) => pushes(part.bone, limb),
     padding: isUnderTrousers(part.bone) ? pattern.overHips : 0,
   }));
 
@@ -253,6 +253,11 @@ export function limbOf(bone: string): number {
   if (/^(upperArm|forearm|wrist|hand)/.test(bone)) return bone.endsWith('L') ? 1 : 2;
   if (/^(thigh|shin|foot|toes)/.test(bone)) return bone.endsWith('L') ? 3 : 4;
   return 0;
+}
+
+/** Whether cloth on `limb` minds this part of him. His belly rests on a raised thigh with the trousers squeezed flat in between, so it never pushes them out. */
+export function pushes(bone: string, limb: number): boolean {
+  return limb < 3 || !/^(spine|belly)/.test(bone);
 }
 
 export function isUnderTrousers(bone: string): boolean {

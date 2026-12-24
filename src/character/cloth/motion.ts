@@ -207,14 +207,15 @@ export class ClothMotion {
           const slot = i.mul(PER_PART).toVar();
           const endAt = (offset: number) => mix(this.bodyBefore.element(slot.add(offset)), this.bodyNow.element(slot.add(offset)), to).toVar();
           const [start, end] = [endAt(0), endAt(1)];
-          const { x: partLimb, y: underTrousers } = this.bodyNow.element(slot.add(2));
+          const { x: partLimb, y: underTrousers, z: sparesLegs } = this.bodyNow.element(slot.add(2));
           const axis = end.xyz.sub(start.xyz).toVar();
           const along = clamp(dot(place.sub(start.xyz), axis).div(dot(axis, axis)), 0, 1).toVar();
           const out = place.sub(start.xyz.add(axis.mul(along))).toVar();
           const clearance = select(abs(partLimb.sub(limb)).lessThan(0.5), float(CLEARANCE.own), float(CLEARANCE.other)).add(underTrousers.mul(underneath));
           const distance = max(length(out), 1e-5).toVar();
           const inside = mix(start.w, end.w, along).add(clearance).sub(distance);
-          If(inside.greaterThan(0), () => {
+          const minds = sparesLegs.lessThan(0.5).or(limb.lessThan(2.5));
+          If(inside.greaterThan(0).and(minds), () => {
             place.addAssign(out.div(distance).mul(min(inside, EASED_OUT)));
           });
         });

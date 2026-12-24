@@ -1,10 +1,11 @@
 import { Matrix4, Vector3, Vector4 } from 'three';
 import { BODY } from '../body/build';
-import { isUnderTrousers, limbOf } from '../outfit/garment';
+import { isUnderTrousers, limbOf, pushes } from '../outfit/garment';
 import { BONE_INDEX } from '../rig/skeleton';
 
-/** Numbers of four a body part takes: its two ends with their radii, then its limb and whether trousers cover it. */
+/** Numbers of four a body part takes: its two ends with their radii, then its limb, whether trousers cover it, and whether it leaves the cloth of his legs alone. */
 export const PER_PART = 3;
+const LEGS = ['thighL', 'thighR'].map(limbOf);
 export const PART_COUNT = BODY.length;
 
 /** The body under the clothes, laid out for the graphics card as tapered capsules. */
@@ -20,7 +21,7 @@ export class BodyShapes {
       const matrix = matrices[BONE_INDEX[bone]]!;
       this.place(i * PER_PART, from, fromRadius, matrix);
       this.place(i * PER_PART + 1, to, toRadius, matrix);
-      this.now[i * PER_PART + 2]!.set(limbOf(bone), isUnderTrousers(bone) ? 1 : 0, 0, 0);
+      this.now[i * PER_PART + 2]!.set(limbOf(bone), isUnderTrousers(bone) ? 1 : 0, LEGS.some((limb) => !pushes(bone, limb)) ? 1 : 0, 0);
     });
   }
 

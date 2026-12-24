@@ -11,6 +11,8 @@ export interface Collider {
   toRadius: number;
   /** Which limb this is; cloth of another limb keeps extra clearance for that limb's own sleeve. */
   limb: number;
+  /** Whether it keeps cloth of a limb out. */
+  pushes: (limb: number) => boolean;
   /** Room taken by another garment worn underneath. */
   padding: number;
 }
@@ -96,7 +98,7 @@ export class ClothSim {
   }
 
   /** The vertices that could reach a collider within one step. */
-  private nearTo({ from, to, fromRadius, toRadius, padding }: Collider): Uint32Array {
+  private nearTo({ from, to, fromRadius, toRadius, padding, pushes }: Collider): Uint32Array {
     const { positions } = this;
     const reach = Math.max(fromRadius, toRadius) + padding + STEP_REACH;
     const ax = from[0]!, ay = from[1]!, az = from[2]!;
@@ -107,7 +109,7 @@ export class ClothSim {
       const px = positions[i]! - ax, py = positions[i + 1]! - ay, pz = positions[i + 2]! - az;
       const t = clamp((px * dx + py * dy + pz * dz) / lengthSquared, 0, 1);
       const nx = px - dx * t, ny = py - dy * t, nz = pz - dz * t;
-      if (nx * nx + ny * ny + nz * nz < reach * reach) near.push(v);
+      if (nx * nx + ny * ny + nz * nz < reach * reach && pushes(this.setup.limb[v]!)) near.push(v);
     }
     return Uint32Array.from(near);
   }
