@@ -5,6 +5,8 @@
 export interface PackedStrands {
   strandCount: number;
   pointsPerStrand: number;
+  /** How long and how wide the hair in the middle is, in centimetres. */
+  typical: { length: number; width: number };
   /** The corner and the size of the box the points are measured in, in centimetres. */
   corner: Vec3;
   size: Vec3;
@@ -49,6 +51,7 @@ export function packStrands(loose: LooseStrands, random: () => number): PackedSt
   const reach = Math.max(1e-6, ...loose.morphs.map((moves) => moves.reduce((most, move) => Math.max(most, Math.abs(move)), 0)));
   const packed: PackedStrands = {
     strandCount, pointsPerStrand, corner, size, reach,
+    typical: typicalStrand(loose, strandCount),
     points: new Uint32Array(pointCount * 2),
     strands: new Uint32Array(strandCount * 2),
     morphs: loose.morphs.map(() => new Uint32Array(pointCount)),
@@ -63,6 +66,19 @@ export function packStrands(loose: LooseStrands, random: () => number): PackedSt
     }
   });
   return packed;
+}
+
+function typicalStrand({ positions, looks, pointsPerStrand }: LooseStrands, strandCount: number): PackedStrands['typical'] {
+  const lengths = Array.from({ length: strandCount }, (_, strand) => {
+    const points = Array.from({ length: pointsPerStrand }, (_, step) => vectorAt(positions, strand * pointsPerStrand + step));
+    return points.slice(1).reduce((sum, point, i) => sum + Math.hypot(...point.map((value, axis) => value - points[i]![axis]!)), 0);
+  });
+  const widths = Array.from({ length: strandCount }, (_, strand) => looks[strand * pointsPerStrand * 3]!);
+  return { length: middle(lengths), width: middle(widths) };
+}
+
+function middle(values: number[]): number {
+  return values.sort((a, b) => a - b)[values.length >> 1]!;
 }
 
 /** Position in 14 bits an axis, then the normal folded onto an octahedron in 8 bits each way, then 6 bits of shade. */

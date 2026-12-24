@@ -1,40 +1,53 @@
 import { BufferAttribute, InstancedBufferGeometry, Mesh, PerspectiveCamera, Vector2, Vector3, type Camera } from 'three';
 import { HairMotion, createHairMaterial, shareDrawn, type HairLook } from '../materials/hair';
 import type { PackedStrands } from './packed';
-import { WIDEST } from './packed';
 import { Polylines } from './polyline';
+
+/** Hairs bend no more often than every so many pixels, because nobody can see that they do. */
+const PIXELS_PER_BEND = 7;
 
 /** Draws one region of hair: every hair an instance of the same strip, bent into shape on the graphics card. */
 export function createHair(packed: PackedStrands, look: HairLook, motion: HairMotion): Mesh {
+  const { strandCount, pointsPerStrand, typical } = packed;
   const geometry = new InstancedBufferGeometry();
-  geometry.setIndex(new BufferAttribute(stripIndices(packed.pointsPerStrand), 1));
+  const strips = createStrips(pointsPerStrand);
+  geometry.setIndex(new BufferAttribute(Uint16Array.from(strips.flatMap(({ indices }) => indices)), 1));
   // Three.js wants positions, though these are worked out from the packed hairs.
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(packed.pointsPerStrand * 6), 3));
-  geometry.instanceCount = packed.strandCount;
-  const mesh = new Mesh(geometry, createHairMaterial(new Polylines(packed), packed.pointsPerStrand, look, motion));
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(pointsPerStrand * 6), 3));
+  const mesh = new Mesh(geometry, createHairMaterial(new Polylines(packed), pointsPerStrand, look, motion));
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   // See-through hair goes before the lenses in front of it.
   if (look.body === 'wisps') mesh.renderOrder = -1;
 
-  const width = typicalWidth(packed);
-  const size = new Vector2();
+  const pixels = new Vector2();
   mesh.onBeforeRender = (renderer, _scene, camera) => {
-    renderer.getDrawingBufferSize(size);
-    geometry.instanceCount = Math.ceil(packed.strandCount * shareDrawn(look, width * pixelsPerCentimetre(mesh, camera, size.y)));
+    const zoom = pixelsPerCentimetre(mesh, camera, renderer.getDrawingBufferSize(pixels).y);
+    geometry.instanceCount = Math.ceil(strandCount * shareDrawn(look, typical.width * zoom));
+    const bends = (typical.length * zoom) / PIXELS_PER_BEND;
+    const strip = strips.findLast(({ indices }) => indices.length / 6 >= bends) ?? strips[0]!;
+    geometry.setDrawRange(strip.start, strip.indices.length);
   };
   return mesh;
 }
 
-/** Two triangles between each point and the next; the two edges of the strip at point `i` are vertices `2i` and `2i + 1`. */
-function stripIndices(points: number): Uint16Array {
-  return Uint16Array.from({ length: (points - 1) * 6 }, (_, i) => Math.floor(i / 6) * 2 + [0, 1, 2, 1, 3, 2][i % 6]!);
+/** The strip in several versions, from one that bends at every point to one that bends at every fifth. */
+function createStrips(points: number): { start: number; indices: number[] }[] {
+  let start = 0;
+  return [1, 2, 3, 5].map((stride) => {
+    const indices = stripIndices(points, stride);
+    start += indices.length;
+    return { start: start - indices.length, indices };
+  });
 }
 
-/** The width of the hair in the middle, in centimetres. */
-function typicalWidth({ strands }: PackedStrands): number {
-  const widths = strands.filter((_, i) => i % 2 === 1).map((word) => word & 0xffff).sort();
-  return (widths[widths.length >> 1]! / 0xffff) * WIDEST;
+/** Two triangles between each point used and the next; the two edges of the strip at point `i` are vertices `2i` and `2i + 1`. */
+function stripIndices(points: number, stride: number): number[] {
+  const used = Array.from({ length: Math.ceil((points - 1) / stride) }, (_, i) => i * stride);
+  return used.flatMap((point) => {
+    const [from, to] = [point * 2, Math.min(point + stride, points - 1) * 2];
+    return [from, from + 1, to, from + 1, to + 1, to];
+  });
 }
 
 const at = new Vector3();

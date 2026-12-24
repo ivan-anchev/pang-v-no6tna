@@ -34,6 +34,11 @@ export class StageCamera {
     this.show('side');
   }
 
+  /** How far off what it looks at is, in metres. */
+  get distance(): number {
+    return this.controls.getDistance();
+  }
+
   show(view: View): void {
     const { from, at } = PLACEMENTS[view];
     const moved = new Vector3(this.followed.along, this.followed.up, 0);

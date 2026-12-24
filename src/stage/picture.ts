@@ -14,6 +14,8 @@ import { grade } from './grade';
 const MOST_PIXELS = 1920 * 1200;
 /** The light between surfaces is worked out for one pixel in four, then spread over its neighbours. */
 const BOUNCE_SCALE = 0.5;
+/** How much further off something has to be than what the last picture shows in its place, to count as uncovered since: a share of its distance. */
+const UNCOVERED = 0.004;
 
 /** How the light between surfaces is gathered. */
 const BOUNCE = { slices: 1, steps: 8, radius: 6, thickness: 0.25, strength: 6 };
@@ -28,9 +30,10 @@ export class Picture {
   private readonly bounced = uniform(1);
   private readonly passes;
   private readonly gathered;
+  private readonly uncovered = uniform(0);
   private readonly size = new Vector2();
 
-  constructor(private readonly renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera) {
+  constructor(private readonly renderer: WebGPURenderer, scene: Scene, private readonly camera: PerspectiveCamera) {
     const seen = pass(scene, camera, { type: UnsignedByteType });
     seen.setMRT(mrt({ output: packNormalToRGB(normalView), velocity: vec3(velocity, velocityViewZ) }));
     seen.getTexture('velocity').type = HalfFloatType;
@@ -51,6 +54,8 @@ export class Picture {
     lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), smooth.a.oneMinus()), this.bounced));
 
     const sharp = taau(lit.getTextureNode(), depth, movement, camera);
+    // Three.js reads this into its shader, where a node does as well as a number.
+    Object.assign(sharp, { depthThreshold: this.uncovered });
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     this.pipeline.outputNode = Fn(() => grade(renderOutput(sharp as unknown as Node<'vec4'>)))();
@@ -69,7 +74,10 @@ export class Picture {
     this.gathered.resolutionScale = scale * BOUNCE_SCALE;
   }
 
-  take(): void {
+  /** Takes a picture of something `distance` metres away. */
+  take(distance: number): void {
+    // Depth is kept as the graphics card has it, which changes ever less the further off things are.
+    this.uncovered.value = (UNCOVERED * this.camera.near) / distance;
     this.pipeline.render();
   }
 }
