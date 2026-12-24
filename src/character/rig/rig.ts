@@ -27,6 +27,9 @@ const TOES = { flatUpTo: 0.9, pointFrom: 1.7 };
 /** Sole of the shoe below the ball-of-foot joint. */
 const BALL_HEIGHT = 0.03;
 
+/** How much of the way his guarding hand goes along with a shoulder that is further back, or further forward, than his poses have it. */
+const HAND_FOLLOWS = 0.55;
+
 /** How he holds something to his lips, all as in the bind pose: where its end is in his left hand, his lips, and how the hand is turned then. */
 export interface Sip {
   tip: Vec3;
@@ -50,9 +53,26 @@ interface Limb {
   lowerBind: Quaternion;
 }
 
+/** What his hands hold, if anything. */
+export interface Holding {
+  /** The hand that keeps guard, with whatever is in it. The other one is free to punch. */
+  hand: Side;
+  /** Without it he has nothing to bring to his lips. */
+  sip?: Sip;
+}
+
+/** What his arms hang from. */
+interface Shoulders {
+  chest: Quaternion;
+  guarding: Vector3;
+  /** How far his trunk is below where the pose has it. */
+  sunk: number;
+}
+
 /**
  * Drives the skeleton from poses. The trunk and the punching arm are one chain turned joint by joint;
- * the legs and the guarding arm reach for targets with two-bone IK.
+ * the legs and the guarding arm reach for targets with two-bone IK. Poses are written for a man who guards with his left:
+ * one who guards with his right does everything the other way round.
  */
 export class Rig {
   readonly bones: BoneMap;
@@ -61,8 +81,7 @@ export class Rig {
   private readonly handBind: Record<Side, Quaternion>;
   private readonly bindInverses: Record<BoneName, Matrix4>;
 
-  /** Without `sip` he has nothing to bring to his lips. */
-  constructor(fingers: Record<Side, FingerPoints>, private readonly lettingGo: FingerTurns, private readonly sip?: Sip) {
+  constructor(fingers: Record<Side, FingerPoints>, private readonly lettingGo: FingerTurns, private readonly holding: Holding) {
     this.bones = createBones(fingers);
     this.arms = {
       L: createLimb('clavicleL', 'upperArmL', 'forearmL', 'handL', new Vector3(0, 0, 1)),
@@ -82,13 +101,19 @@ export class Rig {
     return this.bones.hips;
   }
 
-  apply(pose: Pose): void {
-    this.poseTrunk(pose);
-    const sunk = this.beyondHisLegs(pose);
-    this.bones.hips.position.y -= sunk;
-    this.poseGuardingArm(pose, sunk);
-    this.posePunchingArm(pose);
+  /** The hand that keeps guard, and the foot his poses put in front. */
+  get guards(): Side {
+    return this.holding.hand;
+  }
+
+  /** With `arms`, his arms go where that pose has them, however he stands. */
+  apply(pose: Pose, arms: Pose = pose): void {
+    const meant = this.poseShoulders(arms);
+    const shoulders = arms === pose ? meant : this.poseShoulders(pose);
+    this.poseGuardingArm(arms, meant, shoulders);
+    this.posePunchingArm(arms, meant.chest);
     for (const side of SIDES) this.poseLeg(pose, side);
+    if (this.holding.hand === 'R') this.turnRound();
   }
 
   /** Bind-to-pose matrices in character space, in bone index order. */
@@ -115,6 +140,28 @@ export class Rig {
   swing(bone: SoftBone, swing: Vector3): void {
     const upright = new Quaternion().setFromRotationMatrix(this.placement(CARRIED_BY[bone])).invert();
     this.bones[bone].position.copy(offsetFrom(CARRIED_BY[bone], bone)).add(swing.clone().applyQuaternion(upright));
+  }
+
+  /** Swaps his left for his right. The bind pose is the same on both sides. */
+  private turnRound(): void {
+    this.bones.hips.position.x *= -1;
+    for (const name of BONE_NAMES) {
+      const opposite = acrossFrom(name);
+      if (opposite < name) continue;
+      const [here, there] = [this.bones[name].quaternion, this.bones[opposite].quaternion];
+      const turn = here.clone();
+      here.copy(mirrored(there));
+      there.copy(mirrored(turn));
+    }
+  }
+
+  private poseShoulders(pose: Pose): Shoulders {
+    this.poseTrunk(pose);
+    const sunk = this.beyondHisLegs(pose);
+    this.bones.hips.position.y -= sunk;
+    this.poseShoulder('L', pose.shoulderL);
+    const guarding = new Vector3().setFromMatrixPosition(this.placement('upperArmL'));
+    return { chest: new Quaternion().setFromRotationMatrix(this.placement('chest')), guarding, sunk };
   }
 
   private poseTrunk(pose: Pose): void {
@@ -144,33 +191,33 @@ export class Rig {
     return Math.max(...over);
   }
 
-  /** `sunk` is how far his trunk is below where the pose has it. */
-  private poseGuardingArm(pose: Pose, sunk: number): void {
-    this.poseShoulder('L', pose.shoulderL);
-    const { wrist, knuckles, back } = this.guardingHand(pose, sunk);
+  /** `meant` is where the pose has his shoulders, and `now` where they are. */
+  private poseGuardingArm(pose: Pose, meant: Shoulders, now: Shoulders): void {
+    const { wrist, knuckles, back } = this.guardingHand(pose, now.guarding.clone().sub(meant.guarding).multiplyScalar(HAND_FOLLOWS).setY(-meant.sunk));
     const lowerRotation = this.reachLimb(this.arms.L, wrist, new Vector3(...pose.elbowL));
     this.poseHand('L', lowerRotation, knuckles, back);
   }
 
   /** Where the pose has the left hand, drawn towards the place where what it holds meets his lips. */
-  private guardingHand({ wristL: [x, y, z], knucklesL, backL, stickToLips: [share] }: Pose, sunk: number) {
-    const wrist = new Vector3(x, y - sunk, z);
+  private guardingHand({ wristL, knucklesL, backL, stickToLips: [share] }: Pose, carried: Vector3) {
+    const { sip } = this.holding;
+    const wrist = new Vector3(...wristL).add(carried);
     const knuckles = new Vector3(...knucklesL).normalize();
     const back = new Vector3(...backL).normalize();
-    if (this.sip && share > 0) {
+    if (sip && share > 0) {
       const head = this.placement('head').multiply(this.bindInverses.head);
-      knuckles.lerp(new Vector3(...this.sip.knuckles).transformDirection(head), share).normalize();
-      back.lerp(new Vector3(...this.sip.back).transformDirection(head), share).normalize();
-      const tipFromWrist = new Vector3(...this.sip.tip).sub(new Vector3(...BIND_JOINTS.handL)).applyQuaternion(this.handTurn('L', knuckles, back));
-      wrist.lerp(new Vector3(...this.sip.lips).applyMatrix4(head).sub(tipFromWrist), share);
+      knuckles.lerp(new Vector3(...sip.knuckles).transformDirection(head), share).normalize();
+      back.lerp(new Vector3(...sip.back).transformDirection(head), share).normalize();
+      const tipFromWrist = new Vector3(...sip.tip).sub(new Vector3(...BIND_JOINTS.handL)).applyQuaternion(this.handTurn('L', knuckles, back));
+      wrist.lerp(new Vector3(...sip.lips).applyMatrix4(head).sub(tipFromWrist), share);
     }
     return { wrist, knuckles, back };
   }
 
-  private posePunchingArm(pose: Pose): void {
+  /** `chest` is how the pose has his chest turned. */
+  private posePunchingArm(pose: Pose, chest: Quaternion): void {
     const [raise, forward] = bladeFollowing(pose);
     this.poseShoulder('R', [pose.shoulderR[0] + raise, pose.shoulderR[1] + forward, 0]);
-    const chest = new Quaternion().setFromRotationMatrix(this.placement('chest'));
     const { upper, lower, hinge, knuckles, back } = pointArm(pose);
     for (const direction of [upper, lower, hinge, knuckles, back]) direction.applyQuaternion(chest);
     this.poseHand('R', this.pointLimb(this.arms.R, upper, lower, hinge), knuckles, back);
@@ -179,7 +226,10 @@ export class Rig {
 
   private openFist(share: number): void {
     for (const finger of FINGERS)
-      for (const phalanx of PHALANGES) this.bones[`${finger}${phalanx}R`].quaternion.identity().slerp(this.lettingGo[finger][phalanx - 1]!, share);
+      for (const phalanx of PHALANGES) {
+        this.bones[`${finger}${phalanx}R`].quaternion.identity().slerp(this.lettingGo[finger][phalanx - 1]!, share);
+        this.bones[`${finger}${phalanx}L`].quaternion.identity();
+      }
   }
 
   private poseShoulder(side: Side, [raise, forward]: Vec3): void {
@@ -253,6 +303,12 @@ export class Rig {
     return lowerRotation;
   }
 }
+
+/** The same bone on his other side. One in the middle is its own. */
+const acrossFrom = (name: BoneName) => name.replace(/[LR]$/, (side) => (side === 'L' ? 'R' : 'L')) as BoneName;
+
+/** The same turn seen in a mirror that stands between his left and his right. */
+const mirrored = ({ x, y, z, w }: Quaternion) => new Quaternion(x, -y, -z, w);
 
 const CARRIED_BY = { paunch: 'belly', breast: 'chest' } as const satisfies Record<SoftBone, BodyBone>;
 

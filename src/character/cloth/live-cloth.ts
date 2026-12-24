@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry } from 'three';
 import type { ComputeNode, WebGPURenderer } from 'three/webgpu';
 import type { BodyPart } from '../body/body-part';
 import { toClothGeometry } from '../to-buffer-geometry';
+import { ClothMemory } from './buffers';
 import { layOutCloth, layOutSurface } from './layout';
 import { ClothMotion, type Wearer } from './motion';
 import { ClothSurface } from './surface';
@@ -27,13 +28,14 @@ export class LiveCloth {
   readonly pieces: BufferGeometry[];
   readonly surface: ClothSurface;
   private readonly motion: ClothMotion;
+  private readonly memory = new ClothMemory();
 
   constructor(private readonly renderer: WebGPURenderer, worn: readonly WornGarment[], body: readonly BodyPart[]) {
     const garments = worn.map(({ garment }) => garment);
     const cloth = layOutCloth(garments);
     const skin = layOutSurface(garments, cloth.starts);
-    this.motion = new ClothMotion(worn, cloth, body);
-    this.surface = new ClothSurface(this.motion, cloth.count, skin);
+    this.motion = new ClothMotion(worn, cloth, body, this.memory);
+    this.surface = new ClothSurface(this.motion, cloth.count, skin, this.memory);
     this.geometry = toClothGeometry(garments.map(({ surface }) => surface.extras), skin.indices);
     this.pieces = skin.pieces.map(({ from, count }) => partOf(this.geometry, from, count));
     this.metal = this.geometry.clone().setIndex(new BufferAttribute(skin.metal, 1));
@@ -50,6 +52,10 @@ export class LiveCloth {
     this.run(this.motion.settle(wearer, SETTLING_STEPS * LONGEST_STEP, SETTLING_STEPS));
     // Once more, so that the frame before this one also shows him here, and nothing trails behind the jump.
     this.renderer.compute(this.surface.passes);
+  }
+
+  dispose(): void {
+    this.memory.release();
   }
 
   private run(motion: ComputeNode[]): void {

@@ -1,5 +1,5 @@
-import type { Doing, Hands, Held, Legs, Press } from '../character';
-import type { Contender } from '../fighters';
+import type { Doing, Facing, Hands, Legs, Press, Steering } from '../character';
+import type { Cast, Contender } from '../fighters';
 import { VIEWS, type View } from './cameras';
 
 const VIEW_LABELS: Record<View, string> = { side: 'Side', front: 'Front', 'three-quarter': 'Three-quarter', face: 'Face' };
@@ -9,19 +9,21 @@ interface Control {
   key: string;
   label: string;
   codes: readonly string[];
-  /** What he does while it lights up. */
-  plays: Legs | Hands;
 }
 
+/** The ways along the stage are called forward and back, whichever way he faces. */
 const HOLDS = {
-  back: { key: 'A', label: 'Back', codes: ['KeyA', 'ArrowLeft'], plays: 'walk-back' },
-  forward: { key: 'D', label: 'Forward', codes: ['KeyD', 'ArrowRight'], plays: 'walk-forward' },
-  crouch: { key: 'S', label: 'Crouch', codes: ['KeyS', 'ArrowDown'], plays: 'crouch' },
+  left: { key: 'A', label: '', codes: ['KeyA', 'ArrowLeft'] },
+  right: { key: 'D', label: '', codes: ['KeyD', 'ArrowRight'] },
+  crouch: { key: 'S', label: 'Crouch', codes: ['KeyS', 'ArrowDown'] },
 } as const satisfies Record<string, Control>;
 type Hold = keyof typeof HOLDS;
 
+/** What he does while each lights up. */
+const held = (hold: Hold, facing: Facing): Legs => (hold === 'crouch' ? 'crouch' : hold === facing ? 'walk-forward' : 'walk-back');
+
 /** The ones without a label are called what each fighter calls them. */
-const PRESSES: Record<Press, Control> = {
+const PRESSES: Record<Press, Control & { plays: Legs | Hands }> = {
   jump: { key: 'W', label: 'Jump', codes: ['KeyW', 'ArrowUp'], plays: 'jump' },
   leap: { key: 'I', label: '', codes: ['KeyI'], plays: 'leap' },
   light: { key: 'J', label: 'Light', codes: ['KeyJ'], plays: 'light' },
@@ -36,20 +38,23 @@ export interface Hud {
   /** How much of the window, up from its lower edge, the controls take. */
   coveredHeight: () => number;
   showView: (view: View) => void;
-  showDoing: (doing: Doing) => void;
+  showDoing: (doing: Doing, facing: Facing) => void;
   onView: (listener: (view: View) => void) => void;
   onPress: (listener: (press: Press) => void) => void;
   /** Called whenever what is held down changes. */
-  onHold: (listener: (held: Held) => void) => void;
+  onHold: (listener: (held: Steering) => void) => void;
   showSunglasses: (worn: boolean) => void;
   onSunglasses: (listener: () => void) => void;
-  /** Marks who is on and names his moves. One without a head is explained: the private files it is made from are not in this copy. */
-  showFighter: (contender: Contender, hasHead: boolean) => void;
-  onFighter: (listener: (contender: Contender) => void) => void;
+  /** Marks who is on. Those without a head are explained: the private files it is made from are not in this copy. */
+  showCast: (cast: Cast, headless: readonly Contender[]) => void;
+  onCast: (listener: (cast: Cast) => void) => void;
+  /** Says who the keys go to, and names his moves. */
+  showPlayer: (contender: Contender, facing: Facing) => void;
+  onSwitchPlayer: (listener: () => void) => void;
 }
 
 /** On-screen keys: each control is a button and a keyboard shortcut for the same thing. */
-export function createHud(roster: readonly Contender[]): Hud {
+export function createHud(roster: readonly [Contender, Contender]): Hud {
   const loading = element('p', 'loading');
   loading.setAttribute('role', 'status');
   const panel = element('nav', 'controls');
@@ -63,23 +68,23 @@ export function createHud(roster: readonly Contender[]): Hud {
   document.body.append(notice);
 
   const viewButtons = VIEWS.map((view, i) => ({ view, button: keyButton(String(i + 1), VIEW_LABELS[view]) }));
-  const holdButtons = { back: buttonFor(HOLDS.back), forward: buttonFor(HOLDS.forward), crouch: buttonFor(HOLDS.crouch) };
+  const holdButtons = { left: buttonFor(HOLDS.left), right: buttonFor(HOLDS.right), crouch: buttonFor(HOLDS.crouch) };
   const pressButtons = { jump: buttonFor(PRESSES.jump), leap: buttonFor(PRESSES.leap), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), trick: buttonFor(PRESSES.trick) };
-  const fighterButtons = roster.map((contender, i) => {
-    const digit = VIEWS.length + 1 + i;
-    return { contender, digit, button: keyButton(String(digit), contender.title) };
-  });
-  const playButtons = [
-    ...entriesOf(holdButtons).map(([hold, button]) => ({ plays: HOLDS[hold].plays as Legs | Hands, button })),
-    ...entriesOf(pressButtons).map(([press, button]) => ({ plays: PRESSES[press].plays, button })),
+  const casts: readonly { cast: Cast; label: string }[] = [
+    ...roster.map((contender) => ({ cast: [contender] as const, label: contender.title })), { cast: roster, label: 'Together' },
   ];
+  const castButtons = casts.map(({ cast, label }, i) => {
+    const digit = VIEWS.length + 1 + i;
+    return { cast, digit, button: keyButton(String(digit), label) };
+  });
+  const switchPlayer = keyButton('C', '');
   const sunglasses = keyButton('G', 'Sunglasses');
   panel.append(
-    group('Move', holdButtons.back, holdButtons.forward, pressButtons.jump, pressButtons.leap, holdButtons.crouch),
+    group('Move', holdButtons.left, holdButtons.right, pressButtons.jump, pressButtons.leap, holdButtons.crouch),
     group('Act', pressButtons.light, pressButtons.heavy, pressButtons.trick),
     group('View', ...viewButtons.map(({ button }) => button)),
     group('Wear', sunglasses),
-    group('Fighter', ...fighterButtons.map(({ button }) => button)),
+    group('Fighter', ...castButtons.map(({ button }) => button), switchPlayer),
     element('p', 'hint', 'Drag to orbit, scroll to zoom'),
   );
 
@@ -96,23 +101,37 @@ export function createHud(roster: readonly Contender[]): Hud {
     },
     coveredHeight: () => innerHeight - panel.getBoundingClientRect().top,
     showView: (view) => viewButtons.forEach((entry) => entry.button.setAttribute('aria-pressed', String(entry.view === view))),
-    showDoing: ({ legs, hands }) => playButtons.forEach(({ plays, button }) => button.classList.toggle('playing', plays === legs || plays === hands)),
+    showDoing: ({ legs, hands }, facing) => {
+      for (const [hold, button] of entriesOf(holdButtons)) button.classList.toggle('playing', held(hold, facing) === legs);
+      for (const [press, button] of entriesOf(pressButtons)) button.classList.toggle('playing', PRESSES[press].plays === legs || PRESSES[press].plays === hands);
+    },
     onView: (listener) => viewButtons.forEach(({ view, button }, i) => bindPress(button, [`Digit${i + 1}`], () => listener(view))),
     onPress: (listener) => entriesOf(pressButtons).forEach(([press, button]) => bindPress(button, PRESSES[press].codes, () => listener(press))),
     onHold: (listener) => bindHolds(holdButtons, listener),
     showSunglasses: (worn) => sunglasses.setAttribute('aria-pressed', String(worn)),
     onSunglasses: (listener) => bindPress(sunglasses, ['KeyG'], listener),
-    showFighter: (contender, hasHead) => {
-      document.title = `${contender.title} — fighter prototype`;
-      for (const entry of fighterButtons) entry.button.setAttribute('aria-pressed', String(entry.contender === contender));
+    showCast: (cast, headless) => {
+      document.title = `${cast.map(({ title }) => title).join(' and ')} — fighter prototype`;
+      for (const entry of castButtons) entry.button.setAttribute('aria-pressed', String(sameCast(entry.cast, cast)));
+      switchPlayer.hidden = cast.length < 2;
+      notice.hidden = headless.length === 0;
+      notice.textContent = headless.map(explainNoHead).join(' ');
+    },
+    onCast: (listener) => castButtons.forEach(({ cast, digit, button }) => bindPress(button, [`Digit${digit}`], () => listener(cast))),
+    showPlayer: (contender, facing) => {
+      relabel(switchPlayer, `Playing ${contender.title}`);
       relabel(pressButtons.trick, contender.calls.trick);
       relabel(pressButtons.leap, contender.calls.leap);
-      notice.hidden = hasHead;
-      notice.textContent = `His head is missing: it is made from private photos and is not part of the repository. Copy the likeness files into local-assets/${contender.name} and reload.`;
+      for (const way of ['left', 'right'] as const) relabel(holdButtons[way], way === facing ? 'Forward' : 'Back');
     },
-    onFighter: (listener) => fighterButtons.forEach(({ contender, digit, button }) => bindPress(button, [`Digit${digit}`], () => listener(contender))),
+    onSwitchPlayer: (listener) => bindPress(switchPlayer, ['KeyC'], listener),
   };
 }
+
+const sameCast = (one: Cast, other: Cast) => one.length === other.length && one.every((contender, i) => contender === other[i]);
+
+const explainNoHead = ({ title, name }: Contender) =>
+  `${title}'s head is missing: it is made from private photos and is not part of the repository. Copy the likeness files into local-assets/${name} and reload.`;
 
 /** Says plainly why nothing can be shown, in place of everything else. */
 export function explainNoPicture(reason: string): void {
@@ -133,7 +152,7 @@ function bindPress(button: HTMLButtonElement, codes: readonly string[], run: () 
 }
 
 /** Keeps track of which held controls are down, by key or by finger. With both directions down, the later one wins. */
-function bindHolds(buttons: Record<Hold, HTMLButtonElement>, listener: (held: Held) => void): void {
+function bindHolds(buttons: Record<Hold, HTMLButtonElement>, listener: (held: Steering) => void): void {
   const down = new Map<string, Hold>();
   const report = () => {
     const holds = [...down.values()];
@@ -180,7 +199,7 @@ function entriesOf<Name extends string, Value>(record: Record<Name, Value>): [Na
   return Object.entries(record) as [Name, Value][];
 }
 
-const buttonFor = ({ key, label }: Control) => keyButton(key, label);
+const buttonFor = ({ key, label }: Pick<Control, 'key' | 'label'>) => keyButton(key, label);
 
 function keyButton(key: string, label: string): HTMLButtonElement {
   const button = element('button', 'key');

@@ -25,8 +25,11 @@ export const LEGS = Object.keys(EASE_IN) as Legs[];
 
 const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'leap';
 
-/** How far he can go either way from where he was put, in metres. */
+/** How far the floor goes either way from its middle, in metres. */
 export const FLOOR_LIMIT = 4;
+
+/** The least and the most he may go forward from where he was put, in metres. */
+export type Room = readonly [least: number, most: number];
 
 const holding = (pose: Pose): Move => ({ duration: Infinity, travel: 0, sample: () => pose });
 
@@ -39,6 +42,8 @@ export class LegsLayer {
   private time = 0;
   private held: Held = { walk: null, crouch: false };
   private standsAt = 0;
+  /** He takes no step that would end outside it. */
+  room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT];
   private readonly transition = new Transition();
   private readonly early = new Remembered<Leaving>();
 
@@ -106,7 +111,7 @@ export class LegsLayer {
   private whatIsHeld(place = this.standsAt): Grounded {
     if (this.held.crouch) return 'crouch';
     const { walk } = this.held;
-    return walk && roomFor(this.moves.walk[walk].travel, place) === 1 ? `walk-${walk}` : 'stand';
+    return walk && this.shareOf(this.moves.walk[walk].travel, place) === 1 ? `walk-${walk}` : 'stand';
   }
 
   private moveFor(legs: Legs): Move {
@@ -123,7 +128,7 @@ export class LegsLayer {
   private asHeld({ create, reach }: Flight): Move {
     const { walk } = this.held;
     const distance = walk === null ? reach.free : reach.held[walk];
-    return create(distance * roomFor(distance, this.standsAt));
+    return create(distance * this.shareOf(distance, this.standsAt));
   }
 
   private enter(legs: Legs): void {
@@ -156,13 +161,14 @@ export class LegsLayer {
     this.time = beyond;
     this.transition.advance(beyond);
   }
-}
 
-/** How much of a distance he can cover from `place` before the edge of the floor, from 0 to 1. */
-function roomFor(distance: number, place: number): number {
-  if (distance === 0) return 1;
-  const room = distance > 0 ? FLOOR_LIMIT - place : FLOOR_LIMIT + place;
-  return Math.min(1, Math.max(0, room / Math.abs(distance)));
+  /** How much of a distance he can cover from `place` before he is out of room, from 0 to 1. */
+  private shareOf(distance: number, place: number): number {
+    if (distance === 0) return 1;
+    const [least, most] = this.room;
+    const left = distance > 0 ? most - place : place - least;
+    return Math.min(1, Math.max(0, left / Math.abs(distance)));
+  }
 }
 
 /** Below this a foot counts as standing on the floor, in metres. */

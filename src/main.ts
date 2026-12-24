@@ -1,4 +1,4 @@
-import { noteFighter, readAddress } from './address';
+import { noteCast, readAddress } from './address';
 import { ROSTER } from './fighters';
 import { Ring } from './ring';
 import { createHud, explainNoPicture } from './stage/hud';
@@ -12,18 +12,19 @@ async function start(): Promise<void> {
   hud.onView((view) => ring.lookFrom(view));
   hud.onPress((press) => ring.press(press));
   hud.onHold((held) => ring.steer(held));
+  hud.onSwitchPlayer(() => ring.switchPlayer());
   hud.onSunglasses(() => ring.toggleSunglasses());
 
-  // Fighters come on one at a time, in the order they were asked for.
+  // Whoever is asked for comes on one after another, in the order they were asked for.
   let coming = ring.show(readAddress());
   const next = (change: () => Promise<void>) => {
     coming = coming.then(change);
     coming.catch(explainFailure);
   };
   addEventListener('hashchange', () => next(() => ring.show(readAddress())));
-  hud.onFighter((contender) => {
-    noteFighter(contender);
-    next(() => ring.bringOn(contender));
+  hud.onCast((cast) => {
+    noteCast(cast);
+    next(() => ring.bringOn(cast));
   });
   await coming;
 }

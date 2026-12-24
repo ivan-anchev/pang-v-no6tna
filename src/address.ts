@@ -1,42 +1,54 @@
 import { Vector3 } from 'three';
-import { AT_REST, HANDS, LEGS, type Moment } from './character';
-import { ROSTER, type Contender } from './fighters';
+import { AT_REST, HANDS, LEGS, type Facing, type Moment } from './character';
+import { ROSTER, type Cast, type Contender } from './fighters';
 import { VIEWS, type View } from './stage/cameras';
 
 /** The exact picture the page's address asks for. */
 export interface Address {
-  contender: Contender;
+  cast: Cast;
+  /** Which of them the keys go to. */
+  played: Contender;
+  /** Which way a man who is alone faces, where it isn't his own side's. */
+  facing: Facing | null;
   view: View;
   /** Where the camera stands instead, and what it looks at. */
   camera: { from: Vector3; at: Vector3 } | null;
   sunglasses: boolean;
   bounce: boolean;
-  /** The moment he is held in. */
+  /** The moment whoever has the keys is held in. */
   still: Moment | null;
 }
 
+/** What the address calls the two of them together. */
+const BOTH = 'both';
+
 /**
- * `#fighter=xiao-pang` picks who, `#view=face` opens on another camera, and `#still=crouch:0.4+heavy:0.33` holds him that far into each.
+ * `#fighter=xiao-pang` picks who, `#fighter=both&played=no6tna` has both on with the keys going to one, `#facing=left` turns one who is alone, `#view=face` opens on another camera, and `#still=crouch:0.4+heavy:0.33` holds him that far into each.
  * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else, `#sunglasses=off` takes them off, and `#bounce=off` stops surfaces lighting each other.
  */
 export function readAddress(): Address {
   const query = new URLSearchParams(location.hash.slice(1));
-  const contender = ROSTER.find(({ name }) => name === query.get('fighter')) ?? ROSTER[0];
+  const named = (key: string) => ROSTER.find(({ name }) => name === query.get(key)) ?? ROSTER[0];
+  const together = query.get('fighter') === BOTH;
+  const played = named(together ? 'played' : 'fighter');
+  const facing = query.get('facing');
   const [from, at, still] = [query.get('from'), query.get('at'), query.get('still')];
   return {
-    contender,
+    cast: together ? ROSTER : [played],
+    played,
+    facing: facing === 'left' || facing === 'right' ? facing : null,
     view: VIEWS.find((name) => name === query.get('view')) ?? 'side',
     camera: from && at ? { from: parsePoint(from), at: parsePoint(at) } : null,
     sunglasses: query.get('sunglasses') !== 'off',
     bounce: query.get('bounce') !== 'off',
-    still: still === null ? null : parseMoment(still, contender),
+    still: still === null ? null : parseMoment(still, played),
   };
 }
 
-/** Keeps the address on whoever is shown, so that a reload brings him back. */
-export function noteFighter({ name }: Contender): void {
+/** Keeps the address on whoever is shown, so that a reload brings them back. */
+export function noteCast(cast: Cast): void {
   const query = new URLSearchParams(location.hash.slice(1));
-  query.set('fighter', name);
+  query.set('fighter', cast.length > 1 ? BOTH : cast[0].name);
   history.replaceState(null, '', `#${query}`);
 }
 

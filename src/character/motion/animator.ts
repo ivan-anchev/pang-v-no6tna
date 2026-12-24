@@ -3,7 +3,7 @@ import { addPose, type Pose } from '../rig/pose';
 import { HandsLayer } from './hands';
 import { Heft } from './heft';
 import { withIdle } from './idle';
-import { LegsLayer, type Held, type Leaving, type Legs } from './legs';
+import { LegsLayer, type Held, type Leaving, type Legs, type Room } from './legs';
 import type { ActName, Hands, MoveSet } from './move-set';
 
 /** What plays once when asked for. */
@@ -64,6 +64,11 @@ export class Animator {
   press(press: Press): void {
     if (press === 'jump' || press === 'leap') this.legs.takeOff(press);
     else this.hands.start(press);
+  }
+
+  /** Says how far he may go. */
+  keepWithin(room: Room): void {
+    this.legs.room = room;
   }
 
   /** Says what is held. */

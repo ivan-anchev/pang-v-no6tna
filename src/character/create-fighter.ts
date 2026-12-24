@@ -1,27 +1,29 @@
-import { Group, Matrix4, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
+import { Group, Matrix4, Mesh, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { Flesh } from './body/flesh';
 import { loadParts } from './build/load-parts';
 import type { FighterDefinition } from './definition';
 import { Detail } from './detail';
+import { LEADING_FOOT, TOWARDS, type Facing } from './facing';
 import type { Stance } from './following';
 import { Blinking } from './head/blinking';
 import { createHead } from './head/create-head';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
-import type { Held } from './motion/legs';
 import type { Pose } from './rig/pose';
+import { switchFeet } from './rig/switched';
 import { BONE_NAMES } from './rig/skeleton';
 import type { SkinnedPart } from './skinned-part';
 import { toSkinnedGeometry } from './to-buffer-geometry';
 
 /** A character the stage can place, light and drive without knowing how he is made. */
 export interface Fighter {
-  /** Stands on y = 0 at its origin, facing +z. He walks about inside it. */
+  /** Stands on y = 0. */
   readonly object: Object3D;
   /** What his legs and his upper body are up to. */
   readonly doing: Doing;
-  /** How far forward of the object's origin he is, in metres. */
+  readonly facing: Facing;
+  /** Where along the stage he is, in metres. */
   readonly place: number;
   /** How far he is above where he stands in his guard, in metres; negative when he is down. */
   readonly rise: number;
@@ -31,12 +33,24 @@ export interface Fighter {
   /** Starts a move that plays once, or remembers it for a moment when it comes a little too early. */
   press: (press: Press) => void;
   /** Says what is held: he walks or stays down for as long as it is. */
-  steer: (held: Held) => void;
+  steer: (held: Steering) => void;
+  /** Stands him ready somewhere along the stage. */
+  takePlace: (place: number, facing: Facing) => void;
+  /** Says between which two places along the stage he has to stay. */
+  keepWithin: (least: number, most: number) => void;
   update: (deltaSeconds: number) => void;
   /** Says how far off he is looked at from, in metres: some of him is too fine to draw from far away. */
   seenFrom: (distance: number) => void;
   /** Puts him at an exact moment, for stills and frame-by-frame checks. */
   seek: (moment: Moment) => void;
+  /** Gives back what he takes up on the graphics card. He can't be shown again. */
+  dispose: () => void;
+}
+
+/** What is being held down right now, as the side camera sees it. */
+export interface Steering {
+  walk: Facing | null;
+  crouch: boolean;
 }
 
 /** From further off than this, in metres, his finest detail is smaller than a pixel. */
@@ -82,9 +96,16 @@ function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition
   const flesh = new Flesh(rig, definition.flesh);
   const animator = new Animator(definition.moves);
   const blinking = new Blinking();
+  const guard = definition.carriage(definition.moves.guard);
+  let facing: Facing = LEADING_FOOT.right === rig.guards ? 'right' : 'left';
+  let stood = 0;
+  /** Along the stage, for so many metres ahead of where he was put. */
+  const alongStage = (ahead: number) => stood + TOWARDS[facing] * ahead;
+  const ahead = (place: number) => (place - stood) * TOWARDS[facing];
   const show = (): Pose => {
     const pose = definition.carriage(animator.pose());
-    rig.apply(pose);
+    // His poses put the foot in front that goes with the hand he guards with.
+    rig.apply(LEADING_FOOT[facing] === rig.guards ? pose : switchFeet(pose, guard), pose);
     body.position.z = animator.place;
     return pose;
   };
@@ -102,9 +123,16 @@ function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition
     const now = stance(pose);
     for (const follower of followers) follower.settle(now);
   };
-  seek(AT_REST);
+  const takePlace = (place: number, now: Facing) => {
+    [stood, facing] = [place, now];
+    object.position.x = place;
+    object.rotation.y = (TOWARDS[facing] * Math.PI) / 2;
+    seek(AT_REST);
+  };
+  takePlace(stood, facing);
   return {
     object,
+    takePlace,
     hasHead: head !== null,
     get wearsSunglasses() {
       return sunglasses.visible;
@@ -115,14 +143,21 @@ function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition
     get doing() {
       return animator.doing;
     },
+    get facing() {
+      return facing;
+    },
     get place() {
-      return animator.whereabouts;
+      return alongStage(animator.whereabouts);
     },
     get rise() {
       return animator.rise;
     },
     press: (press) => animator.press(press),
-    steer: (held) => animator.steer(held),
+    steer: ({ walk, crouch }) => animator.steer({ walk: walk && (walk === facing ? 'forward' : 'back'), crouch }),
+    keepWithin: (least, most) => {
+      const [a, b] = [ahead(least), ahead(most)];
+      animator.keepWithin([Math.min(a, b), Math.max(a, b)]);
+    },
     seenFrom: (distance) => {
       const close = distance < CLOSE;
       seenClose(close);
@@ -138,5 +173,14 @@ function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition
       for (const follower of followers) follower.advance(deltaSeconds, now);
     },
     seek,
+    dispose: () => {
+      for (const follower of followers) follower.dispose?.();
+      object.traverse((part) => {
+        if (!(part instanceof Mesh)) return;
+        // Whatever else hangs on to memory there goes with these, once nothing refers to it any more.
+        part.geometry.dispose();
+        for (const material of [part.material].flat()) material.dispose();
+      });
+    },
   };
 }

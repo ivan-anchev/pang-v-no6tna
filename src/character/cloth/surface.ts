@@ -1,6 +1,6 @@
-import type { ComputeNode, Node } from 'three/webgpu';
+import type { ComputeNode, Node, StorageBufferNode } from 'three/webgpu';
 import { Fn, If, Loop, cross, dot, float, instanceIndex, length, max, normalize, select, uint, vec3, vec4 } from 'three/tsl';
-import { pairs, vectors, wholeFours, wholePairs, type Vectors, type WholeFours, type WholePairs } from './buffers';
+import type { ClothMemory, Vectors, WholeFours, WholePairs } from './buffers';
 import { OUT_FROM, type SurfaceLayout } from './layout';
 import type { ClothMotion } from './motion';
 
@@ -14,19 +14,18 @@ export class ClothSurface {
   /** Run these in order once the cloth has moved. */
   readonly passes: ComputeNode[];
 
-  constructor(cloth: ClothMotion, clothCount: number, private readonly layout: SurfaceLayout) {
-    [this.at, this.before, this.facing] = [vectors(layout.count), vectors(layout.count), vectors(layout.count)];
-    const [soft, softer, softSurface] = [vectors(clothCount), vectors(clothCount), vectors(layout.count)];
-    const [spans, corners, off] = [wholeFours(layout.spans), wholePairs(layout.corners), wholeFours(layout.off)];
+  constructor(cloth: ClothMotion, clothCount: number, private readonly layout: SurfaceLayout, memory: ClothMemory) {
+    [this.at, this.before, this.facing] = [memory.vectors(layout.count), memory.vectors(layout.count), memory.vectors(layout.count)];
+    const [soft, softer, softSurface] = [memory.vectors(clothCount), memory.vectors(clothCount), memory.vectors(layout.count)];
+    const [spans, corners, off] = [memory.wholeFours(layout.spans), memory.wholePairs(layout.corners), memory.wholeFours(layout.off)];
     this.passes = [
       soften(cloth, cloth.at, soft, clothCount), soften(cloth, soft, softer, clothCount), soften(cloth, softer, soft, clothCount),
-      this.blend(cloth.at, soft, softSurface, spans), this.face(softSurface, spans, corners), this.standOff(off), this.faceSewnOn(off, spans, corners),
+      this.blend(cloth.at, soft, softSurface, spans, memory.pairs(layout.blends)), this.face(softSurface, spans, corners), this.standOff(off), this.faceSewnOn(off, spans, corners),
     ];
   }
 
   /** Blends the cloth into a finer mesh, and the same cloth without its folds into another. */
-  private blend(cloth: Vectors, soft: Vectors, softSurface: Vectors, spans: WholeFours): ComputeNode {
-    const terms = pairs(this.layout.blends);
+  private blend(cloth: Vectors, soft: Vectors, softSurface: Vectors, spans: WholeFours, terms: StorageBufferNode<'vec2'>): ComputeNode {
     return Fn(() => {
       const span = spans.element(instanceIndex);
       const [place, softPlace] = [vec3(0).toVar(), vec3(0).toVar()];

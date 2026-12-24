@@ -1,8 +1,8 @@
 import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
-import { FLOOR_LIMIT, type Fighter, type Held, type Press } from './character';
-import type { Contender } from './fighters';
+import { FLOOR_LIMIT, type Facing, type Fighter, type Moment, type Press, type Steering } from './character';
+import type { Cast, Contender } from './fighters';
 import { StageCamera, type View } from './stage/cameras';
 import type { Hud } from './stage/hud';
 import { Picture } from './stage/picture';
@@ -11,17 +11,29 @@ import { createStage } from './stage/stage';
 const MAX_PIXEL_RATIO = 2;
 /** Longest step the animation takes after a stall, so a hidden tab never skips through a punch. */
 const LONGEST_FRAME = 0.1;
+/** How far apart two men start, and the nearest and furthest they get, in metres. Nearer, and they would stand in each other. */
+const APART = { start: 1.8, least: 1, most: 3.4 };
 
-/** The studio with one fighter in it, filmed for as long as he is there. */
+const NOTHING_HELD: Steering = { walk: null, crouch: false };
+
+/** Someone who is on. */
+interface Entrant {
+  contender: Contender;
+  fighter: Fighter;
+}
+
+/** The studio with one fighter in it or two, filmed for as long as they are there. The keys go to one of them. */
 export class Ring {
   private readonly stage;
   private readonly view: StageCamera;
   private readonly picture: Picture;
   private readonly timer = new Timer();
-  /** Everyone who has been on, so that he is back at once the next time. */
+  /** Everyone who is dressed, so that he is back at once the next time. */
   private readonly dressed = new Map<Contender, Fighter>();
-  private fighter: Fighter | undefined;
-  /** Whether he is held at one moment. */
+  private on: readonly Entrant[] = [];
+  /** Who the keys go to, out of those. */
+  private played = 0;
+  /** Whether they are held at one moment. */
   private still = false;
 
   constructor(private readonly renderer: WebGPURenderer, private readonly hud: Hud) {
@@ -34,23 +46,26 @@ export class Ring {
   }
 
   /** Shows exactly what the address asks for. */
-  async show({ contender, view, camera, sunglasses, bounce, still }: Address): Promise<void> {
-    await this.swap(contender, (fighter) => {
+  async show({ cast, played, facing, view, camera, sunglasses, bounce, still }: Address): Promise<void> {
+    await this.bring(cast, () => {
+      this.takePlaces(facing);
+      this.play(Math.max(0, cast.indexOf(played)));
       this.lookFrom(view);
       if (camera) this.view.look(camera.from, camera.at);
-      this.wearSunglasses(fighter, sunglasses);
+      for (const { fighter } of this.on) fighter.wearsSunglasses = sunglasses;
+      this.hud.showSunglasses(sunglasses);
       this.picture.bounce = bounce;
-      this.still = still !== null;
-      if (still) fighter.seek(still);
+      this.hold(still);
     });
   }
 
-  /** Brings someone on in place of whoever is there, seen from the same side. */
-  async bringOn(contender: Contender): Promise<void> {
-    const worn = this.fighter?.wearsSunglasses ?? true;
-    await this.swap(contender, (fighter) => {
+  /** Brings others on in place of whoever is there, seen from the same side. */
+  async bringOn(cast: Cast): Promise<void> {
+    await this.bring(cast, () => {
+      this.takePlaces(null);
+      this.play(0);
+      this.lookFrom(this.view.shown);
       this.still = false;
-      this.wearSunglasses(fighter, worn);
     });
   }
 
@@ -60,66 +75,122 @@ export class Ring {
   }
 
   press(press: Press): void {
-    this.fighter?.press(press);
+    this.player?.press(press);
   }
 
-  steer(held: Held): void {
-    this.fighter?.steer(held);
+  steer(held: Steering): void {
+    this.player?.steer(held);
   }
 
   toggleSunglasses(): void {
-    if (this.fighter) this.wearSunglasses(this.fighter, !this.fighter.wearsSunglasses);
+    if (!this.player) return;
+    this.player.wearsSunglasses = !this.player.wearsSunglasses;
+    this.hud.showSunglasses(this.player.wearsSunglasses);
   }
 
-  /** `arrange` puts everything else in place before he is filmed. */
-  private async swap(contender: Contender, arrange: (fighter: Fighter) => void): Promise<void> {
-    const known = this.dressed.get(contender);
-    if (known && known === this.fighter) return arrange(known);
+  /** Hands the keys to the other man, if there is one. */
+  switchPlayer(): void {
+    if (this.on.length < 2) return;
+    this.player?.steer(NOTHING_HELD);
+    this.play((this.played + 1) % this.on.length);
+    this.lookFrom(this.view.shown);
+  }
+
+  private get player(): Fighter | undefined {
+    return this.on[this.played]?.fighter;
+  }
+
+  private get opponent(): Fighter | null {
+    return this.on.find((_, i) => i !== this.played)?.fighter ?? null;
+  }
+
+  private play(index: number): void {
+    this.played = index;
+    const { contender, fighter } = this.on[index]!;
+    this.view.film(fighter, this.opponent);
+    this.hud.showPlayer(contender, fighter.facing);
+    this.hud.showSunglasses(fighter.wearsSunglasses);
+  }
+
+  /** `arrange` puts everything in place before they are filmed. Whoever is on already stays on screen until the others are dressed. */
+  private async bring(cast: Cast, arrange: () => void): Promise<void> {
+    if (cast.length === this.on.length && cast.every((contender, i) => this.on[i]!.contender === contender)) return arrange();
+    const newcomers = cast.filter((contender) => !this.dressed.has(contender));
+    for (const contender of newcomers) {
+      this.hud.showLoading(`Dressing ${contender.title}…`);
+      this.dressed.set(contender, await contender.create(this.renderer));
+    }
     this.renderer.setAnimationLoop(null);
-    const fighter = known ?? (await this.dress(contender));
-    this.fighter?.object.removeFromParent();
-    this.fighter = fighter;
-    this.stage.scene.add(fighter.object);
-    this.hud.showFighter(contender, fighter.hasHead);
-    arrange(fighter);
-    if (!known) await this.warmUp(fighter);
-    this.renderer.setAnimationLoop((now) => this.film(fighter, now));
+    this.clear(cast);
+    this.on = cast.map((contender) => ({ contender, fighter: this.dressed.get(contender)! }));
+    for (const { fighter } of this.on) this.stage.scene.add(fighter.object);
+    this.hud.showCast(cast, this.on.filter(({ fighter }) => !fighter.hasHead).map(({ contender }) => contender));
+    arrange();
+    if (newcomers.length > 0) await this.warmUp();
+    this.renderer.setAnimationLoop((now) => this.film(now));
     this.hud.ready();
   }
 
-  private async dress(contender: Contender): Promise<Fighter> {
-    this.hud.showLoading('Dressing him…');
-    const fighter = await contender.create(this.renderer);
-    // He faces along the stage, so his way forward is the camera's right.
-    fighter.object.rotation.y = Math.PI / 2;
-    this.dressed.set(contender, fighter);
-    return fighter;
+  /** Takes everyone off. Who leaves a pair behind gives back all he took up, as two are a lot to keep. */
+  private clear(next: Cast): void {
+    const wasPair = this.on.length > 1;
+    for (const { contender, fighter } of this.on) {
+      fighter.object.removeFromParent();
+      if (!wasPair || next.includes(contender)) continue;
+      fighter.dispose();
+      this.dressed.delete(contender);
+    }
   }
 
-  private async warmUp(fighter: Fighter): Promise<void> {
+  /** One man stands in the middle, and two stand up to each other. `facing` turns a man who is alone. */
+  private takePlaces(facing: Facing | null): void {
+    const side = this.on.length > 1 ? APART.start / 2 : 0;
+    for (const { contender, fighter } of this.on) {
+      const faces = side > 0 ? contender.faces : (facing ?? contender.faces);
+      fighter.takePlace(faces === 'right' ? -side : side, faces);
+    }
+    this.keepApart();
+    this.stage.light(this.on.map(({ fighter }) => fighter.facing));
+  }
+
+  /** Neither may walk through the other, nor so far off that one picture can't hold both. */
+  private keepApart(): void {
+    for (const [i, { fighter }] of this.on.entries()) {
+      const other = this.on[1 - i]?.fighter.place;
+      if (other === undefined) fighter.keepWithin(-FLOOR_LIMIT, FLOOR_LIMIT);
+      else if (fighter.facing === 'right') fighter.keepWithin(Math.max(-FLOOR_LIMIT, other - APART.most), other - APART.least);
+      else fighter.keepWithin(other + APART.least, Math.min(FLOOR_LIMIT, other + APART.most));
+    }
+  }
+
+  /** Holds whoever has the keys at one moment, and the other where he stands. */
+  private hold(moment: Moment | null): void {
+    this.still = moment !== null;
+    if (moment) this.player?.seek(moment);
+  }
+
+  private async warmUp(): Promise<void> {
     this.hud.showLoading('Setting up the light…');
     this.view.update();
-    fighter.update(0);
-    // With all his detail out, so the first look close up doesn't wait for its shaders.
-    fighter.seenFrom(0);
+    for (const { fighter } of this.on) {
+      fighter.update(0);
+      // With all his detail out, so the first look close up doesn't wait for its shaders.
+      fighter.seenFrom(0);
+    }
     await this.picture.prepare(this.view.distance);
   }
 
-  private film(fighter: Fighter, now: number): void {
+  private film(now: number): void {
     this.timer.update(now);
     const elapsed = Math.min(this.timer.getDelta(), LONGEST_FRAME);
-    if (!this.still) fighter.update(elapsed);
-    this.view.follow(fighter.place, fighter.rise, elapsed);
-    this.stage.follow(fighter.place);
-    this.hud.showDoing(fighter.doing);
+    this.keepApart();
+    if (!this.still) for (const { fighter } of this.on) fighter.update(elapsed);
+    this.view.follow(elapsed);
+    this.stage.follow(this.view.middle);
+    if (this.player) this.hud.showDoing(this.player.doing, this.player.facing);
     this.view.update();
-    fighter.seenFrom(this.view.distance);
+    for (const { fighter } of this.on) fighter.seenFrom(this.view.distanceTo(fighter.place));
     this.picture.take(this.view.distance);
-  }
-
-  private wearSunglasses(fighter: Fighter, worn: boolean): void {
-    fighter.wearsSunglasses = worn;
-    this.hud.showSunglasses(worn);
   }
 
   private fitToWindow(): void {
