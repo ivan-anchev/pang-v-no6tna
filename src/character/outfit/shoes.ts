@@ -19,7 +19,7 @@ interface Extent {
 
 type ShoePiece = 'upper' | 'midsole' | 'outsole' | 'laces';
 const SHAPES: Record<ShoePiece, Sdf> = { upper, midsole, outsole, laces };
-const WHOLE = { min: [-0.08, -0.012, -0.125], max: [0.08, 0.21, 0.24], cell: SHOE_CELL } satisfies Extent;
+const WHOLE = { min: [-0.08, -0.012, -0.125], max: [0.08, 0.22, 0.24], cell: SHOE_CELL } satisfies Extent;
 const EXTENTS: Record<ShoePiece, Extent> = { upper: WHOLE, midsole: WHOLE, outsole: WHOLE, laces: { min: [-0.05, 0.06, -0.01], max: [0.05, 0.17, 0.125], cell: LACE_CELL } };
 const wholeShoe: Sdf = (x, y, z) => Math.min(upper(x, y, z), midsole(x, y, z), outsole(x, y, z));
 
@@ -58,7 +58,8 @@ function wornTint(piece: ShoePiece, x: number, y: number, z: number): Vec3 {
   const atEnds = smoothstep(0.15, TOE, z) + 0.6 * smoothstep(-0.06, HEEL, z);
   if (piece === 'midsole') return mixed([1, 1, 1], [0.5, 0.42, 0.33], 0.12 + 0.5 * blotches * clamp(low + 0.5 * atEnds, 0, 1));
   if (piece === 'outsole') return mixed([1, 1, 1], [1.9, 1.75, 1.55], 0.6 * blotches);
-  if (piece === 'upper') return mixed([1, 1, 1], [1.7, 1.62, 1.5], 0.45 * blotches * smoothstep(0.085, 0.045, y));
+  if (piece === 'upper' && y > collarHeight(z) + 0.012 && sock(x, y, z) < shoeBody(x, y, z)) return SOCK_TINT;
+  if (piece === 'upper') return mixed([1, 1, 1], [1.45, 1.38, 1.26], 0.45 * blotches * smoothstep(0.085, 0.045, y));
   return [1, 1, 1];
 }
 
@@ -142,18 +143,25 @@ function panels(x: number, y: number, z: number): number {
 }
 
 function upper(x: number, y: number, z: number): number {
+  return Math.min(shoeBody(x, y, z), sock(x, y, z));
+}
+
+function shoeBody(x: number, y: number, z: number): number {
   let d = lastShape(x, y, z);
   d = Math.min(d, smax(Math.abs(d) - 0.0018, panels(x, y, z), 0.0016));
   const throat = roundedBox(x, y - 0.1, z - 0.052, 0.0125, 0.06, 0.05, 0.011);
   d = smax(d, -Math.max(throat, -d - 0.004), 0.002);
   const opening = taperedCapsule(x, y, z, 0, 0.17, -0.03, 0, 0.1, -0.018, 0.043, 0.03);
   const shell = smax(d, -opening, 0.008);
-  return Math.min(shell, tongue(x, y, z), collarRoll(x, y, z), sock(x, y, z));
+  return Math.min(shell, tongue(x, y, z), collarRoll(x, y, z));
 }
 
-/** A dark sock up his ankle, for when the trouser leg rides up. */
+/** His sock against the yarn of the shoe: grey wool, so that a trouser leg that rides up shows an ankle in it. */
+const SOCK_TINT: Vec3 = [3.2, 3.15, 3.05];
+
+/** A sock up his ankle, for when the trouser leg rides up. */
 function sock(x: number, y: number, z: number): number {
-  return smax(taperedCapsule(x, y, z, 0, 0.06, -0.022, 0, 0.21, 0.004, 0.034, 0.04), y - 0.2, 0.004);
+  return smax(taperedCapsule(x, y, z, 0, 0.06, -0.02, 0, 0.27, -0.002, 0.027, 0.036), y - 0.205, 0.004);
 }
 
 /** Stands up in front of the ankle, out from under the laces. */
@@ -162,11 +170,14 @@ function tongue(x: number, y: number, z: number): number {
   return smax(roundedBox(x, y - 0.122, lean, 0.02 + 0.1 * Math.max(0, y - 0.115), 0.026, 0.0052, 0.004), -0.004 - lean - 9 * x * x, 0.002);
 }
 
+function collarHeight(z: number): number {
+  return 0.106 + 0.012 * smoothstep(-0.03, -0.075, z);
+}
+
 /** The padded edge round the ankle. */
 function collarRoll(x: number, y: number, z: number): number {
-  const at = 0.106 + 0.012 * smoothstep(-0.03, -0.075, z);
   const round = length((x) / 0.0375, (z + 0.028) / 0.043) - 1;
-  return z > 0.006 ? 1 : length(round * 0.038, y - at) - 0.0062;
+  return z > 0.006 ? 1 : length(round * 0.038, y - collarHeight(z)) - 0.0062;
 }
 
 /** Half as wide and half as thick as a lace is. */

@@ -24,7 +24,7 @@ const RISE = riseOver(TOUCHDOWN - OFF_THE_FLOOR);
 
 /** Where his feet are from his hips in the split: legs straight and all but level, toes in line with them. */
 const SPLIT_FEET = { footL: [0.09, -0.21, 1.0], footR: [-0.09, -0.123, -1.02] } satisfies PartialPose;
-const SPLIT_TURNS = { footTurnL: [0.15, -0.05, 0], footTurnR: [2.98, -0.12, 0] } satisfies PartialPose;
+const SPLIT_TURNS = { footTurnL: [0.42, -0.05, 0], footTurnR: [2.98, -0.12, 0] } satisfies PartialPose;
 /** Pelvis tipped forwards to let the back leg up, chest lifted against it, eyes ahead. */
 const SPLIT_TRUNK = {
   hipsTurn: [0.24, GUARD.hipsTurn[1], 0], torsoTurn: [-0.24, GUARD.torsoTurn[1], 0],

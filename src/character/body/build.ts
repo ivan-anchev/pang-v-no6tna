@@ -34,9 +34,10 @@ export const BODY: readonly BodyPart[] = [
     // Up to the laces of his shoe, which the front of a trouser leg breaks over.
     part(`foot${s.name}`, s.at(J.footL[0], 0.082, J.footL[2] + 0.02), s.at(J.footL[0], 0.05, J.footL[2] + 0.125), 0.044, 0.036),
     part(`foot${s.name}`, s.at(J.footL[0], 0.055, J.footL[2] - 0.05), s.at(J.footL[0], 0.055, J.footL[2]), 0.05, 0.05),
-    part(`foot${s.name}`, s.at(J.footL[0], 0.03, J.footL[2] - 0.066), s.at(J.footL[0], 0.03, J.footL[2] + 0.03), 0.036, 0.036),
-    // The heel of his shoe, which the trouser cuff hangs over.
-    part(`foot${s.name}`, s.at(J.footL[0], 0.06, J.footL[2] - 0.04), s.at(J.footL[0], 0.115, J.footL[2] - 0.038), 0.059, 0.059),
+    // The sole under his heel is flat and as wide as the shoe, or a cuff that slips below it would sink in.
+    ...[-0.022, 0.022].map((out) => part(`foot${s.name}`, s.at(J.footL[0] + out, 0.025, J.footL[2] - 0.079), s.at(J.footL[0] + out, 0.025, J.footL[2] + 0.03), 0.036, 0.036)),
+    // The heel of his shoe, which the trouser cuff hangs over. No taller than the shoe, or it props the cuff open when he points his toes.
+    part(`foot${s.name}`, s.at(J.footL[0], 0.06, J.footL[2] - 0.04), s.at(J.footL[0], 0.098, J.footL[2] - 0.032), 0.059, 0.046),
   ]),
   { bone: 'neck', from: J.neck, to: J.head, fromRadius: 0.074, toRadius: 0.07 },
 ];
