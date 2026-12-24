@@ -188,7 +188,7 @@ function createMaterials() {
     zip: new MeshStandardMaterial(ZIP_METAL),
     cotton: new MeshStandardMaterial({ color: 0xd8d4cb, roughness: 0.95, vertexColors: true, side: DoubleSide }),
     trainerKnit: createTrainerKnitMaterial(),
-    laces: new MeshStandardMaterial({ color: 0x0f0f11, roughness: 0.9, vertexColors: true }),
+    laces: new MeshStandardMaterial({ color: 0x3d3e42, roughness: 0.9, vertexColors: true }),
     foam: new MeshStandardMaterial({ color: 0xe0dace, roughness: 0.78, vertexColors: true }),
     rubber: new MeshStandardMaterial({ color: 0x232223, roughness: 0.85, vertexColors: true }),
     frame: new MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3 }),

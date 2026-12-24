@@ -161,7 +161,7 @@ const SOCK_TINT: Vec3 = [3.2, 3.15, 3.05];
 
 /** A sock up his ankle, for when the trouser leg rides up. */
 function sock(x: number, y: number, z: number): number {
-  return smax(taperedCapsule(x, y, z, 0, 0.06, -0.02, 0, 0.27, -0.002, 0.027, 0.036), y - 0.205, 0.004);
+  return smax(taperedCapsule(x, y, z, 0, 0.06, -0.014, 0, 0.27, 0.002, 0.025, 0.033), y - 0.205, 0.004);
 }
 
 /** Stands up in front of the ankle, out from under the laces. */
