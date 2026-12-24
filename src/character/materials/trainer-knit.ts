@@ -8,9 +8,9 @@ const GAUGE = 620;
 /** Metres from the edge of a panel to its row of stitches, and from one stitch to the next. */
 const [STITCHED_IN, STITCH] = [0.0028, 0.0032];
 
-/** The trainers' uppers: matt black yarn, closely woven, with lighter threads through it, and suede panels stitched over that. */
+/** The trainers' uppers: charcoal yarn, closely woven, with lighter threads through it, and darker suede panels stitched over that. */
 export function createTrainerKnitMaterial(): MeshPhysicalNodeMaterial {
-  const material = new MeshPhysicalNodeMaterial({ color: 0x2c2b2d, roughness: 0.92, specularIntensity: 0.5 });
+  const material = new MeshPhysicalNodeMaterial({ color: 0x484a4f, roughness: 0.92, specularIntensity: 0.5 });
   const at = positionGeometry;
   const straight = vec2(at.z, abs(normalGeometry.y).greaterThan(0.6).select(at.x, at.y)).mul(GAUGE);
   const weave = vec2(straight.x.add(step(1, mod(straight.y, 2)).mul(0.5)), straight.y);
@@ -28,7 +28,7 @@ export function createTrainerKnitMaterial(): MeshPhysicalNodeMaterial {
   const row = smoothstep(0.0011, 0.0004, abs(outside.add(STITCHED_IN))).mul(smoothstep(0.0009, 0.0026, pixel).oneMinus());
   const stitched = row.mul(smoothstep(0.5, 0.35, abs(fract(at.x.add(at.y).add(at.z).div(STITCH)).sub(0.5)))).toVar();
   const underEdge = smoothstep(0.0022, 0, outside).mul(suede.oneMinus()).mul(0.45);
-  const tone = mix(knit, nap.mul(0.8), suede).mul(underEdge.oneMinus()).mul(row.mul(-0.4).add(1)).add(stitched.mul(1.5));
+  const tone = mix(knit, nap.mul(0.42), suede).mul(underEdge.oneMinus()).mul(row.mul(-0.4).add(1)).add(stitched.mul(0.9));
   material.colorNode = vec4(materialColor.rgb.mul(vertexColor().rgb).mul(tone), 1);
   const rise = stitched.mul(0.0004).sub(row.mul(0.0003));
   material.normalNode = tiltBySlope(normalView, at, vec3(0, stitch.y, stitch.x).mul(-0.5).mul(share).mul(suede.oneMinus()), { screen: vec2(dFdx(rise), dFdy(rise)), steepness: clamp(row, 0, 1).mul(0.6) });
