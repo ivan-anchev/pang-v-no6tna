@@ -39,7 +39,7 @@ export const SHORTS: GarmentPattern = {
   hold: (_x, y) => Math.max(SHAPE_MEMORY, smoothstep(WAIST - 0.06, WAIST - 0.03, y)),
   give: (_x, y) => 0.004 + 0.01 * smoothstep(0.9, 0.82, y) + 0.018 * smoothstep(0.88, 0.62, y),
   // In front the shirt lies over a raised thigh as well.
-  tucked: (_x, y, z) => (z > 0 ? smoothstep(0.81, 0.88, y) : smoothstep(0.87, 0.93, y)),
+  tucked: (_x, y, z) => (z > 0 ? smoothstep(0.75, 0.82, y) : smoothstep(0.87, 0.93, y)),
   hem: () => 1,
   seam: (x, y, z) => {
     const ax = Math.abs(x);

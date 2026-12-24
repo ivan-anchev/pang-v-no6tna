@@ -9,7 +9,7 @@ import { BODY } from '../body/build';
 
 const HEM = 0.885;
 /** How far down his arm each sleeve comes, in metres from the shoulder joint. The right one ends inside its own roll: see `rolled-sleeve.ts`. */
-const SLEEVES = { left: 0.185, right: 0.05 };
+const SLEEVES = { left: 0.185, right: 0.04 };
 /** A raised thigh pushes the shirt's hem up; it doesn't carry it along. */
 const ABOVE_LEGS = BODY.filter(({ bone }) => !/^(thigh|shin|foot)/.test(bone));
 const NECKBAND = 0.019;
@@ -99,7 +99,7 @@ export const T_SHIRT: GarmentPattern = {
   bind: (positions) => mixWeights(bindToBody(positions, inCuttingStance(ABOVE_LEGS)), bindNeck(positions), (v) => (
     nearNeck(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!)
   )),
-  overHips: 0.008,
+  overHips: 0.015,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };
 
