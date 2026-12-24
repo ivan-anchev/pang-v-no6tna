@@ -1,6 +1,6 @@
 # pang-v
 
-A browser prototype of one fighter, Xiao Pang, for a side-camera fighting game. He stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, throws a quick straight right and a slow looping overhand right, and stops for a smoke. Built with TypeScript, three.js and Vite.
+A browser prototype of one fighter, Xiao Pang, for a side-camera fighting game. He stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, throws a quick straight right and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air. Built with TypeScript, three.js and Vite.
 
 ## Run it
 
@@ -31,15 +31,17 @@ His head comes from private files that are not in this repository. Without them 
 | `S` or `↓` | Crouch while held |
 | `J` | Light punch |
 | `K` | Heavy punch |
-| `L` | Smoke; any other move breaks it off |
+| `L` | Smoke; a punch or a jump breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
 | `G` | Sunglasses on or off |
 | Drag, scroll | Orbit, zoom |
 
+Punches and the smoke work standing, walking, crouching and in the air, and the crouched and airborne punches are moves of their own. A press that comes up to 0.15 s too early is kept and plays as soon as it can.
+
 The address can open the page on an exact picture. Options combine with `&`:
 
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
-- `#still=heavy:0.52` holds one moment of `idle`, `walk-forward`, `walk-back`, `crouch`, `jump`, `smoke`, `light` or `heavy`, in seconds.
+- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch` or `jump`) and of what his hands do (`guard`, `light`, `heavy` or `smoke`), in seconds. Either half can be left out.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
 - `#sunglasses=off` takes them off.
 
@@ -49,8 +51,8 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `body`, `hands`, `outfit`, `props` make the geometry in code. `build` runs that in web workers while the page loads.
   - `head` loads the private likeness, and `hair` turns its strands into ribbons.
   - `rig` and `motion` hold the skeleton, the poses and the timing of each move. His punching arm is one chain of joint angles hanging off the chest; the guarding arm and the legs reach for targets.
-    - `motion/animator.ts` decides what he does. Its table of states says what may interrupt what, and `press()` and `steer()` are all a fight needs to drive him. It also keeps his place on the floor.
-    - `motion/moves` has one file per move, and `motion/blend.ts` carries any moment of one move into the start of another.
+    - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and smokes; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in.
+    - `motion/moves` has one file per move, with a version for each stance where it needs one. `motion/blend.ts` carries any moment of one move into the start of another, and `motion/heft.ts` lets his trunk lag behind his hips.
   - `materials` holds the skin, hair and cashmere shaders.
 - `src/stage/` is the studio, the cameras and the on-screen controls. It knows nothing about how he is made.
 - `src/geometry/` is shared modelling maths.
