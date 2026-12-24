@@ -10,7 +10,7 @@ import { createHair } from '../hair/create-hair';
 import { HairOnFace } from '../materials/hair';
 import { createSkinMaterial } from '../materials/skin';
 import { skinRelief } from '../materials/textures';
-import { createEyeball, type EyeColours } from '../props/eyes';
+import { createEyeball, type EyeLook } from '../props/eyes';
 import { cheekShare } from './cheeks';
 import { Face } from './face';
 import { CENTIMETRE, HEAD_ORIGIN, characterToHead } from './head-space';
@@ -55,8 +55,8 @@ export function createHead(likeness: Likeness, look: HeadLook, wear: (skin: Buff
   };
 }
 
-function placeEyeball(anchor: Object3D, colours: EyeColours): Mesh {
-  const eye = createEyeball(anchor.userData['radius'], colours);
+function placeEyeball(anchor: Object3D, look: EyeLook): Mesh {
+  const eye = createEyeball(anchor.userData['radius'], look);
   eye.position.copy(anchor.position);
   return eye;
 }

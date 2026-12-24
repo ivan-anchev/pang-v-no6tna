@@ -1,4 +1,6 @@
-import { BufferAttribute, DataTexture, LinearMipmapLinearFilter, Mesh, MeshPhysicalMaterial, RGBAFormat, SphereGeometry, SRGBColorSpace } from 'three';
+import { BufferAttribute, DataTexture, LinearMipmapLinearFilter, Mesh, RGBAFormat, SphereGeometry, SRGBColorSpace } from 'three';
+import { dot, length, max, normalize, normalView, positionGeometry, positionViewDirection, pow, smoothstep as fade, vec3 } from 'three/tsl';
+import { MeshPhysicalNodeMaterial, type Node } from 'three/webgpu';
 import { clamp, lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import { noise3 } from '../../geometry/noise';
 
@@ -8,19 +10,30 @@ const PUPIL_RADIUS = 0.19;
 const CORNEA_TILT = 1.8;
 /** Refractive index; a little stronger than a real eye's, so that the glint of a lamp still shows. */
 const MIRRORING = 1.7;
+/** Where the lamp that puts a spark in the eye stands, seen from the camera: a little to the right of it, and low enough to show under a heavy lid. */
+const EYE_LIGHT = vec3(0.36, -0.28, 0);
 
 /** An eyeball looking along +z, in centimetres. */
-export function createEyeball(radius: number, colours: EyeColours): Mesh {
+export function createEyeball(radius: number, look: EyeLook): Mesh {
   const geometry = new SphereGeometry(radius, 64, 48).rotateX(Math.PI / 2);
   // Map the texture straight onto the front, so the iris gets most of its pixels.
   const { position, uv } = geometry.attributes;
   for (let i = 0; i < position!.count; i++) uv!.setXY(i, 0.5 + position!.getX(i) / (2 * radius), 0.5 + position!.getY(i) / (2 * radius));
-  geometry.setAttribute('color', lidShade(geometry));
+  geometry.setAttribute('color', lidShade(geometry, look.lidLowered));
   domeCornea(geometry);
-  return new Mesh(geometry, new MeshPhysicalMaterial({
+  const material = new MeshPhysicalNodeMaterial({
     vertexColors: true,
-    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius, colours), roughness: 0.22, ior: MIRRORING, envMapIntensity: 0.12,
-  }));
+    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius, look), roughness: 0.22, ior: MIRRORING, envMapIntensity: 0.12,
+  });
+  material.emissiveNode = spark().mul(look.spark);
+  return new Mesh(geometry, material);
+}
+
+/** A small lamp beside the camera, mirrored in the wet cornea. */
+function spark(): Node<'vec3'> {
+  const towardsLamp = normalize(positionViewDirection.add(EYE_LIGHT));
+  const onCornea = fade(IRIS_RADIUS * 0.72, IRIS_RADIUS * 0.95, length(positionGeometry.xy)).oneMinus();
+  return vec3(1, 0.96, 0.9).mul(pow(max(0, dot(normalView, towardsLamp)), 900)).mul(onCornea);
 }
 
 /** The cornea curves more tightly than the ball it sits on, so it finds a light to mirror wherever he looks. */
@@ -34,12 +47,12 @@ function domeCornea({ attributes: { position, normal } }: SphereGeometry): void 
   }
 }
 
-/** The lids and lashes keep light off the top of the eyeball and out of its corners. */
-function lidShade({ attributes: { position } }: SphereGeometry): BufferAttribute {
+/** The lids and lashes keep light off the top of the eyeball, down to `lowered` centimetres further, and out of its corners. */
+function lidShade({ attributes: { position } }: SphereGeometry, lowered: number): BufferAttribute {
   const shade = new Float32Array(position!.count * 3);
   for (let i = 0; i < position!.count; i++) {
     const [x, y] = [Math.abs(position!.getX(i)), position!.getY(i)];
-    shade.fill(0.72 * (1 - 0.8 * smoothstep(-0.2, 0.34, y)) * (1 - 0.6 * smoothstep(0.5, 1.2, x)) * (1 - 0.2 * smoothstep(-0.2, -0.45, y)), i * 3, i * 3 + 3);
+    shade.fill(0.72 * (1 - 0.8 * smoothstep(-0.2, 0.34, y + lowered)) * (1 - 0.6 * smoothstep(0.5, 1.2, x)) * (1 - 0.2 * smoothstep(-0.2, -0.45, y)), i * 3, i * 3 + 3);
   }
   return new BufferAttribute(shade, 3);
 }
@@ -47,16 +60,20 @@ function lidShade({ attributes: { position } }: SphereGeometry): BufferAttribute
 /** What blood shows through the white leaves of its red, green and blue. */
 const VEINED: Vec3 = [1.087, 0.845, 0.827];
 
-/** The colours of an eye, as sRGB from 0 to 255. */
-export interface EyeColours {
+/** What makes an eye his. Colours are sRGB from 0 to 255. */
+export interface EyeLook {
   /** The iris round the pupil. */
   inner: Vec3;
   /** The iris further out. Its rim is always darker. */
   outer: Vec3;
   white: Vec3;
+  /** How much lower than usual the shade of the upper lid falls, in centimetres. */
+  lidLowered: number;
+  /** How bright the spark of light in it is. */
+  spark: number;
 }
 
-function eyeTexture(irisRadius: number, pupilRadius: number, { inner, outer, white }: EyeColours): DataTexture {
+function eyeTexture(irisRadius: number, pupilRadius: number, { inner, outer, white }: EyeLook): DataTexture {
   const size = 768;
   const veined: Vec3 = [white[0] * VEINED[0], white[1] * VEINED[1], white[2] * VEINED[2]];
   const data = new Uint8Array(size * size * 4);

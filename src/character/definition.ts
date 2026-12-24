@@ -5,7 +5,7 @@ import type { Follower } from './following';
 import type { Swing, Swinging } from './head/swing';
 import type { HairLook } from './materials/hair';
 import type { MoveSet } from './motion/move-set';
-import type { EyeColours } from './props/eyes';
+import type { EyeLook } from './props/eyes';
 import type { Rig } from './rig/rig';
 import type { SkinnedPart } from './skinned-part';
 
@@ -26,7 +26,7 @@ export interface FighterDefinition<Parts> {
 }
 
 export interface HeadLook {
-  eyes: EyeColours;
+  eyes: EyeLook;
   /** What his cheeks do when his head moves. */
   cheeks: Swinging;
   /** Says how his hair looks and moves. The regions are those of his `hair.pack`. */

@@ -9,8 +9,8 @@ import { BODY } from './body/build';
 
 /** The middle of his ponytail when he stands still, from the tie low at the nape to its tip behind his shoulder. */
 const TAIL: readonly [Vec3, Vec3, ...Vec3[]] = [
-  [0, -4, -9.26], [0.09, -6.51, -12.33], [0.21, -9.02, -13.11], [0.32, -11.53, -13.39], [0.43, -14.04, -13.39],
-  [0.53, -16.56, -13.17], [0.63, -19.07, -12.76], [0.72, -21.58, -12.23], [0.78, -24.09, -11.67], [0.8, -26.6, -11.16],
+  [0, -4, -9.26], [0.04, -5.27, -11.57], [0.12, -7.41, -12.72], [0.18, -9.8, -13.54], [0.23, -12.34, -14.17],
+  [0.28, -14.95, -14.69], [0.34, -17.58, -15.19], [0.39, -20.25, -15.64], [0.44, -22.98, -16.02], [0.5, -25.8, -16.26],
 ];
 /** What the ponytail can lie on. */
 export const NECK_AND_SHOULDERS = BODY.filter(({ bone }) => /^(neck|clavicle|chest|upperArm)/.test(bone));
@@ -18,19 +18,19 @@ export const PONYTAIL: TailShape = { middle: TAIL, thickness: [0.014, 0.044], bo
 
 export const HEAD: HeadLook = {
   // Dark brown all the way out.
-  eyes: { inner: [112, 66, 36], outer: [76, 45, 27], white: [204, 184, 173] },
+  eyes: { inner: [134, 82, 46], outer: [92, 56, 34], white: [206, 184, 172], lidLowered: 0.1, spark: 0.6 },
   cheeks: { middle: [0, -6, 6], perSecond: 7, damping: 0.5, give: 0.0014 },
   createHair: (cheeks) => {
     const crown = new Swing({ middle: [0, 6, -4], perSecond: 3, damping: 0.25, give: 0.012 });
     const tail = new Tail(PONYTAIL);
     return {
       regions: {
-        scalp: { shine: 0.9, cover: 2, body: 'mass', curl: 1.7 },
+        scalp: { shine: 0.7, cover: 1.4, body: 'mass', curl: 1.3 },
         // Hairs that slip out at the temples and nape, and flyaways.
         loose: { shine: 0.9, cover: 1, body: 'wisps', carry: crown.carrying(flyaway) },
-        tail: { shine: 0.8, cover: 2, body: 'mass', curl: 5, carry: tail.carry },
+        tail: { shine: 0.8, cover: 1.3, body: 'mass', curl: 3.5, carry: tail.carry },
         // Fine hairs that stand off the ponytail and soften its edge.
-        frizz: { shine: 0.6, cover: 1, body: 'wisps', curl: 5, carry: tail.carry },
+        frizz: { shine: 0.6, cover: 1, body: 'wisps', curl: 3.5, carry: tail.carry },
         beard: { shine: 0.3, cover: 1, body: 'wisps', carry: cheeks.carrying(cheekShare) },
         // With the lashes.
         brows: { shine: 0.3, cover: 1, body: 'wisps' },
