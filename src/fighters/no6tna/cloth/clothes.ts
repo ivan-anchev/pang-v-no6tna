@@ -13,11 +13,11 @@ import type { Parts } from '../parts';
 import { wornGarments } from './worn';
 
 /** Washed and light blue. */
-const JERSEY: CottonLook = { colour: 0x849ab3, weave: 'jersey', washed: 0.4, sewn: 0.18, sleeveLean: SLEEVE_LEAN };
+const JERSEY: CottonLook = { colour: 0x849ab3, weave: 'jersey', washed: 0.4, sewn: 0.18, sheer: 0.22, sleeveLean: SLEEVE_LEAN };
 /** In the order they are worn in: the shirt, and shorts of olive-khaki twill. */
 const COTTONS: readonly CottonLook[] = [
   JERSEY,
-  { colour: 0x7b765f, weave: 'twill', washed: 0.16, sewn: 1, sleeveLean: 1 },
+  { colour: 0x7b765f, weave: 'twill', washed: 0.16, sewn: 1, sheer: 0.05, sleeveLean: 1 },
 ];
 
 /** The T-shirt and shorts he wears. */

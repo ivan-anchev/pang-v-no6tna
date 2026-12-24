@@ -13,7 +13,7 @@ export interface BodyHair {
 /** Hairs lie in cells, one to a cell: metres down the limb and how many go round it. Layers of them overlap, each at its own slant. */
 const CELL = { long: 0.016, round: 92 };
 const LAYERS = [{ seed: 3, slant: 0.55 }, { seed: 17, slant: -0.3 }, { seed: 41, slant: 0.2 }, { seed: 67, slant: 0.9 }, { seed: 89, slant: -0.05 }, { seed: 103, slant: 0.4 }];
-const THICK = 0.00021;
+const THICK = 0.0003;
 
 /** Grows where `aHair` says: see `Complexion.hairy`. */
 export function growBodyHair([r, g, b]: Vec3): BodyHair {

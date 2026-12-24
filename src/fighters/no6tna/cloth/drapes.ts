@@ -1,4 +1,3 @@
-import { BASE_DRAPE, JACKET_DRAPES as TOP_DRAPES, TROUSER_DRAPES as LEG_DRAPES } from '../../xiao-pang/motion/drape-poses';
 import { drapeGarment } from '../../../character/outfit/garment';
 import type { GarmentPattern } from '../../../character/outfit/pattern';
 import type { Pose } from '../../../character/rig/pose';
@@ -7,6 +6,7 @@ import { SHORTS } from '../outfit/shorts';
 import { T_SHIRT } from '../outfit/t-shirt';
 import { carry } from '../motion/carriage';
 import { createCharacterRig } from '../rig';
+import { BASE_DRAPE, LEG_DRAPES, TOP_DRAPES } from './drape-poses';
 
 const draped = (pattern: GarmentPattern, poses: readonly Pose[]) => () => drapeGarment(pattern, createCharacterRig(standingBody().hands), carry(BASE_DRAPE), poses.map(carry));
 
@@ -19,9 +19,11 @@ export const DRAPE_BUILDERS = {
   shirtJumping: draped(T_SHIRT, TOP_DRAPES.jumping),
   shirtLanding: draped(T_SHIRT, TOP_DRAPES.landing),
   shirtDrawing: draped(T_SHIRT, TOP_DRAPES.drawing),
+  shirtLowCoil: draped(T_SHIRT, TOP_DRAPES.lowCoil),
   shirtLowPunches: draped(T_SHIRT, TOP_DRAPES.lowPunches),
   shirtFromAbove: draped(T_SHIRT, TOP_DRAPES.fromAbove),
   shirtOpenArms: draped(T_SHIRT, TOP_DRAPES.openArms),
+  shirtComingDown: draped(T_SHIRT, TOP_DRAPES.comingDown),
   shortsAtRest: draped(SHORTS, []),
   shortsLunging: draped(SHORTS, LEG_DRAPES.lunging),
   shortsLow: draped(SHORTS, LEG_DRAPES.low),

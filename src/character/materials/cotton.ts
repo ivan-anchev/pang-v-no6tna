@@ -12,6 +12,8 @@ export interface CottonLook {
   washed: number;
   /** How far its seams and ribs stand out, from next to 0 on a thin T-shirt to 1. */
   sewn: number;
+  /** How much of the light on its outside comes through it, from 0 to 1: a thin T-shirt's inside is never quite dark. */
+  sheer: number;
   sleeveLean: number;
 }
 
@@ -21,7 +23,7 @@ const WEAVES = { jersey: { across: 1500, down: 1100, steep: 0.22 }, twill: { acr
 const THREADS = { distinct: 0.00012, gone: 0.0004 };
 
 /** Plain cotton cloth, matt and a little worn. `foldDepth` is how deep in a fold a point lies, in metres. */
-export function createCottonMaterial({ colour, weave, washed, sewn, sleeveLean }: CottonLook, foldDepth: Node<'float'>): MeshPhysicalNodeMaterial {
+export function createCottonMaterial({ colour, weave, washed, sewn, sheer, sleeveLean }: CottonLook, foldDepth: Node<'float'>): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ color: colour, roughness: 0.92, metalness: 0, specularIntensity: 0.35, side: DoubleSide });
   const cut = readCut(sleeveLean);
   const [threads, rib, seams] = [woven(cut, WEAVES[weave], weave), ribbing(cut, sewn), sewing(cut, sewn)];
@@ -33,6 +35,7 @@ export function createCottonMaterial({ colour, weave, washed, sewn, sleeveLean }
   const open = smoothstep(-0.001, 0.007, foldDepth).mul(0.4).oneMinus().mul(mix(1, 0.4, cut.inside));
   material.colorNode = vec4(dye.mul(threads.shade).mul(worn).mul(mix(1, open, 0.35)), 1);
   material.aoNode = open;
+  material.emissiveNode = frontFacing.select(vec3(0), dye.mul(threads.shade).mul(worn).mul(sheer));
   material.normalNode = tiltBySlope(normalView, cut.flat, threads.slope.add(rib.slope.mul(0.8)), seams.relief);
   return material;
 }

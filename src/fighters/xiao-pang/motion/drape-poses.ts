@@ -13,7 +13,7 @@ import { AT_REST, Animator, type Moment } from '../../../character/motion/animat
 export const BASE_DRAPE = GUARD;
 
 /** How he stands partway through something he does. */
-function during(moment: Partial<Moment>): Pose {
+export function during(moment: Partial<Moment>): Pose {
   const animator = new Animator(MOVES);
   animator.seek({ ...AT_REST, ...moment });
   return animator.pose();

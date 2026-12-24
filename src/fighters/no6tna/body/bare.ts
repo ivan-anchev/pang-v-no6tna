@@ -26,8 +26,9 @@ const insideCollar: Sdf = (x, y, z) => Math.max(aboveCollar(x, y, z) + 0.004, -0
 
 /** Where his clothes always hide him: his trunk, and his feet. */
 const covered: Sdf = (x, y, z) => {
-  // Down to his armpit, which a sleeve may show. The rolled one shows his ribs as well when he reaches.
-  const underArm = x > 0 ? lerp(0.205, 0.183, smoothstep(1.34, 1.38, y)) : lerp(0.205, 0.12, smoothstep(1.2, 1.23, y));
+  // Down to his armpit, which a sleeve may show. The rolled one shows his ribs as well when he reaches, but not his chest, which that arm takes along.
+  const beside = lerp(0.12, 0.2, smoothstep(1.31, 1.335, y) * smoothstep(0.012, 0.022, z));
+  const underArm = x > 0 ? lerp(0.205, 0.183, smoothstep(1.34, 1.38, y)) : lerp(0.205, beside, smoothstep(1.2, 1.23, y));
   const side = y > 1.5 ? 0.15 : underArm;
   const onTrunk = y > 0.98 && Math.abs(x) < side && insideCollar(x, y, z) > 0;
   return onTrunk || y < SOCK_TOP - 0.03 ? 1 : -1;
@@ -43,7 +44,7 @@ const drawnIn: Sdf = (x, y, z) => {
   const from = x > 0 ? 0.03 : lerp(0.012, 0.055, smoothstep(-0.055, -0.03, onArm.front));
   const underSleeve = y > 1.1 ? smoothstep(from, from + 0.02, toEnd) : 0;
   // His chest swells in front of the pushed-up sleeve when that arm goes back.
-  const [near, deep] = x > 0 ? [0.066, 0.024] : [0.05, 0.042];
+  const [near, deep] = x > 0 ? [0.066, 0.024] : [0.032, 0.045];
   const underShirt = y > 1.1 && out < 0 ? deep * smoothstep(near, near + 0.022, away) : 0;
   // The roll and the socks lie close on him where they end.
   const underRoll = x < 0 && y > 1.1 ? smoothstep(-0.006, 0, toEnd) : 0;
