@@ -40,7 +40,7 @@ async function start(): Promise<void> {
     timer.update(now);
     const elapsed = Math.min(timer.getDelta(), LONGEST_FRAME);
     if (!still) fighter.update(elapsed);
-    view.follow(fighter.place, elapsed);
+    view.follow(fighter.place, fighter.rise, elapsed);
     stage.follow(fighter.place);
     hud.showDoing(fighter.doing);
     view.update();

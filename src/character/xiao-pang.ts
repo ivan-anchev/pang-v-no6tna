@@ -30,6 +30,8 @@ export interface Fighter {
   readonly doing: Doing;
   /** How far forward of the object's origin he is, in metres. */
   readonly place: number;
+  /** How far he is above where he stands in his guard, in metres; negative when he is down. */
+  readonly rise: number;
   /** False when this copy of the project lacks the private files his head is made from; he then has no head. */
   readonly hasHead: boolean;
   wearsSunglasses: boolean;
@@ -123,6 +125,9 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
     },
     get place() {
       return animator.whereabouts;
+    },
+    get rise() {
+      return animator.rise;
     },
     press: (press) => animator.press(press),
     steer: (held) => animator.steer(held),

@@ -53,6 +53,11 @@ export class Animator {
     return this.legs.place + this.legs.poseIn(0).hips[2] - GUARD.hips[2];
   }
 
+  /** How far his hips are above where they are in his guard, in metres; below it is negative. */
+  get rise(): number {
+    return this.legs.poseIn(0).hips[1] - GUARD.hips[1];
+  }
+
   /** Starts a move at once, or as soon as he can if that is within a moment. */
   press(press: Press): void {
     if (press === 'jump' || press === 'leap') this.legs.takeOff(press);

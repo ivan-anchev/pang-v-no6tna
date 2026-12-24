@@ -15,13 +15,15 @@ const PLACEMENTS: Record<View, { from: Vector3; at: Vector3 }> = {
 /** Share of the picture the whole-body views leave empty below his feet. */
 const FLOOR_BELOW = 0.09;
 
-/** Seconds the camera takes to close most of the distance to him. */
-const FOLLOW_DELAY = 0.2;
+/** Seconds the camera takes to close most of the distance to him, along the stage and upwards. */
+const FOLLOW_DELAY = { along: 0.2, up: 0.06 };
+/** How high he can go before the camera goes up with him, in metres. */
+const HEADROOM = 0.1;
 
 export class StageCamera {
   readonly camera = new PerspectiveCamera(26, 1, 0.05, 60);
   private readonly controls: OrbitControls;
-  private followed = 0;
+  private readonly followed = { along: 0, up: 0 };
 
   constructor(canvas: HTMLCanvasElement) {
     this.controls = new OrbitControls(this.camera, canvas);
@@ -34,7 +36,8 @@ export class StageCamera {
 
   show(view: View): void {
     const { from, at } = PLACEMENTS[view];
-    this.look(from.clone().setX(from.x + this.followed), at.clone().setX(at.x + this.followed));
+    const moved = new Vector3(this.followed.along, this.followed.up, 0);
+    this.look(from.clone().add(moved), at.clone().add(moved));
   }
 
   look(from: Vector3, at: Vector3): void {
@@ -51,12 +54,14 @@ export class StageCamera {
     this.camera.setViewOffset(width, framed, 0, 0, width, height);
   }
 
-  /** Glides sideways with whoever is `x` metres along the stage, a little behind them, wherever it has been turned to. */
-  follow(x: number, deltaSeconds: number): void {
-    const glide = (x - this.followed) * (1 - Math.exp(-deltaSeconds / FOLLOW_DELAY));
-    this.followed += glide;
-    this.camera.position.x += glide;
-    this.controls.target.x += glide;
+  /** Glides along with whoever is `x` metres along the stage and `rise` metres up, a little behind them, wherever it has been turned to. */
+  follow(x: number, rise: number, deltaSeconds: number): void {
+    const glide = (from: number, to: number, delay: number) => (to - from) * (1 - Math.exp(-deltaSeconds / delay));
+    const along = glide(this.followed.along, x, FOLLOW_DELAY.along);
+    const up = glide(this.followed.up, Math.max(0, rise - HEADROOM), FOLLOW_DELAY.up);
+    this.followed.along += along;
+    this.followed.up += up;
+    for (const point of [this.camera.position, this.controls.target]) point.add(new Vector3(along, up, 0));
   }
 
   update(): void {
