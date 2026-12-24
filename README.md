@@ -83,7 +83,7 @@ A fighter is a `FighterDefinition` in `src/fighters/<name>/index.ts`:
 | `createRig` | The shared skeleton with his hands on it |
 | `moves` | His `MoveSet`: poses and timings for everything the legs and hands can do |
 | `flesh` | How freely his belly and chest give |
-| `head` | Eye colours, cheeks, and how each region of his hair looks and moves |
+| `head` | How his eyes look, cheeks, and how each region of his hair looks and moves |
 | `dress` | Puts his clothes and shoes on him, and hands back his sunglasses and anything that moves by itself |
 
 To add one, write that folder, add him to `ROSTER` in `src/fighters/index.ts`, and put his head in `local-assets/<name>/`. The tooling bakes any folder it finds there.
@@ -100,7 +100,7 @@ Seams, topstitching, pocket edges and zip teeth are strips of their own, sewn on
 
 ### Ponytail
 
-No6tna's ponytail is a chain of ten points hanging from the tie. Each is pulled to where it would hang, more loosely towards the end, keeps its distance to the next, and is kept off his neck, back and shoulders. Every hair in it is carried by the two points it is between.
+No6tna's ponytail is a chain of ten points hanging from the tie. Each is pulled to where it would hang, more loosely towards the end, keeps its distance to the next and the curve it has at rest, and is kept off his neck, back and shoulders. Every hair in it is carried by the two points it is between.
 
 ### Detail by distance
 
@@ -133,7 +133,7 @@ Each head is reconstructed from private photos of a real person, so its files st
 | File | Contents |
 |---|---|
 | `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and the morphs `aroundStick`, `pursed`, `blink` and `strain`), `teeth` and `gums`, and nodes `eyeL` and `eyeR` with a `radius` |
-| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `beard`, `brows` and either `bun` or `tail`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the hairline and round the ears; `beard` and `brows` have the skin's morphs that move them |
+| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `beard`, `brows` and either `bun` or `tail` and `frizz`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the hairline and round the ears; `beard` and `brows` have the skin's morphs that move them |
 | `hair.pack` | The same hairs, packed for the graphics card by `pnpm pack-hair`. The page loads this one |
 | `albedo.jpg` | Skin colour |
 | `relief.png` | Fine skin height, mid-grey where level |

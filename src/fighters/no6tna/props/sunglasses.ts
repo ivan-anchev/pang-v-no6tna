@@ -34,7 +34,7 @@ const frame: Sdf = (px, y, z) => {
 /** As deep as the lens where it leaves the front, and slim by the time it reaches the ear. */
 function arm(x: number, y: number, z: number): number {
   const back = smoothstep(8.6, 1.5, z);
-  const out = 6.75 + 1.32 * smoothstep(9, 0.5, z) - 0.55 * smoothstep(0.2, -3.4, z);
+  const out = 6.58 + 1.45 * smoothstep(9, 0.5, z) - 0.55 * smoothstep(0.2, -3.4, z);
   const height = lerp(0.72, 0.26, back);
   const middle = lerp(0.98, 1.14, back) - 2.6 * smoothstep(-1, -4.6, z);
   return 0.8 * roundedBox(x - out, y - middle, z - 2.5, 0.11, height, 6.3, 0.09);
