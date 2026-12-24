@@ -10,7 +10,10 @@ interface Softness {
   give: number;
 }
 
-/** Something soft on something moving. It gives freely at first, then less and less. */
+/** How many times further than it gives something would have to be flung for the last of its give to go. A walk uses about half. */
+const HOLDS_BACK = 4;
+
+/** Something soft on something moving. The further it has given, the less it gives. */
 export class Soft {
   private readonly bulk: Lagging;
   private readonly give: number;
@@ -24,7 +27,7 @@ export class Soft {
   get swing(): Vector3 {
     const swing = this.bulk.behind;
     const distance = swing.length();
-    return distance === 0 ? swing : swing.multiplyScalar((this.give * Math.tanh(distance / this.give)) / distance);
+    return distance === 0 ? swing : swing.multiplyScalar((this.give * Math.tanh(distance / this.give / HOLDS_BACK)) / distance);
   }
 
   settle(rests: Vector3): void {
