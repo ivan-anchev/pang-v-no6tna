@@ -11,6 +11,7 @@ const BODY_BONES = [
   ['belly', 'spine', [0, 1.22, -0.005]],
   ['paunch', 'belly', [0, 1.12, 0.1]],
   ['chest', 'belly', [0, 1.35, -0.01]],
+  ['breast', 'chest', [0, 1.4, 0.1]],
   ['neck', 'chest', [0, 1.545, -0.012]],
   ['head', 'neck', [0, 1.655, 0.008]],
   ['clavicleL', 'chest', [0.03, 1.5, 0.02]],
@@ -32,6 +33,10 @@ const BODY_BONES = [
   ['footR', 'shinR', [-0.185, 0.095, -0.03]],
   ['toesR', 'footR', [-0.185, 0.03, 0.11]],
 ] as const satisfies readonly (readonly [string, string | null, Vec3])[];
+
+/** Bones that carry no joint but something soft, which lags behind the bone it is on. */
+export const SOFT_BONES = ['paunch', 'breast'] as const satisfies readonly BodyBone[];
+export type SoftBone = (typeof SOFT_BONES)[number];
 
 export type Side = 'L' | 'R';
 export const SIDES = ['L', 'R'] as const;

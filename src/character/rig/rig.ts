@@ -4,7 +4,7 @@ import { bladeFollowing, pointArm } from './arm';
 import type { Pose } from './pose';
 import {
   BIND_JOINTS, BONE_NAMES, FINGERS, PHALANGES, SIDES, bindHandFrame, createBones,
-  type BodyBone, type BoneMap, type BoneName, type Finger, type FingerPoints, type HandFrame, type Side,
+  type BodyBone, type BoneMap, type BoneName, type Finger, type FingerPoints, type HandFrame, type Side, type SoftBone,
 } from './skeleton';
 
 /** How much of a wrist's twist the forearm takes up, so a sleeve turns gradually. */
@@ -105,16 +105,15 @@ export class Rig {
     }
   }
 
-  /** Where the middle of his belly would be if it never lagged behind him. */
-  restingPaunch(): Vector3 {
-    return new Vector3(...BIND_JOINTS.paunch).sub(new Vector3(...BIND_JOINTS.belly)).applyMatrix4(this.placement('belly'));
+  /** Where the middle of something soft would be if it never lagged behind him. */
+  resting(bone: SoftBone): Vector3 {
+    return offsetFrom(CARRIED_BY[bone], bone).applyMatrix4(this.placement(CARRIED_BY[bone]));
   }
 
   /** Moves it off that by `swing`, in character space. */
-  swingPaunch(swing: Vector3): void {
-    const { paunch } = this.bones;
-    const upright = new Quaternion().setFromRotationMatrix(this.placement('belly')).invert();
-    paunch.position.set(...BIND_JOINTS.paunch).sub(new Vector3(...BIND_JOINTS.belly)).add(swing.clone().applyQuaternion(upright));
+  swing(bone: SoftBone, swing: Vector3): void {
+    const upright = new Quaternion().setFromRotationMatrix(this.placement(CARRIED_BY[bone])).invert();
+    this.bones[bone].position.copy(offsetFrom(CARRIED_BY[bone], bone)).add(swing.clone().applyQuaternion(upright));
   }
 
   private poseTrunk(pose: Pose): void {
@@ -252,6 +251,12 @@ export class Rig {
     this.bones[limb.lower].quaternion.copy(upperRotation.invert().multiply(lowerRotation));
     return lowerRotation;
   }
+}
+
+const CARRIED_BY = { paunch: 'belly', breast: 'chest' } as const satisfies Record<SoftBone, BodyBone>;
+
+function offsetFrom(parent: BodyBone, bone: BodyBone): Vector3 {
+  return new Vector3(...BIND_JOINTS[bone]).sub(new Vector3(...BIND_JOINTS[parent]));
 }
 
 /** How far his toes stay flat on the floor as the heel comes up. A foot turned further than that is off the floor, and points. */

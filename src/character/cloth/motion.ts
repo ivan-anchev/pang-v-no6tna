@@ -1,7 +1,7 @@
 import { Matrix4 } from 'three';
 import type { ComputeNode, Node } from 'three/webgpu';
 import {
-  Fn, If, Loop, abs, clamp, dot, float, instanceIndex, length, max, min, mix, select, tanh, uint, uniform, uniformArray, vec3, vec4,
+  Fn, If, Loop, abs, clamp, dot, float, instanceIndex, length, max, min, mix, select, smoothstep, tanh, uint, uniform, uniformArray, vec3, vec4,
 } from 'three/tsl';
 import { BONE_NAMES } from '../rig/skeleton';
 import { BodyShapes, PART_COUNT, PER_PART } from './body-shapes';
@@ -13,6 +13,11 @@ import type { WornGarment } from './worn';
 const PULLS = 6;
 /** How far past the average of what its links want a vertex goes, which gets there in fewer passes. */
 const EAGERNESS = 1.35;
+/**
+ * Cloth that was draped squeezed to this share of its length, in the bend of an elbow say, lies in folds too fine for this
+ * mesh. It no longer pushes back there, or it would push through itself.
+ */
+const CRUSHED = { wholly: 0.56, notAtAll: 0.83 };
 /** How much still air slows the cloth, per second. */
 const AIR = 1.1;
 /** Thickness of the cloth against his own limb, and against another, which wears a sleeve or a leg of its own, in metres. */
@@ -167,6 +172,7 @@ export class ClothMotion {
   private pullTogether(source: Vectors, result: Vectors): ComputeNode {
     return Fn(() => {
       const here = source.element(instanceIndex).toVar();
+      const hangs = this.hanging.element(instanceIndex).xyz.toVar();
       const span = this.spans.element(instanceIndex);
       const [wanted, strength] = [vec3(0).toVar(), float(0).toVar()];
       Loop({ start: span.x, end: span.z, type: 'uint' }, ({ i }) => {
@@ -175,7 +181,9 @@ export class ClothMotion {
         const across = there.xyz.sub(here.xyz).toVar();
         const apart = max(length(across), 1e-6).toVar();
         const excess = apart.sub(link.y).toVar();
-        const stiffness = select(excess.greaterThan(0), link.z, link.w).toVar();
+        const hangsApart = length(this.hanging.element(uint(link.x)).xyz.sub(hangs));
+        const roomToPush = smoothstep(CRUSHED.wholly, CRUSHED.notAtAll, hangsApart.div(link.y));
+        const stiffness = select(excess.greaterThan(0), link.z, link.w.mul(roomToPush)).toVar();
         // Whatever is sewn on stays put, so its neighbour goes the whole way.
         const portion = float(1).div(there.w.add(1));
         wanted.addAssign(across.mul(excess.div(apart).mul(stiffness).mul(portion)));

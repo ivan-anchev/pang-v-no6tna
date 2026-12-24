@@ -8,6 +8,7 @@ import { createHair } from '../hair/create-hair';
 import { HairMotion } from '../materials/hair';
 import { createEyeball } from '../props/eyes';
 import { CENTIMETRE, HEAD_ORIGIN } from './head-space';
+import { cheekShare } from './cheeks';
 import type { Likeness } from './load-likeness';
 
 /** Where the bun starts and how far back it goes, along z in head space. */
@@ -19,13 +20,15 @@ const BEHIND_HIS_LIPS = 0x4a3a30;
 /** Everything on the head that isn't skin, in head space. */
 export interface HeadFittings {
   object: Group;
-  /** Moves the beard with the mouth it grows round, and swings what hangs loose. */
+  /** Swings what hangs loose at the back of his head. */
   hair: HairMotion;
+  /** Moves the beard with the mouth and cheeks it grows on. */
+  beard: HairMotion;
 }
 
 export function createHeadFittings(likeness: Likeness): HeadFittings {
   const object = new Group();
-  const hair = new HairMotion();
+  const [hair, face] = [new HairMotion(), new HairMotion()];
   const { scalp, loose, bun, beard, brows } = likeness.strands;
   object.add(
     ...likeness.eyes.map(placeEyeball),
@@ -34,15 +37,15 @@ export function createHeadFittings(likeness: Likeness): HeadFittings {
     createHair(scalp, { shine: 0.85, cover: 2, body: 'mass', loose: combedDown }, hair),
     createHair(loose, { shine: 0.9, cover: 1, body: 'wisps', loose: flyaway }, hair),
     createHair(bun, { shine: 0.85, cover: 2, body: 'mass', loose: hanging }, hair),
-    createHair(beard, { shine: 0.35, cover: 1, body: 'wisps', loose: combedDown }, hair),
+    createHair(beard, { shine: 0.35, cover: 1, body: 'wisps', loose: cheekShare }, face),
     createHair(brows, { shine: 0.35, cover: 1, body: 'wisps', loose: combedDown }, hair),
   );
-  return { object, hair };
+  return { object, hair, beard: face };
 }
 
 const combedDown = () => float(0);
 /** The bun gives more the further it hangs out from where it is tied. */
-const hanging = (at: Node<'vec3'>) => smoothstep(TIED_AT, FURTHEST_BACK, at.z);
+const hanging = (at: Node<'vec3'>) => smoothstep(FURTHEST_BACK, TIED_AT, at.z).oneMinus();
 const flyaway = (_at: Node<'vec3'>, along: Node<'float'>) => along.mul(along).mul(0.8);
 
 function placeEyeball(anchor: Object3D): Mesh {

@@ -16,6 +16,9 @@ const FUZZ_COLOUR = color(0xbea5a3);
 const RIBS_ROUND = 58;
 const ZIP_TEETH_PER_METRE = 3400;
 
+/** Makes the material for a surface that knows how deep in a fold each point lies. */
+export type CashmereMaker = (foldDepth: Node<'float'>) => MeshPhysicalNodeMaterial;
+
 /** Matte knit wool: no shine, light wrapping softly round folds, and a halo of fibre at grazing angles. `foldDepth` is how deep in a fold a point lies, in metres. */
 export function createCashmereMaterial(knit: Texture, foldDepth: Node<'float'>): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ color: CASHMERE_COLOUR, roughness: 1, metalness: 0, specularIntensity: 0.25, side: DoubleSide });

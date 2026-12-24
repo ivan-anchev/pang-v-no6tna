@@ -4,10 +4,10 @@ import {
   cameraProjectionMatrix, clamp, cross, diffuseColor, dot, float, fract, instanceIndex, length, mat3, max, min, mix, modelViewMatrix,
   normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniform, varying, vec3, vec4, vertexIndex,
 } from 'three/tsl';
-import { Vector2, Vector3 } from 'three';
+import { Vector2, type Vector3 } from 'three';
 import type { Polylines } from '../hair/polyline';
 import { reflected } from './lighting';
-import { movedFrom } from './moved-from';
+import { Moving, movedFrom } from './moved-from';
 
 export interface HairLook {
   /** Strength of the highlight that slides along the strands. */
@@ -36,15 +36,13 @@ const BODIES = { mass: { faintest: 1, kept: 0.12 }, wisps: { faintest: 0.07, kep
 export class HairMotion {
   readonly mouth = uniform(new Vector2());
   readonly mouthBefore = uniform(new Vector2());
-  readonly swing = uniform(new Vector3());
-  readonly swingBefore = uniform(new Vector3());
+  readonly swing = new Moving();
 
   /** Call once a frame, with how closed round a stick and how pursed his mouth is, and how far the hair has swung. */
   move([aroundStick, pursed]: readonly [number, number], swing: Vector3): void {
     this.mouthBefore.value.copy(this.mouth.value);
-    this.swingBefore.value.copy(this.swing.value);
     this.mouth.value.set(aroundStick, pursed);
-    this.swing.value.copy(swing);
+    this.swing.move(swing);
   }
 }
 
@@ -69,15 +67,15 @@ export function createHairMaterial(lines: Polylines, pointsPerStrand: number, lo
   const first = instanceIndex.mul(uint(pointsPerStrand));
   const point = first.add(step);
   const along = float(step).div(pointsPerStrand - 1);
-  const swung = (at: Node<'uint'>, mouth: HairMotion['mouth'], swing: HairMotion['swing']) => {
+  const swung = (at: Node<'uint'>, mouth: HairMotion['mouth'], swing: Moving['now']) => {
     const resting = lines.position(at, mouth).toVar();
     return resting.add(swing.mul(look.loose(resting, along)));
   };
-  const now = (at: Node<'uint'>) => swung(at, motion.mouth, motion.swing);
+  const now = (at: Node<'uint'>) => swung(at, motion.mouth, motion.swing.now);
   const next = select(step.equal(uint(pointsPerStrand - 1)), point, point.add(uint(1)));
   const before = select(step.equal(uint(0)), point, point.sub(uint(1)));
 
-  material.positionNode = movedFrom(swung(point, motion.mouthBefore, motion.swingBefore), now(point));
+  material.positionNode = movedFrom(swung(point, motion.mouthBefore, motion.swing.before), now(point));
 
   const centre = modelViewMatrix.mul(vec4(now(point), 1)).xyz.toVar();
   const tangent = normalize(mat3(modelViewMatrix).mul(now(next).sub(now(before)))).toVar();

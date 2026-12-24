@@ -1,0 +1,17 @@
+import type { Matrix4 } from 'three';
+import type { Pose } from './rig/pose';
+
+/** How his body is right now, for whatever trails behind it. */
+export interface Stance {
+  /** For each bone, from the bind pose to where it is, in the space he walks about in. */
+  matrices: readonly Matrix4[];
+  pose: Pose;
+}
+
+/** Something on or round him that takes its time to go where his body goes. */
+export interface Follower {
+  /** He has moved here over the last `seconds`. */
+  advance: (seconds: number, stance: Stance) => void;
+  /** He has been put here in one jump, and it is as if he had always been. */
+  settle: (stance: Stance) => void;
+}

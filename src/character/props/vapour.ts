@@ -2,7 +2,11 @@ import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry,
 import { MeshBasicNodeMaterial, type NodeMaterial } from 'three/webgpu';
 import { attribute, cameraProjectionMatrix, length, modelViewMatrix, positionGeometry, smoothstep, varying, vec3, vec4 } from 'three/tsl';
 import { createRandom } from '../../geometry/noise';
+import type { Follower, Stance } from '../following';
+import { LIPS, headToCharacter } from '../head/head-space';
 import { valueNoise } from '../materials/surface';
+import { BONE_INDEX } from '../rig/skeleton';
+import { Wind } from './wind';
 
 /** Puffs in the air at once, and how many he lets go each second at a full breath. */
 const MOST_PUFFS = 160;
@@ -10,13 +14,6 @@ const PUFFS_PER_SECOND = 95;
 const BREATH_SPEED = 1.25;
 /** How quickly still air stops a puff, per second. */
 const DRAG = 3.4;
-
-/** One breath's worth of air: where it leaves his lips, which way, and how strongly, from 0 to 1. */
-export interface Breath {
-  from: Vector3;
-  towards: Vector3;
-  strength: number;
-}
 
 interface Puff {
   at: Vector3;
@@ -28,15 +25,16 @@ interface Puff {
 
 /**
  * What he breathes out after a draw: thin aerosol that slows, spreads and is gone in about a second. It stays
- * where it was blown, so its positions are in the space he was put in, not the one that moves with him.
+ * where it was blown until he moves through it.
  */
-export class Vapour {
+export class Vapour implements Follower {
   readonly object: Mesh;
   private readonly puffs: Puff[] = [];
   private readonly random = createRandom(23);
   private readonly placed = new InstancedBufferAttribute(new Float32Array(MOST_PUFFS * 4), 4);
   private readonly faded = new InstancedBufferAttribute(new Float32Array(MOST_PUFFS * 2), 2);
   private readonly geometry = new InstancedBufferGeometry();
+  private readonly wind = new Wind();
   private due = 0;
 
   constructor() {
@@ -51,29 +49,34 @@ export class Vapour {
     this.object.renderOrder = 10;
   }
 
-  clear(): void {
+  settle(stance: Stance): void {
     this.puffs.length = 0;
+    this.wind.settle(stance);
     this.show();
   }
 
-  update(deltaSeconds: number, breath: Breath): void {
-    for (const puff of this.puffs) this.drift(puff, deltaSeconds);
+  advance(seconds: number, stance: Stance): void {
+    this.wind.advance(seconds, stance);
+    for (const puff of this.puffs) this.drift(puff, seconds);
     this.puffs.splice(0, this.puffs.length, ...this.puffs.filter(({ age, life }) => age < life));
-    this.due += deltaSeconds * PUFFS_PER_SECOND * breath.strength;
-    for (; this.due >= 1; this.due--) if (this.puffs.length < MOST_PUFFS) this.puffs.push(this.breatheOut(breath));
+    this.due += seconds * PUFFS_PER_SECOND * stance.pose.mouth[2];
+    for (; this.due >= 1; this.due--) if (this.puffs.length < MOST_PUFFS) this.puffs.push(this.breatheOut(stance));
     this.show();
   }
 
-  private breatheOut({ from, towards, strength }: Breath): Puff {
+  /** From between his lips, straight ahead of his face and a little down. */
+  private breatheOut({ matrices, pose: { mouth: [, , strength] } }: Stance): Puff {
+    const head = matrices[BONE_INDEX.head]!;
     const scatter = () => (this.random() - 0.5) * 0.2;
-    const direction = towards.clone().add(new Vector3(scatter(), scatter(), scatter())).normalize();
+    const direction = new Vector3(0, -0.12, 1).transformDirection(head).add(new Vector3(scatter(), scatter(), scatter())).normalize();
     const velocity = direction.multiplyScalar(BREATH_SPEED * (0.6 + 0.4 * strength) * (0.75 + 0.5 * this.random()));
-    return { at: from.clone(), velocity, age: 0, life: 0.7 + 0.6 * this.random(), seed: this.random() * 100 };
+    return { at: new Vector3(...headToCharacter(LIPS)).applyMatrix4(head), velocity, age: 0, life: 0.7 + 0.6 * this.random(), seed: this.random() * 100 };
   }
 
   private drift(puff: Puff, seconds: number): void {
     puff.age += seconds;
     puff.velocity.multiplyScalar(Math.exp(-DRAG * seconds));
+    this.wind.blow(puff.at, puff.velocity, seconds);
     puff.at.addScaledVector(puff.velocity, seconds);
     // Warm breath rises a little and curls as it goes.
     puff.at.y += 0.06 * seconds;

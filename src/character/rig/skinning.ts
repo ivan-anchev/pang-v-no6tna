@@ -1,4 +1,4 @@
-import type { Matrix4 } from 'three';
+import { Matrix4 } from 'three';
 import type { Vec3 } from '../../geometry/sdf';
 
 export interface SkinWeights {
@@ -77,6 +77,15 @@ function blendMatrix(out: Float64Array, skin: SkinWeights, matrices: readonly Ma
       for (let column = 0; column < 4; column++) out[row * 4 + column]! += weight * e[column * 4 + row]!;
   }
 }
+
+/** Where the bones carry something that is tied to them as the first vertex of `skin` is, but keeps its shape. */
+export function blendedMatrix(skin: SkinWeights, matrices: readonly Matrix4[]): Matrix4 {
+  const m = new Float64Array(12);
+  blendMatrix(m, skin, matrices, 0);
+  return new Matrix4().set(...(Array.from(m) as Rows), 0, 0, 0, 1);
+}
+
+type Rows = [number, number, number, number, number, number, number, number, number, number, number, number];
 
 export function skinPositions(positions: Float32Array, skin: SkinWeights, matrices: readonly Matrix4[], out: Float32Array): void {
   const m = new Float64Array(12);

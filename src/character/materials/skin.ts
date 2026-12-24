@@ -2,10 +2,11 @@ import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDire
 import type { Texture } from 'three';
 import {
   BRDF_GGX, attribute, clamp, diffuseColor, dot, dFdx, dFdy, float, max, mix, normalGeometry, normalView, normalize, positionGeometry,
-  positionView, positionViewDirection, pow, roughness, smoothstep, specularColor, specularF90, texture, uv, vec3, vec4, vertexColor,
+  positionLocal, positionPrevious, positionView, positionViewDirection, pow, roughness, smoothstep, specularColor, specularF90, texture, uv, vec3, vec4, vertexColor,
 } from 'three/tsl';
 import { reliefHeight, reliefSlope, tiltBySlope, triplanar } from './surface';
 import { litShare, reflected } from './lighting';
+import { movedFrom, type Moving } from './moved-from';
 
 /** Tiles of pore relief per metre of skin. */
 const PORE_SCALE = 34;
@@ -13,8 +14,12 @@ const PORE_SCALE = 34;
 /** Metres between the lowest and highest point the relief map can hold. */
 const RELIEF_DEPTH = 0.0008;
 
-/** Photographed skin, looked up by `uv`. */
-interface SkinMaps {
+/** Photographed skin, looked up by `uv`, on cheeks that lag behind his head. */
+interface Face {
+  cheeks: Moving;
+  /** How freely the skin gives at a point of the bind pose, from 0 to 1. */
+  gives: (at: Node<'vec3'>) => Node<'float'>;
+
   albedo: Texture;
   /** Fine height, 0.5 where the skin is level. */
   relief: Texture;
@@ -34,16 +39,23 @@ interface SkinTraits {
  * Skin that lets light in: red light carries furthest past the shadow line, thin ears glow when lit
  * from behind, and two highlights (oily film over rough skin) break up over pore relief.
  */
-export function createSkinMaterial(relief: Texture, maps?: SkinMaps): MeshPhysicalNodeMaterial {
+export function createSkinMaterial(relief: Texture, face?: Face): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ roughness: 1, metalness: 0, ior: 1.4 });
-  const traits = maps ? photographed(maps) : modelled();
+  const traits = face ? photographed(face) : modelled();
   const pores = triplanar(relief, positionGeometry.mul(PORE_SCALE), normalize(normalGeometry), 4);
   const poreDepth = float(0.75).sub(reliefHeight(pores)).mul(traits.pores);
-  const pitted = tiltBySlope(maps ? embossed(normalView, texture(maps.relief, uv()).r.mul(RELIEF_DEPTH)) : normalView, positionGeometry, reliefSlope(pores).mul(1.3).mul(traits.pores));
+  const pitted = tiltBySlope(face ? embossed(normalView, texture(face.relief, uv()).r.mul(RELIEF_DEPTH)) : normalView, positionGeometry, reliefSlope(pores).mul(1.3).mul(traits.pores));
   material.colorNode = vec4(traits.tone.mul(poreDepth.mul(-0.3).add(1)), 1);
   material.roughnessNode = clamp(traits.roughness.add(poreDepth.mul(0.25)), 0.2, 1);
+  if (face) material.positionNode = lagging(face);
   material.setupLightingModel = () => new SkinLighting(traits, pitted);
   return material;
+}
+
+/** The bones have already placed the skin; the cheeks trail behind that. */
+function lagging({ cheeks, gives }: Face): Node<'vec3'> {
+  const share = gives(positionGeometry).toVar();
+  return movedFrom(positionPrevious.add(cheeks.before.mul(share)), positionLocal.add(cheeks.now.mul(share)));
 }
 
 function modelled(): SkinTraits {
@@ -51,7 +63,7 @@ function modelled(): SkinTraits {
   return { tone: colour.rgb, roughness: surface.x, open: colour.a, translucency: surface.z, pores: surface.w };
 }
 
-function photographed({ albedo }: SkinMaps): SkinTraits {
+function photographed({ albedo }: Face): SkinTraits {
   const surface = attribute('_surface', 'vec4');
   return { tone: texture(albedo, uv()).rgb, roughness: surface.x, open: surface.y, translucency: surface.z, pores: surface.w };
 }

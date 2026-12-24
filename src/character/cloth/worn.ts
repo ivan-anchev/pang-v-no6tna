@@ -14,9 +14,9 @@ export interface WornGarment {
 }
 
 /** Puts the drapes that were made in batches back together, in the order their poses are listed in. */
-export function wornGarments(parts: Parts): { jacket: WornGarment; trousers: WornGarment } {
-  return {
-    jacket: {
+export function wornGarments(parts: Parts): WornGarment[] {
+  return [
+    {
       garment: parts.jacket,
       drapes: [
         ...parts.jacketAtRest, ...parts.jacketReaching, ...parts.jacketSwinging, ...parts.jacketLow, ...parts.jacketDrawing,
@@ -25,11 +25,11 @@ export function wornGarments(parts: Parts): { jacket: WornGarment; trousers: Wor
       poses: [BASE_DRAPE, ...Object.values(JACKET_DRAPES).flat()],
       movedBy: ['spine', 'belly', 'chest', 'clavicleL', 'clavicleR', 'upperArmL', 'upperArmR', 'forearmL', 'forearmR'],
     },
-    trousers: {
+    {
       garment: parts.trousers,
       drapes: [...parts.trousersAtRest, ...parts.trousersLunging, ...parts.trousersLow, ...parts.trousersLeaping],
       poses: [BASE_DRAPE, ...Object.values(TROUSER_DRAPES).flat()],
       movedBy: ['spine', 'thighL', 'thighR', 'shinL', 'shinR'],
     },
-  };
+  ];
 }
