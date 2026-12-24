@@ -117,6 +117,58 @@ describe.each([['on the spot', null, 0], ['forward', 'forward', 1.1], ['back', '
   });
 });
 
+describe('the split leap', () => {
+  const samples = perform([press(0, 'leap')], 1.4);
+  const leaping = during(samples, { legs: 'leap' });
+  const top = leaping.reduce((best, sample) => (sample.pose.hips[1] > best.pose.hips[1] ? sample : best));
+  /** How far a leg is from level, in radians, from the hips to the ankle. */
+  const slope = ({ joints }: Sample, foot: 'footL' | 'footR') => Math.asin((joints.hips.y - joints[foot].y) / joints.hips.distanceTo(joints[foot]));
+  const isSplit = (sample: Sample) => slope(sample, 'footL') < 0.35 && slope(sample, 'footR') < 0.35;
+
+  it('takes 0.82 s, and is off the floor within 0.08 s of the press', () => {
+    expect(leaping.at(-1)!.time).toBeCloseTo(0.82, 1);
+    expect(leaping.find(({ pose }) => Math.min(pose.footL[1], pose.footR[1]) > 0.002)!.time).toBeLessThan(0.08);
+  });
+
+  it('opens into a full split at the top, front leg ahead and back leg behind, and holds it', () => {
+    expect(isSplit(top)).toBe(true);
+    expect(top.joints.footL.z - top.joints.hips.z).toBeGreaterThan(0.75);
+    expect(top.joints.hips.z - top.joints.footR.z).toBeGreaterThan(0.75);
+    for (const [hip, knee, foot] of [['hips', 'shinL', 'footL'], ['hips', 'shinR', 'footR']] as const) {
+      const bend = top.joints[knee].clone().sub(top.joints[hip]).angleTo(top.joints[foot].clone().sub(top.joints[knee]));
+      expect(bend).toBeLessThan(0.4);
+    }
+    expect(leaping.filter(isSplit).length / 240).toBeGreaterThan(0.15);
+  });
+
+  it('carries his chest and head up over it, arms long, one ahead of him and the IQOS in the one behind', () => {
+    const { head, hips, handR, handL, upperArmR, upperArmL } = top.joints;
+    expect(Math.abs(head.z - hips.z)).toBeLessThan(0.1);
+    expect(top.doing.hands).toBe('open-arms');
+    expect(handR.z - upperArmR.z).toBeGreaterThan(0.45);
+    expect(upperArmL.z - handL.z).toBeGreaterThan(0.25);
+    expect(handL.distanceTo(upperArmL)).toBeGreaterThan(0.5);
+    expect(top.pose.wristL[1]).toBeGreaterThan(hips.y + 0.5);
+  });
+
+  it('lands on the front foot into a bent knee, and leaves his feet where they land', () => {
+    const down = leaping.filter(({ time, pose }) => time > top.time && pose.footL[1] < 0.0015);
+    expect(down[0]!.pose.footR[1]).toBeGreaterThan(0.1);
+    expect(Math.min(...down.map(({ pose }) => pose.hips[1]))).toBeLessThan(GUARD.hips[1] - 0.12);
+    expect(furthestSlide(samples)).toBeLessThan(PLANTED);
+  });
+
+  it('goes forward, and on the spot when he is held back', () => {
+    expect(samples.at(-1)!.place).toBeCloseTo(1.4, 2);
+    expect(perform([hold(0, { walk: 'back' }), press(0.001, 'leap'), hold(0.05, {})], 1.4).at(-1)!.place).toBeCloseTo(0, 1);
+  });
+
+  it('moves every joint without a stutter', () => {
+    const { moved } = worstPop(samples);
+    expect(moved.value, `${moved.joint} at ${moved.time}`).toBeLessThan(UNSEEN);
+  });
+});
+
 describe('the crouch', () => {
   const samples = perform([hold(0, { crouch: true }), hold(2, {})], 3.4);
   const down = samples.filter(({ time }) => time > 0.8 && time < 2);

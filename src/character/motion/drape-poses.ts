@@ -3,6 +3,7 @@ import {
   AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LIGHT_REACH, LOW_HEAVY_REACH, LOW_HEAVY_WINDUP, LOW_LIGHT_REACH,
 } from './moves/attacks';
 import { GUARD } from './guard';
+import { LEAPING_UP, SPLIT } from './moves/leap';
 import { DRAWING } from './moves/smoke';
 import { CROUCHED, TUCKED } from './moves/stances';
 
@@ -21,9 +22,11 @@ export const JACKET_DRAPES = {
   lowCoil: [LOW_HEAVY_WINDUP],
   lowPunches: [LOW_LIGHT_REACH, LOW_HEAVY_REACH],
   fromAbove: [AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH],
+  openArms: [SPLIT],
 } satisfies Record<string, readonly Pose[]>;
 
 export const TROUSER_DRAPES = {
   lunging: [HEAVY_WINDUP, HEAVY_REACH],
   low: [CROUCHED, TUCKED],
+  leaping: [LEAPING_UP, SPLIT],
 } satisfies Record<string, readonly Pose[]>;

@@ -1,7 +1,7 @@
-import type { Vec3 } from '../../../geometry/sdf';
 import type { PartialPose } from '../../rig/pose';
 import { GUARD } from '../guard';
 import { createMove, type Move } from '../track';
+import { footAt, riseOver, takeOffSpeed, trunkAt, trunkSpeed } from './flight';
 import { TUCKED } from './stances';
 
 /** How far a jump with a walk key held carries him, in metres. */
@@ -17,24 +17,8 @@ const DURATION = 0.65;
 /** From here on he is on both feet and may stay down instead of getting up. */
 export const LANDED = TOUCHDOWN + 0.035;
 
-/** Metres a second upwards as he leaves the floor: what it takes to stay up that long. */
-const FLIGHT = TOUCHDOWN - OFF_THE_FLOOR;
-const TAKE_OFF_SPEED = (9.81 * FLIGHT) / 2;
-/** Height gained by a body that leaves at that speed and lands at it again. */
-const RISE = 0.3125 * TAKE_OFF_SPEED * FLIGHT;
-
-/** How far forward and down the hand he guards with goes for every radian he leans. */
-const HAND_PER_LEAN = { ahead: 0.38, down: 0.3 };
-
-/** His hips, how far he leans in all, and the hand he guards with, which goes wherever those take it. */
-function trunkAt(height: number, along: number, lean = GUARD.hipsTurn[0] + GUARD.torsoTurn[0]): PartialPose {
-  const { hips, wristL, hipsTurn, torsoTurn } = GUARD;
-  const more = lean - hipsTurn[0] - torsoTurn[0];
-  return { hips: [hips[0], height, hips[2] + along], wristL: [wristL[0], wristL[1] + height - hips[1] - HAND_PER_LEAN.down * more, wristL[2] + along + HAND_PER_LEAN.ahead * more] };
-}
-
-const trunkSpeed = (up: number, along: number): PartialPose => ({ hips: [0, up, along], wristL: [0, up, along] });
-const footAt = ([x, , z]: Vec3, height: number, along: number): Vec3 => [x, height, z + along];
+const TAKE_OFF_SPEED = takeOffSpeed(TOUCHDOWN - OFF_THE_FLOOR);
+const RISE = riseOver(TOUCHDOWN - OFF_THE_FLOOR);
 
 /** A jump that lands him `distance` metres further forward, or back when it is negative. */
 export function createJump(distance: number): Move {

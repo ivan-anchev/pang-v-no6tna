@@ -22,6 +22,7 @@ type Hold = keyof typeof HOLDS;
 
 const PRESSES: Record<Press, Control> = {
   jump: { key: 'W', label: 'Jump', codes: ['KeyW', 'ArrowUp'], plays: 'jump' },
+  leap: { key: 'I', label: 'Leap', codes: ['KeyI'], plays: 'leap' },
   light: { key: 'J', label: 'Light', codes: ['KeyJ'], plays: 'light' },
   heavy: { key: 'K', label: 'Heavy', codes: ['KeyK'], plays: 'heavy' },
   smoke: { key: 'L', label: 'Smoke', codes: ['KeyL'], plays: 'smoke' },
@@ -55,14 +56,14 @@ export function createHud(): Hud {
 
   const viewButtons = VIEWS.map((view, i) => ({ view, button: keyButton(String(i + 1), VIEW_LABELS[view]) }));
   const holdButtons = { back: buttonFor(HOLDS.back), forward: buttonFor(HOLDS.forward), crouch: buttonFor(HOLDS.crouch) };
-  const pressButtons = { jump: buttonFor(PRESSES.jump), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), smoke: buttonFor(PRESSES.smoke) };
+  const pressButtons = { jump: buttonFor(PRESSES.jump), leap: buttonFor(PRESSES.leap), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), smoke: buttonFor(PRESSES.smoke) };
   const playButtons = [
     ...entriesOf(holdButtons).map(([hold, button]) => ({ plays: HOLDS[hold].plays as Legs | Hands, button })),
     ...entriesOf(pressButtons).map(([press, button]) => ({ plays: PRESSES[press].plays, button })),
   ];
   const sunglasses = keyButton('G', 'Sunglasses');
   panel.append(
-    group('Move', holdButtons.back, holdButtons.forward, pressButtons.jump, holdButtons.crouch),
+    group('Move', holdButtons.back, holdButtons.forward, pressButtons.jump, pressButtons.leap, holdButtons.crouch),
     group('Act', pressButtons.light, pressButtons.heavy, pressButtons.smoke),
     group('View', ...viewButtons.map(({ button }) => button)),
     group('Wear', sunglasses),

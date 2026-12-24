@@ -16,7 +16,11 @@ const LEGS: Record<Legs, (at: number) => Input> = {
   'walk-back': (at) => hold(at, { walk: 'back' }),
   crouch: (at) => hold(at, { crouch: true }),
   jump: (at) => press(at, 'jump'),
+  leap: (at) => press(at, 'leap'),
 };
+/** What takes him off the floor breaks off a smoke, and waits until he is back on it. */
+const isLeaving = (legs: Legs) => legs === 'jump' || legs === 'leap';
+const startOn = (legs: Legs) => (isLeaving(legs) ? 0.08 : 0.5);
 const LEGS_NAMES = Object.keys(LEGS) as Legs[];
 const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.33, over: 0.75 }, smoke: { lands: 0.25, over: 1.5 } };
 const ACT_NAMES = Object.keys(ACTS) as ActName[];
@@ -41,7 +45,7 @@ function expectRoomForTheIqos(samples: readonly Sample[]): void {
 }
 
 describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
-  const START = legs === 'jump' ? 0.08 : 0.5;
+  const START = startOn(legs);
   const plain = perform([LEGS[legs](0)], 2.4);
 
   describe.each(ACT_NAMES)('a %s', (act) => {
@@ -82,12 +86,11 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
     });
 
     it.each(LEGS_NAMES)('goes on through a change to a %s', (next) => {
-      // A second jump waits for the first to be over; that one belongs to the presses.
-      const longest = legs === 'jump' && next === 'jump' ? 0.4 : over;
+      // A second take-off waits for the first to be over; that one belongs to the presses.
+      const longest = isLeaving(legs) && isLeaving(next) ? 0.4 : over;
       for (const later of [0.03, 0.09, 0.16, 0.24, 0.32, 0.42, 0.6].filter((time) => time < longest)) {
         const changed = perform([LEGS[legs](0), press(START, act), LEGS[next](START + later)], START + Math.max(over, later + 0.8) + 0.2);
-        // Only a jump breaks anything off, and that is a smoke.
-        const cutShort = act === 'smoke' && next === 'jump' && legs !== 'jump';
+        const cutShort = act === 'smoke' && isLeaving(next) && !isLeaving(legs);
         const end = changed.filter(({ doing }) => doing.hands === act).at(-1)!.time - START;
         expect(end).toBeCloseTo(cutShort ? later : over, 1);
         expectToBeClean(changed);
@@ -107,7 +110,7 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
 
 describe('the punches of each stance', () => {
   const landed = (legs: Legs, act: 'light' | 'heavy') => {
-    const start = legs === 'jump' ? 0.08 : 0.5;
+    const start = startOn(legs);
     const samples = perform([LEGS[legs](0), press(start, act)], 1.2);
     return samples.find(({ time }) => time >= start + ACTS[act].lands)!.joints;
   };
@@ -126,7 +129,7 @@ describe('the punches of each stance', () => {
 
 describe('from one thing his hands do into another', () => {
   it.each(LEGS_NAMES)('is clean with his legs in a %s', (legs) => {
-    const start = legs === 'jump' ? 0.08 : 0.5;
+    const start = startOn(legs);
     for (const [first, second, later] of [
       ['smoke', 'light', 0.05], ['smoke', 'light', 0.2], ['smoke', 'light', 0.35], ['smoke', 'heavy', 0.12], ['smoke', 'heavy', 0.4], ['smoke', 'heavy', 0.62], ['smoke', 'light', 0.9],
       ['light', 'light', 0.15], ['light', 'heavy', 0.15], ['light', 'heavy', 0.22], ['light', 'smoke', 0.25], ['heavy', 'light', 0.7],

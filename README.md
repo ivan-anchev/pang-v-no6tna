@@ -1,6 +1,6 @@
 # pang-v
 
-A browser prototype of one fighter, Xiao Pang, for a side-camera fighting game. He stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, throws a quick straight right and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air. Built with TypeScript, three.js and Vite.
+A browser prototype of one fighter, Xiao Pang, for a side-camera fighting game. He stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, throws a quick straight right and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air. Built with TypeScript, three.js and Vite.
 
 ## Run it
 
@@ -28,10 +28,11 @@ His head comes from private files that are not in this repository. Without them 
 |---|---|
 | `A` `D` or `←` `→` | Walk back and forward while held |
 | `W` or `↑` | Jump, or jump back or forward with a walk key held |
+| `I` | Split leap: forward, or on the spot with back held |
 | `S` or `↓` | Crouch while held |
 | `J` | Light punch |
 | `K` | Heavy punch |
-| `L` | Smoke; a punch or a jump breaks it off |
+| `L` | Smoke; a punch, a jump or a leap breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
 | `G` | Sunglasses on or off |
 | Drag, scroll | Orbit, zoom |
@@ -41,7 +42,7 @@ Punches and the smoke work standing, walking, crouching and in the air, and the 
 The address can open the page on an exact picture. Options combine with `&`:
 
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
-- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch` or `jump`) and of what his hands do (`guard`, `light`, `heavy` or `smoke`), in seconds. Either half can be left out.
+- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `smoke` or the leap's `open-arms`), in seconds. Either half can be left out.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
 - `#sunglasses=off` takes them off.
 

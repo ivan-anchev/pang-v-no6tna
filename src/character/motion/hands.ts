@@ -2,27 +2,30 @@ import { mapPose, type Pose } from '../rig/pose';
 import type { Act, Addition, Stance } from './act';
 import { Transition, motionOf } from './blend';
 import { GUARD } from './guard';
+import type { Leaving } from './legs';
 import { ATTACKS, type Attack } from './moves/attacks';
+import { OPEN_ARMS } from './moves/leap';
 import { SMOKE } from './moves/smoke';
 import { Remembered } from './remembered';
 import type { Move } from './track';
 
 /** What his upper body plays once when asked for. */
 export type ActName = Attack | 'smoke';
-/** What his upper body does, whatever his legs are doing. */
-export type Hands = 'guard' | ActName;
+/** What his upper body does, whatever his legs are doing. A leap opens his arms of its own accord. */
+export type Hands = 'guard' | 'open-arms' | ActName;
 
-const ACTS: Record<ActName, Act> = { ...ATTACKS, smoke: SMOKE };
+const ACTS: Record<Exclude<Hands, 'guard'>, Act> = { ...ATTACKS, smoke: SMOKE, 'open-arms': OPEN_ARMS };
 export const HANDS = ['guard', ...Object.keys(ACTS)] as Hands[];
 
 /** How long his upper body takes to pass into each from whatever it was doing. */
-const EASE_IN: Record<Hands, number> = { guard: 0.08, light: 0.05, heavy: 0.06, smoke: 0.06 };
+const EASE_IN: Record<Hands, number> = { guard: 0.08, light: 0.05, heavy: 0.06, smoke: 0.06, 'open-arms': 0.06 };
 
 /** When each lets the others in before it is over, in seconds from its start. */
-const GIVES_WAY: Record<ActName, Partial<Record<ActName, number>>> = {
+const GIVES_WAY: Record<Exclude<Hands, 'guard'>, Partial<Record<ActName, number>>> = {
   light: { light: 0.15, heavy: 0.15 },
   heavy: {},
   smoke: { light: 0, heavy: 0 },
+  'open-arms': { light: 0, heavy: 0, smoke: 0 },
 };
 
 const GUARDING: Addition = { duration: Infinity, sample: () => NOTHING };
@@ -55,8 +58,11 @@ export class HandsLayer {
     else this.early.keep(act);
   }
 
-  breakOffSmoke(): void {
-    if (this.current === 'smoke') this.enter('guard');
+  /** A jump or a leap breaks off a smoke, and a leap opens his arms unless they are busy with a punch. */
+  onTakeOff(how: Leaving): void {
+    const free = this.current === 'guard' || this.current === 'smoke';
+    if (free && how === 'leap') this.enter('open-arms');
+    else if (this.current === 'smoke') this.enter('guard');
   }
 
   advance(deltaSeconds: number): void {

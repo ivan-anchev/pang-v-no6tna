@@ -23,6 +23,23 @@ describe('a smoke', () => {
   });
 });
 
+describe('a leap', () => {
+  it('breaks off a smoke to open his arms, and lets any act take them back', () => {
+    expect(doingAt([press(0, 'smoke'), press(0.4, 'leap')], 0.41)).toEqual({ legs: 'leap', hands: 'open-arms' });
+    for (const act of ['light', 'heavy', 'smoke'] as const)
+      expect(doingAt([press(0, 'leap'), press(0.2, act)], 0.21)).toEqual({ legs: 'leap', hands: act });
+  });
+
+  it('leaves a punch alone', () => {
+    expect(doingAt([press(0, 'heavy'), press(0.1, 'leap')], 0.2)).toEqual({ legs: 'leap', hands: 'heavy' });
+  });
+
+  it('can be asked for a little before a jump is over, and passes into a held crouch as he lands', () => {
+    expect(doingAt([press(0, 'jump'), press(0.55, 'leap')], 0.7).legs).toBe('leap');
+    expect(doingAt([press(0, 'leap'), hold(0.3, { crouch: true })], 0.65).legs).toBe('crouch');
+  });
+});
+
 describe('a light punch', () => {
   it.each(['light', 'heavy'] as const)('chains into a %s once it has landed', (next) => {
     const samples = perform([press(0, 'light'), press(0.05, next)], 0.6);

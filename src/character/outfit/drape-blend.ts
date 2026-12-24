@@ -18,12 +18,12 @@ interface DrapedGarment {
 export function garmentsOf(parts: Parts): DrapedGarment[] {
   return [
     {
-      part: { ...parts.jacket, morphs: [...parts.jacketReaching, ...parts.jacketSwinging, ...parts.jacketLow, ...parts.jacketDrawing, ...parts.jacketLowCoil, ...parts.jacketLowPunches, ...parts.jacketFromAbove] },
+      part: { ...parts.jacket, morphs: [...parts.jacketReaching, ...parts.jacketSwinging, ...parts.jacketLow, ...parts.jacketDrawing, ...parts.jacketLowCoil, ...parts.jacketLowPunches, ...parts.jacketFromAbove, ...parts.jacketOpenArms] },
       poses: Object.values(JACKET_DRAPES).flat(),
       movedBy: ['spine', 'belly', 'chest', 'clavicleL', 'clavicleR', 'upperArmL', 'upperArmR', 'forearmL', 'forearmR'],
     },
     {
-      part: { ...parts.trousers, morphs: [...parts.trousersLunging, ...parts.trousersLow] },
+      part: { ...parts.trousers, morphs: [...parts.trousersLunging, ...parts.trousersLow, ...parts.trousersLeaping] },
       poses: Object.values(TROUSER_DRAPES).flat(),
       movedBy: ['spine', 'thighL', 'thighR', 'shinL', 'shinR'],
     },

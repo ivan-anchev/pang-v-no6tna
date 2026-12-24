@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
-import type { Vec3 } from '../../geometry/sdf';
+import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { bladeFollowing, pointArm } from './arm';
 import type { Pose } from './pose';
 import {
@@ -15,8 +15,14 @@ const STRETCH = { from: 0.97, to: 0.997 };
 /** How far short of that his legs are kept, by letting his hips down, and over how many metres that sets in. */
 const LEG_REACH = { share: 0.975, softness: 0.03 };
 
+/** Up to one height off the floor a foot holds his hips down that way, and from the other on it swings freely, in metres. */
+const HOLDS_HIM_DOWN = { full: 0.05, none: 0.9 };
+
 /** How far his belly lets him fold forwards, hips and trunk together, in radians, and over how much that sets in. */
 const FOLD = { most: 0.78, softness: 0.06 };
+
+/** Up to one heel lift his toes stay flat on the floor, and from the other on they are in line with the foot, in radians. */
+const TOES = { flatUpTo: 0.9, pointFrom: 1.7 };
 
 /** Sole of the shoe below the ball-of-foot joint. */
 const BALL_HEIGHT = 0.03;
@@ -124,7 +130,7 @@ export class Rig {
     head.quaternion.setFromEuler(euler(pose.headTurn));
   }
 
-  /** How much too high his hips are for both feet to be where they should. */
+  /** How much too high his hips are for the feet he stands on to be where they should. One in the air doesn't hold him down. */
   private beyondHisLegs(pose: Pose): number {
     const over = SIDES.map((side) => {
       const { upper, upperLength, lowerLength } = this.legs[side];
@@ -132,9 +138,10 @@ export class Rig {
       const ankle = this.footPlacement(pose, side).ankle;
       const reach = (upperLength + lowerLength) * LEG_REACH.share;
       const sideways = Math.min(Math.hypot(hip.x - ankle.x, hip.z - ankle.z), reach * 0.95);
-      return hip.y - ankle.y - Math.sqrt(reach ** 2 - sideways ** 2);
+      const holds = smoothstep(HOLDS_HIM_DOWN.none, HOLDS_HIM_DOWN.full, pose[`foot${side}`][1]);
+      return holds * softExcess(hip.y - ankle.y - Math.sqrt(reach ** 2 - sideways ** 2), LEG_REACH.softness);
     });
-    return softExcess(Math.max(...over), LEG_REACH.softness);
+    return Math.max(...over);
   }
 
   /** `sunk` is how far his trunk is below where the pose has it. */
@@ -209,10 +216,13 @@ export class Rig {
   private poseLeg(pose: Pose, side: Side): void {
     const [lift, , kneeDrift] = pose[`footTurn${side}`];
     const { heading, foot, ankle } = this.footPlacement(pose, side);
-    const knee = new Vector3(0, 0, 1).applyQuaternion(heading).add(new Vector3(kneeDrift, 0, 0));
+    const hip = new Vector3().setFromMatrixPosition(this.placement(this.legs[side].upper));
+    // His knee points ahead of him under a leg he stands on, and swings up or back with the leg.
+    const swing = new Quaternion().setFromUnitVectors(new Vector3(0, -1, 0), ankle.clone().sub(hip).normalize());
+    const knee = new Vector3(0, 0, 1).applyQuaternion(heading).add(new Vector3(kneeDrift, 0, 0)).applyQuaternion(swing);
     const lowerRotation = this.reachLimb(this.legs[side], ankle, knee);
     this.bones[`foot${side}`].quaternion.copy(lowerRotation.invert().multiply(foot));
-    this.bones[`toes${side}`].quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -lift);
+    this.bones[`toes${side}`].quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -toeBend(lift));
   }
 
   /** Points the limb at the target with its middle joint towards `pole`; returns the lower segment's rotation. */
@@ -242,6 +252,11 @@ export class Rig {
     this.bones[limb.lower].quaternion.copy(upperRotation.invert().multiply(lowerRotation));
     return lowerRotation;
   }
+}
+
+/** How far his toes stay flat on the floor as the heel comes up. A foot turned further than that is off the floor, and points. */
+function toeBend(lift: number): number {
+  return lift * smoothstep(TOES.pointFrom, TOES.flatUpTo, lift);
 }
 
 /** What is above 0 of `over`, setting in smoothly around it. */

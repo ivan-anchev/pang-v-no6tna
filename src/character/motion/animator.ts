@@ -1,12 +1,13 @@
+import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { addPose, type Pose } from '../rig/pose';
 import { GUARD } from './guard';
 import { HandsLayer, type ActName, type Hands } from './hands';
 import { Heft } from './heft';
 import { withIdle } from './idle';
-import { LegsLayer, type Held, type Legs } from './legs';
+import { LegsLayer, type Held, type Leaving, type Legs } from './legs';
 
 /** What plays once when asked for. */
-export type Press = ActName | 'jump';
+export type Press = ActName | Leaving;
 
 /** What he is doing: his legs and his upper body each go their own way, in any pairing. */
 export interface Doing {
@@ -23,10 +24,10 @@ export interface Moment extends Doing {
 /**
  * Decides what he does and where he stands. His legs hold him up in some pose and place, and what his upper body does
  * is added to that. The two only meet at the start of something: a punch is thrown to suit the stance he is in
- * and may take a step with it if he is standing still, and a jump breaks off a smoke. The idle's sway and the drag of his own weight go on top of everything.
+ * and may take a step with it if he is standing still, and leaving the floor breaks off a smoke. The idle's sway and the drag of his own weight go on top of everything.
  */
 export class Animator {
-  private readonly legs = new LegsLayer(() => this.hands.breakOffSmoke());
+  private readonly legs = new LegsLayer((how) => this.hands.onTakeOff(how));
   private readonly hands = new HandsLayer({
     stance: () => this.legs.stance,
     onFootwork: (footwork) => this.legs.stepAlong(footwork),
@@ -54,7 +55,7 @@ export class Animator {
 
   /** Starts a move at once, or as soon as he can if that is within a moment. */
   press(press: Press): void {
-    if (press === 'jump') this.legs.jump();
+    if (press === 'jump' || press === 'leap') this.legs.takeOff(press);
     else this.hands.start(press);
   }
 
@@ -84,8 +85,18 @@ export class Animator {
 
   /** How he carries himself, before the idle and his weight have their say. */
   private bearing(): Pose {
-    return addPose(this.legs.poseIn(0), this.hands.additionIn(0));
+    const legs = this.legs.poseIn(0);
+    const hands = this.hands.additionIn(0);
+    return addPose(addPose(legs, hands), { footL: carriedBy(hands.hips, legs.footL), footR: carriedBy(hands.hips, legs.footR) });
   }
+}
+
+/** From where to where up from the floor a foot goes from staying put to going wherever his hips are thrown, in metres. */
+const LOOSE = { from: 0.08, to: 0.6 };
+
+function carriedBy([x, y, z]: Vec3, foot: Vec3): Vec3 {
+  const share = smoothstep(LOOSE.from, LOOSE.to, foot[1]);
+  return [x * share, y * share, z * share];
 }
 
 /** Standing in his guard. */
