@@ -13,6 +13,7 @@ import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion
 import type { Pose } from './rig/pose';
 import { BONE_NAMES } from './rig/skeleton';
 import type { SkinnedPart } from './skinned-part';
+import { letPageDraw } from './let-page-draw';
 import { guardReach } from './standing-apart';
 import { toSkinnedGeometry } from './to-buffer-geometry';
 
@@ -63,7 +64,8 @@ export async function createFighter<Parts>(renderer: WebGPURenderer, definition:
   return assemble(renderer, definition, parts, likeness);
 }
 
-function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition<Parts>, parts: Parts, likeness: Likeness | null): Fighter {
+/** He is put together piece by piece, as others may be on screen meanwhile. */
+async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition<Parts>, parts: Parts, likeness: Likeness | null): Promise<Fighter> {
   const rig = definition.createRig(parts);
   const object = new Group();
   object.name = definition.name;
@@ -88,7 +90,8 @@ function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition
 
   const { loose, followers: worn, sunglasses, seenClose } = definition.dress(parts, { renderer, rig, wear });
   for (const each of loose) object.add(each);
-  const head = likeness && createHead(likeness, definition.head, bind);
+  await letPageDraw();
+  const head = likeness && await createHead(likeness, definition.head, bind);
   if (head) {
     rig.bones.head.add(definition.head.space.groupOn('head').add(head.fittings, sunglasses));
     details.push(head.detail);
@@ -130,6 +133,7 @@ function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition
     seek(AT_REST);
   };
   const reach = guardReach(rig, definition.moves);
+  await letPageDraw();
   takePlace(stood, facing);
   return {
     object,

@@ -7,6 +7,7 @@ import { Detail } from '../detail';
 import type { Follower } from '../following';
 import { coarserTriangles } from '../../geometry/coarser';
 import { createHair } from '../hair/create-hair';
+import { letPageDraw } from '../let-page-draw';
 import { HairOnFace } from '../materials/hair';
 import { createSkinMaterial } from '../materials/skin';
 import { skinRelief } from '../materials/textures';
@@ -29,13 +30,19 @@ export interface Head {
   followers: readonly Follower[];
 }
 
-/** Puts a head together. `wear` ties its skin to his bones. */
-export function createHead(likeness: Likeness, look: HeadLook, wear: (skin: BufferGeometry, material: Material) => SkinnedMesh): Head {
+/** Puts a head together, piece by piece so that the page never stands still for long. `wear` ties its skin to his bones. */
+export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin: BufferGeometry, material: Material) => SkinnedMesh): Promise<Head> {
   const cheeks = new Swing(look.space, look.cheeks);
   const skin = wear(bindSkin(likeness.skin, look), createSkinMaterial(skinRelief('face'), {
     face: { ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) },
   }));
-  const eyes = likeness.eyes.map((anchor) => placeEyeball(anchor, look.eyes));
+  const detail = new Detail(skin.geometry, coarserSkin(skin.geometry));
+  const eyes: Mesh[] = [];
+  for (const anchor of likeness.eyes) {
+    await letPageDraw();
+    eyes.push(placeEyeball(anchor, look.eyes));
+  }
+  await letPageDraw();
   const insideMouth = new Group().add(
     new Mesh(likeness.teeth, new MeshPhysicalMaterial({ color: BEHIND_HIS_LIPS, roughness: 0.5, envMapIntensity: 0.2 })),
     new Mesh(likeness.gums, new MeshPhysicalMaterial({ color: 0x5a2522, roughness: 0.4 })),
@@ -50,7 +57,7 @@ export function createHead(likeness: Likeness, look: HeadLook, wear: (skin: Buff
   return {
     fittings: new Group().add(...eyes, insideMouth, ...hair, ...worn),
     insideMouth,
-    detail: new Detail(skin.geometry, coarserSkin(skin.geometry)),
+    detail,
     followers: [new Face({ skin, eyes }), cheeks, onFace, ...followers],
   };
 }

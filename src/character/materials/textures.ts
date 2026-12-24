@@ -44,8 +44,18 @@ const GRAIN = {
   hands: { cells: 31, pit: 0.3, lines: 0.32 },
 } satisfies Record<string, Grain>;
 
-/** Pores and the fine crossed lines between them: a wrapped cellular pattern. */
+/** Each kind once it has been worked out. It is the same on everyone. */
+const skinReliefs = new Map<keyof typeof GRAIN, DataTexture>();
+
+/** Pores and the fine crossed lines between them. */
 export function skinRelief(of: keyof typeof GRAIN): DataTexture {
+  const relief = skinReliefs.get(of) ?? createSkinRelief(of);
+  skinReliefs.set(of, relief);
+  return relief;
+}
+
+/** A wrapped cellular pattern. */
+function createSkinRelief(of: keyof typeof GRAIN): DataTexture {
   const { cells, pit: pitDepth, lines: lineDepth } = GRAIN[of];
   const random = createRandom(71);
   const pores = Array.from({ length: cells * cells }, () => ({ x: random(), y: random(), size: 0.5 + 0.8 * random() }));
