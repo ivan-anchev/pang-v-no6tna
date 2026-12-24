@@ -9,7 +9,7 @@ const BODY_BONES = [
   ['hips', null, [0, 1.0, 0]],
   ['spine', 'hips', [0, 1.1, -0.005]],
   ['belly', 'spine', [0, 1.22, -0.005]],
-  ['paunch', 'belly', [0, 1.1, 0.12]],
+  ['paunch', 'belly', [0, 1.11, 0.11]],
   ['chest', 'belly', [0, 1.35, -0.01]],
   ['breast', 'chest', [0, 1.4, 0.1]],
   ['neck', 'chest', [0, 1.545, -0.012]],

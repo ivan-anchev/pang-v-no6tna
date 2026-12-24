@@ -74,26 +74,26 @@ function sleeve(x: number, y: number, z: number): number {
   const ax = Math.abs(x);
   const toCuff = SLEEVE_LENGTH - downSleeve(x, y, z);
   const gather = 1 - smoothstep(CUFF_RIB * 0.75, CUFF_RIB + 0.055, toCuff);
-  const upper = taperedCapsule(ax, y, z, 0.15, 1.43, -0.012, ELBOW[0], ELBOW[1], ELBOW[2], 0.097, 0.083);
-  const lower = taperedCapsule(ax, y, z, ELBOW[0], ELBOW[1], ELBOW[2], ...BEYOND_WRIST, 0.083, 0.062);
+  const upper = taperedCapsule(ax, y, z, 0.15, 1.43, -0.012, ELBOW[0], ELBOW[1], ELBOW[2], 0.093, 0.0795);
+  const lower = taperedCapsule(ax, y, z, ELBOW[0], ELBOW[1], ELBOW[2], ...BEYOND_WRIST, 0.0795, 0.061);
   return smin(upper, lower, 0.03) + gather * 0.02;
 }
 
 function torso(x: number, y: number, z: number): number {
   const ax = Math.abs(x);
   // Boxy track jacket: over a broad back and chest, then straight down round the belly to a gathered hem.
-  let d = taperedCapsule(ax, y, z, 0, 1.36, 0.008, 0.102, 1.355, 0.0, 0.172, 0.16);
-  d = smin(d, taperedCapsule(ax, y, z, 0, 1.18, 0.056, 0.098, 1.18, 0.028, 0.193, 0.17), 0.09);
-  d = smin(d, taperedCapsule(ax, y, z, 0, 1.055, 0.052, 0.102, 1.055, 0.02, 0.195, 0.17), 0.09);
-  d = smin(d, taperedCapsule(ax, y, z, 0.045, 1.5, -0.027, 0.165, 1.436, -0.018, 0.064, 0.082), 0.06);
-  d = smin(d, taperedCapsule(ax, y, z, 0, 0.9, -0.004, 0.1, 0.9, -0.012, 0.178, 0.166), 0.05);
+  let d = taperedCapsule(ax, y, z, 0, 1.36, 0.005, 0.097, 1.355, 0.0, 0.162, 0.1535);
+  d = smin(d, taperedCapsule(ax, y, z, 0, 1.18, 0.044, 0.088, 1.18, 0.027, 0.178, 0.163), 0.09);
+  d = smin(d, taperedCapsule(ax, y, z, 0, 1.055, 0.04, 0.0925, 1.055, 0.017, 0.1805, 0.1635), 0.09);
+  d = smin(d, taperedCapsule(ax, y, z, 0.045, 1.5, -0.027, 0.162, 1.438, -0.018, 0.063, 0.079), 0.06);
+  d = smin(d, taperedCapsule(ax, y, z, 0, 0.9, -0.008, 0.093, 0.9, -0.013, 0.169, 0.16), 0.05);
   const gather = 1 - smoothstep(JACKET_HEM + HEM_RIB * 0.7, JACKET_HEM + HEM_RIB + 0.05, y);
   return d + gather * 0.008;
 }
 
 /** Distance past the seam a sleeve is set in with. The shoulder is cut wide, so it lies a little way down his arm and runs out under it. */
 function armhole(x: number, y: number): number {
-  return Math.abs(x) - 0.232 - 0.075 * smoothstep(1.44, 1.22, y);
+  return Math.abs(x) - 0.223 - 0.079 * smoothstep(1.44, 1.22, y);
 }
 
 /** The body stops just above the seam, inside the collar, and stays open where the zip is. */
@@ -135,7 +135,7 @@ export const JACKET: GarmentPattern = {
   zip: (x, y, z) => ({ across: z > 0 && y < ZIP_TOP ? x : Math.sign(x) || 1, parted: insideOpening(x, y, z) + 0.0035 }),
   rib: jacketRib,
   strips: [
-    ...slitPocket((t) => [0.168 - (t - 0.5) * 0.052, 1.07 + (t - 0.5) * 0.13], 26),
+    ...slitPocket((t) => [0.16 - (t - 0.5) * 0.052, 1.07 + (t - 0.5) * 0.13], 26),
     // Beside the zip the cloth is folded back under itself.
     { line: (t) => [0.0066, lerp(JACKET_HEM + 0.003, ZIP_TOP - 0.004, t)], steps: 90, profile: [[0, 0], [0.0003, 0.0019], [0.0016, 0.0028], [0.0036, 0.0024], [0.0064, 0]] },
   ],
@@ -173,8 +173,8 @@ function aboveCuff(y: number, z: number): number {
 function trouserLeg(x: number, y: number, z: number): number {
   const ax = Math.abs(x);
   const gather = 1 - smoothstep(0.0, 0.07, aboveCuff(y, z));
-  let d = taperedCapsule(ax, y, z, HIP[0] + 0.026, 0.86, -0.008, KNEE[0] + 0.006, KNEE[1], KNEE[2] - 0.006, 0.124, 0.109);
-  d = smin(d, taperedCapsule(ax, y, z, KNEE[0] + 0.006, KNEE[1], KNEE[2] - 0.006, ANKLE[0], 0.04, ANKLE[2] + 0.004, 0.109, 0.102), 0.03);
+  let d = taperedCapsule(ax, y, z, HIP[0] + 0.025, 0.86, -0.008, KNEE[0] + 0.005, KNEE[1], KNEE[2] - 0.005, 0.1195, 0.105);
+  d = smin(d, taperedCapsule(ax, y, z, KNEE[0] + 0.005, KNEE[1], KNEE[2] - 0.005, ANKLE[0], 0.04, ANKLE[2] + 0.004, 0.105, 0.1015), 0.03);
   return d + gather * 0.006 - breaks(x, y, z);
 }
 
@@ -197,8 +197,8 @@ function breaks(x: number, y: number, z: number): number {
 export const TROUSERS: GarmentPattern = {
   shape: (x, y, z) => {
     const ax = Math.abs(x);
-    let seat = taperedCapsule(ax, y, z, 0, 1.0, 0.0, 0.086, 1.0, -0.008, 0.14, 0.138);
-    seat = smin(seat, taperedCapsule(ax, y, z, 0.02, 0.9, -0.034, 0.094, 0.9, -0.046, 0.138, 0.134), 0.05);
+    let seat = taperedCapsule(ax, y, z, 0, 1.0, 0.0, 0.082, 1.0, -0.009, 0.135, 0.133);
+    seat = smin(seat, taperedCapsule(ax, y, z, 0.02, 0.9, -0.032, 0.091, 0.9, -0.043, 0.1345, 0.1305), 0.05);
     return smin(seat, trouserLeg(x, y, z), 0.045);
   },
   bounds: { min: [-0.38, 0.0, -0.26], max: [0.38, 1.22, 0.26] },
@@ -224,7 +224,7 @@ export const TROUSERS: GarmentPattern = {
   },
   zip: () => ({ across: 1, parted: -1 }),
   rib: () => ({ amount: 0, angle: 0 }),
-  strips: slitPocket((t) => [lerp(0.224, 0.16, t), lerp(0.835, 0.975, t)], 28),
+  strips: slitPocket((t) => [lerp(0.219, 0.156, t), lerp(0.835, 0.975, t)], 28),
   bind: bindTrousers,
   overHips: 0,
   grain: () => [0, -1, 0],

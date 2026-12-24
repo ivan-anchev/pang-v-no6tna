@@ -15,6 +15,7 @@ export const DRAWING: Pose = {
   elbowL: [0.75, -1, 0.1],
   knucklesL: [-0.42, 0.85, 0.32],
   backL: [0.9, 0.43, 0.03],
+  upperArmR: [1.62, -0.84, 0.46],
   openR: [0.4, 0, 0],
   stickToLips: [1, 0, 0],
   mouth: [1, 0, 0],

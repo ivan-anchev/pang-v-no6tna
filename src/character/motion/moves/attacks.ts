@@ -105,7 +105,7 @@ export const LOW_HEAVY_WINDUP: Pose = {
   torsoTurn: [0.4, -0.4, 0.1],
   neckTurn: [-0.12, 0.45, 0],
   headTurn: [-0.3, 0.45, 0],
-  upperArmR: [0.35, -0.8, 0.1],
+  upperArmR: [0.35, -0.95, 0.1],
   forearmR: [1.35, 0.3, 0],
   handR: [0, 0, 0],
   shoulderL: [0.16, 0.3, 0],
