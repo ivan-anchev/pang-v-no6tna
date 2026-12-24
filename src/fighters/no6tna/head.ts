@@ -9,12 +9,12 @@ import { BODY } from './body/build';
 
 /** The middle of his ponytail when he stands still, from the tie low at the nape to its tip behind his shoulder. */
 const TAIL: readonly [Vec3, Vec3, ...Vec3[]] = [
-  [0, -4.6, -9.06], [0.06, -7.04, -10.86], [0.19, -9.49, -11.39], [0.31, -11.93, -11.67], [0.41, -14.38, -11.78],
-  [0.52, -16.82, -11.74], [0.62, -19.27, -11.58], [0.71, -21.71, -11.32], [0.77, -24.16, -11], [0.8, -26.6, -10.66],
+  [0, -4, -9.26], [0.09, -6.51, -12.33], [0.21, -9.02, -13.11], [0.32, -11.53, -13.39], [0.43, -14.04, -13.39],
+  [0.53, -16.56, -13.17], [0.63, -19.07, -12.76], [0.72, -21.58, -12.23], [0.78, -24.09, -11.67], [0.8, -26.6, -11.16],
 ];
 /** What the ponytail can lie on. */
 export const NECK_AND_SHOULDERS = BODY.filter(({ bone }) => /^(neck|clavicle|chest|upperArm)/.test(bone));
-export const PONYTAIL: TailShape = { middle: TAIL, thickness: [0.014, 0.038], body: NECK_AND_SHOULDERS };
+export const PONYTAIL: TailShape = { middle: TAIL, thickness: [0.014, 0.044], body: NECK_AND_SHOULDERS };
 
 export const HEAD: HeadLook = {
   // Dark brown all the way out.
@@ -28,7 +28,9 @@ export const HEAD: HeadLook = {
         scalp: { shine: 0.9, cover: 2, body: 'mass', curl: 1.7 },
         // Hairs that slip out at the temples and nape, and flyaways.
         loose: { shine: 0.9, cover: 1, body: 'wisps', carry: crown.carrying(flyaway) },
-        tail: { shine: 0.8, cover: 2, body: 'mass', curl: 3, carry: tail.carry },
+        tail: { shine: 0.8, cover: 2, body: 'mass', curl: 5, carry: tail.carry },
+        // Fine hairs that stand off the ponytail and soften its edge.
+        frizz: { shine: 0.6, cover: 1, body: 'wisps', curl: 5, carry: tail.carry },
         beard: { shine: 0.3, cover: 1, body: 'wisps', carry: cheeks.carrying(cheekShare) },
         // With the lashes.
         brows: { shine: 0.3, cover: 1, body: 'wisps' },

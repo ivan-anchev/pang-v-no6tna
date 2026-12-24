@@ -31,8 +31,8 @@ function createMaterials() {
     laces: new MeshStandardMaterial({ color: 0xd9d9d6, roughness: 0.9, vertexColors: true }),
     foam: new MeshStandardMaterial({ color: 0xe6e4df, roughness: 0.78, vertexColors: true }),
     rubber: new MeshStandardMaterial({ color: 0x9a9b9c, roughness: 0.85, vertexColors: true }),
-    frame: new MeshPhysicalMaterial({ color: 0x5a5f5c, roughness: 0.6 }),
-    lens: new MeshPhysicalMaterial({ color: 0x08080a, roughness: 0.12, ior: 1.6, envMapIntensity: 0.5, transparent: true, opacity: 0.96 }),
+    frame: new MeshPhysicalMaterial({ color: 0x565d59, roughness: 0.6 }),
+    lens: new MeshPhysicalMaterial({ color: 0x09090b, roughness: 0.24, ior: 1.55, envMapIntensity: 0.4 }),
   };
 }
 
