@@ -46,6 +46,7 @@ async function start(): Promise<void> {
     stage.follow(fighter.place);
     hud.showDoing(fighter.doing);
     view.update();
+    fighter.seenFrom(view.distance);
     picture.take(view.distance);
   });
   hud.ready();

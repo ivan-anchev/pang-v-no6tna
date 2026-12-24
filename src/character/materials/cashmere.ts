@@ -10,8 +10,8 @@ import { reliefHeight, tiltBySlope, triplanar, valueNoise } from './surface';
 import { KNIT } from './textures';
 
 /** A warm brown with purple in it. The key lamp is warm and the light round him cool, so the shadows bring the purple out. */
-const CASHMERE_COLOUR = new Color(0x645053);
-const FUZZ_COLOUR = color(0xbda69f);
+const CASHMERE_COLOUR = new Color(0x5f4d4d);
+const FUZZ_COLOUR = new Color(0xbda69f);
 
 const RIBS_ROUND = 58;
 const ZIP_TEETH_PER_METRE = 3400;
@@ -32,16 +32,34 @@ export function createCashmereMaterial(knit: Texture, foldDepth: Node<'float'>):
   material.maskNode = frontFacing.not().and(cut.inside.greaterThan(0.34)).or(cut.parted.greaterThan(0)).not();
   const wool = materialColor.rgb
     .mul(yarn.shade)
-    .mul(rib.groove.mul(0.38).add(seams.groove.mul(0.5)).add(seams.stitching.mul(0.12)).oneMinus())
+    .mul(rib.groove.mul(0.38).add(seams.groove.mul(0.42)).add(seams.hole.mul(0.3)).add(seams.stitching.mul(-0.22)).oneMinus())
     .mul(mix(1, 0.35, cut.inside));
   material.colorNode = vec4(mix(mix(wool, vec3(0.1, 0.075, 0.082), zip.tape), zip.metal, zip.tooth), 1);
 
   // The nap stands over the stitches, so its halo follows the cloth and not each of them.
   const fuzz = zip.tape.oneMinus().mul(clamp(abs(dot(normalView, positionViewDirection)), 0, 1).oneMinus().pow(2.6));
-  material.normalNode = tiltBySlope(normalView, cut.flat, yarn.slope.add(rib.slope));
+  material.normalNode = tiltBySlope(normalView, cut.flat, yarn.slope.add(rib.slope), seams.relief);
   material.setupLightingModel = () => new WoolLighting(fuzz, foldDepth, cut);
   return material;
 }
+
+/** Height the nap stands over the knit, in metres. */
+const NAP = 0.0026;
+
+/** One layer of the loose fibres that stand over the knit, `level` of the way up them. Only those seen against what is behind them are drawn. */
+export function createNapMaterial(level: number): MeshPhysicalNodeMaterial {
+  const material = new MeshPhysicalNodeMaterial({ color: FUZZ_COLOUR, roughness: 1, metalness: 0, specularIntensity: 0 });
+  const { flat, inside, parted } = readCut();
+  // Fibres lie every way, longer than they are thick.
+  const fibre = valueNoise(flat.mul(vec3(2600, 900, 1700))).mul(valueNoise(flat.mul(vec3(800, 2300, 1300)).add(17)));
+  const facing = clamp(dot(normalView, positionViewDirection), 0, 1);
+  const thin = mix(float(0.3), float(0.62), level).add(facing.mul(0.75));
+  material.maskNode = fibre.greaterThan(thin).and(inside.lessThan(0.1)).and(parted.lessThan(0)).and(frontFacing);
+  return material;
+}
+
+/** How far out that layer stands, in metres. */
+export const napHeight = (level: number): number => level * NAP;
 
 /** Where a point lies on the garment as it was cut out, before it was draped. */
 interface Cut {
@@ -80,7 +98,7 @@ function knitted(knit: Texture, { flat, across, down }: Cut) {
   const relief = triplanar(knit, panel, onPanel(facing), 6);
   const { x: side, y: top, z: front, weights } = relief;
   const cloud = valueNoise(flat.mul(90)).mul(0.6).add(valueNoise(flat.mul(260)).mul(0.4));
-  const heather = valueNoise(panel.mul(vec3(9, 2.2, 9)));
+  const heather = valueNoise(panel.mul(vec3(9, 1.6, 9)));
   const clump = vec2(valueNoise(flat.mul(160)), valueNoise(flat.mul(160).add(31))).sub(0.5);
   const slope = across.mul(top.r.sub(0.5).mul(weights.y).add(front.r.sub(0.5).mul(weights.z)))
     .add(down.mul(side.g.sub(0.5).mul(weights.x).add(front.g.sub(0.5).mul(weights.z))))
@@ -99,14 +117,33 @@ function ribbing({ rib, round, across }: Cut) {
   };
 }
 
+/** The two sides of a seam pull down into it, and a row of stitches holds each of them flat a little further out. */
+const SEAM = { depth: 0.0013, width: 0.0017, plump: 0.0007, topstitch: 0.0062, stitch: 0.0036 };
+
 function sewing({ seam, rib, flat }: Cut) {
   // Signed distance crosses zero cleanly on a seam; where the nearest seam changes it jumps, faster than distance can.
+  const [stepX, stepY] = [dFdx(seam), dFdy(seam)];
   const pixel = length(vec2(length(dFdx(flat)), length(dFdy(flat))));
-  const jump = length(vec2(dFdx(seam), dFdy(seam))).div(max(pixel, 1e-6));
-  const from = abs(seam).add(smoothstep(1.7, 2.4, jump));
+  const jump = smoothstep(1.2, 1.5, length(vec2(stepX, stepY)).div(max(pixel, 1e-6)));
+  const from = abs(seam).add(jump);
+  // Further off than a stitch is long, single stitches would only flicker.
+  const near = smoothstep(0.0018, 0.0007, pixel).mul(rib.oneMinus());
+
+  const bump = (at: number, width: number) => {
+    const off = from.sub(at).div(width);
+    const height = off.mul(off).negate().exp();
+    return { height, slope: height.mul(off).mul(-2 / width) };
+  };
+  const [groove, plump, held] = [bump(0, SEAM.width), bump(0.0036, 0.0018), bump(SEAM.topstitch, 0.0011)];
+  const along = flat.x.add(flat.y).add(flat.z.mul(0.7)).div(SEAM.stitch);
+  const thread = smoothstep(0.62, 0.5, abs(along.fract().sub(0.5)).mul(2)).mul(near);
+  const yarn = bump(SEAM.topstitch, 0.0005);
+  const steepness = groove.slope.mul(-SEAM.depth).add(plump.slope.mul(SEAM.plump)).add(held.slope.mul(-0.0006)).add(yarn.slope.mul(thread).mul(0.00045));
   return {
-    groove: smoothstep(0.0004, 0.0022, from).oneMinus(),
-    stitching: smoothstep(0.0004, 0.0011, abs(from.sub(0.0052))).oneMinus().mul(rib.oneMinus()),
+    groove: groove.height,
+    stitching: yarn.height.mul(thread),
+    hole: held.height.mul(thread.oneMinus()).mul(near),
+    relief: { screen: vec2(stepX, stepY).mul(sign(seam)).mul(steepness), steepness: abs(steepness) },
   };
 }
 
@@ -133,7 +170,7 @@ class WoolLighting extends PhysicalLightingModel {
     const lit = clamp(facing.add(0.18).div(1.18), 0, 1);
     const wool = diffuseColor.rgb.mul(lit).mul(lit).mul(1.12);
     const behind = clamp(dot(positionViewDirection, toLight).negate(), 0, 1).mul(0.5).add(0.5);
-    const halo = FUZZ_COLOUR.mul(this.fuzz).mul(clamp(facing.add(0.45), 0, 1)).mul(behind).mul(0.5);
+    const halo = color(FUZZ_COLOUR).mul(this.fuzz).mul(clamp(facing.add(0.45), 0, 1)).mul(behind).mul(0.5);
     reflected(input).directDiffuse.addAssign((input.lightColor as Node<'vec3'>).mul(wool.add(halo)).mul(1 / Math.PI));
   }
 
@@ -143,7 +180,7 @@ class WoolLighting extends PhysicalLightingModel {
     const inFold = smoothstep(-0.001, 0.0075, this.foldDepth).mul(0.36).oneMinus();
     const open = inFold.mul(this.cut.inside.mul(-0.6).add(1));
     indirectDiffuse.mulAssign(open);
-    indirectDiffuse.addAssign(indirectDiffuse.div(max(diffuseColor.rgb, 0.02)).mul(FUZZ_COLOUR).mul(this.fuzz).mul(0.3));
+    indirectDiffuse.addAssign(indirectDiffuse.div(max(diffuseColor.rgb, 0.02)).mul(color(FUZZ_COLOUR)).mul(this.fuzz).mul(0.3));
     directDiffuse.mulAssign(mix(1, open, 0.35));
     indirectSpecular.mulAssign(open.mul(0.15));
   }

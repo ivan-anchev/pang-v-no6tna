@@ -7,7 +7,7 @@ import { Flesh } from './body/flesh';
 import { loadParts } from './build/load-parts';
 import type { Parts } from './build/parts';
 import { createCharacterRig } from './character-rig';
-import { Clothes } from './cloth/clothes';
+import { Clothes, ZIP_METAL } from './cloth/clothes';
 import type { Follower, Stance } from './following';
 import { cheekShare } from './head/cheeks';
 import { bindSkin, createHeadFittings } from './head/create-head';
@@ -46,6 +46,8 @@ export interface Fighter {
   /** Says what is held: he walks or stays down for as long as it is. */
   steer: (held: Held) => void;
   update: (deltaSeconds: number) => void;
+  /** Says how far off he is looked at from, in metres: some of him is too fine to draw from far away. */
+  seenFrom: (distance: number) => void;
   /** Puts him at an exact moment, for stills and frame-by-frame checks. */
   seek: (moment: Moment) => void;
 }
@@ -143,6 +145,7 @@ function assemble(renderer: WebGPURenderer, parts: Parts, likeness: Likeness | n
     },
     press: (press) => animator.press(press),
     steer: (held) => animator.steer(held),
+    seenFrom: (distance) => clothes.seenFrom(distance),
     update: (deltaSeconds) => {
       animator.advance(deltaSeconds);
       const pose = show();
@@ -159,7 +162,7 @@ type Materials = ReturnType<typeof createMaterials>;
 function createMaterials() {
   return {
     skin: createSkinMaterial(skinRelief()),
-    zip: new MeshStandardMaterial({ color: 0xb9b6b0, roughness: 0.32, metalness: 1 }),
+    zip: new MeshStandardMaterial(ZIP_METAL),
     cotton: new MeshStandardMaterial({ color: 0xd8d4cb, roughness: 0.95, vertexColors: true, side: DoubleSide }),
     trainerKnit: createTrainerKnitMaterial(),
     laces: new MeshStandardMaterial({ color: 0x17181b, roughness: 0.9, vertexColors: true }),

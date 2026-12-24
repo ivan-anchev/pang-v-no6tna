@@ -5,6 +5,7 @@ import { bindToFlesh } from '../body/flesh';
 import { BIND_JOINTS } from '../rig/skeleton';
 import type { SkinWeights } from '../rig/skinning';
 import { bindTrousers } from './trouser-binding';
+import { slitPocket, type Strip, type Teeth } from './trims';
 import { ZIP_TOP, aboveSeam, atNeckline, bindOuterwear, insideOpening, neckColumn } from './neckline';
 
 /** How a garment is cut: its shape around the cutting stance, its openings, and where fabric is spare or sewn. */
@@ -31,6 +32,9 @@ export interface GarmentPattern {
   zip: (x: number, y: number, z: number) => { across: number; parted: number };
   /** 1 on ribbed knit, with the angle round the opening that the ribs count. */
   rib: (x: number, y: number, z: number) => { amount: number; angle: number };
+  /** What is sewn on along lines of its own, and the teeth of its zip. */
+  strips: readonly Strip[];
+  teeth?: Teeth;
   /** How it follows the body between the poses it was draped in. */
   bind: (positions: Float32Array) => SkinWeights;
   /** Extra room over the hips and thighs for clothes worn underneath. */
@@ -44,7 +48,7 @@ const JACKET_HEM = 0.93;
 const HEM_RIB = 0.065;
 const CUFF_RIB = 0.062;
 /** The line of stitching either side of the zip. */
-const ZIP_STITCHING = 0.013;
+const ZIP_STITCHING = 0.0195;
 /** Above his hip joints by more than a thigh is thick, so that a raised knee never rides over it. The jacket covers it. */
 const TROUSER_WAIST = 1.06;
 
@@ -124,12 +128,18 @@ export const JACKET: GarmentPattern = {
       armhole(x, y),
       y - JACKET_HEM - HEM_RIB,
       SLEEVE_LENGTH - CUFF_RIB - downSleeve(x, y, z),
-      z > 0 ? stitchedWithin(Math.abs(x) - ZIP_STITCHING, y - ZIP_TOP) : 1,
-      sidePocket(x, y, z),
+      // Up beside the zip, and on along either edge of the opening above it.
+      z > 0 ? Math.abs(x) - ZIP_STITCHING - 0.3 * Math.max(0, y - ZIP_TOP) : 1,
     ),
-  // The cloth stops under the zip's edges, a little short of the opening.
-  zip: (x, y, z) => ({ across: z > 0 && y < ZIP_TOP ? x : 1, parted: insideOpening(x, y, z) + 0.0035 }),
+  // The cloth stops under the zip's edges, a little short of the opening. Off the zip the sides still differ, or cloth in between would seem to be on it.
+  zip: (x, y, z) => ({ across: z > 0 && y < ZIP_TOP ? x : Math.sign(x) || 1, parted: insideOpening(x, y, z) + 0.0035 }),
   rib: jacketRib,
+  strips: [
+    ...slitPocket((t) => [0.168 - (t - 0.5) * 0.052, 1.07 + (t - 0.5) * 0.13], 26),
+    // Beside the zip the cloth is folded back under itself.
+    { line: (t) => [0.0066, lerp(JACKET_HEM + 0.003, ZIP_TOP - 0.004, t)], steps: 90, profile: [[0, 0], [0.0003, 0.0019], [0.0016, 0.0028], [0.0036, 0.0024], [0.0064, 0]] },
+  ],
+  teeth: { from: JACKET_HEM + 0.006, to: ZIP_TOP - 0.004 },
   bind: (positions) => bindToFlesh(positions, bindOuterwear(positions, CUTTING_BODY)),
   overHips: 0.018,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
@@ -146,14 +156,8 @@ function jacketRib(x: number, y: number, z: number): { amount: number; angle: nu
     const outward = (Math.abs(x) - SHOULDER[0]) * -ARM[1] + (y - SHOULDER[1]) * ARM[0];
     return { amount: smoothstep(CUFF_RIB + 0.002, CUFF_RIB - 0.002, SLEEVE_LENGTH - down), angle: Math.atan2(z - SHOULDER[2], outward) };
   }
-  return { amount: smoothstep(HEM_RIB + 0.002, HEM_RIB - 0.002, y - JACKET_HEM), angle: Math.atan2(x, z) };
-}
-
-/** A slanted welt pocket low on each side of the front. */
-function sidePocket(x: number, y: number, z: number): number {
-  if (z < 0.02) return 1;
-  const across = (Math.abs(x) - 0.168) * 0.93 + (y - 1.07) * 0.37;
-  return stitchedWithin(Math.abs(across) - 0.007, Math.abs(y - 1.07) - 0.065);
+  // Three times as far round his hips as a wrist, and the ribs are as wide.
+  return { amount: smoothstep(HEM_RIB + 0.002, HEM_RIB - 0.002, y - JACKET_HEM), angle: 3 * Math.atan2(x, z) };
 }
 
 const HIP = J.thighL;
@@ -162,7 +166,7 @@ const ANKLE = J.footL;
 
 /** Height above the opening round his ankle, which sits on the laces in front and hangs over the heel behind. */
 function aboveCuff(y: number, z: number): number {
-  return y - 0.084 - 0.42 * (z - ANKLE[2]);
+  return y - 0.098 - 0.26 * (z - ANKLE[2]);
 }
 
 /** Cut straight and wide from the thigh down, and drawn in a little where the hem lies on the shoe. */
@@ -212,12 +216,15 @@ export const TROUSERS: GarmentPattern = {
   hem: () => 1,
   seam: (x, y, z) => {
     const ax = Math.abs(x);
-    const outseam = y < 0.8 && ax > KNEE[0] ? z + 0.012 : 1;
-    const pocket = z > -0.02 && y > 0.8 ? stitchedWithin(Math.hypot((ax - 0.25) * 1.1, (y - 0.99) * 0.75) - 0.115, 0.82 - y) : 1;
-    return nearestSeam(outseam, pocket, aboveCuff(y, z) - 0.03);
+    const outseam = ax > KNEE[0] ? z + 0.012 : 1;
+    const inseam = y < 0.83 && ax < KNEE[0] ? z + 0.012 : 1;
+    // The fly was sewn shut, and is only stitched on.
+    const middle = Math.min(Math.abs(x) + 0.002, 1) + smoothstep(0.86, 0.84, y);
+    return nearestSeam(outseam, inseam, middle, aboveCuff(y, z) - 0.026);
   },
   zip: () => ({ across: 1, parted: -1 }),
   rib: () => ({ amount: 0, angle: 0 }),
+  strips: slitPocket((t) => [lerp(0.224, 0.16, t), lerp(0.835, 0.975, t)], 28),
   bind: bindTrousers,
   overHips: 0,
   grain: () => [0, -1, 0],
@@ -230,11 +237,6 @@ function grippedWaist(y: number, z: number): number {
 
 function nearestSeam(...signed: number[]): number {
   return signed.reduce((nearest, seam) => (Math.abs(seam) < Math.abs(nearest) ? seam : nearest));
-}
-
-/** A seam that stops where `outside` turns positive. */
-function stitchedWithin(seam: number, outside: number): number {
-  return outside > Math.abs(seam) ? outside : seam;
 }
 
 function normalize([x, y, z]: Vec3): Vec3 {

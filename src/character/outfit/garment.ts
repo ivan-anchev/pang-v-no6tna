@@ -13,6 +13,7 @@ import { linkCloth, type ClothLinks, type Fabric } from './cloth-links';
 import { ClothSim, type Collider } from './cloth-sim';
 import { foldOpenings, type Lip } from './openings';
 import type { GarmentPattern } from './patterns';
+import { buildTrims, type Trims } from './trims';
 import { tuckIn } from './tuck-in';
 
 const FABRIC_CELL = 0.0135;
@@ -39,15 +40,17 @@ export interface GarmentCloth {
   overHips: number;
 }
 
-/** What is seen. Its vertices blend those of the cloth; the turned-in edges come last. */
+/** What is seen. Its vertices blend those of the cloth; the ones that stand off it, in turned-in edges and in what is sewn on, come last. */
 export interface GarmentSurface {
   indices: Uint32Array;
-  /** Where each vertex lies on the cloth, or the place on it that a turned-in one lies behind. */
+  /** The triangles made of metal. */
+  metal: Uint32Array;
+  /** Where each vertex lies on the cloth, or the place on it that one standing off it belongs to. */
   stencil: Stencil;
-  /** How many vertices there are before the turned-in ones. */
+  /** How many vertices there are before those that stand off. */
   outerCount: number;
-  /** For each turned-in vertex: the surface's vertex whose facing it shares, how far behind the cloth it is, and the vertex above it if it is on the very rim. */
-  turned: { nearest: Uint32Array; inward: Float32Array; rimBelow: Uint32Array };
+  /** For each vertex that does: the surface's vertex whose facing it goes by, how far out it stands, less than 0 for behind the cloth, and the vertex above it if it is on the very rim. */
+  off: { nearest: Uint32Array; out: Float32Array; rimBelow: Uint32Array };
   extras: PartGeometry['extras'];
 }
 
@@ -280,20 +283,24 @@ function finishSurface(pattern: GarmentPattern, fabric: Fabric): GarmentSurface 
   const flat = applyStencil(fine.stencil, fabric.positions);
   const outerCount = flat.length / 3;
   const lip = foldOpenings({ positions: flat, indices: fine.indices }, pattern.hem);
+  const trims = buildTrims(pattern, { positions: flat, indices: fine.indices });
   const { turned } = lip;
+  const sewnOn = (corner: number) => outerCount + turned.length + corner;
   return {
-    indices: lip.indices,
+    indices: Uint32Array.from([...lip.indices, ...trims.cloth.map(sewnOn)]),
+    metal: Uint32Array.from(trims.metal, sewnOn),
     outerCount,
     stencil: createStencil([
       ...Array.from({ length: outerCount }, (_, v) => blendAt(fine.stencil, v)),
       ...turned.map(({ behind }) => blendOfBlends(behind, fine.stencil)),
+      ...trims.vertices.map(({ on }) => blendOfBlends(on, fine.stencil)),
     ]),
-    turned: {
-      nearest: Uint32Array.from(turned, ({ nearest }) => nearest),
-      inward: Float32Array.from(turned, ({ inward }) => inward),
-      rimBelow: Uint32Array.from(turned, ({ rimBelow }) => rimBelow ?? NOT_ON_RIM),
+    off: {
+      nearest: Uint32Array.from([...turned, ...trims.vertices], ({ nearest }) => nearest),
+      out: Float32Array.from([...turned.map(({ inward }) => -inward), ...trims.vertices.map(({ height }) => height)]),
+      rimBelow: Uint32Array.from([...turned.map(({ rimBelow }) => rimBelow ?? NOT_ON_RIM), ...trims.vertices.map(() => NOT_ON_RIM)]),
     },
-    extras: describeCloth(pattern, flat, lip),
+    extras: describeCloth(pattern, flat, lip, trims),
   };
 }
 
@@ -305,26 +312,20 @@ function blendOfBlends(blend: readonly Share[], stencil: Stencil): Share[] {
 }
 
 /** What the cashmere looks like at each vertex, which goes by where that lay on the flat garment. */
-function describeCloth(pattern: GarmentPattern, flat: Float32Array, { turned }: Lip): PartGeometry['extras'] {
-  const outerCount = flat.length / 3;
-  const total = outerCount + turned.length;
-  const extras = {
+function describeCloth(pattern: GarmentPattern, flat: Float32Array, { turned }: Lip, { vertices }: Trims): PartGeometry['extras'] {
+  const onCloth = Array.from({ length: flat.length / 3 }, (_, v) => v);
+  const place = (v: number): Vec3 => [flat[v * 3]!, flat[v * 3 + 1]!, flat[v * 3 + 2]!];
+  const places = [
+    ...onCloth.map((v) => ({ at: place(v), inside: 0, sewnOn: false })),
+    ...turned.map(({ edge, depth }) => ({ at: place(edge), inside: depth, sewnOn: false })),
+    ...vertices.map(({ at, inside }) => ({ at, inside, sewnOn: true })),
+  ];
+  const each = (size: number, of: (each: (typeof places)[number]) => readonly number[]) => ({ size, array: Float32Array.from(places.flatMap(of)) });
+  return {
     // Where the vertex was on the flat garment: xyz drives the knit, w tells sleeves from body.
-    aCloth: { array: new Float32Array(total * 4), size: 4 },
-    aFinish: { array: new Float32Array(total * 3), size: 3 },
-    aRib: { array: new Float32Array(total * 2), size: 2 },
-    aZip: { array: new Float32Array(total * 2), size: 2 },
+    aCloth: each(4, ({ at }) => [...at, pattern.grain(...at)[0]]),
+    aFinish: each(3, ({ at, inside, sewnOn }) => [sewnOn ? 1 : pattern.seam(...at), pattern.rib(...at).amount, inside]),
+    aRib: each(2, ({ at }) => [Math.cos(pattern.rib(...at).angle), Math.sin(pattern.rib(...at).angle)]),
+    aZip: each(2, ({ at, sewnOn }) => (sewnOn ? [1, -1] : [pattern.zip(...at).across, pattern.zip(...at).parted])),
   };
-  for (let v = 0; v < total; v++) {
-    const inside = turned[v - outerCount];
-    const s = (inside?.edge ?? v) * 3;
-    const [x, y, z] = [flat[s]!, flat[s + 1]!, flat[s + 2]!];
-    const { amount, angle } = pattern.rib(x, y, z);
-    const { across, parted } = pattern.zip(x, y, z);
-    extras.aCloth.array.set([x, y, z, pattern.grain(x, y, z)[0]], v * 4);
-    extras.aFinish.array.set([pattern.seam(x, y, z), amount, inside?.depth ?? 0], v * 3);
-    extras.aRib.array.set([Math.cos(angle), Math.sin(angle)], v * 2);
-    extras.aZip.array.set([across, parted], v * 2);
-  }
-  return extras;
 }

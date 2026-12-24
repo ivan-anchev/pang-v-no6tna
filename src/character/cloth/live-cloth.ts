@@ -1,4 +1,4 @@
-import type { BufferGeometry } from 'three';
+import { BufferAttribute, BufferGeometry } from 'three';
 import type { ComputeNode, WebGPURenderer } from 'three/webgpu';
 import { toClothGeometry } from '../to-buffer-geometry';
 import { layOutCloth, layOutSurface } from './layout';
@@ -20,6 +20,8 @@ const SETTLING_STEPS = 24;
 export class LiveCloth {
   /** What the surface's vertices don't share with any other mesh is in `surface`. */
   readonly geometry: BufferGeometry;
+  /** The same, for the parts made of metal. */
+  readonly metal: BufferGeometry;
   readonly surface: ClothSurface;
   private readonly motion: ClothMotion;
 
@@ -30,6 +32,7 @@ export class LiveCloth {
     this.motion = new ClothMotion(worn, cloth);
     this.surface = new ClothSurface(this.motion, cloth.count, skin);
     this.geometry = toClothGeometry(garments.map(({ surface }) => surface.extras), skin.indices);
+    this.metal = this.geometry.clone().setIndex(new BufferAttribute(skin.metal, 1));
   }
 
   /** Moves the clothes on by `seconds`, in which his body went to where `wearer` says. */

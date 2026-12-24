@@ -53,10 +53,12 @@ export function skinRelief(): DataTexture {
   });
 }
 
-/** Stitches across and down the knit tile, and the tile's real size, set the gauge of the cashmere. */
-export const KNIT = { wales: 14, courses: 20, tile: 0.028 };
+/** Stitches across and down the knit tile, and the tile's real size, set the gauge of the cashmere: a chunky one, that still shows from across a stage. */
+export const KNIT = { wales: 9, courses: 13, tile: 0.0315 };
+/** Every so many columns one lies lower, which is what is left of the knit from far away. */
+const SUNK_EVERY = 3;
 
-/** Plain-knit cashmere: columns of interlocking V stitches with loose fibre over them. */
+/** Flat-ribbed cashmere: columns of interlocking V stitches of two-ply yarn, with loose fibre over them. */
 export function knitRelief(): DataTexture {
   const random = createRandom(97);
   const fibres = Array.from({ length: 900 }, () => ({
@@ -71,15 +73,19 @@ export function knitRelief(): DataTexture {
       const py = Math.floor((y + Math.sin(a) * length * (s - 0.5) + 2) * size) % size;
       fuzz[py * size + px] = 1;
     }
-  return reliefTexture(size, 0.035, (u, v) => {
+  return reliefTexture(size, 0.05, (u, v) => {
     const wale = u * KNIT.wales;
-    const across = wale - Math.floor(wale) - 0.5;
+    const column = Math.floor(wale);
+    const across = wale - column - 0.5;
     // Each half of a stitch leans in towards the middle of its column, making the V.
-    const course = v * KNIT.courses + Math.abs(across) * 1.5;
+    const course = v * KNIT.courses + Math.abs(across) * 1.7;
     const along = course - Math.floor(course) - 0.5;
-    const leg = Math.abs(Math.abs(across) - 0.24);
-    const loop = Math.sqrt(Math.max(0, 1 - (leg / 0.25) ** 2)) * (1 - 0.55 * (2 * along) ** 4);
+    const leg = (Math.abs(across) - 0.25) / 0.25;
+    const loop = Math.sqrt(Math.max(0, 1 - leg * leg)) * (1 - 0.6 * (2 * along) ** 4);
+    // Two plies, twisted round each other along each leg.
+    const twist = 0.5 + 0.5 * Math.sin(2 * Math.PI * (course * 2 + leg * 0.9));
+    const sunk = 0.5 + 0.5 * Math.cos((2 * Math.PI * (wale - 0.5)) / SUNK_EVERY);
     const fibre = fuzz[Math.floor(v * size) * size + Math.floor(u * size)]!;
-    return clamp(0.12 + 0.62 * loop + 0.24 * fibre, 0, 1);
+    return clamp(0.1 + loop * (0.5 + 0.1 * twist) + 0.24 * (1 - sunk) + 0.14 * fibre, 0, 1);
   });
 }

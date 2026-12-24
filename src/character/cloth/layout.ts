@@ -28,9 +28,14 @@ export interface SurfaceLayout {
   blends: Float32Array;
   /** Per triangle round a vertex: its other two corners, in order. */
   corners: Uint32Array;
-  /** Vertices on turned-in edges: which, whose facing they share, the vertex above them if they are on the rim, and how far in they lie in micrometres. */
-  turned: Uint32Array;
+  /** The triangles made of metal. */
+  metal: Uint32Array;
+  /** Vertices that stand off the cloth: which, whose facing they go by, the vertex above them if they are on the rim, and how far out they stand in micrometres, plus `OUT_FROM`. */
+  off: Uint32Array;
 }
+
+/** Added to how far out a vertex stands, which can be less than nothing. */
+export const OUT_FROM = 1e5;
 
 /** Swings a second of the loosest cloth and of the tightest, and how soon they die away: at 1 it never swings past. */
 const SWINGS = { loosest: 2.6, tightest: 10, damping: 0.42 };
@@ -91,38 +96,44 @@ export function layOutSurface(garments: readonly Garment[], clothStarts: readonl
   const starts = runningTotal(counts);
   const count = counts.reduce((sum, n) => sum + n, 0);
   const spans = new Uint32Array(count * 4);
-  const [indices, blends, corners, turned]: number[][] = [[], [], [], []];
-  surfaces.forEach(({ indices: triangles, stencil, outerCount, turned: lip }, g) => {
+  const [indices, metal, blends, corners, off]: number[][] = [[], [], [], [], []];
+  surfaces.forEach(({ indices: cloth, metal: teeth, stencil, outerCount, off: standing }, g) => {
     const from = starts[g]!;
-    const around = trianglesRound(triangles, outerCount);
+    const around = trianglesRound([cloth, teeth], outerCount, standing);
     for (let v = 0; v < counts[g]!; v++) {
       const [blendAt, cornersAt] = [blends!.length / 2, corners!.length / 2];
       for (let term = stencil.start[v]!; term < stencil.start[v + 1]!; term++) blends!.push(clothStarts[g]! + stencil.from[term]!, stencil.weight[term]!);
       for (const corner of around[v] ?? []) corners!.push(from + corner);
       spans.set([blendAt, blends!.length / 2, cornersAt, corners!.length / 2], (from + v) * 4);
     }
-    for (const index of triangles) indices!.push(from + index);
-    lip.nearest.forEach((nearest, i) => {
-      const above = lip.rimBelow[i]!;
-      turned!.push(from + outerCount + i, from + nearest, above === NOT_ON_RIM ? NOT_ON_RIM : from + above, Math.round(lip.inward[i]! * 1e6));
+    for (const index of cloth) indices!.push(from + index);
+    for (const index of teeth) metal!.push(from + index);
+    standing.nearest.forEach((nearest, i) => {
+      const above = standing.rimBelow[i]!;
+      off!.push(from + outerCount + i, from + nearest, above === NOT_ON_RIM ? NOT_ON_RIM : from + above, OUT_FROM + Math.round(standing.out[i]! * 1e6));
     });
   });
   return {
     count, starts, spans,
-    indices: Uint32Array.from(indices!), blends: Float32Array.from(blends!), corners: Uint32Array.from(corners!), turned: Uint32Array.from(turned!),
+    indices: Uint32Array.from(indices!), metal: Uint32Array.from(metal!), blends: Float32Array.from(blends!), corners: Uint32Array.from(corners!), off: Uint32Array.from(off!),
   };
 }
 
-/** For each outer vertex, the other two corners of every outer triangle it belongs to, one after the other. */
-function trianglesRound(indices: Uint32Array, outerCount: number): number[][] {
-  const around = Array.from({ length: outerCount }, (): number[] => []);
-  for (let t = 0; t < indices.length; t += 3) {
-    const [a, b, c] = [indices[t]!, indices[t + 1]!, indices[t + 2]!];
-    if (Math.max(a, b, c) >= outerCount) continue;
-    around[a]!.push(b, c);
-    around[b]!.push(c, a);
-    around[c]!.push(a, b);
-  }
+/**
+ * For each vertex of the cloth itself, the other two corners of every triangle of it that the vertex belongs to, one after the
+ * other; and the same for what is sewn on. Turned-in edges take their facing from the cloth and get none.
+ */
+function trianglesRound(pieces: readonly Uint32Array[], outerCount: number, { out }: Garment['surface']['off']): number[][] {
+  const around = Array.from({ length: outerCount + out.length }, (): number[] => []);
+  const turnedIn = (v: number) => v >= outerCount && out[v - outerCount]! < -0.001;
+  for (const indices of pieces)
+    for (let t = 0; t < indices.length; t += 3) {
+      const [a, b, c] = [indices[t]!, indices[t + 1]!, indices[t + 2]!];
+      if (turnedIn(a) || turnedIn(b) || turnedIn(c)) continue;
+      around[a]!.push(b, c);
+      around[b]!.push(c, a);
+      around[c]!.push(a, b);
+    }
   return around;
 }
 

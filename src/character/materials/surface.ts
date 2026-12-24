@@ -10,16 +10,22 @@ type OnModel = Node<'vec3'>;
 /** How far a slope may tip the light on a surface seen edge-on, where a pixel spans more of it than it can tell. */
 const STEEPEST = 1.6;
 
+/** How a height changes from one pixel to the next, across and down the screen, in metres. */
+export type ScreenSlope = Node<'vec2'>;
+
 /**
  * Tilts the view-space `normal` by a relief whose `slope` is known where the surface was modelled, so detail
  * sticks to a body or a cloth however it moves: how `at` runs across the screen says which way is which.
+ * `along` is any other relief, whose slope is known on the screen instead, and how steep that is.
  */
-export function tiltBySlope(normal: Node<'vec3'>, at: OnModel, slope: OnModel): Node<'vec3'> {
+export function tiltBySlope(normal: Node<'vec3'>, at: OnModel, slope: OnModel, along?: { screen: ScreenSlope; steepness: Node<'float'> }): Node<'vec3'> {
   const [acrossX, acrossY] = [dFdx(positionView), dFdy(positionView)];
   const [alongX, alongY] = [cross(acrossY, normal), cross(normal, acrossX)];
   const area = dot(acrossX, alongX);
-  const rise = alongX.mul(dot(slope, dFdx(at))).add(alongY.mul(dot(slope, dFdy(at)))).mul(sign(area)).div(max(area.abs(), 1e-12));
-  const steepest = length(slope).mul(STEEPEST);
+  const [riseX, riseY] = [dot(slope, dFdx(at)), dot(slope, dFdy(at))];
+  const [upX, upY] = along ? [riseX.add(along.screen.x), riseY.add(along.screen.y)] : [riseX, riseY];
+  const rise = alongX.mul(upX).add(alongY.mul(upY)).mul(sign(area)).div(max(area.abs(), 1e-12));
+  const steepest = (along ? length(slope).add(along.steepness) : length(slope)).mul(STEEPEST);
   return normalize(normal.sub(rise.mul(min(1, steepest.div(max(length(rise), 1e-6))))));
 }
 
