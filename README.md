@@ -11,7 +11,7 @@ pnpm install
 pnpm dev        # http://localhost:5274
 ```
 
-The first start cuts and drapes his clothes, which takes 15 seconds or so, and says when it is ready. The result is kept in `node_modules/.cache/pang-v`, so later starts are immediate until the code that makes them changes.
+The first start cuts and drapes his clothes, which takes 20 seconds or so, and says when it is ready. The result is kept in `node_modules/.cache/pang-v`, so later starts are immediate until the code that makes them changes.
 
 | Command | What it does |
 |---|---|
@@ -55,11 +55,11 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/character/` is everything about him. The rest of the page sees only what `index.ts` exports: `createXiaoPang()` and the `Fighter` it returns.
   - `body`, `hands`, `outfit`, `props` make the geometry in code. `build` lists the parts, and `tooling/` makes them ahead of time.
   - `cloth` moves his clothes on the graphics card, every frame. `body/flesh.ts`, `head/head-sway.ts`, `outfit/zip.ts` and `props/wind.ts` do the same for his belly, chest, cheeks, bun, zip puller and vapour.
-  - `head` loads the private likeness, and `hair` turns its strands into ribbons on the graphics card.
+  - `head` loads the private likeness and moves his face: `face-moves.ts` names what it can do, `face.ts` keeps his eyes on whoever is in front of him, and `blinking.ts` blinks. `hair` turns its strands into ribbons on the graphics card.
   - `rig` and `motion` hold the skeleton, the poses and the timing of each move. His punching arm is one chain of joint angles hanging off the chest; the guarding arm and the legs reach for targets.
     - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and smokes; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in.
     - `motion/moves` has one file per move, with a version for each stance where it needs one. `motion/blend.ts` carries any moment of one move into the start of another, and `motion/heft.ts` lets his trunk lag behind his hips.
-  - `materials` holds the skin, hair and cashmere shaders.
+  - `materials` holds the skin, hair, cashmere, trainer and device shaders.
 - `src/stage/` is the studio, its lights, the cameras and the on-screen controls. `stage/picture.ts` is how a picture is taken. None of it knows how he is made.
 - `src/geometry/` is shared modelling maths.
 
@@ -67,9 +67,19 @@ The address can open the page on an exact picture. Options combine with `&`:
 
 ### Clothes
 
-Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
+Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in `motion/drape-poses.ts`. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. If a move shows a sleeve passing into the jacket, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
 
 During play those drapes, blended and carried by his bones, say where the cloth would hang if he stood still. Every vertex is drawn there like a weight on a spring, so cloth lags, swings past and settles. Threads keep their length, his body and the garment underneath keep it out, and it strays at most a few centimetres, so it can't tear or blow up. A tab that was hidden goes on from where it was.
+
+Seams, topstitching, pocket edges and zip teeth are strips of their own, sewn onto the cloth by `outfit/trims.ts`, and go wherever it goes. The knit and its loose fibres are in `materials/cashmere.ts`.
+
+### Detail by distance
+
+From further than 2.4 m, which every whole-body view is, his hands, shoes and collar are drawn with coarser triangles, and his loose fibres, teeth and gums not at all: they would be smaller than a pixel. `Fighter.seenFrom()` decides.
+
+### Loading
+
+All shaders are built at once, off the page's thread, before the first picture. In a browser that has never drawn him that takes about 4 seconds, and about 1 after that.
 
 ### Light
 
@@ -93,8 +103,8 @@ The head is reconstructed from private photos of a real person, so its files sta
 
 | File | Contents |
 |---|---|
-| `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and two morphs, his mouth closed round a stick and pursed to blow), `teeth` and `gums`, and nodes `eyeL` and `eyeR` with a `radius` |
-| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `bun`, `beard` and `brows`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the hairline and round the ears; `beard` has the same two morphs as the skin |
+| `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and the morphs `aroundStick`, `pursed`, `blink` and `strain`), `teeth` and `gums`, and nodes `eyeL` and `eyeR` with a `radius` |
+| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `bun`, `beard` and `brows`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the hairline and round the ears; `beard` and `brows` have the skin's morphs that move them |
 | `hair.pack` | The same hairs, packed for the graphics card by `pnpm pack-hair`. The page loads this one |
 | `albedo.jpg` | Skin colour |
 | `relief.png` | Fine skin height, mid-grey where level |
