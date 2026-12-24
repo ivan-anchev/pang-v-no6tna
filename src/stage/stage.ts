@@ -13,7 +13,7 @@ export interface Stage {
 export function createStage(renderer: WebGPURenderer, reach: number): Stage {
   const scene = new Scene();
   scene.environment = renderStudioLight(renderer);
-  scene.environmentIntensity = 1.05;
+  scene.environmentIntensity = 0.85;
   const { key, rims, follow } = createLights();
   scene.add(...createStudio(renderer, key, reach), key, ...rims);
   return { scene, follow };

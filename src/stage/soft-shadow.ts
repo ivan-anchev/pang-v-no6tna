@@ -1,11 +1,11 @@
 import type { DepthTexture, DirectionalLight } from 'three';
 import type { Node } from 'three/webgpu';
 import {
-  Fn, If, Loop, clamp, float, frameId, interleavedGradientNoise, ivec2, max, screenCoordinate, texture, textureLoad, vec2, vogelDiskSample,
+  Fn, If, Loop, clamp, cos, float, frameId, interleavedGradientNoise, ivec2, max, screenCoordinate, sin, texture, textureLoad, vec2, vogelDiskSample,
 } from 'three/tsl';
 
-const LOOKS = 14;
-const SAMPLES = 14;
+const LOOKS = 9;
+const SAMPLES = 9;
 /** The furthest a surface is looked for between a point and the light, in metres: beyond it shadows get no softer. */
 const FURTHEST = 2.4;
 /** Sharpest edge a shadow has, in texels of the shadow map. */
@@ -45,10 +45,12 @@ export function castSoftShadows({ shadow }: DirectionalLight, lamp: number): voi
       });
     });
 
-    // So few looks can miss something thin or near, which then shades with a sharp edge.
-    const lit = texture(depthTexture, at).compare(depth).toVar();
+    // So few looks can miss something thin or near, which then shades with as sharp an edge as there is.
+    const sharpest = metres.x.mul(SHARPEST / texels).toVar();
+    const beside = vec2(cos(turn), sin(turn)).mul(sharpest.mul(0.7)).div(metres);
+    const lit = texture(depthTexture, at.add(beside)).compare(depth).toVar();
     If(blocked.greaterThan(0), () => {
-      const blur = max(between.div(blocked).mul(deep).min(FURTHEST).mul(lamp), metres.x.mul(SHARPEST / texels)).toVar();
+      const blur = max(between.div(blocked).mul(deep).min(FURTHEST).mul(lamp), sharpest).toVar();
       lit.assign(0);
       Loop(SAMPLES, ({ i }) => {
         const offset = vogelDiskSample(i, SAMPLES, turn).mul(blur).toVar();

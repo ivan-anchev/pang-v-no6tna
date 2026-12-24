@@ -62,5 +62,3 @@ export function valueNoise(at: Node<'vec3'>): Node<'float'> {
   const row = (y: number, z: number) => mix(corner(0, y, z), corner(1, y, z), f.x);
   return mix(mix(row(0, 0), row(1, 0), f.y), mix(row(0, 1), row(1, 1), f.y), f.z);
 }
-
-/** `n` with a decimal point, as a node. */

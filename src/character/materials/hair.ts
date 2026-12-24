@@ -162,7 +162,7 @@ class HairLighting extends PhysicalLightingModel {
     const { indirectDiffuse, indirectSpecular } = reflected(builder.context);
     const reached = mix(0.25, 1, this.fibre.exposure).mul(mix(0.65, 1, smoothstep(0, 0.5, this.fibre.along)));
     indirectDiffuse.mulAssign(reached);
-    indirectSpecular.mulAssign(reached.mul(0.35 * this.shine));
+    indirectSpecular.mulAssign(reached.mul(0.2 * this.shine));
   }
 }
 

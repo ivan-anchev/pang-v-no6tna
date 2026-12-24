@@ -44,8 +44,8 @@ export function createSkinMaterial(relief: Texture, face?: Face): MeshPhysicalNo
   const traits = face ? photographed(face) : modelled();
   const pores = triplanar(relief, positionGeometry.mul(PORE_SCALE), normalize(normalGeometry), 4);
   const poreDepth = float(0.75).sub(reliefHeight(pores)).mul(traits.pores);
-  const pitted = tiltBySlope(face ? embossed(normalView, texture(face.relief, uv()).r.mul(RELIEF_DEPTH)) : normalView, positionGeometry, reliefSlope(pores).mul(1.3).mul(traits.pores));
-  material.colorNode = vec4(traits.tone.mul(poreDepth.mul(-0.3).add(1)), 1);
+  const pitted = tiltBySlope(face ? embossed(normalView, texture(face.relief, uv()).r.mul(RELIEF_DEPTH)) : normalView, positionGeometry, reliefSlope(pores).mul(2.2).mul(traits.pores));
+  material.colorNode = vec4(traits.tone.mul(poreDepth.mul(-0.42).add(1)), 1);
   material.roughnessNode = clamp(traits.roughness.add(poreDepth.mul(0.25)), 0.2, 1);
   if (face) material.positionNode = lagging(face);
   material.setupLightingModel = () => new SkinLighting(traits, pitted);

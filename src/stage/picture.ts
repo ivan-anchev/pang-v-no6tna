@@ -1,14 +1,16 @@
 import { HalfFloatType, UnsignedByteType, Vector2, type PerspectiveCamera, type Scene } from 'three';
 import { RenderPipeline, type Node, type WebGPURenderer } from 'three/webgpu';
 import {
-  Fn, builtinIndirectDiffuseContext, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, rtt, sample, screenUV, uniform, unpackRGBToNormal,
+  Fn, builtinIndirectDiffuseContext, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, rtt, sample, uniform, unpackRGBToNormal,
   vec3, vec4, velocity, velocityViewZ,
 } from 'three/tsl';
 import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
+import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import { grade } from './grade';
+import { widened } from './widened';
 
 /** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before. */
 const MOST_PIXELS = 1920 * 1200;
@@ -16,6 +18,11 @@ const MOST_PIXELS = 1920 * 1200;
 const BOUNCE_SCALE = 0.5;
 /** How much further off something has to be than what the last picture shows in its place, to count as uncovered since: a share of its distance. */
 const UNCOVERED = 0.004;
+
+/** The share of the newest frame in the smoothed picture. Much less, and his skin blurs as he sways; much more, and his hair frays. */
+const NEWEST = 0.09;
+/** How much of the detail that smoothing takes is given back: 0 for all it can, 2 for hardly any. */
+const SHARPENING = 0.3;
 
 /** How the light between surfaces is gathered. */
 const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 18, darkness: 2.2 };
@@ -30,6 +37,7 @@ export class Picture {
   private readonly bounced = uniform(1);
   private readonly passes;
   private readonly gathered;
+  private readonly noisy;
   private readonly uncovered = uniform(0);
   private readonly size = new Vector2();
 
@@ -49,18 +57,18 @@ export class Picture {
     this.gathered.radius.value = BOUNCE.radius;
     this.gathered.thickness.value = BOUNCE.thickness;
     this.gathered.giIntensity.value = BOUNCE.strength;
-    const noisy = vec4(this.gathered.getGINode().rgb, this.gathered.getAONode().r);
-    const smooth = temporalDenoise(noisy, { depth, normal, camera, velocity: movement, alpha: true }).getTextureNode().sample(screenUV);
+    this.noisy = rtt(vec4(this.gathered.getGINode().rgb, this.gathered.getAONode().r), null, null, { resolutionScale: BOUNCE_SCALE });
+    const smooth = widened(temporalDenoise(this.noisy, { depth, normal, camera, velocity: movement, alpha: true }).getTextureNode(), depth);
     // Deepened only once smooth: before, it would deepen the noise too.
     const open = smooth.a.pow(BOUNCE.darkness);
     lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced));
 
-    const sharp = taau(lit.getTextureNode(), depth, movement, camera);
-    // Three.js reads this into its shader, where a node does as well as a number.
-    Object.assign(sharp, { depthThreshold: this.uncovered });
+    const smoothed = taau(lit.getTextureNode(), depth, movement, camera);
+    // Three.js reads these into its shader, where a node does as well as a number.
+    Object.assign(smoothed, { depthThreshold: this.uncovered, currentFrameWeight: NEWEST });
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
-    this.pipeline.outputNode = Fn(() => grade(renderOutput(sharp as unknown as Node<'vec4'>)))();
+    this.pipeline.outputNode = Fn(() => grade(sharpen(renderOutput(smoothed as unknown as Node<'vec4'>), SHARPENING, true).getTextureNode()))();
   }
 
   /** Whether surfaces light each other. Off, every corner gets the same light from all round. */
@@ -74,6 +82,7 @@ export class Picture {
     const scale = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)));
     for (const each of this.passes) each.setResolutionScale(scale);
     this.gathered.resolutionScale = scale * BOUNCE_SCALE;
+    this.noisy.setResolutionScale(scale * BOUNCE_SCALE);
   }
 
   /** Takes a picture of something `distance` metres away. */
