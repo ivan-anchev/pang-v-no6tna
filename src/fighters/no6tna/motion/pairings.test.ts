@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Facing } from '../../../character/facing';
+import { FACINGS } from '../../../character/facing';
 import type { ActName } from '../../../character/motion/move-set';
 import type { AskedLegs } from '../../../character/motion/legs';
 import { expectToBeClean } from '../../../character/testing/clean';
@@ -41,7 +41,7 @@ function expectToHoldTogether(samples: readonly Sample[]): void {
   });
 }
 
-describe.each(['left', 'right'] as const satisfies readonly Facing[])('facing %s', (facing) => {
+describe.each(FACINGS)('facing %s', (facing) => {
   const perform = (inputs: readonly Input[], seconds: number) => performer.perform(inputs, seconds, facing);
 
   describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {

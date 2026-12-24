@@ -70,9 +70,20 @@ interface Limb {
 export interface Holding {
   /** The hand that keeps guard, with whatever is in it. The other one is free to punch. */
   hand: Side;
+  /** The points that stand out of that hand, as in the bind pose. */
+  ends: readonly Vec3[];
   /** Without it he has nothing to bring to his lips. */
   sip?: Sip;
 }
+
+/** Something fixed to a bone, and where it is in the bind pose. */
+interface Fixture {
+  bone: BoneName;
+  at: Vec3;
+}
+
+/** How thick his fingers are round the line through their joints, in metres. */
+const FINGER_THICKNESS = 0.012;
 
 /** What his arms hang from. */
 interface Shoulders {
@@ -96,6 +107,9 @@ export class Rig {
   private readonly handBind: Record<Side, Quaternion>;
   private readonly bindInverses: Record<BoneName, Matrix4>;
 
+  /** The joints and tips of his fingers, and the ends of what he holds. */
+  private readonly handled: readonly Fixture[];
+
   /** For a right hand, like his poses. */
   private readonly lettingGo: FingerTurns;
 
@@ -114,6 +128,10 @@ export class Rig {
     this.bindInverses = Object.fromEntries(
       BONE_NAMES.map((name) => [name, this.placement(name).invert()]),
     ) as Record<BoneName, Matrix4>;
+    this.handled = [
+      ...SIDES.flatMap((side) => FINGERS.flatMap((finger) => fingers[side][finger].map((at, i): Fixture => ({ bone: `${finger}${PHALANGES[i] ?? 3}${side}`, at })))),
+      ...holding.ends.map((at): Fixture => ({ bone: `hand${holding.hand}`, at })),
+    ];
     this.handBind = { L: handRotation(bindHandFrame('L')), R: handRotation(bindHandFrame('R')) };
   }
 
@@ -150,6 +168,11 @@ export class Rig {
       placement.premultiply(bone.matrix);
       if (bone === this.root) return placement;
     }
+  }
+
+  /** How far in front of him his hands and what is in them come, as he is posed, in metres. */
+  handsReach(): number {
+    return FINGER_THICKNESS + Math.max(...this.handled.map(({ bone, at }) => new Vector3(...at).applyMatrix4(this.placement(bone).multiply(this.bindInverses[bone])).z));
   }
 
   /** Where the middle of something soft would be if it never lagged behind him. */

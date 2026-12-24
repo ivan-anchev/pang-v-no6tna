@@ -1,7 +1,7 @@
 import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
-import { FLOOR_LIMIT, type Facing, type Fighter, type Moment, type Press, type Steering } from './character';
+import { FLOOR_LIMIT, nearestApart, type Facing, type Fighter, type Moment, type Press, type Steering } from './character';
 import type { Cast, Contender } from './fighters';
 import { StageCamera, type View } from './stage/cameras';
 import type { Hud } from './stage/hud';
@@ -11,8 +11,8 @@ import { createStage } from './stage/stage';
 const MAX_PIXEL_RATIO = 2;
 /** Longest step the animation takes after a stall, so a hidden tab never skips through a punch. */
 const LONGEST_FRAME = 0.1;
-/** How far apart two men start, and the nearest and furthest they get, in metres. Nearer, and they would stand in each other. */
-const APART = { start: 1.8, least: 1, most: 3.4 };
+/** How far apart two men start, and the furthest they get, in metres. */
+const APART = { start: 1.8, most: 3.4 };
 
 const NOTHING_HELD: Steering = { walk: null, crouch: false };
 
@@ -153,13 +153,17 @@ export class Ring {
     this.stage.light(this.on.map(({ fighter }) => fighter.facing));
   }
 
-  /** Neither may walk through the other, nor so far off that one picture can't hold both. */
+  /** Neither may walk into the other's guard, nor so far off that one picture can't hold both. */
   private keepApart(): void {
     for (const [i, { fighter }] of this.on.entries()) {
-      const other = this.on[1 - i]?.fighter.place;
-      if (other === undefined) fighter.keepWithin(-FLOOR_LIMIT, FLOOR_LIMIT);
-      else if (fighter.facing === 'right') fighter.keepWithin(Math.max(-FLOOR_LIMIT, other - APART.most), other - APART.least);
-      else fighter.keepWithin(other + APART.least, Math.min(FLOOR_LIMIT, other + APART.most));
+      const opponent = this.on[1 - i]?.fighter;
+      if (!opponent) {
+        fighter.keepWithin(-FLOOR_LIMIT, FLOOR_LIMIT);
+        continue;
+      }
+      const [other, least] = [opponent.place, nearestApart(fighter.guardReach, opponent.guardReach)];
+      if (fighter.facing === 'right') fighter.keepWithin(Math.max(-FLOOR_LIMIT, other - APART.most), other - least);
+      else fighter.keepWithin(other + least, Math.min(FLOOR_LIMIT, other + APART.most));
     }
   }
 

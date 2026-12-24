@@ -1,5 +1,6 @@
 export { createFighter, type Fighter, type Steering } from './create-fighter';
 export { TOWARDS, type Facing } from './facing';
+export { nearestApart } from './standing-apart';
 export type { FighterDefinition } from './definition';
 export { AT_REST, type Doing, type Moment, type Press } from './motion/animator';
 export { HANDS } from './motion/hands';

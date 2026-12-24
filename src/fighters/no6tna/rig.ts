@@ -4,7 +4,7 @@ import { handToCharacter } from '../../character/hands/placement';
 import { Rig, type FingerTurns, type Sip } from '../../character/rig/rig';
 import { FINGERS } from '../../character/rig/skeleton';
 import { BETWEEN_HIS_LIPS, HEAD_SPACE } from './head-seat';
-import { LIP_END } from './props/joint';
+import { EMBER, LIP_END } from './props/joint';
 
 /** The palm to his face and the joint out ahead of him past his index finger. Said, like his poses, of a left hand. */
 const WITH_THE_JOINT: Sip = {
@@ -17,5 +17,5 @@ const WITH_THE_JOINT: Sip = {
 /** The rig with his own hands on it. His right one keeps guard. */
 export function createCharacterRig({ fingers, lettingGo }: Hands): Rig {
   const turns = Object.fromEntries(FINGERS.map((finger) => [finger, lettingGo.L[finger].map((turn) => new Quaternion(...turn))]));
-  return new Rig(fingers, turns as unknown as FingerTurns, { hand: 'R', sip: WITH_THE_JOINT });
+  return new Rig(fingers, turns as unknown as FingerTurns, { hand: 'R', ends: [LIP_END, EMBER].map((end) => handToCharacter('R', end)), sip: WITH_THE_JOINT });
 }

@@ -13,6 +13,7 @@ import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion
 import type { Pose } from './rig/pose';
 import { BONE_NAMES } from './rig/skeleton';
 import type { SkinnedPart } from './skinned-part';
+import { guardReach } from './standing-apart';
 import { toSkinnedGeometry } from './to-buffer-geometry';
 
 /** A character the stage can place, light and drive without knowing how he is made. */
@@ -26,6 +27,8 @@ export interface Fighter {
   readonly place: number;
   /** How far he is above where he stands in his guard, in metres; negative when he is down. */
   readonly rise: number;
+  /** How far in front of him his hands and what they hold come while he keeps his guard, on his feet or down, in metres. */
+  readonly guardReach: number;
   /** False when this copy of the project lacks the private files his head is made from; he then has no head. */
   readonly hasHead: boolean;
   wearsSunglasses: boolean;
@@ -126,10 +129,12 @@ function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefinition
     object.rotation.y = (TOWARDS[facing] * Math.PI) / 2;
     seek(AT_REST);
   };
+  const reach = guardReach(rig, definition.moves);
   takePlace(stood, facing);
   return {
     object,
     takePlace,
+    guardReach: reach,
     hasHead: head !== null,
     get wearsSunglasses() {
       return sunglasses.visible;

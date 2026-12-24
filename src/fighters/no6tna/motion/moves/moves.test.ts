@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Facing } from '../../../../character/facing';
+import { FACINGS } from '../../../../character/facing';
 import { handToCharacter } from '../../../../character/hands/placement';
 import type { Doing } from '../../../../character/motion/animator';
 import { placed } from '../../../../character/testing/clearance';
@@ -14,7 +14,7 @@ const at = (samples: readonly Sample[], time: number) => samples.find((sample) =
 const during = (samples: readonly Sample[], doing: Partial<Doing>) => samples.filter((sample) => Object.entries(doing).every(([half, what]) => sample.doing[half as keyof Doing] === what));
 const lastsUntil = (samples: readonly Sample[], doing: Partial<Doing>) => during(samples, doing).at(-1)!.time;
 
-describe.each(['left', 'right'] as const satisfies readonly Facing[])('facing %s', (facing) => {
+describe.each(FACINGS)('facing %s', (facing) => {
   const perform = (inputs: readonly Input[], seconds: number) => performer.perform(inputs, seconds, facing);
   const resting = perform([], 0.1)[0]!;
   /** The foot behind him, which kicks, the one he stands on, and his empty hand. */

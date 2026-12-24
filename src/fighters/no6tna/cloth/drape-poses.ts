@@ -1,4 +1,4 @@
-import { postureFacing, type Facing } from '../../../character/facing';
+import { FACINGS, postureFacing, type Facing } from '../../../character/facing';
 import { AT_REST, Animator, type Moment } from '../../../character/motion/animator';
 import type { Posture } from '../../../character/rig/pose';
 import { MOVES } from '../motion';
@@ -15,7 +15,7 @@ function during(moment: Partial<Moment>, facing: Facing): Posture {
 
 /** Either way round, one builder each: his trunk and legs are quite another shape with the other foot in front. */
 const bothWays = <Name extends string>(moments: Record<Name, Partial<Moment>>) => Object.fromEntries(
-  (Object.entries(moments) as [Name, Partial<Moment>][]).flatMap(([name, moment]) => (['left', 'right'] as const).map((facing) => [`${name} ${facing}`, during(moment, facing)])),
+  (Object.entries(moments) as [Name, Partial<Moment>][]).flatMap(([name, moment]) => FACINGS.map((facing) => [`${name} ${facing}`, during(moment, facing)])),
 ) as Record<`${Name} ${Facing}`, Posture>;
 
 const DOWN: Partial<Moment> = { legs: 'crouch', legsTime: 0 };

@@ -14,5 +14,5 @@ const WITH_THE_IQOS: Sip = {
 
 /** The rig with his own hands on it, and the IQOS in the left one. */
 export function createCharacterRig(): Rig {
-  return new Rig({ L: fingersInCharacter('L', 'grip'), R: fingersInCharacter('R', 'fist') }, FIST_LETTING_GO, { hand: 'L', sip: WITH_THE_IQOS });
+  return new Rig({ L: fingersInCharacter('L', 'grip'), R: fingersInCharacter('R', 'fist') }, FIST_LETTING_GO, { hand: 'L', ends: [handToCharacter('L', STICK_END)], sip: WITH_THE_IQOS });
 }

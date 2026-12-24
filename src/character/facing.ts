@@ -3,7 +3,8 @@ import type { Side } from './rig/skeleton';
 import { switchFeet } from './rig/switched';
 
 /** Which way he faces along the stage, as the side camera sees it. */
-export type Facing = 'left' | 'right';
+export const FACINGS = ['left', 'right'] as const;
+export type Facing = (typeof FACINGS)[number];
 
 /** Which way along the stage's x that is. */
 export const TOWARDS: Record<Facing, -1 | 1> = { left: -1, right: 1 };

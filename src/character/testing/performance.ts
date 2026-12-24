@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { LEADING_FOOT, postureFacing, type Facing } from '../facing';
 import { Animator, type Doing, type Press } from '../motion/animator';
-import type { Held } from '../motion/legs';
+import { FLOOR_LIMIT, type Held, type Room } from '../motion/legs';
 import type { MoveSet } from '../motion/move-set';
 import type { Pose, Posture } from '../rig/pose';
 import type { Rig } from '../rig/rig';
@@ -57,9 +57,10 @@ export class Performer {
     })) as Joints;
   }
 
-  /** Plays inputs from the idle, with samples close enough together to see any jolt. */
-  perform(inputs: readonly Input[], seconds: number, facing = this.waysRound.straight): Sample[] {
+  /** Plays inputs from the idle, with samples close enough together to see any jolt. He goes no further than `room` lets him. */
+  perform(inputs: readonly Input[], seconds: number, facing = this.waysRound.straight, room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT]): Sample[] {
     const animator = new Animator(this.moves);
+    animator.keepWithin(room);
     const waiting = [...inputs];
     return Array.from({ length: Math.round(seconds * SAMPLE_RATE) }, (_, i) => {
       const time = i / SAMPLE_RATE;
