@@ -15,7 +15,7 @@ const HEM = 0.915;
 const ABOVE_LEGS = BODY.filter(({ bone }) => !/^(thigh|shin|foot)/.test(bone));
 const NECKBAND = 0.019;
 /** Over 2, the outline of his neck is fuller than an ellipse: behind, it makes room for the muscles that run down to his shoulders. */
-const NECK_FULLNESS = { front: 1.9, behind: 2.35 };
+const NECK_FULLNESS = { front: 2.1, behind: 2.35 };
 /** A trace of the cut shape keeps loose fabric from creeping while the drape settles. */
 const SHAPE_MEMORY = 0.02;
 
@@ -46,13 +46,13 @@ function pastSleeve(x: number, y: number, z: number): number {
 
 /** Distance from the sleeve of cloth round the bottom of his neck. */
 function neckColumn(x: number, z: number): number {
-  const [halfWidth, depth] = [0.06, 0.056];
+  const [halfWidth, depth] = [0.0585, 0.056];
   const full = lerp(NECK_FULLNESS.behind, NECK_FULLNESS.front, smoothstep(-0.03, 0.01, z));
   return ((Math.abs(x / halfWidth) ** full + Math.abs((z + 0.01) / depth) ** full) ** (1 / full) - 1) * depth;
 }
-/** The cloth follows his neck as it spreads into his collarbones and shoulders. It is a little looser in front than at the sides and the nape. */
+/** The cloth follows his neck as it spreads into his collarbones and shoulders. It is a little looser in front and at the nape than at the sides, where any gap shows against his shoulder. */
 function neckline(x: number, y: number, z: number): number {
-  const loose = lerp(0.004, 0.009, smoothstep(0, 0.04, z));
+  const loose = 0.009 * smoothstep(0, 0.04, z) + 0.006 * smoothstep(-0.03, -0.055, z);
   return neckColumn(x, z) - 0.75 * clamp(loose - aboveCollar(x, y, z), 0, 0.045) - 0.002;
 }
 const nearNeck = (x: number, y: number, z: number) => smoothstep(0.05, 0.035, neckColumn(x, z)) * smoothstep(-0.05, -0.02, aboveCollar(x, y, z));
@@ -80,7 +80,7 @@ const armhole = (x: number, y: number) => Math.abs(x) - 0.205 - 0.05 * smoothste
 
 export const T_SHIRT: GarmentPattern = {
   body: BODY,
-  shape: (x, y, z) => smin(smin(torso(Math.abs(x), y, z), sleeve(Math.abs(x), y, z, x > 0), 0.045), neckline(x, y, z) + Math.max(0, 1.45 - y), 0.02),
+  shape: (x, y, z) => smin(smin(torso(Math.abs(x), y, z), sleeve(Math.abs(x), y, z, x > 0), 0.045), neckline(x, y, z) + Math.max(0, 1.45 - y), 0.012),
   mesh: 0.0104,
   bounds: { min: [-0.5, 0.8, -0.22], max: [0.62, 1.63, 0.22] },
   cut: (x, y, z) => Math.max(HEM - y, pastSleeve(x, y, z), Math.min(aboveCollar(x, y, z), 0.02 - neckColumn(x, z))),

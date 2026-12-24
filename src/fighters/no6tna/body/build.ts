@@ -29,5 +29,5 @@ export const BODY: readonly BodyPart[] = [
   ]),
   // Where his neck spreads into his shoulders.
   across('chest', 1.492, -0.017, 0.03, 0.062),
-  { bone: 'neck', from: J.neck, to: J.head, fromRadius: 0.06, toRadius: 0.057 },
+  { bone: 'neck', from: J.neck, to: J.head, fromRadius: 0.0525, toRadius: 0.0525 },
 ];
