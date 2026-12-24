@@ -1,16 +1,18 @@
 import { Mesh, type BufferGeometry } from 'three';
-import type { MeshStandardNodeMaterial } from 'three/webgpu';
+import type { MeshStandardNodeMaterial, Node } from 'three/webgpu';
 import { Fn, normalLocal, vertexIndex } from 'three/tsl';
 import { movedFrom } from '../materials/moved-from';
+import { setBack } from '../materials/set-back';
 import type { ClothSurface } from './surface';
 
-/** A mesh that shows some of the clothes' triangles as they move, `out` metres off the cloth. */
-export function showCloth(surface: ClothSurface, geometry: BufferGeometry, material: MeshStandardNodeMaterial, out = 0): Mesh {
+/** A mesh that shows some of the clothes' triangles as they move, `out` metres off the cloth. `under` says how far to set back what another garment covers. */
+export function showCloth(surface: ClothSurface, geometry: BufferGeometry, material: MeshStandardNodeMaterial, { out = 0, under }: { out?: number; under?: Node<'float'> | undefined } = {}): Mesh {
+  const seen = (place: Node<'vec3'>) => (under ? setBack(place, under) : place);
   const now = Fn(() => {
     normalLocal.assign(surface.facing.element(vertexIndex).xyz);
-    return surface.at.element(vertexIndex).xyz.add(normalLocal.mul(out));
+    return seen(surface.at.element(vertexIndex).xyz.add(normalLocal.mul(out)));
   })();
-  material.positionNode = movedFrom(surface.before.element(vertexIndex).xyz, now);
+  material.positionNode = movedFrom(seen(surface.before.element(vertexIndex).xyz), now);
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;

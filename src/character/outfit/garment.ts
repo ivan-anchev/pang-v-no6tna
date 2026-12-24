@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import { meshSdf } from '../../geometry/surface-nets';
-import { applyStencil, blendAt, collectEdges, compact, createStencil, subdivide, type Edge, type Share, type Stencil } from '../../geometry/topology';
+import { applyStencil, blendAt, blendOfBlends, collectEdges, compact, createStencil, subdivide, type Edge, type Stencil } from '../../geometry/topology';
 import type { BodyPart } from '../body/body-part';
 import { inCuttingStance, standForCutting } from '../body/cutting-stance';
 import type { Pose } from '../rig/pose';
@@ -11,6 +11,7 @@ import { skinPositions, unskinPositions, type SkinWeights } from '../rig/skinnin
 import type { PartGeometry } from '../skinned-part';
 import { linkCloth, type ClothLinks, type Fabric } from './cloth-links';
 import { ClothSim, type Collider } from './cloth-sim';
+import { evenEdges } from './even-edges';
 import { foldOpenings, type Lip } from './openings';
 import type { GarmentPattern } from './pattern';
 import { buildTrims, type Trims } from './trims';
@@ -280,7 +281,8 @@ function moveCollider(collider: Collider, part: BodyPart, matrix: Matrix4): void
 /** The surface that is seen: the cloth made smooth, with its edges turned in, and what the knit needs to know about each place on it. */
 function finishSurface(pattern: GarmentPattern, fabric: Fabric): GarmentSurface {
   const fine = subdivide(fabric.indices, fabric.positions.length / 3);
-  const flat = applyStencil(fine.stencil, fabric.positions);
+  const stencil = evenEdges(fine.stencil, fine.indices, fabric.positions, pattern.evenEdges);
+  const flat = applyStencil(stencil, fabric.positions);
   const outerCount = flat.length / 3;
   const lip = foldOpenings({ positions: flat, indices: fine.indices }, pattern);
   const trims = buildTrims(pattern, { positions: flat, indices: fine.indices });
@@ -291,9 +293,9 @@ function finishSurface(pattern: GarmentPattern, fabric: Fabric): GarmentSurface 
     metal: Uint32Array.from(trims.metal, sewnOn),
     outerCount,
     stencil: createStencil([
-      ...Array.from({ length: outerCount }, (_, v) => blendAt(fine.stencil, v)),
-      ...turned.map(({ behind }) => blendOfBlends(behind, fine.stencil)),
-      ...trims.vertices.map(({ on }) => blendOfBlends(on, fine.stencil)),
+      ...Array.from({ length: outerCount }, (_, v) => blendAt(stencil, v)),
+      ...turned.map(({ behind }) => blendOfBlends(behind, stencil)),
+      ...trims.vertices.map(({ on }) => blendOfBlends(on, stencil)),
     ]),
     off: {
       nearest: Uint32Array.from([...turned, ...trims.vertices], ({ nearest }) => nearest),
@@ -302,13 +304,6 @@ function finishSurface(pattern: GarmentPattern, fabric: Fabric): GarmentSurface 
     },
     extras: describeCloth(pattern, flat, lip, trims),
   };
-}
-
-/** A blend of points that are themselves blends, in terms of what those are made of. */
-function blendOfBlends(blend: readonly Share[], stencil: Stencil): Share[] {
-  const total = new Map<number, number>();
-  for (const [point, share] of blend) for (const [from, weight] of blendAt(stencil, point)) total.set(from, (total.get(from) ?? 0) + weight * share);
-  return [...total];
 }
 
 /** What the cashmere looks like at each vertex, which goes by where that lay on the flat garment. */

@@ -3,12 +3,11 @@ import { bindTrousers } from '../../../character/outfit/trouser-binding';
 import { BIND_JOINTS } from '../../../character/rig/skeleton';
 import { smin, smoothstep, taperedCapsule } from '../../../geometry/sdf';
 import { BODY } from '../body/build';
+import { aboveHem } from './hems';
 
 /** Over his hip joints by more than a thigh is thick, so that a raised knee never rides over it. The shirt covers it. */
 const WAIST = 1.045;
 const WAISTBAND = 0.038;
-/** Just over the knee, a little lower behind. */
-const aboveHem = (y: number, z: number) => y - 0.557 - 0.05 * (z - 0.01);
 const HEM = 0.028;
 const SHAPE_MEMORY = 0.012;
 const [HIP, KNEE] = [BIND_JOINTS.thighL, BIND_JOINTS.shinL];
@@ -54,6 +53,7 @@ export const SHORTS: GarmentPattern = {
   tucked: (_x, y, z) => (z > 0 ? smoothstep(0.75, 0.82, y) : smoothstep(0.87, 0.93, y)),
   hem: () => 1,
   hemThickness: 1,
+  evenEdges: 0.009,
   seam: (x, y, z) => {
     const ax = Math.abs(x);
     const outseam = ax > KNEE[0] ? z - 0.004 : 1;

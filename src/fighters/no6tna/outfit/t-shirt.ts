@@ -7,12 +7,10 @@ import { BIND_JOINTS } from '../../../character/rig/skeleton';
 import { clamp, length, lerp, smin, smoothstep, taperedCapsule, type Vec3 } from '../../../geometry/sdf';
 import { BODY } from '../body/build';
 import { aboveCollar } from './collar';
-import { ROLL_END, ROLL_SLANT } from './roll';
+import { LEFT_SLEEVE, ROLL_END, ROLL_SLANT } from './sleeves';
 import { NECK } from '../head-seat';
 
 const HEM = 0.915;
-/** How far down his arm the left sleeve comes, in metres from the shoulder joint. He pushed the right one up. */
-const LEFT_SLEEVE = 0.185;
 /** A raised thigh pushes the shirt's hem up; it doesn't carry it along. */
 const ABOVE_LEGS = BODY.filter(({ bone }) => !/^(thigh|shin|foot)/.test(bone));
 const NECKBAND = 0.019;
@@ -52,9 +50,9 @@ function neckColumn(x: number, z: number): number {
   const full = lerp(NECK_FULLNESS.behind, NECK_FULLNESS.front, smoothstep(-0.03, 0.01, z));
   return ((Math.abs(x / halfWidth) ** full + Math.abs((z + 0.01) / depth) ** full) ** (1 / full) - 1) * depth;
 }
-/** The cloth follows his neck as it spreads into his collarbones and shoulders. It is loose in front, and lies against him at the sides and the nape. */
+/** The cloth follows his neck as it spreads into his collarbones and shoulders. It is a little looser in front than at the sides and the nape. */
 function neckline(x: number, y: number, z: number): number {
-  const loose = lerp(0.005, 0.014, smoothstep(0, 0.04, z));
+  const loose = lerp(0.004, 0.009, smoothstep(0, 0.04, z));
   return neckColumn(x, z) - 0.75 * clamp(loose - aboveCollar(x, y, z), 0, 0.045) - 0.002;
 }
 const nearNeck = (x: number, y: number, z: number) => smoothstep(0.05, 0.035, neckColumn(x, z)) * smoothstep(-0.05, -0.02, aboveCollar(x, y, z));
@@ -98,8 +96,10 @@ export const T_SHIRT: GarmentPattern = {
     return lerp(lerp(0.018, 0.04, smoothstep(1.4, 1.0, y)), 0.008, onShoulders);
   },
   tucked: () => 0,
-  hem: (x, y, z) => 1 - 0.5 * nearNeck(x, y, z),
+  // Any wider, and the side turned in would come through such thin cloth where it ripples.
+  hem: () => 0.35,
   hemThickness: 0.4,
+  evenEdges: 0.012,
   seam: (x, y, z) => nearestSeam(
     armhole(x, y),
     y - HEM - 0.02,

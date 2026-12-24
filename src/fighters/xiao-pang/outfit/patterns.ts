@@ -92,6 +92,7 @@ export const JACKET: GarmentPattern = {
   tucked: () => 0,
   hem: (x, y, z) => 1 - atNeckline(x, y, z),
   hemThickness: 1,
+  evenEdges: 0,
   seam: (x, y, z) =>
     nearestSeam(
       armhole(x, y),
@@ -192,6 +193,7 @@ export const TROUSERS: GarmentPattern = {
   tucked: (_x, y) => smoothstep(0.88, 0.95, y),
   hem: () => 1,
   hemThickness: 1,
+  evenEdges: 0,
   seam: (x, y, z) => {
     const ax = Math.abs(x);
     const outseam = ax > KNEE[0] ? z + 0.012 : 1;

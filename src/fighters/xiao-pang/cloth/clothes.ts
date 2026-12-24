@@ -34,7 +34,7 @@ export class Clothes implements Follower {
       showCloth(surface, metal, new MeshStandardNodeMaterial(ZIP_METAL)),
       this.nap,
     );
-    this.nap.add(...NAP_LAYERS.map((level) => showCloth(surface, geometry, createNapMaterial(level), napHeight(level))));
+    this.nap.add(...NAP_LAYERS.map((level) => showCloth(surface, geometry, createNapMaterial(level), { out: napHeight(level) })));
   }
 
   /** Says whether he is looked at from near enough to see loose fibres: further off they are thinner than a pixel. */

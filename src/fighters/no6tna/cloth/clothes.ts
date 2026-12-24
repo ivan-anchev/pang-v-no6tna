@@ -1,6 +1,6 @@
 import { Group } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import { varying, vertexIndex } from 'three/tsl';
+import { attribute, smoothstep, varying, vertexIndex } from 'three/tsl';
 import { LiveCloth } from '../../../character/cloth/live-cloth';
 import { showCloth } from '../../../character/cloth/wear';
 import type { Follower, Stance } from '../../../character/following';
@@ -14,11 +14,13 @@ import { wornGarments } from './worn';
 
 /** Washed and light blue. */
 const JERSEY: CottonLook = { colour: 0x849ab3, weave: 'jersey', washed: 0.4, sewn: 0.18, sheer: 0.22, sleeveLean: SLEEVE_LEAN };
-/** In the order they are worn in: the shirt, and shorts of olive-khaki twill. */
-const COTTONS: readonly CottonLook[] = [
-  JERSEY,
-  { colour: 0x7b765f, weave: 'twill', washed: 0.16, sewn: 1, sheer: 0.05, sleeveLean: 1 },
-];
+const TWILL: CottonLook = { colour: 0x7b765f, weave: 'twill', washed: 0.16, sewn: 1, sheer: 0.05, sleeveLean: 1 };
+
+/** How far his shorts are set back where the shirt can hang over them, in metres: less than his skin is, which is under both. */
+const underShirt = smoothstep(0.7, 0.78, attribute<'vec4'>('aCloth', 'vec4').y).mul(0.03);
+
+/** In the order they are worn in: the shirt, and olive-khaki shorts. */
+const COTTONS = [{ look: JERSEY }, { look: TWILL, under: underShirt }];
 
 /** The T-shirt and shorts he wears. */
 export class Clothes implements Follower {
@@ -32,7 +34,7 @@ export class Clothes implements Follower {
     this.closeness = worn.map(({ poses, movedBy }) => new PoseProximity(poses, movedBy, rig));
     const { surface, pieces } = this.cloth;
     const foldDepth = varying(surface.facing.element(vertexIndex).w);
-    this.object.add(...COTTONS.map((look, garment) => showCloth(surface, pieces[garment]!, createCottonMaterial(look, foldDepth))));
+    this.object.add(...COTTONS.map(({ look, under }, garment) => showCloth(surface, pieces[garment]!, createCottonMaterial(look, foldDepth), { under })));
   }
 
   advance(seconds: number, stance: Stance): void {

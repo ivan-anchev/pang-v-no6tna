@@ -51,6 +51,13 @@ export function blendAt({ start, from, weight }: Stencil, i: number): Share[] {
   return Array.from({ length: start[i + 1]! - start[i]! }, (_, n) => [from[start[i]! + n]!, weight[start[i]! + n]!]);
 }
 
+/** A blend of points that are themselves blends, in terms of what those are made of. */
+export function blendOfBlends(blend: readonly Share[], stencil: Stencil): Share[] {
+  const total = new Map<number, number>();
+  for (const [point, share] of blend) for (const [from, weight] of blendAt(stencil, point)) total.set(from, (total.get(from) ?? 0) + weight * share);
+  return [...total];
+}
+
 /** Works the blends out for per-point triples. */
 export function applyStencil({ start, from, weight }: Stencil, points: Float32Array): Float32Array {
   const out = new Float32Array((start.length - 1) * 3);

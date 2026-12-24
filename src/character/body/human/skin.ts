@@ -22,18 +22,20 @@ export interface Complexion {
 export interface Dressed {
   /** Positive where they never let it show, and there need be none. */
   covered: Sdf;
-  /** How far it is drawn in, in metres, where they lie on it: then it never comes through them. */
+  /** How far it is set back when it is drawn, in metres, where they lie over it: then it never comes through them. */
+  under: Sdf;
+  /** How far it is drawn in, in metres, where one ends lying close on it. */
   drawnIn: Sdf;
 }
 
 /** The skin of a body, as far as it can show. */
-export function buildSkin(body: StandingBody, complexion: Complexion, { covered, drawnIn }: Dressed): SkinnedPart {
+export function buildSkin(body: StandingBody, complexion: Complexion, { covered, under, drawnIn }: Dressed): SkinnedPart {
   const normals = vertexNormals(body.positions, body.indices);
   const open = ambientLightOfMesh({ ...body, normals }, SHADED_WITHIN);
   const at = (v: number): Vec3 => [body.positions[v * 3]!, body.positions[v * 3 + 1]!, body.positions[v * 3 + 2]!];
   const hidden = (v: number) => covered(...at(v)) > 0;
-  const under = body.positions.map((value, i) => value - normals[i]! * drawnIn(...at((i / 3) | 0)));
-  const { positions, indices, source } = compact({ positions: under, indices: body.indices }, (a, b, c) => !(hidden(a) && hidden(b) && hidden(c)));
+  const pressed = body.positions.map((value, i) => value - normals[i]! * drawnIn(...at((i / 3) | 0)));
+  const { positions, indices, source } = compact({ positions: pressed, indices: body.indices }, (a, b, c) => !(hidden(a) && hidden(b) && hidden(c)));
   const skin = pickWeights(body.skin, source);
   return {
     positions, indices,
@@ -41,7 +43,10 @@ export function buildSkin(body: StandingBody, complexion: Complexion, { covered,
     skinIndices: skin.indices,
     skinWeights: skin.weights,
     morphs: [],
-    extras: describeSkin(positions, source.map((v) => open[v]!), bloodNear(body.hands), complexion),
+    extras: {
+      ...describeSkin(positions, source.map((v) => open[v]!), bloodNear(body.hands), complexion),
+      aUnder: { array: Float32Array.from(source, (v) => under(...at(v))), size: 1 },
+    },
   };
 }
 

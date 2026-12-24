@@ -29,6 +29,8 @@ export interface GarmentPattern {
   hem: Sdf;
   /** How thick that makes an edge, from 0 for next to nothing to 1 for a doubled knit. */
   hemThickness: number;
+  /** Over what length its open edges are evened out, in metres: 0 leaves them as the cloth's threads run. */
+  evenEdges: number;
   /** Distance to the nearest sewn line, with opposite signs on its two sides. */
   seam: Sdf;
   /** Distance across from the middle of a closed zip, and how far inside the opening above it; far off where there is none. */

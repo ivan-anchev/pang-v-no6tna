@@ -4,7 +4,8 @@ import { limb } from '../../../character/body/limb';
 import type { SkinnedPart } from '../../../character/skinned-part';
 import { lerp, smoothstep, type Sdf } from '../../../geometry/sdf';
 import { aboveCollar } from '../outfit/collar';
-import { ROLL_END, UPPER_ARM, alongRoll } from '../outfit/roll';
+import { aboveHem } from '../outfit/hems';
+import { LEFT_SLEEVE, ROLL_END, UPPER_ARM, alongRoll } from '../outfit/sleeves';
 import { standingBody } from './standing';
 
 const FOREARM = limb('forearmL', 'handL');
@@ -26,29 +27,42 @@ const insideCollar: Sdf = (x, y, z) => Math.max(aboveCollar(x, y, z) + 0.004, -0
 
 /** Where his clothes always hide him: his trunk, and his feet. */
 const covered: Sdf = (x, y, z) => {
-  // Down to his armpit, which a sleeve may show. The rolled one shows his ribs as well when he reaches, but not his chest, which that arm takes along.
-  const beside = lerp(0.12, 0.2, smoothstep(1.31, 1.335, y) * smoothstep(0.012, 0.022, z));
-  const underArm = x > 0 ? lerp(0.205, 0.183, smoothstep(1.34, 1.38, y)) : lerp(0.205, beside, smoothstep(1.2, 1.23, y));
+  // Down to his armpit, which a sleeve may show. The rolled one shows his ribs and the front of his shoulder as well when he reaches.
+  const underArm = x > 0 ? lerp(0.205, 0.183, smoothstep(1.34, 1.38, y)) : lerp(0.205, 0.12, smoothstep(1.2, 1.23, y));
   const side = y > 1.5 ? 0.15 : underArm;
   const onTrunk = y > 0.98 && Math.abs(x) < side && insideCollar(x, y, z) > 0;
   return onTrunk || y < SOCK_TOP - 0.03 ? 1 : -1;
 };
 
-/** Under the shirt and the shorts, from a hand's breadth in from where they end. */
-const drawnIn: Sdf = (x, y, z) => {
-  const underShorts = lerp(0.4, 1, smoothstep(0.64, 0.8, y)) * smoothstep(0.6, 0.66, y) * smoothstep(0.3, 0.25, Math.abs(x) + Math.max(0, y - 1));
+/** Skin this far short of the end of a sleeve or a leg starts to count as under it, and this far up all of it does, in metres: they ride up and down as he moves. */
+const HIDES = { from: -0.03, wholly: 0.005 };
+/** How far he is set back under his clothes, in metres: less than a sleeve is wide. */
+const SET_BACK = 0.055;
+
+/** How far up his sleeve a place on either arm is, in metres. */
+function upSleeve(x: number, y: number, z: number): number {
   const onArm = UPPER_ARM.at(x, y, z);
-  const { out, away } = onArm;
-  const toEnd = x > 0 ? 0.188 - onArm.down : ROLL_END - alongRoll(onArm);
-  // Behind the shoulder, which comes back when he reaches, sooner than on top of it.
-  const from = x > 0 ? 0.03 : lerp(0.012, 0.055, smoothstep(-0.055, -0.03, onArm.front));
-  const underSleeve = y > 1.1 ? smoothstep(from, from + 0.02, toEnd) : 0;
-  // His chest swells in front of the pushed-up sleeve when that arm goes back. Not the bare arm below it, which has an inner side of its own.
-  const [near, deep] = x > 0 ? [0.066, 0.024] : [0.032, 0.045];
-  const underShirt = y > 1.1 && out < 0 ? deep * smoothstep(near, near + 0.022, away) * smoothstep(0, 0.03, toEnd) : 0;
-  // The roll and the socks lie close on him where they end.
-  const underRoll = x < 0 && y > 1.1 ? smoothstep(-0.006, 0, toEnd) : 0;
-  return Math.max(0.034 * underShorts, underShirt * smoothstep(0, 0.03, insideCollar(x, y, z)), 0.004 * smoothstep(0.03, 0, insideCollar(x, y, z)), (x > 0 ? 0.034 : lerp(0.017, 0.025, smoothstep(0, 0.03, onArm.front))) * underSleeve, 0.003 * underRoll, 0.003 * smoothstep(SOCK_TOP, SOCK_TOP - 0.006, y));
+  return x > 0 ? LEFT_SLEEVE - onArm.down : ROLL_END - alongRoll(onArm);
+}
+const onTrunk = (x: number) => smoothstep(0.2, 0.18, Math.abs(x));
+/** Lower than his shirt goes. His hands hang there too, further out. */
+const isLeg = (x: number, y: number) => y < 0.95 && Math.abs(x) < 0.33;
+
+const under: Sdf = (x, y, z) => {
+  if (isLeg(x, y)) return SET_BACK * smoothstep(HIDES.from, HIDES.wholly, aboveHem(y, z));
+  return SET_BACK * Math.max(smoothstep(HIDES.from, HIDES.wholly, upSleeve(x, y, z)), onTrunk(x)) * smoothstep(0.004, -0.012, aboveCollar(x, y, z));
 };
 
-export const buildBareSkin = (): SkinnedPart => withCoarse(buildSkin(standingBody(), COMPLEXION, { covered, drawnIn }), 0.0055);
+/** Being set back doesn't hide what sticks out past the outline of his clothes, so where they lie closest he is thinner as well. */
+const drawnIn: Sdf = (x, y, z) => {
+  if (isLeg(x, y)) return Math.max(0.034 * lerp(0.4, 1, smoothstep(0.64, 0.8, y)) * smoothstep(0.6, 0.66, y), 0.003 * smoothstep(SOCK_TOP, SOCK_TOP - 0.006, y));
+  const { out, away } = UPPER_ARM.at(x, y, z);
+  const up = upSleeve(x, y, z);
+  // His chest swells in front of the pushed-up sleeve when that arm goes back.
+  const [near, deep] = x > 0 ? [0.066, 0.024] : [0.032, 0.045];
+  const inShirt = y > 1.1 && out < 0 ? deep * smoothstep(near, near + 0.022, away) * Math.max(smoothstep(0, 0.03, up), onTrunk(x)) * smoothstep(0, 0.03, insideCollar(x, y, z)) : 0;
+  const inSleeve = x > 0 ? 0.034 * smoothstep(0.03, 0.05, up) : Math.max(0.017 * smoothstep(0.02, 0.05, up), 0.003 * smoothstep(-0.006, 0, up));
+  return y > 1.1 ? Math.max(inShirt, inSleeve, 0.007 * smoothstep(0.03, 0, insideCollar(x, y, z))) : 0;
+};
+
+export const buildBareSkin = (): SkinnedPart => withCoarse(buildSkin(standingBody(), COMPLEXION, { covered, under, drawnIn }), 0.0055);
