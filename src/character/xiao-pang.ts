@@ -12,7 +12,8 @@ import { createCashmereMaterial } from './materials/cashmere';
 import { createSkinMaterial } from './materials/skin';
 import { createTrainerKnitMaterial } from './materials/trainer-knit';
 import { knitRelief, skinRelief } from './materials/textures';
-import { Animator, type Action, type Held, type Press } from './motion/animator';
+import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
+import type { Held } from './motion/legs';
 import { createIqos } from './props/iqos';
 import { Vapour, type Breath } from './props/vapour';
 import type { Pose } from './rig/pose';
@@ -25,19 +26,20 @@ import { toBufferGeometry, toSkinnedGeometry } from './to-buffer-geometry';
 export interface Fighter {
   /** Stands on y = 0 at its origin, facing +z. He walks about inside it. */
   readonly object: Object3D;
-  readonly action: Action;
-  /** How far forward of the object's origin he stands, in metres. */
+  /** What his legs and his upper body are up to. */
+  readonly doing: Doing;
+  /** How far forward of the object's origin he is, in metres. */
   readonly place: number;
   /** False when this copy of the project lacks the private files his head is made from; he then has no head. */
   readonly hasHead: boolean;
   wearsSunglasses: boolean;
-  /** Starts a move that plays once; ignored, returning false, when he can't from what he is doing. */
-  press: (press: Press) => boolean;
+  /** Starts a move that plays once, or remembers it for a moment when it comes a little too early. */
+  press: (press: Press) => void;
   /** Says what is held: he walks or stays down for as long as it is. */
   steer: (held: Held) => void;
   update: (deltaSeconds: number) => void;
-  /** Jumps to an exact moment of an action, for stills and frame-by-frame checks. */
-  seek: (action: Action, time: number) => void;
+  /** Puts him at an exact moment, for stills and frame-by-frame checks. */
+  seek: (moment: Moment) => void;
 }
 
 export async function createXiaoPang(onProgress: (share: number) => void = () => {}): Promise<Fighter> {
@@ -100,13 +102,13 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
     for (const mesh of mouth) mesh.morphTargetInfluences = [aroundStick, pursed];
     return pose;
   };
-  const seek = (action: Action, time: number) => {
-    animator.seek(action, time);
+  const seek = (moment: Moment) => {
+    animator.seek(moment);
     show();
     paunch.settle(animator.place);
     vapour.clear();
   };
-  seek('idle', 0);
+  seek(AT_REST);
   return {
     object,
     hasHead: likeness !== null,
@@ -116,11 +118,11 @@ function assemble(parts: Parts, likeness: Likeness | null): Fighter {
     set wearsSunglasses(worn) {
       sunglasses.visible = worn;
     },
-    get action() {
-      return animator.action;
+    get doing() {
+      return animator.doing;
     },
     get place() {
-      return animator.place;
+      return animator.whereabouts;
     },
     press: (press) => animator.press(press),
     steer: (held) => animator.steer(held),

@@ -14,17 +14,17 @@ interface DrapedGarment {
   movedBy: readonly BodyBone[];
 }
 
-/** Puts the batches the workers draped back together, in the order of their poses. */
+/** Puts the batches the workers draped back together, in the order the poses are listed in. */
 export function garmentsOf(parts: Parts): DrapedGarment[] {
   return [
     {
-      part: { ...parts.jacket, morphs: [...parts.jacketReaching, ...parts.jacketSwinging, ...parts.jacketAtEase, ...parts.jacketLow] },
-      poses: [...JACKET_DRAPES.reaching, ...JACKET_DRAPES.swinging, ...JACKET_DRAPES.atEase, ...JACKET_DRAPES.low],
+      part: { ...parts.jacket, morphs: [...parts.jacketReaching, ...parts.jacketSwinging, ...parts.jacketLow, ...parts.jacketDrawing, ...parts.jacketLowCoil, ...parts.jacketLowPunches, ...parts.jacketFromAbove] },
+      poses: Object.values(JACKET_DRAPES).flat(),
       movedBy: ['spine', 'belly', 'chest', 'clavicleL', 'clavicleR', 'upperArmL', 'upperArmR', 'forearmL', 'forearmR'],
     },
     {
-      part: { ...parts.trousers, morphs: [...parts.trousersLunging, ...parts.trousersAtEase, ...parts.trousersLow] },
-      poses: [...TROUSER_DRAPES.lunging, ...TROUSER_DRAPES.atEase, ...TROUSER_DRAPES.low],
+      part: { ...parts.trousers, morphs: [...parts.trousersLunging, ...parts.trousersLow] },
+      poses: Object.values(TROUSER_DRAPES).flat(),
       movedBy: ['spine', 'thighL', 'thighR', 'shinL', 'shinR'],
     },
   ];

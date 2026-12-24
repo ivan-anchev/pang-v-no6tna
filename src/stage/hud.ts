@@ -1,4 +1,4 @@
-import type { Action, Held, Press } from '../character';
+import type { Doing, Hands, Held, Legs, Press } from '../character';
 import { VIEWS, type View } from './cameras';
 import './hud.css';
 
@@ -10,21 +10,21 @@ interface Control {
   label: string;
   codes: readonly string[];
   /** What he does while it lights up. */
-  action: Action;
+  plays: Legs | Hands;
 }
 
 const HOLDS = {
-  back: { key: 'A', label: 'Back', codes: ['KeyA', 'ArrowLeft'], action: 'walk-back' },
-  forward: { key: 'D', label: 'Forward', codes: ['KeyD', 'ArrowRight'], action: 'walk-forward' },
-  crouch: { key: 'S', label: 'Crouch', codes: ['KeyS', 'ArrowDown'], action: 'crouch' },
+  back: { key: 'A', label: 'Back', codes: ['KeyA', 'ArrowLeft'], plays: 'walk-back' },
+  forward: { key: 'D', label: 'Forward', codes: ['KeyD', 'ArrowRight'], plays: 'walk-forward' },
+  crouch: { key: 'S', label: 'Crouch', codes: ['KeyS', 'ArrowDown'], plays: 'crouch' },
 } as const satisfies Record<string, Control>;
 type Hold = keyof typeof HOLDS;
 
 const PRESSES: Record<Press, Control> = {
-  jump: { key: 'W', label: 'Jump', codes: ['KeyW', 'ArrowUp'], action: 'jump' },
-  light: { key: 'J', label: 'Light', codes: ['KeyJ'], action: 'light' },
-  heavy: { key: 'K', label: 'Heavy', codes: ['KeyK'], action: 'heavy' },
-  smoke: { key: 'L', label: 'Smoke', codes: ['KeyL'], action: 'smoke' },
+  jump: { key: 'W', label: 'Jump', codes: ['KeyW', 'ArrowUp'], plays: 'jump' },
+  light: { key: 'J', label: 'Light', codes: ['KeyJ'], plays: 'light' },
+  heavy: { key: 'K', label: 'Heavy', codes: ['KeyK'], plays: 'heavy' },
+  smoke: { key: 'L', label: 'Smoke', codes: ['KeyL'], plays: 'smoke' },
 };
 
 export interface Hud {
@@ -33,7 +33,7 @@ export interface Hud {
   /** How much of the window, up from its lower edge, the controls take. */
   coveredHeight: () => number;
   showView: (view: View) => void;
-  showAction: (action: Action) => void;
+  showDoing: (doing: Doing) => void;
   onView: (listener: (view: View) => void) => void;
   onPress: (listener: (press: Press) => void) => void;
   /** Called whenever what is held down changes. */
@@ -56,9 +56,9 @@ export function createHud(): Hud {
   const viewButtons = VIEWS.map((view, i) => ({ view, button: keyButton(String(i + 1), VIEW_LABELS[view]) }));
   const holdButtons = { back: buttonFor(HOLDS.back), forward: buttonFor(HOLDS.forward), crouch: buttonFor(HOLDS.crouch) };
   const pressButtons = { jump: buttonFor(PRESSES.jump), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), smoke: buttonFor(PRESSES.smoke) };
-  const actionButtons = [
-    ...entriesOf(holdButtons).map(([hold, button]) => ({ action: HOLDS[hold].action as Action, button })),
-    ...entriesOf(pressButtons).map(([press, button]) => ({ action: PRESSES[press].action, button })),
+  const playButtons = [
+    ...entriesOf(holdButtons).map(([hold, button]) => ({ plays: HOLDS[hold].plays as Legs | Hands, button })),
+    ...entriesOf(pressButtons).map(([press, button]) => ({ plays: PRESSES[press].plays, button })),
   ];
   const sunglasses = keyButton('G', 'Sunglasses');
   panel.append(
@@ -78,7 +78,7 @@ export function createHud(): Hud {
     },
     coveredHeight: () => innerHeight - panel.getBoundingClientRect().top,
     showView: (view) => viewButtons.forEach((entry) => entry.button.setAttribute('aria-pressed', String(entry.view === view))),
-    showAction: (action) => actionButtons.forEach((entry) => entry.button.classList.toggle('playing', entry.action === action)),
+    showDoing: ({ legs, hands }) => playButtons.forEach(({ plays, button }) => button.classList.toggle('playing', plays === legs || plays === hands)),
     onView: (listener) => viewButtons.forEach(({ view, button }, i) => bindPress(button, [`Digit${i + 1}`], () => listener(view))),
     onPress: (listener) => entriesOf(pressButtons).forEach(([press, button]) => bindPress(button, PRESSES[press].codes, () => listener(press))),
     onHold: (listener) => bindHolds(holdButtons, listener),

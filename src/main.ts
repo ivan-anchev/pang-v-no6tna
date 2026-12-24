@@ -1,5 +1,5 @@
 import { Timer, Vector2, Vector3 } from 'three';
-import { ACTIONS, createXiaoPang, hairViewport, type Fighter } from './character';
+import { AT_REST, FLOOR_LIMIT, HANDS, LEGS, createXiaoPang, hairViewport, type Fighter, type Moment } from './character';
 import { StageCamera, VIEWS, type View } from './stage/cameras';
 import { createHud, type Hud } from './stage/hud';
 import { createRenderer, createStage } from './stage/stage';
@@ -11,7 +11,7 @@ const LONGEST_FRAME = 0.1;
 async function start(): Promise<void> {
   const renderer = createRenderer();
   document.body.prepend(renderer.domElement);
-  const stage = createStage(renderer);
+  const stage = createStage(renderer, FLOOR_LIMIT);
   const view = new StageCamera(renderer.domElement);
   const hud = createHud();
 
@@ -27,8 +27,8 @@ async function start(): Promise<void> {
   const fighter = await createXiaoPang(hud.showProgress);
   // He faces along the stage, so his way forward is the camera's right.
   fighter.object.rotation.y = Math.PI / 2;
-  stage.add(fighter.object);
-  await renderer.compileAsync(stage, view.camera);
+  stage.scene.add(fighter.object);
+  await renderer.compileAsync(stage.scene, view.camera);
 
   if (!fighter.hasHead) hud.explainMissingHead();
   connectControls(hud, fighter, view);
@@ -41,9 +41,10 @@ async function start(): Promise<void> {
     const elapsed = Math.min(timer.getDelta(), LONGEST_FRAME);
     if (!still) fighter.update(elapsed);
     view.follow(fighter.place, elapsed);
-    hud.showAction(fighter.action);
+    stage.follow(fighter.place);
+    hud.showDoing(fighter.doing);
     view.update();
-    renderer.render(stage, view.camera);
+    renderer.render(stage.scene, view.camera);
   });
   hud.ready();
 }
@@ -64,7 +65,7 @@ function wearSunglasses(hud: Hud, fighter: Fighter, worn: boolean): void {
 }
 
 /**
- * `#view=face` opens on another camera, and `#still=heavy:0.52` holds one moment of an action.
+ * `#view=face` opens on another camera, and `#still=crouch:0.4+heavy:0.33` holds him that far into each.
  * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else, and `#sunglasses=off` takes them off. Returns whether the figure is held still.
  */
 function applyAddress(fighter: Fighter, view: StageCamera, hud: Hud): boolean {
@@ -77,11 +78,21 @@ function applyAddress(fighter: Fighter, view: StageCamera, hud: Hud): boolean {
 
   wearSunglasses(hud, fighter, query.get('sunglasses') !== 'off');
 
-  const [name, time] = (query.get('still') ?? '').split(':');
-  const action = ACTIONS.find((known) => known === name);
-  if (!action) return false;
-  fighter.seek(action, Number(time ?? 0));
+  const still = query.get('still');
+  if (still === null) return false;
+  fighter.seek(parseMoment(still));
   return true;
+}
+
+/** Reads `legs:seconds`, `hands:seconds` or both, joined by a plus. */
+function parseMoment(text: string): Moment {
+  return text.split(/[+ ]/).reduce<Moment>((moment, part) => {
+    const [name, time] = part.split(':');
+    const legs = LEGS.find((known) => known === name);
+    const hands = HANDS.find((known) => known === name);
+    if (legs) return { ...moment, legs, legsTime: Number(time ?? 0) };
+    return hands ? { ...moment, hands, handsTime: Number(time ?? 0) } : moment;
+  }, AT_REST);
 }
 
 function parsePoint(text: string): Vector3 {

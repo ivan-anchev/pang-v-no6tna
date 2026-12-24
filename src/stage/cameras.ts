@@ -16,7 +16,7 @@ const PLACEMENTS: Record<View, { from: Vector3; at: Vector3 }> = {
 const FLOOR_BELOW = 0.09;
 
 /** Seconds the camera takes to close most of the distance to him. */
-const FOLLOW_DELAY = 0.35;
+const FOLLOW_DELAY = 0.2;
 
 export class StageCamera {
   readonly camera = new PerspectiveCamera(26, 1, 0.05, 60);

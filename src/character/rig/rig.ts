@@ -12,6 +12,12 @@ const FOREARM_TWIST_SHARE = 0.6;
 /** A limb eases towards almost straight: close to full stretch it falls ever further short, so its joint never snaps open. */
 const STRETCH = { from: 0.97, to: 0.997 };
 
+/** How far short of that his legs are kept, by letting his hips down, and over how many metres that sets in. */
+const LEG_REACH = { share: 0.975, softness: 0.03 };
+
+/** How far his belly lets him fold forwards, hips and trunk together, in radians, and over how much that sets in. */
+const FOLD = { most: 0.78, softness: 0.06 };
+
 /** Sole of the shoe below the ball-of-foot joint. */
 const BALL_HEIGHT = 0.03;
 
@@ -71,7 +77,9 @@ export class Rig {
 
   apply(pose: Pose): void {
     this.poseTrunk(pose);
-    this.poseGuardingArm(pose);
+    const sunk = this.beyondHisLegs(pose);
+    this.bones.hips.position.y -= sunk;
+    this.poseGuardingArm(pose, sunk);
     this.posePunchingArm(pose);
     for (const side of SIDES) this.poseLeg(pose, side);
   }
@@ -107,23 +115,39 @@ export class Rig {
     const { hips, spine, belly, chest, neck, head } = this.bones;
     hips.position.set(...pose.hips);
     hips.quaternion.setFromEuler(euler(pose.hipsTurn));
-    spine.quaternion.setFromEuler(euler(pose.torsoTurn, 0.3));
-    belly.quaternion.setFromEuler(euler(pose.torsoTurn, 0.35));
-    chest.quaternion.setFromEuler(euler(pose.torsoTurn, 0.35));
+    const [pitch, yaw, roll] = pose.torsoTurn;
+    const bend: Vec3 = [pitch - softExcess(pose.hipsTurn[0] + pitch - FOLD.most, FOLD.softness), yaw, roll];
+    spine.quaternion.setFromEuler(euler(bend, 0.3));
+    belly.quaternion.setFromEuler(euler(bend, 0.35));
+    chest.quaternion.setFromEuler(euler(bend, 0.35));
     neck.quaternion.setFromEuler(euler(pose.neckTurn));
     head.quaternion.setFromEuler(euler(pose.headTurn));
   }
 
-  private poseGuardingArm(pose: Pose): void {
+  /** How much too high his hips are for both feet to be where they should. */
+  private beyondHisLegs(pose: Pose): number {
+    const over = SIDES.map((side) => {
+      const { upper, upperLength, lowerLength } = this.legs[side];
+      const hip = new Vector3().setFromMatrixPosition(this.placement(upper));
+      const ankle = this.footPlacement(pose, side).ankle;
+      const reach = (upperLength + lowerLength) * LEG_REACH.share;
+      const sideways = Math.min(Math.hypot(hip.x - ankle.x, hip.z - ankle.z), reach * 0.95);
+      return hip.y - ankle.y - Math.sqrt(reach ** 2 - sideways ** 2);
+    });
+    return softExcess(Math.max(...over), LEG_REACH.softness);
+  }
+
+  /** `sunk` is how far his trunk is below where the pose has it. */
+  private poseGuardingArm(pose: Pose, sunk: number): void {
     this.poseShoulder('L', pose.shoulderL);
-    const { wrist, knuckles, back } = this.guardingHand(pose);
+    const { wrist, knuckles, back } = this.guardingHand(pose, sunk);
     const lowerRotation = this.reachLimb(this.arms.L, wrist, new Vector3(...pose.elbowL));
     this.poseHand('L', lowerRotation, knuckles, back);
   }
 
   /** Where the pose has the left hand, drawn towards the place where what it holds meets his lips. */
-  private guardingHand({ wristL, knucklesL, backL, stickToLips: [share] }: Pose) {
-    const wrist = new Vector3(...wristL);
+  private guardingHand({ wristL: [x, y, z], knucklesL, backL, stickToLips: [share] }: Pose, sunk: number) {
+    const wrist = new Vector3(x, y - sunk, z);
     const knuckles = new Vector3(...knucklesL).normalize();
     const back = new Vector3(...backL).normalize();
     if (share > 0) {
@@ -171,13 +195,20 @@ export class Rig {
     return handRotation({ out, back }).multiply(this.handBind[side].clone().invert());
   }
 
-  private poseLeg(pose: Pose, side: Side): void {
-    const [lift, turn, kneeDrift] = pose[`footTurn${side}`];
+  /** Which way a foot points, how it is turned, and where that puts the ankle over it. */
+  private footPlacement(pose: Pose, side: Side) {
+    const [lift, turn] = pose[`footTurn${side}`];
     const heading = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn);
     const foot = heading.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), lift));
     const ankleFromBall = new Vector3(...BIND_JOINTS[`foot${side}`]).sub(new Vector3(...BIND_JOINTS[`toes${side}`]));
     const ankle = ankleFromBall.applyQuaternion(foot).add(new Vector3(...pose[`foot${side}`]));
     ankle.y += BALL_HEIGHT;
+    return { heading, foot, ankle };
+  }
+
+  private poseLeg(pose: Pose, side: Side): void {
+    const [lift, , kneeDrift] = pose[`footTurn${side}`];
+    const { heading, foot, ankle } = this.footPlacement(pose, side);
     const knee = new Vector3(0, 0, 1).applyQuaternion(heading).add(new Vector3(kneeDrift, 0, 0));
     const lowerRotation = this.reachLimb(this.legs[side], ankle, knee);
     this.bones[`foot${side}`].quaternion.copy(lowerRotation.invert().multiply(foot));
@@ -211,6 +242,11 @@ export class Rig {
     this.bones[limb.lower].quaternion.copy(upperRotation.invert().multiply(lowerRotation));
     return lowerRotation;
   }
+}
+
+/** What is above 0 of `over`, setting in smoothly around it. */
+function softExcess(over: number, softness: number): number {
+  return softness * Math.log1p(Math.exp(over / softness));
 }
 
 /** How far a limb goes for a target `wanted` away, both as shares of its length. */

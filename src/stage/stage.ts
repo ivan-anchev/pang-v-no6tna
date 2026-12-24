@@ -1,7 +1,9 @@
 import {
-  ACESFilmicToneMapping, BackSide, BoxGeometry, Color, DirectionalLight, LatheGeometry, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PCFShadowMap, PMREMGenerator, Scene, Vector2, WebGLRenderer, type Texture,
+  ACESFilmicToneMapping, BackSide, BoxGeometry, Color, DirectionalLight, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, PCFShadowMap, PMREMGenerator, PlaneGeometry, Scene, Vector2, Vector3, WebGLRenderer, type Texture,
 } from 'three';
+
+const SWEEP_SEGMENTS = 1024;
 
 export function createRenderer(): WebGLRenderer {
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -12,16 +14,24 @@ export function createRenderer(): WebGLRenderer {
   return renderer;
 }
 
-/** A neutral photo studio: a seamless grey sweep, one big key light, two rims, and soft boxes to reflect. */
-export function createStage(renderer: WebGLRenderer): Scene {
+export interface Stage {
+  readonly scene: Scene;
+  /** Keeps the shadows sharp around whoever is `x` metres along the stage. */
+  follow: (x: number) => void;
+}
+
+/** A neutral photo studio: a seamless grey sweep, one big key light, two rims, and soft boxes to reflect. Fighters use `reach` metres either way from its middle. */
+export function createStage(renderer: WebGLRenderer, reach: number): Stage {
   const scene = new Scene();
   scene.environment = renderStudioLight(renderer);
   scene.environmentIntensity = 0.55;
-  scene.add(createSweep(), createKeyLight(), ...createRimLights());
-  return scene;
+  const key = createKeyLight();
+  scene.add(createSweep(reach), createFloorMarks(reach), key, ...createRimLights());
+  return { scene, follow: (x) => (key.position.x = KEY_LIGHT_AT.x + wholeTexels(x)) };
 }
 
-function createSweep(): Mesh {
+/** Half a round studio at either end, and a straight stretch of floor between them. */
+function createSweep(reach: number): Mesh {
   const floorRadius = 6;
   const bend = 2.2;
   const profile = [new Vector2(0, 0), new Vector2(floorRadius - bend, 0)];
@@ -30,7 +40,14 @@ function createSweep(): Mesh {
     profile.push(new Vector2(floorRadius - bend + Math.sin(angle) * bend, bend - Math.cos(angle) * bend));
   }
   profile.push(new Vector2(floorRadius, 9));
-  const sweep = new Mesh(new LatheGeometry(profile, 1024), new MeshStandardMaterial({
+  const geometry = new LatheGeometry(profile, SWEEP_SEGMENTS);
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const turn = (Math.floor(i / profile.length) / SWEEP_SEGMENTS) * 2 * Math.PI;
+    // Half a segment on, so that no edge of the mesh lies in the middle, where the two halves part.
+    position.setX(i, position.getX(i) + reach * Math.sign(Math.sin(turn + Math.PI / SWEEP_SEGMENTS)));
+  }
+  const sweep = new Mesh(geometry, new MeshStandardMaterial({
     color: 0x74767a, roughness: 0.95, side: BackSide, dithering: true,
     // Even ambient light: the coarse environment map would leave bands across a plain wall.
     envMapIntensity: 0, emissive: 0x74767a, emissiveIntensity: 0.4,
@@ -39,18 +56,39 @@ function createSweep(): Mesh {
   return sweep;
 }
 
+/** Strips of tape across the back of the floor, a metre apart, as a studio marks out distances. They show how fast he goes. */
+function createFloorMarks(reach: number): InstancedMesh {
+  const metres = Math.floor(reach) + 2;
+  const tape = new PlaneGeometry(0.025, 0.3).rotateX(-Math.PI / 2);
+  const marks = new InstancedMesh(tape, new MeshStandardMaterial({ color: 0x5b5d61, roughness: 0.9, envMapIntensity: 0, emissive: 0x5b5d61, emissiveIntensity: 0.3 }), 2 * metres + 1);
+  for (let i = -metres; i <= metres; i++) marks.setMatrixAt(i + metres, new Matrix4().makeTranslation(i, 0.001, -0.75));
+  marks.receiveShadow = true;
+  return marks;
+}
+
+const KEY_LIGHT_AT = new Vector3(2.6, 4.2, 3.6);
+const SHADOW_MAP_SIZE = 4096;
+/** Half the width of the picture the key light takes of him and his shadow, in metres. */
+const SHADOW_REACH = 2.6;
+
+/** A step the shadow map can follow without its edges crawling: the light looks aslant, so a texel is this much further along the floor. */
+function wholeTexels(x: number): number {
+  const texel = (2 * SHADOW_REACH) / SHADOW_MAP_SIZE;
+  const across = Math.hypot(KEY_LIGHT_AT.x, KEY_LIGHT_AT.z) / KEY_LIGHT_AT.z;
+  return Math.round(x / (texel * across)) * texel * across;
+}
+
 function createKeyLight(): DirectionalLight {
   const key = new DirectionalLight(0xfff1e2, 3.1);
-  key.position.set(2.6, 4.2, 3.6);
+  key.position.copy(KEY_LIGHT_AT);
   key.target.position.set(0, 0.95, 0);
   key.castShadow = true;
-  key.shadow.mapSize.set(4096, 4096);
+  key.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
   key.shadow.radius = 6;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.006;
   const { camera } = key.shadow;
-  // Takes in the whole stretch of floor he moves on.
-  [camera.left, camera.right, camera.top, camera.bottom] = [-2.6, 2.6, 2, -2];
+  [camera.left, camera.right, camera.top, camera.bottom] = [-SHADOW_REACH, SHADOW_REACH, 2, -2];
   [camera.near, camera.far] = [1, 12];
   key.add(key.target);
   key.target.position.sub(key.position);

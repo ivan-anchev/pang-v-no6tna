@@ -9,6 +9,7 @@ import { BIND_JOINTS, type BodyBone } from './skeleton';
 import { skinPositions, unskin } from './skinning';
 
 const MILLIMETRE = 0.001;
+const HIPS_WELL_WITHIN_REACH: Pose['hips'] = [0, 0.75, 0];
 
 function posed(changes: Partial<Pose> = {}): Rig {
   const rig = createCharacterRig();
@@ -21,8 +22,17 @@ const boneLength = (rig: Rig, from: BodyBone, to: BodyBone) => at(rig, from).dis
 
 describe('Rig', () => {
   it('puts the guarding wrist where the pose asks', () => {
-    const rig = posed({ wristL: [0.2, 1.2, 0.35] });
+    const rig = posed({ hips: HIPS_WELL_WITHIN_REACH, wristL: [0.2, 1.2, 0.35] });
     expect(at(rig, 'handL').distanceTo(new Vector3(0.2, 1.2, 0.35))).toBeLessThan(MILLIMETRE);
+  });
+
+  it('lets his hips down, and his guard with them, rather than stretch a leg', () => {
+    const tall = [0, 1.1, 0] as const;
+    const rig = posed({ hips: [...tall], wristL: [0.2, 1.2, 0.35] });
+    const sunk = tall[1] - at(rig, 'hips').y;
+    expect(sunk).toBeGreaterThan(0.05);
+    expect(at(rig, 'handL').y).toBeCloseTo(1.2 - sunk, 3);
+    expect(at(rig, 'footL').distanceTo(at(posed(), 'footL'))).toBeLessThan(MILLIMETRE);
   });
 
   it('points a straight arm at a target it cannot reach instead of stretching', () => {
