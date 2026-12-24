@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -48,7 +48,14 @@ async function makeAll(code: string, hash: string, file: string): Promise<void> 
   const unfinished = `${file}.${process.pid}`;
   await writeFile(unfinished, writePack(parts));
   await rename(unfinished, file);
+  await forgetOthers(hash);
   console.log(`Tailored his clothes in ${((performance.now() - started) / 1000).toFixed(1)} s; they are kept in node_modules/.cache/pang-v`);
+}
+
+/** Clears out what earlier code made: nothing asks for it again, and it takes 50 MB each time. */
+async function forgetOthers(hash: string): Promise<void> {
+  const old = (await readdir(CACHE)).filter((name) => /\.(pack|mjs)$/.test(name) && !name.includes(hash));
+  await Promise.all(old.map((name) => rm(join(CACHE, name), { force: true })));
 }
 
 /** The drapes take longest, so they go first and never wait behind quick parts. */
