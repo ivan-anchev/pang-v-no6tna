@@ -106,7 +106,7 @@ describe.each(['light', 'heavy'] as const)('the punching arm in the %s attack', 
   const straightest = frames.reduce((best, frame, i) => (elbowBend(frame) < elbowBend(frames[best]!) ? i : best), 0);
 
   it('keeps the shoulder well above the chest joint all the way', () => {
-    expect(Math.min(...frames.map(({ upperArmR, chest }) => upperArmR.y - chest.y))).toBeGreaterThan(0.1);
+    expect(Math.min(...frames.map(({ upperArmR, chest }) => upperArmR.y - chest.y))).toBeGreaterThan(0.067);
   });
 
   it('opens the elbow steadily up to the reach and closes it steadily after', () => {

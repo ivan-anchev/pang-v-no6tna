@@ -9,9 +9,9 @@ import { reflected } from './lighting';
 import { reliefHeight, tiltBySlope, triplanar, valueNoise } from './surface';
 import { KNIT } from './textures';
 
-/** Dusty mauve-brown, between purple and brown. */
-const CASHMERE_COLOUR = new Color(0x665359);
-const FUZZ_COLOUR = color(0xbea5a3);
+/** A warm brown with purple in it. The key lamp is warm and the light round him cool, so the shadows bring the purple out. */
+const CASHMERE_COLOUR = new Color(0x645053);
+const FUZZ_COLOUR = color(0xbda69f);
 
 const RIBS_ROUND = 58;
 const ZIP_TEETH_PER_METRE = 3400;

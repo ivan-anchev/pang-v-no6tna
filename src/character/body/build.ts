@@ -13,27 +13,31 @@ export interface BodyPart {
 
 const J = BIND_JOINTS;
 
-/** Broad shoulders, a straight trunk and a soft middle: measured off the standing photo, then a little heavier all round. */
+/** A big man, heavy all round: a full belly that carries over the waistband, a thick back and chest, and shoulders that slope down from his neck. Measured off the standing photo, then a little heavier. */
 export const BODY: readonly BodyPart[] = [
-  across('hips', 0.98, -0.012, 0.072, 0.12),
-  across('hips', 0.92, -0.048, 0.074, 0.106),
-  across('spine', 1.07, 0.034, 0.058, 0.139),
-  across('belly', 1.18, 0.031, 0.062, 0.137),
-  across('chest', 1.32, 0.01, 0.082, 0.126),
-  across('chest', 1.405, -0.008, 0.098, 0.108),
+  across('hips', 0.985, -0.006, 0.084, 0.138),
+  across('hips', 0.92, -0.062, 0.084, 0.118),
+  across('spine', 1.065, 0.062, 0.07, 0.163),
+  across('spine', 1.12, -0.018, 0.098, 0.13),
+  across('belly', 1.165, 0.064, 0.068, 0.163),
+  across('belly', 1.25, -0.012, 0.102, 0.135),
+  across('chest', 1.335, 0.028, 0.092, 0.14),
+  across('chest', 1.38, -0.032, 0.096, 0.126),
   ...bothSides((s) => [
-    part(`clavicle${s.name}`, s.at(0.045, 1.505, -0.03), s.at(0.165, 1.478, -0.018), 0.052, 0.062),
-    part(`upperArm${s.name}`, J[`upperArm${s.name}`], J[`forearm${s.name}`], 0.063, 0.053),
-    part(`forearm${s.name}`, J[`forearm${s.name}`], J[`wristTwist${s.name}`], 0.053, 0.043),
+    part(`clavicle${s.name}`, s.at(0.045, 1.5, -0.032), s.at(0.168, 1.446, -0.018), 0.058, 0.066),
+    part(`upperArm${s.name}`, J[`upperArm${s.name}`], J[`forearm${s.name}`], 0.07, 0.057),
+    part(`forearm${s.name}`, J[`forearm${s.name}`], J[`wristTwist${s.name}`], 0.056, 0.045),
     part(`wristTwist${s.name}`, J[`wristTwist${s.name}`], J[`hand${s.name}`], 0.043, 0.036),
-    part(`thigh${s.name}`, J[`thigh${s.name}`], J[`shin${s.name}`], 0.098, 0.066),
-    part(`shin${s.name}`, J[`shin${s.name}`], J[`foot${s.name}`], 0.064, 0.044),
+    part(`thigh${s.name}`, J[`thigh${s.name}`], J[`shin${s.name}`], 0.104, 0.07),
+    part(`shin${s.name}`, J[`shin${s.name}`], J[`foot${s.name}`], 0.068, 0.046),
     part(`foot${s.name}`, J[`foot${s.name}`], J[`toes${s.name}`], 0.052, 0.045),
+    // Up to the laces of his shoe, which the front of a trouser leg breaks over.
+    part(`foot${s.name}`, s.at(J.footL[0], 0.082, J.footL[2] + 0.02), s.at(J.footL[0], 0.05, J.footL[2] + 0.125), 0.044, 0.036),
     part(`foot${s.name}`, s.at(J.footL[0], 0.055, J.footL[2] - 0.05), s.at(J.footL[0], 0.055, J.footL[2]), 0.05, 0.05),
     // The heel of his shoe, which the trouser cuff hangs over.
     part(`foot${s.name}`, s.at(J.footL[0], 0.06, J.footL[2] - 0.04), s.at(J.footL[0], 0.115, J.footL[2] - 0.038), 0.059, 0.059),
   ]),
-  { bone: 'neck', from: J.neck, to: J.head, fromRadius: 0.072, toRadius: 0.068 },
+  { bone: 'neck', from: J.neck, to: J.head, fromRadius: 0.076, toRadius: 0.072 },
 ];
 
 function across(bone: BodyBone, y: number, z: number, halfWidth: number, radius: number): BodyPart {

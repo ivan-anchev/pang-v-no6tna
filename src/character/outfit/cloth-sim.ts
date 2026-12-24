@@ -45,6 +45,13 @@ interface Contact {
   near: Uint32Array;
 }
 
+/** Cloth keeps this far from other cloth it isn't next to, in metres: over half way across a triangle, so that nothing slips through one. */
+const CLOTH_THICKNESS = 0.0105;
+/** Pairs are looked for this far apart once a step, and kept apart all through it. */
+const PAIR_REACH = 0.022;
+/** Cloth that was cut this close together is next to each other, and may lie as it likes, in metres. */
+const NEXT_TO = 0.036;
+
 /** Position-based cloth, for draping a garment over a pose. It only has to look right once settled: it runs while the parts are built, never per frame. */
 export class ClothSim {
   readonly positions: Float32Array;
@@ -66,10 +73,12 @@ export class ClothSim {
     const { stretch, bend, body, firmness } = this.setup.links;
     const contacts = colliders.map((collider): Contact => ({ collider, near: this.nearTo(collider) }));
     this.predict();
+    const pairs = this.meeting();
     for (let i = 0; i < ITERATIONS; i++) {
       satisfy(this.positions, stretch, 1, COMPRESSION_STIFFNESS);
       satisfy(this.positions, bend, BEND_STIFFNESS, BEND_STIFFNESS);
       resistFolding(this.positions, body, firmness);
+      keepApart(this.positions, pairs);
       this.holdSeams(anchors);
       if (i % 3 === 0) this.collide(contacts);
     }
@@ -91,6 +100,26 @@ export class ClothSim {
       if (hold === 0) continue;
       for (let i = v * 3; i < v * 3 + 3; i++) positions[i]! += (anchors[i]! - positions[i]!) * hold;
     }
+  }
+
+  /** Pairs of vertices from different places on the garment that have come close to each other. */
+  private meeting(): Uint32Array {
+    const { positions, setup: { positions: cut } } = this;
+    const cells = new Map<number, number[]>();
+    const cell = (at: number) => Math.floor(at / PAIR_REACH) + 512;
+    const key = (x: number, y: number, z: number) => (x * 1024 + y) * 1024 + z;
+    const pairs: number[] = [];
+    for (let v = 0, i = 0; i < positions.length; v++, i += 3) {
+      const cx = cell(positions[i]!), cy = cell(positions[i + 1]!), cz = cell(positions[i + 2]!);
+      for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (let z = cz - 1; z <= cz + 1; z++)
+        for (const other of cells.get(key(x, y, z)) ?? [])
+          if (distance(positions, v, other) < PAIR_REACH && distance(cut, v, other) > NEXT_TO) pairs.push(v, other);
+      const own = key(cx, cy, cz);
+      const here = cells.get(own);
+      if (here) here.push(v);
+      else cells.set(own, [v]);
+    }
+    return Uint32Array.from(pairs);
   }
 
   private collide(contacts: readonly Contact[]): void {
@@ -144,6 +173,24 @@ export class ClothSim {
     const { positions, previous, velocities } = this;
     for (let i = 0; i < positions.length; i++)
       velocities[i] = ((positions[i]! - previous[i]!) / TIME_STEP) * VELOCITY_KEPT;
+  }
+}
+
+function distance(positions: Float32Array, a: number, b: number): number {
+  return Math.hypot(positions[a * 3]! - positions[b * 3]!, positions[a * 3 + 1]! - positions[b * 3 + 1]!, positions[a * 3 + 2]! - positions[b * 3 + 2]!);
+}
+
+function keepApart(positions: Float32Array, pairs: Uint32Array): void {
+  for (let i = 0; i < pairs.length; i += 2) {
+    const a = pairs[i]!, b = pairs[i + 1]!;
+    const apart = distance(positions, a, b) || 1e-6;
+    if (apart >= CLOTH_THICKNESS) continue;
+    const move = ((CLOTH_THICKNESS / apart - 1) / 2);
+    for (let axis = 0; axis < 3; axis++) {
+      const push = (positions[a * 3 + axis]! - positions[b * 3 + axis]!) * move;
+      positions[a * 3 + axis]! += push;
+      positions[b * 3 + axis]! -= push;
+    }
   }
 }
 
