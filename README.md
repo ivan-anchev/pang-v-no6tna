@@ -70,11 +70,11 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `cloth` moves clothes on the graphics card, every frame. `body/flesh.ts`, `head/swing.ts` and `hair/tail.ts` do the same for belly and chest, for cheeks and loose hair, and for a ponytail.
   - `head` loads the private likeness and moves the face: `face-moves.ts` names what it can do, `face.ts` keeps the eyes on whoever is in front of him, and `blinking.ts` blinks. `hair` turns strands into ribbons on the graphics card.
   - `rig` and `motion` hold the skeleton and what plays the moves.
-    - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a kick does, and then the legs see that through first. `motion/thrown-leg.ts` throws a leg from the hip.
+    - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a kick does, and then the legs see that through first. One that needs time in the air (`airTime`), as his flying kick does, waits for the floor when it is asked for too late in a jump. `motion/thrown-leg.ts` throws a leg from the hip.
     - `motion/blend.ts` carries any moment of one move into the start of another, and `motion/heft.ts` lets his trunk lag behind his hips.
   - `materials` holds the skin, hair, trainer and device shaders.
 - `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them.
-- `src/ring.ts` puts one fighter or both on the page, keeps two of them apart, and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
+- `src/ring.ts` puts one fighter or both on the page, keeps two of them apart by how far each one's guard reaches (`src/character/standing-apart.ts`), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
 - `src/stage/` is the studio, its lights, the cameras and the on-screen controls. `stage/picture.ts` is how a picture is taken. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
 - `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair.
