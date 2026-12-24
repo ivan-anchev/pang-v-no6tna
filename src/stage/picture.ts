@@ -89,6 +89,17 @@ export class Picture {
     this.bounced.value = on ? 1 : 0;
   }
 
+  /**
+   * Builds the shaders and takes a first picture, `distance` metres away. The shaders that light the scene are built all
+   * at once, off the page's own thread. Left to the first picture they are built one after another, and in a browser
+   * that hasn't kept them from before the page stands still for eight seconds.
+   */
+  async prepare(distance: number): Promise<void> {
+    await Promise.all(this.passes.map((each) => each.compileAsync(this.renderer)));
+    this.take(distance);
+    await drawn(this.renderer);
+  }
+
   /** Call when the canvas has changed size. */
   resize(): void {
     const { width, height } = this.renderer.getDrawingBufferSize(this.size);
@@ -104,4 +115,9 @@ export class Picture {
     this.uncovered.value = (UNCOVERED * this.camera.near) / distance;
     this.pipeline.render();
   }
+}
+
+/** Waits until the graphics card has drawn everything asked of it. Three.js keeps the card, but leaves it out of its types. */
+async function drawn({ backend }: WebGPURenderer): Promise<void> {
+  if ('device' in backend && backend.device instanceof GPUDevice) await backend.device.queue.onSubmittedWorkDone();
 }

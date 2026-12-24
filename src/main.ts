@@ -27,6 +27,7 @@ async function start(): Promise<void> {
   fitToWindow();
   addEventListener('resize', fitToWindow);
 
+  hud.showLoading('Dressing him…');
   const fighter = await createXiaoPang(renderer);
   // He faces along the stage, so his way forward is the camera's right.
   fighter.object.rotation.y = Math.PI / 2;
@@ -36,6 +37,12 @@ async function start(): Promise<void> {
   connectControls(hud, fighter, view);
   let still = applyAddress(fighter, view, hud, picture);
   addEventListener('hashchange', () => (still = applyAddress(fighter, view, hud, picture)));
+  hud.showLoading('Setting up the light…');
+  view.update();
+  fighter.update(0);
+  // With all his detail out, so the first look close up doesn't wait for its shaders.
+  fighter.seenFrom(0);
+  await picture.prepare(view.distance);
   const timer = new Timer();
   timer.connect(document);
   renderer.setAnimationLoop((now) => {

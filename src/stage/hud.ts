@@ -1,6 +1,5 @@
 import type { Doing, Hands, Held, Legs, Press } from '../character';
 import { VIEWS, type View } from './cameras';
-import './hud.css';
 
 const VIEW_LABELS: Record<View, string> = { side: 'Side', front: 'Front', 'three-quarter': 'Three-quarter', face: 'Face' };
 
@@ -29,6 +28,8 @@ const PRESSES: Record<Press, Control> = {
 };
 
 export interface Hud {
+  /** Says what is being got ready, until `ready`. */
+  showLoading: (step: string) => void;
   ready: () => void;
   /** How much of the window, up from its lower edge, the controls take. */
   coveredHeight: () => number;
@@ -46,7 +47,7 @@ export interface Hud {
 
 /** On-screen keys: each control is a button and a keyboard shortcut for the same thing. */
 export function createHud(): Hud {
-  const loading = element('p', 'loading', 'Dressing him…');
+  const loading = element('p', 'loading');
   loading.setAttribute('role', 'status');
   const panel = element('nav', 'controls');
   panel.setAttribute('aria-label', 'Controls');
@@ -70,6 +71,7 @@ export function createHud(): Hud {
   );
 
   return {
+    showLoading: (step) => (loading.textContent = step),
     ready: () => {
       loading.remove();
       panel.hidden = false;
