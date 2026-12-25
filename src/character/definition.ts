@@ -37,6 +37,8 @@ export interface HeadLook {
   eyes: EyeLook;
   /** What his cheeks do when his head moves. */
   cheeks: Swinging;
+  /** How much smoother than dry skin the oil makes his forehead, nose and cheekbones, as roughness from 0. */
+  oil: number;
   /** Says how his hair looks and moves. The regions are those of his `hair.pack`. */
   createHair: (cheeks: Swing) => HairStyle;
 }

@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
-import { smoothstep, type Vec3 } from '../../geometry/sdf';
+import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import { bladeFollowing, pointArm } from './arm';
 import { outOfStance, type Pose, type Posture } from './pose';
 import { BENDS, softExcess, trunkBend, turnOf } from './trunk';
@@ -13,8 +13,8 @@ const FOREARM_TWIST_SHARE = 0.6;
 /** A limb eases towards almost straight: close to full stretch it falls ever further short, so its joint never snaps open. */
 const STRETCH = { from: 0.97, to: 0.997 };
 
-/** How far short of that his legs are kept, by letting his hips down, and over how many metres that sets in. */
-const LEG_REACH = { share: 0.975, softness: 0.03 };
+/** How far short of that his legs are kept, by letting his hips down, while he is ready to go and as he stands about, and over how many metres that sets in. */
+const LEG_REACH = { ready: 0.975, atEase: 0.994, softness: 0.03 };
 
 /** How soon one of his legs decides that alone: the higher, the more abruptly it takes over from the other. */
 const TAKES_OVER = 4;
@@ -77,6 +77,8 @@ export interface Holding {
   ends: readonly Vec3[];
   /** Without it he has nothing to bring to his lips. */
   sip?: Sip;
+  /** How his fingers let go of it, and how far each has when he is so far on with what he plays with it. Without it he leaves it alone. */
+  play?: { lettingGo: FingerTurns; opens: (on: number) => Partial<Record<Finger, number>> };
 }
 
 /** Something fixed to a bone, and where it is in the bind pose. */
@@ -112,10 +114,13 @@ export class Rig {
 
   /** For a right hand, like his poses. */
   private readonly lettingGo: FingerTurns;
+  /** For a left one. */
+  private readonly playing: FingerTurns | undefined;
 
   /** `lettingGo` is for the hand that is free. All of him is posed as if he were as tall as the skeleton: whoever puts him on the stage scales him by `stature`, and only his head is kept from growing with it. */
   constructor(fingers: Record<Side, FingerPoints>, lettingGo: FingerTurns, private readonly holding: Holding, readonly stature: number) {
     this.lettingGo = holding.hand === 'L' ? lettingGo : inMirror(lettingGo);
+    this.playing = holding.play && (holding.hand === 'L' ? holding.play.lettingGo : inMirror(holding.play.lettingGo));
     this.bones = createBones(fingers);
     this.arms = {
       L: createLimb('clavicleL', 'upperArmL', 'forearmL', 'handL', new Vector3(0, 0, 1)),
@@ -231,7 +236,7 @@ export class Rig {
       const { upper, upperLength, lowerLength } = this.legs[side];
       const hip = new Vector3().setFromMatrixPosition(this.placement(upper));
       const ankle = this.footPlacement(pose, side).ankle;
-      const reach = (upperLength + lowerLength) * LEG_REACH.share;
+      const reach = (upperLength + lowerLength) * lerp(LEG_REACH.ready, LEG_REACH.atEase, pose.knees[0]);
       const sideways = Math.min(Math.hypot(hip.x - ankle.x, hip.z - ankle.z), reach * 0.95);
       const holds = smoothstep(HOLDS_HIM_DOWN.none, HOLDS_HIM_DOWN.full, pose[`foot${side}`][1]);
       return (1 - kicking(pose, side)) * holds * softExcess(hip.y - ankle.y - Math.sqrt(reach ** 2 - sideways ** 2), LEG_REACH.softness);
@@ -274,14 +279,16 @@ export class Rig {
     const { upper, lower, hinge, knuckles, back } = pointArm(pose);
     for (const direction of [upper, lower, hinge, knuckles, back]) direction.applyQuaternion(chest);
     this.poseHand('R', this.pointLimb(this.arms.R, upper, lower, hinge), knuckles, back);
-    this.openFist(pose.openR[0]);
+    this.poseFingers(pose);
   }
 
-  private openFist(share: number): void {
+  private poseFingers({ openR: [open], stickToLips: [, on] }: Pose): void {
+    const opens = on === 0 ? undefined : this.holding.play?.opens(on);
     for (const finger of FINGERS)
       for (const phalanx of PHALANGES) {
-        this.bones[`${finger}${phalanx}R`].quaternion.identity().slerp(this.lettingGo[finger][phalanx - 1]!, share);
-        this.bones[`${finger}${phalanx}L`].quaternion.identity();
+        this.bones[`${finger}${phalanx}R`].quaternion.identity().slerp(this.lettingGo[finger][phalanx - 1]!, open);
+        const turn = this.bones[`${finger}${phalanx}L`].quaternion.identity();
+        if (this.playing) turn.slerp(this.playing[finger][phalanx - 1]!, opens?.[finger] ?? 0);
       }
   }
 

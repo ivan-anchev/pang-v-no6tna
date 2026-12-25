@@ -38,13 +38,15 @@ export interface Pose {
   /** [heel lift, turn out to his left, knee drift to his left] */
   footTurnL: Vec3;
   footTurnR: Vec3;
+  /** [how far his knees may straighten, from 0, always ready to go, to 1, as he stands about, unused, unused]. */
+  knees: Vec3;
   /**
    * [how far the left leg, and how far the right one, has left its stance for a kick, how far all of him has been taken off his feet],
    * each 0 to 1. A leg at 1 has its foot where its ankle is, hanging from its shin instead of being level with the floor. His trunk and
    * arms go with whichever is furthest.
    */
   kick: Vec3;
-  /** [how far the left hand has brought the IQOS's stick to his lips, 0 to 1, unused, unused]. At 1 it stays there wherever his head goes. */
+  /** [how far the left hand has brought what it holds to his lips, how far on its fingers are with what they play with it, unused], each 0 to 1. At his lips it stays there wherever his head goes. */
   stickToLips: Vec3;
   /** [lips closed round the stick, lips pursed to blow, breath blown out], each 0 to 1. */
   mouth: Vec3;
@@ -69,7 +71,7 @@ export type PartialPose = Partial<Pose>;
 
 const CHANNELS = Object.keys({
   hips: 0, hipsTurn: 0, torsoTurn: 0, neckTurn: 0, headTurn: 0, shoulderL: 0, shoulderR: 0, wristL: 0, elbowL: 0, knucklesL: 0, backL: 0,
-  upperArmR: 0, forearmR: 0, handR: 0, openR: 0, footL: 0, footR: 0, footTurnL: 0, footTurnR: 0, kick: 0, stickToLips: 0, mouth: 0, face: 0,
+  upperArmR: 0, forearmR: 0, handR: 0, openR: 0, footL: 0, footR: 0, footTurnL: 0, footTurnR: 0, knees: 0, kick: 0, stickToLips: 0, mouth: 0, face: 0,
 } satisfies Record<Channel, 0>) as Channel[];
 
 export function mapPose(pose: Pose, map: (value: Vec3, channel: Channel) => Vec3): Pose {

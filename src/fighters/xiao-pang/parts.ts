@@ -9,6 +9,7 @@ import { buildShoe } from '../../character/outfit/shoes';
 import { buildTShirt } from './outfit/t-shirt';
 import { buildZipSlider } from './outfit/zip-slider';
 import { withCoarse, type BuiltParts } from '../../character/build/parts';
+import { buildIqosShell } from './props/iqos';
 import { buildFrame, buildLenses } from './props/sunglasses';
 
 /** Every piece of geometry that takes real time to make. Each can be made in a worker of its own. */
@@ -30,6 +31,7 @@ export const PART_BUILDERS = {
   shoeOutsoleR: () => withCoarse(buildShoe('R', 'outsole'), 0.0055),
   shoeLacesL: () => withCoarse(buildShoe('L', 'laces'), 0.003),
   shoeLacesR: () => withCoarse(buildShoe('R', 'laces'), 0.003),
+  iqosShell: buildIqosShell,
   frame: buildFrame,
   lenses: buildLenses,
 };

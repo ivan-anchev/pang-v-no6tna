@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute } from 'three';
+import { interleave, type Interleaved } from './interleaved';
 import type { PartGeometry, SkinnedPart } from './skinned-part';
 
 export function toBufferGeometry(part: PartGeometry): BufferGeometry {
@@ -6,35 +7,21 @@ export function toBufferGeometry(part: PartGeometry): BufferGeometry {
   geometry.setAttribute('position', new BufferAttribute(part.positions, 3));
   geometry.setAttribute('normal', new BufferAttribute(part.normals, 3));
   geometry.setIndex(new BufferAttribute(part.indices, 1));
-  addExtras(geometry, part.extras);
+  if (Object.keys(part.extras).length > 0) addExtras(geometry, interleave([part.extras]));
   return geometry;
 }
 
-/** Keeps all the extras in one buffer: a graphics card takes only eight at a time. */
-function addExtras(geometry: BufferGeometry, extras: PartGeometry['extras']): void {
-  const entries = Object.entries(extras);
-  if (entries.length === 0) return;
-  const stride = entries.reduce((sum, [, { size }]) => sum + size, 0);
-  const count = geometry.getAttribute('position').count;
-  const shared = new InterleavedBuffer(new Float32Array(count * stride), stride);
-  let offset = 0;
-  for (const [name, { array, size }] of entries) {
-    for (let v = 0; v < count; v++) for (let c = 0; c < size; c++) shared.array[v * stride + offset + c] = array[v * size + c]!;
-    geometry.setAttribute(name, new InterleavedBufferAttribute(shared, size, offset));
-    offset += size;
-  }
+function addExtras(geometry: BufferGeometry, { array, stride, inputs }: Interleaved): void {
+  const shared = new InterleavedBuffer(array, stride);
+  for (const [name, { offset, size }] of Object.entries(inputs)) geometry.setAttribute(name, new InterleavedBufferAttribute(shared, size, offset));
 }
 
-/** A surface whose vertices are placed on the graphics card: only its triangles and extras, those of several pieces end to end. */
-export function toClothGeometry(pieces: readonly PartGeometry['extras'][], indices: Uint32Array): BufferGeometry {
-  const extras = Object.fromEntries(Object.entries(pieces[0]!).map(([name, { size }]) => (
-    [name, { size, array: Float32Array.from(pieces.flatMap((piece) => [...piece[name]!.array])) }]
-  )));
-  const [{ array, size }] = Object.values(extras) as [PartGeometry['extras'][string]];
+/** A surface of `count` vertices that are placed on the graphics card: only its triangles and its extras. */
+export function toClothGeometry(count: number, indices: Uint32Array, extras: Interleaved): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setIndex(new BufferAttribute(indices, 1));
   // Three.js wants both, though they are worked out anew every frame.
-  for (const name of ['position', 'normal']) geometry.setAttribute(name, new BufferAttribute(new Float32Array((array.length / size) * 3), 3));
+  for (const name of ['position', 'normal']) geometry.setAttribute(name, new BufferAttribute(new Float32Array(count * 3), 3));
   addExtras(geometry, extras);
   return geometry;
 }

@@ -1,7 +1,9 @@
-import { LinearMipmapLinearFilter, Mesh, SRGBColorSpace, TextureLoader, type BufferGeometry, type Object3D, type Texture } from 'three';
+import { Mesh, SRGBColorSpace, type BufferGeometry, type Object3D, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { readSmallPack } from '../small-pack';
+import { aside } from '../aside';
+import { loadPack } from '../build/load-pack';
 import type { PackedStrands } from '../hair/packed';
+import { loadTexture } from '../materials/load-texture';
 
 /** Made from private photos, so it stays out of the repository. The README says what belongs here. */
 const folderOf = (name: string) => `/local-assets/${name}/`;
@@ -13,6 +15,8 @@ export interface Likeness {
    * Its morphs are `FACE_MOVES`; the beard, brows and lashes have those that move them.
    */
   skin: BufferGeometry;
+  /** The triangles of his skin that show from far off. */
+  fromAfar: Uint32Array;
   teeth: BufferGeometry;
   gums: BufferGeometry;
   eyes: Object3D[];
@@ -32,13 +36,15 @@ export async function loadLikeness(name: string): Promise<Likeness | null> {
   if (head.status === 404) return null;
   const [{ scene }, strands, albedo, relief] = await Promise.all([
     head.arrayBuffer().then((data) => new GLTFLoader().parseAsync(data, '')),
-    loadHair(folder),
+    loadPack<Record<string, PackedStrands>>(`${folder}hair.pack`),
     loadMap(`${folder}albedo.jpg`),
     loadMap(`${folder}relief.png`),
   ]);
   albedo.colorSpace = SRGBColorSpace;
+  const skin = geometryOf(scene, 'skin');
   return {
-    skin: geometryOf(scene, 'skin'),
+    skin,
+    fromAfar: await coarserSkin(skin),
     teeth: geometryOf(scene, 'teeth'),
     gums: geometryOf(scene, 'gums'),
     tears: geometryOf(scene, 'tear'),
@@ -49,18 +55,18 @@ export async function loadLikeness(name: string): Promise<Likeness | null> {
   };
 }
 
-async function loadHair(folder: string): Promise<Record<string, PackedStrands>> {
-  const response = await fetch(`${folder}hair.pack`);
-  if (!response.ok) throw new Error('The likeness has no hair.pack; make it with `pnpm pack-hair`');
-  return readSmallPack<Record<string, PackedStrands>>(new Uint8Array(await response.arrayBuffer()));
+async function loadMap(url: string): Promise<Texture> {
+  const map = await loadTexture(url);
+  map.flipY = false;
+  return map;
 }
 
-async function loadMap(url: string): Promise<Texture> {
-  const map = await new TextureLoader().loadAsync(url);
-  map.flipY = false;
-  map.minFilter = LinearMipmapLinearFilter;
-  map.anisotropy = 8;
-  return map;
+/** Size of what is left out of his face from far off, in centimetres. */
+const TOO_SMALL_FROM_AFAR = 0.35;
+
+function coarserSkin(skin: BufferGeometry): Promise<Uint32Array> {
+  const [positions, normals, uvs] = ['position', 'normal', 'uv'].map((name) => skin.getAttribute(name).array as Float32Array);
+  return aside('coarserTriangles', { positions: positions!, normals: normals!, uvs: uvs!, indices: Uint32Array.from(skin.index!.array) }, TOO_SMALL_FROM_AFAR);
 }
 
 function nodeOf(scene: Object3D, name: string): Object3D {

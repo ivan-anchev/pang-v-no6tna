@@ -26,7 +26,9 @@ const away = (point: Vec3) => point[0] * AWAY[0] + point[1] * AWAY[1] + point[2]
 /** The longest it goes without looking where it is pulled, in seconds. */
 const LONGEST_STEP = 1 / 240;
 /** How often it swings a second when left alone, at the tie and at the end, and how soon it stops: at 1 it never swings past. */
-const SWINGS = { tied: 7, free: 1.35, damping: 0.2 };
+const SWINGS = { tied: 7, free: 1.35, damping: 0.3 };
+/** The share of his way over the ground that it goes along with instead of trailing after: a fighter's steps are far quicker than his hair was tied for. */
+const GOES_ALONG = 0.7;
 /** How much of it hangs straight down however he holds his head. The rest goes along with the head. */
 const HANGS = 0.85;
 /** How strongly its middle line keeps the curve it has at rest, from 0 to 1, so that it lies over his back instead of folding up. */
@@ -48,6 +50,7 @@ export class Tail implements Follower {
   private readonly before: Matrix4[];
   private readonly uniforms;
   private head = new Matrix4();
+  private solids: Solid[] = [];
 
   constructor(private readonly shape: TailShape) {
     this.rest = shape.middle.map((point) => new Vector3(...shape.space.toCharacter(point)));
@@ -80,8 +83,8 @@ export class Tail implements Follower {
       at.copy(goals[i]!);
       velocity.set(0, 0, 0);
     });
-    const solids = this.solids(stance);
-    for (let i = 0; i < 40; i++) this.keepTogether(goals, solids);
+    this.solids = this.solidsIn(stance);
+    for (let i = 0; i < 40; i++) this.keepTogether(goals, this.solids);
     // Twice, so that the frame before this one also shows it here.
     this.show();
     this.show();
@@ -89,13 +92,19 @@ export class Tail implements Follower {
 
   advance(seconds: number, stance: Stance): void {
     const [from, to] = [this.head, headIn(stance).clone()];
-    this.head = to;
+    const [bodyFrom, bodyTo] = [this.solids, this.solidsIn(stance)];
+    [this.head, this.solids] = [to, bodyTo];
     if (seconds > 0) {
       const steps = Math.ceil(seconds / LONGEST_STEP - 1e-6);
       const [start, end] = [this.goals(from), this.goals(to)];
-      const solids = this.solids(stance);
-      for (let step = 1; step <= steps; step++)
-        this.step(seconds / steps, start.map((goal, i) => goal.clone().lerp(end[i]!, step / steps)), solids, frontOf(stance));
+      const taken = end[0]!.clone().sub(start[0]!).setY(0).multiplyScalar(GOES_ALONG / steps);
+      const front = frontOf(stance);
+      for (let step = 1; step <= steps; step++) {
+        for (const { at } of this.points) at.add(taken);
+        const by = step / steps;
+        // His body goes along step by step too: jumping ahead of the hair, it would fling it.
+        this.step(seconds / steps, start.map((goal, i) => goal.clone().lerp(end[i]!, by)), bodyFrom.map((solid, i) => between(solid, bodyTo[i]!, by)), front);
+      }
     }
     this.show();
   }
@@ -196,7 +205,7 @@ export class Tail implements Follower {
     return lerp(...this.shape.thickness, this.share(i));
   }
 
-  private solids({ matrices }: Stance): Solid[] {
+  private solidsIn({ matrices }: Stance): Solid[] {
     return this.shape.body.map(({ bone, from, to, fromRadius, toRadius }) => {
       const matrix = matrices[BONE_INDEX[bone]]!;
       return { from: new Vector3(...from).applyMatrix4(matrix), to: new Vector3(...to).applyMatrix4(matrix), fromRadius, toRadius };
@@ -233,6 +242,8 @@ interface Solid {
   fromRadius: number;
   toRadius: number;
 }
+
+const between = (a: Solid, b: Solid, by: number): Solid => ({ ...b, from: a.from.clone().lerp(b.from, by), to: a.to.clone().lerp(b.to, by) });
 
 /** Where the front of him starts: at the middle of his neck, and which way it is from there. */
 interface Front {

@@ -2,27 +2,8 @@ import type { Ending } from '../../../../character/motion/move-set';
 import { createMove, stayingAt, type Move } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
+import { AT_EASE } from './at-ease';
 import { DRAWING } from './hit';
-
-/** His weight on the back leg, his free arm hanging, the joint held out to the side of him like nothing happened. */
-const AT_EASE: Pose = {
-  ...GUARD,
-  hips: [-0.02, 0.965, -0.05],
-  hipsTurn: [-0.06, -0.5, -0.05],
-  torsoTurn: [0.02, 0.05, 0.08],
-  neckTurn: [0.02, 0.24, -0.04],
-  headTurn: [-0.04, 0.16, -0.06],
-  shoulderL: [-0.02, 0.02, 0],
-  shoulderR: [-0.05, -0.05, 0],
-  wristL: [0.3, 1.12, 0.32],
-  elbowL: [0.5, -1, -0.5],
-  upperArmR: [0.4, -1.2, 0.1],
-  forearmR: [0.3, 0.6, 0],
-  openR: [0.8, 0, 0],
-  footTurnL: [0.02, -0.1, 0.12],
-  footTurnR: [0.06, -0.74, 0],
-  face: [0, 0.2, 0],
-};
 
 const LONG_HIT: Pose = { ...AT_EASE, ...lipsOf(DRAWING), neckTurn: [0.08, 0.24, 0], headTurn: [0.04, 0.18, 0.03], stickToLips: [1, 0, 0], mouth: [1, 0, 0], face: [0, 0.6, 0] };
 
