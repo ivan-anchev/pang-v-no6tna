@@ -13,7 +13,7 @@ const [HIP, KNEE] = [BIND_JOINTS.thighL, BIND_JOINTS.shinL];
 
 function seat(x: number, y: number, z: number): number {
   const waist = taperedCapsule(x, y, z, 0, 1.03, 0.014, 0.048, 1.03, 0.01, 0.106, 0.104);
-  return smin(waist, taperedCapsule(x, y, z, 0.01, 0.9, 0.004, 0.077, 0.9, -0.002, 0.113, 0.107), 0.06);
+  return smin(waist, taperedCapsule(x, y, z, 0.01, 0.935, 0.004, 0.077, 0.935, -0.002, 0.111, 0.107), 0.06);
 }
 
 /** Cut wide enough for the thigh to move about in. */
@@ -31,8 +31,9 @@ function toPocket(x: number, y: number): number {
   return up > 0 && up < long ? ((x - x0) * dy - (y - y0) * dx) / long : 1;
 }
 
-/** Between his legs, where four panels meet in thick seams. */
-const gusset = (x: number, y: number) => smoothstep(0.09, 0.04, Math.abs(x)) * smoothstep(0.9, 0.86, y);
+const inTheMiddle = (x: number) => smoothstep(0.09, 0.04, Math.abs(x));
+/** Between his legs, where four panels meet and no cloth is spare. */
+const gusset = (x: number, y: number) => inTheMiddle(x) * smoothstep(0.92, 0.88, y);
 
 export const SHORTS: GarmentPattern = {
   body: BODY,
@@ -45,11 +46,11 @@ export const SHORTS: GarmentPattern = {
     return { along: 1 + free * 0.022, across: 1 + free * 0.02 };
   },
   // Stiff woven cotton makes few folds, and its doubled hem and waistband none.
-  firmness: (x, y, z) => 0.08 + 0.3 * gusset(x, y) + 0.12 * smoothstep(0.04, 0.02, aboveHem(y, z)) + 0.12 * smoothstep(WAIST - 0.06, WAIST - 0.03, y),
+  firmness: (_x, y, z) => 0.08 + 0.12 * smoothstep(0.04, 0.02, aboveHem(y, z)) + 0.12 * smoothstep(WAIST - 0.06, WAIST - 0.03, y),
   hold: (_x, y) => smoothstep(WAIST - 0.06, WAIST - 0.03, y),
   give: (_x, y) => 0.004 + 0.01 * smoothstep(0.9, 0.82, y) + 0.018 * smoothstep(0.88, 0.62, y),
-  // In front the shirt lies over a raised thigh as well. It goes over from the one to the other gradually, or a step shows down his side.
-  tucked: (_x, y, z) => lerp(smoothstep(0.84, 0.94, y), smoothstep(0.72, 0.86, y), smoothstep(-0.08, 0.08, z)),
+  // In front the shirt lies over a raised thigh as well. It goes over from the one to the other gradually, or a step shows down his side. Between his legs it covers nothing, and there cloth laid against him would be stretched.
+  tucked: (x, y, z) => lerp(lerp(smoothstep(0.86, 0.96, y), smoothstep(0.76, 0.88, y), smoothstep(-0.08, 0.08, z)), smoothstep(0.9, 1.03, y), inTheMiddle(x)),
   hem: () => 1,
   hemThickness: 1,
   evenEdges: 0.009,

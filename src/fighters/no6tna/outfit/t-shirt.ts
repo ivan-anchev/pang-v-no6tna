@@ -10,7 +10,7 @@ import { aboveCollar } from './collar';
 import { LEFT_SLEEVE, ROLL_END, ROLL_SLANT } from './sleeves';
 import { NECK } from '../head-seat';
 
-const HEM = 0.915;
+const HEM = 0.94;
 /** A raised thigh pushes the shirt's hem up; it doesn't carry it along. */
 const ABOVE_LEGS = BODY.filter(({ bone }) => !/^(thigh|shin|foot)/.test(bone));
 const NECKBAND = 0.019;
@@ -60,15 +60,15 @@ const nearRoll = (x: number, y: number, z: number) => (x < 0 ? smoothstep(-0.035
 
 function torso(x: number, y: number, z: number): number {
   let d = taperedCapsule(x, y, z, 0, 1.375, -0.002, 0.075, 1.37, -0.006, 0.127, 0.119);
-  d = smin(d, taperedCapsule(x, y, z, 0, 1.17, 0.02, 0.085, 1.17, 0.014, 0.126, 0.122), 0.09);
-  d = smin(d, taperedCapsule(x, y, z, 0, 1.03, 0.022, 0.088, 1.03, 0.012, 0.133, 0.128), 0.08);
-  d = smin(d, taperedCapsule(x, y, z, 0, 0.88, 0.016, 0.092, 0.88, 0.01, 0.134, 0.13), 0.06);
+  d = smin(d, taperedCapsule(x, y, z, 0, 1.17, 0.02, 0.082, 1.17, 0.014, 0.123, 0.119), 0.09);
+  d = smin(d, taperedCapsule(x, y, z, 0, 1.03, 0.022, 0.085, 1.03, 0.012, 0.129, 0.124), 0.08);
+  d = smin(d, taperedCapsule(x, y, z, 0, 0.88, 0.024, 0.094, 0.88, 0.012, 0.136, 0.131), 0.06);
   return smin(d, taperedCapsule(x, y, z, 0.045, 1.492, -0.034, 0.17, 1.448, -0.015, 0.051, 0.067), 0.05);
 }
 
 /** A loose sleeve widens towards its hem; a rolled one is pulled tight over the shoulder. */
 function sleeve(x: number, y: number, z: number, ofLeft: boolean): number {
-  const [top, bottom] = ofLeft ? [0.074, 0.083] : [0.071, 0.064];
+  const [top, bottom] = ofLeft ? [0.069, 0.074] : [0.071, 0.064];
   return taperedCapsule(x, y, z, 0.165, 1.44, -0.014, ELBOW[0], ELBOW[1], ELBOW[2], top, bottom);
 }
 
@@ -86,7 +86,8 @@ export const T_SHIRT: GarmentPattern = {
     const onSleeve = smoothstep(0, 0.08, downSleeve(x, y, z));
     return { along: 1 + spare * (0.03 + 0.02 * onSleeve), across: 1 + spare * 0.03 - ROLL_PULLS * nearRoll(x, y, z) };
   },
-  firmness: () => 0.03,
+  // Its hem is doubled and sewn, which keeps it from curling where it meets his thighs.
+  firmness: (x, y, z) => 0.03 + 0.2 * Math.max(smoothstep(HEM + 0.035, HEM + 0.015, y), x > 0 ? smoothstep(-0.035, -0.015, pastSleeve(x, y, z)) : 0),
   hold: (x, y, z) => Math.max(nearNeck(x, y, z), 0.12 * nearRoll(x, y, z)),
   give: (x, y, z) => {
     const onShoulders = smoothstep(1.42, 1.48, y) * smoothstep(0.1, 0, downSleeve(x, y, z));
@@ -122,7 +123,7 @@ export const T_SHIRT: GarmentPattern = {
   bind: (positions) => mixWeights(bindToBody(positions, inCuttingStance(ABOVE_LEGS)), bindNeck(positions, NECK), (v) => (
     nearNeck(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!)
   )),
-  pressed: 0,
+  pressed: 3,
   overHips: 0.02,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };

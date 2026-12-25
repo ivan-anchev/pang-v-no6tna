@@ -29,6 +29,9 @@ const ON_HIS_BACK = {
   rollingUp: { reel: { name: 'sweep', time: 0.87 } },
 } satisfies Record<string, Partial<Moment>>;
 
+/** Smoking once he has won. */
+const AT_EASE: Partial<Moment> = { legs: 'won', legsTime: 2.2 };
+const LONG_HIT: Partial<Moment> = { legs: 'won', legsTime: 1.6 };
 const OVER_HIM: Partial<Moment> = { legs: 'over', legsTime: 0.55 };
 /** Knocked out: down on his seat, down on one knee, and lying there on his back or on his side. */
 const OUT_COLD = {
@@ -55,8 +58,8 @@ export const SHIRT_DRAPES = {
     shut: { legs: 'shut' },
     shutLow: { legs: 'shut-low' },
     curled: OVER_HIM,
-    atEase: { legs: 'won', legsTime: 2.2 },
-    longHit: { legs: 'won', legsTime: 1.6 },
+    atEase: AT_EASE,
+    longHit: LONG_HIT,
     spent: { legs: 'lost', legsTime: 1.7 },
     thrownBack: { reel: { name: 'head-heavy', time: 0.125 } },
     foldedOver: { reel: { name: 'body-heavy', time: 0.18 } },
@@ -84,6 +87,8 @@ export const SHORTS_DRAPES = {
     kickingAloft: { ...ALOFT, hands: 'heavy', handsTime: 0.19 },
     foldingAloft: { ...ALOFT, hands: 'heavy', handsTime: 0.28 },
     curled: OVER_HIM,
+    atEase: AT_EASE,
+    longHit: LONG_HIT,
     thrownBack: { reel: { name: 'head-heavy', time: 0.14 } },
     foldedOver: { reel: { name: 'body-heavy', time: 0.18 } },
     thrownBackLow: { ...DOWN, reel: { name: 'head-heavy', time: 0.24 } },

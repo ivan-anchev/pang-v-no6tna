@@ -7,7 +7,7 @@ import type { SkinnedPart } from '../skinned-part';
 
 /** Shoe space: metres, y up from the ground, z forward from the ankle, x outward from the foot's middle. */
 const SHOE_CELL = 0.0023;
-const LACE_CELL = 0.0011;
+const LACE_CELL = 0.00095;
 const HEEL = -0.098;
 const TOE = 0.214;
 
@@ -158,13 +158,16 @@ function upper(x: number, y: number, z: number): number {
 
 /** The upper of a shoe with an ankle of its own in it: hollow, wide enough at the heel, and padded round the edge, which dips under the ankle bones. */
 function openUpper(x: number, y: number, z: number): number {
-  const last = lastShape(x, y, z, lerp(0.001, 0.02, smoothstep(0.02, 0.07, z)));
+  const last = lastShape(x, y, z - heelCurve(y, z), lerp(0.012, 0.02, smoothstep(-0.02, 0.01, z)));
   const top = collarLine(z) - y;
   const padded = last - 0.0035 * smoothstep(0.034, 0.012, top) * smoothstep(0.045, 0.02, z);
   const hollow = Math.max(last + 0.0045, 0.045 - y, z - 0.05);
   const wall = smax(smax(sewn(padded, x, y, z), -hollow, 0.003), -Math.max(top, z - 0.042), 0.007);
   return Math.min(wall, wideTongue(x, y, z));
 }
+
+/** How much further forward its heel is than lower down: it curves in over the heel bone to hold the ankle. */
+const heelCurve = (y: number, z: number) => 0.021 * smoothstep(0.055, 0.115, y) * smoothstep(-0.01, -0.06, z);
 
 /** Height of its edge: up the heel, down under the ankle bones, and up again to the laces. */
 function collarLine(z: number): number {
@@ -215,7 +218,7 @@ function collarRoll(x: number, y: number, z: number): number {
 }
 
 /** Half as wide and half as thick as a lace is. */
-const LACE = { width: 0.003, thickness: 0.0012 };
+const LACE = { width: 0.0027, thickness: 0.0013 };
 const EYELETS = [0.1, 0.079, 0.058, 0.037, 0.016];
 /** How far to either side of the middle the eyelets are. */
 const EYELET_OUT = 0.0215;
@@ -223,7 +226,7 @@ const EYELET_OUT = 0.0215;
 /** Flat laces, pulled snug over the tongue and crossed from eyelet to eyelet, one always over the other, tied in a loose bow. */
 const KNOT = onUpper(0, 0.012, 0.0058);
 
-const LACED = laceRuns().flatMap((run) => run.slice(1).map((to, i) => ribbon(run[i]!, to)));
+const LACED = laceRuns().map(curved).flatMap((run) => run.slice(1).map((to, i) => ribbon(run[i]!, to)));
 
 function laces(x: number, y: number, z: number): number {
   const [kx, ky, kz] = KNOT;
@@ -241,6 +244,12 @@ function laceRuns(): Vec3[][] {
     [KNOT, onUpper(side * 0.007, 0.03, 0.0056), onUpper(side * 0.014, 0.05, 0.0044), onUpper(side * 0.0235, 0.066, 0.0034), onUpper(side * 0.0305, 0.074, 0.0022)],
   ]);
   return [across, ...crossings, ...bow];
+}
+
+/** The same way without corners: each corner is cut off a quarter of the way along to the next (Chaikin). */
+function curved(run: Vec3[]): Vec3[] {
+  const cut = run.slice(1).flatMap((to, i) => [mixed(run[i]!, to, 0.25), mixed(run[i]!, to, 0.75)]);
+  return [run[0]!, ...cut, run.at(-1)!];
 }
 
 /** How high a lace lies on its way across, by its share of the way out: it dives under the eyestay at the eyelets. */

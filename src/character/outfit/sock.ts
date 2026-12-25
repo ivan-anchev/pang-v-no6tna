@@ -25,5 +25,5 @@ export function buildSocks(body: SkinnedMesh, top: number): SkinnedPart {
 /** Rounded off at the top, where it lies closest, with a thicker band under that. */
 function thickness(down: number): number {
   const share = clamp(down / 0.004, 0, 1);
-  return lerp(0.0012, THICK, Math.sqrt(1 - (1 - share) ** 2)) + 0.0008 * smoothstep(0.03, 0.02, down);
+  return lerp(0.0006, THICK, Math.sqrt(1 - (1 - share) ** 2)) + 0.0008 * smoothstep(0.03, 0.02, down);
 }
