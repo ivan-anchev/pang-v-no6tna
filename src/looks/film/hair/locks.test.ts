@@ -47,6 +47,19 @@ describe('modelLocks', () => {
     expect(tints.getX(tints.count - 1)).toBeLessThan(0.01);
   });
 
+  it('is as light at every place as the tone there asks for', () => {
+    const tone = ([, , z]: Vec3, [, , nearTip]: Vec3) => (z < 1.5 ? 2 : nearTip);
+    const tints = modelLocks({ ...lying([[0, 0, 0]]), colour: () => [0.1, 0.1, 0.1] }, { ...CUTTING, tone }).getAttribute('aTint');
+    expect(tints.getX(0)).toBeCloseTo(0.2);
+    expect(tints.getX(tints.count - 1)).toBeCloseTo(0.24);
+  });
+
+  it('lies where its hairs are combed flat to', () => {
+    const combed = { ...lying([[0, 2, 0]]), flattened: ([x, , z]: Vec3): Vec3 => [x, 0, z] };
+    const [lock] = locksOf(combed, CUTTING);
+    expect(Math.max(...lock!.map(([, y]) => Math.abs(y)))).toBeLessThan(0.1);
+  });
+
   it('stands off further where hair is to be fuller, but not at its root', () => {
     const [lock] = locksOf(lying([[0, 0, 0]]), { ...CUTTING, fuller: () => 2 });
     expect(lock![0]![1]).toBeLessThan(0.1);

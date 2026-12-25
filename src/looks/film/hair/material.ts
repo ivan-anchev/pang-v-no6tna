@@ -18,8 +18,9 @@ export interface HairPaint {
   deep: number;
   /** Of the band of light across it. */
   sheen: number;
-  /** How strong that band is. */
+  /** How strong that band is, and how narrow: at 16 a stripe, at 4 half his crown. */
   shine: number;
+  narrow: number;
   /** Fine lines along a lock, and how deep they are cut, in centimetres. */
   strands: number;
   cut: number;
@@ -28,7 +29,7 @@ export interface HairPaint {
 }
 
 /** Hair as a sculptor makes it: solid locks with fine lines combed into them, and one soft band of light. */
-export function hairMaterial({ lighter, richer, deep, sheen, shine, strands, cut, shade }: HairPaint, carry?: Carry): MeshPhysicalNodeMaterial {
+export function hairMaterial({ lighter, richer, deep, sheen, shine, narrow, strands, cut, shade }: HairPaint, carry?: Carry): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.85, ior: 1.25, specularIntensity: 0.4, side: DoubleSide });
   const lock = attribute<'vec3'>('aLock', 'vec3');
   const [across, along, raised] = [lock.x, lock.y, lock.z];
@@ -41,7 +42,7 @@ export function hairMaterial({ lighter, richer, deep, sheen, shine, strands, cut
   material.colorNode = vivid(attribute<'vec3'>('aTint', 'vec3'), richer, lighter).mul(mix(deep, 1, smoothstep(0, 0.7, raised))).mul(mix(0.75, 1.2, lines));
   material.aoNode = mix(shade, 1, smoothstep(0, 0.55, raised));
   if (carry) material.positionNode = carriedBy(carry);
-  material.setupLightingModel = () => new CombedLight({ facing, lines, raised, sheen: paintOf(sheen).mul(shine) });
+  material.setupLightingModel = () => new CombedLight({ facing, lines, raised, sheen: paintOf(sheen).mul(shine), narrow });
   return material;
 }
 
@@ -70,6 +71,7 @@ interface Combed {
   lines: Node<'float'>;
   raised: Node<'float'>;
   sheen: Node<'vec3'>;
+  narrow: number;
 }
 
 class CombedLight extends PhysicalLightingModel {
@@ -80,11 +82,11 @@ class CombedLight extends PhysicalLightingModel {
   /** Light wraps round a lock, and shines back in a band across it. */
   override direct(...[input, builder]: Parameters<PhysicalLightingModel['direct']>): void {
     super.direct(input, builder);
-    const { facing, lines, raised, sheen } = this.combed;
+    const { facing, lines, raised, sheen, narrow } = this.combed;
     const { directSpecular } = reflected(input);
     const [toLight, light] = [(input as LightingModelDirectInput).lightDirection as Node<'vec3'>, (input as LightingModelDirectInput).lightColor as Node<'vec3'>];
     const leaned = dot(normalize(tangentView.add(facing.mul(lines.sub(0.5).mul(0.5).add(0.12)))), normalize(toLight.add(positionViewDirection)));
-    const band = pow(sqrt(max(0, leaned.mul(leaned).oneMinus())), 16);
+    const band = pow(sqrt(max(0, leaned.mul(leaned).oneMinus())), narrow);
     directSpecular.addAssign(light.mul(sheen).mul(band).mul(clamp(dot(facing, toLight).add(0.25), 0, 1)).mul(smoothstep(0.1, 0.8, raised)));
   }
 

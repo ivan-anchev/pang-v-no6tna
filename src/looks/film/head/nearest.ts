@@ -1,9 +1,9 @@
 import type { Vec3 } from '../../../geometry/sdf';
 
 /** A little more than what lies between two neighbours on a face, in centimetres. */
-const BOX = 0.4;
+const BETWEEN = 0.4;
 
-/** Finds which of many points is nearest to a place. They are sorted into boxes, and those round the place are looked through. */
+/** Finds which of many points is nearest to a place. They are sorted into boxes, and those round the place are looked through: it is quick for places no further from the points than a box is big. */
 export class Nearest {
   private readonly low: Vec3;
   private readonly size: Vec3;
@@ -11,14 +11,14 @@ export class Nearest {
   private readonly sorted: Uint32Array;
   private readonly start: Uint32Array;
 
-  constructor(private readonly points: Float32Array) {
+  constructor(private readonly points: Float32Array, private readonly box = BETWEEN) {
     const count = points.length / 3;
     const [low, high] = [new Float32Array(3).fill(Infinity), new Float32Array(3).fill(-Infinity)];
     points.forEach((value, i) => {
       low[i % 3] = Math.min(low[i % 3]!, value);
       high[i % 3] = Math.max(high[i % 3]!, value);
     });
-    const boxesAlong = (axis: number) => Math.floor((high[axis]! - low[axis]!) / BOX) + 1;
+    const boxesAlong = (axis: number) => Math.floor((high[axis]! - low[axis]!) / box) + 1;
     this.low = [low[0]!, low[1]!, low[2]!];
     this.size = [boxesAlong(0), boxesAlong(1), boxesAlong(2)];
     const boxes = Uint32Array.from({ length: count }, (_, i) => this.boxAt(...this.boxOf(points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!)));
@@ -55,8 +55,8 @@ export class Nearest {
   }
 
   private boxOf(x: number, y: number, z: number): Vec3 {
-    const { low } = this;
-    return [Math.floor((x - low[0]) / BOX), Math.floor((y - low[1]) / BOX), Math.floor((z - low[2]) / BOX)];
+    const { low, box } = this;
+    return [Math.floor((x - low[0]) / box), Math.floor((y - low[1]) / box), Math.floor((z - low[2]) / box)];
   }
 
   private boxAt(x: number, y: number, z: number): number {

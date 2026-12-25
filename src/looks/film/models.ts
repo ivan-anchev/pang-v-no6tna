@@ -8,6 +8,7 @@ import { plainColour, shapedLike } from '../drawing/same-shape';
 import type { Drawing } from '../look';
 import { isFinished } from './finished';
 import { softSkin } from './head/materials';
+import { softPuffs } from './smoke';
 import { chunky, swell } from './swell';
 
 /** What one man is painted with, and how much rounder than himself he is. */
@@ -36,7 +37,7 @@ export const drawMan = (man: ManPaint): Drawing => (made, geometry) => {
     case 'skin': return softSkin(vivid(paintOf(man.skin), 0.68, 1.08).mul(mix(vec3(1), what.colour.div(dot(what.colour, vec3(1 / 3)).max(0.01)).mul(0.9), 0.15)), float(0.03), float(1), material);
     case 'cloth': return modelCloth(material, what, man);
     case 'glass': return Object.assign(material, { roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.3, colorNode: vec3(0.008, 0.009, 0.014) });
-    case 'smoke': return Object.assign(material, { lights: false, transparent: true, depthWrite: false, fog: false, colorNode: vec3(0.8, 0.84, 0.9), opacityNode: smoothstep(0, 0.4, what.cover).mul(0.4) });
+    case 'smoke': return softPuffs(what.puff);
     // His own head, which he has another for.
     case 'face': case 'hair': case 'eye': case 'fuzz': case 'set': return null;
     case 'thing':

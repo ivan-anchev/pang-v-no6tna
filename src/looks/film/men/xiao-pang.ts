@@ -5,7 +5,7 @@ import type { HairPaint } from '../hair/material';
 import { browCover, upperLashCover } from '../head/places';
 import type { Part } from '../part';
 
-const BROWN: HairPaint = { lighter: 0.5, richer: 0.9, deep: 0.8, sheen: 0xa88a70, shine: 0.03, strands: 6, cut: 0.012, shade: 0.8 };
+const BROWN: HairPaint = { lighter: 0.5, richer: 0.9, deep: 0.8, sheen: 0xa88a70, shine: 0.03, narrow: 16, strands: 6, cut: 0.012, shade: 0.8 };
 const BEARD: HairPaint = { ...BROWN, lighter: 0.6, richer: 0.65, deep: 1, shine: 0, strands: 1.5, cut: 0, shade: 1 };
 const BROW: HairPaint = { ...BEARD, lighter: 0.9 };
 const LASH: HairPaint = { ...BEARD, lighter: 0.2 };

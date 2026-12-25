@@ -149,7 +149,8 @@ To add a look, write its folder in `src/looks/` and give it a line in `src/looks
 `film/men/` has one file per man, and it holds everything there is to say about how he is designed: his proportions and colours, where his face is pressed a little more into shape, his eyes, and what his hair, beard and brows are modelled in. The rest of `film/` does the modelling, while the page loads:
 
 - `head/` keeps the shape of his own face, because that is what makes him himself. It takes out the pores and small bumps, paints it with his own colours evened out by a broad brush, and presses in the smile he has on his photos. Nothing moves further than a centimetre, and his eyes are at most 8% bigger than his own.
-- `hair/` models locks along his own hairs, in up to three sizes: they grow where his do, run the way his do and take their colour. Beard, moustache and brows are the same thing, only finer. Short hair starts in the colour of the skin it grows from and thins out at the edges, so that no edge is hard. What grows on his face moves with his expressions.
+- `hair/` models locks along his own hairs, in up to three sizes: they grow where his do, run the way his do and take their colour. Beard, moustache and brows are the same thing, only finer. Short hair starts in the colour of the skin it grows from and thins out at the edges, so that no edge is hard. Hair that is drawn back can be combed flatter onto his skull, in darker and lighter strands that run to where it is tied: that is what tells it from a cap at the size the game shows it. What grows on his face moves with his expressions.
+- `smoke.ts` draws a few of the smoke's puffs, bigger, round and soft.
 - `swell.ts` thickens clothes and small things, and gives him bigger shoes that stay on the floor.
 
 ### Loading

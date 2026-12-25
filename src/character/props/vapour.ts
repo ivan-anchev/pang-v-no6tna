@@ -161,5 +161,5 @@ function createVapourMaterial({ colour, opacity }: VapourLook): NodeMaterial {
   const thinning = smoothstep(0, 0.06, age).mul(age.oneMinus().pow(1.6));
   const thick = edge.mul(edge).mul(cover).mul(thinning).mul(fainter);
   material.colorNode = vec4(vec3(...colour), thick.mul(opacity));
-  return describe(material, { kind: 'smoke', cover: thick });
+  return describe(material, { kind: 'smoke', cover: thick, puff: { at: puff.xyz, radius: puff.w, age: fade.x, seed: fade.y } });
 }

@@ -13,7 +13,7 @@ import { hairMaterial } from '../hair/material';
 import { Clay, toGeometry } from './clay';
 import { coloursOf, middleOf } from './colours';
 import type { HeadDesign } from './design';
-import { onto } from './face-hair';
+import { flattenOnto, onto } from './face-hair';
 import { eyeMaterial, faceMaterial, softSkin } from './materials';
 import { press } from './push';
 
@@ -32,13 +32,13 @@ export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
   const paint = paintedOn(clay, his, design, features);
   const skins = [{ geometry: toGeometry(clay, { aPaint: [paint, 3], aTone: [toneOf(clay, his, features.lips), 3] }), material: faceMaterial(design.skin) }];
   const hair: FinishedMesh[] = [];
-  const putOn = onto({ before, clay, paint });
+  const [putOn, flatten] = [onto({ before, clay, paint }), flattenOnto(clay)];
   for (const each of design.hair) {
-    const { on, from, paint: hairPaint } = each;
+    const { on, from, flat, paint: hairPaint } = each;
     const grown = growing.get(from)!;
     if (on === 'face') skins.push({ geometry: modelLocks(putOn(grown), each), material: hairMaterial(hairPaint) });
     // His skull keeps still, whatever his face does.
-    else hair.push(new Mesh(modelLocks(on === 'skull' ? { ...putOn(grown), moves: undefined } : grown, each), hairMaterial(hairPaint, typeof from === 'string' ? his.carries[from] : undefined)));
+    else hair.push(new Mesh(modelLocks(on === 'skull' ? { ...putOn(grown), moves: undefined, ...(flat && { flattened: flatten(flat) }) } : grown, each), hairMaterial(hairPaint, typeof from === 'string' ? his.carries[from] : undefined)));
   }
   const head = { skins, eyes: likeness.eyes.map((eye) => modelEye(eye, design)), fittings: [...hair, ...insideMouth(his), ...(design.tie ? [modelTie(design.tie)] : [])] };
   for (const { material } of skins) finish(material);

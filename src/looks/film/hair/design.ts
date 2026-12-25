@@ -14,6 +14,8 @@ export interface HairDesign extends Cutting {
   paint: HairPaint;
   /** It grows on his face and moves with that, on his skull, or hangs off both, as a ponytail does. */
   on: 'face' | 'skull' | 'nothing';
+  /** How much nearer his skull it lies than it grew, from 0 to 1. */
+  flat?: (at: Vec3) => number;
 }
 
 /** An elastic round his hair, square to `way`. */

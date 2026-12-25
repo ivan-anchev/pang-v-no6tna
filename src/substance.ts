@@ -16,10 +16,21 @@ export type Substance =
   | { kind: 'glass'; colour: Node<'vec3'> }
   | { kind: 'eye'; iris: Node<'vec3'>; irisRadius: number; pupilRadius: number }
   /** `cover` is how much of what is behind it a place in a puff hides, from 0 to 1. */
-  | { kind: 'smoke'; cover: Node<'float'> }
+  | { kind: 'smoke'; cover: Node<'float'>; puff: Puff }
   /** Loose fibres that only soften an edge. */
   | { kind: 'fuzz' }
   | { kind: 'set'; piece: 'floor' | 'wall' | 'marks' };
+
+/** One of the many puffs that smoke is made of, for whoever draws them another size. Each is a quad of its own. */
+export interface Puff {
+  at: Node<'vec3'>;
+  /** In metres. */
+  radius: Node<'float'>;
+  /** From 0, let go, to 1, gone. */
+  age: Node<'float'>;
+  /** A number that it keeps, different for each. */
+  seed: Node<'float'>;
+}
 
 /** Where a garment was sewn. */
 export interface Sewn {
