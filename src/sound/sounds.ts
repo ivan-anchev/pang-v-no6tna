@@ -6,9 +6,9 @@ export type Man = 'xiao-pang' | 'no6tna';
 /** What a blow lands on, as it sounds: a man is hollow from his chest to his belly. */
 export type Struck = 'face' | 'body' | 'legs' | 'guard';
 
-/** What the announcer has to say. Beyond the fifth, he calls a round without its number. */
-export const ROUNDS = ['round-one', 'round-two', 'round-three', 'round-four', 'round-five'] as const;
-type Call = (typeof ROUNDS)[number] | 'round' | 'fight' | 'knock-out' | 'time' | 'draw';
+/** What somebody could call out over the loudspeakers. Nobody has recorded it yet: until a file of that name is in `calls/`, only the bell and the drum are heard. */
+export const CALLS = ['say-round-one', 'say-round-two', 'say-round-three', 'say-fight', 'say-knock-out', 'say-time', 'say-draw'] as const;
+export type Call = (typeof CALLS)[number];
 
 /** Every sound there is, by the name its takes have in `takes/`. */
 export type Sound =
@@ -18,4 +18,4 @@ export type Sound =
   | `${'effort' | 'pain' | 'out' | 'laugh' | 'breath'}-${Man}`
   | 'click-xiao-pang' | `${'draw' | 'smoke'}-${Man}`
   | 'air' | 'town' | 'bird' | 'bell'
-  | `say-${Call}`;
+  | 'call-round' | 'call-fight' | 'call-knock-out';

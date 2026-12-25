@@ -1,5 +1,6 @@
 import { DirectionalLight, Vector3 } from 'three';
 import { uniform } from 'three/tsl';
+import { AIR } from './air';
 import type { Facing } from '../character';
 import { castSoftShadows } from './soft-shadow';
 
@@ -45,6 +46,7 @@ export function createLights(): Lights {
   const key = createKeyLight();
   castSoftShadows(key, lampWidth, reach);
   const rims = [new DirectionalLight(), new DirectionalLight()];
+  for (const light of [key, ...rims]) light.layers.enable(AIR);
   const at = new Vector3();
   return {
     key,

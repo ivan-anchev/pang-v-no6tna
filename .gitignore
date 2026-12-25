@@ -9,4 +9,5 @@ local-assets/
 
 # What the sounds are cut from. tooling/sounds/cut.py fetches it.
 tooling/sounds/recordings/
+tooling/music/recordings/
 __pycache__/

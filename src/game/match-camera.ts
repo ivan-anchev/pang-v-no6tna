@@ -1,9 +1,10 @@
 import { PerspectiveCamera, Vector3 } from 'three';
-import { smoothstep } from '../geometry/sdf';
 import { across, type Pair } from '../fight/presence';
 import type { Filming } from '../stage/cameras';
 import { Listener, type Happening } from '../match/happenings';
 import type { MatchView } from '../match/match';
+import type { Focus } from '../stage/lens';
+import { eased, sharpIn, towards, type Shot } from './shot';
 
 /** Someone it films. */
 interface Filmed {
@@ -15,13 +16,6 @@ interface Filmed {
   readonly farEnd: number;
 }
 
-/** Where a camera stands, what it looks at, in metres, and how much it takes in from top to bottom, in degrees. */
-interface Shot {
-  from: Vector3;
-  at: Vector3;
-  lens: number;
-}
-
 /** How far along the stage a picture from the side is taken, and from how far off, in metres. */
 interface Framing {
   middle: number;
@@ -29,7 +23,7 @@ interface Framing {
 }
 
 /** For a place that says nothing of its own. */
-const USUAL: Shot = { from: new Vector3(0, 0.95, 5.6), at: new Vector3(0, 1.15, 0), lens: 32 };
+const USUAL: Shot = { from: new Vector3(0, 0.95, 5.6), at: new Vector3(0, 1.15, 0), lens: 32, aperture: 0 };
 
 /** How near it goes and how far off, in metres, and how much it leaves free beside whoever is at the edge of the picture. */
 const REACH = { least: 4.7, most: 6.9, beside: 0.95 };
@@ -47,10 +41,12 @@ const THUD = { perSpeed: 0.0011, most: 0.0042 };
 const GOES_IN = { to: 3.3, takes: 0.45, height: 0.6 };
 const FALLS = { from: 0.85, takes: 0.65, beside: 0.45 };
 /** The winner on his own, with room on the side he looks to: how near, how far round to his front, in radians, since when, and how long it takes to get there. */
-const WINNER = { distance: 3, round: 0.42, height: 1.36, aside: 0.62, from: 2.15, takes: 1.3 };
+const WINNER = { distance: 3, round: 0.42, height: 1.36, aside: 0.8, from: 2.15, takes: 1.3, aperture: 0.026 };
 
-/** How it comes in over the square: where from, as seen from where it ends up, and for how long. */
-const ARRIVAL = { from: new Vector3(-10.5, 6.2, 11), at: new Vector3(3.5, 2.6, -9), lasts: 4.2 };
+/** How long it takes to get from wherever it was to where the fight is filmed from, in seconds. */
+const ARRIVES = 1.5;
+/** Round two who stand still in the middle of a fight: how far, in radians, how near, how low and with how open a lens, how far to the right of the picture they are, in metres, how long it takes to get there, how long back, and how it drifts on from there. */
+const LINGERS = { round: 0.62, near: 0.78, height: 0.85, aperture: 0.03, aside: 0.8, takes: 3.2, back: 0.4, drifts: 0.16, every: 19 };
 
 /** Films a match from the side like a broadcast does: it keeps both in the picture, near when they are near, and takes its time. */
 export class MatchCamera {
@@ -60,17 +56,22 @@ export class MatchCamera {
   /** Radians it is kicked by, and since when. */
   private kick = { by: 0, time: 0 };
   private readonly listener = new Listener();
-  private readonly target = new Vector3();
+  private shown: Shot;
+  /** How it filmed the fight when it last did. */
+  private ofFight: Shot;
+  /** Where it was told to leave. */
+  private left: Shot;
 
   constructor(filming?: Filming) {
     const side = filming?.views.side;
-    this.base = side ? { from: side.from, at: side.at, lens: side.lens ?? USUAL.lens } : USUAL;
+    this.base = side ? { from: side.from, at: side.at, lens: side.lens ?? USUAL.lens, aperture: 0 } : USUAL;
+    this.shown = this.ofFight = this.left = this.base;
     this.camera = new PerspectiveCamera(this.base.lens, 1, 0.05, 1200);
   }
 
-  /** How far off what it looks at is, in metres. */
-  get focus(): number {
-    return this.camera.position.distanceTo(this.target);
+  /** How its lens is set. */
+  get focus(): Focus {
+    return { distance: this.camera.position.distanceTo(sharpIn(this.shown)), aperture: this.shown.aperture };
   }
 
   resize(width: number, height: number): void {
@@ -82,7 +83,8 @@ export class MatchCamera {
   settle(men: Pair<Filmed>): void {
     this.framed = this.framing(men);
     this.kick.by = 0;
-    this.put(this.sideShot(this.framed));
+    this.ofFight = this.sideShot(this.framed);
+    this.put(this.ofFight);
   }
 
   /** Follows the fight for `seconds` of the clock on the wall. */
@@ -92,24 +94,37 @@ export class MatchCamera {
     const { middle, distance } = this.framed;
     this.framed = { middle: glide(middle, wanted.middle, LAGS.along), distance: glide(distance, wanted.distance, wanted.distance > distance ? LAGS.back : LAGS.closer) };
     this.feel(match, seconds);
-    this.put(this.ending(men, match));
+    this.ofFight = this.ending(men, match);
+    this.put(this.ofFight);
   }
 
-  /** `time` seconds into its way in over the square. Returns whether it is there. */
-  arrive(time: number): boolean {
-    const side = this.sideShot(this.framed);
-    const left = 1 - smoothstep(0, 1, Math.min(1, time / ARRIVAL.lasts));
-    // It sinks later than it comes in, over the heads of whoever stands about.
-    const height = left ** 0.8;
-    const from = side.from.clone().add(new Vector3(ARRIVAL.from.x * left, ARRIVAL.from.y * height, ARRIVAL.from.z * left));
-    this.put({ from, at: side.at.clone().addScaledVector(ARRIVAL.at, left), lens: side.lens + 8 * left });
-    return time >= ARRIVAL.lasts;
+  /** Films something else than a fight. */
+  film(shot: Shot): void {
+    this.kick.by = 0;
+    this.put(shot);
   }
 
-  /** Stands off to one side for the first screen, which has the other side to itself, and sways a little. */
-  wait(time: number): void {
-    const sway = Math.sin(time * 0.21);
-    this.put({ from: new Vector3(-1.85 + sway * 0.16, 0.95 + Math.sin(time * 0.17) * 0.05, 4.7), at: new Vector3(-1.02 + sway * 0.05, 1.32, 0), lens: this.base.lens });
+  /** From where it is now it sets off for the fight. */
+  leave(): void {
+    this.left = this.shown;
+  }
+
+  /** `time` seconds after it left for two men who are about to fight. Returns whether it is there. */
+  arrive(men: Pair<Filmed>, time: number): boolean {
+    this.framed = this.framing(men);
+    this.put(towards(this.left, this.sideShot(this.framed), eased(time, ARRIVES)));
+    return time >= ARRIVES;
+  }
+
+  /** Goes round the two while neither moves, for `time` seconds by now. */
+  linger(time: number): void {
+    this.put(towards(this.ofFight, this.roundBoth(time), eased(time, LINGERS.takes)));
+  }
+
+  /** `time` seconds after it left them for the fight again. Returns whether it is back. */
+  comeBack(time: number): boolean {
+    this.put(towards(this.left, this.ofFight, eased(time, LINGERS.back)));
+    return time >= LINGERS.back;
   }
 
   /** Where along the stage it has both of them in the picture, whole, and from how far off. */
@@ -130,7 +145,16 @@ export class MatchCamera {
   private sideShot({ middle, distance }: Framing): Shot {
     const { from, at, lens } = this.base;
     const height = distance * this.halfHeight - FITS.floor;
-    return { from: new Vector3(from.x + middle, from.y, distance), at: new Vector3(at.x + middle, height, 0), lens };
+    return { from: new Vector3(from.x + middle, from.y, distance), at: new Vector3(at.x + middle, height, 0), lens, aperture: 0 };
+  }
+
+  private roundBoth(time: number): Shot {
+    const { middle, distance } = this.framed;
+    const round = LINGERS.round + LINGERS.drifts * Math.sin((2 * Math.PI * time) / LINGERS.every);
+    const beside = new Vector3(-Math.cos(round), 0, Math.sin(round)).multiplyScalar(LINGERS.aside);
+    const at = new Vector3(middle, 1.15, 0).add(beside);
+    const from = new Vector3(middle + Math.sin(round) * distance * LINGERS.near, LINGERS.height, Math.cos(round) * distance * LINGERS.near).add(beside);
+    return { from, at, sharpAt: new Vector3(middle, 1.15, 0), lens: this.base.lens, aperture: LINGERS.aperture };
   }
 
   /** Goes in as the last blow lands, back to have all of him as he falls, and then round to whoever has won. */
@@ -145,7 +169,7 @@ export class MatchCamera {
 
   private knockout(men: Pair<Filmed>, side: Shot, where: number, time: number): Shot {
     const height = GOES_IN.to * this.halfHeight + 0.35;
-    const near: Shot = { from: new Vector3(where + 0.3, GOES_IN.height, GOES_IN.to), at: new Vector3(where, height, 0), lens: side.lens };
+    const near: Shot = { from: new Vector3(where + 0.3, GOES_IN.height, GOES_IN.to), at: new Vector3(where, height, 0), lens: side.lens, aperture: 0 };
     const whole = this.sideShot(this.framing(men, { least: GOES_IN.to, beside: FALLS.beside }));
     whole.from.y = GOES_IN.height;
     return towards(towards(side, near, eased(time, GOES_IN.takes)), whole, eased(time - FALLS.from, FALLS.takes));
@@ -156,7 +180,7 @@ export class MatchCamera {
     const way = Math.sign(other.place - winner.place) || 1;
     const at = new Vector3(winner.place + way * WINNER.aside, WINNER.height, 0);
     const from = at.clone().add(new Vector3(Math.sin(WINNER.round * way), -0.08, Math.cos(WINNER.round)).multiplyScalar(WINNER.distance));
-    return { at, from, lens: this.base.lens };
+    return { at, from, lens: this.base.lens, aperture: WINNER.aperture, sharpAt: new Vector3(winner.place, 1.6, 0) };
   }
 
   /** Whatever is hard enough kicks it, unless something harder still does. */
@@ -168,8 +192,9 @@ export class MatchCamera {
     }
   }
 
-  private put({ from, at, lens }: Shot): void {
-    this.target.copy(at);
+  private put(shot: Shot): void {
+    const { from, at, lens } = shot;
+    this.shown = shot;
     this.camera.fov = lens;
     this.camera.updateProjectionMatrix();
     this.camera.position.copy(from);
@@ -190,10 +215,3 @@ function kickOf(news: Happening): number {
     default: return 0;
   }
 }
-
-/** How far something is that takes so many seconds, starting and stopping gently. */
-const eased = (time: number, takes: number) => smoothstep(0, 1, Math.min(1, Math.max(0, time / takes)));
-
-const towards = (one: Shot, other: Shot, share: number): Shot => ({
-  from: one.from.clone().lerp(other.from, share), at: one.at.clone().lerp(other.at, share), lens: one.lens + (other.lens - one.lens) * share,
-});

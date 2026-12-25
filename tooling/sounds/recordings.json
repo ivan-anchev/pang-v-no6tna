@@ -269,6 +269,12 @@
   "source": "https://freesound.org/s/353048/",
   "split": "dev"
  },
+ "373919": {
+  "title": "Timpani - A#2 (Timpani2_Hit_v4_rr1_Sum.wav)",
+  "author": "Samulis",
+  "source": "https://freesound.org/s/373919/",
+  "split": "dev"
+ },
  "382906": {
   "title": "Mocking Laughter",
   "author": "Apheo",
@@ -425,59 +431,10 @@
   "source": "https://freesound.org/s/71274/",
   "split": "dev"
  },
- "word-round": {
-  "title": "LL-Q1860_(eng)-Grendelkhan-round",
-  "author": "Grendelkhan (Lingua Libre)",
-  "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-round.wav"
- },
- "word-one": {
-  "title": "LL-Q1860_(eng)-Grendelkhan-one",
-  "author": "Grendelkhan (Lingua Libre)",
-  "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-one.wav"
- },
- "word-two": {
-  "title": "LL-Q1860_(eng)-Grendelkhan-two",
-  "author": "Grendelkhan (Lingua Libre)",
-  "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-two.wav"
- },
- "word-three": {
-  "title": "LL-Q1860_(eng)-Grendelkhan-three",
-  "author": "Grendelkhan (Lingua Libre)",
-  "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-three.wav"
- },
- "word-four": {
-  "title": "LL-Q1860_(eng)-Grendelkhan-four",
-  "author": "Grendelkhan (Lingua Libre)",
-  "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-four.wav"
- },
- "word-five": {
-  "title": "LL-Q1860_(eng)-Grendelkhan-five",
-  "author": "Grendelkhan (Lingua Libre)",
-  "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-five.wav"
- },
- "word-fight": {
-  "title": "LL-Q1860_(eng)-Grendelkhan-fight",
-  "author": "Grendelkhan (Lingua Libre)",
-  "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-fight.wav"
- },
- "word-knock": {
-  "title": "LL-Q1860_(eng)-Grendelkhan-knock",
-  "author": "Grendelkhan (Lingua Libre)",
-  "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-knock.wav"
- },
- "word-out": {
-  "title": "LL-Q1860_(eng)-Grendelkhan-out",
-  "author": "Grendelkhan (Lingua Libre)",
-  "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-out.wav"
- },
- "word-time": {
-  "title": "LL-Q1860_(eng)-Grendelkhan-time",
-  "author": "Grendelkhan (Lingua Libre)",
-  "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-time.wav"
- },
- "word-draw": {
-  "title": "LL-Q1860_(eng)-Grendelkhan-draw",
-  "author": "Grendelkhan (Lingua Libre)",
-  "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-draw.wav"
+ "73010": {
+  "title": "Snippet Bass Drum 64374.wav",
+  "author": "Big_D123",
+  "source": "https://freesound.org/s/73010/",
+  "split": "dev"
  }
 }

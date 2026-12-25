@@ -1,0 +1,81 @@
+import { PerspectiveCamera, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { no6tna, xiaoPang } from '../../fighters/men';
+import { CORNERS } from '../../fight/presence';
+import type { Shot } from '../shot';
+import { TitleFilm } from './title-film';
+
+const FRAME = 1 / 30;
+/** The widest window it is filmed for. */
+const WIDEST = 21 / 9;
+
+function open() {
+  const film = new TitleFilm([xiaoPang, no6tna], () => {});
+  /** Lets it run for so long, or until it is over, watched picture by picture. */
+  const run = (seconds: number, watch: () => void = () => {}) => {
+    for (let time = 0; time < seconds; time += FRAME) {
+      film.advance(FRAME);
+      watch();
+    }
+  };
+  return { film, run };
+}
+
+/** Where in the picture a man's lips are: from -1 to 1 both ways, and whether they are in front of the camera. */
+function faceIn({ from, at, lens }: Shot, man: typeof xiaoPang) {
+  const camera = new PerspectiveCamera(lens, WIDEST, 0.05, 1200);
+  camera.position.copy(from);
+  camera.lookAt(at);
+  camera.updateMatrixWorld();
+  const { x, y, z } = new Vector3(...man.whereIs('lips')).project(camera);
+  return { x, y, isInPicture: Math.abs(x) < 1 && Math.abs(y) < 1 && z < 1 };
+}
+
+describe('the film before a match', () => {
+  it('ends by itself on both men, ready to fight', () => {
+    const { film, run } = open();
+    film.play();
+    run(2);
+    expect(film.isPlaying).toBe(true);
+    run(40);
+    expect(film.isPlaying).toBe(false);
+    for (const man of [xiaoPang, no6tna]) {
+      expect(man.isFree).toBe(true);
+      expect(faceIn(film.shot, man).isInPicture).toBe(true);
+    }
+  });
+
+  it('starts with nobody in the picture, as the still it starts from is public and they are not', () => {
+    const { film } = open();
+    film.play();
+    for (const man of [xiaoPang, no6tna]) expect(faceIn(film.shot, man).isInPicture).toBe(false);
+  });
+
+  it('shows whoever is looked at up close, on his own and off to the right, while he has a smoke', () => {
+    for (const corner of CORNERS) {
+      const { film, run } = open();
+      const [him, other] = corner === 0 ? [xiaoPang, no6tna] : [no6tna, xiaoPang];
+      film.rest();
+      film.lookAt(corner);
+      const drags: number[] = [];
+      run(5, () => {
+        drags.push(him.drawsIn);
+        expect(faceIn(film.shot, him).x).toBeGreaterThan(0.1);
+        expect(faceIn(film.shot, him).isInPicture).toBe(true);
+        expect(faceIn(film.shot, other).isInPicture).toBe(false);
+      });
+      expect(Math.max(...drags)).toBeGreaterThan(0.5);
+      expect(film.happenings.filter(({ what }) => what === 'smoked')).toEqual([expect.objectContaining({ by: corner })]);
+    }
+  });
+
+  it('goes back to both once nobody in particular is looked at', () => {
+    const { film, run } = open();
+    film.rest();
+    film.lookAt(1);
+    run(1);
+    film.lookAt(null);
+    run(0.1);
+    for (const man of [xiaoPang, no6tna]) expect(faceIn(film.shot, man).isInPicture).toBe(true);
+  });
+});

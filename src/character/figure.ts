@@ -7,6 +7,7 @@ import type { Vec3 } from '../geometry/sdf';
 import type { BodyPart } from './body/body-part';
 import { shutGuardOf, targetsOn, type TargetPart } from './body/targets';
 import { LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, type Foot } from './facing';
+import { Lungs, drawsOn } from './lungs';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
 import type { Ending, MoveSet } from './motion/move-set';
@@ -58,6 +59,7 @@ export class Figure implements Combatant {
   private readonly animator: Animator;
   private readonly targets: readonly TargetPart[];
   private readonly shutGuard: readonly TargetPart[];
+  private readonly lungs = new Lungs();
   private readonly blows = new Map<Facing, Record<Force, Blows>>();
   private faces: Facing;
   /** Where along the stage he would be if he hadn't gone forward or back, in metres. */
@@ -185,9 +187,14 @@ export class Figure implements Combatant {
     return { front: footL[1] * this.skeleton.stature, back: footR[1] * this.skeleton.stature };
   }
 
+  /** How hard he draws on what he smokes, from 0 to 1. */
+  get drawsIn(): number {
+    return drawsOn(this.pose);
+  }
+
   /** How hard he blows out smoke, from 0 to 1. */
   get breathesOut(): number {
-    return this.pose.mouth[2];
+    return this.lungs.blows;
   }
 
   /** Where on the stage his lips are, or the floor below his hips or one of his feet. */
@@ -270,6 +277,7 @@ export class Figure implements Combatant {
   /** Puts him at an exact moment, where he was put. */
   seek(moment: Moment): void {
     this.animator.seek(moment);
+    this.lungs.clear();
     this.hasMoved();
   }
 
@@ -278,6 +286,7 @@ export class Figure implements Combatant {
     this.turnsFor = Math.max(0, this.turnsFor - seconds);
     this.doWhatWasPressed(seconds);
     this.hasMoved();
+    this.lungs.follow(this.pose);
   }
 
   /** Whether the other man is in front of him, and he isn't on his way over him or still turning round. */
