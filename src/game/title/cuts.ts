@@ -51,11 +51,11 @@ export const towerAt = (time: number): Shot => towardsTheClock(1 - (1 + time / S
 
 const TOWER: Cut = { lasts: 4.6, places: [AWAY - 0.8, AWAY], shot: towerAt };
 
-/** Down over the square to the two who stand there. */
+/** Down to the two who stand about in the square, near enough from the start to see who they are. */
 const SQUARE: Cut = {
   lasts: 5.4,
   places: FACING,
-  shot: onRails(5.4, { from: [9.6, 5.8, 15.2], at: [-6, 4.6, -14] }, { from: [6.6, 2.3, 10], at: [-4.6, 4.3, -12] }, { lens: [36, 35], aperture: 0 }),
+  shot: onRails(5.4, { from: [4.3, 2, 6.1], at: [-0.85, 2, -2.47] }, { from: [3.2, 1.3, 4.6], at: [-1.95, 1.56, -3.97] }, { lens: [35, 34], aperture: 0 }),
 };
 
 /** Along the paving, from the one's trainers to the other man. */
@@ -65,7 +65,7 @@ const PAVING: Cut = {
   shot: (time) => {
     const share = Math.min(1, Math.max(0, (time - 1.1) / 1.1));
     const sharpAt = new Vector3(-STARTS_AT, 0.1, 0.1).lerp(new Vector3(STARTS_AT, 1, 0), share * share * (3 - 2 * share));
-    return { ...onRails(4, { from: [-2.35, 0.13, 1.75], at: [0.4, 0.55, 0] }, { from: [-2.05, 0.13, 1.95], at: [0.5, 0.93, 0] }, { lens: [29, 29], aperture: 0.03 })(time), sharpAt };
+    return { ...onRails(4, { from: [-2.35, 0.13, 1.75], at: [0.4, 0.74, 0] }, { from: [-2.05, 0.13, 1.95], at: [0.5, 0.87, 0] }, { lens: [32, 31], aperture: 0.03 })(time), sharpAt };
   },
 };
 

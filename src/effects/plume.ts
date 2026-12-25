@@ -27,14 +27,31 @@ const SCROLL = { turns: 1.45, inner: 0.35 };
 /** Half the width and half the height of what lips leave open, in metres. */
 const LIPS = { wide: 0.012, high: 0.0045 };
 /** What a jet loses of its speed on the way, per metre, how much wider it gets for each metre it goes, and how fast warm breath rises, in metres a second. */
-const JET = { slows: 1.8, spreads: 0.17, rises: 0.06 };
+const JET = { slows: 1.45, spreads: 0.21, rises: 0.06 };
 /** The eddies it breaks up into: how big, in metres, how fast they turn against how fast it still goes, and in air that is all but still, in metres a second. */
-const TURNS = [{ size: 0.14, share: 0.07, still: 0.13 }, { size: 0.055, share: 0.3, still: 0.085 }, { size: 0.026, share: 0.13, still: 0.035 }] as const;
+const TURNS = [{ size: 0.14, share: 0.11, still: 0.17 }, { size: 0.055, share: 0.4, still: 0.1 }, { size: 0.026, share: 0.27, still: 0.05 }] as const;
+/** How far one breath may be from the next: which way it goes, in radians, how fast it is, and how wide it opens, as shares of what is usual. */
+const DIFFERS = { aim: 0.17, speed: 0.16, opens: 0.45 };
+/** How much less smoke there is in the thinnest stretch of a breath, and how many stretches go by in a second. */
+const UNEVEN = { by: 0.75, perSecond: 6.5 };
 /** How soon the first of them have formed, in seconds, and how fast they give way to others, per second. */
-const FORMS = { from: 0.015, to: 0.16 };
+const FORMS = { from: 0.01, to: 0.1 };
 const CHANGES = 1.6;
 /** How soon a crease in it evens out, per second. */
 const EVENS = 3.5;
+
+/** How one breath is blown. */
+interface Blow {
+  /** Radians to the side, and up. */
+  aside: number;
+  up: number;
+  speed: number;
+  opens: number;
+  /** How far round the roll starts, in radians. */
+  rolled: number;
+  /** Where in the pattern of thick and thin stretches it is. */
+  stretch: number;
+}
 
 /** A band of smoke that left his lips at one moment: where each point of it is, and where it is going. */
 interface Band {
@@ -66,7 +83,8 @@ export class Plume {
   private readonly smoke = perPoint(4);
   private clock = 0;
   private due = 0;
-  private isBreathing = false;
+  /** The breath he is letting out. */
+  private blow: Blow | null = null;
 
   constructor(private readonly look: PlumeLook) {
     for (const [name, attribute] of [['position', this.places], ['normal', this.normals], ['aSmoke', this.smoke]] as const) this.geometry.setAttribute(name, attribute);
@@ -89,8 +107,9 @@ export class Plume {
     this.due += seconds * PER_SECOND;
     for (; this.due >= 1; this.due--) {
       const ago = Math.min(1, (this.due - 1) / (seconds * PER_SECOND));
-      if (this.bands.length < MOST) this.bands.push(this.bandFrom(now.clone().lerp(before, ago), velocity, this.isBreathing ? strength : 0, this.clock - ago * seconds));
-      this.isBreathing = true;
+      const isFirst = !this.blow;
+      this.blow ??= this.anotherBlow();
+      if (this.bands.length < MOST) this.bands.push(this.bandFrom(now.clone().lerp(before, ago), velocity, isFirst ? 0 : strength, this.clock - ago * seconds, this.blow));
     }
   }
 
@@ -110,27 +129,36 @@ export class Plume {
 
   /** Nothing joins one breath to the next: both ends of each are nothing. */
   private endBreath(): void {
-    [this.due, this.isBreathing] = [0, false];
+    [this.due, this.blow] = [0, null];
     const last = this.bands.at(-1);
     if (last) last.strength = 0;
   }
 
-  private bandFrom(lips: Vector3, velocity: Vector3, strength: number, at: number): Band {
-    const ahead = velocity.clone().normalize();
-    const side = new Vector3(0, 1, 0).cross(ahead).normalize();
-    const up = ahead.clone().cross(side);
-    // Nobody breathes out evenly.
-    const speed = 0.86 + 0.2 * Math.sin(at * 31) * Math.sin(at * 17.3) + 0.12 * this.random();
+  /** Nobody blows the same way twice. */
+  private anotherBlow(): Blow {
+    const either = (most: number) => (this.random() * 2 - 1) * most;
+    return { aside: either(DIFFERS.aim), up: either(DIFFERS.aim), speed: 1 + either(DIFFERS.speed), opens: 1 + either(DIFFERS.opens), rolled: this.random() * 2 * Math.PI, stretch: this.random() * 100 };
+  }
+
+  private bandFrom(lips: Vector3, blown: Vector3, full: number, at: number, blow: Blow): Band {
+    const velocity = blown.clone().applyAxisAngle(UP, blow.aside);
+    const side = new Vector3().crossVectors(UP, velocity).normalize();
+    velocity.applyAxisAngle(side, -blow.up);
+    const up = velocity.clone().normalize().cross(side);
+    // Nor evenly.
+    const stretch = blow.stretch + at * UNEVEN.perSecond;
+    const speed = blow.speed * (0.92 + 0.22 * noise3(stretch, 0, 5));
+    const strength = full * (1 - UNEVEN.by * clamp(0.5 - 0.9 * noise3(stretch, 7, 5), 0, 1));
     const outwards = Array.from({ length: ACROSS }, (_, i) => {
       const along = i / (ACROSS - 1);
-      const [round, far] = [along * SCROLL.turns * Math.PI * 2, 1 + (SCROLL.inner - 1) * along];
+      const [round, far] = [blow.rolled + along * SCROLL.turns * Math.PI * 2, 1 + (SCROLL.inner - 1) * along];
       return side.clone().multiplyScalar(Math.cos(round) * far).addScaledVector(up, Math.sin(round) * far);
     });
     return {
       places: outwards.map((out) => lips.clone().addScaledVector(side, out.dot(side) * LIPS.wide).addScaledVector(up, out.dot(up) * LIPS.high)),
       // It is slowest where it rubs against his lips.
       velocities: outwards.map((out) => velocity.clone().multiplyScalar(speed * (1.12 - 0.3 * out.length()))),
-      outwards, age: 0, at, strength, covers: velocity.length() / PER_SECOND * (LIPS.wide * 2 * Math.PI * SCROLL.turns) / ACROSS,
+      outwards: outwards.map((out) => out.multiplyScalar(blow.opens)), age: 0, at, strength, covers: velocity.length() / PER_SECOND * (LIPS.wide * 2 * Math.PI * SCROLL.turns) / ACROSS,
     };
   }
 
@@ -187,6 +215,7 @@ export class Plume {
   }
 }
 
+const UP = new Vector3(0, 1, 0);
 const [PUSHED, FLOW, NORMAL, ALONG] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 /** Both edges of the sheet end in nothing. */
 const TAPERS = Array.from({ length: ACROSS }, (_, i) => eased(0, 0.16, i / (ACROSS - 1)) * eased(0, 0.22, 1 - i / (ACROSS - 1)));
@@ -233,9 +262,9 @@ class SmokeLighting extends LightingModel {
 
 /** Seen from the side the eye goes along inside a sheet, and it looks thicker by at most this much. Its very edge is soft, and gets softer as the smoke spreads: how far round it that shows, new and at its oldest. */
 const EDGE_ON = 4;
-const SOFT = { new: 0.22, old: 0.85 };
+const SOFT = { new: 0.36, old: 0.9 };
 /** The air mixes into it from the first moment on: how many times thinner that alone has made a sheet by the end. */
-const THINS = 3.5;
+const THINS = 4.2;
 
 function createSmokeMaterial({ thick, colour }: PlumeLook): NodeMaterial {
   const material = Object.assign(new NodeMaterial(), { transparent: true, depthWrite: false, side: DoubleSide, lights: true });

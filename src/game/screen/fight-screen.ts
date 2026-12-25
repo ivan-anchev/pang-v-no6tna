@@ -4,7 +4,7 @@ import type { MatchView } from '../../match/match';
 import { LaidOut } from '../../match/laid-out';
 import { CALLS, FULL_HEALTH, READY, WINS_NEEDED } from '../../match/rules';
 import { besideWinner } from '../beside-winner';
-import { GOES_TO_HIM } from '../match-camera';
+import { CUTS_TO_HIM } from '../match-camera';
 import { element, say } from './element';
 
 /** How long what a blow took off stays to be seen after the last one, and how fast it goes then, in health a second. */
@@ -108,9 +108,9 @@ export class FightScreen {
     }
   }
 
-  /** Whether the picture has set off for whoever has won: there is no room above his head once he fills it. */
+  /** Whether the picture has cut to whoever has won: there is no room above his head once he fills it. */
   private isInTheWay({ time, winner }: { time: number; winner: Corner | null }): boolean {
-    return winner !== null && time >= GOES_TO_HIM.time;
+    return winner !== null && time >= CUTS_TO_HIM.time;
   }
 
   private side(corner: Corner): Side {
