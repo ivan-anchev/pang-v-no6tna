@@ -17,7 +17,7 @@ const hairy: Sdf = (x, y, z) => {
   return smoothstep(-0.05, 0.05, down) * smoothstep(0.235, 0.2, down) * lerp(0.1, 0.6, smoothstep(-0.02, 0.025, out));
 };
 
-const COMPLEXION: Complexion = { pale: [0.468, 0.287, 0.22], flushed: [0.438, 0.217, 0.162], hairy };
+const COMPLEXION: Complexion = { pale: [0.49, 0.315, 0.238], flushed: [0.465, 0.25, 0.188], hairy };
 
 /** Metres from the ground: his socks end a hand's breadth over his ankles. */
 export const SOCK_TOP = 0.212;

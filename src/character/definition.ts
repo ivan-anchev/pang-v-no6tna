@@ -27,7 +27,7 @@ export interface FighterDefinition<Parts> {
   body: readonly BodyPart[];
   flesh: FleshLook;
   head: HeadLook;
-  dress: (parts: Parts, fitting: Fitting) => Outfit;
+  dress: (parts: Parts, fitting: Fitting) => Promise<Outfit>;
 }
 
 export interface HeadLook {

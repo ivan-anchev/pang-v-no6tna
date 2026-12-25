@@ -97,6 +97,7 @@ class EyeLighting extends PhysicalLightingModel {
     const { indirectDiffuse, indirectSpecular } = reflected(builder.context);
     const { open } = this.eye;
     indirectDiffuse.mulAssign(open);
-    indirectSpecular.mulAssign(open.mul(open));
+    // Brow and lashes stand between his eyes and most of the sky they would mirror.
+    indirectSpecular.mulAssign(open.mul(open).mul(0.3));
   }
 }

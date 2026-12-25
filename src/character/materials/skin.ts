@@ -4,7 +4,7 @@ import {
   attribute, clamp, diffuseColor, dot, dFdx, dFdy, float, luminance, max, mix, normalGeometry, normalView, normalViewGeometry, normalize, positionGeometry,
   positionLocal, positionPrevious, positionView, positionViewDirection, pow, roughness, smoothstep, texture, uv, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
-import { reliefHeight, reliefSlope, tiltBySlope, triplanar } from './surface';
+import { reliefHeight, reliefSlope, tiltBySlope, triplanar, valueNoise } from './surface';
 import type { BodyHair } from './body-hair';
 import type { HandMarks } from './hands';
 import { litShare, reflected, shineOff } from './lighting';
@@ -80,7 +80,7 @@ function faceRelief({ relief }: Face, grain: Texture, pores: Node<'float'>): Rel
 function bodyRelief(grain: Texture, amount: Node<'float'>, raised?: Node<'float'>): Relief {
   const pores = triplanar(grain, positionGeometry.mul(PORE_SCALE), normalize(normalGeometry), 4);
   return {
-    pitted: tiltBySlope(raised ? embossed(normalViewGeometry, raised) : normalViewGeometry, positionGeometry, reliefSlope(pores).mul(2.2).mul(amount)),
+    pitted: tiltBySlope(raised ? embossed(normalViewGeometry, raised) : normalViewGeometry, positionGeometry, reliefSlope(pores).mul(1.6).mul(amount)),
     depth: float(0.75).sub(reliefHeight(pores)).mul(amount),
   };
 }
@@ -93,7 +93,14 @@ function lagging({ cheeks, gives }: Face): Node<'vec3'> {
 
 function modelled(): SkinTraits {
   const [surface, colour] = [attribute('aSurface', 'vec4'), vertexColor()];
-  return { tone: colour.rgb, roughness: surface.x, open: colour.a, translucency: surface.z, pores: surface.w };
+  return { tone: colour.rgb.mul(blotches()), roughness: surface.x, open: colour.a, translucency: surface.z, pores: surface.w };
+}
+
+/** How modelled skin differs from place to place, more finely than its vertices can say: blood nearer the surface here than there, and a few freckles. */
+function blotches(): Node<'vec3'> {
+  const blood = valueNoise(positionGeometry.mul(95)).mul(0.6).add(valueNoise(positionGeometry.mul(270)).mul(0.4)).sub(0.5);
+  const freckles = smoothstep(0.8, 0.9, valueNoise(positionGeometry.mul(360).add(31))).mul(smoothstep(0.45, 0.7, valueNoise(positionGeometry.mul(24).add(7))));
+  return vec3(1).sub(vec3(0.05, 0.26, 0.24).mul(blood)).sub(vec3(0.14, 0.22, 0.26).mul(freckles));
 }
 
 function photographed({ albedo }: Face): SkinTraits {

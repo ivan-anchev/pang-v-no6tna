@@ -1,9 +1,15 @@
 import { Mesh, type BufferGeometry } from 'three';
 import type { MeshStandardNodeMaterial, Node } from 'three/webgpu';
-import { Fn, normalLocal, vertexIndex } from 'three/tsl';
+import { Fn, normalLocal, varying, vertexIndex } from 'three/tsl';
+import type { Hang } from '../materials/creases';
 import { movedFrom } from '../materials/moved-from';
 import { beforeSetBack, setBack } from '../materials/set-back';
 import type { ClothSurface } from './surface';
+
+/** What a fabric needs to know about how the clothes hang at each point. */
+export function hangOf({ facing, squeezed }: ClothSurface): Hang {
+  return { foldDepth: varying(facing.element(vertexIndex).w), squeezed: varying(squeezed.element(vertexIndex)) };
+}
 
 /** A mesh that shows some of the clothes' triangles as they move, `out` metres off the cloth. `under` says how far to set back what another garment covers. */
 export function showCloth(surface: ClothSurface, geometry: BufferGeometry, material: MeshStandardNodeMaterial, { out = 0, under }: { out?: number; under?: Node<'float'> | undefined } = {}): Mesh {
