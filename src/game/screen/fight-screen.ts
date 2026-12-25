@@ -1,15 +1,16 @@
 import type { Contender } from '../../fighters';
 import { CORNERS, across, type Corner, type Pair } from '../../fight/presence';
 import type { MatchView } from '../../match/match';
-import { FULL_HEALTH, KNOCKED_OUT, READY, WINS_NEEDED } from '../../match/rules';
+import { FULL_HEALTH, READY, WINS_NEEDED } from '../../match/rules';
+import { LaidOut } from '../laid-out';
 import { element, say } from './element';
 
 /** How long what a blow took off stays to be seen after the last one, and how fast it goes then, in health a second. */
 const TAKEN = { stays: 0.55, goes: 60 };
 /** How long the number of hits in a row stays after the last one, in seconds. */
 const HITS_STAY = 1.1;
-/** How long after the last blow of a round the referee calls it, in seconds: over his face just as he is hit, the words would hide the best of it. */
-const CALLS_AFTER = 0.5;
+/** When the end of a round is called and when who has won it, in seconds: from when the loser lies there, or from when the clock ran out, as the picture has room for the words. */
+const CALLS = { knockout: { end: 0, winner: 1.7 }, time: { end: 0.35, winner: 1.9 } };
 /** From how much health down his bar warns. */
 const LOW = 25;
 
@@ -36,6 +37,8 @@ export class FightScreen {
   private readonly was: [number, number] = [FULL_HEALTH, FULL_HEALTH];
   private readonly since: [number, number] = [0, 0];
   private readonly hitsSince: [number, number] = [Infinity, Infinity];
+
+  private readonly laidOut = new LaidOut();
 
   constructor(private readonly men: Pair<Contender>) {
     const [one, other] = [this.side(0), this.side(1)];
@@ -84,20 +87,23 @@ export class FightScreen {
     hits.classList.toggle('shown', this.hitsSince[corner] < HITS_STAY);
   }
 
+  /** Who has won and that he did it by a knockout is written beside him, over the man on the floor, and the rest above both their heads. */
   private styleOf(call: string, { phase, men }: MatchView): string {
-    if (!call.endsWith('wins') || phase.name !== 'over' || phase.winner === null) return call.length > 6 ? 'long' : '';
-    return `verdict ${besideWinner(men, phase.winner)}`;
+    if (phase.name !== 'over') return call.length > 6 ? 'long' : '';
+    if (phase.winner === null || call === 'Time') return 'above';
+    return `${call === 'K.O.' ? 'knockout' : 'verdict'} ${besideWinner(men, phase.winner)}`;
   }
 
   /** What the referee calls out now. */
-  private calls({ phase, round }: MatchView): string {
+  private calls(match: MatchView): string {
+    const { phase, round } = match;
     switch (phase.name) {
       case 'ready': return phase.time < READY.saysFight ? `Round ${round}` : 'Fight';
       case 'fighting': return phase.time < 0.35 ? 'Fight' : '';
       case 'over': {
-        if (phase.how === 'knockout' && phase.time < CALLS_AFTER) return '';
-        const calledFor = phase.how === 'knockout' ? KNOCKED_OUT.lasts + 1.75 : 1.7;
-        if (phase.time < calledFor) return phase.how === 'knockout' ? 'K.O.' : 'Time';
+        const since = phase.how === 'knockout' ? phase.time - this.laidOut.in(match) : phase.time;
+        if (since < CALLS[phase.how].end) return '';
+        if (since < CALLS[phase.how].winner) return phase.how === 'knockout' ? 'K.O.' : 'Time';
         return phase.winner === null ? 'Draw' : `${this.men[phase.winner].title} wins`;
       }
       case 'finished': return '';

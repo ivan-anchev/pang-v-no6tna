@@ -5,6 +5,7 @@ import { across, type Corner, type Pair } from '../fight/presence';
 import type { Filming } from '../stage/cameras';
 import { Listener } from '../match/happenings';
 import type { MatchView } from '../match/match';
+import { LaidOut } from './laid-out';
 
 /** Someone it films. */
 interface Filmed {
@@ -54,7 +55,9 @@ const ROOM = { more: 0.035, less: 0.5 };
 /** The winner on his own from the middle of his thighs up, with room on the side he looks to: how near, how far round to his front, in radians, and how long it takes to get there. */
 const WINNER = { distance: 2.45, round: 0.42, from: 1.5, at: 1.3, aside: 0.5, takes: 1.3 };
 /** How long after a round has ended on the clock it goes to him, and how long after the other man has hit the floor, in seconds. */
-const GOES_TO_HIM = { time: 1.2, lies: 0.6 };
+export const GOES_TO_HIM = { time: 1.7, lies: 0.6 };
+/** When the clock has run out it steps back so far, in metres, to leave room above their heads for what is called out, and takes so long, in seconds. */
+const TIME_IS_UP = { distance: 6.4, takes: 0.5 };
 
 /** How it comes in over the square: where from, as seen from where it ends up, and for how long. */
 const ARRIVAL = { from: new Vector3(-10.5, 6.2, 11), at: new Vector3(3.5, 2.6, -9), lasts: 4.2 };
@@ -69,8 +72,7 @@ export class MatchCamera {
   private readonly listener = new Listener();
   /** What both men take up of the picture once a round is over, as it follows it. */
   private both: Bounds | null = null;
-  /** When it goes to whoever has won, in seconds from when the round was over. */
-  private goesToHim = Infinity;
+  private readonly laidOut = new LaidOut();
   private readonly target = new Vector3();
 
   constructor(filming?: Filming) {
@@ -93,7 +95,7 @@ export class MatchCamera {
   settle(men: Pair<Filmed>): void {
     this.framed = this.framing(men);
     this.kick.by = 0;
-    [this.both, this.goesToHim] = [null, Infinity];
+    this.both = null;
     this.put(this.sideShot(this.framed));
   }
 
@@ -147,12 +149,16 @@ export class MatchCamera {
   }
 
   /** Goes in as the last blow lands with both of them in the picture until one lies there, and then round to whoever has won. */
-  private ending(men: Pair<Filmed>, { phase }: MatchView): Shot {
+  private ending(men: Pair<Filmed>, match: MatchView): Shot {
+    const { phase } = match;
     const side = this.sideShot(this.framed);
     if (phase.name !== 'over' || !this.both) return phase.name === 'finished' ? this.ofWinner(men, phase.winner) : side;
-    const shot = phase.how === 'knockout' ? towards(side, this.ofBoth(this.both), eased(phase.time, GOES_IN.takes)) : side;
+    const shot = phase.how === 'knockout'
+      ? towards(side, this.ofBoth(this.both), eased(phase.time, GOES_IN.takes))
+      : towards(side, this.sideShot({ ...this.framed, distance: Math.max(TIME_IS_UP.distance, this.framed.distance) }), eased(phase.time, TIME_IS_UP.takes));
     if (phase.winner === null) return shot;
-    return towards(shot, this.ofWinner(men, phase.winner), eased(phase.time - this.goesToHim, WINNER.takes));
+    const goesToHim = phase.how === 'knockout' ? this.laidOut.in(match) + GOES_TO_HIM.lies : GOES_TO_HIM.time;
+    return towards(shot, this.ofWinner(men, phase.winner), eased(phase.time - goesToHim, WINNER.takes));
   }
 
   /** From low down and as near as it gets with all of them in it. */
@@ -180,13 +186,11 @@ export class MatchCamera {
     return { at, from, lens: this.base.lens };
   }
 
-  /** A heavy blow kicks it, a guarded one only a little, and it hears when a round is over and when somebody has gone down for good. */
+  /** A heavy blow kicks it, and a guarded one only a little. */
   private listen(match: MatchView, seconds: number): void {
     this.kick.time += seconds;
     for (const news of this.listener.hear(match)) {
       if ((news.what === 'landed' || news.what === 'guarded') && news.force === 'heavy') this.kick = { by: KICK.by * (news.guarded ? 0.4 : 1), time: 0 };
-      if (news.what === 'round-over' && news.how === 'time') this.goesToHim = GOES_TO_HIM.time;
-      if (news.what === 'hit-the-floor' && news.zone === 'chest' && match.phase.name === 'over') this.goesToHim = Math.min(this.goesToHim, match.phase.time + GOES_TO_HIM.lies);
     }
   }
 

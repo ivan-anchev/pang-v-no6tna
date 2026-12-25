@@ -1,0 +1,17 @@
+import { Listener } from '../match/happenings';
+import type { MatchView } from '../match/match';
+
+/** Keeps an eye on the end of a round for whoever films it and calls it: both wait until the loser lies there. */
+export class LaidOut {
+  private readonly listener = new Listener();
+  private since = Infinity;
+
+  /** When his back came down on the floor for good, in seconds from when the round was over. `Infinity` as long as it has not. */
+  in(match: MatchView): number {
+    for (const news of this.listener.hear(match)) {
+      if (news.what === 'round-over') this.since = Infinity;
+      if (news.what === 'hit-the-floor' && news.zone === 'chest') this.since = Math.min(this.since, match.phase.time);
+    }
+    return this.since;
+  }
+}
