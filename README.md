@@ -41,8 +41,8 @@ The heads come from private files that are not in this repository. Without a fig
 | `W` or `↑` | Jump, or jump back or forward with a walk key held |
 | `I` | Xiao Pang's split leap: forward, or on the spot with back held. No6tna has none, so for him the key does nothing and has no button |
 | `S` or `↓` | Crouch while held |
-| `J` | Light: a quick punch |
-| `K` | Heavy: Xiao Pang's overhand punch, No6tna's kick |
+| `J` | Light: a quick punch, with a lunge out over the front foot and back when he is on the floor |
+| `K` | Heavy: Xiao Pang's overhand punch out of a quick step, No6tna's kick out of a double one. With back held he throws it on the spot |
 | `L` | His own trick: a smoke for Xiao Pang, a hit from the joint for No6tna. A strike, a jump or a leap breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
 | `5` `6` `7` | Xiao Pang, No6tna, both together |
@@ -50,7 +50,7 @@ The heads come from private files that are not in this repository. Without a fig
 | `G` | Sunglasses on or off |
 | Drag, scroll | Orbit, zoom |
 
-Strikes and tricks work standing, walking, crouching and in the air, and the crouched and airborne strikes are moves of their own. A press that comes up to 0.15 s too early is kept and plays as soon as it can.
+Strikes and tricks work standing, walking, crouching and in the air, and the crouched and airborne strikes are moves of their own. Both men's lights reach equally far, and so do their heavies, in every stance. A press that comes up to 0.15 s too early is kept and plays as soon as it can.
 
 The address can open the page on an exact picture. Options combine with `&`:
 
@@ -72,7 +72,8 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `cloth` moves clothes on the graphics card, every frame. `body/flesh.ts`, `head/swing.ts` and `hair/tail.ts` do the same for belly and chest, for cheeks and loose hair, and for a ponytail.
   - `head` loads the private likeness and moves the face: `face-moves.ts` names what it can do, `face.ts` keeps the eyes on whoever is in front of him, and `blinking.ts` blinks. `hair` turns strands into ribbons on the graphics card.
   - `rig` and `motion` hold the skeleton and what plays the moves.
-    - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a kick does, and then the legs see that through first. One that needs time in the air (`airTime`), as his flying kick does, waits for the floor when it is asked for too late in a jump. `motion/thrown-leg.ts` throws a leg from the hip.
+    - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a heavy does, and then the legs see that through first, or as a light does, whose lunge only a jump or a leap breaks off. One that needs time in the air (`airTime`), as his flying kick does, waits for the floor when it is asked for too late in a jump. `motion/thrown-leg.ts` throws a leg from the hip.
+    - `motion/range.ts` says how far each blow reaches in each stance and how much of that he steps, once for everyone. Each fighter's moves are fitted to it, and `src/fighters/range.test.ts` measures them against each other. Change a range there, then fit both men's reaches until that test passes.
     - `motion/blend.ts` carries any moment of one move into the start of another, and `motion/heft.ts` lets his trunk lag behind his hips.
   - `materials` holds the skin, hair, trainer and device shaders.
 - `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them.
