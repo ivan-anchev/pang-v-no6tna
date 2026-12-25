@@ -14,6 +14,8 @@ import { movedFrom } from './moved-from';
 export interface HairLook {
   /** Strength of the highlight that slides along the strands. */
   shine: number;
+  /** How far the highlight wanders from one hair to the next: little on combed hair, a lot on loose locks. */
+  scatter?: number;
   /** How much wider than themselves strands count, to make up for the ones that aren't modelled. */
   cover: number;
   /**
@@ -29,6 +31,9 @@ export interface HairLook {
 
 /** Says where a point of hair that rests `at`, that far `along` its strand from 0 to 1, is in this frame or was in the last. All in head space. */
 export type Carry = (at: Node<'vec3'>, along: Node<'float'>, frame: 'now' | 'before') => Node<'vec3'>;
+
+/** How far the highlight wanders on hair that is combed. */
+const COMBED = 0.16;
 
 /** Strands never get thinner than this many pixels. */
 const THINNEST_PIXELS = 0.9;
@@ -134,7 +139,7 @@ export function createHairMaterial(lines: Polylines, pointsPerStrand: number, lo
   const round = normalize(positionViewDirection.sub(fibre.tangent.mul(dot(positionViewDirection, fibre.tangent)))
     .add(cross(fibre.tangent, positionViewDirection).mul(fibre.side).mul(0.6)));
   material.normalNode = normalize(mix(round, fibre.massNormal, mix(0.72, 1, merged)));
-  material.setupLightingModel = () => new HairLighting(fibre, look.shine);
+  material.setupLightingModel = () => new HairLighting(fibre, look.shine, look.scatter ?? COMBED);
   return material;
 }
 
@@ -152,7 +157,7 @@ interface Fibre {
 }
 
 class HairLighting extends PhysicalLightingModel {
-  constructor(private readonly fibre: Fibre, private readonly shine: number) {
+  constructor(private readonly fibre: Fibre, private readonly shine: number, private readonly scatter: number) {
     super();
   }
 
@@ -167,7 +172,7 @@ class HairLighting extends PhysicalLightingModel {
     const light = colour.mul(mix(0.28, 1, exposure)).mul(facing);
     directDiffuse.addAssign(light.mul(mix(0.6, 1, acrossLight)).mul(diffuseColor.rgb).mul(1 / Math.PI));
 
-    const jitter = shade.sub(0.5).mul(0.16);
+    const jitter = shade.sub(0.5).mul(this.scatter);
     const lobe = (shift: Node<'float'>, power: number) => {
       const leaned = dot(normalize(tangent.add(massNormal.mul(shift))), halfway);
       return pow(sqrt(max(0, leaned.mul(leaned).oneMinus())), power).mul(smoothstep(-1, 0, leaned));

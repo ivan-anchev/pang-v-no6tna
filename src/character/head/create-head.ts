@@ -35,7 +35,7 @@ export interface Head {
 export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin: BufferGeometry, material: Material) => SkinnedMesh): Promise<Head> {
   const cheeks = new Swing(look.space, look.cheeks);
   const skin = wear(bindSkin(likeness.skin, look), createSkinMaterial(skinRelief('face'), {
-    face: { ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) },
+    face: { ...likeness, oil: look.oil, cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) },
   }));
   const detail = new Detail(skin.geometry, coarserSkin(skin.geometry));
   const eyes: Eye[] = [];
