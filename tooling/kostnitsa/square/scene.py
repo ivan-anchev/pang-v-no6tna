@@ -1,6 +1,7 @@
 """Puts the square up in Blender, and lights it as the game does."""
 import math
 import pathlib
+import sys
 import time
 
 import bpy
@@ -65,13 +66,17 @@ def use_cycles(samples: int, *, gpu=True, threads=4) -> None:
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     settings = bpy.context.preferences.addons["cycles"].preferences
-    settings.compute_device_type = "METAL"
-    settings.get_devices()
-    for device in settings.devices:
-        device.use = device.type == "METAL"
+    # A rented machine has no graphics card, and nobody else is at work on it.
+    on_card = gpu and sys.platform == "darwin"
+    if on_card:
+        settings.compute_device_type = "METAL"
+        settings.get_devices()
+        for device in settings.devices:
+            device.use = device.type == "METAL"
     cycles = scene.cycles
-    cycles.device = "GPU" if gpu else "CPU"
-    scene.render.threads_mode, scene.render.threads = "FIXED", threads
+    cycles.device = "GPU" if on_card else "CPU"
+    if sys.platform == "darwin":
+        scene.render.threads_mode, scene.render.threads = "FIXED", threads
     cycles.samples, cycles.use_adaptive_sampling, cycles.adaptive_threshold = samples, True, 0.015
     cycles.use_denoising, cycles.denoiser, cycles.denoising_use_gpu = True, "OPENIMAGEDENOISE", True
     cycles.max_bounces, cycles.diffuse_bounces, cycles.glossy_bounces, cycles.transparent_max_bounces = 8, 4, 4, 16
