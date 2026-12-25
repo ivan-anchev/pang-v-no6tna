@@ -14,6 +14,8 @@ export interface StrikeCourse extends StrikeWindow {
 const LOOK = 1 / 240;
 /** It is on its way once it is past him and goes at this share of its top speed. */
 const UNDER_WAY = 0.3;
+/** By then it has to have gone this share of its way as well: what it brushes against before that, it has no weight behind. */
+const HALF_WAY = 0.5;
 /** Until it is this near to as far as it gets, in metres, and on its way back. */
 const ALL_THE_WAY = 0.03;
 
@@ -24,6 +26,8 @@ export function strikeWindow(reachAt: (time: number) => number, duration: number
   const until = reach.findLastIndex((ahead) => ahead > Math.max(...reach) - ALL_THE_WAY);
   const fastest = Math.max(...speed.slice(0, until));
   const slowBefore = speed.slice(0, speed.indexOf(fastest)).findLastIndex((each, i) => each < fastest * UNDER_WAY || reach[i]! < 0);
+  const least = Math.min(...reach.slice(0, until));
+  const halfWay = reach.findIndex((ahead, i) => i > slowBefore && ahead >= least + (Math.max(...reach) - least) * HALF_WAY);
   const backFrom = (time: number) => {
     const furthest = reach.indexOf(Math.max(...reach));
     const at = Math.round(time / LOOK);
@@ -31,5 +35,5 @@ export function strikeWindow(reachAt: (time: number) => number, duration: number
     const back = reach.findIndex((ahead, i) => i > furthest && ahead <= reach[at]!);
     return (back < 0 ? reach.length - 1 : back) * LOOK;
   };
-  return { from: (slowBefore + 1) * LOOK, until: until * LOOK, backFrom };
+  return { from: Math.max(slowBefore + 1, halfWay) * LOOK, until: until * LOOK, backFrom };
 }

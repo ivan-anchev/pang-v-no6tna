@@ -15,6 +15,9 @@ export type ActName = 'light' | 'heavy' | 'trick';
 /** What his upper body does, whatever his legs are doing. A leap opens his arms of its own accord, and a blow makes all of him reel. */
 export type Hands = 'guard' | 'open-arms' | 'reel' | ActName;
 
+/** What follows what when the same thing is asked for again in the middle of a string, all the way round. */
+export type Combination = readonly [Act, ...Act[]];
+
 /** Something that takes him off the floor and sets him down again. */
 export interface Flight extends Stride {
   /** When he is back on the floor and may stay down instead of getting up, in seconds from its start. */
@@ -47,7 +50,7 @@ export interface MoveSet {
   over: Vault;
   /** Not everyone has one. */
   leap?: Leap;
-  acts: Record<ActName, Act>;
+  acts: Record<ActName, Combination>;
   /** What each of his blows lands with: his free fist, or the leg behind him. */
   strikesWith: Record<Force, 'fist' | 'leg'>;
   /** How he takes a blow. */

@@ -14,7 +14,7 @@ import type { Ending, MoveSet } from './motion/move-set';
 import type { Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
-import { blowsFacing, type Blows } from './striking';
+import { blowsFacing, courseOf, type Blows } from './striking';
 import { sufferedIn, type Suffered } from './suffered';
 import { TURN_TAKES, headingAt, postureTurning } from './turning';
 
@@ -224,9 +224,9 @@ export class Figure implements Combatant {
 
   /** The blow he is in the middle of, if any. */
   get thrown(): Thrown | null {
-    const { hands, stance, time, id } = this.animator.underway;
+    const { hands, stance, time, id, turn } = this.animator.underway;
     if (hands !== 'light' && hands !== 'heavy') return null;
-    const { from, until } = this.blowsNow[hands].when[stance];
+    const { from, until } = courseOf(this.blowsNow[hands], { turn, stance });
     return { id, force: hands, height: HEIGHT_FROM[stance], with: this.moves.strikesWith[hands], time, coming: time <= until, flies: time >= from && time <= until };
   }
 
@@ -370,9 +370,9 @@ export class Figure implements Combatant {
 
   /** A blow snaps back off the other man, except a heavy one thrown on his feet or in the air: that goes on through where he was. */
   land(): void {
-    const { hands, stance, time } = this.animator.underway;
+    const { hands, stance, time, turn } = this.animator.underway;
     if (hands !== 'light' && (hands !== 'heavy' || stance !== 'low')) return;
-    this.animator.pullBack(this.blowsNow[hands].when[stance].backFrom(time));
+    this.animator.pullBack(courseOf(this.blowsNow[hands], { turn, stance }).backFrom(time));
     this.hasMoved();
   }
 
@@ -402,11 +402,11 @@ export class Figure implements Combatant {
   }
 
   private strikeAs(placed: (part: BodyPart) => Capsule): Strike | null {
-    const { hands, stance, time, id } = this.animator.underway;
+    const { hands, stance, time, id, turn } = this.animator.underway;
     if (hands !== 'light' && hands !== 'heavy') return null;
-    const { parts, when } = this.blowsNow[hands];
-    const { from, until } = when[stance];
-    return { id, force: hands, height: HEIGHT_FROM[stance], live: time >= from && time <= until, shapes: parts.map(placed) };
+    const blows = this.blowsNow[hands];
+    const { from, until } = courseOf(blows, { turn, stance });
+    return { id, force: hands, height: HEIGHT_FROM[stance], live: time >= from && time <= until, shapes: blows.parts.map(placed) };
   }
 
   /** From the space he moves about in to the stage. */

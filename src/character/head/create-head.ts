@@ -48,7 +48,7 @@ export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin
   const hair: Mesh[] = [];
   for (const [region, hairLook] of Object.entries(regions)) {
     const strands = likeness.strands[region];
-    if (!strands) throw new Error(`hair.pack has no "${region}"; run \`pnpm pack-hair\` again`);
+    if (!strands?.inSight) throw new Error(`hair.pack has no "${region}", or an older one; run \`pnpm pack-hair\` again`);
     hair.push(createHair(strands, likeness.swept[region], hairLook, onFace));
     await letPageDraw();
   }

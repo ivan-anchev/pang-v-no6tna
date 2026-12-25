@@ -55,6 +55,8 @@ export const SHIRT_DRAPES = {
   ...bothWays({
     ...partway({
       punching: { hands: 'light', handsTime: 0.095 },
+      punchingHisBody: { hands: 'light', handsTime: 0.095, turn: 1 },
+      hooking: { hands: 'light', handsTime: 0.095, turn: 2 },
       chambered: { hands: 'heavy', handsTime: 0.325 },
       kicking: { hands: 'heavy', handsTime: 0.42 },
       down: DOWN,
@@ -71,7 +73,8 @@ export const SHIRT_DRAPES = {
       atEase: AT_EASE,
       longHit: LONG_HIT,
       blowingOut: BLOWING_OUT,
-      spent: { legs: 'lost', legsTime: 1.7 },
+      forAir: { legs: 'lost', legsTime: 1.2 },
+      spent: { legs: 'lost', legsTime: 1.75 },
       thrownBack: { reel: { name: 'head-heavy', time: 0.125 } },
       foldedOver: { reel: { name: 'body-heavy', time: 0.18 } },
       thrownBackLow: { ...DOWN, reel: { name: 'head-heavy', time: 0.24 } },
