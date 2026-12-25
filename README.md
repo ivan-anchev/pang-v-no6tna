@@ -35,7 +35,7 @@ The heads come from private files that are not in this repository. Without a fig
 
 ## The game
 
-The page opens on it. Pick one or two players, how strong the computer is, and who you play, with the arrows and `Enter`, the mouse, or a gamepad.
+The page opens on a short film of the square and both men, and any key, click or button cuts to the choices; left alone for 50 seconds, it plays again. Pick one or two players, how strong the computer is, and who you play, with the arrows and `Enter`, the mouse, or a gamepad.
 
 | | Player one | Player two | Gamepad |
 |---|---|---|---|
@@ -98,6 +98,8 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `happenings.ts` is all that happens in a match that can be heard, felt or seen: blows thrown, landed and guarded, steps, jumps, landings, falls, smoke, knockouts, and rounds. Each says when, who, where on the stage, and how hard. `Match.happenings` is the list and `Listener` hands out what is new in it. Sounds and effects hang on it, and it never changes the fight. `witness.ts` works out what the men themselves do.
   - `driver.ts` is all it knows of a player: something that says what is held and what was pressed, once for each step. `computer.ts` is one that plays by the same presses as anybody else, sees the fight with a person's delay, and decides by a seed.
 - `src/game/` is the game around it: `game.ts` goes from the first screen to the result, `match-camera.ts` films, `players/` reads keyboard and gamepads, and `screen/` is what is written over the picture. They read the match and never change it.
+  - `title/` is the film the title screen is. `cuts.ts` has its cuts, each a plain account of where the camera is at every moment, how far open its lens is, where both men stand and who is smoking: the opening, both men, and each man for when he is chosen. `title-film.ts` plays them. `shot.ts` says what a shot is, for these and for the match.
+  - `readiness.ts` says how much of the game is ready, from how long each step takes. Until it all is, the page shows `screen/still.webp`, a render of the square from where the first cut starts, so the film sets off from it. Render it again with `tooling/kostnitsa/still.py` when the square changes.
 - `src/sound/` is all that can be heard.
   - `cues.ts` is one table from what happens in a match to what is heard of it: which sound, how loud, and from where. Its test fails when something new happens in silence. `ear.ts` follows a match and says what is due now, and `square.ts` does the same for the birds, the wind and the clock.
   - `desk.ts` mixes it: from the side it happens on, with what the houses round the square give back, and never louder than a decibel below full. One source says how fast time goes by on the stage and drives every sound there, so slow motion slows them all and a pause stops them where they are.
@@ -122,7 +124,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/fight/` holds the rules of a hit, for any two men. See [Hits](#hits).
 - `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them.
 - `src/ring.ts` puts one fighter or both on the page, keeps two of them from walking into each other (`src/character/standing-apart.ts` works out how near their bodies let them), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
-- `src/stage/` is the places they can be in, the lights, the cameras, the picture and the on-screen controls. `stage/places.ts` lists the places, and each has a folder: `studio` and `kostnitsa`. See [Stages](#stages). `stage/picture.ts` is how a picture is taken. None of it knows how a fighter is made.
+- `src/stage/` is the places they can be in, the lights, the cameras, the picture and the on-screen controls. `stage/places.ts` lists the places, and each has a folder: `studio` and `kostnitsa`. See [Stages](#stages). `stage/picture.ts` is how a picture is taken, and `stage/lens.ts` what is sharp in it: in a fight nearly everything, and in the title film only what it is focused on. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
 - `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair. `tooling/kostnitsa/` is Python for Blender: it builds the square and photographs it.
 
