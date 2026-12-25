@@ -515,6 +515,15 @@ body[data-screen='arriving'] {
   margin-top: calc(40 * var(--u));
 }
 
+.credits {
+  font-size: calc(21 * var(--u));
+  opacity: 0.6;
+}
+
+.pause .credits {
+  margin-top: calc(12 * var(--u));
+}
+
 /* Said in passing, over whatever is on. */
 .mentioned {
   position: fixed;

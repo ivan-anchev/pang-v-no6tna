@@ -47,10 +47,13 @@ export class Desk {
   private readonly steady: ConstantSourceNode;
   private readonly stage: GainNode;
   private readonly main: GainNode;
+  /** Where the music goes in. What happens on the stage doesn't slow it or stop it. */
+  readonly music: GainNode;
   private readonly inputs: Record<Channel, { into: AudioNode; tempo: ConstantSourceNode }>;
 
   constructor(private readonly context: AudioContext, volume: Volume) {
-    this.main = this.gain(0, this.limiter());
+    const out = this.limiter();
+    [this.main, this.music] = [this.gain(0, out), this.gain(0, out)];
     this.stage = this.gain(1, this.main);
     [this.tempo, this.steady] = [this.constant(), this.constant()];
     const echo = this.echoes(this.stage);
@@ -95,8 +98,8 @@ export class Desk {
     this.steady.offset.setTargetAtTime(pace === 0 ? 0 : 1, pace === 0 ? now + HUSH * 4 : now, 0.001);
   }
 
-  setVolume({ sound, isMute }: Volume): void {
-    this.main.gain.setTargetAtTime(isMute ? 0 : sound ** 2, this.context.currentTime, 0.03);
+  setVolume({ sound, music, isMute }: Volume): void {
+    for (const [part, loud] of [[this.main, sound], [this.music, music]] as const) part.gain.setTargetAtTime(isMute ? 0 : loud ** 2, this.context.currentTime, 0.03);
   }
 
   private gain(gain: number, into: AudioNode): GainNode {
