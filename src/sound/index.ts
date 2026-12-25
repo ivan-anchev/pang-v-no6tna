@@ -4,8 +4,11 @@ import type { Vec3 } from '../geometry/sdf';
 import type { MatchView } from '../match/match';
 import type { Cue } from './cues';
 import { Desk, share, type Playing } from './desk';
-import { Ear } from './ear';
+import { Ear, type Heard } from './ear';
 import { BEDS, Square } from './square';
+import { Band } from './music/band';
+import { loadLoops, type Loops } from './music/loops';
+import { AT_REST, fromNextDoor, moodOf, type Mood } from './music/score';
 import { Takes } from './takes';
 import { keepVolume, keptVolume, type Volume } from './volume';
 
@@ -21,20 +24,22 @@ const CUT_SHORT = 0.05;
 /** All that can be heard. It can only start once somebody has pressed something, as browsers want it, and until then says nothing. */
 export class Sound {
   private loud = keptVolume();
-  private playing: { context: AudioContext; desk: Desk } | null = null;
+  private playing: { context: AudioContext; desk: Desk; band: Band } | null = null;
+  /** How the music goes, or will once there is any. */
+  private mood: Mood = AT_REST;
   private readonly ear = new Ear(Math.random);
   private readonly square = new Square();
   private readonly mouths: [Playing | null, Playing | null] = [null, null];
   private pace = 1;
 
-  private constructor(private readonly takes: Takes, private readonly camera: Camera) {
+  private constructor(private readonly takes: Takes, private readonly loops: Loops, private readonly camera: Camera) {
     for (const press of ['keydown', 'pointerdown', 'touchend'] as const) addEventListener(press, () => this.wake());
     document.addEventListener('visibilitychange', () => document.hidden ? this.playing?.context.suspend() : this.playing?.context.resume());
   }
 
   /** Gets every sound ready, to be heard as from where `camera` is. */
   static async load(camera: Camera): Promise<Sound> {
-    return new Sound(await Takes.load(), camera);
+    return new Sound(...(await Promise.all([Takes.load(), loadLoops()])), camera);
   }
 
   get volume(): Volume {
@@ -48,22 +53,31 @@ export class Sound {
     this.playing?.desk.setVolume(this.loud);
   }
 
-  /** Lets the square be heard for so many seconds. */
-  pass(seconds: number): void {
+  /** Lets the square be heard for so many seconds, what the men do there before a match, and the music of the first screen. */
+  pass(before: Heard, seconds: number): void {
+    this.turnMusic(AT_REST);
     this.runAt(1);
     this.visit(seconds);
+    for (const cue of this.ear.hear(before, seconds, [0, 0])) this.play(cue);
   }
 
   /** Lets what happens in a match be heard. `seconds` are those on the clock on the wall, and `tired` is how tired each of them is, from 0 to 1. */
   follow(match: MatchView & { readonly pace: number }, seconds: number, tired: Pair<number>): void {
     this.visit(seconds);
     this.runAt(match.pace ** SLOWS_BY);
+    this.turnMusic(moodOf(match));
     for (const cue of this.ear.hear(match, seconds, tired)) this.play(cue);
   }
 
-  /** Everything stops where it is, until time goes by again. */
+  /** Everything stops where it is, until time goes by again. Only the music goes on, from further off. */
   hold(): void {
     this.runAt(0);
+    this.turnMusic(fromNextDoor(this.mood));
+  }
+
+  private turnMusic(mood: Mood): void {
+    this.mood = mood;
+    this.playing?.band.play(mood);
   }
 
   private visit(seconds: number): void {
@@ -71,10 +85,13 @@ export class Sound {
   }
 
   private play(cue: Cue): void {
-    const { desk } = this.playing ?? {};
-    if (!desk) return;
+    if (!this.playing) return;
+    const { desk, band } = this.playing;
+    const take = this.takes.pick(cue.sound);
+    if (!take) return;
     const side = cue.from === 'speakers' ? 0 : this.sideOf(cue.at);
-    const playing = desk.play(this.takes.pick(cue.sound), cue.from, { gain: share(cue.level), pitch: cue.from === 'speakers' ? 1 : cue.pitch * this.anyPitch(), side });
+    const playing = desk.play(take, cue.from, { gain: share(cue.level), pitch: cue.from === 'speakers' ? 1 : cue.pitch * this.anyPitch(), side });
+    if (cue.ducks < 0) band.duck(cue.ducks);
     if (cue.from === 'stage' && cue.mouth !== undefined) this.says(cue.mouth, playing);
   }
 
@@ -104,7 +121,9 @@ export class Sound {
     const context = new AudioContext({ latencyHint: 'interactive' });
     const desk = new Desk(context, this.loud);
     desk.runAt(this.pace);
-    this.playing = { context, desk };
+    const band = new Band(context, this.loops, desk.music);
+    band.play(this.mood);
+    this.playing = { context, desk, band };
     for (const { sound, level, side, from } of BEDS) desk.play(this.takes.pick(sound), 'square', { gain: share(level), pitch: 1, side, loopsFrom: from });
   }
 }

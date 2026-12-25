@@ -238,7 +238,7 @@ export class Ring {
       // With all his detail out, so the first look close up doesn't wait for its shaders.
       fighter.seenFrom(0);
     }
-    await this.picture.prepare(this.view.distance);
+    await this.picture.prepare({ distance: this.view.distance, aperture: 0 });
   }
 
   private film(now: number): void {
@@ -250,7 +250,7 @@ export class Ring {
     if (this.player) this.hud.showDoing(this.player.figure.doing, this.player.figure.facing);
     this.view.update();
     for (const { fighter } of this.on) fighter.seenFrom(this.view.distanceTo(fighter.figure.place));
-    this.picture.take(this.view.distance);
+    this.picture.take({ distance: this.view.distance, aperture: 0 });
     this.zones.draw(this.on.map(({ fighter }) => fighter.figure.presence), elapsed);
   }
 

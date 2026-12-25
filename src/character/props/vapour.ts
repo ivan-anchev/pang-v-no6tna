@@ -1,5 +1,6 @@
 import { Matrix3, Vector3, type Matrix4 } from 'three';
-import { Puffs, type PuffLook, type Stirs } from '../../effects/puffs';
+import type { Stirs } from '../../effects/in-the-air';
+import { Puffs, type PuffLook } from '../../effects/puffs';
 import { createRandom } from '../../geometry/noise';
 import type { Follower, Stance } from '../following';
 import { Wind } from './wind';
