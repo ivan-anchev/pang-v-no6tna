@@ -1,4 +1,4 @@
-import { Group, Matrix4, Mesh, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
+import { Group, Matrix4, Mesh, Object3D, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { Flesh } from './body/flesh';
 import { loadParts } from './build/load-parts';
@@ -9,9 +9,10 @@ import { Figure } from './figure';
 import type { Stance } from './following';
 import { Blinking } from './head/blinking';
 import { createHead } from './head/create-head';
+import { eyesOf } from './head/face';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import type { Moment } from './motion/animator';
-import { BONE_NAMES } from './rig/skeleton';
+import { BONE_INDEX, BONE_NAMES } from './rig/skeleton';
 import type { SkinnedPart } from './skinned-part';
 import { letPageDraw } from './let-page-draw';
 import { toSkinnedGeometry } from './to-buffer-geometry';
@@ -25,6 +26,10 @@ export interface Fighter {
   /** False when this copy of the project lacks the private files his head is made from; he then has no head. */
   readonly hasHead: boolean;
   wearsSunglasses: boolean;
+  /** Between his eyes as he was last shown, in the world. */
+  readonly eyes: Vector3;
+  /** Puts his eyes on a point in the world from the next time he is shown, or straight ahead. */
+  lookAt: (point: Vector3 | null) => void;
   /** Stands him ready somewhere along the stage. */
   takePlace: (place: number, facing: Facing) => void;
   /** Shows him as his figure is now, `seconds` after he was last shown: his clothes, hair and face take that long to follow. */
@@ -84,12 +89,16 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const flesh = new Flesh(rig, definition.flesh);
   const figure = new Figure(rig, definition.moves, definition.body);
   const blinking = new Blinking();
+  const eyes = new Vector3();
+  let gaze: Vector3 | null = null;
   const stance = (): Stance => {
     const { pose } = figure;
     const forward = new Matrix4().makeTranslation(body.position);
     const { mouth: [aroundStick, pursed], face: [strain, lids] } = pose;
     const expression = { aroundStick, pursed, blink: lids + (1 - lids) * blinking.closed, strain };
-    return { pose, expression, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
+    const matrices = rig.skinMatrices().map((matrix) => matrix.premultiply(forward));
+    eyes.copy(eyesOf(matrices[BONE_INDEX.head]!));
+    return { pose, expression, matrices, gaze };
   };
   /** Shows him where he has been put in one jump. */
   const settle = () => {
@@ -112,6 +121,12 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     figure,
     takePlace,
     hasHead: head !== null,
+    get eyes() {
+      return object.localToWorld(eyes.clone());
+    },
+    lookAt: (point) => {
+      gaze = point && object.worldToLocal(point.clone());
+    },
     get wearsSunglasses() {
       return sunglasses.visible;
     },

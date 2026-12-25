@@ -16,6 +16,8 @@ export interface Likeness {
   teeth: BufferGeometry;
   gums: BufferGeometry;
   eyes: Object3D[];
+  /** The line of tears where his lower lids touch his eyes. */
+  tears: BufferGeometry;
   /** His hair, by region. */
   strands: Record<string, PackedStrands>;
   albedo: Texture;
@@ -39,6 +41,7 @@ export async function loadLikeness(name: string): Promise<Likeness | null> {
     skin: geometryOf(scene, 'skin'),
     teeth: geometryOf(scene, 'teeth'),
     gums: geometryOf(scene, 'gums'),
+    tears: geometryOf(scene, 'tear'),
     eyes: ['eyeL', 'eyeR'].map((name) => nodeOf(scene, name)),
     strands,
     albedo,

@@ -217,7 +217,15 @@ export class Ring {
   /** Holds whoever has the keys at one moment, and the other where he stands. */
   private hold(moment: Moment | null): void {
     this.still = moment !== null;
-    if (moment) this.player?.seek(moment);
+    if (!moment) return;
+    this.player?.seek(moment);
+    this.meetEyes();
+    for (const { fighter } of this.on) fighter.show(0);
+  }
+
+  /** Two men look each other in the face, and one alone looks straight ahead. */
+  private meetEyes(): void {
+    this.on.forEach(({ fighter }, i) => fighter.lookAt(this.on[1 - i]?.fighter.eyes ?? null));
   }
 
   private async warmUp(): Promise<void> {
@@ -249,6 +257,7 @@ export class Ring {
     this.keepInPlace();
     if (!this.bout) for (const { fighter } of this.on) fighter.figure.advance(seconds);
     const moved = this.bout?.exchange.advance(seconds) ?? seconds;
+    this.meetEyes();
     for (const { fighter } of this.on) fighter.show(moved);
   }
 

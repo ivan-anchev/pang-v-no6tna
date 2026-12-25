@@ -11,6 +11,8 @@ import { reflected, shineOff } from './lighting';
 const IRIS_RADIUS = 0.6;
 /** How far behind the edge of the cornea the iris lies. */
 const IRIS_DEPTH = 0.09;
+/** How far the middle of the cornea stands out from the ball. From the side it's what shows which way he looks. */
+const CORNEA_BULGE = 0.13;
 /** How many times steeper the cornea is than the eyeball it sits on. */
 const CORNEA_TILT = 1.7;
 /** How light bends as it goes in through the cornea. */
@@ -32,7 +34,11 @@ export interface EyeLook extends EyeColours {
  */
 export function createEyeMaterial(radius: number, look: EyeLook, straight: ReturnType<typeof uniform<'mat3', Matrix3>>): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ metalness: 0, ior: 1.42 });
-  const at = straight.mul(positionGeometry).toVar();
+  const ball = straight.mul(positionGeometry).toVar();
+  const middle = length(ball.xy).div(IRIS_RADIUS * 1.15);
+  const bulge = clamp(middle.mul(middle).oneMinus(), 0, 1).mul(smoothstep(0, 0.2, ball.z)).mul(CORNEA_BULGE);
+  material.positionNode = positionGeometry.add(normalize(positionGeometry).mul(bulge));
+  const at = ball.mul(bulge.div(radius).add(1)).toVar();
   const seenFrom = normalize(straight.mul(modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz).sub(at));
   const fromMiddle = length(at.xy).toVar();
   const onCornea = smoothstep(IRIS_RADIUS * 1.22, IRIS_RADIUS * 0.8, fromMiddle);
@@ -42,7 +48,9 @@ export function createEyeMaterial(radius: number, look: EyeLook, straight: Retur
   const irisPlane = Math.sqrt(radius ** 2 - IRIS_RADIUS ** 2) - IRIS_DEPTH;
   const onIris = at.xy.add(inwards.xy.mul(at.z.sub(irisPlane).div(max(inwards.z.negate(), 0.2)))).div(IRIS_RADIUS).toVar();
   const isIris = smoothstep(IRIS_RADIUS * 1.06, IRIS_RADIUS * 0.93, fromMiddle).mul(smoothstep(0, 0.2, at.z)).toVar();
-  const iris = texture(paintIris(look), onIris.mul(0.5).add(0.5)).rgb;
+  // From the side it's the shaded far wall of the iris that shows.
+  const fromTheFront = smoothstep(0, 0.65, seenFrom.z).mul(0.7).add(0.3);
+  const iris = texture(paintIris(look), onIris.mul(0.5).add(0.5)).rgb.mul(fromTheFront);
   const white = texture(paintWhite(look), at.xy.div(2 * radius).add(0.5)).rgb;
 
   const open = underLids(look.lids).toVar();

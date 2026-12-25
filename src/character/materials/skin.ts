@@ -131,7 +131,7 @@ class SkinLighting extends PhysicalLightingModel {
     const [grain, broad] = [dot(normalView, toLight), dot(normalViewGeometry, toLight)];
     // Blue stops at the surface; red spreads under it and softens both relief and shadow edges.
     const facing = vec3(mix(grain, broad, 0.85), mix(grain, broad, 0.5), mix(grain, broad, 0.3));
-    const wrap = vec3(0.24, 0.11, 0.07);
+    const wrap = vec3(0.2, 0.12, 0.09);
     const lit = clamp(facing.add(wrap).div(wrap.add(1)), 0, 1);
     directDiffuse.addAssign(light.mul(lit).mul(lit).mul(wrap.add(1)).mul(diffuseColor.rgb).mul(1 / Math.PI));
 
@@ -166,5 +166,5 @@ function untinted(light: Node<'vec3'>): Node<'vec3'> {
 /** The light that reaches skin, with a warm edge to every shadow: under the skin, red light carries on past it. */
 function scattered(input: LightingModelDirectInput): Node<'vec3'> {
   const share = litShare(input);
-  return (input.lightColor as Node<'vec3'>).mul(vec3(pow(share, -0.12), 1, pow(share, 0.05)));
+  return (input.lightColor as Node<'vec3'>).mul(vec3(pow(share, -0.055), 1, pow(share, 0.03)));
 }
