@@ -26,6 +26,8 @@ interface Filmed {
 interface Framing {
   middle: number;
   distance: number;
+  /** How far up either of them is, or is about to be. */
+  highest: number;
 }
 
 /** For a place that says nothing of its own. */
@@ -66,7 +68,7 @@ const LINGERS = { round: 0.62, near: 0.78, height: 0.85, at: 1.02, aperture: 0.0
 export class MatchCamera {
   readonly camera: PerspectiveCamera;
   private readonly base: Shot;
-  private framed: Framing = { middle: 0, distance: 5.6 };
+  private framed: Framing = { middle: 0, distance: 5.6, highest: 0 };
   /** Radians it is kicked by, and since when. */
   private kick = { by: 0, time: 0 };
   private readonly listener = new Listener();
@@ -110,7 +112,7 @@ export class MatchCamera {
     const wanted = this.framing(men);
     const glide = (from: number, to: number, lag: number) => to + (from - to) * Math.exp(-seconds / lag);
     const { middle, distance } = this.framed;
-    this.framed = { middle: glide(middle, wanted.middle, LAGS.along), distance: glide(distance, wanted.distance, wanted.distance > distance ? LAGS.back : LAGS.closer) };
+    this.framed = { middle: glide(middle, wanted.middle, LAGS.along), distance: glide(distance, wanted.distance, wanted.distance > distance ? LAGS.back : LAGS.closer), highest: wanted.highest };
     this.feel(match, seconds);
     this.both = match.phase.name === 'over' ? this.makingRoom(aroundBoth(men), seconds) : null;
     this.ofFight = this.ending(men, match);
@@ -152,7 +154,7 @@ export class MatchCamera {
     const highest = Math.max(0, ...[one, other].map(({ rise, landsAt }) => (landsAt === null ? rise : FITS.over)));
     const wide = ((most - least) / 2 + REACH.beside) / (this.halfHeight * this.camera.aspect);
     const high = (FITS.man + FITS.floor + highest) / (2 * this.halfHeight);
-    return { middle: (least + most) / 2, distance: Math.min(REACH.most, Math.max(REACH.least, wide, high)) };
+    return { middle: (least + most) / 2, distance: Math.min(REACH.most, Math.max(REACH.least, wide, high)), highest };
   }
 
   /** How much it takes in up from the middle of the picture, a metre away. */
@@ -161,18 +163,20 @@ export class MatchCamera {
   }
 
   /** From the side, from as low as the place wants it, along the stage with the two and as far off as they need. However far that is, there is as much floor below them. */
-  private sideShot({ middle, distance }: Framing): Shot {
+  private sideShot({ middle, distance }: Omit<Framing, 'highest'>): Shot {
     const { from, at, lens } = this.base;
     const height = distance * this.halfHeight - FITS.floor;
     return { from: new Vector3(from.x + middle, from.y, distance), at: new Vector3(at.x + middle, height, 0), lens, aperture: 0 };
   }
 
+  /** From in front of them on one side, further off and looking up when one of them is in the air. */
   private roundBoth(time: number): Shot {
-    const { middle, distance } = this.framed;
+    const { middle, distance, highest } = this.framed;
+    const away = distance * LINGERS.near + highest / (2 * this.halfHeight);
     const round = LINGERS.round + LINGERS.drifts * Math.sin((2 * Math.PI * time) / LINGERS.every);
     const beside = new Vector3(-Math.cos(round), 0, Math.sin(round)).multiplyScalar(LINGERS.aside);
-    const at = new Vector3(middle, LINGERS.at, 0).add(beside);
-    const from = new Vector3(middle + Math.sin(round) * distance * LINGERS.near, LINGERS.height, Math.cos(round) * distance * LINGERS.near).add(beside);
+    const at = new Vector3(middle, LINGERS.at + highest / 2, 0).add(beside);
+    const from = new Vector3(middle + Math.sin(round) * away, LINGERS.height, Math.cos(round) * away).add(beside);
     return { from, at, sharpAt: new Vector3(middle, 1.15, 0), lens: this.base.lens, aperture: LINGERS.aperture };
   }
 

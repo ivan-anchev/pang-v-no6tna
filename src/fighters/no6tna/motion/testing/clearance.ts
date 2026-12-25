@@ -14,27 +14,29 @@ const partsOn = (bones: RegExp): readonly BodyPart[] => BODY.filter(({ bone }) =
 /** All of him but the arm that holds it. */
 const TRUNK_AND_REST = partsOn(/^(spine|belly|paunch|chest|breast|thigh|shin|(upperArm|forearm|wristTwist|hand)L)/);
 
+/** With his head, which the joint only keeps off while it isn't meant to be at his lips. */
+const ALL_THE_REST = [...TRUNK_AND_REST, SKULL];
+
 const inHand = (rig: Rig, along: number) => placed(rig, 'handR', handToCharacter('R', alongJoint(along)));
 
 /** From the joint, and from its ember, to the nearest of him. At his lips it is meant to touch his head. */
 export function jointClearance(rig: Rig, { withHead }: { withHead: boolean }) {
-  const obstacles = withHead ? [...TRUNK_AND_REST, SKULL] : TRUNK_AND_REST;
   return {
-    joint: leastDistance(rig, [-2.4, -1, 1, 3].map((along) => inHand(rig, along)), obstacles),
-    ember: leastDistance(rig, [placed(rig, 'handR', handToCharacter('R', EMBER))], [...TRUNK_AND_REST, SKULL]),
+    joint: leastDistance(rig, [-2.4, -1, 1, 3].map((along) => inHand(rig, along)), withHead ? ALL_THE_REST : TRUNK_AND_REST),
+    ember: leastDistance(rig, [placed(rig, 'handR', handToCharacter('R', EMBER))], ALL_THE_REST),
   };
 }
 
 const LIMBS = [
-  ['forearms', /^(forearm|wristTwist)/, /^(spine|belly|chest|thigh)/],
-  ['shins', /^shin/, /^(spine|belly|chest)/],
-] as const;
+  { limb: 'forearms', parts: partsOn(/^(forearm|wristTwist)/), against: partsOn(/^(spine|belly|chest|thigh)/) },
+  { limb: 'shins', parts: partsOn(/^shin/), against: partsOn(/^(spine|belly|chest)/) },
+];
 
 /** From the middle of each forearm and shin to the nearest of his trunk, less half of how thick it is: how far, in metres, the two would run into each other when negative. */
 export function limbClearance(rig: Rig): { limb: string; value: number } {
-  const all = LIMBS.flatMap(([limb, of, against]) => partsOn(of).map(({ bone, from, to, fromRadius, toRadius }) => {
+  const all = LIMBS.flatMap(({ limb, parts, against }) => parts.map(({ bone, from, to, fromRadius, toRadius }) => {
     const points = [0.35, 0.6, 1].map((share) => placed(rig, bone, [0, 1, 2].map((axis) => from[axis]! + (to[axis]! - from[axis]!) * share) as [number, number, number]));
-    return { limb: `${limb} (${bone})`, value: leastDistance(rig, points, partsOn(against)) - 0.5 * Math.min(fromRadius, toRadius) };
+    return { limb: `${limb} (${bone})`, value: leastDistance(rig, points, against) - 0.5 * Math.min(fromRadius, toRadius) };
   }));
   return all.reduce((least, one) => (one.value < least.value ? one : least));
 }

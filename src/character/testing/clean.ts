@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { furthestSlide, roughness, worstPop, type Sample } from './performance';
+import { fastest, furthestSlide, worstPop, type Sample } from './performance';
 
 /** Metres a foot may creep while it touches the floor: less than can be seen from across the ring. */
 export const PLANTED = 0.005;
@@ -17,7 +17,7 @@ export function expectToBeClean(samples: readonly Sample[], limits = LIMITS): vo
   const { moved, turned } = worstPop(samples);
   expect(moved.value, `${moved.joint} pops at ${moved.time}`).toBeLessThan(limits.moved);
   expect(turned.value, `${turned.joint} pops at ${turned.time}`).toBeLessThan(limits.turned);
-  const { speed, turn } = roughness(samples);
+  const { speed, turn } = fastest(samples);
   expect(speed.value, `${speed.joint} at ${speed.time}`).toBeLessThan(limits.speed);
   expect(turn.value, `${turn.joint} at ${turn.time}`).toBeLessThan(limits.turn);
   expect(furthestSlide(samples)).toBeLessThan(PLANTED);
