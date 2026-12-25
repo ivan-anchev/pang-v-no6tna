@@ -44,7 +44,7 @@ const FALLS = { from: 0.85, takes: 0.65, beside: 0.45 };
 const WINNER = { distance: 3, round: 0.42, height: 1.36, aside: 0.8, from: 2.15, takes: 1.3, aperture: 0.026 };
 
 /** How long it takes to get from wherever it was to where the fight is filmed from, in seconds. */
-const ARRIVES = 1.5;
+const ARRIVES = 1;
 /** Round two who stand still in the middle of a fight: how far, in radians, how near, how low and with how open a lens, how far to the right of the picture they are, in metres, how long it takes to get there, how long back, and how it drifts on from there. */
 const LINGERS = { round: 0.62, near: 0.78, height: 0.85, aperture: 0.03, aside: 0.8, takes: 3.2, back: 0.4, drifts: 0.16, every: 19 };
 
