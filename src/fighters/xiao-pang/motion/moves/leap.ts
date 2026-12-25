@@ -42,7 +42,7 @@ export function createLeap(distance: number): Move {
   const along = (time: number) => drift * (time - DIPPED);
   const { footL, footR, footTurnL, footTurnR, hipsTurn, torsoTurn, neckTurn, headTurn } = GUARD;
   const trunk = createMove(GUARD, DURATION, [
-    { time: DIPPED, pose: trunkAt(0.915, 0), speed: trunkSpeed(0, drift * 0.4) },
+    { time: DIPPED, pose: trunkAt(0.935, 0), speed: trunkSpeed(0, drift * 0.4) },
     { time: OFF_THE_FLOOR, pose: { ...trunkAt(0.985, along(OFF_THE_FLOOR)), hipsTurn: [0.1, hipsTurn[1], 0], torsoTurn: [0.02, torsoTurn[1], 0] }, speed: trunkSpeed(TAKE_OFF_SPEED, drift) },
     { time: OPEN, pose: SPLIT_TRUNK },
     { time: TOP, pose: trunkAt(0.985 + RISE, along(TOP)), speed: trunkSpeed(0, drift) },

@@ -1,0 +1,42 @@
+import type { Capsule } from '../geometry/capsule';
+
+/*
+ * What the rules of a hit know of a man: where he can be hit, and what he strikes with. Everything is in metres on the
+ * stage: x along it, y up from the floor, z towards the side camera.
+ */
+
+/** Two of something, one for each man. */
+export type Pair<T> = readonly [T, T];
+/** One of the two men, by his place in a pair. */
+export type Corner = 0 | 1;
+export const CORNERS = [0, 1] as const satisfies readonly Corner[];
+export const across = (corner: Corner): Corner => (corner === 0 ? 1 : 0);
+
+/** Where a man can be hit. His neck counts as his head, and his hips as his belly. */
+export const ZONES = ['head', 'chest', 'belly', 'legs'] as const;
+export type Zone = (typeof ZONES)[number];
+
+/** How hard. */
+export type Force = 'light' | 'heavy';
+
+export interface Target {
+  zone: Zone;
+  shape: Capsule;
+}
+
+/** What he strikes with, for as long as he is at it. */
+export interface Strike {
+  /** Tells one attack of his from the next. */
+  id: number;
+  force: Force;
+  /** Whether it is on its way out. Before and after, it hurts nobody. */
+  live: boolean;
+  shapes: readonly Capsule[];
+}
+
+export interface Presence {
+  targets: readonly Target[];
+  /** Nobody may hit him while he isn't: from when a blow takes him off his feet until he is back on them. */
+  canBeHit: boolean;
+  strike: Strike | null;
+}

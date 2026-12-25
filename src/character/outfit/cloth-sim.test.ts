@@ -5,6 +5,9 @@ import { ClothSim } from './cloth-sim';
 const [ACROSS, DOWN, CELL] = [12, 14, 0.0135];
 const PER_SHEET = ACROSS * DOWN;
 
+/** How far off the floor the top of a sheet is, in metres. */
+const UP = 1;
+
 /** Two sheets side by side, the front of each towards the other, like the inside of a sleeve and the side of a jacket. */
 function facingSheets(apart: number) {
   const positions: number[] = [];
@@ -12,7 +15,7 @@ function facingSheets(apart: number) {
   for (const [sheet, z] of [0, apart].entries())
     for (let row = 0; row < DOWN; row++)
       for (let i = 0; i < ACROSS; i++) {
-        positions.push(i * CELL, -row * CELL, z);
+        positions.push(i * CELL, UP - row * CELL, z);
         if (row === DOWN - 1 || i === ACROSS - 1) continue;
         const a = sheet * PER_SHEET + row * ACROSS + i;
         const quad = [a, a + ACROSS, a + 1, a + 1, a + ACROSS, a + ACROSS + 1];
@@ -22,6 +25,15 @@ function facingSheets(apart: number) {
 }
 
 describe('cloth being draped', () => {
+  it('comes to lie on the floor', () => {
+    const sheets = facingSheets(0.05);
+    const sim = new ClothSim({ ...sheets, links: linkCloth(sheets, { slack: () => 1, firmness: () => 0.3 }), hold: new Float32Array(PER_SHEET * 2), limb: new Uint8Array(PER_SHEET * 2) });
+    for (let i = 0; i < 400; i++) sim.step(sheets.positions, []);
+    const heights = sim.positions.filter((_, i) => i % 3 === 1);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(0);
+    expect(heights.toSorted()[0]).toBeLessThan(0.01);
+  });
+
   it('goes back to its own side of other cloth when a quick bend has carried it through', () => {
     const sheets = facingSheets(0.05);
     const sim = new ClothSim({

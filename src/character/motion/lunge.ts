@@ -17,14 +17,16 @@ export interface Lunge {
   heel: number;
 }
 
-/** Out over his front foot and back to where he was, his back foot left where it stands. The hand he guards with goes along. */
-export function createLunge(base: Pose, { thrown, lands, leaves, over, hips, foot, heel }: Lunge): Move {
+/** Out over his front foot and back to where he was, his back foot left where it stands. The hand he guards with goes along. One that goes `out` less far than it might is smaller in everything. */
+export const createLunge = (base: Pose, { thrown, lands, leaves, over, ...full }: Lunge) => (out: number): Move => {
+  const share = out / full.hips;
+  const [foot, heel, lift] = [full.foot * share, full.heel * share, share];
   const outAndBack = (at: Vec3, out: Vec3) => courseThrough([[0, at], [thrown, out], [over, at]]);
-  const [lift, turn, drift] = base.footTurnR;
+  const [raised, turn, drift] = base.footTurnR;
   return createMove(base, over, [], 0, {
-    hips: outAndBack(base.hips, further(base.hips, hips)),
-    wristL: outAndBack(base.wristL, further(base.wristL, hips)),
-    footTurnR: outAndBack(base.footTurnR, [lift + heel, turn, drift]),
-    footL: footsteps(base.footL, [{ from: 0.004, to: lands, at: further(base.footL, foot), lift: 0.03 }, { from: leaves, to: over, at: base.footL, lift: 0.025 }]),
+    hips: outAndBack(base.hips, further(base.hips, out)),
+    wristL: outAndBack(base.wristL, further(base.wristL, out)),
+    footTurnR: outAndBack(base.footTurnR, [raised + heel, turn, drift]),
+    footL: footsteps(base.footL, [{ from: 0.004, to: lands, at: further(base.footL, foot), lift: 0.03 * lift }, { from: leaves, to: over, at: base.footL, lift: 0.025 * lift }]),
   });
-}
+};

@@ -32,7 +32,7 @@ export function createJump(distance: number): Move {
   const landed = { footL: footAt(footL, 0, distance), footR: footAt(footR, 0, distance) } satisfies PartialPose;
   return createMove(GUARD, DURATION, [
     // A twitch down into his ankles is all the warning he gives; his bulk follows late.
-    { time: DIPPED, pose: { ...trunkAt(0.915, 0) }, speed: trunkSpeed(0, drift * 0.4) },
+    { time: DIPPED, pose: { ...trunkAt(0.935, 0) }, speed: trunkSpeed(0, drift * 0.4) },
     { time: OFF_THE_FLOOR - 0.01, pose: onFloor },
     { time: OFF_THE_FLOOR, pose: {
       ...trunkAt(0.975, along(OFF_THE_FLOOR), 0.26), hipsTurn: [0.06 + lean * 0.5, hipsTurn[1], 0], torsoTurn: [0.2 + lean * 0.3, torsoTurn[1], 0.02], headTurn: [-0.12 - lean * 0.7, headTurn[1], 0],

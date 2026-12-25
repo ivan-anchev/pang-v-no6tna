@@ -1,9 +1,12 @@
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { addPose, type Pose } from '../rig/pose';
-import { HandsLayer } from './hands';
+import { HandsLayer, type Underway } from './hands';
+import { drawnIn } from './drawn-in';
 import { Heft } from './heft';
+import { Idling } from './idle';
 import { LegsLayer, type AskedLegs, type Held, type Leaving, type Legs, type Room } from './legs';
 import type { ActName, Hands, MoveSet } from './move-set';
+import { STRAIGHT_AT_HIM, reelFrom, reelNamed, type Blow, type ReelName } from './reel';
 
 /** What plays once when asked for. */
 export type Press = ActName | Leaving;
@@ -20,6 +23,8 @@ export interface Moment {
   hands: Hands;
   legsTime: number;
   handsTime: number;
+  /** Reeling from a blow instead, that found him as `legs` has him. */
+  reel?: { name: ReelName; time: number };
 }
 
 /**
@@ -31,9 +36,10 @@ export class Animator {
   private readonly legs: LegsLayer;
   private readonly hands: HandsLayer;
   private readonly heft = new Heft();
-  private idleTime = 0;
+  private readonly idling: Idling;
 
   constructor(private readonly moves: MoveSet) {
+    this.idling = new Idling(moves.idle);
     this.legs = new LegsLayer(moves, (how) => this.hands.onTakeOff(how));
     this.hands = new HandsLayer(moves, {
       stance: () => this.legs.stance,
@@ -48,6 +54,11 @@ export class Animator {
     return { legs: this.legs.doing, hands: this.hands.doing };
   }
 
+  /** What his upper body is in the middle of. */
+  get underway(): Underway {
+    return this.hands.underway;
+  }
+
   /** Metres forward of where he was put. `pose` is relative to this, so it changes a step at a time. */
   get place(): number {
     return this.legs.place;
@@ -55,12 +66,17 @@ export class Animator {
 
   /** How far forward his weight is, in the same metres. It glides where `place` steps. */
   get whereabouts(): number {
-    return this.legs.place + this.legs.poseIn(0).hips[2] - this.moves.guard.hips[2];
+    return this.legs.whereabouts;
+  }
+
+  /** Whether a blow has taken him off his feet and he isn't back on them. */
+  get isDown(): boolean {
+    return this.legs.isDown;
   }
 
   /** How far his hips are above where they are in his guard, in metres; below it is negative. */
   get rise(): number {
-    return this.legs.poseIn(0).hips[1] - this.moves.guard.hips[1];
+    return this.legs.rise;
   }
 
   /** Starts a move at once, or as soon as he can if that is within a moment. */
@@ -69,9 +85,10 @@ export class Animator {
     else this.hands.start(press);
   }
 
-  /** Says how far he may go. */
-  keepWithin(room: Room): void {
+  /** Says how far he may go, and where the other man stands, if there is one. */
+  keepWithin(room: Room, other = Infinity): void {
     this.legs.room = room;
+    this.legs.other = other;
   }
 
   /** Says what is held. */
@@ -79,25 +96,49 @@ export class Animator {
     this.legs.steer(held);
   }
 
+  /** A blow breaks off whatever he is doing. */
+  take(blow: Blow): void {
+    this.hands.breakOff(this.legs.reel(reelFrom(this.moves.reels, blow, this.legs.stance), blow.way));
+  }
+
+  /** His blow has landed and goes no further: he goes on from where it is on its way back, `time` seconds into it. */
+  pullBack(time: number): void {
+    this.legs.cutTo(time);
+    this.hands.cutTo(time);
+  }
+
+  /** Undoes the end of the last `advance`: no more than all of it. How his weight swings is left as it is, as that hardly shows. */
+  takeBack(seconds: number): void {
+    this.idling.takeBack(seconds);
+    this.legs.takeBack(seconds);
+    this.hands.takeBack(seconds);
+  }
+
   advance(deltaSeconds: number): void {
-    this.idleTime += deltaSeconds;
     this.legs.advance(deltaSeconds);
     this.hands.advance(deltaSeconds);
+    this.idling.advance(deltaSeconds, this.isStriking);
     this.heft.advance(deltaSeconds, this.bearing(), this.place);
   }
 
   /** Puts him at one moment of a pairing, where he was put and with nothing left of what came before. */
-  seek({ legs, legsTime, hands, handsTime }: Moment): void {
+  seek({ legs, legsTime, hands, handsTime, reel }: Moment): void {
     this.legs.seek(legs, legsTime);
     this.hands.seek(hands, handsTime);
     const { footwork } = this.hands;
     if (footwork) this.legs.seekAlong(footwork, handsTime);
-    this.idleTime = legs === 'stand' || legs === 'crouch' ? legsTime : 0;
+    if (reel) this.legs.seekReel(reelNamed(this.moves.reels, reel.name, legs === 'crouch' ? 'low' : 'standing'), STRAIGHT_AT_HIM, reel.time);
+    this.idling.seek(legs === 'stand' || legs === 'crouch' ? legsTime : 0, this.isStriking);
     this.heft.settle(this.bearing(), this.place);
   }
 
   pose(): Pose {
-    return addPose(this.heft.weighDown(this.bearing()), this.moves.idle(this.idleTime));
+    return drawnIn(this.idling.apply(this.heft.weighDown(this.bearing())), this.moves.drawnIn, this.legs.other - this.whereabouts);
+  }
+
+  private get isStriking(): boolean {
+    const { hands } = this.hands.underway;
+    return hands === 'light' || hands === 'heavy';
   }
 
   /** How he carries himself, before the idle and his weight have their say. */

@@ -13,3 +13,11 @@ export function pushes(bone: string, limb: number): boolean {
 export function isUnderTrousers(bone: string): boolean {
   return /^(hips|spine|paunch|thigh)/.test(bone);
 }
+
+/** Cloth lies this far off the floor, in metres. */
+export const OFF_THE_FLOOR = 0.003;
+
+/** Puts cloth that has gone through the floor back on it. */
+export function keepOffFloor(positions: Float32Array): void {
+  for (let i = 1; i < positions.length; i += 3) positions[i] = Math.max(positions[i]!, OFF_THE_FLOOR);
+}

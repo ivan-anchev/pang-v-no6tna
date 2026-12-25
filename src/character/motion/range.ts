@@ -12,12 +12,12 @@ export interface Range {
   steps: number;
 }
 
-/** The same for everyone: each man's blows are fitted to these, so that nobody outreaches anybody. Two men who stand up to each other get no nearer than 1.25 m. */
+/** The same for everyone: each man's blows are fitted to these, so that nobody outreaches anybody. Two men who stand up to each other get about as near as 0.95 m. */
 export const RANGE: Record<Blow, Record<Stance, Range>> = {
   light: {
-    standing: { onTheSpot: 1.28, steps: 0 },
-    low: { onTheSpot: 1.28, steps: 0 },
-    airborne: { onTheSpot: 1.07, steps: 0 },
+    standing: { onTheSpot: 1.175, steps: 0 },
+    low: { onTheSpot: 1.15, steps: 0 },
+    airborne: { onTheSpot: 1.06, steps: 0 },
   },
   heavy: {
     standing: { onTheSpot: 1.3, steps: 0.42 },
@@ -25,3 +25,9 @@ export const RANGE: Record<Blow, Record<Stance, Range>> = {
     airborne: { onTheSpot: 1.28, steps: 0 },
   },
 };
+
+/** How much nearer than the furthest a blow reaches he wants the other man when he throws it, in metres, so that it lands well. */
+const SURE = 0.05;
+
+/** How far off the other man has to be for a blow thrown on the spot to land well. */
+export const strikesFrom = (blow: Blow, stance: Stance): number => RANGE[blow][stance].onTheSpot - SURE;

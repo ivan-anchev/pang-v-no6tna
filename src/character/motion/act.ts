@@ -28,13 +28,21 @@ export const nothingFor = (duration: number): Addition => ({ duration, sample: (
 export interface Footwork extends Stride {
   /** Whether they see it through whatever else is asked of them, as in a kick. Otherwise it is only for when they have nothing better to do. */
   seenThrough: boolean;
+  /** How far off the other man is best for what he strikes with, in metres. He steps in by no more than is missing. */
+  strikesFrom: number;
+  /** How far he gives way to make that room when the other is nearer, in metres. */
+  givesWay: number;
 }
 
 /** Steps he sees through, which leave him `metres` further forward. Held back, he strikes where he stands. */
-export const stepsInto = (create: Stride['create'], metres: number): Footwork => ({ create, reach: { held: { forward: metres, back: 0 }, free: metres }, seenThrough: true });
+export const stepsInto = (create: Stride['create'], metres: number, strikesFrom: number, givesWay = 0): Footwork => (
+  { create, reach: { held: { forward: metres, back: 0 }, free: metres }, seenThrough: true, strikesFrom, givesWay }
+);
 
-/** Goes with something quick, unless his legs are taking him elsewhere, and leaves him where he stood. */
-export const onTheSpot = (move: Move): Footwork => ({ create: () => move, reach: { held: { forward: 0, back: 0 }, free: 0 }, seenThrough: false });
+/** Goes with something quick, unless his legs are taking him elsewhere: he throws his weight up to `metres` forward and is back where he stood. */
+export const leansInto = (create: Stride['create'], metres: number, strikesFrom: number): Footwork => (
+  { create, reach: { held: { forward: metres, back: metres }, free: metres }, seenThrough: false, strikesFrom, givesWay: 0 }
+);
 
 /** Something his upper body does, as what it adds to the pose each stance holds him in, with the steps that go with it. */
 export type Act = Record<Stance, Addition> & {

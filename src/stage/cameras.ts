@@ -41,13 +41,15 @@ interface Filmed {
   /** Metres along the stage and above where he stands. */
   readonly place: number;
   readonly rise: number;
+  /** Metres along the stage to the end of him that is furthest from the other man, as when he lies on his back. */
+  readonly farEnd: number;
 }
 
 export class StageCamera {
   readonly camera = new PerspectiveCamera(26, 1, 0.05, 60);
   private readonly controls: OrbitControls;
   private readonly followed = { along: 0, up: 0 };
-  private man: Filmed = { facing: 'right', place: 0, rise: 0 };
+  private man: Filmed = { facing: 'right', place: 0, rise: 0, farEnd: 0 };
   private opponent: Filmed | null = null;
   private view: View = 'side';
 
@@ -72,7 +74,7 @@ export class StageCamera {
 
   /** The middle of whoever is in the picture, along the stage. */
   get middle(): number {
-    return this.opponent ? (this.man.place + this.opponent.place) / 2 : this.man.place;
+    return this.opponent ? (this.man.farEnd + this.opponent.farEnd) / 2 : this.man.place;
   }
 
   /** How far off someone is who is `place` metres along the stage, no nearer than what it looks at. */

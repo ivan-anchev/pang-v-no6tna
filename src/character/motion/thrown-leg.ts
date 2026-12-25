@@ -1,8 +1,10 @@
 import { Quaternion, Vector3 } from 'three';
 import { lerp, type Vec3 } from '../../geometry/sdf';
+import { add } from '../../geometry/vec';
 import type { Pose } from '../rig/pose';
-import { chestPlace, hipJoint } from '../rig/trunk';
+import { hipJoint } from '../rig/trunk';
 import type { Course } from './courses';
+import { backOnChest, seenFromChest } from './on-chest';
 import { courseThrough } from './track';
 
 /** One moment of the right leg on its way through a kick. */
@@ -43,14 +45,8 @@ export class ThrownLeg {
 
 /** `pose` with its guarding arm held to his chest as `guard` has it, moved by `off` as his chest sees it. */
 export function guardOnChest(pose: Pose, guard: Pose, off: Vec3): Pose {
-  const carry = chestPlace(pose).multiply(chestPlace(guard).invert());
-  const turned = (way: Vec3) => new Vector3(...way).transformDirection(carry).multiplyScalar(Math.hypot(...way)).toArray();
-  const away = new Vector3(...off).applyQuaternion(new Quaternion().setFromRotationMatrix(chestPlace(guard)));
-  return {
-    ...pose,
-    wristL: new Vector3(...guard.wristL).add(away).applyMatrix4(carry).toArray(),
-    elbowL: turned(guard.elbowL), knucklesL: turned(guard.knucklesL), backL: turned(guard.backL),
-  };
+  const { wristL, elbowL, knucklesL, backL } = seenFromChest(guard);
+  return backOnChest({ ...pose, wristL: add(wristL, off), elbowL, knucklesL, backL });
 }
 
 const between = (a: Vec3, b: Vec3, share: number): Vec3 => [lerp(a[0], b[0], share), lerp(a[1], b[1], share), lerp(a[2], b[2], share)];

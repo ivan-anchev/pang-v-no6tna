@@ -3,7 +3,7 @@ import { combinePoses, type Pose } from '../../../../character/rig/pose';
 import { further } from '../../../../character/rig/pose-space';
 import { nothingFor, stepsInto, type Act, type Addition } from '../../../../character/motion/act';
 import { footsteps } from '../../../../character/motion/courses';
-import { RANGE } from '../../../../character/motion/range';
+import { RANGE, strikesFrom } from '../../../../character/motion/range';
 import { ThrownLeg, guardOnChest } from '../../../../character/motion/thrown-leg';
 import { courseThrough, createMove, type Key, type Move } from '../../../../character/motion/track';
 import { GUARD } from '../guard';
@@ -19,8 +19,8 @@ const HIGH = new ThrownLeg([
   { time: 0.19, share: 0.85, ankle: [-0.08, -0.6, -0.42], turn: [0.75, -0.5, 0] },
   { time: 0.27, share: 1, ankle: [-0.3, -0.2, -0.22], turn: [0.8, -0.1, 0] },
   { time: 0.325, share: 1, ankle: [-0.36, 0.08, 0.12], turn: [0.95, 0.3, 0] },
-  { time: LANDS, share: 1, ankle: [0.02, 0.62, 0.6], turn: [1.1, 1.15, 0] },
-  { time: 0.44, share: 1, ankle: [0.08, 0.61, 0.59], turn: [1.1, 1.2, 0] },
+  { time: LANDS, share: 1, ankle: [0.02, 0.62, 0.585], turn: [1.1, 1.15, 0] },
+  { time: 0.44, share: 1, ankle: [0.08, 0.61, 0.575], turn: [1.1, 1.2, 0] },
   { time: 0.53, share: 1, ankle: [-0.12, 0.02, 0.3], turn: [0.8, 0.6, 0] },
   { time: 0.62, share: 0.8, ankle: [-0.1, -0.5, -0.05], turn: [0.5, -0.2, 0] },
   { time: 0.71, share: 0, ankle: [-0.06, -0.8, -0.3], turn: [0.4, -0.7, 0] },
@@ -36,10 +36,10 @@ function createHighKick(distance: number): Move {
     { time: 0.21, pose: { hipsTurn: [0, -0.42, -0.04], torsoTurn: [0.06, -0.12, 0], footTurnL: [0.3, 0.25, 0.05] } },
     { time: 0.3, pose: { hips: hipsAt(0.96, -0.02, 0.15), hipsTurn: [-0.05, 0.3, -0.2], torsoTurn: [0.02, 0.05, -0.16], neckTurn: [0.04, 0.05, 0.08], headTurn: [0, -0.1, 0.08], face: [0.7, 0, 0] } },
     { time: LANDS, pose: {
-      hips: hipsAt(1, 0.012, 0.3), hipsTurn: [-0.1, 1.05, -0.46], torsoTurn: [-0.02, 0.1, -0.42], neckTurn: [0.02, -0.5, 0.2], headTurn: [0, -0.55, 0.16],
+      hips: hipsAt(1, 0.012, 0.315), hipsTurn: [-0.1, 1.05, -0.46], torsoTurn: [-0.02, 0.1, -0.42], neckTurn: [0.02, -0.5, 0.2], headTurn: [0, -0.55, 0.16],
       footTurnL: [0.42, 1.25, 0], shoulderR: [0, -0.1, 0], upperArmR: [-0.7, -1.3, 0.1], forearmR: [0.3, 0.2, 0], face: [1, 0.1, 0],
     } },
-    { time: 0.44, pose: { hips: hipsAt(1, 0.012, 0.3), hipsTurn: [-0.1, 1.1, -0.44], torsoTurn: [-0.02, 0.12, -0.4], footTurnL: [0.42, 1.3, 0] } },
+    { time: 0.44, pose: { hips: hipsAt(1, 0.012, 0.315), hipsTurn: [-0.1, 1.1, -0.44], torsoTurn: [-0.02, 0.12, -0.4], footTurnL: [0.42, 1.3, 0] } },
     { time: 0.56, pose: { hips: hipsAt(1, -0.01, 0.13), hipsTurn: [-0.02, 0.35, -0.14], torsoTurn: [0.06, 0, -0.12], neckTurn: [0.04, 0, 0.04], headTurn: [0, -0.1, 0.02] } },
     { time: 0.72, pose: { hips: hipsAt(1, -0.045), footTurnL: [0.12, -0.05, 0.06], face: [0.2, 0, 0] } },
   ], distance, {
@@ -125,11 +125,14 @@ function flyingKick(): Addition {
   };
 }
 
+/** A kick needs room to unfold: with the other man right in front of him he hops back this far at the most for it, in metres. */
+const MAKES_ROOM = 0.32;
+
 /** Two quick steps with the front foot, and out of them the back leg goes up into a kick at head height. */
 export const KICK: Act = {
   standing: nothingFor(DURATION),
   low: nothingFor(DURATION),
   airborne: flyingKick(),
   airTime: FLYING_AIR_TIME,
-  footwork: { standing: stepsInto(createHighKick, RANGE.heavy.standing.steps), low: stepsInto(createSweep, RANGE.heavy.low.steps) },
+  footwork: { standing: stepsInto(createHighKick, RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing'), MAKES_ROOM), low: stepsInto(createSweep, RANGE.heavy.low.steps, strikesFrom('heavy', 'low'), MAKES_ROOM) },
 };

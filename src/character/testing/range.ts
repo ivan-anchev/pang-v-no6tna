@@ -1,8 +1,9 @@
 import { Vector3 } from 'three';
+import type { BodyPart } from '../body/body-part';
 import { LEADING_FOOT, opposite, type Facing } from '../facing';
 import type { Blow } from '../motion/range';
 import { FINGERS, PHALANGES, type BodyBone, type Side } from '../rig/skeleton';
-import { leastDistance, placed, type Part } from './clearance';
+import { leastDistance, placed } from './clearance';
 import { SAMPLE_RATE, type Input, type Performer, type Sample } from './performance';
 
 /** How far apart two men can be for a blow of one to land on the other, for tests. */
@@ -10,13 +11,13 @@ import { SAMPLE_RATE, type Input, type Performer, type Sample } from './performa
 /** Someone who strikes and is struck. */
 export interface Opponent {
   performer: Performer;
-  /** What a blow has to touch: all of him but his arms, which are up to stop it. */
-  target: readonly Part[];
+  /** What a blow has to touch: all of him but his forearms and hands, which are up in his guard. */
+  target: readonly BodyPart[];
   strikesWith: Record<Blow, 'fist' | 'foot'>;
 }
 
-/** Those of a man's parts that aren't his arms. */
-export const withoutArms = (parts: readonly Part[]): readonly Part[] => parts.filter(({ bone }) => !/^(clavicle|upperArm|forearm|wristTwist|hand)/.test(bone));
+/** Those of a man's parts that aren't below his elbows. */
+export const downToElbows = (parts: readonly BodyPart[]): readonly BodyPart[] => parts.filter(({ bone }) => !/^(forearm|wristTwist|hand)/.test(bone));
 
 /** Further apart than any blow carries. */
 const OUT_OF_REACH = 3;
@@ -39,16 +40,16 @@ export function rangeOf(blow: Blow, inputs: readonly Input[], seconds: number, f
   other.performer.perform([], 1 / SAMPLE_RATE, opposite(facing));
   // Closing in by the least there is between them can't take him past the first touch.
   for (let apart = OUT_OF_REACH; ;) {
-    const gap = Math.min(...strikes(attacker, blow, inputs, seconds, facing, apart - nearest).map((points) => (
-      leastDistance(other.performer.rig, points.map((point) => across(point, apart)), other.target)
+    const gap = Math.min(...strikes(attacker, blow, inputs, seconds, facing, apart, nearest).map((points) => (
+      leastDistance(other.performer.rig, points.map((point) => across(point, apart).divideScalar(other.performer.rig.stature)), other.target)
     ))) - THICKNESS[attacker.strikesWith[blow]];
     if (gap < TOUCHING) return apart;
     apart -= gap;
   }
 }
 
-/** Where what he strikes with is over the floor, at every moment of the blow. */
-function strikes({ performer, strikesWith }: Opponent, blow: Blow, inputs: readonly Input[], seconds: number, facing: Facing, ahead: number): Vector3[][] {
+/** Where what he strikes with is over the floor, in metres, at every moment of the blow. */
+function strikes({ performer, strikesWith }: Opponent, blow: Blow, inputs: readonly Input[], seconds: number, facing: Facing, apart: number, nearest: number): Vector3[][] {
   const { rig } = performer;
   const free: Side = rig.guards === 'L' ? 'R' : 'L';
   const behind: Side = LEADING_FOOT[facing] === 'L' ? 'R' : 'L';
@@ -56,7 +57,7 @@ function strikes({ performer, strikesWith }: Opponent, blow: Blow, inputs: reado
   const foot = () => ALONG_THE_SHOE.map(([bone, y, z]) => placed(rig, `${bone}${behind}` satisfies BodyBone, [behind === 'L' ? 0.185 : -0.185, y, z]));
   const pointsAt = ({ posture, place }: Sample) => {
     rig.apply(posture);
-    return (strikesWith[blow] === 'fist' ? fist() : foot()).map((point) => point.setZ(point.z + place));
+    return (strikesWith[blow] === 'fist' ? fist() : foot()).map((point) => point.setZ(point.z + place).multiplyScalar(rig.stature));
   };
-  return performer.perform(inputs, seconds, facing, [-1, ahead]).filter(({ doing }, i) => doing.hands === blow && i % 2 === 0).map(pointsAt);
+  return performer.perform(inputs, seconds, facing, [-1, (apart - nearest) / rig.stature], apart / rig.stature).filter(({ doing }, i) => doing.hands === blow && i % 2 === 0).map(pointsAt);
 }
