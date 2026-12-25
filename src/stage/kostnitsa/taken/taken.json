@@ -133,9 +133,9 @@
  "stones": [
   {
    "name": "monument",
-   "corners": 146444,
-   "triangles": 248360,
-   "texel": 0.00396
+   "corners": 144312,
+   "triangles": 244432,
+   "texel": 0.0039
   },
   {
    "name": "inner-block",

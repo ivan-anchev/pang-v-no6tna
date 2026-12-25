@@ -125,17 +125,17 @@ def build_teeth(b: Blocks, x: float, way: int, foot: float) -> None:
 
 def build_green(b: Blocks) -> None:
     """A light well behind green frames, under the blank wall."""
-    b.box((0.7, 2.1), (PAVING, 12.3), (-0.9, -0.18), of("cladding"))
-    b.box((2.1, 6.6), (2.9, 12.3), (-2.6, -2.4), of("green"))
+    b.box((0.7, 0.95), (PAVING, 12.3), (-0.9, -0.18), of("cladding"))
+    b.box((0.95, 6.6), (2.9, 12.3), (-2.6, -2.4), of("green"))
     b.box((0.7, 6.6), (12.0, 12.3), (-2.6, -0.2), of("raw concrete"))
     for up in (2.9, 5.95, 9.0, 11.85):
-        b.box((2.1, 6.6), (up, up + 0.16), (-2.4, -0.4), of("green"))
-    for x in (2.1, 3.55, 5.0, 6.45):
+        b.box((0.95, 6.6), (up, up + 0.16), (-2.4, -0.4), of("green"))
+    for x in (0.95, 2.8, 4.65, 6.45):
         b.box((x, x + 0.14), (2.9, 12.0), (-0.65, -0.35), of("green"))
     for floor in range(3):
-        for x in (2.3, 3.75, 5.2):
-            window(b, (x, x + 1.2), (3.5 + floor * 3.05, 5.7 + floor * 3.05), -1.5, panes=1, frame="green", pane="green glass", blinds=0)
-    b.box((2.1, 6.6), (PAVING, 2.9), (-1.4, -0.4), of("rubble"))
+        for x in (1.15, 3.0, 4.85):
+            window(b, (x, x + 1.55), (3.5 + floor * 3.05, 5.7 + floor * 3.05), -1.5, panes=1, frame="green", pane="green glass", blinds=0)
+    b.box((0.95, 6.6), (PAVING, 2.9), (-1.4, -0.4), of("rubble"))
 
 
 def louvres(b: Blocks, x, blades: int) -> None:

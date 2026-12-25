@@ -225,7 +225,7 @@ The game gets it in these parts:
 | Grass in the joints, dry leaves, petals and small stones, benches, lamps, poles, flags, pigeons | Real shapes. The flags stir and the pigeons circle | `undergrowth.ts`, `posts.ts`, `flags.ts`, `pigeons.ts` |
 | The light on the men | A photograph of everything round them without the sun. The key light is the sun, as strong as in Blender | `surroundings.ts` |
 
-To change it, change the scripts and make its files again. It needs [Blender](https://www.blender.org) 5.2 and a graphics card that Cycles can use, and takes about fifteen minutes. Pick a folder outside the repository for `$SCANS` and `$SHOTS`.
+To change it, change the scripts and make its files again. It needs [Blender](https://www.blender.org) 5.2 and takes about fifteen minutes on the graphics card of a Mac. Any other machine does it on its processor, which takes an hour or two. Pick a folder outside the repository for `$SCANS` and `$SHOTS`.
 
 ```sh
 python3 tooling/kostnitsa/fetch.py $SCANS

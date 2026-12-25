@@ -10,9 +10,10 @@ from .views import CRYSTALS, CRYSTALS_SHOW, GRAIN, GRAIN_METRES, STONES
 # Its front left corner on the plinth.
 CORNER = (0.8, 8.06)
 WIDE = 1.97
-# The posts at its corners, and the slimmer steps beside them that stand back a little.
+# The posts at its corners, and the slimmer steps beside them that stand back a little. The two in front leave a wider gap between them.
 POST = 0.44
 STEP_TO, STEP_BACK = 0.64, 0.09
+FRONT_STEP_TO = 0.54
 # Where its courses meet, up from the photographer's eyes: tall stones, with a flat one after each that stands out by a hair.
 COURSES = (0.16, 0.73, 0.92, 1.53, 1.73, 2.29, 2.49, 3.08, 3.27, 3.84, 4.04, 4.61, 4.8, 5.41, 5.59, 6.16, 6.39, 6.9, 7.2)
 LEDGE = 0.007
@@ -145,12 +146,12 @@ def build_piers(m: Masonry, frame: Matrix) -> None:
                 across = lambda a, b: (WIDE - b, WIDE - a) if right else (a, b)
                 inwards = lambda a, b: (a - WIDE, b - WIDE) if back else (-b, -a)
                 m.block(frame, across(-out, POST + out), (low, high), inwards(-out, POST + out), dirt=RAIN)
-                m.block(frame, across(STEP_BACK - out, STEP_TO + out), (low, high), inwards(STEP_BACK - out, STEP_TO + out), dirt=RAIN)
+                m.block(frame, across(STEP_BACK - out, (STEP_TO if back else FRONT_STEP_TO) + out), (low, high), inwards(STEP_BACK - out, STEP_TO + out), dirt=RAIN)
 
 
 def build_crown(m: Masonry, frame: Matrix) -> None:
     span = (CROWN_IN, WIDE - CROWN_IN)
-    between = (STEP_TO - 0.05, WIDE - STEP_TO + 0.05)
+    between = (FRONT_STEP_TO - 0.05, WIDE - FRONT_STEP_TO + 0.05)
     back = lambda s: (-s[1], -s[0])
     m.block(frame, span, (CROWN[0], CROWN[1] - 0.003), back(span), dirt=RAIN).block(frame, span, (CROWN[1], CROWN[2]), back(span), dirt=RAIN)
     # Beams all round, which leave the underside of the block deep and dark.
