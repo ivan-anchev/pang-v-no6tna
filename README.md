@@ -16,7 +16,9 @@ pnpm install
 pnpm dev        # http://localhost:5274
 ```
 
-The first start cuts and drapes their clothes, which takes 20 seconds or so, and says when it is ready. The result is kept in `node_modules/.cache/pang-v`, so later starts are immediate until the code that makes them changes.
+The first start cuts and drapes their clothes, which takes a minute or two, and says when it is ready. The result is kept in `node_modules/.cache/pang-v`, so later starts are immediate until the code that makes them changes.
+
+Baking the clothes and running the tests each keep at most 4 processor cores busy. Set `PANG_V_WORKERS` to change that, as in `PANG_V_WORKERS=8 pnpm dev`; it counts for `pnpm dev`, `pnpm build` and `pnpm test` alike.
 
 | Command | What it does |
 |---|---|

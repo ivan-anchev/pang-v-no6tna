@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
-import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { build, type Rolldown } from 'vite';
 import { readPack, writePack } from '../src/character/pack-file.ts';
+import { WORKERS } from './workers.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const CACHE = join(ROOT, 'node_modules/.cache/pang-v');
@@ -18,8 +18,19 @@ export interface BakedParts {
   sources: string[];
 }
 
-/** Makes all the geometry a fighter and his clothes are built from and keeps it in one file, unless the same code has done so before. */
-export async function bakeParts(fighter: string): Promise<BakedParts> {
+let lastBake: Promise<unknown> = Promise.resolve();
+
+/**
+ * Makes all the geometry a fighter and his clothes are built from and keeps it in one file, unless the same code has done so before.
+ * One bake waits for another, or two fighters would take twice the workers. Each reads the code when its turn comes, so edits made meanwhile are baked once.
+ */
+export function bakeParts(fighter: string): Promise<BakedParts> {
+  const bake = lastBake.then(() => bakeNow(fighter));
+  lastBake = bake.catch(() => undefined);
+  return bake;
+}
+
+async function bakeNow(fighter: string): Promise<BakedParts> {
   const { code, sources } = await bundleBuilders(fighter);
   const hash = createHash('sha256').update(code).digest('hex').slice(0, 16);
   const file = join(CACHE, `${fighter}-${hash}.pack`);
@@ -79,7 +90,6 @@ async function makeInWorkers(script: string): Promise<Record<string, unknown>> {
     });
     worker.on('error', (error: Error) => reject(new Error(`Could not make ${making ?? 'any part'}: ${error.message}`, { cause: error })));
   });
-  const workers = Math.min(Math.max(availableParallelism() - 4, 2), 12);
-  await Promise.all(Array.from({ length: workers }, run));
+  await Promise.all(Array.from({ length: WORKERS }, run));
   return parts;
 }
