@@ -32,7 +32,7 @@ Baking the clothes and running the tests each keep at most 4 processor cores bus
 | `pnpm capture <folder> name="view=face"` | Saves views of the running page as PNGs, using the installed Chrome |
 | `pnpm still` | Takes the picture the page shows while it loads, using the installed Chrome. Run it as the last step whenever the square, its light or the first shot of the title changes |
 | `pnpm pack-human` | Makes the shared naked body from a copy of MakeHuman's files |
-| `pnpm pack-hair <fighter>` | Packs a fighter's private `hair.glb` into the `hair.pack` the page loads, as in `pnpm pack-hair no6tna`. Run it whenever `hair.glb` changes |
+| `pnpm pack-hair <fighter>` | Packs a fighter's private `hair.glb` into the `hair.pack` the page loads, as in `pnpm pack-hair no6tna`, and finds out which hairs show from where. Takes about two minutes. Run it whenever `hair.glb` or `head.glb` changes |
 
 The heads come from private files that are not in this repository. Without a fighter's files the page still runs: he has no head, a message says what is missing, and the other fighter is not affected. See [The heads](#the-heads).
 
@@ -212,7 +212,7 @@ The monument stands in the centre of Gabrovo, with the town hall and its clock t
 - The platform runs 8.3 m further towards the camera, so that the men stand on it with the monument about 10 m behind them.
 - Its front edge runs along the stage. The monument keeps its real turn, 16.5° from that.
 - Four steps of 39 cm go down from it, instead of seven of 22. Together they are as high.
-- The sun stands over the camera's right shoulder, 40° high, to light both faces. At the hour of the photo it was behind the man on the left.
+- The sun stands over the camera's left shoulder, as in the photo, 40° high. It is just far enough round to leave the right side of the tower in the shade.
 - The library is left out, and the houses on the other three sides of the square are made up.
 
 The game gets it in these parts:
@@ -277,7 +277,7 @@ Each head is reconstructed from private photos of a real person, so its files st
 |---|---|
 | `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and the morphs `aroundStick`, `pursed`, `blink` and `strain`), `teeth`, `gums` and `tear` (the wet line along the lids), and nodes `eyeL` and `eyeR` with a `radius` |
 | `hair.glb` | Hairs as polylines in `scalp`, `loose`, `beard`, `brows` and either `bun` or `tail` and `frizz`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the baby hair along the hairline and round the ears; `beard` and `brows` have the skin's morphs that move them |
-| `hair.pack` | The same hairs, packed for the graphics card by `pnpm pack-hair`. The page loads this one |
+| `hair.pack` | The same hairs, packed for the graphics card by `pnpm pack-hair`, each with the sides of the head it can be seen from, so that the page draws only those that show. The page loads this one |
 | `albedo.jpg` | Skin colour |
 | `relief.png` | Fine skin relief: red and green say how it rises across and down the map, blue how open its pores and lines are, 0.5 where it is level |
 
