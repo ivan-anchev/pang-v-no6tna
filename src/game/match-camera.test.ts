@@ -104,10 +104,11 @@ describe('the camera of a match', () => {
       expect(Math.sign(endOf('knockout').head.x)).toBe(Math.sign(place));
     });
 
-    it('has room behind him, and none of the other man in the picture, if that one still stands', () => {
+    it('has room behind him, his hands in the picture and none of the other man, if that one still stands', () => {
       const { head, seen } = endOf('time');
       expect(Math.sign(head.x)).toBe(-Math.sign(place));
       const REACHES = 0.55;
+      expect(Math.abs(seen(place - Math.sign(place) * REACHES, 1.2).x)).toBeLessThan(1);
       expect(Math.abs(seen(-place + Math.sign(place) * REACHES, 1.2).x)).toBeGreaterThan(1);
     });
   });

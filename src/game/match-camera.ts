@@ -50,8 +50,8 @@ const THUD = { perSpeed: 0.0011, most: 0.0042 };
 const GOES_IN = { height: 0.5, takes: 0.5, beside: 0.3, above: 0.14, nearer: 0.35, least: 3.8 };
 /** How long it takes to give them more room, and to close in on what they leave, in seconds. */
 const ROOM = { more: 0.035, less: 0.5 };
-/** The winner on his own from the middle of his thighs up, with room beside him: how near, how far round to his front, in radians, and how open its lens is then. It is `further` off at first, in metres, and `takes` so many seconds to come up to him. */
-const WINNER = { distance: 2.25, further: 0.3, takes: 2.4, round: 0.42, from: 1.5, at: 1.3, aside: 0.77, aperture: 0.026 };
+/** The winner on his own from the middle of his thighs up, with room beside him, less of it behind him than before him, where his hands are: how near, how far round to his front, in radians, and how open its lens is then. It is `further` off at first, in metres, and `takes` so many seconds to come up to him. */
+const WINNER = { distance: 2.25, further: 0.3, takes: 2.4, round: 0.42, from: 1.5, at: 1.3, aside: { before: 0.77, behind: 0.45 }, aperture: 0.026 };
 /** How long after a round has ended on the clock it cuts to him, and how long after the other man has hit the floor, in seconds. */
 export const CUTS_TO_HIM = { time: 1.7, lies: 0.95 };
 /** When the clock has run out it steps back so far, in metres, to leave room above their heads for what is called out, and takes so long, in seconds. */
@@ -212,7 +212,8 @@ export class MatchCamera {
   private ofWinner(men: Pair<Filmed>, { health }: MatchView, corner: Corner, time: number): Shot {
     const { place } = men[corner];
     const front = Math.sign(men[across(corner)].place - place) || 1;
-    const at = new Vector3(place + TOWARDS[besideWinner({ men, health }, corner)] * WINNER.aside, WINNER.at, 0);
+    const free = TOWARDS[besideWinner({ men, health }, corner)];
+    const at = new Vector3(place + free * (free === front ? WINNER.aside.before : WINNER.aside.behind), WINNER.at, 0);
     const distance = WINNER.distance + WINNER.further * (1 - eased(time, WINNER.takes));
     const from = new Vector3(at.x + Math.sin(WINNER.round * front) * distance, WINNER.from, Math.cos(WINNER.round) * distance);
     return { at, from, lens: this.base.lens, aperture: WINNER.aperture, sharpAt: new Vector3(place, 1.6, 0) };
