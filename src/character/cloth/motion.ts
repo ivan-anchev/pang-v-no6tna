@@ -4,6 +4,7 @@ import {
   Fn, If, Loop, abs, clamp, dot, exp, float, instanceIndex, length, log, max, min, mix, select, smoothstep, tanh, uint, uniform, uniformArray, vec3, vec4,
 } from 'three/tsl';
 import type { BodyPart } from '../body/body-part';
+import { OFF_THE_FLOOR } from '../outfit/contact';
 import { BONE_NAMES } from '../rig/skeleton';
 import { BodyShapes, PER_PART } from './body-shapes';
 import type { ClothMemory, Fours, Vectors, WholeFours } from './buffers';
@@ -228,7 +229,7 @@ export class ClothMotion {
     return { from, minded: sparesLegs.lessThan(0.5).or(limb.lessThan(2.5)) };
   }
 
-  /** Keeps each vertex within its garment's give and outside his body, and notes how fast it got there. */
+  /** Keeps each vertex within its garment's give, outside his body and off the floor, and notes how fast it got there. */
   private keepOffBody(from: Node<'float'>, to: Node<'float'>): ComputeNode {
     return Fn(() => {
       const here = this.at.element(instanceIndex).toVar();
@@ -253,6 +254,7 @@ export class ClothMotion {
           pushOut(outFrom(place), () => outFrom(hangs).inside);
         });
       });
+      place.y.assign(max(place.y, OFF_THE_FLOOR));
       const speed = place.sub(this.started.element(instanceIndex).xyz).div(this.frame.mul(to.sub(from))).toVar();
       this.velocity.element(instanceIndex).assign(vec4(speed.mul(min(1, float(FASTEST).div(max(length(speed), 1e-6)))), 0));
       this.at.element(instanceIndex).assign(vec4(place, here.w));

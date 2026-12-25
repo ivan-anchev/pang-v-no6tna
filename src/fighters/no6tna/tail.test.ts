@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Stance } from '../../character/following';
 import { Tail } from '../../character/hair/tail';
 import { AT_REST, Animator, type Press } from '../../character/motion/animator';
+import { BLOWS } from '../../character/testing/blows';
 import { asWritten } from '../../character/rig/pose';
 import { BONE_INDEX } from '../../character/rig/skeleton';
 import { NECK_AND_SHOULDERS, PONYTAIL } from './head';
@@ -20,13 +21,14 @@ function stanceOf(animator: Animator): Stance {
   return { pose, expression: { aroundStick: 0, pursed: 0, blink: 0, strain: 0 }, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
 }
 
-/** Plays a move from rest, returning the middle line of his ponytail in every frame. */
-function play(press: Press | null, seconds: number) {
+/** Plays a move from rest, and a blow if one lands `later` seconds into it, returning the middle line of his ponytail in every frame. */
+function play(press: Press | null, seconds: number, struck?: { blow: keyof typeof BLOWS; later: number }) {
   const [animator, tail] = [new Animator(MOVES), new Tail(PONYTAIL)];
   animator.seek(AT_REST);
   tail.settle(stanceOf(animator));
   if (press) animator.press(press);
-  return Array.from({ length: Math.round(seconds / FRAME) }, () => {
+  return Array.from({ length: Math.round(seconds / FRAME) }, (_, i) => {
+    if (struck && i === Math.round(struck.later / FRAME)) animator.take(BLOWS[struck.blow]);
     animator.advance(FRAME);
     const stance = stanceOf(animator);
     tail.advance(FRAME, stance);
@@ -69,6 +71,17 @@ describe('his ponytail', () => {
 
   it.each([null, 'light', 'heavy', 'jump'] as const)('lies over his back in a curve and never folds up, playing %s', (press) => {
     for (const { line } of play(press, 1.6)) expect(sharpestBend(line)).toBeLessThan(75);
+  });
+
+  it.each([
+    ['swept', null, { blow: 'at his legs from his right, heavy', later: 0 }],
+    ['hit in a jump', 'jump', { blow: 'straight at his head, heavy', later: 0.25 }],
+  ] as const)('lies along the floor when he is %s, and never goes through it or folds up', (_, press, struck) => {
+    const frames = play(press, 1.9, struck);
+    expect(Math.min(...frames.flatMap(({ line }) => line.slice(2).map(({ y }) => y)))).toBeGreaterThan(0);
+    expect(deepest(frames)).toBeLessThan(0);
+    // It leaves the tie towards his neck, so on his back it turns round right there, under his head.
+    for (const { line } of frames) expect(sharpestBend(line.slice(2))).toBeLessThan(90);
   });
 
   it('swings when he jumps, and two seconds after landing moves no more than when he never jumped', () => {

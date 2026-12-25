@@ -11,7 +11,7 @@ import { skinPositions, unskinPositions, type SkinWeights } from '../rig/skinnin
 import type { PartGeometry } from '../skinned-part';
 import { linkCloth, type ClothLinks, type Fabric } from './cloth-links';
 import { ClothSim, type Collider } from './cloth-sim';
-import { isUnderTrousers, limbOf, pushes } from './contact';
+import { isUnderTrousers, keepOffFloor, limbOf, pushes } from './contact';
 import { evenEdges } from './even-edges';
 import { evenHems, pressFlat, relaxStrain } from './finishing';
 import { keepOutside } from './keep-outside';
@@ -88,7 +88,9 @@ export function drapeGarment(pattern: GarmentPattern, rig: Rig, base: Pose, post
   return drapeOverPoses(pattern, fabric, skin, rig, [asWritten(base), ...postures]).slice(postures.length === 0 ? 0 : 1).map(({ positions, matrices }) => {
     const laid = tuckIn(relaxStrain(positions, fabric, pattern), tucked, pattern.body, matrices);
     const pressed = pressFlat(evenHems(laid, fabric, pattern), fabric, pattern);
-    return unskinPositions(keepOutside(pressed, laid, limbsOf(skin), pattern.body, matrices), skin, matrices);
+    const kept = keepOutside(pressed, laid, limbsOf(skin), pattern.body, matrices);
+    keepOffFloor(kept);
+    return unskinPositions(kept, skin, matrices);
   });
 }
 

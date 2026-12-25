@@ -5,8 +5,10 @@ import { Figure } from '../character/figure';
 import type { MoveSet } from '../character/motion/move-set';
 import type { Rig } from '../character/rig/rig';
 import type { BodyBone } from '../character/rig/skeleton';
-import { nearestApart } from '../character/standing-apart';
+import { keepApart, nearestApart } from '../character/standing-apart';
+import { Exchange } from '../fight/exchange';
 import type { Zone } from '../fight/presence';
+import type { Hit } from '../fight/referee';
 import type { Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
 import { BODY as NO6TNAS_BODY } from './no6tna/body/build';
@@ -58,6 +60,25 @@ export const zoneOf = (bone: BodyBone) => ZONE_OF.find(([bones]) => bones.test(b
 export function faceOff(one: Man, other: Man, facing: Facing, apart: number): void {
   one.takePlace((-TOWARDS[facing] * apart) / 2, facing);
   other.takePlace((TOWARDS[facing] * apart) / 2, opposite(facing));
+}
+
+/** What passes between two looks at them, in seconds. */
+export const FRAME = 1 / 60;
+
+/** The two of them so far apart, as they are on the stage. `pass` lets time go by, watched frame by frame. */
+export function standUp(one: Man, other: Man, facing: Facing, apart: number) {
+  faceOff(one, other, facing, apart);
+  for (const man of [one, other]) man.steer({ walk: null, crouch: false });
+  const hits: Hit[] = [];
+  const exchange = new Exchange([one, other], (hit) => hits.push(hit));
+  const pass = (seconds: number, watch: () => void = () => {}) => {
+    for (let i = 0; i < Math.round(seconds / FRAME); i++) {
+      keepApart([one, other], { least: NEAREST, most: 3.4, floor: 4 });
+      exchange.advance(FRAME);
+      watch();
+    }
+  };
+  return { hits, pass };
 }
 
 /** Some of his bare flesh, without clothes, where it is on the stage: all that can be hit, unless told which. */

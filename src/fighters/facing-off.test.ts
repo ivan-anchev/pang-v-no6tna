@@ -1,36 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { FACINGS, type Facing } from '../character/facing';
+import { FACINGS } from '../character/facing';
 import { IDLE_LOOP } from '../character/motion/idle';
 import { RANGE, type Blow } from '../character/motion/range';
 import type { BodyBone, Side } from '../character/rig/skeleton';
-import { keepApart } from '../character/standing-apart';
-import { Exchange } from '../fight/exchange';
 import type { Zone } from '../fight/presence';
-import type { Hit } from '../fight/referee';
 import { nearness, type Capsule } from '../geometry/capsule';
-import { NEAREST, bareFlesh, faceOff, no6tna, xiaoPang, type Man } from './men';
+import { NEAREST, bareFlesh, faceOff, no6tna, standUp, xiaoPang, type Man } from './men';
 
 const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
-const FRAME = 1 / 60;
 
 const STANCES = { standing: () => {}, low: (man: Man) => man.steer({ walk: null, crouch: true }) } satisfies Record<string, (man: Man) => void>;
 type Down = keyof typeof STANCES;
-
-/** The two of them so far apart, as they are on the stage. `pass` lets time go by, watched frame by frame. */
-function standUp(one: Man, other: Man, facing: Facing, apart: number) {
-  faceOff(one, other, facing, apart);
-  for (const man of [one, other]) man.steer({ walk: null, crouch: false });
-  const hits: Hit[] = [];
-  const exchange = new Exchange([one, other], (hit) => hits.push(hit));
-  const pass = (seconds: number, watch: () => void = () => {}) => {
-    for (let i = 0; i < Math.round(seconds / FRAME); i++) {
-      keepApart([one, other], { least: NEAREST, most: 3.4, floor: 4 });
-      exchange.advance(FRAME);
-      watch();
-    }
-  };
-  return { hits, pass };
-}
 
 /** The joints and tips of his fingers and the ends of what he holds, on the stage. */
 const handsOf = (man: Man): Capsule[] => man.rig.handsAt().map((at) => {

@@ -1,5 +1,6 @@
 import type { Drapes } from '../../../character/cloth/worn-garment';
-import { asWritten, type Pose } from '../../../character/rig/pose';
+import { postureFacing, type Facing } from '../../../character/facing';
+import { asWritten, type Pose, type Posture } from '../../../character/rig/pose';
 import {
   AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LIGHT_REACH, LOW_HEAVY_REACH, LOW_HEAVY_WINDUP, LOW_LIGHT_REACH,
 } from './moves/attacks';
@@ -21,6 +22,17 @@ export function during(moment: Partial<Moment>): Pose {
 }
 
 const written = (...poses: Pose[]) => poses.map(asWritten);
+
+/** From when he is swept off his feet until he is back over them. On the floor he is another shape with the other foot in front. */
+const swept = (facing: Facing): Posture[] => [0.2, 0.63, 0.91, 1.03].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'sweep', time } }), GUARD));
+/** As low as he goes when he is hit in a crouch: on his seat, and on one knee. */
+const knockedLow = (facing: Facing): Posture[] => (['head-heavy', 'body-heavy'] as const).map((name) => postureFacing(facing, 'L', during({ legs: 'crouch', reel: { name, time: 0.28 } }), GUARD));
+const TO_THE_FLOOR = {
+  sweptFacingRight: swept('right'),
+  sweptFacingLeft: swept('left'),
+  knockedLowFacingRight: knockedLow('right'),
+  knockedLowFacingLeft: knockedLow('left'),
+};
 
 /**
  * The further poses each garment is draped in, in batches that are simulated side by side. In between,
@@ -44,6 +56,7 @@ export const JACKET_DRAPES = {
   openArms: written(SPLIT),
   thrownBack: written(during({ reel: { name: 'head-heavy', time: 0.13 } })),
   foldedOver: written(during({ reel: { name: 'body-heavy', time: 0.2 } })),
+  ...TO_THE_FLOOR,
 } satisfies Drapes;
 
 export const TROUSER_DRAPES = {
@@ -51,4 +64,5 @@ export const TROUSER_DRAPES = {
   low: written(CROUCHED, TUCKED),
   leaping: written(LEAPING_UP, OPENING_OUT, SPLIT),
   staggering: written(during({ reel: { name: 'head-heavy', time: 0.2 } }), during({ reel: { name: 'body-heavy', time: 0.2 } })),
+  ...TO_THE_FLOOR,
 } satisfies Drapes;

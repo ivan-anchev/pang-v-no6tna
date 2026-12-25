@@ -14,7 +14,7 @@ import { GUARD } from '../guard';
 /** How far behind the place where he will stand again his hips lie, in metres. */
 const LIES_BEHIND = 0.6;
 /** How high off the floor his hips are on his back, on his seat as he comes down on it, and sitting up, in metres. */
-const HIPS = { lying: 0.176, seated: 0.196, sitting: 0.212 };
+const HIPS = { lying: 0.184, seated: 0.202, sitting: 0.217 };
 /** How far a blow from the side turns him on his way down, in radians. */
 const TURNS = 0.35;
 /** How long his back takes to follow his seat to the floor, and how long he takes from there to his guard, in seconds. */
@@ -29,14 +29,14 @@ const lyingAt = (travel: number, turned: number, height: number, share = 1): Vec
 /** From when his back hits the floor, at `down`, until he is in his guard again. */
 function liesAndGetsUp(down: number, travel: number, turned: number): Key[] {
   const { hips: [, standing, ahead], footL: [lx, ly, lz], footR: [rx, ry, rz], footTurnL, footTurnR } = GUARD;
-  const back = { hips: lyingAt(travel, turned, HIPS.lying - 0.01), hipsTurn: [-1.56, turned, 0] } satisfies PartialPose;
-  const rests = { hips: lyingAt(travel, turned, HIPS.lying), hipsTurn: [-1.54, turned, 0], torsoTurn: [-0.07, 0, 0] } satisfies PartialPose;
+  const back = { hips: lyingAt(travel, turned, HIPS.lying - 0.01), hipsTurn: [-1.6, turned, 0] } satisfies PartialPose;
+  const rests = { hips: lyingAt(travel, turned, HIPS.lying), hipsTurn: [-1.6, turned, 0], torsoTurn: [-0.07, 0, 0] } satisfies PartialPose;
   return [
-    { time: down, pose: { ...back, ...flungLegs(back, { L: [0.75, 0.5, 0.14], R: [1.05, 1.1, 0.14] }), torsoTurn: [-0.04, 0, 0], neckTurn: [0.2, 0, 0], headTurn: [0.15, 0, 0], upperArmR: [-0.32, -0.62, 0.3], forearmR: [0.3, 0.5, 0], openR: [0.9, 0, 0], kick: [1, 1, 1], face: [1.4, 1, 0], mouth: [0, 1, 0.3] } },
-    { time: down + 0.1, pose: { neckTurn: [-0.24, 0.05, 0], headTurn: [-0.2, 0.06, 0] } },
+    { time: down, pose: { ...back, ...flungLegs(back, { L: [0.75, 0.5, 0.14], R: [1.05, 1.1, 0.14] }), torsoTurn: [-0.04, 0, 0], neckTurn: [0.2, 0, 0], headTurn: [0.15, 0, 0], upperArmR: [-0.12, -0.62, 0.3], forearmR: [0.3, 0.5, 0], openR: [0.9, 0, 0], kick: [1, 1, 1], face: [1.4, 1, 0], mouth: [0, 1, 0.3] } },
+    { time: down + 0.1, pose: { neckTurn: [-0.13, 0.05, 0], headTurn: [-0.1, 0.06, 0] } },
     { time: down + 0.16, pose: { footL: [lx, ly, lz + travel], footR: [rx, ry, rz + travel], footTurnL: [0, footTurnL[1], 0.1], footTurnR: [0.1, -0.5, -0.1], kick: [0, 0, 1] } },
-    { time: down + 0.18, pose: { ...rests, neckTurn: [-0.2, 0.08, 0], headTurn: [-0.16, 0.1, 0], upperArmR: [-0.32, -0.66, 0.3], forearmR: [0.35, 0.4, 0], face: [0.7, 0.9, 0], mouth: [0, 0.5, 0] } },
-    { time: down + 0.29, pose: { ...rests, neckTurn: [-0.16, 0.1, 0], headTurn: [-0.12, 0.08, 0], upperArmR: [-0.34, -0.75, 0.25], face: [0.7, 0.6, 0] } },
+    { time: down + 0.18, pose: { ...rests, neckTurn: [-0.12, 0.08, 0], headTurn: [-0.1, 0.1, 0], upperArmR: [-0.18, -0.66, 0.3], forearmR: [0.35, 0.4, 0], face: [0.7, 0.9, 0], mouth: [0, 0.5, 0] } },
+    { time: down + 0.29, pose: { ...rests, neckTurn: [-0.1, 0.1, 0], headTurn: [-0.08, 0.08, 0], upperArmR: [-0.2, -0.75, 0.25], face: [0.7, 0.6, 0] } },
     // Chin on his chest, and up he sits.
     { time: down + 0.4, pose: { hipsTurn: [-1.15, turned * 0.8, 0], torsoTurn: [0.35, 0, 0], neckTurn: [0.3, 0.1, 0], headTurn: [0.2, 0, 0], upperArmR: [-0.4, -0.9, 0.1], forearmR: [0.4, 0.3, 0] } },
     { time: down + 0.52, pose: { hips: add(lyingAt(travel, turned, HIPS.sitting), [0, 0, 0.03]), hipsTurn: [-0.45, turned * 0.4 - 0.1, 0], torsoTurn: [0.55, 0, 0], neckTurn: [0.15, 0.2, 0], headTurn: [0.05, 0.15, 0], upperArmR: [-0.45, -1.13, 0.1], forearmR: [0.3, 0.2, 0], face: [1.2, 0.4, 0], mouth: [0, 0.2, 0], kick: [0, 0, 1] } },

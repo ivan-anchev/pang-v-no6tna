@@ -28,7 +28,7 @@ export const lowHeadHeavy: Reel = {
     { time: 0.42, pose: { hips: hipsAt(0.16, travel - 0.08), hipsTurn: [0.15, -0.4, 0], torsoTurn: [0.42, -0.1, 0], upperArmR: [0.1, -1.15, 0.2], forearmR: [0.7, 0.4, 0], openR: [0.3, 0, 0] } },
   ], travel, staggering(CROUCHED, travel, [
     { foot: 'footR', from: 0.04, to: 0.18, share: 1, lift: 0.03 }, { foot: 'footL', from: 0.17, to: 0.33, share: 1, lift: 0.04 },
-  ])), courseThrough([[0, [0, 0, 0]], [0.12, [0.08, 0.02, 0]], [0.3, [0.03, -0.03, 0]], [0.6, [0, 0, 0]]])),
+  ])), courseThrough([[0, [0, 0, 0]], [0.12, [0.08, -0.02, 0.02]], [0.3, [0.07, -0.14, 0.05]], [0.6, [0, 0, 0]]])),
 };
 
 const DRIVEN_IN: Knock = {
@@ -47,5 +47,5 @@ export const lowBodyHeavy: Reel = {
   ], travel, {
     ...staggering(CROUCHED, travel, [{ foot: 'footR', from: 0.06, to: 0.2, share: 1, lift: 0.03 }, { foot: 'footL', from: 0.18, to: 0.32, share: 1, lift: 0.03 }]),
     footTurnR: courseThrough([[0, CROUCHED.footTurnR], [0.22, [1.05, -0.5, 0]], [0.36, [1.05, -0.5, 0]], [0.65, CROUCHED.footTurnR]]),
-  }), courseThrough([[0, [0, 0, 0]], [0.1, [0.02, -0.08, 0]], [0.36, [0.01, -0.08, 0]], [0.65, [0, 0, 0]]])),
+  }), courseThrough([[0, [0, 0, 0]], [0.1, [0.05, -0.1, 0.02]], [0.36, [0.08, -0.18, 0.04]], [0.65, [0, 0, 0]]])),
 };
