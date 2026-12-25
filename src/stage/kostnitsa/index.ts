@@ -3,6 +3,7 @@ import { fog, positionView, vec3 } from 'three/tsl';
 import type { Place, Scenery } from '../place';
 import { buildMonument } from './memorial/monument';
 import { buildPlatform } from './memorial/platform';
+import { plantGrass } from './nature/grass';
 import { buildHills } from './nature/hills';
 import { createLeaves, Foliage } from './nature/foliage';
 import { createSky } from './nature/sky';
@@ -42,6 +43,7 @@ export const KOSTNITSA: Place = {
     buildNeighbours(solids);
     buildStreet(solids);
     plantTrees(foliage, solids);
+    plantGrass(foliage);
     const far = new Solids();
     buildHills(far, foliage);
     const { left, right, back, front } = PLATFORM;

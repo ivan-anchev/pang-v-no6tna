@@ -1,5 +1,6 @@
 import { along, PAVING, type Seen } from '../layout';
 import type { Paint, Solids } from '../solid/solids';
+import { buildHouseOfCulture } from './house-of-culture';
 import { buildHouse, type House } from './houses';
 
 const WHITE: Paint = { colour: 0xb9b4aa, varied: 0.03 };
@@ -34,22 +35,6 @@ function buildHall(solids: Solids): void {
   solids.box(frame, [8.6, long], [1.5, 2.2], [0, 2.4], GREY);
   for (let x = 9.2; x < long; x += 5.2) solids.box(frame, [x, x + 0.4], [PAVING, 1.5], [1.4, 1.8], WHITE);
   solids.box(frame, [9.4, long - 1], [PAVING, 1.5], [-0.1, 0.05], GLASS);
-}
-
-/** The house of culture on its rise at the far left: a row of columns under a heavy cornice, and a taller hall behind. */
-function buildHouseOfCulture(solids: Solids): void {
-  const frame = along([-97, 135], [-61, 136]);
-  const long = 36;
-  const [base, top] = [9.5, 21.5];
-  solids.box(frame, [-1, long + 1], [PAVING, base], [-50, 1], GREY).box(frame, [0, long], [base, top], [-50, -3.4], PALE);
-  solids.box(frame, [-0.8, long + 0.8], [top, top + 2.3], [-50, 0.6], PALE).box(frame, [4, long - 4], [top + 2.3, top + 4], [-46, -2], PALE);
-  for (let i = 0; i < 9; i++) {
-    const x = 1 + (i * (long - 2)) / 8;
-    solids.box(frame, [x - 0.65, x + 0.65], [base, top], [-1.4, -0.1], WHITE).box(frame, [x - 0.95, x + 0.95], [top - 0.8, top], [-1.7, 0.2], WHITE);
-    if (i < 8) solids.box(frame, [x + 1.3, x + 3], [base + 2, top - 2.5], [-3.5, -3.3], GLASS);
-  }
-  solids.box(frame, [15, long + 2], [top, 34], [-46, -26], PALE).box(frame, [14, long + 3], [34, 36], [-47, -25], WHITE);
-  for (let x = 17; x < long; x += 2.6) solids.box(frame, [x, x + 1.5], [27, 32.5], [-26.1, -25.9], GLASS);
 }
 
 /** A plain building of this height and depth, with rows of windows. */

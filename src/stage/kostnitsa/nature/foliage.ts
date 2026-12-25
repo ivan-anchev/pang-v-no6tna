@@ -41,6 +41,18 @@ export class Foliage {
     return this;
   }
 
+  /** A tuft of `blades` of grass, up to `high` metres. */
+  tuft(foot: Vector3, blades: number, high: number, { dark, light }: Shades): this {
+    for (let i = 0; i < blades; i++) {
+      const at = foot.clone().add(new Vector3((this.random() - 0.5) * high * 1.6, 0, (this.random() - 0.5) * 0.015));
+      const lean = this.anyWay().multiplyScalar(high * 0.4).setY(high * (0.45 + this.random() * 0.55));
+      const half = new Vector3(0.005, 0, 0.002);
+      const colour = new Color(dark).lerp(new Color(light), this.random());
+      this.triangle([at.clone().sub(half), at.clone().add(half), at.clone().add(lean)], new Vector3(0, 0.8, 0.6), colour, 0.002);
+    }
+    return this;
+  }
+
   /** The upright candles of a chestnut in blossom, all over a crown of that size, but none lower than `lowest`: -1 for its foot, 1 for its top. */
   candles(middle: Vector3, size: Vector3, many: number, high: number, colour: number, lowest: number, lobes = 0.32): this {
     const white = new Color(colour);
