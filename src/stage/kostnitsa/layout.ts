@@ -40,7 +40,7 @@ const TURNED = (16.5 * Math.PI) / 180;
 export const squareTo = (from: Seen): Matrix4 => along(from, [from[0] + Math.cos(TURNED), from[1] - Math.sin(TURNED)]);
 
 /**
- * Where the sun stands. At the hour of the photo, 12:27 on 9 May, it was high and behind the man on the left. Here it is over our
+ * Where the sun stands. At the hour of the photo it was high and behind the man on the left. Here it is over our
  * shoulder and at 39 degrees, so that it lights both men's faces, and still leaves the sides of the monument darker than its front.
  */
 export const SUN = new Vector3(0.24, 0.8, 0.95).normalize();

@@ -5,7 +5,7 @@ A browser prototype of two fighters for a side-camera fighting game, alone or fa
 - **Xiao Pang** stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, throws a quick straight right and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air.
 - **No6tna** stands across from him in a T-shirt with one sleeve pushed up, shorts and trainers, with a smouldering joint between the finger and thumb of his right hand. He is lighter on his feet, jabs with his free left hand, and for his heavy takes two quick steps and kicks at head height. The same kick is a sweep from a crouch and a flying kick in a jump. And he takes a hit from the joint whenever there is a moment for it.
 
-Xiao Pang has the left side of the stage and No6tna the right. Neither can walk through the other: they can stand right up to each other, until their bodies all but touch, and draw their front hands in as they get there. Whoever has the keys can hit the one who stands in his guard. See [Hits](#hits).
+Xiao Pang has the left side of the stage and No6tna the right. Together they fight on the stone platform of Костницата in the centre of Gabrovo, and alone each stands in a studio. See [Stages](#stages). Neither can walk through the other: they can stand right up to each other, until their bodies all but touch, and draw their front hands in as they get there. Whoever has the keys can hit the one who stands in his guard. See [Hits](#hits).
 
 ## Run it
 
@@ -61,9 +61,10 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `#facing=right` turns a man who is alone to face `left` or `right`.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
 - `#look=comic` draws everything another way: `film`, `realistic`, `painted` or `comic`. The controls keep it up to date too.
+- `#stage=studio` picks where they are: `studio` or `kostnitsa`. Left out, two men are at Костницата and one alone is in the studio.
 - `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, or `aloft` when he is hit in the air), and `#still=crouch+head-heavy:0.13` does so in a crouch.
 - `#hitboxes=on` shows where the men can be hit in blue and what they strike with in red. The zone that was just hit flashes yellow, and a man who can't be hit for now is grey.
-- `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
+- `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres, and `&lens=50` says how much it takes in from top to bottom, in degrees.
 - `#sunglasses=off` takes them off.
 - `#bounce=off` stops surfaces lighting and shading each other, to see what that adds.
 
@@ -87,7 +88,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/ring.ts` puts one fighter or both on the page, keeps two of them from walking into each other (`src/character/standing-apart.ts` works out how near their bodies let them), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
 - `src/looks/` is how everything is drawn: one folder or file for each look, and `index.ts` lists them. `src/showing.ts` puts one on. See [Looks](#looks).
 - `src/substance.ts` is how anything says what it is made of, such as cloth of this colour with seams there, so that a look can draw it its own way.
-- `src/stage/` is the studio, its lights, the cameras and the on-screen controls. `stage/picture.ts` is what takes a picture, and `stage/photograph.ts` the one that takes them like a camera, for the film and realistic looks. None of it knows how a fighter is made.
+- `src/stage/` is the places they can be in, the lights, the cameras and the on-screen controls. `stage/places.ts` lists the places, and each has a folder: `studio` and `kostnitsa`. See [Stages](#stages). `stage/picture.ts` is what takes a picture, and `stage/photograph.ts` the one that takes them like a camera, for the film and realistic looks. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
 - `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair.
 
@@ -171,6 +172,35 @@ To add a look, write its folder in `src/looks/` and give it a line in `src/looks
 - `smoke.ts` draws a few of the smoke's puffs, bigger, round and soft.
 - `swell.ts` thickens clothes and small things, and gives him bigger shoes that stay on the floor.
 
+### Stages
+
+A stage is a `Place`, in `src/stage/place.ts`, and it is all that a stage can change:
+
+| Field | What it says |
+|---|---|
+| `lamps` | Where the key light and the two rim lights stand, how far to either side shadows are drawn, and the tint the place gives to the colours a look brings |
+| `build` | Puts up whatever stands there, and hands back the objects, any suns of its own for what is too far off for the key light's shadows, and the haze |
+| `surroundings` | The light from all round, which sunglasses mirror as well |
+| `filming` | Where the camera stands for two men, and how far off it can be moved. Left out where it is the usual |
+
+The men stand at a height of 0 and can walk 4 metres either way from the middle, so the floor has to be level there, and a little further for whoever falls. A stage doesn't know which look is on, nor who is fighting. It `describe`s each material as `scenery` or `sky` with its plain colour, and every look draws those in its own way.
+
+To add one, write its folder in `src/stage/` and give it a line in `src/stage/places.ts`. It is only fetched when it is first wanted. `#stage=` and its name then opens it, and `usualPlace` there says who is where when the address names none. `src/stage/stage.test.ts` puts up one that nothing else knows of, in every look.
+
+#### Костницата
+
+The monument stands in the centre of Gabrovo, with the town hall and its clock tower behind it. All of it is made in code, from blocks, wheels and leaves that are collected into a few meshes. The stone, the sky and the shade are painted when the page loads. No picture is loaded, and no part of a photo is in it.
+
+`layout.ts` holds where everything stands, in metres as seen from one spot in front of the steps. The monument, the tower, its wing and the lamp are within about 5% of what a photo from there shows. These things are different, for the fight:
+
+- The platform runs 8.3 m further towards the camera, so that the men stand on it with the monument about 10 m behind them.
+- Its front edge runs along the stage. The monument keeps its real turn, 16.5° from that.
+- Four steps of 39 cm go down from it, instead of seven of 22. Together they are as high.
+- The sun stands over the camera's shoulder, 39° high, to light both faces. At the hour of the photo it was behind the man on the left.
+- The library is left out, and the houses on the other three sides of the square are made up.
+
+`memorial/` has the monument and its platform, `town/` the buildings and the street, and `nature/` the trees, grass, hills and sky. `solid/` has what the built parts are made with. The key light goes along with the men and only draws the shadows near them. `far-sun.ts` draws all the others once.
+
 ### Loading
 
 All shaders are built at once, off the page's thread, before the first picture. In a browser that has never drawn a fighter that takes about 4 seconds, and about 1 after that.
@@ -210,6 +240,7 @@ They were made on one Mac by fitting a face model to the photos, projecting the 
 Everything in the repository is made for it, with one exception: no other downloaded models, textures or sounds.
 
 - `src/character/body/human/human.pack` comes from the base body of [MakeHuman](https://github.com/makehumancommunity/makehuman), whose assets are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/body/human/LICENSE.md) says which version and what was kept.
+- The sizes and places of what stands in Gabrovo were measured from a private photo, from [Gabrovo City Hall](https://commons.wikimedia.org/wiki/File:Gabrovo_City_Hall.jpg) on Wikimedia Commons ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and from footprints by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)). None of those pictures or files is in the repository or the build.
 - [three.js](https://github.com/mrdoob/three.js), MIT, is the only runtime dependency. The light between surfaces, its denoiser, the smoothing over frames and the sharpening are its own add-ons, under the same licence.
 - The private `head.glb` files are fits of [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) Light, MIT, © 2020 USC Institute for Creative Technologies.
 - [MediaPipe](https://github.com/google-ai-edge/mediapipe), Apache-2.0, measured the photos during that fit. Nothing of it ships.

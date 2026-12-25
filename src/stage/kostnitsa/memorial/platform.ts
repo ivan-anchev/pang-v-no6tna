@@ -13,7 +13,7 @@ export const CORNERS = Array.from({ length: COURSES - 1 }, (_, i) => ({ up: -(i 
 const COPING = { deep: 0.5, proud: 0.004 };
 
 /** Darker than the monument. */
-const STEPS = { colour: 0x6b7070, grain: 1, varied: 0.045, worn: 0.022, stain: 0.32 } as const satisfies Paint;
+const STEPS = { colour: 0x6b7070, grain: 1, varied: 0.025, worn: 0.022, stain: 0.32 } as const satisfies Paint;
 const MORTAR: Paint = { colour: 0x8b897f, grain: 0.4, worn: STEPS.worn };
 /** How long a block is, at least and at most, in metres. */
 const LONG: Span = [1.5, 2];
