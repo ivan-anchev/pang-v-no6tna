@@ -1,7 +1,7 @@
 import type { GarmentPattern } from '../../../character/outfit/pattern';
 import { bindTrousers } from '../../../character/outfit/trouser-binding';
 import { BIND_JOINTS } from '../../../character/rig/skeleton';
-import { smin, smoothstep, taperedCapsule } from '../../../geometry/sdf';
+import { lerp, smin, smoothstep, taperedCapsule } from '../../../geometry/sdf';
 import { BODY } from '../body/build';
 import { aboveHem } from './hems';
 
@@ -46,11 +46,11 @@ export const SHORTS: GarmentPattern = {
     return { along: 1 + free * 0.022, across: 1 + free * 0.02 };
   },
   // Stiff woven cotton makes few folds, and its doubled hem and waistband none.
-  firmness: (x, y, z) => 0.38 + 0.6 * gusset(x, y) + 0.3 * smoothstep(0.04, 0.02, aboveHem(y, z)) + 0.3 * smoothstep(WAIST - 0.06, WAIST - 0.03, y),
+  firmness: (x, y, z) => 0.5 + 0.48 * gusset(x, y) + 0.3 * smoothstep(0.04, 0.02, aboveHem(y, z)) + 0.3 * smoothstep(WAIST - 0.06, WAIST - 0.03, y),
   hold: (_x, y) => Math.max(SHAPE_MEMORY, smoothstep(WAIST - 0.06, WAIST - 0.03, y)),
   give: (_x, y) => 0.004 + 0.01 * smoothstep(0.9, 0.82, y) + 0.018 * smoothstep(0.88, 0.62, y),
-  // In front the shirt lies over a raised thigh as well.
-  tucked: (_x, y, z) => (z > 0 ? smoothstep(0.75, 0.82, y) : smoothstep(0.87, 0.93, y)),
+  // In front the shirt lies over a raised thigh as well. It goes over from the one to the other gradually, or a step shows down his side.
+  tucked: (_x, y, z) => lerp(smoothstep(0.84, 0.94, y), smoothstep(0.72, 0.86, y), smoothstep(-0.08, 0.08, z)),
   hem: () => 1,
   hemThickness: 1,
   evenEdges: 0.009,
