@@ -1,14 +1,16 @@
 import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { cameraProjectionMatrix, clamp, dot, fract, length, mix, modelViewMatrix, normalize, positionGeometry, select, smoothstep, sqrt, varying, vec3, vec4 } from 'three/tsl';
+import { cameraProjectionMatrix, clamp, dot, fract, hash, length, mix, modelViewMatrix, normalize, positionGeometry, select, smoothstep, sqrt, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { valueNoise } from '../../character/materials/surface';
 import type { Puff } from '../../substance';
 import { paintOf } from '../drawing/colours';
 
-/** One puff in so many is drawn, and small ones that much bigger, so that each can be seen. None gets bigger than `most`, in metres. */
+/** One puff in so many is drawn, and small ones that much bigger, so that each can be seen. It swells by so much more, in metres, by the time it is gone. None gets bigger than `most`, in metres. */
 const ONE_IN = 6;
-const BIGGER = { times: 2, more: 0.015, most: 0.095 };
+const BIGGER = { times: 2, more: 0.012, swells: 0.035, most: 0.095 };
 /** Puffs that make one thread are numbered in order, about that far apart. Going by it spaces out those that are drawn. */
 const APART = 0.045;
+/** How far out of line a puff strays by the time it is gone, in metres. In line, they would draw the thread they are let go in. */
+const STRAYS = 0.09;
 /** Towards the lamps, as the camera sees it. */
 const LIT_FROM = normalize(vec3(-0.35, 0.85, 0.4));
 
@@ -16,9 +18,10 @@ const LIT_FROM = normalize(vec3(-0.35, 0.85, 0.4));
 export function softPuffs({ at, radius, age, seed }: Puff): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
   const turn = seed.div(APART * ONE_IN);
-  const grown = radius.mul(BIGGER.times).add(BIGGER.more);
+  const grown = radius.mul(BIGGER.times).add(BIGGER.more).add(age.mul(BIGGER.swells));
   const size = select(fract(turn).lessThan(1 / ONE_IN), grown.div(grown.div(BIGGER.most).pow(2).add(1).sqrt()), 0);
-  const centre = modelViewMatrix.mul(vec4(at, 1));
+  const straying = vec2(hash(turn.floor()), hash(turn.floor().add(0.5))).sub(0.5).mul(age.sqrt().mul(STRAYS));
+  const centre = modelViewMatrix.mul(vec4(at, 1)).add(vec4(straying, 0, 0));
   material.positionNode = at;
   material.vertexNode = cameraProjectionMatrix.mul(vec4(centre.xy.add(positionGeometry.xy.mul(size)), centre.zw));
 
