@@ -115,7 +115,7 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
   it.each(Object.entries(BLOWS))('reels from a blow %s in the middle of anything, and then from another', (_, blow) => {
     for (const act of ACT_NAMES) for (const later of [0.1, 0.4]) {
       const [first, second] = [START + later, START + later + 0.13];
-      const samples = perform([LEGS[legs](0), press(START, act), struck(first, blow), struck(second, blow)], second + 1);
+      const samples = perform([LEGS[legs](0), press(START, act), struck(first, blow), struck(second, blow)], second + 1.6);
       expectToReelCleanly(samples, [first, second]);
       expectRoomForTheIqos(samples);
     }

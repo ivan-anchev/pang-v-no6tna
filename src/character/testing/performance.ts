@@ -27,7 +27,7 @@ export function elbowBend({ upperArmR, forearmR, handR }: Joints): number {
   return forearmR.clone().sub(upperArmR).angleTo(handR.clone().sub(forearmR));
 }
 
-/** Something done at the controls or to him, seconds after the start. */
+/** Something done at the controls or to him, seconds after the start. A blow goes over him while he is down. */
 export type Input = { at: number } & ({ press: Press } | { hold: Partial<Held> } | { blow: Blow });
 
 export const press = (at: number, what: Press): Input => ({ at, press: what });
@@ -69,7 +69,9 @@ export class Performer {
       while (waiting[0] && waiting[0].at <= time + 1e-9) {
         const input = waiting.shift()!;
         if ('press' in input) animator.press(input.press);
-        else if ('blow' in input) animator.take(input.blow);
+        else if ('blow' in input) {
+          if (!animator.isDown) animator.take(input.blow);
+        }
         else animator.steer({ walk: null, crouch: false, ...input.hold });
       }
       const joints = this.jointsOf(animator, facing);

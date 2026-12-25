@@ -24,9 +24,9 @@ export class Idling {
 
   constructor(private readonly sway: Sway) {}
 
-  /** `pose` with the sway on top. */
+  /** `pose` with the sway on top. A man who has been knocked off his feet lies still. */
   apply(pose: Pose): Pose {
-    const share = smoothstep(0, 1, this.stirring);
+    const share = smoothstep(0, 1, this.stirring) * (1 - pose.kick[2]);
     return combinePoses([addPose(pose, this.sway(0)), addPose(pose, this.sway(this.time))], (still, swaying) => lerp(still, swaying, share));
   }
 

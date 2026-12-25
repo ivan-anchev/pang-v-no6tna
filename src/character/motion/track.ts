@@ -55,14 +55,14 @@ export function createMove(base: Pose, duration: number, keys: readonly Key[], t
 /** How far each channel would get by its first key at the speed a blow gives it: more than all the way, so it slows down from the start. */
 const KNOCKED = 2.2;
 
-/** A move a blow starts: he doesn't ease into it, everything sets off at full speed. It ends like any other, `travel` metres further on. */
-export function createRecoil(base: Pose, duration: number, keys: readonly Key[], travel = 0, courses: Courses = {}): Move {
-  const speed = mapPose(base, (value, channel) => {
+/** A move a blow starts: he doesn't ease into it, everything sets off at full speed. It ends like any other, `travel` metres further on. The blow finds him in `found`. */
+export function createRecoil(base: Pose, duration: number, keys: readonly Key[], travel = 0, courses: Courses = {}, found = base): Move {
+  const speed = mapPose(found, (value, channel) => {
     const first = keys.find(({ pose }) => pose[channel]);
     const aim = first?.pose[channel];
     return first && aim ? perSecond(value, aim, first.time / KNOCKED) : [0, 0, 0];
   });
-  const framed: Key[] = [{ time: 0, pose: base, speed }, ...keys, { time: duration, pose: movedForward(base, travel) }];
+  const framed: Key[] = [{ time: 0, pose: found, speed }, ...keys, { time: duration, pose: movedForward(base, travel) }];
   return playing(base, duration, travel, (channel) => courses[channel] ?? throughKeys(valuesOf(channel, framed)));
 }
 

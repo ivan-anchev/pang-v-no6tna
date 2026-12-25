@@ -6,9 +6,11 @@ import { footsteps, type Course } from './courses';
 import { guardOnChest } from './thrown-leg';
 import type { Move } from './track';
 
-/** The ways he can reel from a blow. */
-export const REELS = ['head-light', 'head-heavy', 'body-light', 'body-heavy'] as const;
+/** The ways he can reel from a blow. A sweep takes his feet from under him, and one that lands while he is `aloft` costs him his jump. */
+export const REELS = ['head-light', 'head-heavy', 'body-light', 'body-heavy', 'legs-light', 'sweep', 'aloft'] as const;
 export type ReelName = (typeof REELS)[number];
+/** The ones he lands on his back from. */
+type FallName = Extract<ReelName, 'sweep' | 'aloft'>;
 
 /** A blow as he feels it. */
 export interface Blow {
@@ -21,19 +23,30 @@ export interface Blow {
 /** One that comes level from right in front of him. */
 export const STRAIGHT_AT_HIM: Vec3 = [0, 0, -1];
 
+/** What a blow does to him, all the way back to how he stood. */
+export interface Reeling extends Move {
+  /** When he is back on his feet, if it took him off them: nobody can hit him before. 0 if he kept them. */
+  downUntil: number;
+}
+
 export interface Reel {
   /** How far it throws him back, in metres. */
   push: number;
-  /** All of him, from the blow until he is back as he was, `travel` metres further on. `way` is the way the blow was going. */
-  create: (travel: number, way: Vec3) => Move;
+  /** All of him, from the blow until he is back as he was, `travel` metres further on. `way` is the way the blow was going, and `rise` how high off the floor he was, in metres. */
+  create: (travel: number, way: Vec3, rise: number) => Reeling;
 }
 
-/** On his feet, and down. */
-export type Reels = Record<ReelName, Record<Exclude<Stance, 'airborne'>, Reel>>;
+/** On his feet, and down. A fall is the same from either. */
+export type Reels = Record<Exclude<ReelName, FallName>, Record<Exclude<Stance, 'airborne'>, Reel>> & Record<FallName, Reel>;
 
 export function reelFrom(reels: Reels, { zone, force }: Blow, stance: Stance): Reel {
-  const name = `${zone === 'head' ? 'head' : 'body'}-${force}` as const;
-  return reels[name][stance === 'low' ? 'low' : 'standing'];
+  if (stance === 'airborne') return reels.aloft;
+  if (zone === 'legs') return reelNamed(reels, force === 'light' ? 'legs-light' : 'sweep', stance);
+  return reelNamed(reels, `${zone === 'head' ? 'head' : 'body'}-${force}`, stance);
+}
+
+export function reelNamed(reels: Reels, name: ReelName, stance: Exclude<Stance, 'airborne'>): Reel {
+  return name === 'sweep' || name === 'aloft' ? reels[name] : reels[name][stance];
 }
 
 /** What a blow of full strength adds to how he stands: one straight at him, one going to his left, and one from above. One the other way does the opposite. */
@@ -71,7 +84,7 @@ export function staggering(base: Pose, travel: number, steps: readonly Stagger[]
   return { footL: stepsOf('footL'), footR: stepsOf('footR') };
 }
 
-/** `move` with the hand he guards with going wherever his chest does, moved by `off` as his chest sees it. */
-export function withHandOnChest(base: Pose, move: Move, off: Course): Move {
-  return { ...move, sample: (time) => guardOnChest(move.sample(time), base, off(time)) };
+/** `move` with the hand he guards with going wherever his chest does, moved by `off` as his chest sees it. A blow that takes him off his feet has him back on them by `downUntil`. */
+export function withHandOnChest(base: Pose, move: Move, off: Course, downUntil = 0): Reeling {
+  return { ...move, sample: (time) => guardOnChest(move.sample(time), base, off(time)), downUntil };
 }

@@ -42,7 +42,7 @@ export class Referee {
   watch(were: Pair<Presence>, are: Pair<Presence>): Landing | null {
     const landings = CORNERS.flatMap((by) => {
       const { strike } = are[by];
-      if (!strike?.live || this.landed[by] === strike.id) return [];
+      if (!strike?.live || !are[across(by)].canBeHit || this.landed[by] === strike.id) return [];
       const reached = firstReached(were, are, by, strike);
       return reached ? [{ share: reached.contact.share, id: strike.id, hit: hitFrom(by, strike, reached) }] : [];
     });

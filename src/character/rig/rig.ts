@@ -1,7 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { bladeFollowing, pointArm } from './arm';
-import type { Pose, Posture } from './pose';
+import { outOfStance, type Pose, type Posture } from './pose';
 import { BENDS, softExcess, trunkBend, turnOf } from './trunk';
 import {
   BIND_JOINTS, BONE_NAMES, FINGERS, PHALANGES, SIDES, bindHandFrame, createBones,
@@ -144,11 +144,11 @@ export class Rig {
     return this.holding.hand;
   }
 
-  /** His arms go where the posture's `arms` have them, however he stands. In a kick they stay with his chest instead. */
+  /** His arms go where the posture's `arms` have them, however he stands. In a kick or a fall they stay with his chest instead. */
   apply({ pose, arms }: Posture): void {
     const meant = this.poseShoulders(arms);
     const shoulders = arms === pose ? meant : this.poseShoulders(pose);
-    const withChest = arms.kick[0] + arms.kick[1];
+    const withChest = outOfStance(arms);
     this.poseGuardingArm(arms, meant, shoulders, withChest);
     this.posePunchingArm(arms, meant.chest.clone().slerp(shoulders.chest, withChest));
     for (const side of SIDES) this.poseLeg(pose, side);

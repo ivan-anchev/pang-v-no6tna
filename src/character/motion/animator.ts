@@ -6,7 +6,7 @@ import { Heft } from './heft';
 import { Idling } from './idle';
 import { LegsLayer, type AskedLegs, type Held, type Leaving, type Legs, type Room } from './legs';
 import type { ActName, Hands, MoveSet } from './move-set';
-import { STRAIGHT_AT_HIM, reelFrom, type Blow, type ReelName } from './reel';
+import { STRAIGHT_AT_HIM, reelFrom, reelNamed, type Blow, type ReelName } from './reel';
 
 /** What plays once when asked for. */
 export type Press = ActName | Leaving;
@@ -23,7 +23,7 @@ export interface Moment {
   hands: Hands;
   legsTime: number;
   handsTime: number;
-  /** Reeling from a blow instead, on his feet or down as `legs` has him. */
+  /** Reeling from a blow instead, that found him as `legs` has him. */
   reel?: { name: ReelName; time: number };
 }
 
@@ -66,12 +66,17 @@ export class Animator {
 
   /** How far forward his weight is, in the same metres. It glides where `place` steps. */
   get whereabouts(): number {
-    return this.legs.place + this.legs.poseIn(0).hips[2] - this.moves.guard.hips[2];
+    return this.legs.whereabouts;
+  }
+
+  /** Whether a blow has taken him off his feet and he isn't back on them. */
+  get isDown(): boolean {
+    return this.legs.isDown;
   }
 
   /** How far his hips are above where they are in his guard, in metres; below it is negative. */
   get rise(): number {
-    return this.legs.poseIn(0).hips[1] - this.moves.guard.hips[1];
+    return this.legs.rise;
   }
 
   /** Starts a move at once, or as soon as he can if that is within a moment. */
@@ -122,7 +127,7 @@ export class Animator {
     this.hands.seek(hands, handsTime);
     const { footwork } = this.hands;
     if (footwork) this.legs.seekAlong(footwork, handsTime);
-    if (reel) this.legs.seekReel(this.moves.reels[reel.name][legs === 'crouch' ? 'low' : 'standing'], STRAIGHT_AT_HIM, reel.time);
+    if (reel) this.legs.seekReel(reelNamed(this.moves.reels, reel.name, legs === 'crouch' ? 'low' : 'standing'), STRAIGHT_AT_HIM, reel.time);
     this.idling.seek(legs === 'stand' || legs === 'crouch' ? legsTime : 0, this.isStriking);
     this.heft.settle(this.bearing(), this.place);
   }

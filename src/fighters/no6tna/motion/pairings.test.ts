@@ -71,7 +71,7 @@ describe.each(FACINGS)('facing %s', (facing) => {
     it.each(Object.entries(BLOWS))('reels from a blow %s in the middle of anything, and then from another', (_, blow) => {
       for (const act of ACT_NAMES) for (const later of [0.1, 0.4]) {
         const [first, second] = [starts[0]! + later, starts[0]! + later + 0.13];
-        expectToHoldTogether(perform([LEGS[legs](0), press(starts[0]!, act), struck(first, blow), struck(second, blow)], second + 1), [first, second]);
+        expectToHoldTogether(perform([LEGS[legs](0), press(starts[0]!, act), struck(first, blow), struck(second, blow)], second + 1.6), [first, second]);
       }
     });
   });

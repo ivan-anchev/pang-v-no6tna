@@ -26,15 +26,15 @@ class Dummy implements Combatant {
   /** What it was hit by broke off its punch. */
   private brokenOff = false;
 
-  constructor(private readonly x: number, private readonly towards: 1 | -1, private readonly punches: readonly Punch[] = [], private readonly zones: readonly Zone[] = ['head', 'chest', 'belly', 'legs']) {}
+  constructor(private readonly x: number, private readonly towards: 1 | -1, private readonly punches: readonly Punch[] = [], private readonly zones: readonly Zone[] = ['head', 'chest', 'belly', 'legs'], private readonly canBeHit = true) {}
 
   get presence(): Presence {
     const targets = this.zones.map((zone) => ({ zone, shape: ball([this.x, HEIGHTS[zone], 0], 0.12) }));
     const id = this.punches.findIndex(({ from, until }) => this.time >= from && this.time <= until);
     const punch = this.punches[id];
-    if (!punch || this.brokenOff) return { targets, strike: null };
+    if (!punch || this.brokenOff) return { targets, canBeHit: this.canBeHit, strike: null };
     const at: Vec3 = [this.x + this.towards * punch.speed * (this.time - punch.from), punch.height, 0];
-    return { targets, strike: { id, force: punch.force, live: true, shapes: [ball(at, 0.05)] } };
+    return { targets, canBeHit: this.canBeHit, strike: { id, force: punch.force, live: true, shapes: [ball(at, 0.05)] } };
   }
 
   advance = (seconds: number) => void (this.time += seconds);
@@ -88,8 +88,8 @@ describe.each([['to the right', 1], ['to the left', -1]] as const)('a blow going
     expect(fight(striker(punch({ until: 0.19 })), other(1.03))).toHaveLength(1);
   });
 
-  it('misses a man who is down for good', () => {
-    expect(fight(striker(punch()), other(1, []))).toEqual([]);
+  it('goes over a man who is down', () => {
+    expect(fight(striker(punch()), new Dummy(towards, -towards as 1 | -1, [], undefined, false))).toEqual([]);
   });
 });
 
@@ -103,7 +103,7 @@ it('counts the zone it reaches first when it goes through two', () => {
   const man = new Dummy(1, -1);
   const leaning: Combatant = {
     get presence() {
-      return { targets: man.presence.targets.map((target) => (target.zone === 'head' ? { ...target, shape: ball([0.8, 1.45, 0], 0.12) } : target)), strike: null };
+      return { targets: man.presence.targets.map((target) => (target.zone === 'head' ? { ...target, shape: ball([0.8, 1.45, 0], 0.12) } : target)), canBeHit: true, strike: null };
     },
     advance: man.advance, takeBack: man.takeBack, land: man.land, take: man.take,
   };

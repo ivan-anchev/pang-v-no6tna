@@ -35,7 +35,8 @@ export interface Strike {
 }
 
 export interface Presence {
-  /** None while nobody may hit him. */
   targets: readonly Target[];
+  /** Nobody may hit him while he isn't: from when a blow takes him off his feet until he is back on them. */
+  canBeHit: boolean;
   strike: Strike | null;
 }

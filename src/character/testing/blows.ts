@@ -13,4 +13,6 @@ export const BLOWS = {
   'straight at his chest, light': { zone: 'chest', force: 'light', way: [0, 0, -1] },
   'at his belly from his right, heavy': { zone: 'belly', force: 'heavy', way: [HALF, 0, -HALF] },
   'straight at his belly, heavy': { zone: 'belly', force: 'heavy', way: [0, 0, -1] },
+  'at his legs from his left, light': { zone: 'legs', force: 'light', way: [-HALF, 0, -HALF] },
+  'at his legs from his right, heavy': { zone: 'legs', force: 'heavy', way: [HALF, 0, -HALF] },
 } satisfies Record<string, Blow>;

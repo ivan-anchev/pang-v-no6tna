@@ -6,7 +6,7 @@ import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
 import type { Step } from './box-step';
 import type { MoveSet } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
-import type { Reel } from './reel';
+import type { Reel, Reeling } from './reel';
 import { Remembered } from './remembered';
 import type { Stride } from './stride';
 import type { Move } from './track';
@@ -60,6 +60,8 @@ export class LegsLayer {
   private readonly early = new Remembered<Leaving>();
   /** How he was held when he last struck or was struck. */
   private struckFrom: Stance = 'standing';
+  /** When he is back on his feet from the last blow that took him off them, in seconds from when it landed. */
+  private downUntil = 0;
 
   constructor(private readonly moves: MoveSet, private readonly onTakeOff: (how: Leaving) => void) {
     this.standing = holding(moves.guard);
@@ -83,9 +85,25 @@ export class LegsLayer {
     return isLeaving(this.current) ? Math.max(0, (this.moves[this.current]?.lands ?? 0) - this.time) : 0;
   }
 
+  /** Whether a blow has taken him off his feet and he isn't back on them. */
+  get isDown(): boolean {
+    return this.current === 'reel' && this.time < this.downUntil;
+  }
+
   /** Metres forward of where he was put. `poseIn` is relative to this. */
   get place(): number {
     return this.standsAt;
+  }
+
+  /** How far forward his weight is, in the same metres. A man who is down still takes up the place where he will get up. */
+  get whereabouts(): number {
+    const gone = this.poseIn(0).hips[2] - this.moves.guard.hips[2];
+    return this.standsAt + (this.isDown ? Math.max(gone, this.move.travel) : gone);
+  }
+
+  /** How far his hips are above where they are in his guard, in metres; below it is negative. */
+  get rise(): number {
+    return this.poseIn(0).hips[1] - this.moves.guard.hips[1];
   }
 
   steer(held: Held): void {
@@ -121,9 +139,10 @@ export class LegsLayer {
 
   /** All of him reels from a blow that goes `way`, out of whatever he was doing. Returns for how many seconds. */
   reel(how: Reel, way: Vec3): number {
-    this.struckFrom = this.stance;
+    const [stance, rise] = [this.stance, this.rise];
     this.early.forget();
-    this.play('reel', () => this.reelingBack(how, way));
+    this.play('reel', () => this.reelingBack(how, way, rise));
+    this.struckFrom = this.downUntil > 0 ? 'standing' : stance;
     return this.move.duration;
   }
 
@@ -163,9 +182,10 @@ export class LegsLayer {
 
   /** Puts him at one moment of reeling from a blow, out of the way `seek` has left him. */
   seekReel(how: Reel, way: Vec3, time: number): void {
-    this.struckFrom = this.stance;
+    const [stance, rise] = [this.stance, this.rise];
     this.current = 'reel';
-    this.move = this.reelingBack(how, way);
+    this.move = this.reelingBack(how, way, rise);
+    this.struckFrom = this.downUntil > 0 ? 'standing' : stance;
     this.time = time;
   }
 
@@ -191,8 +211,10 @@ export class LegsLayer {
   }
 
   /** Thrown back as far as there is room for. */
-  private reelingBack({ push, create }: Reel, way: Vec3): Move {
-    return create(-push * this.shareOf(-push, this.standsAt), way);
+  private reelingBack({ push, create }: Reel, way: Vec3, rise: number): Reeling {
+    const reeling = create(-push * this.shareOf(-push, this.standsAt), way, Math.max(0, rise));
+    this.downUntil = reeling.downUntil;
+    return reeling;
   }
 
   /** Whether he is in the middle of the footwork of something quick. Only what takes him off the floor breaks that off. */
