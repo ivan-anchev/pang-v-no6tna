@@ -27,9 +27,9 @@ const SCROLL = { turns: 1.45, inner: 0.35 };
 /** Half the width and half the height of what lips leave open, in metres. */
 const LIPS = { wide: 0.012, high: 0.0045 };
 /** What a jet loses of its speed on the way, per metre, how much wider it gets for each metre it goes, and how fast warm breath rises, in metres a second. */
-const JET = { slows: 2.7, spreads: 0.2, rises: 0.075 };
+const JET = { slows: 1.8, spreads: 0.17, rises: 0.06 };
 /** The eddies it breaks up into: how big, in metres, how fast they turn against how fast it still goes, and in air that is all but still, in metres a second. */
-const TURNS = [{ size: 0.055, share: 0.3, still: 0.085 }, { size: 0.026, share: 0.13, still: 0.035 }] as const;
+const TURNS = [{ size: 0.14, share: 0.07, still: 0.13 }, { size: 0.055, share: 0.3, still: 0.085 }, { size: 0.026, share: 0.13, still: 0.035 }] as const;
 /** How soon the first of them have formed, in seconds, and how fast they give way to others, per second. */
 const FORMS = { from: 0.015, to: 0.16 };
 const CHANGES = 1.6;
@@ -234,6 +234,8 @@ class SmokeLighting extends LightingModel {
 /** Seen from the side the eye goes along inside a sheet, and it looks thicker by at most this much. Its very edge is soft, and gets softer as the smoke spreads: how far round it that shows, new and at its oldest. */
 const EDGE_ON = 4;
 const SOFT = { new: 0.22, old: 0.85 };
+/** The air mixes into it from the first moment on: how many times thinner that alone has made a sheet by the end. */
+const THINS = 3.5;
 
 function createSmokeMaterial({ thick, colour }: PlumeLook): NodeMaterial {
   const material = Object.assign(new NodeMaterial(), { transparent: true, depthWrite: false, side: DoubleSide, lights: true });
@@ -249,7 +251,7 @@ function createSmokeMaterial({ thick, colour }: PlumeLook): NodeMaterial {
   const holds = smoothstep(torn.sub(0.12), torn.add(0.42), grain).mul(grain.mul(1.5).add(0.2));
   const facing = outwards().dot(positionViewDirection).abs();
   const edge = smoothstep(0, mix(float(SOFT.new), float(SOFT.old), age), facing);
-  const gone = smoothstep(0.22, 1, age).oneMinus();
+  const gone = float(1).sub(age).div(age.mul(THINS).add(1));
   const depth = left.mul(holds).mul(gone).mul(edge).mul(thick).div(facing.max(1 / EDGE_ON));
   material.colorNode = vec4(vec3(...colour), exp(depth.negate()).oneMinus().mul(inFront()));
   return material;
