@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "bake": "node tooling/bake.ts",
     "capture": "node scripts/capture.mjs",
     "still": "node scripts/still.mjs",
     "pack-hair": "node tooling/pack-hair.ts",

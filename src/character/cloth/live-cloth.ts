@@ -1,18 +1,19 @@
 import { BufferAttribute, BufferGeometry } from 'three';
-import type { ComputeNode, WebGPURenderer } from 'three/webgpu';
+import type { WebGPURenderer } from 'three/webgpu';
 import type { BodyPart } from '../body/body-part';
 import { toClothGeometry } from '../to-buffer-geometry';
-import type { Garment } from '../outfit/garment';
+import { aside } from '../aside';
+import { letPageDraw } from '../let-page-draw';
 import { ClothMemory } from './buffers';
-import { layOutCloth, layOutSurface } from './layout';
+import type { ClothesLayout } from './layout';
 import { ClothMotion, type Wearer } from './motion';
 import { ClothSurface } from './surface';
 import type { WornGarment } from './worn-garment';
 
 /** The longest the cloth goes without being pulled back into shape, in seconds. */
 const LONGEST_STEP = 1 / 110;
-/** Steps the cloth gets to find its shape when he is put somewhere in one jump. */
-const SETTLING_STEPS = 24;
+/** Steps the cloth gets to find its shape when he is put somewhere in one jump: so many rounds of so many. Each step of a round has passes of its own to be made ready, but every round uses the same. */
+const SETTLING = { rounds: 4, steps: 6 };
 
 /**
  * Clothes that move every frame. The way they were draped, blended and carried by his bones, is where they would hang if he
@@ -31,43 +32,48 @@ export class LiveCloth {
   private readonly motion: ClothMotion;
   private readonly memory = new ClothMemory();
 
-  constructor(private readonly renderer: WebGPURenderer, worn: readonly WornGarment[], body: readonly BodyPart[]) {
-    const garments = worn.map(({ garment }) => garment);
-    const cloth = layOutCloth(garments);
-    const skin = layOutSurface(garments, cloth.starts);
-    this.motion = new ClothMotion(worn, cloth, body, this.memory);
-    this.surface = new ClothSurface(this.motion, cloth.count, skin, flatOf(garments), this.memory);
-    this.geometry = toClothGeometry(garments.map(({ surface }) => surface.extras), skin.indices);
-    this.pieces = skin.pieces.map(({ from, count }) => partOf(this.geometry, from, count));
-    this.metal = this.geometry.clone().setIndex(new BufferAttribute(skin.metal, 1));
+  private constructor(private readonly renderer: WebGPURenderer, { cloth, hanging, surface, flat, extras }: ClothesLayout, body: readonly BodyPart[]) {
+    this.motion = new ClothMotion(hanging, cloth, body, this.memory);
+    this.surface = new ClothSurface(this.motion, cloth.count, surface, flat, this.memory);
+    this.geometry = toClothGeometry(surface.count, surface.indices, extras);
+    this.pieces = surface.pieces.map(({ from, count }) => partOf(this.geometry, from, count));
+    this.metal = this.geometry.clone().setIndex(new BufferAttribute(surface.metal, 1));
+  }
+
+  /** The garments he wears, laid out and ready on the graphics card. He has to be settled before they are seen. */
+  static async create(renderer: WebGPURenderer, worn: readonly WornGarment[], body: readonly BodyPart[]): Promise<LiveCloth> {
+    const cloth = new LiveCloth(renderer, await aside('layOutClothes', worn.map(({ garment, drapes }) => ({ garment, drapes }))), body);
+    await cloth.warmUp();
+    return cloth;
+  }
+
+  /** Runs every pass once, each by itself: the first time they take long to get ready. */
+  private async warmUp(): Promise<void> {
+    for (const pass of [...this.motion.everyPass(SETTLING.steps), ...this.surface.passes]) {
+      this.renderer.compute(pass);
+      await letPageDraw();
+    }
   }
 
   /** Moves the clothes on by `seconds`, in which his body went to where `wearer` says. */
   advance(seconds: number, wearer: Wearer): void {
     // When no time has gone by they stay where they are, but where they were before is there too by now: else they would smear for as long as time stands still.
     if (seconds === 0) return void this.renderer.compute(this.surface.passes);
-    this.run(this.motion.advance(wearer, seconds, Math.max(1, Math.ceil(seconds / LONGEST_STEP - 1e-6))));
+    const steps = Math.max(1, Math.ceil(seconds / LONGEST_STEP - 1e-6));
+    this.renderer.compute([...this.motion.advance(wearer, seconds, steps), ...this.surface.passes]);
   }
 
   /** Lets the clothes hang still on him where he is now, for when he has been put there in one jump. */
   settle(wearer: Wearer): void {
-    this.run(this.motion.settle(wearer, SETTLING_STEPS * LONGEST_STEP, SETTLING_STEPS));
-    // Once more, so that the frame before this one also shows him here, and nothing trails behind the jump.
-    this.renderer.compute(this.surface.passes);
+    this.renderer.compute(this.motion.hangStill(wearer));
+    for (let round = 0; round < SETTLING.rounds; round++) this.renderer.compute(this.motion.goOn(SETTLING.steps * LONGEST_STEP, SETTLING.steps));
+    // Twice, so that the frame before this one also shows him here, and nothing trails behind the jump.
+    for (let frame = 0; frame < 2; frame++) this.renderer.compute(this.surface.passes);
   }
 
   dispose(): void {
     this.memory.release();
   }
-
-  private run(motion: ComputeNode[]): void {
-    this.renderer.compute([...motion, ...this.surface.passes]);
-  }
-}
-
-/** Where each vertex of their surfaces was before they were worn. */
-function flatOf(garments: readonly Garment[]): Float32Array {
-  return Float32Array.from(garments.flatMap(({ surface }) => [...surface.extras['aCloth']!.array]));
 }
 
 /** Some of a geometry's triangles, on the same vertices. */

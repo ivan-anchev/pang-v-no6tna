@@ -113,6 +113,7 @@ export class Match implements MatchView {
       man.brace(false);
       man.steer(NOTHING.held);
       man.tire(0);
+      man.standEasy(false);
     }
     return new Exchange(this.men, (hit) => this.judge(hit));
   }

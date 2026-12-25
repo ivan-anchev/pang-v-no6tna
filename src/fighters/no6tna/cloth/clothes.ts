@@ -1,10 +1,11 @@
-import { Group, type Texture } from 'three';
+import { Group } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { attribute, smoothstep } from 'three/tsl';
 import { LiveCloth } from '../../../character/cloth/live-cloth';
 import { hangOf, showCloth } from '../../../character/cloth/wear';
 import type { Follower, Stance } from '../../../character/following';
 import { createCottonMaterial, type CottonLook } from '../../../character/materials/cotton';
+import type { Fabric } from '../../../character/materials/fabric';
 import { PoseProximity } from '../../../character/rig/pose-proximity';
 import type { Rig } from '../../../character/rig/rig';
 import { BODY } from '../body/build';
@@ -25,17 +26,18 @@ const COTTONS = [{ look: JERSEY }, { look: TWILL, under: underShirt }];
 /** The T-shirt and shorts he wears. */
 export class Clothes implements Follower {
   readonly object = new Group();
-  private readonly cloth: LiveCloth;
-  private readonly closeness: PoseProximity[];
 
-  /** The scans are of what the shirt and the shorts are made of. */
-  constructor(renderer: WebGPURenderer, parts: Parts, rig: Rig, scans: readonly [Texture, Texture]) {
-    const worn = wornGarments(parts);
-    this.cloth = new LiveCloth(renderer, worn, BODY);
-    this.closeness = worn.map(({ postures, movedBy }) => new PoseProximity(postures, movedBy, rig));
-    const { surface, pieces } = this.cloth;
+  private constructor(private readonly cloth: LiveCloth, private readonly closeness: readonly PoseProximity[], fabrics: readonly [Fabric, Fabric]) {
+    const { surface, pieces } = cloth;
     const hang = hangOf(surface);
-    this.object.add(...COTTONS.map(({ look, under }, garment) => showCloth(surface, pieces[garment]!, createCottonMaterial(scans[garment]!, look, hang), { under })));
+    this.object.add(...COTTONS.map(({ look, under }, garment) => showCloth(surface, pieces[garment]!, createCottonMaterial(fabrics[garment]!, look, hang), { under })));
+  }
+
+  /** `fabrics` are what the shirt and the shorts are made of. */
+  static async create(renderer: WebGPURenderer, parts: Parts, rig: Rig, fabrics: Promise<readonly [Fabric, Fabric]>): Promise<Clothes> {
+    const worn = wornGarments(parts);
+    const closeness = worn.map(({ postures, movedBy }) => new PoseProximity(postures, movedBy, rig));
+    return new Clothes(await LiveCloth.create(renderer, worn, BODY), closeness, await fabrics);
   }
 
   advance(seconds: number, stance: Stance): void {

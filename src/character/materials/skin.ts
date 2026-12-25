@@ -21,12 +21,17 @@ const NAIL_ROUGHNESS = 0.36;
 /** About how many metres of his face the relief map covers from edge to edge, and how far it can rise from one of its pixels to the next, in metres. */
 const RELIEF = { spans: 0.4, step: 0.00006, pixels: [4096, 2048] } as const;
 
+/** Skin rougher than `dry` has no oil on it; from `wet` down it has all it gets. */
+const OILY = { dry: 0.66, wet: 0.55 } as const;
+
 /** Photographed skin, looked up by `uv`, on cheeks that lag behind his head. */
 interface Face {
   cheeks: Moving;
   /** How freely the skin gives at a point of the bind pose, from 0 to 1. */
   gives: (at: Node<'vec3'>) => Node<'float'>;
 
+  /** How much smoother oil makes the skin where it is smoothest already, as roughness from 0. */
+  oil: number;
   albedo: Texture;
   /** Red and green: how the skin rises across and down the map. Blue: how open its pores and lines are, 0.5 where it is level. */
   relief: Texture;
@@ -108,11 +113,12 @@ function blotches(): Node<'vec3'> {
   return vec3(1).sub(vec3(0.05, 0.26, 0.24).mul(blood)).sub(vec3(0.07, 0.22, 0.2).mul(flushed)).sub(vec3(0.12, 0.18, 0.2).mul(freckles));
 }
 
-function photographed({ albedo }: Face): SkinTraits {
+function photographed({ albedo, oil }: Face): SkinTraits {
   const [surface, tone] = [attribute('_surface', 'vec4'), texture(albedo, uv()).rgb.toVar()];
   // Where hair covers his skin the map is as dark as the hair, and hardly any light gets down to it.
   const uncovered = smoothstep(0.015, 0.09, luminance(tone));
-  return { tone, roughness: surface.x, open: surface.y.mul(uncovered), translucency: surface.z, pores: surface.w };
+  const roughness = surface.x.sub(smoothstep(OILY.dry, OILY.wet, surface.x).mul(oil));
+  return { tone, roughness, open: surface.y.mul(uncovered), translucency: surface.z, pores: surface.w };
 }
 
 /** Tilts `normal` by how `height`, in metres, changes from one pixel to the next. */

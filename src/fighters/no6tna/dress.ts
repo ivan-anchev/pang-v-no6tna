@@ -1,7 +1,8 @@
-import { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from 'three';
+import { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Object3D, type Texture } from 'three';
 import { MeshPhysicalNodeMaterial } from 'three/webgpu';
 import { BendingSkin } from '../../character/body/bending-skin';
 import type { Fitting, Outfit } from '../../character/definition';
+import { letPageDraw } from '../../character/let-page-draw';
 import { growBodyHair } from '../../character/materials/body-hair';
 import { loadFabric } from '../../character/materials/fabric';
 import { drawHands } from '../../character/materials/hands';
@@ -9,6 +10,7 @@ import { createSkinMaterial } from '../../character/materials/skin';
 import { createSockKnitMaterial } from '../../character/materials/sock-knit';
 import { skinRelief } from '../../character/materials/textures';
 import { createTrainerKnitMaterial } from '../../character/materials/trainer-knit';
+import type { SkinnedPart } from '../../character/skinned-part';
 import { toBufferGeometry } from '../../character/to-buffer-geometry';
 import { Clothes } from './cloth/clothes';
 import type { Parts } from './parts';
@@ -17,14 +19,20 @@ import { createBreath, createSmoke } from './props/smoke';
 
 /** A washed light-blue T-shirt, olive shorts and light trainers, with a joint in his right hand. */
 export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Promise<Outfit> {
-  const materials = createMaterials();
-  const clothes = new Clothes(renderer, parts, rig, await Promise.all([loadFabric('jersey'), loadFabric('twill')]));
+  const fabrics = Promise.all([loadFabric('jersey'), loadFabric('twill')]);
+  const [grain, clothes] = await Promise.all([skinRelief('hands'), Clothes.create(renderer, parts, rig, fabrics)]);
+  const materials = createMaterials(grain);
   const skin = new BendingSkin(parts.skin, materials.skin);
+  await letPageDraw();
   const onSkin = [skin, new BendingSkin(parts.socks, materials.sockKnit), new BendingSkin(parts.bracelet, materials.string)];
-  for (const upper of [parts.shoeUpperL, parts.shoeUpperR]) wear(upper, materials.trainerKnit);
-  for (const laces of [parts.shoeLacesL, parts.shoeLacesR]) wear(laces, materials.laces);
-  for (const foam of [parts.shoeMidsoleL, parts.shoeMidsoleR]) wear(foam, materials.foam);
-  for (const rubber of [parts.shoeOutsoleL, parts.shoeOutsoleR]) wear(rubber, materials.rubber);
+  const shoes: [SkinnedPart, Material][] = [
+    [parts.shoeUpperL, materials.trainerKnit], [parts.shoeUpperR, materials.trainerKnit], [parts.shoeLacesL, materials.laces], [parts.shoeLacesR, materials.laces],
+    [parts.shoeMidsoleL, materials.foam], [parts.shoeMidsoleR, materials.foam], [parts.shoeOutsoleL, materials.rubber], [parts.shoeOutsoleR, materials.rubber],
+  ];
+  for (const [part, material] of shoes) {
+    await letPageDraw();
+    wear(part, material);
+  }
   const [joint, smoke, breath] = [new Joint(), createSmoke(), createBreath()];
   rig.bones.handR.add(joint.object);
   return {
@@ -37,9 +45,9 @@ export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Pro
 
 type Materials = ReturnType<typeof createMaterials>;
 
-function createMaterials() {
+function createMaterials(grain: Texture) {
   return {
-    skin: createSkinMaterial(skinRelief('hands'), { hair: growBodyHair([0.045, 0.028, 0.02]), hands: drawHands({ nails: true, veins: 1 }) }),
+    skin: createSkinMaterial(grain, { hair: growBodyHair([0.045, 0.028, 0.02]), hands: drawHands({ nails: true, veins: 1 }) }),
     sockKnit: createSockKnitMaterial(0x8b8c8e),
     string: new MeshPhysicalNodeMaterial({ color: 0xa3121c, roughness: 0.8, specularIntensity: 0.4 }),
     trainerKnit: createTrainerKnitMaterial(0xa9acb0),

@@ -1,8 +1,10 @@
-import { LinearMipmapLinearFilter, RepeatWrapping, TextureLoader, type Texture } from 'three';
+import { RepeatWrapping, type Texture } from 'three';
 import type { Node } from 'three/webgpu';
 import { cross, dFdx, dFdy, dot, normalize, vec3 } from 'three/tsl';
 import type { Cut } from './cut';
+import { loadTexture } from './load-texture';
 import { triplanar } from './surface';
+import { creaseRelief } from './textures';
 
 /** Cloth scanned from real pieces. `fabrics/LICENSE.md` says whose. */
 const SCANS = {
@@ -14,12 +16,22 @@ const SCANS = {
 /** How much cloth a scan covers from edge to edge, in metres. */
 const ACROSS = 0.267;
 
-/** Red and green: how the cloth rises along the picture's right and up. Blue: how light it is, 0.5 on the whole. */
-export async function loadFabric(name: keyof typeof SCANS): Promise<Texture> {
-  const scan = await new TextureLoader().loadAsync(SCANS[name]);
+/** What cloth looks like from close by. */
+export interface Fabric {
+  /** Red and green: how the cloth rises along the picture's right and up. Blue: how light it is, 0.5 on the whole. */
+  scan: Texture;
+  /** How it creases when it is pushed together. The same for every cloth. */
+  creases: Texture;
+}
+
+export async function loadFabric(name: keyof typeof SCANS): Promise<Fabric> {
+  const [scan, creases] = await Promise.all([loadScan(name), creaseRelief()]);
+  return { scan, creases };
+}
+
+async function loadScan(name: keyof typeof SCANS): Promise<Texture> {
+  const scan = await loadTexture(SCANS[name]);
   scan.wrapS = scan.wrapT = RepeatWrapping;
-  scan.minFilter = LinearMipmapLinearFilter;
-  scan.anisotropy = 8;
   return scan;
 }
 

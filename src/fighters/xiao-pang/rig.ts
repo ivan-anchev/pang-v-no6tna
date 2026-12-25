@@ -1,7 +1,7 @@
-import { FIST_LETTING_GO } from '../../character/hands/letting-go';
+import { FIST_LETTING_GO, GRIP_LETTING_GO } from '../../character/hands/letting-go';
 import { fingersInCharacter, handToCharacter } from '../../character/hands/placement';
 import { BETWEEN_HIS_LIPS, HEAD_SPACE } from './head-seat';
-import { STICK_END } from './props/iqos';
+import { STICK_END, makingRoom } from './props/iqos';
 import { STATURE } from './stature';
 import { Rig, type Sip } from '../../character/rig/rig';
 
@@ -15,5 +15,5 @@ const WITH_THE_IQOS: Sip = {
 
 /** The rig with his own hands on it, and the IQOS in the left one. */
 export function createCharacterRig(): Rig {
-  return new Rig({ L: fingersInCharacter('L', 'grip'), R: fingersInCharacter('R', 'fist') }, FIST_LETTING_GO, { hand: 'L', ends: [handToCharacter('L', STICK_END)], sip: WITH_THE_IQOS }, STATURE);
+  return new Rig({ L: fingersInCharacter('L', 'grip'), R: fingersInCharacter('R', 'fist') }, FIST_LETTING_GO, { hand: 'L', ends: [handToCharacter('L', STICK_END)], sip: WITH_THE_IQOS, play: { lettingGo: GRIP_LETTING_GO, opens: makingRoom } }, STATURE);
 }

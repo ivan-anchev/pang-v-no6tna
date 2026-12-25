@@ -2,7 +2,7 @@ import { constants, createReadStream, existsSync } from 'node:fs';
 import { cp, readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import type { Connect, Plugin } from 'vite';
-import { bakeParts } from './bake-parts.ts';
+import { findParts } from './bake-parts.ts';
 
 /** One folder for each fighter. */
 const PRIVATE_FILE = /^\/local-assets\/[\w-]+\/[\w-]+\.\w+$/;
@@ -48,24 +48,29 @@ const PARTS_MODULE = 'virtual:baked-parts/';
 const RESOLVED = `\0${PARTS_MODULE}`;
 const BAKED_ROUTE = '/@baked/';
 
-/** `import url from 'virtual:baked-parts/<fighter>'` gives the address of his parts, which are made now if the code that makes them has changed. */
+/** `import url from 'virtual:baked-parts/<fighter>'` gives the address of his parts. Nothing starts without the ones that the code makes now. The unit tests only read the address. */
 export function bakedParts(fighters: readonly string[]): Plugin {
   let building = false;
+  let testing = false;
   const files = new Map<string, string>();
   return {
     name: 'baked-parts',
-    configResolved: ({ command }) => void (building = command === 'build'),
+    configResolved({ command, mode }) {
+      building = command === 'build';
+      testing = mode === 'test';
+    },
     resolveId: (id) => (id.startsWith(PARTS_MODULE) ? `\0${id}` : undefined),
     async load(id) {
       if (!id.startsWith(RESOLVED)) return undefined;
       const fighter = id.slice(RESOLVED.length);
-      const { hash, file, sources } = await bakeParts(fighter);
+      if (testing) return `export default ${JSON.stringify(`${BAKED_ROUTE}${fighter}.parts`)};`;
+      const { name, file, sources } = await findParts(fighter);
       if (building) {
         const asset = this.emitFile({ type: 'asset', name: `${fighter}.parts`, source: await readFile(file) });
         return `export default import.meta.ROLLUP_FILE_URL_${asset};`;
       }
       for (const source of sources) this.addWatchFile(source);
-      const address = `${BAKED_ROUTE}${fighter}-${hash}.parts`;
+      const address = `${BAKED_ROUTE}${name}`;
       files.set(address, file);
       return `export default ${JSON.stringify(address)};`;
     },
@@ -77,8 +82,8 @@ export function bakedParts(fighters: readonly string[]): Plugin {
         response.setHeader('Cache-Control', 'max-age=31536000, immutable');
         createReadStream(file).pipe(response);
       });
-      // Before the server says it is ready, so that the first page doesn't wait for it. The unit tests start one without HTTP and need no parts.
-      if (httpServer) for (const fighter of fighters) await bakeParts(fighter);
+      // The unit tests start one without HTTP.
+      if (httpServer) for (const fighter of fighters) await findParts(fighter);
     },
   };
 }

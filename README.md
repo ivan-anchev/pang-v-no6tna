@@ -13,15 +13,17 @@ Needs Node 22 or newer, pnpm, and a browser with WebGPU: a current Chrome, Edge,
 
 ```sh
 pnpm install
+pnpm bake       # cuts and drapes their clothes
 pnpm dev        # http://localhost:5274
 ```
 
-The first start cuts and drapes their clothes, which takes a few minutes, and says when it is ready. The result is kept in `node_modules/.cache/pang-v`, so later starts are immediate until the code that makes them changes.
+`pnpm bake` takes a few minutes of hard work, so on a laptop it is better done on another computer. It leaves a file for each fighter in `node_modules/.cache/pang-v`, named after what decides how his clothes come out: `pnpm bake --names` says which files this code needs, and one made anywhere else will do. `pnpm dev` and `pnpm build` make none themselves. They stop and say so when a file is missing, as after a change to a garment, a body or a pose the clothes are draped in.
 
-Baking the clothes and running the tests each keep at most 4 processor cores busy. Set `PANG_V_WORKERS` to change that, as in `PANG_V_WORKERS=8 pnpm dev`; it counts for `pnpm dev`, `pnpm build` and `pnpm test` alike.
+Baking the clothes and running the tests each keep at most 4 processor cores busy. Set `PANG_V_WORKERS` to change that, as in `PANG_V_WORKERS=8 pnpm bake`; it counts for `pnpm test` as well.
 
 | Command | What it does |
 |---|---|
+| `pnpm bake` | Makes the clothes this code needs, if they haven't been made |
 | `pnpm dev` | Serves the page with live reload |
 | `pnpm build` | Checks types, then writes `dist/`, with its own copy of the private heads |
 | `pnpm preview` | Serves `dist/` on the same port |
@@ -120,7 +122,7 @@ The address can open the page on an exact picture. Options combine with `&`:
     - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a heavy does, and then the legs see that through first, or as a light does, whose lunge only a jump or a leap breaks off. One that needs time in the air (`airTime`), as his flying kick does, waits for the floor when it is asked for too late in a jump. `motion/thrown-leg.ts` throws a leg from the hip.
     - `motion/range.ts` says how far each blow reaches in each stance and how much of that he steps, once for everyone. Each fighter's moves are fitted to it, and `src/fighters/range.test.ts` measures them against each other. Change a range there, then fit both men's reaches until that test passes.
     - `motion/reel.ts` says what a man's reactions to a blow are made of. The reactions themselves are his own, in `motion/moves` in his folder: `reels.ts`, `low-reels.ts` for those in a crouch, `falls.ts` for those that take him off his feet, which share the legs and the drop in `motion/fall.ts`, and `knockouts.ts` for the four ways he goes down for good, whose limp body `motion/limp.ts` lets drop part by part.
-    - `motion/blend.ts` carries any moment of one move into the start of another, `motion/heft.ts` lets his trunk lag behind his hips, `motion/balance.ts` has him rock and find his feet again after a blow, and `motion/idle.ts` sways him as he stands, fresh or weary.
+    - `motion/blend.ts` carries any moment of one move into the start of another, `motion/heft.ts` lets his trunk lag behind his hips, `motion/balance.ts` has him rock and find his feet again after a blow, and `motion/idle.ts` sways him as he stands, fresh or weary. While nobody fights, `standEasy(true)` has him let his hands sink and stand about in his own way (`moves/at-ease.ts`) wherever he is put, until `standEasy(false)` or a new match brings him back into his guard.
   - `materials` holds the skin, hair, trainer and device shaders.
   - `figure.ts` is a man as he moves about the stage, with nothing there is to see of him: enough to play a fight in a test.
 - `src/fight/` holds the rules of a hit, for any two men. See [Hits](#hits).

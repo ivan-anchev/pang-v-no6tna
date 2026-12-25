@@ -1,9 +1,9 @@
-import { DoubleSide, type ColorRepresentation, type Texture } from 'three';
+import { DoubleSide, type ColorRepresentation } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type NodeBuilder } from 'three/webgpu';
 import { frontFacing, materialColor, mix, normalView, smoothstep, vec3, vec4 } from 'three/tsl';
 import { readCut, ribbing, sewing } from './cut';
 import { creasing, lightBetweenFolds, type Hang } from './creases';
-import { threadsOf } from './fabric';
+import { threadsOf, type Fabric } from './fabric';
 import { reflected, untinted } from './lighting';
 import { tiltBySlope, valueNoise } from './surface';
 
@@ -23,12 +23,12 @@ export interface CottonLook {
   sleeveLean: number;
 }
 
-/** Plain cotton cloth, matt and a little worn, sewn from the `scan` of a real one. */
-export function createCottonMaterial(scan: Texture, { colour, coarse, washed, sewn, sheer, sleeveLean }: CottonLook, hang: Hang): MeshPhysicalNodeMaterial {
+/** Plain cotton cloth, matt and a little worn, sewn from a real one. */
+export function createCottonMaterial({ scan, creases: relief }: Fabric, { colour, coarse, washed, sewn, sheer, sleeveLean }: CottonLook, hang: Hang): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ color: colour, roughness: 0.92, metalness: 0, specularIntensity: 0.12, side: DoubleSide });
   const cut = readCut(sleeveLean);
   const { foldDepth } = hang;
-  const creases = creasing(hang, cut);
+  const creases = creasing(relief, hang, cut);
   const [threads, rib, seams] = [threadsOf(scan, cut), ribbing(cut, sewn), sewing(cut, sewn)];
   // The turned-in edge only shows through its own opening, never through the cloth in front of it.
   material.maskNode = frontFacing.not().and(cut.inside.greaterThan(0.34)).not();
