@@ -19,11 +19,11 @@ type ShadowLookup = {
 
 /**
  * Shadows as a lamp of some size casts them: sharp where things touch, softer the further the shadow falls.
- * `lamp` is half the lamp's width over its distance. The noise it leaves is smoothed out from frame to frame.
+ * `lamp` is half the lamp's width over its distance, and `reach` half the width of the light's depth picture in metres. The noise it leaves is smoothed out from frame to frame.
  */
-export function castSoftShadows({ shadow }: DirectionalLight, lamp: Node<'float'>): void {
-  const { left, right, top, bottom, near, far } = shadow.camera;
-  const metres = vec2(right - left, top - bottom);
+export function castSoftShadows({ shadow }: DirectionalLight, lamp: Node<'float'>, reach: Node<'float'>): void {
+  const { near, far } = shadow.camera;
+  const metres = vec2(reach.mul(2));
   const deep = far - near;
   const texels = shadow.mapSize.x;
 
@@ -33,10 +33,10 @@ export function castSoftShadows({ shadow }: DirectionalLight, lamp: Node<'float'
     const turn = interleavedGradientNoise(screenCoordinate.xy.add(float(frameId.mod(64)).mul(5.588238))).mul(2 * Math.PI).toVar();
 
     // How far away, on average, is whatever stands between here and the lamp?
-    const reach = vec2(lamp.mul(FURTHEST)).div(metres);
+    const around = vec2(lamp.mul(FURTHEST)).div(metres);
     const [blocked, between] = [float(0).toVar(), float(0).toVar()];
     Loop(LOOKS, ({ i }) => {
-      const spot = at.add(vogelDiskSample(i, LOOKS, turn).mul(reach));
+      const spot = at.add(vogelDiskSample(i, LOOKS, turn).mul(around));
       const nearest = textureLoad(depthTexture, ivec2(clamp(spot, 0, 0.9999).mul(texels))).r;
       const gap = depth.sub(nearest).sub(vogelDiskSample(i, LOOKS, turn).length().mul(lamp.mul(FURTHEST * 0.8 / deep)));
       If(gap.greaterThan(0), () => {

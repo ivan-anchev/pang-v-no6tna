@@ -44,6 +44,8 @@ export function drawFlat(made: Material, geometry: BufferGeometry, renderer: Web
     case 'smoke': return drawSmoke(made, what.cover);
     case 'fuzz': return null;
     case 'set': return drawSet(made, what.piece);
+    case 'scenery': return lit(shapedLike(made, new NodeMaterial()), inShade(vivid(what.colour, 1.35, 1.35)));
+    case 'sky': return made;
     case 'thing':
     case undefined: return outlined(lit(shapedLike(made, new NodeMaterial()), inShade(vivid(what?.colour ?? plainColour(made), 1.3, 1.15))), float(0.45));
   }

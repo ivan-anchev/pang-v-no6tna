@@ -1,12 +1,12 @@
 import { BufferAttribute, DoubleSide, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry, type DirectionalLight, type Object3D } from 'three';
 import { MeshStandardNodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu';
 import { color, dFdx, dFdy, float, length, lights, max, mix, normalView, normalize, positionView, positionWorld, sign, smoothstep, texture, vec2, vec4 } from 'three/tsl';
-import { closeRings } from '../geometry/close-rings';
-import { describe } from '../substance';
-import { layeredNoise, paint, tileNoise } from './painted';
+import { closeRings } from '../../geometry/close-rings';
+import { describe } from '../../substance';
+import { layeredNoise, paint, tileNoise } from '../painted';
 
 /** A room to be photographed in: a concrete floor that turns up into hand-painted walls all round him. Fighters use `reach` metres either way from its middle. */
-export function createStudio(renderer: WebGPURenderer, lamp: DirectionalLight, reach: number): Object3D[] {
+export function createRoom(renderer: WebGPURenderer, lamp: DirectionalLight, reach: number): Object3D[] {
   const cement = pourCement(renderer);
   const ring = createRing(reach);
   const set = [createFloor(cement, ring), createCove(renderer, cement, ring), createFloorMarks(reach)];

@@ -49,6 +49,8 @@ export function drawPainted(made: Material, geometry: BufferGeometry, renderer: 
     }
     case 'fuzz': return null;
     case 'set': return paintSet(material, what.piece);
+    case 'scenery': return paint(material, { colour: vivid(what.colour, 1.15, 1.1), at: positionWorld, shine: float(0) });
+    case 'sky': return made;
     case 'thing':
     case undefined: return paint(material, { colour: vivid(what?.colour ?? plainColour(made), 1.2, 1.05), at, shine: float(0.25) });
   }

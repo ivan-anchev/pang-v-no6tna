@@ -24,6 +24,8 @@ export interface ManPaint {
 /** Remakes everything of the stage in smooth, clean materials. */
 export const drawModelled: Drawing = (made) => {
   const what = substanceOf(made);
+  // The world outside is modelled as clean as this film wants it.
+  if (what?.kind === 'scenery' || what?.kind === 'sky') return made;
   const material = shapedLike(made, new MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.6 }));
   return what?.kind === 'set' ? modelSet(material, what.piece) : Object.assign(material, { colorNode: vivid(plainColour(made), 1.25, 1.1) });
 };
@@ -40,7 +42,7 @@ export const drawMan = (man: ManPaint): Drawing => (made, geometry) => {
     case 'glass': return Object.assign(material, { roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.3, colorNode: vec3(0.008, 0.009, 0.014) });
     case 'smoke': return softPuffs(what.puff);
     // A head he keeps is as real as it is anywhere: only the light on it is this film's.
-    case 'face': case 'hair': case 'eye': return made;
+    case 'face': case 'hair': case 'eye': case 'scenery': case 'sky': return made;
     case 'fuzz': case 'set': return null;
     case 'thing':
     case undefined: {

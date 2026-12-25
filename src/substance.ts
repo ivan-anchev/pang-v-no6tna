@@ -19,7 +19,12 @@ export type Substance =
   | { kind: 'smoke'; cover: Node<'float'>; puff: Puff }
   /** Loose fibres that only soften an edge. */
   | { kind: 'fuzz' }
-  | { kind: 'set'; piece: 'floor' | 'wall' | 'marks' };
+  /** The grey studio, which each look paints as a backdrop of its own. */
+  | { kind: 'set'; piece: 'floor' | 'wall' | 'marks' }
+  /** Anything that stands or lies outside, in its own colours. */
+  | { kind: 'scenery'; colour: Node<'vec3'> }
+  /** What is behind everything, which no lamp lights. */
+  | { kind: 'sky'; colour: Node<'vec3'> };
 
 /** One of the many puffs that smoke is made of, for whoever draws them another size. Each is a quad of its own. */
 export interface Puff {
