@@ -2,7 +2,7 @@ import { Quaternion } from 'three';
 import type { Hands } from '../../character/body/human/stand';
 import { handToCharacter } from '../../character/hands/placement';
 import { Rig, type FingerTurns, type Sip } from '../../character/rig/rig';
-import { FINGERS } from '../../character/rig/skeleton';
+import { FINGERS, type Side } from '../../character/rig/skeleton';
 import { BETWEEN_HIS_LIPS, HEAD_SPACE } from './head-seat';
 import { EMBER, LIP_END } from './props/joint';
 import { STATURE } from './stature';
@@ -15,8 +15,12 @@ const WITH_THE_JOINT: Sip = {
   back: [0.56, 0.12, 0.82],
 };
 
+/** How far his index finger lets go of the joint to tap the ash off it. */
+const LIFTS = 0.45;
+
 /** The rig with his own hands on it. His right one keeps guard. */
 export function createCharacterRig({ fingers, lettingGo }: Hands): Rig {
-  const turns = Object.fromEntries(FINGERS.map((finger) => [finger, lettingGo.L[finger].map((turn) => new Quaternion(...turn))]));
-  return new Rig(fingers, turns as unknown as FingerTurns, { hand: 'R', ends: [LIP_END, EMBER].map((end) => handToCharacter('R', end)), sip: WITH_THE_JOINT }, STATURE);
+  const turnsOf = (side: Side) => Object.fromEntries(FINGERS.map((finger) => [finger, lettingGo[side][finger].map((turn) => new Quaternion(...turn))])) as unknown as FingerTurns;
+  const joint = { ends: [LIP_END, EMBER].map((end) => handToCharacter('R', end)), sip: WITH_THE_JOINT, play: { lettingGo: turnsOf('R'), opens: (tap: number) => ({ index: LIFTS * tap }) } };
+  return new Rig(fingers, turnsOf('L'), { hand: 'R', ...joint }, STATURE);
 }

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Mesh } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, Quaternion, Vector3 } from 'three';
 import type { Follower, Stance } from '../../../character/following';
 import { seatInHand } from '../../../character/hands/placement';
 import { drawsOn } from '../../../character/lungs';
@@ -22,25 +22,38 @@ export const alongJoint = (from: number): Vec3 => [PINCHED_AT[0] + ALONG[0] * fr
 export const LIP_END = alongJoint(FROM);
 export const EMBER = alongJoint(BURNT_TO);
 
+/** How far it tips as he taps the ash off it, in radians, and what about. */
+const TIPS = 0.22;
+const ACROSS_IT = new Vector3(0, 1, 0);
+
 /** The joint, in his right hand: white paper twisted round a slip of card, with a stub of ash on its end. */
 export class Joint implements Follower {
   readonly object: Mesh;
   private readonly ember = new Ember();
+  private readonly held: Quaternion;
 
   constructor() {
     this.object = new Mesh(roll(), createJointMaterial({ lipEnd: FROM, burntTo: BURNT_TO, ember: this.ember }));
     this.object.name = 'joint';
     this.object.castShadow = this.object.receiveShadow = true;
     seatInHand(this.object, 'R', PINCHED_AT, ACROSS, ALONG);
+    this.held = this.object.quaternion.clone();
   }
 
   settle(stance: Stance): void {
+    this.tap(stance);
     this.ember.settle(drawsOn(stance.pose));
   }
 
   /** It flares up while he draws on it. */
   advance(seconds: number, stance: Stance): void {
+    this.tap(stance);
     this.ember.advance(seconds, drawsOn(stance.pose));
+  }
+
+  /** It tips up as his finger lets go of it, and down again as that comes back. */
+  private tap({ pose: { stickToLips: [, tapped] } }: Stance): void {
+    this.object.quaternion.copy(this.held).multiply(new Quaternion().setFromAxisAngle(ACROSS_IT, TIPS * tapped));
   }
 }
 

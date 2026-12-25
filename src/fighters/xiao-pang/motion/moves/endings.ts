@@ -2,26 +2,8 @@ import type { Ending } from '../../../../character/motion/move-set';
 import { createMove, stayingAt, type Move } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
+import { AT_EASE } from './at-ease';
 import { DRAWING } from './smoke';
-
-/** Up to his full height, both arms down: there is nobody left to guard against. */
-const AT_EASE: Pose = {
-  ...GUARD,
-  hips: [0.01, 0.985, 0.01],
-  hipsTurn: [-0.05, -0.62, 0.02],
-  torsoTurn: [-0.02, 0.0, 0],
-  neckTurn: [0.02, 0.12, 0],
-  headTurn: [-0.06, 0.1, 0],
-  shoulderL: [-0.02, 0, 0],
-  shoulderR: [-0.04, 0, 0],
-  wristL: [0.26, 1.1, 0.3],
-  elbowL: [0.5, -1, -0.5],
-  knucklesL: [-0.35, 0.3, 0.9],
-  upperArmR: [0.55, -1.22, 0.2],
-  forearmR: [0.35, 0.6, 0],
-  openR: [0.7, 0, 0],
-  face: [0, 0.1, 0],
-};
 
 const LONG_DRAG: Pose = { ...AT_EASE, ...lipsOf(DRAWING), neckTurn: [0.06, 0.16, 0], headTurn: [-0.02, 0.14, 0.03], stickToLips: [1, 0, 0], mouth: [1, 0, 0], face: [0.1, 0.45, 0] };
 
