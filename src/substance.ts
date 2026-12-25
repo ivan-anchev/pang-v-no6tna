@@ -30,6 +30,8 @@ export interface Puff {
   age: Node<'float'>;
   /** A number that it keeps, different for each. */
   seed: Node<'float'>;
+  /** How far it was let go from the one before it, in metres. The faster what it comes off moves, the more the smoke is drawn out. */
+  apart: Node<'float'>;
 }
 
 /** Where a garment was sewn. */

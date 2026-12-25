@@ -44,6 +44,8 @@ interface Puff {
   age: number;
   life: number;
   seed: number;
+  /** How far it was let go from the one before it, in metres. */
+  apart: number;
 }
 
 /** Something thin in the air that slows, spreads and is gone after a while. It stays where it was let go until he moves through it. */
@@ -61,7 +63,7 @@ export class Vapour implements Follower {
 
   constructor(private readonly look: VapourLook, private readonly source: VapourSource) {
     this.placed = new InstancedBufferAttribute(new Float32Array(look.most * 4), 4);
-    this.faded = new InstancedBufferAttribute(new Float32Array(look.most * 2), 2);
+    this.faded = new InstancedBufferAttribute(new Float32Array(look.most * 3), 3);
     const quad = new PlaneGeometry(2, 2);
     this.geometry.setIndex(quad.getIndex());
     this.geometry.setAttribute('position', quad.getAttribute('position'));
@@ -92,20 +94,21 @@ export class Vapour implements Follower {
   private letGo(seconds: number, stance: Stance): void {
     const perPicture = seconds * this.look.perSecond * this.source.strength(stance);
     const now = this.source.from(stance);
+    const apart = perPicture > 0 ? now.distanceTo(this.startedAt) / perPicture : 0;
     this.due += perPicture;
     for (; this.due >= 1; this.due--) {
       if (this.puffs.length >= this.look.most) continue;
       const ago = Math.min(1, (this.due - 1) / perPicture);
-      const puff = this.puffAt(now.clone().lerp(this.startedAt, ago), stance);
+      const puff = this.puffAt(now.clone().lerp(this.startedAt, ago), apart, stance);
       this.drift(puff, seconds * ago);
       this.puffs.push(puff);
     }
     this.startedAt = now;
   }
 
-  private puffAt(at: Vector3, stance: Stance): Puff {
+  private puffAt(at: Vector3, apart: number, stance: Stance): Puff {
     const [least, most] = this.look.lasts;
-    return { at, velocity: this.source.velocity(stance, this.random), age: 0, life: least + (most - least) * this.random(), seed: this.source.seed(this.random) };
+    return { at, velocity: this.source.velocity(stance, this.random), age: 0, life: least + (most - least) * this.random(), seed: this.source.seed(this.random), apart };
   }
 
   private drift(puff: Puff, seconds: number): void {
@@ -122,10 +125,10 @@ export class Vapour implements Follower {
 
   private show(): void {
     const { from, grows, perSecond } = this.look.size;
-    this.puffs.forEach(({ at, age, life, seed }, i) => {
+    this.puffs.forEach(({ at, age, life, seed, apart }, i) => {
       const radius = from + grows * (1 - Math.exp(-perSecond * age));
       this.placed.setXYZW(i, at.x, at.y, at.z, radius);
-      this.faded.setXY(i, age / life, seed);
+      this.faded.setXYZ(i, age / life, seed, apart);
     });
     this.placed.needsUpdate = this.faded.needsUpdate = true;
     this.geometry.instanceCount = this.puffs.length;
@@ -142,7 +145,7 @@ const EVEN = 0.48;
 /** Quads that face the camera, each with a wisp of noise that opens up and thins out as it ages. */
 function createVapourMaterial({ colour, opacity }: VapourLook): NodeMaterial {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-  const [puff, fade] = [attribute('aPuff', 'vec4'), attribute('aFade', 'vec2')];
+  const [puff, fade] = [attribute('aPuff', 'vec4'), attribute('aFade', 'vec3')];
   const [age, seed] = [varying(fade.x), varying(fade.y)];
   const corner = positionGeometry.xy;
   const centre = modelViewMatrix.mul(vec4(puff.xyz, 1));
@@ -161,5 +164,5 @@ function createVapourMaterial({ colour, opacity }: VapourLook): NodeMaterial {
   const thinning = smoothstep(0, 0.06, age).mul(age.oneMinus().pow(1.6));
   const thick = edge.mul(edge).mul(cover).mul(thinning).mul(fainter);
   material.colorNode = vec4(vec3(...colour), thick.mul(opacity));
-  return describe(material, { kind: 'smoke', cover: thick, puff: { at: puff.xyz, radius: puff.w, age: fade.x, seed: fade.y } });
+  return describe(material, { kind: 'smoke', cover: thick, puff: { at: puff.xyz, radius: puff.w, age: fade.x, seed: fade.y, apart: fade.z } });
 }
