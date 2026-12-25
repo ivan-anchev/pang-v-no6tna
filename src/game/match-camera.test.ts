@@ -117,4 +117,25 @@ describe('the camera of a match', () => {
     expect(camera.arrive(60)).toBe(true);
     expect(camera.camera.position.distanceTo(there)).toBeLessThan(1e-6);
   });
+
+  it('shakes the more the harder a blow is, and is still again soon after', () => {
+    const men: [Man, Man] = [standing(-0.5), standing(0.5)];
+    const [blow] = FIGHTING.blows;
+    /** How far it is turned from where it would look without the blow, at most and half a second later, in radians. */
+    const shaken = (force: 'light' | 'heavy', guarded: boolean) => {
+      const [hit, calm] = [film(men).camera, film(men).camera];
+      const match: MatchView = { ...FIGHTING, happenings: [{ time: 1, what: guarded ? 'guarded' : 'landed', ...blow!, force, guarded }] };
+      const off = Array.from({ length: 30 }, () => {
+        hit.follow(men, match, 1 / 60);
+        calm.follow(men, FIGHTING, 1 / 60);
+        return hit.camera.quaternion.angleTo(calm.camera.quaternion);
+      });
+      return { most: Math.max(...off), after: off.at(-1)! };
+    };
+    const [light, guarded, heavy] = [shaken('light', false), shaken('heavy', true), shaken('heavy', false)];
+    expect(heavy.most).toBeGreaterThan(guarded.most);
+    expect(guarded.most).toBeGreaterThan(light.most);
+    expect(light.most).toBeGreaterThan(0.0005);
+    expect(heavy.after).toBeLessThan(0.0002);
+  });
 });
