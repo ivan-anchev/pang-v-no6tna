@@ -14,7 +14,7 @@ POLY_HAVEN_TEXTURES = [
     "granular_concrete", "rough_concrete", "concrete_wall_007", "concrete_wall_008", "concrete_wall_009", "grey_plaster", "plastered_wall",
     "asphalt_04", "concrete_pavement", "clay_roof_tiles_02", "bark_brown_02", "leafy_grass", "exterior_wall_cladding",
 ]
-POLY_HAVEN_MODELS = ["fir_tree_01", "grass_medium_01", "dandelion_01"]
+POLY_HAVEN_MODELS = ["grass_medium_01", "dandelion_01"]
 # Scans from ambientcg.com, by name.
 AMBIENT_CG = ["Granite002B", "Granite005B", "Travertine009"]
 SIZE = "2k"

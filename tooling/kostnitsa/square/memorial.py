@@ -5,7 +5,7 @@ from .blocks import Blocks
 from .layout import COPING, GROUND, PLATFORM, square_to
 from .masonry import Masonry
 from .materials import Nodes, linear, luminance, mean, stone
-from .views import GRAIN, GRAIN_METRES, STONES
+from .views import CRYSTALS, CRYSTALS_SHOW, GRAIN, GRAIN_METRES, STONES
 
 # Its front left corner on the plinth.
 CORNER = (0.8, 8.06)
@@ -31,11 +31,11 @@ PLINTH_CORNER = (0.77, 7.86)
 PLINTH_FROM, PLINTH_TO = -0.62, 2.6
 
 # Rain has run down from the top.
-RAIN = lambda up: 0.3 + max(0.0, (up - 2.4) / 5.2) ** 1.2 * 0.9
+RAIN = lambda up: 0.3 + max(0.0, (up - 2.4) / 5.2) ** 1.2 * 1.2
 
 
 def build(collection):
-    monument = Masonry("monument", granite("monument granite", 0x8E9290, grainy=1.0), collection, 1959)
+    monument = Masonry("monument", granite("monument granite", 0x989796), collection, 1959)
     build_piers(monument, square_to(CORNER))
     build_crown(monument, square_to(CORNER))
     plinth = square_to(PLINTH_CORNER)
@@ -43,15 +43,15 @@ def build(collection):
     for x in ((PLINTH_FROM, middle - 0.004), (middle + 0.004, PLINTH_TO)):
         for y in ((PLINTH_FROM, middle - 0.004), (middle + 0.004, PLINTH_TO)):
             monument.block(plinth, x, (0.02, 0.16), (-y[1], -y[0]), worn=0.014, sides=("left", "right", "front", "back", "top"), dirt=0.3)
-    red = Masonry("inner block", stone("red granite", "Granite005B", 0x6B4E49, 0.7, contrast=0.9, varied=0.03, streaks=0.3, rough=0.55), collection, 1)
+    red = Masonry("inner block", stone("red granite", "Granite005B", 0x947F74, 0.7, contrast=0.9, varied=0.03, streaks=0.3, rough=0.55), collection, 1)
     build_inner_block(red, square_to(CORNER))
-    steps = Masonry("steps", granite("step granite", 0x7D7A72, trodden=0.4), collection, 43)
+    steps = Masonry("steps", granite("step granite", 0x797A78, trodden=0.4), collection, 43)
     build_steps(steps)
     build_mortar(collection)
     return [*(each.finish(STONES[each.name]) for each in (monument, red, steps))]
 
 
-def granite(name: str, colour: int, trodden=0.0, grainy=0.6):
+def granite(name: str, colour: int, trodden=0.0):
     """
     Rough grey granite that has stood outside for sixty years: some blocks browner than the next, soot and lichen where rain runs and never
     dries, moss in the joints near the ground, and pale dust where people sit and walk (`trodden`).
@@ -61,10 +61,7 @@ def granite(name: str, colour: int, trodden=0.0, grainy=0.6):
     split = n.add("ShaderNodeSeparateColor", {0: n.add("ShaderNodeVertexColor", layer_name="wear").outputs["Color"]})
     tone, edge, dirt = split.outputs
     metres = n.add("ShaderNodeUVMap", uv_map="metres").outputs[0]
-    grain = n.times(n.flat_scan("Granite002B", "colour", metres, 0.45), tuple(1 / a for a in mean("Granite002B")))
-    grain = n.mix(0.35 * grainy, (1, 1, 1), grain)
-    fine = n.times(n.grey(n.flat_scan(GRAIN, "colour", metres, GRAIN_METRES)), (1 / luminance(mean(GRAIN)),) * 3)
-    stone = n.times(n.times(grain, n.mix(grainy, (1, 1, 1), fine)), linear(colour))
+    stone = n.times(linear(colour), n.times(n.mix(CRYSTALS_SHOW, (1, 1, 1), evenly(n, CRYSTALS, metres, GRAIN_METRES)), evenly(n, GRAIN, metres, GRAIN_METRES / 2)))
     stone = n.times(stone, n.mix(tone, (0.84, 0.845, 0.855), (1.1, 1.07, 1.01)))
     # Iron in some of the blocks has gone brown.
     rust = n.math("MULTIPLY", n.between(tone, 0.72, 0.95), n.between(n.noise(place, 1.4, 5), 0.42, 0.7))
@@ -74,7 +71,7 @@ def granite(name: str, colour: int, trodden=0.0, grainy=0.6):
     patches = n.between(n.noise(place, 2.6, 9, 0.75), 0.5, 0.6)
     drips = n.between(n.noise(n.moved(place, (15, 15, 0.7)), 1.0, 7, 0.7), 0.54, 0.66)
     soot = n.math("MULTIPLY", n.math("ADD", n.math("MULTIPLY", runs, n.math("ADD", 0.45, n.math("MULTIPLY", patches, 0.6))), n.math("MULTIPLY", n.math("MULTIPLY", drips, patches), 0.8)), dirt, clamp=True)
-    stone = n.mix(soot, stone, n.times(stone, (0.34, 0.29, 0.21) if trodden else (0.17, 0.165, 0.15)))
+    stone = n.mix(soot, stone, n.times(stone, (0.3, 0.27, 0.22) if trodden else (0.17, 0.165, 0.15)))
     shut_in = n.add("ShaderNodeAmbientOcclusion", {"Distance": 0.09}, samples=8).outputs["AO"]
     crevice = n.between(n.math("ADD", shut_in, n.math("MULTIPLY", n.noise(place, 6, 5), 0.5)), 0.65, 1.15, 1, 0)
     up = n.add("ShaderNodeSeparateXYZ", {0: place}).outputs[2]
@@ -84,7 +81,9 @@ def granite(name: str, colour: int, trodden=0.0, grainy=0.6):
         level = n.between(n.add("ShaderNodeSeparateXYZ", {0: n.add("ShaderNodeNewGeometry").outputs["Normal"]}).outputs[2], 0.6, 0.95)
         dust = n.math("MULTIPLY", level, n.between(n.noise(place, 1.9, 8, 0.7), 0.2, 0.8, 0.55, 1))
         stone = n.mix(n.math("MULTIPLY", dust, trodden), stone, n.times(stone, (1.75, 1.72, 1.65)))
-        stone = n.mix(n.math("MULTIPLY", n.between(level, 1, 0), 0.4), stone, n.times(stone, (0.62, 0.57, 0.48)))
+        # Rain keeps the fronts of the steps darker, and never evenly.
+        damp = n.between(n.noise(n.moved(place, (1.6, 1.6, 0.8)), 1.0, 7, 0.65), 0.3, 0.66, 0.35, 1)
+        stone = n.mix(n.math("MULTIPLY", n.between(level, 1, 0), damp), stone, n.times(stone, (0.46, 0.45, 0.43)))
         gum = n.between(n.add("ShaderNodeTexVoronoi", {"Vector": n.moved(place, (1.7, 1.7, 0)), "Scale": 1.0}).outputs["Distance"], 0.03, 0.042, 1, 0)
         stone = n.mix(n.math("MULTIPLY", gum, 0.6), stone, linear(0x3B3936))
         stains = n.math("MULTIPLY", level, n.between(n.noise(place, 3.1, 9, 0.7), 0.52, 0.66))
@@ -92,8 +91,13 @@ def granite(name: str, colour: int, trodden=0.0, grainy=0.6):
     worn = n.math("MULTIPLY", edge, n.between(n.noise(place, 7, 4), 0.4, 0.65))
     stone = n.mix(n.math("MULTIPLY", worn, 0.3), stone, linear(0xBDB9AE))
     stone = n.mix(n.between(tone, 1.4, 1.6), stone, n.times(linear(0xCFCABD), n.between(n.noise(place, 9, 5), 0.3, 0.7, 0.55, 1.05)))
-    relief = n.add("ShaderNodeBump", {"Height": n.flat_scan(GRAIN, "height", metres, GRAIN_METRES), "Distance": 0.012}).outputs[0]
+    relief = n.add("ShaderNodeBump", {"Height": n.flat_scan(GRAIN, "height", metres, GRAIN_METRES / 2), "Distance": 0.005}).outputs[0]
     return n.shade(n.add("ShaderNodeBsdfPrincipled", {"Base Color": stone, "Roughness": 0.92, "Normal": relief, "Specular IOR Level": 0.3}).outputs[0])
+
+
+def evenly(n: Nodes, scan: str, metres, wide: float):
+    """The grey of a scan `wide` metres across, 1 on average."""
+    return n.times(n.grey(n.flat_scan(scan, "colour", metres, wide)), (1 / luminance(mean(scan)),) * 3)
 
 
 def build_piers(m: Masonry, frame: Matrix) -> None:

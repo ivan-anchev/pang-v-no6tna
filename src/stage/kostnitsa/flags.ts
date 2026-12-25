@@ -1,6 +1,7 @@
 import { BufferAttribute, Color, DoubleSide, Mesh, PlaneGeometry } from 'three';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { Fn, attribute, positionWorld, sin, time, uv, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, positionWorld, sin, uv, vec3, vec4 } from 'three/tsl';
+import { stirring } from './stirring';
 import { FLAGPOLES, SUN } from './taken';
 
 /** From the top: the national flag, the white and blue one of the town, and Europe's in plain blue, as its stars are finer than a pixel. */
@@ -14,7 +15,7 @@ const THIN = 0.45;
 /** Three flags by the tower. They hang from their poles in folds and stir in what little wind there is. */
 export function createFlags(): Mesh[] {
   const cloth = new MeshBasicNodeMaterial({ side: DoubleSide });
-  cloth.positionNode = hang();
+  cloth.positionNode = stirring(hang);
   cloth.colorNode = Fn(() => {
     const facing = positionWorld.dFdx().cross(positionWorld.dFdy()).normalize().dot(vec3(SUN.towards.x, SUN.towards.y, SUN.towards.z));
     const [r, g, b] = SUN.radiance;
@@ -28,11 +29,11 @@ export function createFlags(): Mesh[] {
   });
 }
 
-/** Where each point of the cloth is: it falls away from the pole, in folds that run down it. */
-function hang(): Node<'vec3'> {
+/** Where each point of the cloth is at a time in seconds: it falls away from the pole, in folds that run down it. */
+function hang(seconds: Node<'float'>): Node<'vec3'> {
   const [out, down] = [uv().x, uv().y.oneMinus()];
-  const wind = sin(time.mul(0.7)).mul(sin(time.mul(0.23).add(1))).mul(0.5).add(0.5);
-  const folds = sin(out.mul(15).sub(down.mul(2)).sub(time.mul(1.9))).mul(0.09).add(sin(out.mul(7).add(down).sub(time.mul(1.3))).mul(0.12)).mul(out);
+  const wind = sin(seconds.mul(0.7)).mul(sin(seconds.mul(0.23).add(1))).mul(0.5).add(0.5);
+  const folds = sin(out.mul(15).sub(down.mul(2)).sub(seconds.mul(1.9))).mul(0.09).add(sin(out.mul(7).add(down).sub(seconds.mul(1.3))).mul(0.12)).mul(out);
   const along = out.mul(SIZE.long).mul(wind.mul(0.18).add(0.38));
   const fall = out.pow(1.15).mul(wind.mul(-0.25).add(1.1)).add(down.mul(SIZE.high).mul(out.mul(-0.2).add(1)));
   return vec3(along.add(0.05), fall.negate().sub(0.1), folds);

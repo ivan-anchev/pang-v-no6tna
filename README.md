@@ -86,7 +86,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/ring.ts` puts one fighter or both on the page, keeps two of them from walking into each other (`src/character/standing-apart.ts` works out how near their bodies let them), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
 - `src/stage/` is the places they can be in, the lights, the cameras, the picture and the on-screen controls. `stage/places.ts` lists the places, and each has a folder: `studio` and `kostnitsa`. See [Stages](#stages). `stage/picture.ts` is how a picture is taken. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
-- `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair.
+- `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair. `tooling/kostnitsa/` is Python for Blender: it builds the square and photographs it.
 
 ### A fighter
 
@@ -152,7 +152,7 @@ A stage is a `Place`, in `src/stage/place.ts`, and it is all that a stage can ch
 | Field | What it says |
 |---|---|
 | `lamps` | The key light, the two rim lights and the light from all round: their colour and strength, how wide the key light is, where they stand, and how far to either side shadows are drawn |
-| `build` | Fetches and puts up whatever stands there, behind the loading screen, and hands back the objects, the light from all round the men (which sunglasses mirror as well), any suns of its own for what is too far off for the key light's shadows, and the haze |
+| `build` | Fetches and puts up whatever stands there, behind the loading screen, and hands back the objects and the light from all round the men, which sunglasses mirror as well |
 | `filming` | Where the camera stands for two men, and how far off it can be moved. Left out where it is the usual |
 
 The men stand at a height of 0 and can walk 4 metres either way from the middle, so the floor has to be level there, and a little further for whoever falls. A stage doesn't know who is fighting.
@@ -175,10 +175,10 @@ The game gets it in these parts:
 
 | Part | What it is | Drawn by |
 |---|---|---|
-| Everything beyond the platform | Four layers behind one another, photographed from where the side camera stands, each with how far off things are in it. For every pixel the game works out where to look in each layer from where the camera is now, so that they move against each other as it glides | `backdrop.ts` |
+| Everything beyond the platform | Four layers behind one another, photographed from where the side camera stands, each with how far off things are in it. For every pixel the game works out where to look in each layer from where the camera is now, so that they move against each other as it glides. Leaves stir in the wind | `backdrop.ts` |
 | The monument and the steps | Real stones, with their own colour and the light on them baked into pictures, and a scan for the grain close up | `stones.ts` |
 | The floor | Its colour, its relief and the light of the sky on it. The key light adds the sun, so that the men throw their shadows there | `floor.ts` |
-| Grass in the joints, petals and small stones, lamps, poles, flags | Real shapes. The flags stir | `undergrowth.ts`, `posts.ts`, `flags.ts` |
+| Grass in the joints, petals and small stones, lamps, poles, flags, pigeons | Real shapes. The flags stir and the pigeons circle | `undergrowth.ts`, `posts.ts`, `flags.ts`, `pigeons.ts` |
 | The light on the men | A photograph of everything round them without the sun. The key light is the sun, as strong as in Blender | `surroundings.ts` |
 
 To change it, change the scripts and make its files again. It needs [Blender](https://www.blender.org) 5.2 and a graphics card that Cycles can use, and takes about ten minutes. Pick a folder outside the repository for `$SCANS` and `$SHOTS`.

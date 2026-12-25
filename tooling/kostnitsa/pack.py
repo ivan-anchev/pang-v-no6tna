@@ -12,7 +12,7 @@ import OpenImageIO as oiio
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from square.layout import SUN_COLOUR, SUNLIGHT  # noqa: E402
-from square.views import FLOOR_LIGHT, FLOOR_SHEETS, GRAIN, GROUND_SHEET, LAYERS, LITTER, PLANTS, POSTS, REGIONS, SKY, SKY_ROWS, STONES, WHITE_STONE, manifest  # noqa: E402
+from square.views import FLOOR_LIGHT, FLOOR_SHEETS, CRYSTALS, CRYSTALS_SHOW, GRAIN, GROUND_SHEET, LAYERS, LITTER, PLANTS, POSTS, REGIONS, SKY, SKY_ROWS, STONES, WHITE_STONE, manifest  # noqa: E402
 
 given = sys.argv[sys.argv.index("--") + 1:]
 took, scans, into = (pathlib.Path(each) for each in given[:3])
@@ -22,7 +22,7 @@ into.mkdir(parents=True, exist_ok=True)
 # The brightest light a picture can hold. Only the glint of the sun on metal is brighter.
 WHITE = 1.4
 # How far one sees through the air, in metres, for red, green and blue, and the light it adds in place of what it takes.
-CLEAR = numpy.array([15000.0, 11000.0, 7500.0])
+CLEAR = numpy.array([26000.0, 21000.0, 17000.0])
 AIR = numpy.array([0.32, 0.52, 0.90])
 # Pixels to a side of each patch of a layer whose distance is kept as one number.
 PATCH = 4
@@ -158,8 +158,8 @@ def pack_sky() -> list[int]:
 
 
 def pack_floor(name: str) -> None:
-    write(f"{name}-colour", numpy.clip(for_screen(read(name, "Diffuse Color")[:, :, :3] * WHITE), 0, 1), 95)
-    write(f"{name}-facing", read(name, "Normal")[:, :, :3] * 0.5 + 0.5, 95)
+    write(f"{name}-colour", numpy.clip(for_screen(read(name, "Diffuse Color")[:, :, :3] * WHITE), 0, 1), 86)
+    write(f"{name}-facing", read(name, "Normal")[:, :, :3] * 0.5 + 0.5, 88)
 
 
 def pack_floor_light() -> None:
@@ -176,7 +176,7 @@ def share_of_sun(light: numpy.ndarray) -> numpy.ndarray:
 def pack_stones(name: str) -> dict:
     light = {which: numpy.load(took / f"{name}-{which}.npy").astype("f")[:, :, :3] for which in ("colour", "indirect", "sky", "sun")}
     file = name.replace(" ", "-")
-    write(f"{file}-colour", numpy.clip(for_screen(light["colour"] * WHITE), 0, 1), 95)
+    write(f"{file}-colour", numpy.clip(for_screen(light["colour"] * WHITE), 0, 1), 88)
     write(f"{file}-light", for_screen(light["indirect"] + light["sky"]), 95)
     write(f"{file}-sun", share_of_sun(light["sun"]), 95)
     shape = numpy.load(took / f"{name}-shape.npz")
@@ -213,12 +213,12 @@ def pack_plants(name: str, scan: str) -> dict:
 
 
 def pack_grain() -> None:
-    """The scan that gives the stone its grain close up."""
-    for which in ("colour", "normal"):
-        scan = oiio.ImageBuf(str(scans / GRAIN / f"{which}.jpg")).get_pixels(oiio.FLOAT)[:, :, :3]
-        if which == "colour":
-            scan = (scan @ numpy.array([0.2126, 0.7152, 0.0722]))[:, :, None].repeat(3, 2)
-        write(f"grain-{which}", scan, 92)
+    """The scans that give the stone its grain close up, one of them twice across and twice down the other."""
+    grey = lambda scan: (scan / scan.mean((0, 1))) @ numpy.array([0.2126, 0.7152, 0.0722])
+    twice = lambda scan: numpy.tile(scan[::2, ::2], (2, 2, 1))
+    crystals, cut, leans = (oiio.ImageBuf(str(scans / scan / f"{which}.jpg")).get_pixels(oiio.FLOAT)[:, :, :3] for scan, which in ((CRYSTALS, "colour"), (GRAIN, "colour"), (GRAIN, "normal")))
+    write("grain-colour", ((0.4 * (1 + CRYSTALS_SHOW * (grey(crystals ** 2.2) - 1)) * grey(twice(cut) ** 2.2)) ** (1 / 2.2))[:, :, None].repeat(3, 2), 88)
+    write("grain-normal", twice(leans), 88)
 
 
 def pack_floors() -> None:

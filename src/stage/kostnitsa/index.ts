@@ -3,6 +3,7 @@ import type { Place, Scenery } from '../place';
 import { createBackdrop } from './backdrop';
 import { createFloor } from './floor';
 import { createFlags } from './flags';
+import { createPigeons } from './pigeons';
 import { createPosts } from './posts';
 import { createStones, loadGrain } from './stones';
 import { loadSurroundings } from './surroundings';
@@ -25,8 +26,8 @@ export const KOSTNITSA: Place = {
   build: async (renderer, key): Promise<Scenery> => {
     const [grain, surroundings] = await Promise.all([loadGrain(), loadSurroundings(renderer)]);
     const objects = await Promise.all([createBackdrop(), createFloor(key, grain), ...STONES.map((stones) => createStones(stones, grain)), createPosts()]);
-    const small = [...createFlags(), ...(await createUndergrowth(key))];
-    return { objects: [...objects, ...small], surroundings: () => surroundings, suns: [], haze: null };
+    const small = [...createFlags(), createPigeons(), ...(await createUndergrowth(key))];
+    return { objects: [...objects, ...small], surroundings: () => surroundings };
   },
   filming: { views: { side: { from: new Vector3(0, 0.55, 5.6), at: new Vector3(0, 1.34, 0), lens: 34.5 } }, furthest: 12 },
 };

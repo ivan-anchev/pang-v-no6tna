@@ -1,4 +1,4 @@
-import { DirectionalLight, Mesh, Texture, Vector3 } from 'three';
+import { Mesh, Texture, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import type { Place } from './place';
@@ -8,13 +8,12 @@ const renderer = {} as WebGPURenderer;
 const WHITE = { colour: 0xffffff, intensity: 1 };
 
 /** Somewhere that nothing else in the repository has heard of. */
-function createMeadow(): Place & { grass: Mesh; sun: DirectionalLight } {
-  const [grass, sun] = [new Mesh(), new DirectionalLight()];
+function createMeadow(): Place & { grass: Mesh } {
+  const grass = new Mesh();
   return {
     grass,
-    sun,
     lamps: { key: { ...WHITE, intensity: 4, width: 0.01 }, rims: [WHITE, WHITE], allRound: 0.6, at: () => ({ key: new Vector3(0, 5, 5), rims: [new Vector3(3, 3, -3), new Vector3(-3, 3, -3)] }), shadowReach: 3 },
-    build: async () => ({ objects: [grass], surroundings: () => new Texture(), suns: [sun], haze: null }),
+    build: async () => ({ objects: [grass], surroundings: () => new Texture() }),
   };
 }
 
@@ -26,7 +25,7 @@ describe('a place that is new to the game', () => {
     stage.light(['right', 'left']);
 
     expect(stage.scene.children).toContain(meadow.grass);
-    expect(meadow.sun.intensity).toBe(4);
+    expect(stage.scene.children).toContainEqual(expect.objectContaining({ isDirectionalLight: true, intensity: 4 }));
     expect(stage.scene.environmentIntensity).toBe(0.6);
   });
 

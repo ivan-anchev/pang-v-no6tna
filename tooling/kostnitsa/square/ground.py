@@ -11,7 +11,7 @@ LAWNS = (((-66, 54), (-40, 101)), ((-55, -30), (-46.5, 50)), ((-50, -41), (52, -
 
 def build(collection) -> None:
     b = Blocks("square", Matrix.Translation(spot((0, 0))), collection)
-    paving = stone("square paving", "concrete_pavement", 0x9A958A, 3.0, bump=0.01, varied=0.0, streaks=0.0, blotches=0.25, dirt=0.4)
+    paving = stone("square paving", "concrete_pavement", 0x918F88, 3.0, bump=0.01, varied=0.0, streaks=0.0, blotches=0.3, dirt=0.4, joints=(1.5, 1.0, 0.55), lying=True)
     asphalt = stone("asphalt", "asphalt_04", 0x6A6967, 3.0, bump=0.01, varied=0.0, blotches=0.2, dirt=0.4)
     kerb = stone("kerb", "granular_concrete", 0x8F8B82, 1.5, varied=0.08, dirt=0.4)
     grass = stone("lawn", "leafy_grass", 0x53682E, 2.5, bump=0.06, varied=0.0, blotches=0.3, dirt=0.3)

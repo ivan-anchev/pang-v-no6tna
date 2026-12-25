@@ -10,7 +10,7 @@ LONG, DEEP = 1.5, 0.92
 
 
 def build(collection):
-    m = Masonry("floor", granite("floor granite", 0x7E7B74, trodden=0.35), collection, 77)
+    m = Masonry("floor", granite("floor granite", 0x7F7F7C, trodden=0.35), collection, 77)
     left, right, back = PLATFORM["left"], PLATFORM["right"], PLATFORM["back"] - COPING
     front = PLATFORM["front"] + COPING
     rows = round((back - front) / DEEP)

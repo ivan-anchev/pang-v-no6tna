@@ -7,7 +7,7 @@ from .street import FLAGGED, POLE_TOP
 
 LAYERS = ("close", "trees", "town", "far")
 # Nearer trees and lamps than this move against the ones behind them as the camera glides.
-CLOSE = 64
+CLOSE = 70
 
 
 @dataclass(frozen=True)
@@ -66,13 +66,15 @@ LITTER = "litter"
 POSTS = "posts"
 # What share of the light that pale grey throws back, on which the light on the stones is taken.
 WHITE_STONE = 0.4
-# The scan that gives the stone its grain when one is close to it, and how many metres it covers.
-GRAIN, GRAIN_METRES = "rough_concrete", 0.85
+# The scans that give the stone its grain when one is close to it: the crystals in it, and how roughly it was cut, which repeats twice as often.
+CRYSTALS, GRAIN, GRAIN_METRES = "Granite002B", "rough_concrete", 0.7
+# How much of the difference between one crystal and the next is left after sixty years of weather.
+CRYSTALS_SHOW = 0.6
 
 # The clear sky as the photo has it, by how high up one looks, in degrees.
 SKY = (
-    (-5, (0.282, 0.564, 1.436)), (0, (0.246, 0.551, 1.684)), (5, (0.194, 0.475, 1.597)), (12, (0.141, 0.373, 1.380)), (17, (0.107, 0.275, 1.082)),
-    (27, (0.077, 0.206, 0.790)), (36, (0.066, 0.167, 0.661)), (44, (0.060, 0.152, 0.617)), (90, (0.043, 0.106, 0.372)),
+    (-5, (0.336, 0.637, 1.407)), (0, (0.293, 0.623, 1.650)), (5, (0.231, 0.537, 1.565)), (12, (0.168, 0.421, 1.352)), (17, (0.127, 0.311, 1.060)),
+    (27, (0.092, 0.233, 0.774)), (36, (0.079, 0.189, 0.648)), (44, (0.071, 0.172, 0.605)), (90, (0.051, 0.120, 0.365)),
 )
 SKY_ROWS = 512
 

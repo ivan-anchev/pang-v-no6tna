@@ -133,10 +133,10 @@ class Nodes:
         return self.material
 
 
-def stone(name: str, scan: str, colour: int, metres: float, *, contrast=1.0, bump=0.004, varied=0.05, streaks=0.0, blotches=0.15, dirt=0.35, joints=None, rough=0.9) -> bpy.types.Material:
+def stone(name: str, scan: str, colour: int, metres: float, *, contrast=1.0, bump=0.004, varied=0.05, streaks=0.0, blotches=0.15, dirt=0.35, joints=None, lying=False, rough=0.9) -> bpy.types.Material:
     """
     A mineral surface: the grain of a scan brought to `colour` on average, each piece a little lighter or darker than the next (`varied`), rain
-    streaks down its faces, blotches, and dirt where it's shut in. `joints` lays it in tiles: how long, how high, and how dark the lines are.
+    streaks down its faces, blotches, and dirt where it's shut in. `joints` lays it in tiles: how long, how high, and how dark the lines are. `lying` is for the ground.
     """
     n = Nodes(name)
     place, island = n.place(), n.island()
@@ -151,7 +151,7 @@ def stone(name: str, scan: str, colour: int, metres: float, *, contrast=1.0, bum
     if joints:
         long, high, dark = joints
         split = n.add("ShaderNodeSeparateXYZ", {0: place})
-        flat = n.add("ShaderNodeCombineXYZ", {0: n.math("ADD", split.outputs[0], split.outputs[1]), 1: split.outputs[2]}).outputs[0]
+        flat = place if lying else n.add("ShaderNodeCombineXYZ", {0: n.math("ADD", split.outputs[0], split.outputs[1]), 1: split.outputs[2]}).outputs[0]
         bricks = n.add("ShaderNodeTexBrick", {"Vector": flat, "Scale": 1.0, "Mortar Size": 0.012, "Mortar Smooth": 0.3, "Brick Width": long, "Row Height": high, "Color1": (1.07,) * 3, "Color2": (0.93,) * 3, "Mortar": (dark,) * 3})
         tone = n.times(tone, bricks.outputs[0])
     if streaks:

@@ -15,7 +15,6 @@ The buildings, the monument, the trees but for the firs, the hills and the light
 | [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02) | Poly Haven | Roofs |
 | [concrete_pavement](https://polyhaven.com/a/concrete_pavement), [asphalt_04](https://polyhaven.com/a/asphalt_04), [leafy_grass](https://polyhaven.com/a/leafy_grass) | Poly Haven | The square, the streets and the lawns |
 | [bark_brown_02](https://polyhaven.com/a/bark_brown_02) | Poly Haven | Trunks |
-| [fir_tree_01](https://polyhaven.com/a/fir_tree_01) | Poly Haven | The firs on the left |
 | [grass_medium_01](https://polyhaven.com/a/grass_medium_01), [dandelion_01](https://polyhaven.com/a/dandelion_01) | Poly Haven | What grows in the joints of the steps |
 
 Sizes and colours were measured from photos of the square. No photo, nor any piece of one, is in the repository or in what the page loads.

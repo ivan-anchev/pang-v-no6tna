@@ -1,13 +1,11 @@
-"""Trees grown from a trunk to where their leaves are, and conifers from scans."""
+"""Trees grown from a trunk to where their leaves are, and spruces."""
 import math
 import random
-import re
 
 import bpy
 from mathutils import Matrix, Vector
 from mathutils.noise import noise
 
-from . import materials
 from .blocks import Blocks, scatter
 from .layout import spot
 from .materials import Nodes, linear, stone
@@ -28,7 +26,7 @@ def leaf_material(name: str, dark: int, light: int, shine: int) -> bpy.types.Mat
 
 def petal_material() -> bpy.types.Material:
     n = Nodes("petals")
-    tone = n.mix(n.island(), linear(0xF6F1DF), linear(0xE9D9C0))
+    tone = n.mix(n.island(), linear(0xFBF8EE), linear(0xF1E8D6))
     return n.shade(n.blend(0.3, n.add("ShaderNodeBsdfDiffuse", {"Color": tone}).outputs[0], n.add("ShaderNodeBsdfTranslucent", {"Color": tone}).outputs[0]))
 
 
@@ -67,7 +65,7 @@ class Shoot:
             out = high * 0.2 * (1 - t) ** 0.7 + 0.008
             at = Vector((math.cos(turn) * out, math.sin(turn) * out, 0.05 + high * t))
             frame = Matrix.Translation(at) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Rotation(self.random.uniform(-1.2, 0.2), 4, "Y")
-            first, s = len(self.points), 0.019 * self.random.uniform(0.8, 1.3)
+            first, s = len(self.points), 0.015 * self.random.uniform(0.8, 1.3)
             self.points += [frame @ Vector(p) for p in ((0, -s, 0), (s * 1.6, -s * 0.8, 0.3 * s), (s * 1.6, s * 0.8, 0.3 * s), (0, s, 0))]
             self.faces.append((first, first + 1, first + 2, first + 3))
             self.of.append(1)
@@ -95,7 +93,7 @@ def chestnut_shoots(leaves, petals) -> Shoots:
                 stalk = Matrix.Rotation(turn, 4, "Z") @ Matrix.Rotation(shoot.random.uniform(-0.15, 0.45), 4, "Y") @ Matrix.Translation((shoot.random.uniform(0.1, 0.2), 0, -0.03 * i))
                 shoot.palmate(stalk, shoot.random.uniform(0.15, 0.21))
             if kind == "flowering":
-                shoot.candle(shoot.random.uniform(0.2, 0.28))
+                shoot.candle(shoot.random.uniform(0.13, 0.19))
             made[kind].append(shoot.mesh(f"chestnut {kind}", leaves, petals))
     return made
 
@@ -204,23 +202,6 @@ def round_tree(collection, seed: int, seen, high: float, wide: float, shoots: Sh
     grow(collection, "park tree", foot, crown, shoots, 60, 0.22, bark, scale=1.7)
 
 
-class Conifers:
-    """Firs from scans, stood wherever they are needed."""
-
-    def __init__(self, scan: str):
-        with bpy.data.libraries.load(str(materials.SCANS / scan / f"{scan}.blend")) as (there, here):
-            here.objects = list(there.objects)
-        # Beside whole trees there are their twigs, and simpler copies.
-        self.trees = [each for each in here.objects if re.fullmatch(rf"{scan}_[a-z]_LOD0", each.name)]
-
-    def stand(self, collection, which: int, seen, high: float, turn: float, slim: float) -> None:
-        tree = self.trees[which % len(self.trees)]
-        corners = [Vector(corner) for corner in tree.bound_box]
-        middle = sum(corners, Vector()) / 8
-        scale = high / max(corner.z for corner in corners)
-        scatter(collection, spot(seen), [(tree.data, Matrix.Translation(spot(seen)) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Diagonal((scale * slim, scale * slim, scale, 1)) @ Matrix.Translation((-middle.x, -middle.y, 0)))])
-
-
 def spruce_sprays(needles) -> list[bpy.types.Mesh]:
     """Flat sprays of needles: a twig with shorter ones off either side, each bristling all round."""
     made = []
@@ -243,17 +224,19 @@ def spruce_sprays(needles) -> list[bpy.types.Mesh]:
 
 def build_spruce(collection, seen, high: float, wide: float, sprays, bark) -> None:
     """A cone of whorls: long branches that hang a little at the foot and short ones that reach up at the top."""
-    chance = random.Random(58)
     foot = spot(seen)
+    chance = random.Random(f"{seen}")
     b = Blocks("spruce branches", Matrix(), collection)
     b.tube([foot, foot + Vector((0, 0, high))], [0.13, 0.015], bark, 8)
     stands = []
     up = 0.25
-    while up < high - 0.15:
+    while up < high - 0.05:
         share = 1 - up / high
         for i in range(11):
             turn = i / 11 * math.tau + up * 3 + chance.uniform(-0.25, 0.25)
-            long = (wide * share ** 0.85 + 0.12) * chance.uniform(0.82, 1.08)
+            # Boughs of one side grow longer than those of another, and some have broken off.
+            bulge = 1 + 0.42 * noise(Vector((math.cos(turn) * 1.4, math.sin(turn) * 1.4, up * 0.55)) + foot)
+            long = (wide * share ** 0.85 + 0.12) * bulge * chance.uniform(0.7, 1.12) * (0.45 if chance.random() < 0.07 else 1)
             tilt = 0.55 - share * 0.75
             way = Vector((math.cos(turn), math.sin(turn), tilt)).normalized()
             start = foot + Vector((0, 0, up + chance.uniform(-0.08, 0.08)))
@@ -262,29 +245,29 @@ def build_spruce(collection, seen, high: float, wide: float, sprays, bark) -> No
             for k in range(int(long / 0.1)):
                 at = start.lerp(tip, 1 - k * 0.1 / long)
                 aside = Matrix.Rotation(turn + chance.uniform(-0.75, 0.75) * (k > 0), 4, "Z") @ Matrix.Rotation(-tilt * 0.6 + chance.uniform(0.0, 0.45), 4, "Y") @ Matrix.Rotation(chance.uniform(-0.5, 0.5), 4, "X")
-                stands.append((chance.choice(sprays), Matrix.Translation(at) @ aside @ Matrix.Scale(chance.uniform(1.0, 1.5), 4)))
+                stands.append((chance.choice(sprays), Matrix.Translation(at) @ aside @ Matrix.Scale(chance.uniform(1.0, 1.5) * min(1, 0.3 + share * 3), 4)))
         up += 0.13 + 0.1 * share
     b.finish(True)
     scatter(collection, foot, stands)
 
 
 def build(collection) -> None:
-    """Every tree on the square: a big horse chestnut in blossom behind the monument, conifers, and the rest."""
+    """Every tree on the square: a big horse chestnut in blossom behind the monument, spruces, and the rest."""
     bark = stone("bark", "bark_brown_02", 0x5B4F42, 1.6, bump=0.03, varied=0.02, dirt=0.3)
-    chestnut = chestnut_shoots(leaf_material("chestnut leaves", 0x55692F, 0x93A655, 0xB9CB52), petal_material())
-    fresh = leafy_twigs(leaf_material("fresh leaves", 0x64793A, 0x9CAC60, 0xBCCB62), 0.13, 26)
-    dark = leafy_twigs(leaf_material("dark leaves", 0x42572A, 0x70864A, 0x9DB354), 0.13, 26)
-    grow(collection, "chestnut", spot((8.4, 46)), Crown(4, spot((8.4, 46), 8.7), Vector((7.2, 6.4, 7.6)), 210, 1.5), chestnut, 78, 0.42, bark, flowering=0.5, scale=1.2)
-    grow(collection, "second chestnut", spot((22.5, 61)), Crown(9, spot((22.5, 61), 5.6), Vector((4.6, 4.6, 4.6)), 90, 1.3), chestnut, 50, 0.36, bark, flowering=0.2, scale=1.25)
+    chestnut = chestnut_shoots(leaf_material("chestnut leaves", 0x465C2C, 0x7D934C, 0xA6BC4C), petal_material())
+    fresh = leafy_twigs(leaf_material("fresh leaves", 0x576C38, 0x869A58, 0xA9BC5A), 0.13, 26)
+    dark = leafy_twigs(leaf_material("dark leaves", 0x374A28, 0x5F7444, 0x8AA04C), 0.13, 26)
+    grow(collection, "chestnut", spot((8.4, 46)), Crown(4, spot((8.4, 46), 8.7), Vector((7.2, 6.4, 7.6)), 210, 1.5), chestnut, 78, 0.42, bark, flowering=0.85, scale=1.2)
+    grow(collection, "second chestnut", spot((22.3, 61.5)), Crown(9, spot((22.3, 61.5), 5.6), Vector((4.6, 4.6, 4.6)), 90, 1.3), chestnut, 50, 0.36, bark, flowering=0.45, scale=1.25)
 
-    build_spruce(collection, (1.6, 58), 7.7, 2.35, spruce_sprays(leaf_material("blue needles", 0x45605C, 0x8FAAA8, 0x8FB09A)), bark)
-    firs = Conifers("fir_tree_01")
-    for i, (seen, high) in enumerate((((-39, 62), 13), ((-43, 66), 11), ((-47, 60), 12), ((-44.5, 57), 9))):
-        firs.stand(collection, i, seen, high, i * 1.7, 1.1)
+    grey = spruce_sprays(leaf_material("needles", 0x434E40, 0x87927E, 0x7F8F62))
+    build_spruce(collection, (1.6, 58), 7.2, 1.5, grey, bark)
+    for seen, high, wide in (((-30, 51), 11, 2.5), ((-34, 50), 9, 2.1), ((-38, 47), 10, 2.4)):
+        build_spruce(collection, seen, high, wide, grey, bark)
 
     park = (
         # Between the tower and the house of culture, and in front of the white hall.
-        ((-43, 92), 10, 4.6, fresh), ((-49, 97), 12, 5.6, dark), ((-56, 90), 11, 5.6, dark), ((-62, 84), 13, 6, fresh), ((62, 66), 12, 5.6, fresh), ((70, 50), 14, 6.4, dark),
+        ((-43, 92), 9, 4.6, dark), ((-49, 97), 12, 5.6, dark), ((-56, 90), 11, 5.6, dark), ((-62, 84), 13, 6, fresh), ((69, 58), 12, 5.6, fresh), ((70, 50), 14, 6.4, dark),
         ((60, 36), 13, 6.2, fresh), ((52, 12), 9, 4.2, dark), ((52, -4), 8, 3.8, fresh), ((52, -18), 9, 4.2, dark),
         # An avenue in front of the houses on the left.
         ((-52, 44), 10, 4.6, dark), ((-50, 32), 9, 4.2, fresh), ((-49, 18), 9, 4.2, dark), ((-48, 5), 8.5, 4.0, dark), ((-47, -9), 9, 4.2, fresh), ((-46, -23), 9, 4.2, dark),

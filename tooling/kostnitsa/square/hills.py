@@ -12,7 +12,7 @@ from .materials import Nodes, linear
 
 NEAREST, FURTHEST = 330, 900
 # How far apart the trees stand, in metres.
-APART = 5.4
+APART = 4.3
 SPECIES = 6
 
 
@@ -46,7 +46,7 @@ def build(collection) -> None:
             at.z = height(at.x, at.y)
             # Trees of a kind stand together.
             kind = int((noise(at / 70) * 0.5 + 0.5) * SPECIES + chance.uniform(-1.2, 1.2)) % SPECIES
-            size = chance.uniform(0.45, 0.75) + 0.3 * chance.random() ** 3
+            size = chance.uniform(0.38, 0.6) + 0.25 * chance.random() ** 3
             stands.append((trees[kind * 2 + chance.randrange(2)], Matrix.Translation(at) @ Matrix.Rotation(chance.random() * 6.3, 4, "Z") @ Matrix.Diagonal((size, size, size * chance.uniform(0.85, 1.25), 1))))
         x += APART
     scatter(collection, Vector((0, 0, 0)), stands)
@@ -68,7 +68,7 @@ def build_slopes(collection) -> None:
     collection.objects.link(bpy.data.objects.new("slopes", mesh))
 
 
-GREENS = ((0x72843A, 0x9CA85A), (0x808C48, 0xAAB368), (0x5C7038, 0x7F9050), (0x7D8446, 0xA3A65F), (0x6A7D42, 0x8FA05A), (0x586C38, 0x778A4B))
+GREENS = ((0x687D30, 0x8FA04B), (0x75853B, 0x9BAA57), (0x546A2E, 0x748842), (0x727D39, 0x969E4F), (0x617737, 0x83984B), (0x50672E, 0x6D833E))
 
 
 def woodland_tree(which: int) -> bpy.types.Mesh:

@@ -41,11 +41,9 @@ export function createStage(renderer: WebGPURenderer, reach: number): Stage {
       known.set(place, next);
       if (here) scene.remove(...here.scenery.objects);
       here = next;
-      const { objects, suns, haze } = next.scenery;
-      scene.add(...objects);
-      scene.fogNode = haze;
+      scene.add(...next.scenery.objects);
       scene.environmentIntensity = place.lamps.allRound;
-      swap(place.lamps, suns);
+      swap(place.lamps);
     },
     light: (facing) => {
       const { place, scenery, roundThem } = current();

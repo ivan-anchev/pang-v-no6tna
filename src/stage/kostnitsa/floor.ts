@@ -33,7 +33,7 @@ export async function createFloor(key: DirectionalLight, grain: Grain): Promise<
   const world = vec3(facing.x.add(leaning.x), max(facing.z, 0.2), facing.y.negate().sub(leaning.y)).normalize();
   material.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz.normalize();
   material.lightMapNode = texture(light, onAll).rgb.mul(WHITE * Math.PI);
-  // Where the monument is in the sun's way, so that its shadow lies on the floor though the key light never sees it.
+  // Where the monument is in the sun's way, so that its shadow lies on the floor though the key light never sees it. Three.js hands over the shadow of the men, which its types leave out.
   material.receivedShadowNode = ((shadow: Node<'vec4'>) => shadow.mul(shone.min(1))) as never;
 
   const floor = new Mesh(layFloor(), material);

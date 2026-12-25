@@ -1,5 +1,5 @@
 import type { DirectionalLight, Object3D, Texture } from 'three';
-import type { Node, WebGPURenderer } from 'three/webgpu';
+import type { WebGPURenderer } from 'three/webgpu';
 import type { Facing } from '../character';
 import type { Filming } from './cameras';
 import type { Lamps } from './lights';
@@ -18,8 +18,4 @@ export interface Scenery {
   objects: readonly Object3D[];
   /** The light from all round men who face these ways, which their sunglasses mirror. */
   surroundings: (facing: readonly Facing[]) => Texture;
-  /** Lamps of its own that always shine like the key light, for what is too far off for that one's shadows. */
-  suns: readonly DirectionalLight[];
-  /** What the air does to whatever is far off. */
-  haze: Node | null;
 }

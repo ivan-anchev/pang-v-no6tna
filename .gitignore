@@ -6,3 +6,4 @@ captures/
 
 # Likeness data made from private photos. Never commit.
 local-assets/
+__pycache__/
