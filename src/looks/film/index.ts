@@ -19,7 +19,7 @@ const cast = (part: Part): Figure => {
 export const FILM: Look = {
   draw: drawModelled,
   // For anybody who has no part in it yet.
-  shape: { tall: 1, head: 1.13, hands: 1.12, calmFolds: 1 },
+  shape: { head: 1.13, hands: 1.12, calmFolds: 1 },
   men: { 'xiao-pang': cast(XIAO_PANG), no6tna: cast(NO6TNA) },
   lighting: {
     key: { colour: 0xfff2e6, intensity: 2, width: 0.085 },

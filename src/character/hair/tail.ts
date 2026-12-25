@@ -97,13 +97,26 @@ export class Tail implements Follower {
 
   /** Where it would hang if he kept still. */
   private goals(head: Matrix4): Vector3[] {
-    const forwards = new Vector3(0, 0, 1).transformDirection(head);
-    const upright = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(forwards.x, forwards.z));
+    const acrossHim = new Vector3(1, 0, 0).transformDirection(head);
+    const upright = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-acrossHim.z, acrossHim.x));
     const tie = this.rest[0]!.clone().applyMatrix4(head);
-    return this.rest.map((at, i) => {
+    return this.laidOnFloor(this.rest.map((at, i) => {
       const hanging = at.clone().sub(this.rest[0]!).applyQuaternion(upright).add(tie);
       return at.clone().applyMatrix4(head).lerp(hanging, HANGS * smoothstep(0, 0.45, this.share(i)));
+    }), new Vector3(0, 0, -1).applyQuaternion(upright));
+  }
+
+  /** Whatever would hang through the floor lies along it instead, away behind him. */
+  private laidOnFloor(line: readonly Vector3[], behind: Vector3): Vector3[] {
+    const laid = [line[0]!];
+    line.slice(1).forEach((at, i) => {
+      const [above, floor] = [laid[i]!, this.thickness(i + 1)];
+      const hanging = at.clone().sub(line[i]!).add(above);
+      if (hanging.y >= floor) return laid.push(hanging);
+      const drop = Math.min(Math.max(above.y - floor, 0), this.lengths[i]!);
+      return laid.push(above.clone().addScaledVector(behind, Math.sqrt(this.lengths[i]! ** 2 - drop ** 2)).setY(Math.max(above.y - drop, floor)));
     });
+    return laid;
   }
 
   private step(seconds: number, goals: readonly Vector3[], solids: readonly Solid[]): void {
@@ -163,7 +176,15 @@ export class Tail implements Follower {
   }
 
   private keepOut(at: Vector3, i: number, solids: readonly Solid[]): boolean {
-    return pushOut(at, solids, lerp(...this.shape.thickness, this.share(i)));
+    const off = this.thickness(i);
+    const pushed = pushOut(at, solids, off);
+    if (at.y >= off) return pushed;
+    at.y = off;
+    return true;
+  }
+
+  private thickness(i: number): number {
+    return lerp(...this.shape.thickness, this.share(i));
   }
 
   private solids({ matrices }: Stance): Solid[] {

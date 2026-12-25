@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { AT_REST, HANDS, LEGS, type Facing, type Moment } from './character';
+import { AT_REST, HANDS, LEGS, REELS, type Facing, type Moment } from './character';
 import { ROSTER, type Cast, type Contender } from './fighters';
 import { LOOKS, type LookChoice } from './looks';
 import { VIEWS, type View } from './stage/cameras';
@@ -17,6 +17,8 @@ export interface Address {
   camera: { from: Vector3; at: Vector3 } | null;
   sunglasses: boolean;
   bounce: boolean;
+  /** Whether it shows where the men can be hit and what they strike with. */
+  hitboxes: boolean;
   /** The moment whoever has the keys is held in. */
   still: Moment | null;
 }
@@ -25,8 +27,8 @@ export interface Address {
 const BOTH = 'both';
 
 /**
- * `#fighter=xiao-pang` picks who, `#fighter=both&played=no6tna` has both on with the keys going to one, `#facing=left` turns one who is alone, `#view=face` opens on another camera, and `#still=crouch:0.4+heavy:0.33` holds him that far into each.
- * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else, `#look=comic` draws it all another way, `#sunglasses=off` takes them off, and `#bounce=off` stops surfaces lighting each other.
+ * `#fighter=xiao-pang` picks who, `#fighter=both&played=no6tna` has both on with the keys going to one, `#facing=left` turns one who is alone, `#view=face` opens on another camera, and `#still=crouch:0.4+heavy:0.33` holds him that far into each. `#still=crouch+head-light:0.05` holds him that far into reeling from a blow, by the reaction's name: see `REELS`.
+ * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else, `#look=comic` draws it all another way, `#sunglasses=off` takes them off, `#bounce=off` stops surfaces lighting each other, and `#hitboxes=on` shows where the men can be hit.
  */
 export function readAddress(): Address {
   const query = new URLSearchParams(location.hash.slice(1));
@@ -44,6 +46,7 @@ export function readAddress(): Address {
     camera: from && at ? { from: parsePoint(from), at: parsePoint(at) } : null,
     sunglasses: query.get('sunglasses') !== 'off',
     bounce: query.get('bounce') !== 'off',
+    hitboxes: query.get('hitboxes') === 'on',
     still: still === null ? null : parseMoment(still, played),
   };
 }
@@ -59,13 +62,15 @@ function note(key: string, value: string): void {
   history.replaceState(null, '', `#${query}`);
 }
 
-/** Reads `legs:seconds`, `hands:seconds` or both, joined by a plus. His own trick goes by what he calls it, as in `smoke:0.4`. */
+/** Reads `legs:seconds`, `hands:seconds` or `reel:seconds`, or some of them joined by a plus. His own trick goes by what he calls it, as in `smoke:0.4`. */
 function parseMoment(text: string, { trick }: Contender): Moment {
   return text.split(/[+ ]/).reduce<Moment>((moment, part) => {
     const [name, time] = part.split(':');
     const legs = LEGS.find((known) => known === name);
     const hands = name === trick.toLowerCase() ? 'trick' : HANDS.find((known) => known === name);
+    const reel = REELS.find((known) => known === name);
     if (legs) return { ...moment, legs, legsTime: Number(time ?? 0) };
+    if (reel) return { ...moment, reel: { name: reel, time: Number(time ?? 0) } };
     return hands ? { ...moment, hands, handsTime: Number(time ?? 0) } : moment;
   }, AT_REST);
 }

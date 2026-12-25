@@ -1,10 +1,12 @@
-export { createFighter, type Fighter, type Steering } from './create-fighter';
+export { createFighter, type Fighter } from './create-fighter';
+export type { Figure, Steering } from './figure';
 export { TOWARDS, type Facing } from './facing';
-export { nearestApart } from './standing-apart';
+export { keepApart, nearestApart } from './standing-apart';
 export type { FighterDefinition } from './definition';
 export { AS_HE_IS, type Shape } from './shape';
 export type { ModelledHead, OwnHead } from './head/remodel';
 export { AT_REST, type Doing, type Moment, type Press } from './motion/animator';
 export { HANDS } from './motion/hands';
+export { REELS } from './motion/reel';
 export type { Hands } from './motion/move-set';
 export { FLOOR_LIMIT, LEGS, type Legs } from './motion/legs';

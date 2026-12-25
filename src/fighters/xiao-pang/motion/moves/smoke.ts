@@ -30,7 +30,7 @@ const BLOWN_OUT = 1.36;
 /** A short sharp draw on the IQOS between two punches: up, in, down, and he breathes it out from behind his guard. */
 const DRAG = additionTo(GUARD, createMove(GUARD, 1.5, [
   // The hand is off before the rest of him.
-  { time: 0.06, pose: { wristL: [0.082, 1.36, 0.398], stickToLips: [0.08, 0, 0] } },
+  { time: 0.06, pose: { wristL: [0.081, 1.397, 0.382], stickToLips: [0.08, 0, 0] } },
   { time: AT_HIS_LIPS, pose: DRAWING },
   // His chest fills.
   { time: DRAWN, pose: { ...DRAWING, face: [0.22, 0.5, 0], torsoTurn: [-0.03, -0.04, 0], shoulderL: [0.04, 0.0, 0], shoulderR: [0.07, -0.03, 0] } },

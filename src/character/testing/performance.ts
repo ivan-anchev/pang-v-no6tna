@@ -3,6 +3,7 @@ import { LEADING_FOOT, postureFacing, type Facing } from '../facing';
 import { Animator, type Doing, type Press } from '../motion/animator';
 import { FLOOR_LIMIT, type Held, type Room } from '../motion/legs';
 import type { MoveSet } from '../motion/move-set';
+import type { Blow } from '../motion/reel';
 import type { Pose, Posture } from '../rig/pose';
 import type { Rig } from '../rig/rig';
 import type { BodyBone, Side } from '../rig/skeleton';
@@ -26,10 +27,11 @@ export function elbowBend({ upperArmR, forearmR, handR }: Joints): number {
   return forearmR.clone().sub(upperArmR).angleTo(handR.clone().sub(forearmR));
 }
 
-/** Something done at the controls, seconds after the start. */
-export type Input = { at: number } & ({ press: Press } | { hold: Partial<Held> });
+/** Something done at the controls or to him, seconds after the start. A blow goes over him while he is down. */
+export type Input = { at: number } & ({ press: Press } | { hold: Partial<Held> } | { blow: Blow });
 
 export const press = (at: number, what: Press): Input => ({ at, press: what });
+export const struck = (at: number, blow: Blow): Input => ({ at, blow });
 /** From then on exactly this is held. */
 export const hold = (at: number, held: Partial<Held>): Input => ({ at, hold: held });
 
@@ -57,16 +59,19 @@ export class Performer {
     })) as Joints;
   }
 
-  /** Plays inputs from the idle, with samples close enough together to see any jolt. He goes no further than `room` lets him. */
-  perform(inputs: readonly Input[], seconds: number, facing = this.waysRound.straight, room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT]): Sample[] {
+  /** Plays inputs from the idle, with samples close enough together to see any jolt. He goes no further than `room` lets him, and the other man stands `other` metres in front of him. */
+  perform(inputs: readonly Input[], seconds: number, facing = this.waysRound.straight, room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT], other = Infinity): Sample[] {
     const animator = new Animator(this.moves);
-    animator.keepWithin(room);
+    animator.keepWithin(room, other);
     const waiting = [...inputs];
     return Array.from({ length: Math.round(seconds * SAMPLE_RATE) }, (_, i) => {
       const time = i / SAMPLE_RATE;
       while (waiting[0] && waiting[0].at <= time + 1e-9) {
         const input = waiting.shift()!;
         if ('press' in input) animator.press(input.press);
+        else if ('blow' in input) {
+          if (!animator.isDown) animator.take(input.blow);
+        }
         else animator.steer({ walk: null, crouch: false, ...input.hold });
       }
       const joints = this.jointsOf(animator, facing);

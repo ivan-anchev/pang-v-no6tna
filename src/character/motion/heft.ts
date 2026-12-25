@@ -26,9 +26,10 @@ export class Heft {
     this.bulk.advance(deltaSeconds, hipsAt(pose, place));
   }
 
+  /** Once he has been taken off his feet, his hips no longer carry the rest of him. */
   weighDown(pose: Pose): Pose {
     const { y, z } = this.bulk.behind;
-    const tip = GIVE * Math.tanh((TIPS.along * z - TIPS.down * y) / GIVE);
+    const tip = (1 - pose.kick[2]) * GIVE * Math.tanh((TIPS.along * z - TIPS.down * y) / GIVE);
     const carried: Vec3 = [0, 0, tip * HAND_ABOVE_BEND];
     return addPose(pose, { torsoTurn: [tip, 0, 0], headTurn: [-tip * HEAD_LEVELS, 0, 0], wristL: carried });
   }

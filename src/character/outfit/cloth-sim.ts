@@ -1,6 +1,7 @@
 import { clamp } from '../../geometry/sdf';
 import { vertexNormals } from '../../geometry/topology';
 import type { ClothLinks, Links } from './cloth-links';
+import { keepOffFloor } from './contact';
 
 /** A tapered capsule the cloth must stay outside of, with last step's ends so contacts can drag cloth along. */
 export interface Collider {
@@ -162,6 +163,7 @@ export class ClothSim {
 
   private collide(contacts: readonly Contact[]): void {
     for (const contact of contacts) this.pushOutOf(contact);
+    keepOffFloor(this.positions);
   }
 
   /** The vertices that could reach a collider within one step. */

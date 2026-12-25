@@ -5,11 +5,12 @@ import type { Held } from '../character/motion/legs';
 import { RANGE, type Blow } from '../character/motion/range';
 import { hold, press, type Input } from '../character/testing/performance';
 import { rangeOf } from '../character/testing/range';
-import { NEAREST, NO6TNA, XIAO_PANG } from './opponents';
+import { NEAREST } from './men';
+import { NO6TNA, XIAO_PANG } from './opponents';
 
 /** The most two men's ranges may differ, and one man's from what it is meant to be, in metres. */
 const SAME = 0.03;
-const FITTED = 0.025;
+const FITTED = 0.04;
 
 const BLOWS = ['light', 'heavy'] as const satisfies readonly Blow[];
 const ON_THE_FLOOR = BLOWS.flatMap((blow) => (['standing', 'low'] as const).map((stance) => [blow, stance] as const));

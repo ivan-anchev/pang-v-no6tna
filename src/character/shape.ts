@@ -2,8 +2,6 @@ import type { Remodelling } from './head/remodel';
 
 /** How a look changes a man's proportions. His moves, his clothes and how far he reaches stay the same. */
 export interface Shape {
-  /** How many times his own height all of him is. */
-  tall: number;
   /** How many times their own size. */
   head: number;
   hands: number;
@@ -13,4 +11,4 @@ export interface Shape {
   remodel?: Remodelling;
 }
 
-export const AS_HE_IS: Shape = { tall: 1, head: 1, hands: 1, calmFolds: 0 };
+export const AS_HE_IS: Shape = { head: 1, hands: 1, calmFolds: 0 };

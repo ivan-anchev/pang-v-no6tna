@@ -1,13 +1,15 @@
+import type { Force } from '../../fight/presence';
 import type { Pose } from '../rig/pose';
 import type { Act } from './act';
+import type { Step } from './box-step';
 import type { Sway } from './idle';
+import type { Reels } from './reel';
 import type { Stride } from './stride';
-import type { Move } from './track';
 
 /** What his upper body plays once when asked for. A trick is something no other fighter does. */
 export type ActName = 'light' | 'heavy' | 'trick';
-/** What his upper body does, whatever his legs are doing. A leap opens his arms of its own accord. */
-export type Hands = 'guard' | 'open-arms' | ActName;
+/** What his upper body does, whatever his legs are doing. A leap opens his arms of its own accord, and a blow makes all of him reel. */
+export type Hands = 'guard' | 'open-arms' | 'reel' | ActName;
 
 /** Something that takes him off the floor and sets him down again. */
 export interface Flight extends Stride {
@@ -27,11 +29,17 @@ export interface Leap extends Flight {
 export interface MoveSet {
   guard: Pose;
   crouched: Pose;
+  /** His guard when the other man is right in front of him. */
+  drawnIn: Pose;
   /** What goes on top of all of it, so that he is never quite still. */
   idle: Sway;
-  walk: Record<'forward' | 'back', Move>;
+  walk: Record<'forward' | 'back', Step>;
   jump: Flight;
   /** Not everyone has one. */
   leap?: Leap;
   acts: Record<ActName, Act>;
+  /** What each of his blows lands with: his free fist, or the leg behind him. */
+  strikesWith: Record<Force, 'fist' | 'leg'>;
+  /** How he takes a blow. */
+  reels: Reels;
 }

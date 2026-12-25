@@ -1,0 +1,110 @@
+import { Euler } from 'three';
+import { describe, expect, it } from 'vitest';
+import { FACINGS, TOWARDS, type Facing } from '../character/facing';
+import { FREEZE } from '../fight/exchange';
+import { FRAME, NEAREST, bareFlesh, no6tna, standUp, xiaoPang, type Man } from './men';
+
+const MEN = [xiaoPang, no6tna];
+const PAIRS = [[no6tna, xiaoPang], [xiaoPang, no6tna]] as const;
+
+/** What takes a man off his feet. */
+const FALLS = {
+  'swept': { rising: 0, blow: { zone: 'legs', force: 'heavy' } },
+  'hit in the air': { rising: 0.25, blow: { zone: 'head', force: 'heavy' } },
+  'hit in the air just before he lands': { rising: 0.5, blow: { zone: 'chest', force: 'light' } },
+} as const;
+
+/** One moment of a fall, with him where he is. */
+interface Moment {
+  time: number;
+  lowest: (bones: RegExp) => number;
+  knees: number;
+  canBeHit: boolean;
+}
+
+/** Everything he goes through from the blow until he stands in his guard again. */
+function fall(man: Man, facing: Facing, { rising, blow }: (typeof FALLS)[keyof typeof FALLS], across = 0): Moment[] {
+  man.takePlace(0, facing);
+  if (rising) man.press('jump');
+  man.advance(rising);
+  man.take({ by: 0, on: 1, ...blow, way: [-TOWARDS[facing], 0, across], at: [0, 0, 0] });
+  const moments: Moment[] = [];
+  for (let time = 0; man.doing.legs === 'reel'; time += FRAME) {
+    man.advance(FRAME);
+    const flesh = new Map(man.flesh.map(({ bone }) => bone)
+      .map((bone) => [bone, bareFlesh(man, (of) => of === bone).flatMap(({ from, to, fromRadius, toRadius }) => [from[1] - fromRadius, to[1] - toRadius])]));
+    moments.push({
+      time,
+      lowest: (bones) => Math.min(...[...flesh].filter(([bone]) => bones.test(bone)).flatMap(([, heights]) => heights)),
+      knees: Math.min(...(['shinL', 'shinR'] as const).map((bone) => new Euler().setFromQuaternion(man.rig.bones[bone].quaternion, 'XYZ').x)),
+      canBeHit: man.presence.canBeHit,
+    });
+  }
+  return moments;
+}
+
+/** How deep a sole may sink into its own tread, and flesh be pressed flat by his weight, in metres. */
+const GIVES = 0.02;
+
+describe.each(MEN)('$name goes down', (man) => {
+  describe.each(FACINGS)('facing %s', (facing) => {
+    it.each(Object.keys(FALLS) as (keyof typeof FALLS)[])('%s: lies on his back and gets up, never through the floor, his knees bending the right way', (name) => {
+      for (const across of [-0.7, 0, 0.7]) {
+        const moments = fall(man, facing, FALLS[name], across);
+        expect(Math.min(...moments.map(({ lowest }) => lowest(/./)))).toBeGreaterThan(-GIVES);
+        const lying = moments.filter(({ lowest }) => lowest(/^chest/) < 0.03 && lowest(/^head/) < 0.06);
+        expect(lying.length * FRAME).toBeGreaterThan(0.15);
+        expect(Math.min(...moments.map(({ knees }) => knees))).toBeGreaterThan(-0.02);
+      }
+    });
+  });
+
+  it('is up again in about 1.3 s when he is swept', () => {
+    expect(Math.abs(fall(man, 'right', FALLS.swept).at(-1)!.time / 1.3 - 1)).toBeLessThan(0.15);
+  });
+
+  it.each(FACINGS)('has the camera take in his head while he lies there, facing %s', (facing) => {
+    fall(man, facing, FALLS.swept);
+    expect(man.farEnd).toBe(man.place);
+    man.take({ by: 0, on: 1, zone: 'legs', force: 'heavy', way: [-TOWARDS[facing], 0, 0], at: [0, 0, 0] });
+    man.advance(0.55);
+    const [forehead] = man.onStage('head', [0, 1.7, 0.05]);
+    expect(Math.abs(man.farEnd - forehead)).toBeLessThan(0.25);
+    expect(Math.abs(man.farEnd - man.place)).toBeGreaterThan(0.8);
+  });
+
+  it.each(Object.keys(FALLS) as (keyof typeof FALLS)[])('%s: can be hit again only once he is on his feet', (name) => {
+    const moments = fall(man, 'left', FALLS[name]);
+    const again = moments.findIndex(({ canBeHit }) => canBeHit);
+    expect(moments.slice(0, again).at(-1)!.lowest(/^head/)).toBeGreaterThan(1);
+    expect(moments.slice(again).every(({ canBeHit }) => canBeHit)).toBe(true);
+    expect(moments.at(-1)!.time - moments[again]!.time).toBeLessThan(0.2);
+  });
+});
+
+describe.each(PAIRS)('$name takes the other off his feet', (attacker, other) => {
+  it.each(FACINGS)('goes over him while he is down, hits him again once he is up, and stays out of his way, facing %s', (facing) => {
+    const { hits, pass: letPass } = standUp(attacker, other, facing, NEAREST + 0.1);
+    let nearest = Infinity;
+    const pass = (seconds: number) => letPass(seconds, () => (nearest = Math.min(nearest, Math.abs(attacker.place - other.place))));
+    attacker.steer({ walk: null, crouch: true });
+    pass(0.4);
+    attacker.press('heavy');
+    pass(0.75);
+    expect(hits).toMatchObject([{ zone: 'legs', force: 'heavy' }]);
+    // Walks up to where he fell, and punches down at him.
+    attacker.steer({ walk: facing, crouch: false });
+    pass(0.4);
+    attacker.press('light');
+    pass(FREEZE.heavy + 0.25);
+    expect(hits.length).toBe(1);
+    pass(0.6);
+    attacker.press('light');
+    pass(0.3);
+    attacker.steer({ walk: null, crouch: false });
+    expect(hits.length).toBe(2);
+    // A man on the floor rocks a little nearer than he will stand, with nothing of him in the way.
+    expect(nearest).toBeGreaterThan(NEAREST - 0.04);
+    expect(Math.abs(attacker.place - other.place)).toBeGreaterThan(NEAREST - 0.001);
+  });
+});

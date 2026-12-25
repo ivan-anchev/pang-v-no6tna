@@ -15,6 +15,7 @@ async function start(): Promise<void> {
   hud.onHold((held) => ring.steer(held));
   hud.onSwitchPlayer(() => ring.switchPlayer());
   hud.onSunglasses(() => ring.toggleSunglasses());
+  hud.onHitboxes(() => ring.toggleZones());
 
   // Whoever is asked for comes on one after another, in the order they were asked for.
   let coming = ring.show(readAddress());

@@ -1,61 +1,124 @@
-import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { FACINGS, opposite } from '../character/facing';
-import { handToCharacter } from '../character/hands/placement';
-import { FINGERS, SIDES, type BoneName } from '../character/rig/skeleton';
-import { RANGE, type Range } from '../character/motion/range';
-import { leastDistance, placed } from '../character/testing/clearance';
-import { hold, press, type Input, type Performer } from '../character/testing/performance';
-import { across } from '../character/testing/range';
-import { EMBER, LIP_END } from './no6tna/props/joint';
-import { BODY as XIAO_PANGS_BODY } from './xiao-pang/body/build';
-import { NEAREST, NO6TNA, XIAO_PANG } from './opponents';
-import { STICK_END } from './xiao-pang/props/iqos';
+import { FACINGS } from '../character/facing';
+import { IDLE_LOOP } from '../character/motion/idle';
+import { RANGE, type Blow } from '../character/motion/range';
+import type { BodyBone, Side } from '../character/rig/skeleton';
+import type { Zone } from '../fight/presence';
+import { nearness, type Capsule } from '../geometry/capsule';
+import { NEAREST, bareFlesh, faceOff, no6tna, standUp, xiaoPang, type Man } from './men';
 
-const [no6tna, xiaoPang] = [NO6TNA.performer, XIAO_PANG.performer];
+const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
 
-const HAND_BONES: readonly BoneName[] = SIDES.flatMap((side) => [`hand${side}` as const, ...FINGERS.flatMap((finger) => [`${finger}1${side}`, `${finger}2${side}`, `${finger}3${side}`] as const)]);
+const STANCES = { standing: () => {}, low: (man: Man) => man.steer({ walk: null, crouch: true }) } satisfies Record<string, (man: Man) => void>;
+type Down = keyof typeof STANCES;
 
-/** The joints of his hands, and points on what he holds, as he was last posed. */
-const handsOf = ({ rig }: Performer, held: readonly Vector3[]) => [...HAND_BONES.map((bone) => new Vector3().setFromMatrixPosition(rig.placement(bone))), ...held];
+/** The joints and tips of his fingers and the ends of what he holds, on the stage. */
+const handsOf = (man: Man): Capsule[] => man.rig.handsAt().map((at) => {
+  const place = man.fromHisSpace(at);
+  return { from: place, to: [place[0], place[1] + 1e-4, place[2]], fromRadius: 0.008, toRadius: 0.008 };
+});
+const gapBetween = (some: readonly Capsule[], others: readonly Capsule[]) => Math.min(...some.flatMap((a) => others.map((b) => nearness(a, b).apart)));
 
-const HIS_TRUNK = XIAO_PANGS_BODY.filter(({ bone }) => /^(spine|belly|chest|breast)/.test(bone));
+/** Keeps the least of what it is shown. */
+function least() {
+  let found = Infinity;
+  return { see: (value: number) => { found = Math.min(found, value); }, get value() { return found; } };
+}
 
-describe.each(FACINGS)('No6tna facing %s, across from Xiao Pang', (facing) => {
-  const side = facing === 'left' ? 'L' : 'R';
+/** On their own sides of the stage Xiao Pang faces right and No6tna left, and their free hands are the ones by their cheeks. */
+describe('as near as they get, each on his side of the stage', () => {
+  const facing = 'right';
 
-  it.each([['on their feet', false, false], ['both down', true, true], ['one down', true, false], ['the other down', false, true]])('keeps his hands out of the other guard, %s', (_, one, other) => {
-    no6tna.perform([hold(0, { crouch: one })], 0.5, facing);
-    xiaoPang.perform([hold(0, { crouch: other })], 0.5, opposite(facing));
-    const his = handsOf(no6tna, [LIP_END, EMBER].map((end) => placed(no6tna.rig, 'handR', handToCharacter('R', end))));
-    const theirs = handsOf(xiaoPang, [placed(xiaoPang.rig, 'handL', handToCharacter('L', STICK_END))]).map((point) => across(point, NEAREST));
-    expect(Math.min(...his.flatMap((a) => theirs.map((b) => a.distanceTo(b))))).toBeGreaterThan(0.04);
+  it.each([['on their feet', 'standing', 'standing'], ['both down', 'low', 'low'], ['Xiao Pang down', 'low', 'standing'], ['No6tna down', 'standing', 'low']] as const)('neither has his hands in the other: %s', (_, his, others) => {
+    const { pass } = standUp(xiaoPang, no6tna, facing, NEAREST);
+    STANCES[his](xiaoPang);
+    STANCES[others](no6tna);
+    const [hands, bodies] = [least(), least()];
+    pass(0.4);
+    pass(IDLE_LOOP / 2, () => {
+      hands.see(gapBetween(handsOf(xiaoPang), handsOf(no6tna)));
+      bodies.see(gapBetween(handsOf(xiaoPang), bareFlesh(no6tna)));
+      bodies.see(gapBetween(handsOf(no6tna), bareFlesh(xiaoPang)));
+    });
+    expect(hands.value).toBeGreaterThan(0.01);
+    expect(bodies.value).toBeGreaterThan(0.03);
   });
 
-  describe.each([['from as far off as it reaches', ({ onTheSpot, steps }: Range) => onTheSpot + steps, 0.29], ['as near as they get', () => NEAREST, 0.23]] as const)('%s', (_, distance, toHisAnkle) => {
-    const kick = (inputs: readonly Input[], apart: number) => no6tna.perform(inputs, 1.2, facing, [-1, apart - NEAREST]);
-    /** How near his kicking ankle comes to it. His shoe goes on for a hand's breadth and more. */
-    const nearest = (inputs: readonly Input[], to: Vector3, apart: number) => Math.min(...kick(inputs, apart).map(({ joints }) => joints[`foot${side}`].distanceTo(to)));
-    const waiting = () => xiaoPang.perform([], 0.01, opposite(facing))[0]!.joints;
-
-    it('kicks him in the head', () => {
-      const apart = distance(RANGE.heavy.standing);
-      // The middle of his head is a hand's breadth over the joint it turns on.
-      expect(nearest([press(0, 'heavy')], across(waiting().head, apart).add(new Vector3(0, 0.1, 0)), apart)).toBeLessThan(0.29);
+  it.each(PAIRS)('$name can smoke', (smoker, other) => {
+    const { pass } = standUp(xiaoPang, no6tna, facing, NEAREST);
+    const [hands, bodies] = [least(), least()];
+    pass(0.1);
+    smoker.press('trick');
+    pass(1.7, () => {
+      hands.see(gapBetween(handsOf(smoker), handsOf(other)));
+      bodies.see(gapBetween(handsOf(smoker), bareFlesh(other)));
     });
+    expect(hands.value).toBeGreaterThan(0.01);
+    expect(bodies.value).toBeGreaterThan(0.03);
+  });
+});
 
-    it('sweeps his front foot from a crouch', () => {
-      const apart = distance(RANGE.heavy.low);
-      expect(nearest([hold(0, { crouch: true }), press(0.3, 'heavy')], across(waiting()[facing === 'left' ? 'footL' : 'footR'], apart), apart)).toBeLessThan(toHisAnkle);
-    });
+/** Where each man's blows are meant to land on one who stands in his guard. */
+const LANDS_ON: Record<string, Record<Blow, Record<Down, readonly Zone[]>>> = {
+  'Xiao Pang': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['chest', 'belly'], low: ['belly', 'legs'] } },
+  'No6tna': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['legs'] } },
+};
+/** What goes out to the other man: his free arm, or his leg from the knee down. */
+const limbOf = (man: Man, blow: Blow): ((bone: BodyBone) => boolean) => {
+  const free: Side = man.rig.guards === 'L' ? 'R' : 'L';
+  const behind: Side = man.facing === 'right' ? 'R' : 'L';
+  const names = man === no6tna && blow === 'heavy' ? new RegExp(`^(shin|foot|toes)${behind}`) : new RegExp(`^(forearm|hand)${free}`);
+  return (bone) => names.test(bone);
+};
+/** A shoe gives this much as it lands, in metres. */
+const GIVES = 0.03;
 
-    it.each([
-      ['high kick', 'standing', [press(0, 'heavy')]], ['sweep', 'low', [hold(0, { crouch: true }), press(0.3, 'heavy')]], ['flying kick', 'airborne', [press(0, 'jump'), press(0.1, 'heavy')]],
-    ] as const)('throws no %s through his body', (_, stance, inputs) => {
-      const apart = distance(RANGE.heavy[stance]);
-      const leg = kick(inputs, apart).flatMap(({ joints: { [`shin${side}` as const]: knee, [`foot${side}` as const]: ankle } }) => [knee, knee.clone().lerp(ankle, 0.5), ankle]);
-      waiting();
-      expect(leastDistance(xiaoPang.rig, leg.map((point) => across(point, apart)), HIS_TRUNK)).toBeGreaterThan(0.05);
+describe.each(PAIRS)('$name strikes', (attacker, other) => {
+  describe.each(FACINGS)('facing %s', (facing) => {
+    describe.each(['light', 'heavy'] as const)('a %s', (blow) => {
+      it.each(['standing', 'low'] as const)('lands once and where it should from right up close, from as far as it reaches and from in between, and goes no further in: %s', (stance) => {
+        const { onTheSpot, steps } = RANGE[blow][stance];
+        const furthest = onTheSpot + steps - 0.03;
+        for (const share of [0, 0.25, 0.5, 0.75, 1]) {
+          const apart = NEAREST + share * (furthest - NEAREST);
+          const { hits, pass } = standUp(attacker, other, facing, apart);
+          STANCES[stance](attacker);
+          pass(0.4);
+          attacker.press(blow);
+          const gap = least();
+          const limb = limbOf(attacker, blow);
+          pass(0.8, () => gap.see(gapBetween(bareFlesh(attacker, limb), bareFlesh(other))));
+          const where = `${apart.toFixed(2)} m apart`;
+          expect(hits, where).toMatchObject([{ by: 0, on: 1, force: blow }]);
+          expect(LANDS_ON[attacker.name]![blow][stance], where).toContain(hits[0]!.zone);
+          expect(gap.value, where).toBeGreaterThan(-GIVES);
+          pass(0.6);
+          expect(Math.abs(attacker.place - other.place), where).toBeGreaterThan(NEAREST);
+          expect(gapBetween(bareFlesh(attacker), bareFlesh(other)), where).toBeGreaterThan(0);
+        }
+      });
+
+      it('lands from a jump on the spot, right up close', () => {
+        const { hits, pass } = standUp(attacker, other, facing, NEAREST);
+        pass(0.1);
+        attacker.press('jump');
+        pass(0.1);
+        attacker.press(blow);
+        pass(0.8);
+        expect(hits).toMatchObject([{ by: 0, on: 1, force: blow }]);
+        expect(Math.abs(attacker.place - other.place)).toBeGreaterThan(NEAREST - 0.01);
+      });
     });
   });
+});
+
+/** The top of the skull, whatever hair or cap is on it, in metres over the floor. */
+const crown = (man: Man) => Math.max(...bareFlesh(man, (bone) => bone === 'head').flatMap(({ from, to, fromRadius, toRadius }) => [from[1] + fromRadius, to[1] + toRadius]));
+
+it('has Xiao Pang the taller by 3 to 5 cm as they stand in their guards', () => {
+  for (const facing of FACINGS) {
+    faceOff(xiaoPang, no6tna, facing, 1.6);
+    expect(crown(xiaoPang) - crown(no6tna)).toBeGreaterThan(0.03);
+    expect(crown(xiaoPang) - crown(no6tna)).toBeLessThan(0.055);
+  }
 });

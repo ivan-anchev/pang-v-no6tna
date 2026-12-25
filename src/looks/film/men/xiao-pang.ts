@@ -12,7 +12,7 @@ const HEAD: HeadDesign = {
 
 /** Round and heavy, low to the ground, in a thick purple-brown tracksuit. */
 export const XIAO_PANG: Part = {
-  shape: { tall: 0.975, head: 1.32, hands: 1.22, calmFolds: 1 },
+  shape: { head: 1.26, hands: 1.22, calmFolds: 1 },
   head: HEAD,
   skin: HEAD.skin.skin,
   cloth: 0x5e4d54,

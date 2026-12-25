@@ -1,14 +1,11 @@
+import type { Capsule } from '../../geometry/capsule';
 import { taperedCapsule, type Vec3 } from '../../geometry/sdf';
 import { BONE_INDEX, type BodyBone } from '../rig/skeleton';
 import { bindToInfluences, type SkinWeights } from '../rig/skinning';
 
 /** A piece of the body beneath the clothes, carried by one bone. Cloth rests on these and skins to them. */
-export interface BodyPart {
+export interface BodyPart extends Capsule {
   bone: BodyBone;
-  from: Vec3;
-  to: Vec3;
-  fromRadius: number;
-  toRadius: number;
 }
 
 /** A capsule lying across the trunk. */

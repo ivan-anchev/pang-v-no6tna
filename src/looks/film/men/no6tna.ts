@@ -101,7 +101,7 @@ const toCollar = (flat: Node<'vec3'>): Node<'float'> => {
 
 /** Long and light on his feet, in a loose T-shirt. */
 export const NO6TNA: Part = {
-  shape: { tall: 1.03, head: 1.27, hands: 1.18, calmFolds: 1 },
+  shape: { head: 1.29, hands: 1.18, calmFolds: 1 },
   head: HEAD,
   skin: HEAD.skin.skin,
   // The thin edges of his sleeve and his neckband would show every unevenness.

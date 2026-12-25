@@ -1,19 +1,22 @@
 import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
-import { AT_REST, FLOOR_LIMIT, nearestApart, type Facing, type Fighter, type Moment, type Press, type Steering } from './character';
+import { AT_REST, FLOOR_LIMIT, keepApart, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
 import { sameCast, type Cast, type Contender } from './fighters';
+import { Exchange } from './fight/exchange';
+import type { Pair } from './fight/presence';
 import { StageCamera, type View } from './stage/cameras';
 import type { Hud } from './stage/hud';
 import type { LookChoice } from './looks';
 import { Showing } from './showing';
 import { createStage } from './stage/stage';
+import { ZonesOverlay } from './stage/zones-overlay';
 
 const MAX_PIXEL_RATIO = 2;
 /** Longest step the animation takes after a stall, so a hidden tab never skips through a punch. */
 const LONGEST_FRAME = 0.1;
 /** How far apart two men start, and the furthest they get, in metres. */
-const APART = { start: 1.8, most: 3.4 };
+const APART = { start: 1.6, most: 3.4 };
 
 const NOTHING_HELD: Steering = { walk: null, crouch: false };
 
@@ -29,17 +32,28 @@ interface Bill {
   look: LookChoice;
 }
 
+/** Two men who stand up to each other. */
+interface Bout {
+  men: Pair<Figure>;
+  exchange: Exchange;
+  /** How near they can get to each other, in metres. */
+  least: number;
+}
+
 /** The studio with one fighter in it or two, filmed for as long as they are there. The keys go to one of them. */
 export class Ring {
   private readonly stage;
   private readonly view: StageCamera;
   private readonly showing: Showing;
+  private readonly zones: ZonesOverlay;
   /** Who is on and in which look, once somebody is. */
   private bill: Bill | null = null;
   private readonly timer = new Timer();
   /** Everyone who is dressed, so that he is back at once the next time. */
   private readonly dressed = new Map<Contender, Fighter>();
   private on: readonly Entrant[] = [];
+  /** The two men and the blows between them, when they are two. */
+  private bout: Bout | null = null;
   /** Who the keys go to, out of those. */
   private played = 0;
   /** The moment whoever has the keys is held in, if he is. */
@@ -49,13 +63,14 @@ export class Ring {
     this.stage = createStage(renderer, FLOOR_LIMIT);
     this.view = new StageCamera(renderer.domElement);
     this.showing = new Showing(renderer, this.stage, this.view.camera);
+    this.zones = new ZonesOverlay(renderer, this.view.camera);
     this.timer.connect(document);
     this.fitToWindow();
     addEventListener('resize', () => this.fitToWindow());
   }
 
   /** Shows exactly what the address asks for. */
-  async show({ cast, played, facing, view, camera, sunglasses, bounce, still, look }: Address): Promise<void> {
+  async show({ cast, played, facing, view, camera, sunglasses, bounce, hitboxes, still, look }: Address): Promise<void> {
     await this.bring({ cast, look }, () => {
       this.takePlaces(facing);
       this.play(Math.max(0, cast.indexOf(played)));
@@ -65,6 +80,7 @@ export class Ring {
       for (const { fighter } of this.on) fighter.wearsSunglasses = sunglasses;
       this.hud.showSunglasses(sunglasses);
       this.showing.picture.bounce = bounce;
+      this.showZones(hitboxes);
     });
   }
 
@@ -91,11 +107,11 @@ export class Ring {
   }
 
   press(press: Press): void {
-    this.player?.press(press);
+    this.player?.figure.press(press);
   }
 
   steer(held: Steering): void {
-    this.player?.steer(held);
+    this.player?.figure.steer(held);
   }
 
   toggleSunglasses(): void {
@@ -104,11 +120,18 @@ export class Ring {
     this.hud.showSunglasses(this.player.wearsSunglasses);
   }
 
-  /** Hands the keys to the other man, if there is one. */
+  /** Shows or hides where the men can be hit and what they strike with. */
+  toggleZones(): void {
+    this.showZones(!this.zones.visible);
+  }
+
+  /** Hands the keys to the other man, if there is one. Who crouches as they leave him stays down until he has them back, so that he can be hit there. */
   switchPlayer(): void {
-    if (this.on.length < 2) return;
-    this.player?.steer(NOTHING_HELD);
+    if (!this.player || this.on.length < 2) return;
+    const { figure } = this.player;
+    figure.steer({ ...NOTHING_HELD, crouch: figure.doing.legs === 'crouch' });
     this.play((this.played + 1) % this.on.length);
+    this.player.figure.steer(NOTHING_HELD);
     this.lookFrom(this.view.shown);
   }
 
@@ -120,11 +143,16 @@ export class Ring {
     return this.on.find((_, i) => i !== this.played)?.fighter ?? null;
   }
 
+  private showZones(shown: boolean): void {
+    this.zones.visible = shown;
+    this.hud.showHitboxes(shown);
+  }
+
   private play(index: number): void {
     this.played = index;
     const { contender, fighter } = this.on[index]!;
-    this.view.film(fighter, this.opponent);
-    this.hud.showPlayer(contender, fighter.facing);
+    this.view.film(fighter.figure, this.opponent?.figure ?? null);
+    this.hud.showPlayer(contender, fighter.figure.facing);
     this.hud.showSunglasses(fighter.wearsSunglasses);
   }
 
@@ -168,27 +196,23 @@ export class Ring {
 
   /** One man stands in the middle, and two stand up to each other. `facing` turns a man who is alone. */
   private takePlaces(facing: Facing | null): void {
+    const [one, other] = this.on.map(({ fighter }) => fighter.figure);
+    const least = one && other ? nearestApart(one, other) : 0;
     const side = this.on.length > 1 ? APART.start / 2 : 0;
     for (const { contender, fighter } of this.on) {
       const faces = side > 0 ? contender.faces : (facing ?? contender.faces);
       fighter.takePlace(faces === 'right' ? -side : side, faces);
+      fighter.figure.steer(NOTHING_HELD);
     }
-    this.keepApart();
-    this.stage.light(this.on.map(({ fighter }) => fighter.facing));
+    this.bout = one && other ? { men: [one, other], least, exchange: new Exchange([one, other], ({ on, zone }) => this.zones.flash(on, zone)) } : null;
+    this.keepInPlace();
+    this.stage.light(this.on.map(({ fighter }) => fighter.figure.facing));
   }
 
-  /** Neither may walk into the other's guard, nor so far off that one picture can't hold both. */
-  private keepApart(): void {
-    for (const [i, { fighter }] of this.on.entries()) {
-      const opponent = this.on[1 - i]?.fighter;
-      if (!opponent) {
-        fighter.keepWithin(-FLOOR_LIMIT, FLOOR_LIMIT);
-        continue;
-      }
-      const [other, least] = [opponent.place, nearestApart(fighter.guardReach, opponent.guardReach)];
-      if (fighter.facing === 'right') fighter.keepWithin(Math.max(-FLOOR_LIMIT, other - APART.most), other - least);
-      else fighter.keepWithin(other + least, Math.min(FLOOR_LIMIT, other + APART.most));
-    }
+  /** Neither may walk into the other, nor so far off that one picture can't hold both, nor off the floor. */
+  private keepInPlace(): void {
+    if (this.bout) keepApart(this.bout.men, { least: this.bout.least, most: APART.most, floor: FLOOR_LIMIT });
+    else for (const { fighter } of this.on) fighter.figure.keepWithin(-FLOOR_LIMIT, FLOOR_LIMIT);
   }
 
   /** Holds whoever has the keys at one moment, and the other where he stands. */
@@ -205,7 +229,7 @@ export class Ring {
   private async warmUp(): Promise<void> {
     this.view.update();
     for (const { fighter } of this.on) {
-      fighter.update(0);
+      fighter.show(0);
       // With all his detail out, so the first look close up doesn't wait for its shaders.
       fighter.seenFrom(0);
     }
@@ -215,14 +239,22 @@ export class Ring {
   private film(now: number): void {
     this.timer.update(now);
     const elapsed = Math.min(this.timer.getDelta(), LONGEST_FRAME);
-    this.keepApart();
-    if (!this.still) for (const { fighter } of this.on) fighter.update(elapsed);
+    if (!this.still) this.goOn(elapsed);
     this.view.follow(elapsed);
     this.stage.follow(this.view.middle);
-    if (this.player) this.hud.showDoing(this.player.doing, this.player.facing);
+    if (this.player) this.hud.showDoing(this.player.figure.doing, this.player.figure.facing);
     this.view.update();
-    for (const { fighter } of this.on) fighter.seenFrom(this.view.distanceTo(fighter.place));
+    for (const { fighter } of this.on) fighter.seenFrom(this.view.distanceTo(fighter.figure.place));
     this.showing.picture.take(this.view.distance);
+    this.zones.draw(this.on.map(({ fighter }) => fighter.figure.presence), elapsed);
+  }
+
+  /** Lets `seconds` go by. Two men stand still for some of it when a blow lands, and so does all that hangs on them. */
+  private goOn(seconds: number): void {
+    this.keepInPlace();
+    if (!this.bout) for (const { fighter } of this.on) fighter.figure.advance(seconds);
+    const moved = this.bout?.exchange.advance(seconds) ?? seconds;
+    for (const { fighter } of this.on) fighter.show(moved);
   }
 
   private fitToWindow(): void {

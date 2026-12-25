@@ -1,4 +1,6 @@
-import type { Pose } from '../../../character/rig/pose';
+import type { Drapes } from '../../../character/cloth/worn-garment';
+import { postureFacing, type Facing } from '../../../character/facing';
+import { asWritten, type Pose, type Posture } from '../../../character/rig/pose';
 import {
   AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LIGHT_REACH, LOW_HEAVY_REACH, LOW_HEAVY_WINDUP, LOW_LIGHT_REACH,
 } from './moves/attacks';
@@ -19,30 +21,48 @@ export function during(moment: Partial<Moment>): Pose {
   return animator.pose();
 }
 
+const written = (...poses: Pose[]) => poses.map(asWritten);
+
+/** From when he is swept off his feet until he is back over them. On the floor he is another shape with the other foot in front. */
+const swept = (facing: Facing): Posture[] => [0.2, 0.63, 0.91, 1.03].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'sweep', time } }), GUARD));
+/** As low as he goes when he is hit in a crouch: on his seat, and on one knee. */
+const knockedLow = (facing: Facing): Posture[] => (['head-heavy', 'body-heavy'] as const).map((name) => postureFacing(facing, 'L', during({ legs: 'crouch', reel: { name, time: 0.28 } }), GUARD));
+const TO_THE_FLOOR = {
+  sweptFacingRight: swept('right'),
+  sweptFacingLeft: swept('left'),
+  knockedLowFacingRight: knockedLow('right'),
+  knockedLowFacingLeft: knockedLow('left'),
+};
+
 /**
  * The further poses each garment is draped in, in batches that are simulated side by side. In between,
  * cloth blends towards whichever the body is nearest.
  */
 export const JACKET_DRAPES = {
-  reaching: [LIGHT_REACH, HEAVY_REACH],
-  swinging: [HEAVY_WINDUP, HEAVY_OVER],
-  low: [CROUCHED],
-  walking: [during({ legs: 'walk-forward', legsTime: 0.14 })],
-  jumping: [during({ legs: 'jump', legsTime: 0.275 })],
-  landing: [during({ legs: 'jump', legsTime: 0.55 })],
-  drawing: [DRAWING],
-  raising: [during({ hands: 'trick', handsTime: 0.1 })],
-  lowering: [during({ hands: 'trick', handsTime: 0.64 })],
-  recoiling: [during({ hands: 'light', handsTime: 0.19 })],
-  recovering: [during({ hands: 'heavy', handsTime: 0.25 })],
-  lowCoil: [LOW_HEAVY_WINDUP],
-  lowPunches: [LOW_LIGHT_REACH, LOW_HEAVY_REACH],
-  fromAbove: [AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH],
-  openArms: [SPLIT],
-} satisfies Record<string, readonly Pose[]>;
+  reaching: written(LIGHT_REACH, HEAVY_REACH),
+  swinging: written(HEAVY_WINDUP, HEAVY_OVER),
+  low: written(CROUCHED),
+  walking: written(during({ legs: 'walk-forward', legsTime: 0.14 })),
+  jumping: written(during({ legs: 'jump', legsTime: 0.275 })),
+  landing: written(during({ legs: 'jump', legsTime: 0.55 })),
+  drawing: written(DRAWING),
+  raising: written(during({ hands: 'trick', handsTime: 0.1 })),
+  lowering: written(during({ hands: 'trick', handsTime: 0.64 })),
+  recoiling: written(during({ hands: 'light', handsTime: 0.19 })),
+  recovering: written(during({ hands: 'heavy', handsTime: 0.25 })),
+  lowCoil: written(LOW_HEAVY_WINDUP),
+  lowPunches: written(LOW_LIGHT_REACH, LOW_HEAVY_REACH),
+  fromAbove: written(AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH),
+  openArms: written(SPLIT),
+  thrownBack: written(during({ reel: { name: 'head-heavy', time: 0.13 } })),
+  foldedOver: written(during({ reel: { name: 'body-heavy', time: 0.2 } })),
+  ...TO_THE_FLOOR,
+} satisfies Drapes;
 
 export const TROUSER_DRAPES = {
-  lunging: [HEAVY_WINDUP, HEAVY_REACH],
-  low: [CROUCHED, TUCKED],
-  leaping: [LEAPING_UP, OPENING_OUT, SPLIT],
-} satisfies Record<string, readonly Pose[]>;
+  lunging: written(HEAVY_WINDUP, HEAVY_REACH),
+  low: written(CROUCHED, TUCKED),
+  leaping: written(LEAPING_UP, OPENING_OUT, SPLIT),
+  staggering: written(during({ reel: { name: 'head-heavy', time: 0.2 } }), during({ reel: { name: 'body-heavy', time: 0.2 } })),
+  ...TO_THE_FLOOR,
+} satisfies Drapes;

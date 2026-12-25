@@ -52,6 +52,8 @@ export interface Hud {
   showLook: (look: LookChoice) => void;
   /** Called when the next look is asked for. */
   onNextLook: (listener: () => void) => void;
+  showHitboxes: (shown: boolean) => void;
+  onHitboxes: (listener: () => void) => void;
   /** Marks who is on. Those without a head are explained: the private files it is made from are not in this copy. */
   showCast: (cast: Cast, headless: readonly Contender[]) => void;
   onCast: (listener: (cast: Cast) => void) => void;
@@ -86,12 +88,13 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
   });
   const switchPlayer = keyButton('C', '');
   const sunglasses = keyButton('G', 'Sunglasses');
+  const hitboxes = keyButton('H', 'Hitboxes');
   const lookDigit = VIEWS.length + casts.length + 1;
   const nextLook = keyButton(String(lookDigit), '');
   panel.append(
     group('Move', holdButtons.left, holdButtons.right, pressButtons.jump, pressButtons.leap, holdButtons.crouch),
     group('Act', pressButtons.light, pressButtons.heavy, pressButtons.trick),
-    group('View', ...viewButtons.map(({ button }) => button)),
+    group('View', ...viewButtons.map(({ button }) => button), hitboxes),
     group('Wear', sunglasses),
     group('Look', nextLook),
     group('Fighter', ...castButtons.map(({ button }) => button), switchPlayer),
@@ -123,6 +126,8 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
     onSunglasses: (listener) => bindPress(sunglasses, ['KeyG'], listener),
     showLook: ({ title }) => relabel(nextLook, `Look: ${title}`),
     onNextLook: (listener) => bindPress(nextLook, [`Digit${lookDigit}`], listener),
+    showHitboxes: (shown) => hitboxes.setAttribute('aria-pressed', String(shown)),
+    onHitboxes: (listener) => bindPress(hitboxes, ['KeyH'], listener),
     showCast: (cast, headless) => {
       document.title = `${cast.map(({ title }) => title).join(' and ')} — fighter prototype`;
       for (const entry of castButtons) entry.button.setAttribute('aria-pressed', String(sameCast(entry.cast, cast)));

@@ -34,10 +34,10 @@ export function chestPlace(pose: Pose): Matrix4 {
 }
 
 /** Where a pose has the top of a leg. */
-export function hipJoint(pose: Pose, side: Side): Vector3 {
+export function hipJoint(pose: Pick<Pose, 'hips' | 'hipsTurn'>, side: Side): Vector3 {
   return offset('hips', `thigh${side}`).applyMatrix4(hipsPlace(pose));
 }
 
-const hipsPlace = ({ hips, hipsTurn }: Pose) => placeOf(new Vector3(...hips), turnOf(hipsTurn));
+const hipsPlace = ({ hips, hipsTurn }: Pick<Pose, 'hips' | 'hipsTurn'>) => placeOf(new Vector3(...hips), turnOf(hipsTurn));
 const placeOf = (at: Vector3, turn: Euler) => new Matrix4().compose(at, new Quaternion().setFromEuler(turn), new Vector3(1, 1, 1));
 const offset = (from: BodyBone, to: BodyBone) => new Vector3(...BIND_JOINTS[to]).sub(new Vector3(...BIND_JOINTS[from]));

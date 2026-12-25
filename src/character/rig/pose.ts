@@ -39,8 +39,9 @@ export interface Pose {
   footTurnL: Vec3;
   footTurnR: Vec3;
   /**
-   * [how far the left leg, and how far the right one, has left its stance for a kick, 0 to 1, unused]. At 1 the foot is where its ankle
-   * is and hangs from its shin instead of being level with the floor, and his trunk and arms go with that leg.
+   * [how far the left leg, and how far the right one, has left its stance for a kick, how far all of him has been taken off his feet],
+   * each 0 to 1. A leg at 1 has its foot where its ankle is, hanging from its shin instead of being level with the floor. His trunk and
+   * arms go with whichever is furthest.
    */
   kick: Vec3;
   /** [how far the left hand has brought the IQOS's stick to his lips, 0 to 1, unused, unused]. At 1 it stays there wherever his head goes. */
@@ -59,6 +60,9 @@ export interface Posture {
 
 /** Just as it is written. */
 export const asWritten = (pose: Pose): Posture => ({ pose, arms: pose });
+
+/** How far his trunk and arms go together, out of his stance and with whatever has left it, from 0 to 1. */
+export const outOfStance = ({ kick: [left, right, fallen] }: Pose): number => 1 - (1 - left) * (1 - right) * (1 - fallen);
 
 export type Channel = keyof Pose;
 export type PartialPose = Partial<Pose>;

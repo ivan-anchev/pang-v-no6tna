@@ -2,7 +2,7 @@ import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { bladeFollowing, pointArm } from './arm';
 import type { Shape } from '../shape';
-import type { Pose, Posture } from './pose';
+import { outOfStance, type Pose, type Posture } from './pose';
 import { BENDS, softExcess, trunkBend, turnOf } from './trunk';
 import {
   BIND_JOINTS, BONE_NAMES, FINGERS, PHALANGES, SIDES, bindHandFrame, createBones,
@@ -16,6 +16,9 @@ const STRETCH = { from: 0.97, to: 0.997 };
 
 /** How far short of that his legs are kept, by letting his hips down, and over how many metres that sets in. */
 const LEG_REACH = { share: 0.975, softness: 0.03 };
+
+/** How soon one of his legs decides that alone: the higher, the more abruptly it takes over from the other. */
+const TAKES_OVER = 4;
 
 /** Up to one height off the floor a foot holds his hips down that way, and from the other on it swings freely, in metres. */
 const HOLDS_HIM_DOWN = { full: 0.05, none: 0.9 };
@@ -83,9 +86,6 @@ interface Fixture {
   at: Vec3;
 }
 
-/** How thick his fingers are round the line through their joints, in metres. */
-const FINGER_THICKNESS = 0.012;
-
 /** What his arms hang from. */
 interface Shoulders {
   chest: Quaternion;
@@ -114,8 +114,11 @@ export class Rig {
   /** For a right hand, like his poses. */
   private readonly lettingGo: FingerTurns;
 
-  /** `lettingGo` is for the hand that is free. */
-  constructor(fingers: Record<Side, FingerPoints>, lettingGo: FingerTurns, private readonly holding: Holding) {
+  /** How many times its own size his head is. */
+  private headSize = 1;
+
+  /** `lettingGo` is for the hand that is free. All of him is posed as if he were as tall as the skeleton: whoever puts him on the stage scales him by `stature`, and only his head is kept from growing with it. */
+  constructor(fingers: Record<Side, FingerPoints>, lettingGo: FingerTurns, private readonly holding: Holding, readonly stature: number) {
     this.lettingGo = holding.hand === 'L' ? lettingGo : inMirror(lettingGo);
     this.bones = createBones(fingers);
     this.arms = {
@@ -145,26 +148,26 @@ export class Rig {
     return this.holding.hand;
   }
 
-  /** His arms go where the posture's `arms` have them, however he stands. In a kick they stay with his chest instead. */
+  /** His arms go where the posture's `arms` have them, however he stands. In a kick or a fall they stay with his chest instead. */
   apply({ pose, arms }: Posture): void {
     const meant = this.poseShoulders(arms);
     const shoulders = arms === pose ? meant : this.poseShoulders(pose);
-    const withChest = arms.kick[0] + arms.kick[1];
+    const withChest = outOfStance(arms);
     this.poseGuardingArm(arms, meant, shoulders, withChest);
     this.posePunchingArm(arms, meant.chest.clone().slerp(shoulders.chest, withChest));
     for (const side of SIDES) this.poseLeg(pose, side);
     if (this.holding.hand === 'R') this.turnRound();
   }
 
-  /** Makes his head and hands so many times their own size. How tall the look has him mustn't change his face, so his head makes up for it. */
-  resize({ tall, head, hands }: Pick<Shape, 'tall' | 'head' | 'hands'>): void {
-    this.bones.head.scale.set(head, head / tall, head);
+  /** Makes his head and hands so many times their own size, from the next pose on. */
+  resize({ head, hands }: Pick<Shape, 'head' | 'hands'>): void {
+    this.headSize = head;
     for (const side of SIDES) this.bones[`hand${side}`].scale.setScalar(hands);
   }
 
   /** Bind-to-pose matrices in character space, in bone index order. */
   skinMatrices(): Matrix4[] {
-    return BONE_NAMES.map((name) => this.placement(name).multiply(this.bindInverses[name]));
+    return BONE_NAMES.map((name) => this.carriedBy(name));
   }
 
   /** Where a bone sits in character space, wherever the character itself has been put. */
@@ -177,9 +180,14 @@ export class Rig {
     }
   }
 
-  /** How far in front of him his hands and what is in them come, as he is posed, in metres. */
-  handsReach(): number {
-    return FINGER_THICKNESS + Math.max(...this.handled.map(({ bone, at }) => new Vector3(...at).applyMatrix4(this.placement(bone).multiply(this.bindInverses[bone])).z));
+  /** From the bind pose to where a bone has taken what is fixed to it, in character space. */
+  carriedBy(bone: BoneName): Matrix4 {
+    return this.placement(bone).multiply(this.bindInverses[bone]);
+  }
+
+  /** Where the joints and tips of his fingers and the ends of what he holds are, as he is posed. */
+  handsAt(): Vector3[] {
+    return this.handled.map(({ bone, at }) => new Vector3(...at).applyMatrix4(this.carriedBy(bone)));
   }
 
   /** Where the middle of something soft would be if it never lagged behind him. */
@@ -224,6 +232,7 @@ export class Rig {
     for (const [bone, share] of BENDS) this.bones[bone].quaternion.setFromEuler(turnOf(bend, share));
     neck.quaternion.setFromEuler(turnOf(pose.neckTurn));
     head.quaternion.setFromEuler(turnOf(pose.headTurn));
+    head.scale.setScalar(this.headSize / this.stature);
   }
 
   /** How much too high his hips are for the feet he stands on to be where they should. One in the air doesn't hold him down. */
@@ -237,7 +246,8 @@ export class Rig {
       const holds = smoothstep(HOLDS_HIM_DOWN.none, HOLDS_HIM_DOWN.full, pose[`foot${side}`][1]);
       return (1 - kicking(pose, side)) * holds * softExcess(hip.y - ankle.y - Math.sqrt(reach ** 2 - sideways ** 2), LEG_REACH.softness);
     });
-    return Math.max(...over);
+    // Whichever leg needs it more decides, and gives over to the other without a jerk.
+    return over.reduce((sum, each) => sum + each ** TAKES_OVER, 0) ** (1 / TAKES_OVER);
   }
 
   /** `meant` is where the pose has his shoulders, and `now` where they are. `withChest` says how far the arm goes along with all his chest does. */
@@ -258,7 +268,7 @@ export class Rig {
     const knuckles = new Vector3(...knucklesL).normalize().applyQuaternion(turn);
     const back = new Vector3(...backL).normalize().applyQuaternion(turn);
     if (sip && share > 0) {
-      const head = this.placement('head').multiply(this.bindInverses.head);
+      const head = this.carriedBy('head');
       knuckles.lerp(new Vector3(...sip.knuckles).transformDirection(head), share).normalize();
       back.lerp(new Vector3(...sip.back).transformDirection(head), share).normalize();
       const tipFromWrist = new Vector3(...sip.tip).sub(new Vector3(...BIND_JOINTS.handL)).applyQuaternion(this.handTurn('L', knuckles, back)).multiply(this.bones.handL.scale);
@@ -328,7 +338,7 @@ export class Rig {
   /** How high over the floor the lower end of his sole is: the heel or the tip. */
   private lowestSole(side: Side): number {
     const heightOf = (bone: BodyBone, z: number) => (
-      new Vector3(BIND_JOINTS[bone][0], 0, z).applyMatrix4(this.placement(bone).multiply(this.bindInverses[bone])).y
+      new Vector3(BIND_JOINTS[bone][0], 0, z).applyMatrix4(this.carriedBy(bone)).y
     );
     return Math.min(heightOf(`foot${side}`, SOLE.heel), heightOf(`toes${side}`, SOLE.tip));
   }
