@@ -7,7 +7,7 @@ import {
 import { SLEEVE_LEAN } from '../outfit/patterns';
 import { readCut, ribbing, sewing, type Cut } from '../../../character/materials/cut';
 import { creasing, lightBetweenFolds, type Hang } from '../../../character/materials/creases';
-import { threadsOf } from '../../../character/materials/fabric';
+import { threadsOf, type Fabric } from '../../../character/materials/fabric';
 import { reflected } from '../../../character/materials/lighting';
 import { tiltBySlope, valueNoise } from '../../../character/materials/surface';
 
@@ -21,15 +21,12 @@ const PLUMP = 0.25;
 
 const ZIP_TEETH_PER_METRE = 3400;
 
-/** Makes the material for cloth that hangs as `hang` says. */
-export type CashmereMaker = (hang: Hang) => MeshPhysicalNodeMaterial;
-
 /** Matte knit wool: no shine, light wrapping softly round folds, and a halo of fibre at grazing angles. */
-export function createCashmereMaterial(scan: Texture, hang: Hang): MeshPhysicalNodeMaterial {
+export function createCashmereMaterial({ scan, creases: relief }: Fabric, hang: Hang): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ color: CASHMERE_COLOUR, roughness: 1, metalness: 0, specularIntensity: 0.25, side: DoubleSide });
   const cut = readCut(SLEEVE_LEAN);
   const yarn = knitted(scan, cut);
-  const creases = creasing(hang, cut);
+  const creases = creasing(relief, hang, cut);
   const rib = ribbing(cut);
   const seams = sewing(cut);
   const zip = zipper(cut);

@@ -1,5 +1,7 @@
+import { interleave, type Interleaved } from '../interleaved';
 import type { Links } from '../outfit/cloth-links';
 import { NOT_ON_RIM, type Garment, type GarmentCloth } from '../outfit/garment';
+import type { WornGarment } from './worn-garment';
 
 /**
  * Several garments laid end to end in the arrays the graphics card reads, so that one pass moves them all.
@@ -36,6 +38,26 @@ export interface SurfaceLayout {
   off: Uint32Array;
 }
 
+/** How a garment hangs and which bones carry it, per vertex of its cloth. */
+export interface HangingLayout {
+  count: number;
+  /** How many ways it was draped, one after the other in `places`. */
+  drapes: number;
+  places: Float32Array;
+  bones: Uint32Array;
+  shares: Float32Array;
+}
+
+/** Everything about several garments that the graphics card has to be told before they can be worn. */
+export interface ClothesLayout {
+  cloth: ClothLayout;
+  hanging: HangingLayout[];
+  surface: SurfaceLayout;
+  /** Per vertex of the surface: where it was before it was worn. */
+  flat: Float32Array;
+  extras: Interleaved;
+}
+
 /** Added to how far out a vertex stands, which can be less than nothing. */
 export const OUT_FROM = 1e5;
 
@@ -47,7 +69,38 @@ const LOOSEST_GIVE = 0.045;
 const THREAD = { pull: 1, push: 0.35 };
 const CREASE = { pull: 0.12, push: 0.2 };
 
-export function layOutCloth(garments: readonly Garment[]): ClothLayout {
+export function layOutClothes(worn: readonly Pick<WornGarment, 'garment' | 'drapes'>[]): ClothesLayout {
+  const garments = worn.map(({ garment }) => garment);
+  const cloth = layOutCloth(garments);
+  const extras = garments.map(({ surface }) => surface.extras);
+  return {
+    cloth,
+    hanging: worn.map(layOutHanging),
+    surface: layOutSurface(garments, cloth.starts),
+    flat: endToEnd(extras.map(({ aCloth }) => aCloth!.array)),
+    extras: interleave(extras),
+  };
+}
+
+function layOutHanging({ garment: { cloth: { hold, skin } }, drapes }: Pick<WornGarment, 'garment' | 'drapes'>): HangingLayout {
+  const count = hold.length;
+  const places = new Float32Array(count * drapes.length * 4);
+  drapes.forEach((drape, d) => {
+    for (let v = 0; v < count; v++) for (let axis = 0; axis < 3; axis++) places[(d * count + v) * 4 + axis] = drape[v * 3 + axis]!;
+  });
+  return { count, drapes: drapes.length, places, bones: Uint32Array.from(skin.indices), shares: skin.weights };
+}
+
+function endToEnd(arrays: readonly Float32Array[]): Float32Array {
+  const joined = new Float32Array(arrays.reduce((sum, { length }) => sum + length, 0));
+  arrays.reduce((from, array) => {
+    joined.set(array, from);
+    return from + array.length;
+  }, 0);
+  return joined;
+}
+
+function layOutCloth(garments: readonly Garment[]): ClothLayout {
   const cloths = garments.map(({ cloth }) => cloth);
   const counts = cloths.map(({ hold }) => hold.length);
   const starts = runningTotal(counts);
@@ -92,7 +145,7 @@ function linksByVertex({ hold, links: { stretch, bend, body, firmness } }: Garme
   return byVertex;
 }
 
-export function layOutSurface(garments: readonly Garment[], clothStarts: readonly number[]): SurfaceLayout {
+function layOutSurface(garments: readonly Garment[], clothStarts: readonly number[]): SurfaceLayout {
   const surfaces = garments.map(({ surface }) => surface);
   const counts = surfaces.map(({ stencil }) => stencil.start.length - 1);
   const starts = runningTotal(counts);

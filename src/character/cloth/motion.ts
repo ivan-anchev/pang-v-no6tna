@@ -8,8 +8,7 @@ import { OFF_THE_FLOOR } from '../outfit/contact';
 import { BONE_NAMES } from '../rig/skeleton';
 import { BodyShapes, PER_PART } from './body-shapes';
 import type { ClothMemory, Fours, Vectors, WholeFours } from './buffers';
-import type { ClothLayout } from './layout';
-import type { WornGarment } from './worn-garment';
+import type { ClothLayout, HangingLayout } from './layout';
 
 /** Even, because each pass writes where the next one reads. */
 const PULLS = 6;
@@ -85,38 +84,33 @@ export class ClothMotion {
   private readonly drop: ComputeNode;
   private readonly steps: Step[] = [];
 
-  constructor(worn: readonly WornGarment[], private readonly cloth: ClothLayout, wearerBody: readonly BodyPart[], memory: ClothMemory) {
+  constructor(hanging: readonly HangingLayout[], private readonly cloth: ClothLayout, wearerBody: readonly BodyPart[], memory: ClothMemory) {
     const { count } = cloth;
     this.body = new BodyShapes(wearerBody);
     [this.bodyNow, this.bodyBefore] = [uniformArray<'vec4'>(this.body.now, 'vec4'), uniformArray<'vec4'>(this.body.before, 'vec4')];
     [this.at, this.spare, this.started, this.velocity] = [memory.vectors(count), memory.vectors(count), memory.vectors(count), memory.vectors(count)];
     [this.hanging, this.hungBefore] = [memory.vectors(count), memory.vectors(count)];
     [this.traits, this.links, this.spans] = [memory.fours(cloth.traits), memory.fours(cloth.links), memory.wholeFours(cloth.spans)];
-    this.closeness = worn.map(({ postures }) => postures.map(() => 0));
-    this.follow = worn.map((garment, g) => this.followBody(garment, g, memory));
+    this.closeness = hanging.map(({ drapes }) => Array.from({ length: drapes }, () => 0));
+    this.follow = hanging.map((garment, g) => this.followBody(garment, g, memory));
     this.drop = this.dropInPlace();
   }
 
   /** The passes that move the cloth on by `seconds`, in `count` steps. Run them before asking again. */
   advance(wearer: Wearer, seconds: number, count: number): ComputeNode[] {
     this.lookAt(wearer);
-    return [...this.follow, ...this.stepsFor(seconds, count)];
+    return [...this.follow, ...this.goOn(seconds, count)];
   }
 
-  /** The same, but from hanging still where he is now, however he got there. */
-  settle(wearer: Wearer, seconds: number, count: number): ComputeNode[] {
+  /** The passes that hang the cloth still on him where he is now, however he got there. */
+  hangStill(wearer: Wearer): ComputeNode[] {
     this.lookAt(wearer);
     this.body.settle();
-    return [...this.follow, this.drop, ...this.stepsFor(seconds, count)];
+    return [...this.follow, this.drop];
   }
 
-  private lookAt({ matrices, closeness }: Wearer): void {
-    matrices.forEach((matrix, i) => this.matrices[i]!.copy(matrix));
-    closeness.forEach((shares, g) => shares.forEach((value, i) => (this.closeness[g]![i] = value)));
-    this.body.follow(matrices);
-  }
-
-  private stepsFor(seconds: number, count: number): ComputeNode[] {
+  /** The passes that move the cloth on by `seconds`, in `count` steps. */
+  goOn(seconds: number, count: number): ComputeNode[] {
     while (this.steps.length < count) this.steps.push(this.createStep());
     this.frame.value = seconds;
     return this.steps.slice(0, count).flatMap((step, i) => {
@@ -126,6 +120,17 @@ export class ClothMotion {
     });
   }
 
+  /** Every pass that up to `count` steps at once take, to have them made ready. Until he is settled, what they do to the cloth means nothing. */
+  everyPass(count: number): ComputeNode[] {
+    return [...this.follow, this.drop, ...this.goOn(1, count)];
+  }
+
+  private lookAt({ matrices, closeness }: Wearer): void {
+    matrices.forEach((matrix, i) => this.matrices[i]!.copy(matrix));
+    closeness.forEach((shares, g) => shares.forEach((value, i) => (this.closeness[g]![i] = value)));
+    this.body.follow(matrices);
+  }
+
   private createStep(): Step {
     const [from, to] = [share(), share()];
     const pulls = Array.from({ length: PULLS / 2 }, () => [this.pullTogether(this.at, this.spare), this.pullTogether(this.spare, this.at)]);
@@ -133,17 +138,12 @@ export class ClothMotion {
   }
 
   /** Where a garment would hang if he had always stood like this: its drapes blended by how close he is to each pose, and carried by his bones. */
-  private followBody({ garment: { cloth }, drapes }: WornGarment, g: number, memory: ClothMemory): ComputeNode {
-    const count = cloth.hold.length;
-    const hung = new Float32Array(count * drapes.length * 4);
-    drapes.forEach((drape, d) => {
-      for (let v = 0; v < count; v++) hung.set(drape.subarray(v * 3, v * 3 + 3), (d * count + v) * 4);
-    });
-    const [drapeAt, weightOf, boneOf] = [memory.fours(hung), memory.fours(cloth.skin.weights), memory.wholeFours(Uint32Array.from(cloth.skin.indices))];
+  private followBody({ count, drapes, places, bones: carriers, shares }: HangingLayout, g: number, memory: ClothMemory): ComputeNode {
+    const [drapeAt, weightOf, boneOf] = [memory.fours(places), memory.fours(shares), memory.wholeFours(carriers)];
     const closeness = uniformArray<'float'>(this.closeness[g]!, 'float');
     return Fn(() => {
       const inBind = vec3(0).toVar();
-      Loop(drapes.length, ({ i }) => {
+      Loop(drapes, ({ i }) => {
         inBind.addAssign(drapeAt.element(uint(i).mul(uint(count)).add(instanceIndex)).xyz.mul(closeness.element(i)));
       });
       const [bones, weights] = [boneOf.element(instanceIndex), weightOf.element(instanceIndex)];

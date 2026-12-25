@@ -8,6 +8,7 @@ import { seatInHand } from '../../../character/hands/placement';
 import { GRIPPED_BOX } from '../../../character/hands/sculpt';
 import type { Finger } from '../../../character/rig/skeleton';
 import { createDeviceMaterial } from '../../../character/materials/device';
+import type { PartGeometry } from '../../../character/skinned-part';
 import { toBufferGeometry } from '../../../character/to-buffer-geometry';
 
 /**
@@ -37,12 +38,15 @@ const body: Sdf = (x, y, z) => {
   return smax(shell, -mouth, 0.05);
 };
 
+export const buildIqosShell = (): PartGeometry => ({ ...meshSdf(body, { min: [-1.8, -1.1, -6.4], max: [1.8, 1.1, 6.4] }, 0.09), extras: {} });
+
 /** The IQOS in his left hand, which he turns over in his fingers when he has nothing else to do. */
 export class Iqos implements Follower {
   readonly object = new Group();
-  private readonly device = createDevice();
+  private readonly device: Group;
 
-  constructor() {
+  constructor(shell: PartGeometry) {
+    this.device = createDevice(shell);
     this.object.name = 'iqos';
     this.object.add(this.device);
     placeInGrip(this.object);
@@ -63,10 +67,9 @@ export const makingRoom = (turned: number): Partial<Record<Finger, number>> => {
   return { index: 0.2 * room, middle: 0.3 * room, ring: 0.34 * room, little: 0.4 * room };
 };
 
-function createDevice(): Group {
+function createDevice(shell: PartGeometry): Group {
   const device = new Group();
-  const shell = meshSdf(body, { min: [-1.8, -1.1, -6.4], max: [1.8, 1.1, 6.4] }, 0.09);
-  device.add(new Mesh(toBufferGeometry({ ...shell, extras: {} }), createDeviceMaterial(SEAMS)));
+  device.add(new Mesh(toBufferGeometry(shell), createDeviceMaterial(SEAMS)));
 
   const light = new Mesh(new CylinderGeometry(0.045, 0.045, 0.9, 8).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfeee2, emissiveIntensity: 0.9 }));
   light.position.set(0, -HALF_DEPTH - 0.005, 1.3);

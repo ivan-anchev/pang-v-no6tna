@@ -4,7 +4,8 @@ import {
   abs, cameraPosition, cameraViewMatrix, clamp, diffuseColor, dot, float, length, max, mix, modelNormalMatrix, modelWorldMatrixInverse, normalView, normalize,
   positionGeometry, positionViewDirection, reflect, refract, roughness, smoothstep, texture, vec2, vec3, vec4, type uniform,
 } from 'three/tsl';
-import { paintIris, paintWhite, type EyeColours } from './eye-paint';
+import type { EyePaint } from './eye-paint';
+import type { EyeColours } from './eye-picture';
 import { reflected, shineOff } from './lighting';
 
 /** All in centimetres. */
@@ -32,7 +33,7 @@ export interface EyeLook extends EyeColours {
  * An eyeball of that `radius` round the origin, which looks along +z once `straight` has undone the way he looks. A wet, clear
  * cornea bends the view of an iris that lies behind it, light sinks into the white, and the lids and lashes shade it from above.
  */
-export function createEyeMaterial(radius: number, look: EyeLook, straight: ReturnType<typeof uniform<'mat3', Matrix3>>): MeshPhysicalNodeMaterial {
+export function createEyeMaterial(radius: number, lids: Lids, paint: EyePaint, straight: ReturnType<typeof uniform<'mat3', Matrix3>>): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ metalness: 0, ior: 1.42 });
   const ball = straight.mul(positionGeometry).toVar();
   const middle = length(ball.xy).div(IRIS_RADIUS * 1.15);
@@ -50,10 +51,10 @@ export function createEyeMaterial(radius: number, look: EyeLook, straight: Retur
   const isIris = smoothstep(IRIS_RADIUS * 1.06, IRIS_RADIUS * 0.93, fromMiddle).mul(smoothstep(0, 0.2, at.z)).toVar();
   // From the side it's the shaded far wall of the iris that shows.
   const fromTheFront = smoothstep(0, 0.65, seenFrom.z).mul(0.7).add(0.3);
-  const iris = texture(paintIris(look), onIris.mul(0.5).add(0.5)).rgb.mul(fromTheFront);
-  const white = texture(paintWhite(look), at.xy.div(2 * radius).add(0.5)).rgb;
+  const iris = texture(paint.iris, onIris.mul(0.5).add(0.5)).rgb.mul(fromTheFront);
+  const white = texture(paint.white, at.xy.div(2 * radius).add(0.5)).rgb;
 
-  const open = underLids(look.lids).toVar();
+  const open = underLids(lids).toVar();
   material.colorNode = vec4(mix(white, iris, isIris), 1);
   material.roughnessNode = mix(float(0.3), float(0.09), onCornea);
   material.normalNode = normalize(modelNormalMatrix.mul(straight.transpose().mul(domed)));

@@ -1,7 +1,8 @@
+import type { Texture } from 'three';
 import type { Node } from 'three/webgpu';
 import { cross, dFdx, dFdy, dot, float, normalize, sign, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl';
 import type { Cut } from './cut';
-import { CREASES, creaseRelief } from './textures';
+import { CREASES } from './textures';
 
 /** How a garment hangs at a point. */
 export interface Hang {
@@ -30,14 +31,14 @@ const WAYS = [
   { round: SLANT, down: -SLANT, from: [0.13, 0.83] },
 ] as const;
 
-/** What creases do to cloth: how it `slope`s on the flat garment, and how deep between two of them a point lies, from 0 to about 1. */
-export function creasing({ squeezed }: Hang, { flat, across, down }: Cut) {
+/** What creases do to cloth, by the `relief` of them: how it `slope`s on the flat garment, and how deep between two of them a point lies, from 0 to about 1. */
+export function creasing(relief: Texture, { squeezed }: Hang, { flat, across, down }: Cut) {
   const facing = normalize(cross(dFdx(flat), dFdy(flat)));
   const turned = facing.xz.abs().pow(vec2(4));
   const inFront = turned.y.div(turned.x.add(turned.y).max(1e-4)).toVar();
   // Always the same way round him, or slanting creases would cross over from one side of a panel to the other.
-  const front = creasedOn(squeezed, dot(flat, across).mul(sign(facing.z)), dot(flat, down));
-  const side = creasedOn(squeezed, flat.z.mul(sign(facing.x)).negate(), dot(flat, down));
+  const front = creasedOn(relief, squeezed, dot(flat, across).mul(sign(facing.z)), dot(flat, down));
+  const side = creasedOn(relief, squeezed, flat.z.mul(sign(facing.x)).negate(), dot(flat, down));
   return {
     slope: across.mul(front.x.mul(sign(facing.z)).mul(inFront))
       .add(vec3(0, 0, -1).mul(side.x.mul(sign(facing.x)).mul(inFront.oneMinus())))
@@ -47,13 +48,13 @@ export function creasing({ squeezed }: Hang, { flat, across, down }: Cut) {
 }
 
 /** The slope round him and down him, and the depth, at a place on a panel laid flat. */
-function creasedOn(squeezed: Node<'vec4'>, round: Node<'float'>, down: Node<'float'>): Node<'vec3'> {
+function creasedOn(relief: Texture, squeezed: Node<'vec4'>, round: Node<'float'>, down: Node<'float'>): Node<'vec3'> {
   const steepness = [squeezed.x, squeezed.y, squeezed.z, squeezed.w];
   return WAYS.reduce<Node<'vec3'>>((sum, way, i) => {
     const pushed = round.mul(way.round).add(down.mul(way.down));
     const beside = down.mul(way.round).sub(round.mul(way.down));
-    const relief = texture(creaseRelief(), vec2(pushed, beside).div(CREASES.tile).add(vec2(...way.from)));
-    const [rise, drift] = [relief.r.sub(0.5).mul(2 * CREASES.steepest), relief.g.sub(0.5).mul(2 * CREASES.steepest)];
-    return sum.add(vec3(rise.mul(way.round).sub(drift.mul(way.down)), rise.mul(way.down).add(drift.mul(way.round)), float(0.6).sub(relief.b)).mul(steepness[i]!));
+    const seen = texture(relief, vec2(pushed, beside).div(CREASES.tile).add(vec2(...way.from)));
+    const [rise, drift] = [seen.r.sub(0.5).mul(2 * CREASES.steepest), seen.g.sub(0.5).mul(2 * CREASES.steepest)];
+    return sum.add(vec3(rise.mul(way.round).sub(drift.mul(way.down)), rise.mul(way.down).add(drift.mul(way.round)), float(0.6).sub(seen.b)).mul(steepness[i]!));
   }, vec3(0));
 }

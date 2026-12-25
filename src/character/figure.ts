@@ -6,7 +6,7 @@ import type { Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
 import type { BodyPart } from './body/body-part';
 import { shutGuardOf, targetsOn, type TargetPart } from './body/targets';
-import { LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, type Foot } from './facing';
+import { FACINGS, LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, type Foot } from './facing';
 import { Lungs, drawsOn } from './lungs';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
@@ -90,6 +90,29 @@ export class Figure implements Combatant {
     this.shutGuard = shutGuardOf(body);
     this.faces = LEADING_FOOT.right === skeleton.guards ? 'right' : 'left';
     this.takePlace(0, this.faces);
+  }
+
+  /** Works out his blows ahead of time, or the first of them would take as long as a few frames. Between any two steps of it something else can be done. */
+  async learnBlows(pause: () => Promise<void>): Promise<void> {
+    for (const facing of FACINGS) {
+      const learning = blowsFacing(facing, this.skeleton, this.moves, this.body);
+      let step = learning.next();
+      for (; !step.done; step = learning.next()) await pause();
+      this.blows.set(facing, step.value);
+    }
+    this.posed = false;
+  }
+
+  /** What he strikes with as he faces now, worked out on the spot if nobody has yet. */
+  private get blowsNow(): Record<Force, Blows> {
+    const known = this.blows.get(this.faces);
+    if (known) return known;
+    const learning = blowsFacing(this.faces, this.skeleton, this.moves, this.body);
+    let step = learning.next();
+    while (!step.done) step = learning.next();
+    this.blows.set(this.faces, step.value);
+    this.posed = false;
+    return step.value;
   }
 
   /** His skeleton, as he is posed. */
@@ -195,7 +218,7 @@ export class Figure implements Combatant {
   get thrown(): Thrown | null {
     const { hands, stance, time, id } = this.animator.underway;
     if (hands !== 'light' && hands !== 'heavy') return null;
-    const { from, until } = this.blows.get(this.faces)![hands].when[stance];
+    const { from, until } = this.blowsNow[hands].when[stance];
     return { id, force: hands, height: HEIGHT_FROM[stance], with: this.moves.strikesWith[hands], time, coming: time <= until, flies: time >= from && time <= until };
   }
 
@@ -243,7 +266,6 @@ export class Figure implements Combatant {
   /** Stands him somewhere along the stage, ready or as easy as he stood. */
   takePlace(place: number, facing: Facing): void {
     [this.stood, this.faces, this.turnsFor, this.isPast, this.pressed] = [place, facing, 0, false, null];
-    if (!this.blows.has(facing)) this.blows.set(facing, blowsFacing(facing, this.skeleton, this.moves, this.body));
     this.seek(AT_REST);
   }
 
@@ -339,7 +361,7 @@ export class Figure implements Combatant {
   land(): void {
     const { hands, stance, time } = this.animator.underway;
     if (hands !== 'light' && (hands !== 'heavy' || stance !== 'low')) return;
-    this.animator.pullBack(this.blows.get(this.faces)![hands].when[stance].backFrom(time));
+    this.animator.pullBack(this.blowsNow[hands].when[stance].backFrom(time));
     this.hasMoved();
   }
 
@@ -370,7 +392,7 @@ export class Figure implements Combatant {
   private strikeAs(placed: (part: BodyPart) => Capsule): Strike | null {
     const { hands, stance, time, id } = this.animator.underway;
     if (hands !== 'light' && hands !== 'heavy') return null;
-    const { parts, when } = this.blows.get(this.faces)![hands];
+    const { parts, when } = this.blowsNow[hands];
     const { from, until } = when[stance];
     return { id, force: hands, height: HEIGHT_FROM[stance], live: time >= from && time <= until, shapes: parts.map(placed) };
   }
