@@ -142,7 +142,9 @@ def pack_layers() -> dict:
 
 
 def pack_round(name: str) -> list[int]:
-    picture = read(name, "Combined")
+    """As three.js lies round pictures out: straight down comes first, and to our right is in the middle. Blender has straight up first and ahead in the middle."""
+    picture = read(name, "Combined")[::-1]
+    picture = numpy.roll(picture, -picture.shape[1] // 4, axis=1)
     keep(name, numpy.concatenate([picture[:, :, :3], numpy.ones_like(picture[:, :, :1])], 2))
     return [picture.shape[1], picture.shape[0]]
 

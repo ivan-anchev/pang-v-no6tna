@@ -30,7 +30,7 @@ export class Arena {
     const floor = { limit: FLOOR_LIMIT, nearest: nearestApart(one, other) };
     for (const { object } of fighters) stage.scene.add(object);
     stage.light(ROSTER.map(({ faces }) => faces));
-    return new Arena(renderer, stage, new Picture(renderer, stage.scene, camera), fighters, floor, place.filming);
+    return new Arena(renderer, stage, new Picture(renderer, stage, camera), fighters, floor, place.filming);
   }
 
   /** Takes a first picture with everything in it that there will ever be, so that nothing has to be made while they fight. */

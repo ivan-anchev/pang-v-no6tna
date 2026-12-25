@@ -1,7 +1,7 @@
-import { HalfFloatType, UnsignedByteType, Vector2, type PerspectiveCamera, type Scene } from 'three';
+import { HalfFloatType, UnsignedByteType, Vector2, type PerspectiveCamera } from 'three';
 import { RenderPipeline, type PassNode, type WebGPURenderer } from 'three/webgpu';
 import {
-  Fn, builtinIndirectDiffuseContext, mix, mrt, normalView, packNormalToRGB, pass, rtt, sample, uniform, unpackRGBToNormal,
+  Fn, builtinIndirectDiffuseContext, builtinShadowContext, lightTargetDirection, mix, mrt, normalView, packNormalToRGB, pass, rtt, sample, screenUV, smoothstep, uniform, unpackRGBToNormal,
   uv, vec3, vec4, velocity, velocityViewZ,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -9,12 +9,14 @@ import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
+import { sss } from 'three/addons/tsl/display/SSSNode.js';
 import { develop } from './film';
 import { grade } from './grade';
 import { focusOn, smear } from './lens';
 import { smoothMovingEdges } from './moving-edges';
 import { Pace } from './pace';
 import { settle, type Settled } from './settled';
+import type { Stage } from './stage';
 import { widened } from './widened';
 
 /** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before, and so does any screen while there is no time for this many. */
@@ -33,8 +35,11 @@ const GLOW = { strength: 0.05, reach: 0.4, from: 1.3 };
 /** The pixels round the rim never quite forget the pictures before, so the ones just inside stand in for them. A share of the width and height. */
 const RIM = 0.002;
 
-/** How the light between surfaces is gathered. */
-const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 18, darkness: 2.2 };
+/** The shadows right where things touch, which are too small for the key light's own: how far they reach and how thick whatever throws them is taken to be, in metres. A surface has them `from` where so much of the light falls on it, and `all` of them from there. */
+const CONTACT = { reach: 0.1, thickness: 0.03, from: 0.15, all: 0.45 };
+
+/** How the light between surfaces is gathered. `strength` and `darkness` make balls in the square come out as Blender has them. */
+const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 3, darkness: 1.4 };
 
 /**
  * Takes the picture. A first pass sees what is where and how it moved. From that and the last picture comes the light
@@ -56,7 +61,7 @@ export class Picture {
   /** How much of the screen's width and height is lit when there is time for all of it. */
   private fullSize = 1;
 
-  constructor(private readonly renderer: WebGPURenderer, scene: Scene, private readonly camera: PerspectiveCamera) {
+  constructor(private readonly renderer: WebGPURenderer, { scene, key }: Stage, private readonly camera: PerspectiveCamera) {
     const seen = pass(scene, camera, { type: UnsignedByteType });
     seen.setMRT(mrt({ output: packNormalToRGB(normalView), velocity: vec3(velocity, velocityViewZ) }));
     seen.getTexture('velocity').type = HalfFloatType;
@@ -76,7 +81,14 @@ export class Picture {
     const smooth = widened(temporalDenoise(this.noisy, { depth, normal, camera, velocity: movement, alpha: true }).getTextureNode(), depth);
     // Deepened only once smooth: before, it would deepen the noise too.
     const open = smooth.a.pow(BOUNCE.darkness);
-    lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced));
+    const contact = sss(depth, camera, key);
+    contact.maxDistance.value = CONTACT.reach;
+    contact.thickness.value = CONTACT.thickness;
+    contact.useTemporalFiltering = true;
+    // Where the light only grazes a surface, the surface itself would be in the way.
+    const square = smoothstep(CONTACT.from, CONTACT.all, normalView.dot(lightTargetDirection(key)));
+    const touched = builtinShadowContext(mix(1, contact.getTextureNode().sample(screenUV).r, square), key);
+    lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced), touched);
 
     this.settled = settle({ picture: lit.getTextureNode(), depth, movement, camera });
     this.pipeline = new RenderPipeline(renderer);

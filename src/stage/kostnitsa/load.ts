@@ -32,7 +32,7 @@ export async function loadBytes(name: string): Promise<ArrayBuffer> {
   return answer.arrayBuffer();
 }
 
-/** Numbers finer than a picture can hold, four to a place, from the top row down. */
+/** Numbers finer than a picture can hold, four to a place, row by row. */
 export async function loadNumbers(name: string, [wide, high]: readonly [number, number]): Promise<DataTexture> {
   const texture = new DataTexture(new Uint16Array(await loadBytes(name)), wide, high, RGBAFormat, HalfFloatType);
   texture.minFilter = texture.magFilter = LinearFilter;
