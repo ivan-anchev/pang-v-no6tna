@@ -104,8 +104,10 @@ function blotches(): Node<'vec3'> {
 }
 
 function photographed({ albedo }: Face): SkinTraits {
-  const surface = attribute('_surface', 'vec4');
-  return { tone: texture(albedo, uv()).rgb, roughness: surface.x, open: surface.y, translucency: surface.z, pores: surface.w };
+  const [surface, tone] = [attribute('_surface', 'vec4'), texture(albedo, uv()).rgb.toVar()];
+  // Where hair covers his skin the map is as dark as the hair, and hardly any light gets down to it.
+  const uncovered = smoothstep(0.015, 0.09, luminance(tone));
+  return { tone, roughness: surface.x, open: surface.y.mul(uncovered), translucency: surface.z, pores: surface.w };
 }
 
 /** Tilts `normal` by how `height`, in metres, changes from one pixel to the next. */
