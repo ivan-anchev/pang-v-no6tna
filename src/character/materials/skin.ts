@@ -10,6 +10,9 @@ import type { HandMarks } from './hands';
 import { litShare, reflected, shineOff } from './lighting';
 import { movedFrom, type Moving } from './moved-from';
 
+/** What every material of his skin is called, for whoever marks it. */
+export const SKIN = 'skin';
+
 /** Tiles of pore relief per metre of skin. */
 const PORE_SCALE = 34;
 
@@ -44,7 +47,7 @@ interface SkinTraits {
  * from behind, and two highlights (oily film over rough skin) break up over pore relief.
  */
 export function createSkinMaterial(relief: Texture, { face, hair, hands }: { face?: Face; hair?: BodyHair; hands?: HandMarks } = {}): MeshPhysicalNodeMaterial {
-  const material = new MeshPhysicalNodeMaterial({ roughness: 1, metalness: 0, ior: 1.4 });
+  const material = new MeshPhysicalNodeMaterial({ name: SKIN, roughness: 1, metalness: 0, ior: 1.4 });
   const traits = face ? photographed(face) : modelled();
   const { pitted, depth } = face ? faceRelief(face, relief, traits.pores) : bodyRelief(relief, traits.pores, hands?.height);
   const plain = traits.tone.mul(depth.mul(-0.42).add(1));

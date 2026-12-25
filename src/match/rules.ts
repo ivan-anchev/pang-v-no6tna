@@ -54,6 +54,11 @@ export const OVER = { from: 1.5, room: 0.12 };
 
 /** How time goes by from when the last blow lands. */
 export const KNOCKED_OUT = { pace: 0.24, lasts: 1.25 };
+/**
+ * When the end of a round is called and when who has won it, in seconds: from when the loser lies there, as the words would hide the best
+ * of his fall, or from when the clock ran out, as the picture has room for them.
+ */
+export const CALLS = { knockout: { end: 0, winner: 1.7 }, time: { end: 0.35, winner: 1.9 } };
 /** How long the end of a round is shown before the next one starts, and the end of the last one before the match is over. */
 export const AFTERMATH = 5.6;
 /** Two men who are both on their feet as a round ends step back to this far from each other, for so many seconds, before they show what they make of it. */

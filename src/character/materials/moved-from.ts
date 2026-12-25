@@ -23,6 +23,6 @@ export class Moving {
 }
 
 /** Only some passes look back; the types leave the question out. */
-function needsPrevious(builder: NodeBuilder): boolean {
+export function needsPrevious(builder: NodeBuilder): boolean {
   return (builder as NodeBuilder & { needsPreviousData: () => boolean }).needsPreviousData();
 }

@@ -3,9 +3,9 @@ import type { Bounds } from '../character';
 import { smoothstep } from '../geometry/sdf';
 import { across, type Corner, type Pair } from '../fight/presence';
 import type { Filming } from '../stage/cameras';
-import { Listener } from '../match/happenings';
+import { Listener, type Happening } from '../match/happenings';
+import { LaidOut } from '../match/laid-out';
 import type { MatchView } from '../match/match';
-import { LaidOut } from './laid-out';
 
 /** Someone it films. */
 interface Filmed {
@@ -42,8 +42,10 @@ const LAGS = { along: 0.16, back: 0.15, closer: 0.7 };
 /** What has to fit from top to bottom: a man's height, the floor below him, and how high he is about to be when he sets off over the other man, in metres. */
 const FITS = { man: 1.95, floor: 0.36, over: 1.5 };
 
-/** How a heavy blow kicks it: how far, in radians, how fast it swings, and how quickly it is over, in seconds. */
-const KICK = { by: 0.0065, swings: 34, dies: 0.11 };
+/** How a blow kicks it: how far for how hard, in radians, how much of that when it is guarded, how fast it swings, and how quickly it is over, in seconds. */
+const KICK = { by: { light: 0.0014, heavy: 0.0062, last: 0.0095 }, guarded: 0.4, swings: 34, dies: 0.11 };
+/** What a man's back on the paving does to it, for each metre a second he comes down with, and at most. */
+const THUD = { perSpeed: 0.0011, most: 0.0042 };
 
 /**
  * How it goes in on the last blow: from how high, and for how long, in seconds. It goes as near as it can with all of both men in the
@@ -186,11 +188,12 @@ export class MatchCamera {
     return { at, from, lens: this.base.lens };
   }
 
-  /** A heavy blow kicks it, and a guarded one only a little. */
+  /** Whatever is hard enough kicks it, unless something harder still does. */
   private listen(match: MatchView, seconds: number): void {
     this.kick.time += seconds;
     for (const news of this.listener.hear(match)) {
-      if ((news.what === 'landed' || news.what === 'guarded') && news.force === 'heavy') this.kick = { by: KICK.by * (news.guarded ? 0.4 : 1), time: 0 };
+      const by = kickOf(news);
+      if (by > this.kick.by * Math.exp(-this.kick.time / KICK.dies)) this.kick = { by, time: 0 };
     }
   }
 
@@ -210,6 +213,16 @@ export class MatchCamera {
 const aroundBoth = ([{ bounds: one }, { bounds: other }]: Pair<Filmed>): Bounds => (
   { left: Math.min(one.left, other.left), right: Math.max(one.right, other.right), top: Math.max(one.top, other.top) }
 );
+
+function kickOf(news: Happening): number {
+  switch (news.what) {
+    case 'landed': return KICK.by[news.force];
+    case 'guarded': return KICK.by[news.force] * KICK.guarded;
+    case 'knocked-out': return KICK.by.last;
+    case 'hit-the-floor': return news.zone === 'chest' || news.zone === 'belly' ? Math.min(THUD.most, THUD.perSpeed * news.speed) : 0;
+    default: return 0;
+  }
+}
 
 /** How far something is that takes so many seconds, starting and stopping gently. */
 const eased = (time: number, takes: number) => smoothstep(0, 1, Math.min(1, Math.max(0, time / takes)));

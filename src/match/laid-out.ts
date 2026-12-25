@@ -1,7 +1,7 @@
-import { Listener } from '../match/happenings';
-import type { MatchView } from '../match/match';
+import { Listener } from './happenings';
+import type { MatchView } from './match';
 
-/** Keeps an eye on the end of a round for whoever films it and calls it: both wait until the loser lies there. */
+/** Keeps an eye on the end of a round for whoever films it, shows it and calls it: they all wait until the loser lies there. */
 export class LaidOut {
   private readonly listener = new Listener();
   private since = Infinity;

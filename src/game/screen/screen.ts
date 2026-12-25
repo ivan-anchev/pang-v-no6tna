@@ -9,11 +9,13 @@ export class Screen {
   private readonly dark = element('div', 'dark');
   private readonly shown = element('main', 'screen');
   private readonly loading = element('p', 'getting-ready');
+  private readonly mentioned = element('p', 'mentioned');
   private readonly notice = element('p', 'headless');
 
   constructor() {
     this.loading.setAttribute('role', 'status');
-    document.body.append(this.dark, this.shown);
+    this.mentioned.setAttribute('role', 'status');
+    document.body.append(this.dark, this.shown, this.mentioned);
     document.title = 'Pang v No6tna';
   }
 
@@ -31,6 +33,11 @@ export class Screen {
       if (this.notice.textContent) this.shown.append(this.notice);
     }
     if (name !== 'fight') this.darken(0);
+  }
+
+  /** Says something in passing. */
+  mention(text: string): void {
+    this.mentioned.replaceChildren(element('span', '', text));
   }
 
   /** From 0 to 1. */

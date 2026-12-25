@@ -1,16 +1,14 @@
 import type { Contender } from '../../fighters';
 import { CORNERS, across, type Corner, type Pair } from '../../fight/presence';
 import type { MatchView } from '../../match/match';
-import { FULL_HEALTH, READY, WINS_NEEDED } from '../../match/rules';
-import { LaidOut } from '../laid-out';
+import { LaidOut } from '../../match/laid-out';
+import { CALLS, FULL_HEALTH, READY, WINS_NEEDED } from '../../match/rules';
 import { element, say } from './element';
 
 /** How long what a blow took off stays to be seen after the last one, and how fast it goes then, in health a second. */
 const TAKEN = { stays: 0.55, goes: 60 };
 /** How long the number of hits in a row stays after the last one, in seconds. */
 const HITS_STAY = 1.1;
-/** When the end of a round is called and when who has won it, in seconds: from when the loser lies there, or from when the clock ran out, as the picture has room for the words. */
-const CALLS = { knockout: { end: 0, winner: 1.7 }, time: { end: 0.35, winner: 1.9 } };
 /** From how much health down his bar warns. */
 const LOW = 25;
 
