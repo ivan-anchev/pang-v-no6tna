@@ -156,9 +156,9 @@ export class Rig {
     if (this.holding.hand === 'R') this.turnRound();
   }
 
-  /** Makes his head and hands so many times their own size. */
-  resize({ head, hands }: Pick<Shape, 'head' | 'hands'>): void {
-    this.bones.head.scale.setScalar(head);
+  /** Makes his head and hands so many times their own size. How tall the look has him mustn't change his face, so his head makes up for it. */
+  resize({ tall, head, hands }: Pick<Shape, 'tall' | 'head' | 'hands'>): void {
+    this.bones.head.scale.set(head, head / tall, head);
     for (const side of SIDES) this.bones[`hand${side}`].scale.setScalar(hands);
   }
 

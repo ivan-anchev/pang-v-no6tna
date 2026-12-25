@@ -24,7 +24,7 @@ export function createEyeball(radius: number, look: EyeLook): Mesh {
   domeCornea(geometry);
   const material = new MeshPhysicalNodeMaterial({
     vertexColors: true,
-    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius, look), roughness: 0.22, ior: MIRRORING, envMapIntensity: 0.12,
+    map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius, look), roughness: 0.22, ior: MIRRORING, envMapIntensity: 0.12, specularIntensity: look.mirrors,
   });
   material.emissiveNode = spark().mul(look.spark);
   const iris = vec3(...new Color().setRGB(...asShares(look.inner), SRGBColorSpace).toArray());
@@ -75,6 +75,8 @@ export interface EyeLook {
   lidLowered: number;
   /** How bright the spark of light in it is. */
   spark: number;
+  /** How much of the room it mirrors, from 0 to 1. Deep in its socket an eye mirrors little but the shade it lies in. */
+  mirrors: number;
 }
 
 /** Where his iris passes into the white, in shares of its radius. */

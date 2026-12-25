@@ -38,8 +38,9 @@ export const drawMan = (man: ManPaint): Drawing => (made, geometry) => {
     case 'cloth': return modelCloth(material, what, man);
     case 'glass': return Object.assign(material, { roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.3, colorNode: vec3(0.008, 0.009, 0.014) });
     case 'smoke': return softPuffs(what.puff);
-    // His own head, which he has another for.
-    case 'face': case 'hair': case 'eye': case 'fuzz': case 'set': return null;
+    // Where he keeps his own head, it is as real as it is anywhere: only the light on it is this film's.
+    case 'face': case 'hair': case 'eye': return made;
+    case 'fuzz': case 'set': return null;
     case 'thing':
     case undefined: {
       if (geometry.hasAttribute('aCloth')) return swell(Object.assign(material, { colorNode: paintOf(ZIP) }), man.roomy(attribute<'vec4'>('aCloth', 'vec4').xyz, outOfCloth), outOfCloth);

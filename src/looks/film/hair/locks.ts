@@ -46,8 +46,6 @@ export interface Cutting {
   faded?: number;
   /** How thickly locks grow at a root, from 0 to 1. */
   cover?: (root: Vec3) => number;
-  /** How many of the locks at a root are grey, from 0 to 1. */
-  grey?: (root: Vec3) => number;
   /** How far it stands off further than his own hair there, in centimetres. */
   fuller?: (at: Vec3) => number;
   /** How light a lock is at a place on it, as a share of its own colour, by that place and the one near its tip. Hairs that are drawn together end up in the order they lie in, so the second tells strands of them apart. */
@@ -62,7 +60,6 @@ export interface Cutting {
   longest?: number;
 }
 
-const GREY: Vec3 = [0.25, 0.235, 0.22];
 /** The share of the way along a hair that is near its tip. */
 const NEAR_TIP = 0.8;
 /** A lock sways once to and fro in about that many centimetres. */
@@ -76,7 +73,7 @@ const columnsOf = ({ width }: LockSize) => (width < 0.12 ? 3 : 5);
  * Says of every point in `aLock` which lock it is on and how far across, how far along in centimetres, and how high on its back.
  */
 export function modelLocks(hairs: Hairs, cutting: Cutting): BufferGeometry {
-  const { sizes, rows, even, fade = 0, faded = 0.5, tone = () => 1, mixed = 0, grey = () => 0, fuller = () => 0, sway = 0, soft } = cutting;
+  const { sizes, rows, even, fade = 0, faded = 0.5, tone = () => 1, mixed = 0, fuller = () => 0, sway = 0, soft } = cutting;
   const roots = rootsOf(hairs, cutting);
   const locks = sizes.flatMap((size, i) => pickApart(roots, size.apart, i, (hair) => keepsClose(hairs, hair, cutting)).map((hair) => ({ hair, size, columns: columnsOf(size) })));
   const usual = scale(locks.reduce<Vec3>((sum, { hair }) => add(sum, hairs.colour(hair)), [0, 0, 0]), 1 / Math.max(1, locks.length));
@@ -91,7 +88,7 @@ export function modelLocks(hairs: Hairs, cutting: Cutting): BufferGeometry {
     const line = drawLine(hairs, hair, rows, size);
     const [wide, lift, phase] = [size.width * lerp(0.75, 1.25, random()), size.lift * lerp(0.4, 1.6, random()), random() * Math.PI * 2];
     const [lighter, fades] = [1 + mixed * (2 * random() - 1), faded * lerp(0.5, 1.8, random() ** 2)];
-    const own = random() < grey(line[0]!.at) ? GREY : blend(hairs.colour(hair), usual, even);
+    const own = blend(hairs.colour(hair), usual, even);
     const nearTip = line[Math.round((rows - 1) * NEAR_TIP)]!.at;
     const [under, moving] = [hairs.under?.(hair) ?? own, hairs.moves?.(hair)];
     for (let row = 0; row < rows; row++) {

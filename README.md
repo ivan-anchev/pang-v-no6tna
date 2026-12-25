@@ -140,13 +140,13 @@ A look is a `Look`, and it is all a look can change:
 | `lighting` | The colour, strength and width of the lamps |
 | `takePictures` | What happens to a picture after that, such as ink lines or brush strokes |
 
-The clothes and moves are the same in all of them, so a new move needs nothing extra. Nothing outside `src/looks/`, `src/showing.ts` and the page's controls knows which look is on. Whatever a look needs beyond that, such as hair of its own, lives in its own folder. A man's head is made the first time a look wants it, so the first change between a look with its own heads and one without takes up to a second.
+The clothes and moves are the same in all of them, so a new move needs nothing extra. Nothing outside `src/looks/`, `src/showing.ts` and the page's controls knows which look is on. Whatever a look needs beyond that, such as hair of its own, lives in its own folder. A head of a look's own is made the first time that look wants it, so the first change between a look with its own heads and one without takes up to a second.
 
 To add a look, write its folder in `src/looks/` and give it a line in `src/looks/index.ts`. To drop one, delete both. The page opens in the first one on that list, and key `8` goes down it. `looks/drawing/` holds what several of them share. Its `face-plan.ts` takes a face apart into one skin colour and clean shapes for beard, brows, lips and lines, so nothing of a photo is left in them.
 
 #### Animated film
 
-`film/men/` has one file per man, and it holds everything there is to say about how he is designed: his proportions and colours, where his face is pressed a little more into shape, his eyes, and what his hair, beard and brows are modelled in. The rest of `film/` does the modelling, while the page loads:
+`film/men/` has one file per man, and it holds everything there is to say about how he is designed: his proportions and colours and, if the look is to model his head, where his face is pressed a little more into shape, his eyes, and what his hair, beard and brows are modelled in. Xiao Pang keeps his own head, with his own skin, eyes and hairs, and the film only lights it. No6tna's is modelled. The rest of `film/` does the modelling, while the page loads:
 
 - `head/` keeps the shape of his own face, because that is what makes him himself. It takes out the pores and small bumps, paints it with his own colours evened out by a broad brush, and presses in the smile he has on his photos. Nothing moves further than a centimetre, and his eyes are at most 8% bigger than his own.
 - `hair/` models locks along his own hairs, in up to three sizes: they grow where his do, run the way his do and take their colour. Beard, moustache and brows are the same thing, only finer. Short hair starts in the colour of the skin it grows from and thins out at the edges, so that no edge is hard. Hair that is drawn back can be combed flatter onto his skull, in darker and lighter strands that run to where it is tied: that is what tells it from a cap at the size the game shows it. What grows on his face moves with his expressions.

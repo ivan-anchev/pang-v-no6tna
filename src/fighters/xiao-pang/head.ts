@@ -11,8 +11,8 @@ const [TIED_AT, FURTHEST_BACK] = [-8.6, -14.5];
 export const HEAD: HeadLook = {
   space: HEAD_SPACE,
   neck: NECK,
-  // Hazel: amber round the pupil, grey-green further out.
-  eyes: { inner: [74, 53, 33], outer: [46, 46, 37], white: [138, 116, 104], lidLowered: 0, spark: 0 },
+  // Grey-green, browner round the pupil.
+  eyes: { inner: [84, 70, 46], outer: [84, 92, 78], white: [158, 142, 132], lidLowered: 0.12, spark: 0.5, mirrors: 0.2 },
   cheeks: { middle: [0, -6, 6], perSecond: 6, damping: 0.4, give: 0.0035 },
   createHair: (cheeks) => {
     const bun = new Swing(HEAD_SPACE, { middle: [0, 2, -12], perSecond: 3.2, damping: 0.2, give: 0.02 });

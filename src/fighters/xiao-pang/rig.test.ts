@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { bindToBody } from '../../character/body/body-part';
 import { BODY } from './body/build';
@@ -79,13 +79,22 @@ describe('Rig', () => {
 });
 
 describe('Rig with a bigger head and hands', () => {
-  const BIGGER = { head: 1.13, hands: 1.12 };
+  const BIGGER = { tall: 1, head: 1.13, hands: 1.12 };
 
   it('stands and guards exactly as before', () => {
     const [before, after] = [posed(), createCharacterRig()];
     after.resize(BIGGER);
     after.apply(asWritten(GUARD));
     for (const bone of ['footL', 'footR', 'hips', 'handL', 'handR', 'head'] as const) expect(at(after, bone).distanceTo(at(before, bone))).toBeLessThan(MILLIMETRE);
+  });
+
+  it('keeps the shape of his face in a look that has him shorter', () => {
+    const rig = createCharacterRig();
+    rig.resize({ ...BIGGER, tall: 0.9 });
+    const shortened = new Matrix4().makeScale(1, 0.9, 1).multiply(rig.placement('head'));
+    const [wide, high, deep] = new Vector3().setFromMatrixScale(shortened).toArray();
+    expect(high).toBeCloseTo(wide, 6);
+    expect(deep).toBeCloseTo(wide, 6);
   });
 
   it('still brings the IQOS to his lips', () => {

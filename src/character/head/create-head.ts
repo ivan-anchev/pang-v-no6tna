@@ -19,8 +19,8 @@ import type { Likeness } from './load-likeness';
 import { Swing } from './swing';
 import type { OwnHead, Remodelling } from './remodel';
 
-/** Teeth as they look in the shade of a mouth that hardly opens. */
-const BEHIND_HIS_LIPS = 0x4a3a30;
+/** Teeth as they look in the shade behind his lips when he smiles. */
+const BEHIND_HIS_LIPS = 0x9c9488;
 
 /** What is changed when he gets another head. */
 interface HeadParts {

@@ -10,7 +10,10 @@ import { print } from './print';
 /** Skin throws red light onto skin. All of it would make his sockets look sore. */
 const SKIN_BOUNCE = 0.4;
 
-const cast = (part: Part): Figure => ({ draw: drawMan(part), shape: { ...part.shape, remodel: (his) => modelHead(his, part.head) } });
+const cast = (part: Part): Figure => {
+  const { shape, head } = part;
+  return { draw: drawMan(part), shape: head ? { ...shape, remodel: (his) => modelHead(his, head) } : shape };
+};
 
 /** A 3D animated film: men who still look like themselves, with clean painted skin, hair in locks, thick soft clothes, and warm light against cool. */
 export const FILM: Look = {
