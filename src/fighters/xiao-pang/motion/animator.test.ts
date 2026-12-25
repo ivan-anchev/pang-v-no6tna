@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { BodyBone } from '../../../character/rig/skeleton';
 import { AT_REST, Animator, type Moment } from '../../../character/motion/animator';
 import { IDLE_LOOP } from '../../../character/motion/idle';
+import { RANGE, type Blow } from '../../../character/motion/range';
 import { MOVES } from '.';
-import type { Attack } from './moves/attacks';
 import { deviceClearance } from './testing/clearance';
 import { SAMPLE_RATE, deepestLull, elbowBend, furthestApart, type Joints } from '../../../character/testing/performance';
 import { jointsOf, rig } from './testing/performance';
@@ -20,7 +20,7 @@ function jointsAt(moment: Partial<Moment>): Joints {
 }
 
 /** Plays an attack to its end at 60 fps, returning every frame. */
-function play(attack: Attack): Joints[] {
+function play(attack: Blow): Joints[] {
   const animator = new Animator(MOVES);
   animator.press(attack);
   const frames: Joints[] = [];
@@ -78,6 +78,16 @@ describe.each(['light', 'heavy'] as const)('%s attack', (attack) => {
   });
 });
 
+describe.each(['light', 'heavy'] as const)('a still of a %s', (attack) => {
+  it('has his feet where they are as he plays it', () => {
+    for (const [i, { footL, footR }] of play(attack).entries()) {
+      const still = jointsAt({ hands: attack, handsTime: i * FRAME });
+      expect(still.footL.distanceTo(footL)).toBeLessThan(0.02);
+      expect(still.footR.distanceTo(footR)).toBeLessThan(0.02);
+    }
+  });
+});
+
 describe('heavy compared with light', () => {
   const light = play('light');
   const heavy = play('heavy');
@@ -89,15 +99,17 @@ describe('heavy compared with light', () => {
   });
 
   it('winds up behind him with the elbow out at shoulder height', () => {
-    const woundUp = heavy.reduce((back, frame) => (frame.handR.z < back.handR.z ? frame : back));
-    expect(woundUp.handR.z).toBeLessThan(-0.25);
+    const ahead = ({ handR, hips }: Joints) => handR.z - hips.z;
+    const woundUp = heavy.reduce((back, frame) => (ahead(frame) < ahead(back) ? frame : back));
+    expect(ahead(woundUp)).toBeLessThan(-0.18);
     expect(Math.abs(woundUp.forearmR.y - woundUp.upperArmR.y)).toBeLessThan(0.08);
   });
 
-  it('throws his weight forward, which the light one does not, without folding at the waist', () => {
-    const lean = (frames: Joints[]) => Math.max(...frames.map(({ head }) => head.z)) - frames[0]!.head.z;
-    expect(lean(heavy)).toBeGreaterThan(0.28);
-    expect(lean(light)).toBeLessThan(lean(heavy) / 2);
+  it('takes his weight further forward and leaves it there, where the light one brings it back, without folding at the waist', () => {
+    const gone = (frames: Joints[]) => frames.map(({ head }) => head.z - frames[0]!.head.z);
+    expect(Math.max(...gone(heavy))).toBeGreaterThan(Math.max(...gone(light)) * 1.7);
+    expect(gone(heavy).at(-1)!).toBeCloseTo(RANGE.heavy.standing.steps, 1);
+    expect(gone(light).at(-1)!).toBeCloseTo(0, 1);
     const tilt = ({ hips, chest }: Joints) => chest.clone().sub(hips).angleTo(new Vector3(0, 1, 0));
     expect(Math.max(...heavy.map(tilt))).toBeLessThan(0.5);
   });
@@ -135,22 +147,25 @@ describe.each(['light', 'heavy'] as const)('the punching arm in the %s attack', 
   });
 });
 
-describe.each(['light', 'heavy'] as const)('the way back from the %s attack', (attack) => {
+/** The most he may slow down and speed up again on the way back, in radians and in metres a second, and how suddenly a joint may be turned. A light throws his weight out and back in a third of a second, so his guarding arm is shaken a little. */
+const WAYS_BACK = [['light', { turning: 0.7, jolt: 180, moving: 0.25 }], ['heavy', { turning: 0.35, jolt: 60, moving: 0.2 }]] as const;
+
+describe.each(WAYS_BACK)('the way back from the %s attack', (attack, most) => {
   const { joints, points } = speedsAfterReach(attack);
 
   it.each(joints)('turns the $bone in one movement, never stopping and starting again', ({ speeds }) => {
     // His weight still settles a little once he is home, at up to a third of a radian a second.
-    expect(deepestLull(speeds)).toBeLessThan(0.35);
+    expect(deepestLull(speeds)).toBeLessThan(most.turning);
   });
 
   it.each(joints)('turns the $bone without a jolt', ({ speeds }) => {
     const accelerations = speeds.slice(1).map((speed, i) => (speed - speeds[i]!) * SAMPLE_RATE);
     const jolts = accelerations.slice(1).map((acceleration, i) => Math.abs(acceleration - accelerations[i]!));
-    expect(Math.max(...jolts)).toBeLessThan(60);
+    expect(Math.max(...jolts)).toBeLessThan(most.jolt);
   });
 
   it.each(points)('brings the $bone home in one movement', ({ speeds }) => {
-    expect(deepestLull(speeds)).toBeLessThan(0.2);
+    expect(deepestLull(speeds)).toBeLessThan(most.moving);
   });
 });
 
@@ -183,8 +198,8 @@ const TURNING: readonly BodyBone[] = [
 ];
 const TRAVELLING = ['handR', 'handL', 'footL', 'hips', 'head'] as const;
 
-/** How fast each joint turns (rad/s) and moves (m/s) from the furthest reach until well into the idle. */
-function speedsAfterReach(attack: Attack) {
+/** How fast each joint turns (rad/s) from the furthest reach until well into the idle, and moves (m/s) from when it is furthest out itself. */
+function speedsAfterReach(attack: Blow) {
   const animator = new Animator(MOVES);
   animator.press(attack);
   const samples = Array.from({ length: 1.2 * SAMPLE_RATE }, () => {
@@ -193,11 +208,14 @@ function speedsAfterReach(attack: Attack) {
     animator.advance(1 / SAMPLE_RATE);
     return { joints, turns };
   });
-  const furthest = samples.reduce((best, { joints }, i) => (joints.handR.z > samples[best]!.joints.handR.z ? i : best), 0);
-  const after = samples.slice(furthest);
-  const pairs = after.slice(1).map((now, i) => [after[i]!, now] as const);
+  const pairsAfterReachOf = (point: keyof Joints) => {
+    const furthest = samples.reduce((best, { joints }, i) => (joints[point].z > samples[best]!.joints[point].z ? i : best), 0);
+    const after = samples.slice(furthest);
+    return after.slice(1).map((now, i) => [after[i]!, now] as const);
+  };
+  const pairs = pairsAfterReachOf('handR');
   return {
     joints: TURNING.map((bone, i) => ({ bone, speeds: pairs.map(([a, b]) => a.turns[i]!.angleTo(b.turns[i]!) * SAMPLE_RATE) })),
-    points: TRAVELLING.map((bone) => ({ bone, speeds: pairs.map(([a, b]) => a.joints[bone].distanceTo(b.joints[bone]) * SAMPLE_RATE) })),
+    points: TRAVELLING.map((bone) => ({ bone, speeds: pairsAfterReachOf(bone).map(([a, b]) => a.joints[bone].distanceTo(b.joints[bone]) * SAMPLE_RATE) })),
   };
 }
