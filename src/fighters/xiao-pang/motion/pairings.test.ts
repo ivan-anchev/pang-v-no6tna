@@ -25,7 +25,9 @@ const LEGS_NAMES = Object.keys(LEGS) as AskedLegs[];
 /** What takes him off the floor breaks off a smoke, and waits until he is back on it. */
 const isLeaving = (legs: AskedLegs) => legs === 'jump' || legs === 'leap';
 const startOn = (legs: AskedLegs) => (isLeaving(legs) ? 0.08 : 0.5);
-const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.33, over: 0.75 }, trick: { lands: 0.25, over: 1.5 } };
+const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.4, over: 0.84 }, trick: { lands: 0.25, over: 1.5 } };
+/** He is through with a heavy sooner when he throws it off the floor, with no step to come back from. */
+const overFrom = (act: ActName, legs: AskedLegs) => (act === 'heavy' && isLeaving(legs) ? 0.75 : ACTS[act].over);
 const ACT_NAMES = Object.keys(ACTS) as ActName[];
 
 /** What his legs do instead of what they were doing: he steps into a heavy, and stops walking back for a light. */
@@ -46,7 +48,7 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
   const plain = perform([LEGS[legs](0)], 2.4);
 
   describe.each(ACT_NAMES)('a %s', (act) => {
-    const { lands, over } = ACTS[act];
+    const [{ lands }, over] = [ACTS[act], overFrom(act, legs)];
     const samples = perform([LEGS[legs](0), press(START, act)], 2.4);
     const acting = samples.filter(({ doing }) => doing.hands === act);
 

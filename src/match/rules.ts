@@ -9,6 +9,9 @@ export const STEP = 1 / 240;
 
 export const FULL_HEALTH = 100;
 
+/** With this much of it left a man begins to look weary, and more so the less he has. */
+export const WEARY_FROM = 45;
+
 /** Whoever has won so many rounds has won the match. */
 export const WINS_NEEDED = 2;
 /** How long a round lasts at most. */
@@ -18,7 +21,7 @@ export const READY = { lasts: 1.9, saysFight: 1.3 };
 
 /** What a clean blow takes off, and how much of that where it lands. */
 export const DAMAGE: Record<Force, number> = { light: 5, heavy: 12 };
-export const DAMAGE_AT: Record<Zone, number> = { head: 1.25, chest: 1, belly: 1, legs: 0.85 };
+export const DAMAGE_AT: Record<Zone, number> = { head: 1.4, chest: 1, belly: 1, legs: 0.9 };
 /** What a blow costs him who takes it on his guard. It never finishes him. */
 export const CHIPPED: Record<Force, number> = { light: 0, heavy: 2 };
 
@@ -51,7 +54,12 @@ export const OVER = { from: 1.5, room: 0.12 };
 
 /** How time goes by from when the last blow lands. */
 export const KNOCKED_OUT = { pace: 0.24, lasts: 1.25 };
-/** How long after the last blow of a round the referee calls it: over his face just as he is hit, the words would hide the best of it. */
-export const CALLED_AFTER = 0.5;
+/**
+ * When the end of a round is called and when who has won it, in seconds: from when the loser lies there, as the words would hide the best
+ * of his fall, or from when the clock ran out, as the picture has room for them.
+ */
+export const CALLS = { knockout: { end: 0, winner: 1.7 }, time: { end: 0.35, winner: 1.9 } };
 /** How long the end of a round is shown before the next one starts, and the end of the last one before the match is over. */
 export const AFTERMATH = 5.6;
+/** Two men who are both on their feet as a round ends step back to this far from each other, for so many seconds, before they show what they make of it. */
+export const STEPS_BACK = { to: 1.6, takes: 0.27 };

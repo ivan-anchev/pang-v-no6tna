@@ -6,7 +6,7 @@ import { NOTHING, type Contestant, type Orders } from './contestant';
 import type { Driver } from './driver';
 import type { Happening, News } from './happenings';
 import {
-  AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, FALLS_AFTER, FULL_HEALTH, FURTHER, GUARD_STUN, KNOCKED_OUT, MINDS_FROM, PARTS, READY, ROUND_TIME, STARTS_AT, STEP, STOPS, STUN, WINS_NEEDED,
+  AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, FALLS_AFTER, FULL_HEALTH, FURTHER, GUARD_STUN, KNOCKED_OUT, MINDS_FROM, PARTS, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STUN, WEARY_FROM, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 import { Witness } from './witness';
@@ -70,6 +70,8 @@ export class Match implements MatchView {
   private guardedFor: [number, number] = [0, 0];
   /** Who has yet to show how the round ended for him. */
   private yetToEnd: Corner[] = [];
+  /** Seconds they still take to step back from each other before they do, or nothing if they have yet to. */
+  private stepsBackFor: number | null = null;
 
   constructor(readonly men: Pair<Contestant>, private readonly drivers: Pair<Driver>, private readonly floor: Floor) {
     this.witnesses = each((corner) => new Witness(corner, men[corner]));
@@ -104,12 +106,13 @@ export class Match implements MatchView {
     this.phase = { name: 'ready', time: 0 };
     this.clock = ROUND_TIME;
     this.health = [FULL_HEALTH, FULL_HEALTH];
-    [this.blows, this.inARow, this.guardedFor, this.yetToEnd] = [[], [0, 0], [0, 0], []];
+    [this.blows, this.inARow, this.guardedFor, this.yetToEnd, this.stepsBackFor] = [[], [0, 0], [0, 0], [], null];
     this.men[0].takePlace(-STARTS_AT, 'right');
     this.men[1].takePlace(STARTS_AT, 'left');
     for (const man of this.men) {
       man.brace(false);
       man.steer(NOTHING.held);
+      man.tire(0);
     }
     return new Exchange(this.men, (hit) => this.judge(hit));
   }
@@ -141,8 +144,11 @@ export class Match implements MatchView {
     const guarded = this.stops(hit);
     const further = this.men[on].isReeling ? this.inARow[on] : 0;
     const lessBy = ({ share, least }: { share: number; least: number }) => Math.max(least, share ** further);
-    const damage = guarded ? Math.min(CHIPPED[force], this.health[on] - 1) : Math.min(this.health[on], DAMAGE[force] * DAMAGE_AT[zone] * lessBy(FURTHER.damage));
+    const costs = guarded ? Math.min(CHIPPED[force], this.health[on] - 1) : Math.min(this.health[on], DAMAGE[force] * DAMAGE_AT[zone] * lessBy(FURTHER.damage));
+    // One that was still on its way as the round ended can be felt, but it counts for nothing.
+    const damage = this.phase.name === 'fighting' ? costs : 0;
     this.health[on] -= damage;
+    this.men[on].tire(Math.max(0, 1 - this.health[on] / WEARY_FROM));
     this.inARow[on] = guarded ? 0 : further + 1;
     const blow: Blow = { ...hit, damage, guarded, inARow: this.inARow[on] };
     this.blows.push(blow);
@@ -215,12 +221,32 @@ export class Match implements MatchView {
 
   /** Each does so once he is through with whatever he was at. */
   private showHowItEnded(winner: Corner | null): void {
-    if (this.pace < 1) return;
+    if (this.pace < 1 || !this.haveSteppedBack()) return;
     this.yetToEnd = this.yetToEnd.filter((corner) => {
       if (!this.men[corner].isFree) return true;
       this.men[corner].end(corner === winner ? 'won' : 'lost');
       return false;
     });
+  }
+
+  /** Has two men who are on top of each other make room first. */
+  private haveSteppedBack(): boolean {
+    if (this.yetToEnd.length < this.men.length) return true;
+    if (this.stepsBackFor === null) {
+      if (!this.men.every(({ isFree }) => isFree)) return false;
+      this.stepsBackFor = STEPS_BACK.takes;
+      this.stepBack(Math.max(0, STEPS_BACK.to - Math.abs(this.men[0].place - this.men[1].place)));
+    }
+    this.stepsBackFor -= STEP;
+    return this.stepsBackFor <= 0;
+  }
+
+  /** Parts them by so many metres: each gives half of it, and what the other has no room for behind him. */
+  private stepBack(metres: number): void {
+    const [one, other] = each((corner) => roomBehind(corner, this.men, this.floor));
+    const first = Math.min(one, Math.max(metres / 2, metres - other));
+    this.men[0].giveGround(first);
+    this.men[1].giveGround(Math.min(other, metres - first));
   }
 
   /** Whether he has taken all the rounds it takes. */

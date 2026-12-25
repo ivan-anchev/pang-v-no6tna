@@ -1,7 +1,7 @@
 import type { Pose } from '../../../character/rig/pose';
 
 /**
- * Up on the balls of his feet with his back straight and his chest open. Written, like every pose, for a man who guards
+ * On soft knees, his front foot flat and the heel behind him just off the floor, with his back straight and his chest open. Written, like every pose, for a man who guards
  * with his left: his right hand holds the joint up in front of him, and his free left one waits by his cheek.
  */
 export const GUARD: Pose = {
@@ -22,8 +22,8 @@ export const GUARD: Pose = {
   openR: [0, 0, 0],
   footL: [0.11, 0, 0.26],
   footR: [-0.13, 0, -0.21],
-  footTurnL: [0.1, -0.16, 0.05],
-  footTurnR: [0.34, -0.74, 0],
+  footTurnL: [0, -0.16, 0.05],
+  footTurnR: [0.11, -0.74, 0],
   kick: [0, 0, 0],
   stickToLips: [0, 0, 0],
   mouth: [0, 0, 0],

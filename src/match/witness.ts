@@ -83,7 +83,8 @@ export class Witness {
 
   private smokes(): News[] {
     const was = this.isBlowing;
-    this.isBlowing = this.man.breathesOut > BLOWS;
+    // A blow can check his breath for a moment. It is still the same one until it has all gone out.
+    this.isBlowing = this.man.breathesOut > (was ? 0 : BLOWS);
     return this.isBlowing && !was ? [{ what: 'smoked', by: this.by, at: this.man.whereIs('lips') }] : [];
   }
 }

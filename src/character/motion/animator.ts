@@ -2,6 +2,7 @@ import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { addPose, type Pose } from '../rig/pose';
 import { HandsLayer, type Underway } from './hands';
 import { drawnIn } from './drawn-in';
+import { Balance } from './balance';
 import { Heft } from './heft';
 import { Idling } from './idle';
 import { LegsLayer, type AskedLegs, type Held, type Legs, type Room } from './legs';
@@ -31,12 +32,13 @@ export interface Moment {
 /**
  * Decides what he does and where he stands. His legs hold him up in some pose and place, and what his upper body does
  * is added to that. The two only meet at the start of something: a blow is thrown to suit the stance he is in, a punch
- * may take a step with it if he is standing still, a kick takes his legs along, and leaving the floor breaks off a trick. The idle's sway and the drag of his own weight go on top of everything.
+ * may take a step with it if he is standing still, a kick takes his legs along, and leaving the floor breaks off a trick. The idle's sway, the drag of his own weight and what a blow does to his balance go on top of everything.
  */
 export class Animator {
   private readonly legs: LegsLayer;
   private readonly hands: HandsLayer;
   private readonly heft = new Heft();
+  private readonly balance = new Balance();
   private readonly idling: Idling;
 
   constructor(private readonly moves: MoveSet) {
@@ -49,6 +51,7 @@ export class Animator {
       onFootwork: (footwork, followsUp) => this.legs.stepAlong(footwork, followsUp),
     });
     this.heft.settle(this.bearing(), this.place);
+    this.balance.settle(this.bearing());
   }
 
   get doing(): Doing {
@@ -126,7 +129,13 @@ export class Animator {
   /** A blow breaks off whatever he is doing. */
   take(blow: Blow, effect: Effect): void {
     const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect.kind);
+    if (effect.kind === 'reels') this.balance.take(blow.force, blow.way);
     this.hands.breakOff(this.legs.reel(how, blow.way, 'stun' in effect ? effect.stun : undefined));
+  }
+
+  /** Says how weary he is, from 0 to 1. It shows in how he stands. */
+  tire(weariness: number): void {
+    this.idling.tire(weariness);
   }
 
   /** Steps back so many metres to make room, if his legs are free to. */
@@ -157,7 +166,9 @@ export class Animator {
     this.legs.advance(deltaSeconds);
     this.hands.advance(deltaSeconds);
     this.idling.advance(deltaSeconds, this.isStriking);
-    this.heft.advance(deltaSeconds, this.bearing(), this.place);
+    const bearing = this.bearing();
+    this.heft.advance(deltaSeconds, bearing, this.place);
+    this.balance.advance(deltaSeconds, bearing);
   }
 
   /** Puts him at one moment of a pairing, where he was put and with nothing left of what came before. */
@@ -169,10 +180,11 @@ export class Animator {
     if (reel) this.legs.seekReel(reelNamed(this.moves.reels, reel.name, legs === 'crouch' ? 'low' : 'standing'), STRAIGHT_AT_HIM, reel.time);
     this.idling.seek(legs === 'stand' || legs === 'crouch' ? legsTime : 0, this.isStriking);
     this.heft.settle(this.bearing(), this.place);
+    this.balance.settle(this.bearing());
   }
 
   pose(): Pose {
-    return drawnIn(this.idling.apply(this.heft.weighDown(this.bearing())), this.moves.drawnIn, this.legs.other - this.whereabouts);
+    return drawnIn(this.idling.apply(this.balance.apply(this.heft.weighDown(this.bearing()), this.idling.freely)), this.moves.drawnIn, this.legs.other - this.whereabouts);
   }
 
   private get isStriking(): boolean {

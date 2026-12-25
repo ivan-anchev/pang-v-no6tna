@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CALLED_AFTER, STEP } from '../match/rules';
 import type { Match } from '../match/match';
+import { STEP } from '../match/rules';
 import { MEN, isAt, matchOf, nobody, playing, until } from '../fighters/matches';
 import { cuesOf, type Cue } from './cues';
 import { Ear } from './ear';
@@ -29,13 +29,15 @@ describe('what is heard as a match goes on', () => {
     expect([1, 2, 3].map(strikes)).toEqual([1, 2, 3]);
   });
 
-  it('a knockout is called when the screen says so, and not with the blow', () => {
+  it('a knockout is called once the loser lies there, as on the screen, and not with the blow', () => {
     const match = matchOf(MEN['Xiao Pang'], playing((time) => ({ walk: 'towards', presses: isAt(time % 0.5, 0) ? ['heavy'] : [] })));
     until(match, () => match.phase.name === 'fighting', 5);
     match.health = [100, 5];
     const heard = listen(match, 6);
     const [blow, call] = [heard.find(({ sound }) => sound === 'last-blow')!, heard.find(({ sound }) => sound === 'call-knock-out')!];
-    expect(call.heardAt - blow.heardAt).toBeCloseTo(CALLED_AFTER, 1);
+    const [hit, lies] = [match.happenings.find(({ what }) => what === 'knocked-out')!, match.happenings.find((news) => news.what === 'hit-the-floor' && news.zone === 'chest')!];
+    expect(call.heardAt - blow.heardAt).toBeCloseTo(lies.time - hit.time, 1);
+    expect(sounds(heard).filter((sound) => sound === 'call-knock-out')).toHaveLength(1);
     expect(heard.find(({ sound }) => sound === 'laugh-xiao-pang')!.heardAt).toBeGreaterThan(call.heardAt);
   });
 

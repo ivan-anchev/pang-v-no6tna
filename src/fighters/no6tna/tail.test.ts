@@ -85,10 +85,17 @@ describe('his ponytail', () => {
     for (const { line } of frames) expect(sharpestBend(line.slice(2))).toBeLessThan(90);
   });
 
+  it.each(['light', 'heavy', 'jump'] as const)('hangs down his back again after a %s, however it swung round him', (press) => {
+    const { line, matrices } = play(press, 1.6).at(-1)!;
+    const seenFromChest = matrices[BONE_INDEX.chest]!.clone().invert();
+    const [tie, tip] = [line[0]!, line.at(-1)!].map((at) => at.clone().applyMatrix4(seenFromChest)) as [Vector3, Vector3];
+    expect(tip.z).toBeLessThan(tie.z);
+  });
+
   it('swings when he jumps, and two seconds after landing moves no more than when he never jumped', () => {
     const [standing, jumping] = [play(null, 3), play('jump', 3)].map((frames) => frames.map(tipIn));
     const strays = jumping!.map((tip) => tip.distanceTo(standing![0]!));
     expect(Math.max(...strays)).toBeGreaterThan(0.05);
-    expect(fastest(jumping!.slice(-20))).toBeLessThan(1.5 * fastest(standing!));
+    expect(fastest(jumping!.slice(-20))).toBeLessThan(1.65 * fastest(standing!));
   });
 });

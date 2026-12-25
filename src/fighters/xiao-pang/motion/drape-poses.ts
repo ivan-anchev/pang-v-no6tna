@@ -27,8 +27,9 @@ const written = (...poses: Pose[]) => poses.map(asWritten);
 const swept = (facing: Facing): Posture[] => [0.2, 0.63, 0.91, 1.03].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'sweep', time } }), GUARD));
 /** As low as he goes when he is hit in a crouch: on his seat, and on one knee. */
 const knockedLow = (facing: Facing): Posture[] => (['head-heavy', 'body-heavy'] as const).map((name) => postureFacing(facing, 'L', during({ legs: 'crouch', reel: { name, time: 0.28 } }), GUARD));
-/** Knocked out: on his way down, and lying there. */
-const outCold = (facing: Facing): Posture[] => [0.34, 2].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'knockout', time } }), GUARD));
+/** Knocked out: down on his seat, down on one knee, and lying there on his back or on his side. */
+const outCold = (facing: Facing): Posture[] => ([['knockout-high', 0.5], ['knockout-high', 2], ['knockout-body', 0.55], ['knockout-body', 2]] as const)
+  .map(([name, time]) => postureFacing(facing, 'L', during({ reel: { name, time } }), GUARD));
 const TO_THE_FLOOR = {
   sweptFacingRight: swept('right'),
   sweptFacingLeft: swept('left'),
@@ -53,7 +54,7 @@ export const JACKET_DRAPES = {
   raising: written(during({ hands: 'trick', handsTime: 0.1 })),
   lowering: written(during({ hands: 'trick', handsTime: 0.64 })),
   recoiling: written(during({ hands: 'light', handsTime: 0.19 })),
-  recovering: written(during({ hands: 'heavy', handsTime: 0.25 })),
+  recovering: written(during({ hands: 'heavy', handsTime: 0.33 })),
   lowCoil: written(LOW_HEAVY_WINDUP),
   lowPunches: written(LOW_LIGHT_REACH, LOW_HEAVY_REACH),
   fromAbove: written(AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH),

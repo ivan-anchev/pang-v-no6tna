@@ -165,6 +165,31 @@ describe.each(CORNERS)('%s', (_, corner) => {
   });
 });
 
+describe('a blow that lands after the time is up', () => {
+  it('is felt, but takes no health and the round from nobody', () => {
+    const match = matchOf(0, playing((time) => ({ presses: isAt(time, ROUND_TIME - 0.05) ? ['light'] : [] })));
+    toRound(match, 0, { apart: 1.02 });
+    match.health = [1, 2];
+    until(match, () => match.blows.length > 0, ROUND_TIME + 1);
+    expect(match.phase).toMatchObject({ name: 'over', how: 'time', winner: 1 });
+    expect(match.health).toEqual([1, 2]);
+    until(match, () => match.round === 2, AFTERMATH + 1);
+    expect(match.wins).toEqual([0, 1]);
+  });
+});
+
+describe('two men who are on top of each other as the time runs out', () => {
+  it.each([0, 3.5, -3.5])('step back before they show what they make of it, %s m from the middle', (middle) => {
+    const match = matchOf(0, nobody);
+    toRound(match, 0, { apart: 0.98, middle });
+    match.health = [50, 60];
+    until(match, () => match.men.some(({ doing }) => doing.legs === 'won'), ROUND_TIME + 2);
+    letPass(match, 1);
+    expect(match.men.map(({ doing }) => doing.legs)).toEqual(['lost', 'won']);
+    expect(Math.abs(match.men[0].place - match.men[1].place)).toBeGreaterThan(1.5);
+  });
+});
+
 describe('a round nobody wins', () => {
   const expectDrawn = (match: Match) => {
     until(match, () => match.phase.name === 'over', ROUND_TIME + READY.lasts + 1);

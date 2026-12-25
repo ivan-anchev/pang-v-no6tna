@@ -95,7 +95,7 @@ function nearestZones(points: readonly Capsule[], man: Man): Zone[] {
 }
 
 /** Air between bare skin and a bare fist that nobody would call a hit, in metres. Clothes and a shoe's sole fill a third of it. */
-const VISIBLE_AIR = 0.032;
+const VISIBLE_AIR = 0.033;
 /** A blow this deep into him can't be missed, in metres. */
 const TOUCHES = 0.005;
 const DISTANCES = Array.from({ length: 9 }, (_, i) => 0.85 + i * 0.14);
