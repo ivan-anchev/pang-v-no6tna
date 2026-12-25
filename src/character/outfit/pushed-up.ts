@@ -1,5 +1,5 @@
 import { noise3 } from '../../geometry/noise';
-import { smoothstep, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { clamp, smoothstep, type Sdf, type Vec3 } from '../../geometry/sdf';
 import type { Attach, TrimVertex } from './trims';
 
 /** A sleeve or leg pushed up a limb: folds of it, stacked round the limb, that lie over the garment's own cloth up to its edge. */
@@ -58,7 +58,7 @@ function foldAt([x, y, z]: Vec3, up: number, reach: number, full: number): { hei
   const there = smoothstep(1, 0.7, up);
   // The edge itself curls in to the limb.
   const curl = smoothstep(0, 0.09, up);
-  return { height: there * (THIN + HIGH * full * (0.75 + 0.5 * noise3(x * 22 + 3, y * 22, z * 22)) * ridge * curl) - 0.004 * (1 - curl) - 0.001 * (1 - there), inside: 0.45 * there * (1 - ridge) * curl };
+  return { height: there * (THIN + HIGH * full * clamp(0.75 + 0.9 * noise3(x * 22 + 3, y * 22, z * 22), 0.25, 1.25) * ridge * curl) - 0.004 * (1 - curl) - 0.001 * (1 - there), inside: 0.45 * there * (1 - ridge) * curl };
 }
 
 /** How far it is from the middle of a limb out to the cloth round it. */
