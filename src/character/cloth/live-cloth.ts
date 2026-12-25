@@ -37,6 +37,7 @@ export class LiveCloth {
     this.motion = new ClothMotion(worn, cloth, body, this.memory);
     this.surface = new ClothSurface(this.motion, cloth.count, skin, this.memory);
     this.geometry = toClothGeometry(garments.map(({ surface }) => surface.extras), skin.indices);
+    this.geometry.setAttribute('aLiesOn', new BufferAttribute(skin.liesOn, 1));
     this.pieces = skin.pieces.map(({ from, count }) => partOf(this.geometry, from, count));
     this.metal = this.geometry.clone().setIndex(new BufferAttribute(skin.metal, 1));
   }

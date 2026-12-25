@@ -1,4 +1,4 @@
-import { exp, max, normalLocal, smoothstep as fade } from 'three/tsl';
+import { exp, max, smoothstep as fade } from 'three/tsl';
 import { lerp, smoothstep, type Vec3 } from '../../../geometry/sdf';
 import type { HeadDesign } from '../head/design';
 import type { HairPaint } from '../hair/material';
@@ -50,8 +50,8 @@ export const XIAO_PANG: Part = {
   head: HEAD,
   skin: HEAD.skin.skin,
   cloth: 0x5e4d54,
-  roomy: (flat) => {
+  roomy: (flat, out) => {
     const belly = exp(flat.y.sub(1.12).div(0.16).pow(2).negate()).mul(fade(0.34, 0.24, flat.x.abs()));
-    return belly.mul(max(normalLocal.z, 0).mul(0.034).add(0.006)).add(0.008);
+    return belly.mul(max(out.z, 0).mul(0.034).add(0.006)).add(0.008);
   },
 };

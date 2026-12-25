@@ -3,13 +3,13 @@ import type { Node, NodeBuilder, NodeMaterial } from 'three/webgpu';
 import { Fn, float, normalLocal, positionGeometry, positionLocal, positionPrevious, sign, vec3 } from 'three/tsl';
 import { movedFrom, needsPrevious } from '../../character/materials/moved-from';
 
-/** Makes whatever `material` draws stand out further, by so many metres, the way it faces, wherever it goes. */
-export function swell<Drawn extends NodeMaterial>(material: Drawn, by: Node<'float'>): Drawn {
+/** Makes whatever `material` draws stand out further, by so many metres, `outwards` or the way it faces, wherever it goes. */
+export function swell<Drawn extends NodeMaterial>(material: Drawn, by: Node<'float'>, outwards: Node<'vec3'> = normalLocal): Drawn {
   const placed = material.positionNode as Node<'vec3'> | null;
   material.positionNode = Fn(() => {
-    // It says where it is and which way it faces as it is worked out.
+    // It says which way it faces as it works out where it is.
     const place = vec3(placed ?? positionLocal).toVar();
-    const out = normalLocal.mul(by).toVar();
+    const out = outwards.mul(by).toVar();
     return movedFrom(positionPrevious.add(out), place.add(out));
   })();
   return material;
