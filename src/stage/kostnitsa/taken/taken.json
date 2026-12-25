@@ -1,0 +1,177 @@
+{
+ "centre": [
+  0.0,
+  -5.599999904632568,
+  0.550000011920929
+ ],
+ "ground": -1.55,
+ "sun": {
+  "towards": [
+   0.3830222189426422,
+   -0.663413941860199,
+   0.6427876353263855
+  ],
+  "strength": 3.6,
+  "colour": [
+   1.0,
+   0.94,
+   0.86
+  ]
+ },
+ "layers": [
+  "close",
+  "trees",
+  "town",
+  "far"
+ ],
+ "regions": [
+  {
+   "name": "ahead",
+   "towards": 0.0,
+   "either_side": 0.9075712110370514,
+   "lowest": -0.10471975511965978,
+   "highest": 0.6283185307179586,
+   "dense": 2600
+  },
+  {
+   "name": "around",
+   "towards": 3.141592653589793,
+   "either_side": 2.251474735072685,
+   "lowest": -0.24434609527920614,
+   "highest": 0.4886921905584123,
+   "dense": 1000
+  }
+ ],
+ "sheets": [
+  {
+   "name": "ground",
+   "left": -110,
+   "right": 110,
+   "front": -55,
+   "back": 150,
+   "wide": 4096
+  },
+  {
+   "name": "floor-near",
+   "left": -10,
+   "right": 10,
+   "front": -1.15,
+   "back": 3.85,
+   "wide": 8192
+  },
+  {
+   "name": "floor-all",
+   "left": -9.6,
+   "right": 24.0,
+   "front": -1.15,
+   "back": 14.7,
+   "wide": 4096
+  },
+  {
+   "name": "floor-light",
+   "left": -9.6,
+   "right": 24.0,
+   "front": -1.15,
+   "back": 14.7,
+   "wide": 1536
+  }
+ ],
+ "grain": 0.7,
+ "platform": {
+  "left": -9.6,
+  "right": 24.0,
+  "back": 14.7,
+  "front": -1.15
+ },
+ "white": 1.4,
+ "patches": {
+  "ahead": [
+   1180,
+   477
+  ],
+  "around": [
+   1126,
+   184
+  ]
+ },
+ "probe": [
+  1024,
+  512
+ ],
+ "sky": [
+  2,
+  512
+ ],
+ "stones": [
+  {
+   "name": "monument",
+   "corners": 146444,
+   "triangles": 248360,
+   "texel": 0.00396
+  },
+  {
+   "name": "inner-block",
+   "corners": 2708,
+   "triangles": 4520,
+   "texel": 0.00248
+  },
+  {
+   "name": "steps",
+   "corners": 191005,
+   "triangles": 331664,
+   "texel": 0.0053
+  }
+ ],
+ "plants": [
+  {
+   "name": "grass",
+   "corners": 15886,
+   "triangles": 13839
+  },
+  {
+   "name": "dandelions",
+   "corners": 4218,
+   "triangles": 5245
+  }
+ ],
+ "flags": {
+  "poles": [
+   [
+    -36.5,
+    84.5,
+    9.170000076293945
+   ],
+   [
+    -34.900001525878906,
+    83.5,
+    9.170000076293945
+   ],
+   [
+    -33.29999923706055,
+    82.5,
+    9.170000076293945
+   ]
+  ]
+ },
+ "fronts": {
+  "ahead": [
+   295,
+   119
+  ],
+  "around": [
+   281,
+   46
+  ]
+ },
+ "posts": {
+  "name": "posts",
+  "corners": 9368,
+  "triangles": 17724
+ },
+ "coping": 0.5,
+ "litter": {
+  "name": "litter",
+  "corners": 6096,
+  "triangles": 6924
+ }
+}

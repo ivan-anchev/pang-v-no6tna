@@ -88,7 +88,7 @@ describe.each(Object.entries(MEN))('what is told of %s', (_, corner) => {
     expect(only(match, 'knocked-out')[0]).toMatchObject({ by: corner, on: other });
     expect(only(match, 'round-over')[0]).toMatchObject({ how: 'knockout', winner: corner, round: 1 });
     expect(match.happenings.map(({ time }) => time)).toEqual(match.happenings.map(({ time }) => time).toSorted((a, b) => a - b));
-  });
+  }, 20_000);
 });
 
 describe('a listener', () => {

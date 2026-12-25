@@ -1,15 +1,18 @@
 import { HalfFloatType, UnsignedByteType, Vector2, type PerspectiveCamera, type Scene } from 'three';
 import { RenderPipeline, type Node, type WebGPURenderer } from 'three/webgpu';
 import {
-  Fn, builtinIndirectDiffuseContext, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, rtt, sample, uniform, unpackRGBToNormal,
+  Fn, builtinIndirectDiffuseContext, mix, mrt, normalView, packNormalToRGB, pass, rtt, sample, uniform, unpackRGBToNormal,
   uv, vec3, vec4, velocity, velocityViewZ,
 } from 'three/tsl';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
+import { develop } from './film';
 import { grade } from './grade';
+import { focusOn, smear } from './lens';
 import { smoothMovingEdges } from './moving-edges';
 import { keepDetailInMotion } from './sharp-history';
 import { widened } from './widened';
@@ -30,6 +33,10 @@ const MOVING = 0.0006;
 const NEWEST = 0.09;
 /** How much of the detail that smoothing takes is given back: 0 for all it can, 2 for hardly any. */
 const SHARPENING = 0.3;
+/** How far behind what is filmed everything is still sharp, in metres. */
+const DEEP = 2.5;
+/** The brightest spots shine over their edges: how much, how far and from which brightness on. */
+const GLOW = { strength: 0.05, reach: 0.4, from: 1.3 };
 /** The pixels round the rim never quite forget the pictures before, so the ones just inside stand in for them. A share of the width and height. */
 const RIM = 0.002;
 
@@ -48,6 +55,7 @@ export class Picture {
   private readonly gathered;
   private readonly noisy;
   private readonly uncovered = uniform(0);
+  private readonly sharpUpTo = uniform(1);
   private readonly size = new Vector2();
 
   constructor(private readonly renderer: WebGPURenderer, scene: Scene, private readonly camera: PerspectiveCamera) {
@@ -83,7 +91,9 @@ export class Picture {
     });
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
-    const edged = smoothMovingEdges(renderOutput(smoothed as unknown as Node<'vec4'>), movement);
+    const caught = smear(focusOn(smoothed as unknown as Node<'vec4'>, depth, this.sharpUpTo), movement);
+    const glowing = caught.add(bloom(caught, GLOW.strength, GLOW.reach, GLOW.from));
+    const edged = smoothMovingEdges(develop(glowing), movement);
     const sharp = sharpen(edged, SHARPENING, true).getTextureNode();
     this.pipeline.outputNode = Fn(() => grade(sharp.sample(uv().clamp(RIM, 1 - RIM))))();
   }
@@ -117,6 +127,7 @@ export class Picture {
   take(distance: number): void {
     // Depth is kept as the graphics card has it, which changes ever less the further off things are.
     this.uncovered.value = (UNCOVERED * this.camera.near) / distance;
+    this.sharpUpTo.value = distance + DEEP;
     this.pipeline.render();
   }
 }
