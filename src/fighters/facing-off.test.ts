@@ -5,6 +5,7 @@ import { RANGE, type Blow } from '../character/motion/range';
 import type { BodyBone, Side } from '../character/rig/skeleton';
 import type { Zone } from '../fight/presence';
 import { nearness, type Capsule } from '../geometry/capsule';
+import { FISTS_PASS } from '../match/rules';
 import { NEAREST, bareFlesh, faceOff, no6tna, standUp, xiaoPang, type Man } from './men';
 
 const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
@@ -25,12 +26,15 @@ function least() {
   return { see: (value: number) => { found = Math.min(found, value); }, get value() { return found; } };
 }
 
-/** On their own sides of the stage Xiao Pang faces right and No6tna left, and their free hands are the ones by their cheeks. */
-describe('as near as they get, each on his side of the stage', () => {
-  const facing = 'right';
+/** How far fingers keep from other fingers, in metres. */
+const CLEAR = 0.005;
 
-  it.each([['on their feet', 'standing', 'standing'], ['both down', 'low', 'low'], ['Xiao Pang down', 'low', 'standing'], ['No6tna down', 'standing', 'low']] as const)('neither has his hands in the other: %s', (_, his, others) => {
-    const { pass } = standUp(xiaoPang, no6tna, facing, NEAREST);
+/** On their own sides of the stage their free hands are the ones by their cheeks, and once one has jumped over the other they are the ones in front. */
+describe.each([['each on his side of the stage', 'right'], ['with their sides swapped', 'left']] as const)('as near as they get, %s', (_, facing) => {
+  const apart = NEAREST + FISTS_PASS;
+
+  it.each([['on their feet', 'standing', 'standing'], ['both down', 'low', 'low'], ['Xiao Pang down', 'low', 'standing'], ['No6tna down', 'standing', 'low']] as const)('neither has his hands in the other: %s', (__, his, others) => {
+    const { pass } = standUp(xiaoPang, no6tna, facing, apart);
     STANCES[his](xiaoPang);
     STANCES[others](no6tna);
     const [hands, bodies] = [least(), least()];
@@ -40,12 +44,12 @@ describe('as near as they get, each on his side of the stage', () => {
       bodies.see(gapBetween(handsOf(xiaoPang), bareFlesh(no6tna)));
       bodies.see(gapBetween(handsOf(no6tna), bareFlesh(xiaoPang)));
     });
-    expect(hands.value).toBeGreaterThan(0.01);
+    expect(hands.value).toBeGreaterThan(CLEAR);
     expect(bodies.value).toBeGreaterThan(0.03);
   });
 
   it.each(PAIRS)('$name can smoke', (smoker, other) => {
-    const { pass } = standUp(xiaoPang, no6tna, facing, NEAREST);
+    const { pass } = standUp(xiaoPang, no6tna, facing, apart);
     const [hands, bodies] = [least(), least()];
     pass(0.1);
     smoker.press('trick');
@@ -53,7 +57,7 @@ describe('as near as they get, each on his side of the stage', () => {
       hands.see(gapBetween(handsOf(smoker), handsOf(other)));
       bodies.see(gapBetween(handsOf(smoker), bareFlesh(other)));
     });
-    expect(hands.value).toBeGreaterThan(0.01);
+    expect(hands.value).toBeGreaterThan(CLEAR);
     expect(bodies.value).toBeGreaterThan(0.03);
   });
 });

@@ -1,0 +1,539 @@
+/* Everything is measured in --u: one pixel of a picture 1080 high, or of one 1920 wide where that is the tighter fit. */
+:root {
+  --u: min(100vw / 1920, 100vh / 1080);
+  --bone: #f6f1e6;
+  --blood: #c42e22;
+  --amber: #e79a2c;
+}
+
+.screen,
+.dark {
+  position: fixed;
+  inset: 0;
+  font-family: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  font-size: calc(30 * var(--u));
+  line-height: 1;
+  color: var(--bone);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark {
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+body[data-screen='loading'] {
+  background: #0d0c0b;
+}
+
+body[data-screen='loading'] canvas {
+  visibility: hidden;
+}
+
+body[data-screen='fight'],
+body[data-screen='arriving'] {
+  cursor: none;
+}
+
+.screen :where(h1, h2, p, dl, dd) {
+  margin: 0;
+}
+
+.screen :where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Getting ready */
+
+.getting-ready {
+  position: absolute;
+  left: calc(120 * var(--u));
+  bottom: calc(110 * var(--u));
+  font-size: calc(44 * var(--u));
+  font-weight: 600;
+}
+
+.getting-ready::after {
+  content: '';
+  display: block;
+  width: calc(420 * var(--u));
+  height: calc(3 * var(--u));
+  margin-top: calc(20 * var(--u));
+  background: linear-gradient(90deg, transparent, var(--bone), transparent) 0 0 / 45% 100% no-repeat rgb(255 255 255 / 0.16);
+  animation: waiting 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes waiting {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+.headless {
+  position: absolute;
+  right: calc(60 * var(--u));
+  bottom: calc(50 * var(--u));
+  max-width: calc(620 * var(--u));
+  font-size: calc(28 * var(--u));
+  line-height: 1.25;
+}
+
+/* Menus */
+
+.menu {
+  display: grid;
+  justify-items: start;
+  gap: calc(8 * var(--u));
+}
+
+.line {
+  display: grid;
+  grid-template-columns: calc(210 * var(--u)) auto;
+  align-items: baseline;
+  padding: calc(9 * var(--u)) 0;
+  transition: opacity 120ms ease-out;
+}
+
+.line.shut {
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.label {
+  font-size: calc(34 * var(--u));
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+.line.at .label {
+  opacity: 1;
+}
+
+.options {
+  display: flex;
+  gap: calc(38 * var(--u));
+}
+
+.option {
+  position: relative;
+  font-size: calc(52 * var(--u));
+  font-weight: 700;
+  opacity: 0.5;
+}
+
+.option:hover {
+  opacity: 0.8;
+}
+
+.option[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.option[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 calc(-7 * var(--u));
+  height: calc(4 * var(--u));
+  background: currentColor;
+  opacity: 0.45;
+}
+
+.line.at .option[aria-pressed='true']::after {
+  background: var(--blood);
+  opacity: 1;
+}
+
+.action {
+  position: relative;
+  font-size: calc(60 * var(--u));
+  font-weight: 750;
+  opacity: 0.55;
+}
+
+.action.at {
+  opacity: 1;
+}
+
+.action.main {
+  margin-top: calc(26 * var(--u));
+  font-size: calc(124 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+}
+
+.action.at::before {
+  content: '';
+  position: absolute;
+  inset: 12% auto 14% calc(-30 * var(--u));
+  width: calc(9 * var(--u));
+  background: var(--blood);
+  transform: skewX(-12deg);
+}
+
+/* The first screen */
+
+.first {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: calc(84 * var(--u)) calc(120 * var(--u)) calc(64 * var(--u));
+  background: linear-gradient(90deg, rgb(8 7 6 / 0.86), rgb(8 7 6 / 0.62) 38%, rgb(8 7 6 / 0) 66%);
+}
+
+.first h1 {
+  display: flex;
+  align-items: baseline;
+  gap: calc(22 * var(--u));
+  margin-bottom: calc(56 * var(--u));
+  font-size: calc(196 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.82;
+  letter-spacing: -0.012em;
+}
+
+.first h1 small {
+  font-size: 0.5em;
+  font-weight: 700;
+  color: #e2584a;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(18 * var(--u)) calc(70 * var(--u));
+  margin-top: auto;
+  max-width: calc(760 * var(--u));
+}
+
+.player {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: start;
+  gap: calc(12 * var(--u)) calc(40 * var(--u));
+}
+
+.player h2 {
+  grid-column: 1 / -1;
+  font-size: calc(34 * var(--u));
+  font-weight: 750;
+}
+
+.player dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: start;
+  gap: calc(7 * var(--u)) calc(14 * var(--u));
+  font-size: calc(30 * var(--u));
+}
+
+.row {
+  display: contents;
+}
+
+.row dt {
+  display: flex;
+  gap: calc(14 * var(--u));
+}
+
+.row dt span {
+  display: flex;
+  gap: calc(4 * var(--u));
+}
+
+.row dd {
+  align-self: center;
+}
+
+.row kbd {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  border: calc(1.5 * var(--u)) solid rgb(246 241 230 / 0.5);
+  border-radius: calc(5 * var(--u));
+  font: 700 calc(25 * var(--u)) / 1 'Sofia Sans Extra Condensed Variable', sans-serif;
+}
+
+.note {
+  flex-basis: 100%;
+  font-size: calc(29 * var(--u));
+  line-height: 1.25;
+  opacity: 0.8;
+}
+
+/* The fight */
+
+.scrim {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(250 * var(--u));
+  background: linear-gradient(rgb(6 6 8 / 0.5), rgb(6 6 8 / 0.26) 45%, transparent);
+}
+
+.top {
+  position: absolute;
+  inset: calc(38 * var(--u)) calc(70 * var(--u)) auto;
+  display: grid;
+  grid-template-columns: 1fr calc(168 * var(--u)) 1fr;
+}
+
+.bar {
+  position: relative;
+  height: calc(30 * var(--u));
+  overflow: hidden;
+  background: rgb(12 11 10 / 0.62);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) rgb(246 241 230 / 0.32);
+}
+
+/* Each starts slanted at the outside and ends at the clock. */
+.side.left .bar {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, calc(16 * var(--u)) 100%);
+}
+
+.side.right .bar {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16 * var(--u)) 100%, 0 100%);
+}
+
+.bar i {
+  position: absolute;
+  inset: 0;
+  transform-origin: right;
+  will-change: transform;
+}
+
+.side.right .bar i {
+  transform-origin: left;
+}
+
+.bar .health {
+  background: linear-gradient(#fffaf0, #ddd3c0);
+}
+
+.side.low .health {
+  background: linear-gradient(#ffc065, #df8417);
+}
+
+.bar .taken {
+  background: var(--blood);
+}
+
+.under {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: calc(9 * var(--u));
+}
+
+.side.right .under {
+  flex-direction: row-reverse;
+}
+
+.name {
+  font-size: calc(50 * var(--u));
+  font-weight: 800;
+  text-shadow: 0 0 calc(14 * var(--u)) rgb(0 0 0 / 0.5);
+}
+
+.rounds {
+  display: flex;
+  gap: calc(8 * var(--u));
+}
+
+/* The first one won is the one next to the clock. */
+.side.left .rounds {
+  flex-direction: row-reverse;
+}
+
+.round {
+  width: calc(44 * var(--u));
+  height: calc(12 * var(--u));
+  background: rgb(12 11 10 / 0.55);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) rgb(246 241 230 / 0.42);
+  transform: skewX(-20deg);
+}
+
+.side.right .round {
+  transform: skewX(20deg);
+}
+
+.round.won {
+  background: var(--bone);
+  box-shadow: none;
+}
+
+.clock {
+  margin-top: calc(-14 * var(--u));
+  font-size: calc(118 * var(--u));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.86;
+  text-align: center;
+  text-shadow: 0 0 calc(20 * var(--u)) rgb(0 0 0 / 0.45);
+}
+
+.hits {
+  position: absolute;
+  top: calc(270 * var(--u));
+  display: flex;
+  align-items: baseline;
+  gap: calc(12 * var(--u));
+  font-size: calc(54 * var(--u));
+  font-style: italic;
+  font-weight: 800;
+  text-shadow: 0 calc(2 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 0.55);
+  opacity: 0;
+  transition: opacity 180ms ease-in;
+}
+
+.hits.shown {
+  opacity: 1;
+  transition: none;
+}
+
+.hits.left {
+  left: calc(92 * var(--u));
+}
+
+.hits.right {
+  right: calc(92 * var(--u));
+}
+
+.count {
+  font-size: calc(150 * var(--u));
+  font-weight: 900;
+  line-height: 0.8;
+}
+
+/* A new number lands. */
+.count span {
+  display: inline-block;
+  animation: lands 130ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes lands {
+  from {
+    transform: scale(1.5);
+  }
+}
+
+.call {
+  position: absolute;
+  inset: calc(196 * var(--u)) 0 auto;
+  font-size: calc(270 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.85;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-shadow: 0 calc(4 * var(--u)) calc(46 * var(--u)) rgb(0 0 0 / 0.5);
+}
+
+.call span {
+  display: inline-block;
+  animation: called 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.call .verdict {
+  position: absolute;
+  top: calc(640 * var(--u));
+  font-size: calc(170 * var(--u));
+}
+
+.call .verdict.left {
+  left: calc(92 * var(--u));
+}
+
+.call .verdict.right {
+  right: calc(92 * var(--u));
+}
+
+.call .long {
+  font-size: calc(190 * var(--u));
+}
+
+@keyframes called {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+/* In front of a match */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 calc(120 * var(--u)) calc(110 * var(--u));
+}
+
+.pause {
+  background: rgb(8 7 6 / 0.66);
+}
+
+.result {
+  background: linear-gradient(transparent 30%, rgb(8 7 6 / 0.8));
+  animation: appears 350ms ease-out;
+}
+
+.result.right {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.result.right .menu {
+  justify-items: end;
+}
+
+@keyframes appears {
+  from {
+    opacity: 0;
+  }
+}
+
+.overlay h2 {
+  margin-bottom: calc(30 * var(--u));
+  font-size: calc(210 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.82;
+  letter-spacing: -0.012em;
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: calc(18 * var(--u));
+  margin-bottom: calc(46 * var(--u));
+  font-size: calc(92 * var(--u));
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.score i {
+  width: calc(34 * var(--u));
+  height: calc(6 * var(--u));
+  background: currentColor;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen *,
+  .screen *::after {
+    animation: none !important;
+  }
+}

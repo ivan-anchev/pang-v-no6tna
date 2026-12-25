@@ -30,6 +30,8 @@ export interface Footwork extends Stride {
   seenThrough: boolean;
   /** How far off the other man is best for what he strikes with, in metres. He steps in by no more than is missing. */
   strikesFrom: number;
+  /** How it goes as he follows up on a blow that has just landed: up to `metres` further forward, where he stays, as the other man has been knocked back. */
+  followsUp?: { create: (distance: number, stays: number) => Move; metres: number };
   /** How far he gives way to make that room when the other is nearer, in metres. */
   givesWay: number;
 }
@@ -39,9 +41,12 @@ export const stepsInto = (create: Stride['create'], metres: number, strikesFrom:
   { create, reach: { held: { forward: metres, back: 0 }, free: metres }, seenThrough: true, strikesFrom, givesWay }
 );
 
+/** How far he goes after a man he has just hit, in metres. */
+const GOES_AFTER = 0.2;
+
 /** Goes with something quick, unless his legs are taking him elsewhere: he throws his weight up to `metres` forward and is back where he stood. */
-export const leansInto = (create: Stride['create'], metres: number, strikesFrom: number): Footwork => (
-  { create, reach: { held: { forward: metres, back: metres }, free: metres }, seenThrough: false, strikesFrom, givesWay: 0 }
+export const leansInto = (create: (distance: number, stays?: number) => Move, metres: number, strikesFrom: number): Footwork => (
+  { create, reach: { held: { forward: metres, back: metres }, free: metres }, seenThrough: false, strikesFrom, givesWay: 0, followsUp: { create, metres: GOES_AFTER } }
 );
 
 /** Something his upper body does, as what it adds to the pose each stance holds him in, with the steps that go with it. */

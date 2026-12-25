@@ -33,10 +33,16 @@ export function bakeParts(fighter: string): Promise<BakedParts> {
 
 async function bakeNow(fighter: string): Promise<BakedParts> {
   const { code, sources } = await bundleBuilders(fighter);
-  const hash = createHash('sha256').update(code).digest('hex').slice(0, 16);
+  const hash = (process.env['PANG_V_KEEP_PARTS'] && (await lastMade(fighter))) || createHash('sha256').update(code).digest('hex').slice(0, 16);
   const file = join(CACHE, `${fighter}-${hash}.parts`);
   if (!existsSync(file)) await makeAll(code, fighter, hash, file);
   return { hash, file, sources };
+}
+
+/** Names the parts that were made for him last, whatever code made them: good enough while his moves are being worked on. */
+async function lastMade(fighter: string): Promise<string | undefined> {
+  if (!existsSync(CACHE)) return undefined;
+  return (await readdir(CACHE)).find((name) => name.startsWith(`${fighter}-`) && name.endsWith('.parts'))?.slice(fighter.length + 1, -'.parts'.length);
 }
 
 /** The builders and everything they need as one script for Node. */

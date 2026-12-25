@@ -1,3 +1,4 @@
+import type { Effect } from '../../fight/exchange';
 import type { Force, Zone } from '../../fight/presence';
 import type { Vec3 } from '../../geometry/sdf';
 import type { Channel, PartialPose, Pose } from '../rig/pose';
@@ -6,11 +7,11 @@ import { footsteps, type Course } from './courses';
 import { guardOnChest } from './thrown-leg';
 import type { Move } from './track';
 
-/** The ways he can reel from a blow. A sweep takes his feet from under him, and one that lands while he is `aloft` costs him his jump. */
-export const REELS = ['head-light', 'head-heavy', 'body-light', 'body-heavy', 'legs-light', 'sweep', 'aloft'] as const;
+/** The ways he can take a blow. The `shut` ones land on his guard. A sweep takes his feet from under him, one that lands while he is `aloft` costs him his jump, and after a `knockout` he stays down. */
+export const REELS = ['head-light', 'head-heavy', 'body-light', 'body-heavy', 'legs-light', 'shut-light', 'shut-heavy', 'sweep', 'aloft', 'knockout', 'knockout-aloft'] as const;
 export type ReelName = (typeof REELS)[number];
 /** The ones he lands on his back from. */
-type FallName = Extract<ReelName, 'sweep' | 'aloft'>;
+type FallName = Extract<ReelName, 'sweep' | 'aloft' | 'knockout' | 'knockout-aloft'>;
 
 /** A blow as he feels it. */
 export interface Blow {
@@ -39,14 +40,29 @@ export interface Reel {
 /** On his feet, and down. A fall is the same from either. */
 export type Reels = Record<Exclude<ReelName, FallName>, Record<Exclude<Stance, 'airborne'>, Reel>> & Record<FallName, Reel>;
 
-export function reelFrom(reels: Reels, { zone, force }: Blow, stance: Stance): Reel {
+export function reelFrom(reels: Reels, { zone, force }: Blow, stance: Stance, effect: Effect['kind']): Reel {
+  if (effect === 'beaten') return stance === 'airborne' ? reels['knockout-aloft'] : reels.knockout;
+  if (effect === 'falls') return zone === 'legs' ? reels.sweep : reels.aloft;
   if (stance === 'airborne') return reels.aloft;
+  if (effect === 'guards') return reelNamed(reels, `shut-${force}`, stance);
   if (zone === 'legs') return reelNamed(reels, force === 'light' ? 'legs-light' : 'sweep', stance);
   return reelNamed(reels, `${zone === 'head' ? 'head' : 'body'}-${force}`, stance);
 }
 
 export function reelNamed(reels: Reels, name: ReelName, stance: Exclude<Stance, 'airborne'>): Reel {
-  return name === 'sweep' || name === 'aloft' ? reels[name] : reels[name][stance];
+  return isFall(name) ? reels[name] : reels[name][stance];
+}
+
+const isFall = (name: ReelName): name is FallName => name === 'sweep' || name === 'aloft' || name === 'knockout' || name === 'knockout-aloft';
+
+/** A blow throws him about this long, in seconds. */
+const THROWN_FOR = 0.1;
+
+/** The same reeling, taking longer to get over: `seconds` in all, if it takes less than that. The blow itself throws him no slower. */
+export function drawnOut(reeling: Reeling, seconds: number): Reeling {
+  if (seconds <= reeling.duration) return reeling;
+  const rate = (reeling.duration - THROWN_FOR) / (seconds - THROWN_FOR);
+  return { ...reeling, duration: seconds, sample: (time) => reeling.sample(time <= THROWN_FOR ? time : THROWN_FOR + (time - THROWN_FOR) * rate) };
 }
 
 /** What a blow of full strength adds to how he stands: one straight at him, one going to his left, and one from above. One the other way does the opposite. */

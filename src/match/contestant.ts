@@ -1,0 +1,65 @@
+import type { Facing, Foot } from '../character/facing';
+import type { Combatant } from '../fight/exchange';
+import type { Force, Height } from '../fight/presence';
+import type { Vec3 } from '../geometry/sdf';
+
+/** Everything a player can press, by what it does. */
+export type Press = 'light' | 'heavy' | 'trick' | 'jump' | 'leap';
+
+/** What a player holds down. He walks along the stage as the camera sees it. */
+export interface Held {
+  walk: Facing | null;
+  crouch: boolean;
+}
+
+/** What a player asks of his man in one step. */
+export interface Orders {
+  held: Held;
+  /** What went down in this step, in the order it did. */
+  presses: readonly Press[];
+}
+
+export const NOTHING: Orders = { held: { walk: null, crouch: false }, presses: [] };
+
+/** How a man may end a round. */
+export type Ending = 'won' | 'lost';
+
+/** A man in a match. */
+export interface Contestant extends Combatant {
+  readonly facing: Facing;
+  /** Where along the stage he is, in metres. */
+  readonly place: number;
+  /** Whether he would do something else at once if it were asked of him. */
+  readonly isFree: boolean;
+  /** Whether he could shut his guard now. */
+  readonly canGuard: boolean;
+  /** Whether a blow keeps him from doing anything. */
+  readonly isReeling: boolean;
+  /** Whether he is off the floor, or about to be. */
+  readonly isAloft: boolean;
+  /** Whether a blow has taken him off his feet and he isn't back on them. */
+  readonly isDown: boolean;
+  /** Where he will come down, while he goes over the other man. */
+  readonly landsAt: number | null;
+  /** The blow he is throwing, what with, whether it can still land, and whether it is on its way out. Its `id` tells it from the next. */
+  readonly thrown: { id: number; force: Force; height: Height; with: 'fist' | 'leg'; coming: boolean; flies: boolean } | null;
+  /** What his legs and his hands are busy with. */
+  readonly doing: { legs: string; hands: string };
+  /** How far above where he stands in his guard he is, in metres; negative when he is down. */
+  readonly rise: number;
+  /** How high each of his feet is off the floor, in metres. */
+  readonly feet: Record<Foot, number>;
+  /** How hard he blows out smoke, from 0 to 1. */
+  readonly breathesOut: number;
+  /** Where on the stage that part of him is, and for a foot or his hips, the floor below it. */
+  whereIs: (part: Foot | 'hips' | 'lips') => Vec3;
+  takePlace: (place: number, facing: Facing) => void;
+  press: (press: Press) => void;
+  steer: (held: Held) => void;
+  turnRound: () => void;
+  brace: (braced: boolean) => void;
+  giveGround: (metres: number) => void;
+  end: (how: Ending) => void;
+  /** Between which places along the stage he has to stay, where the other man is, and where a jump over him would come down, if he may take it. */
+  keepWithin: (least: number, most: number, other: number, beyond?: number) => void;
+}

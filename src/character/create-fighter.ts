@@ -4,7 +4,7 @@ import { Flesh } from './body/flesh';
 import { loadParts } from './build/load-parts';
 import type { FighterDefinition } from './definition';
 import { Detail } from './detail';
-import { TOWARDS, type Facing } from './facing';
+import type { Facing } from './facing';
 import { Figure } from './figure';
 import type { Follower, Stance } from './following';
 import { Blinking } from './head/blinking';
@@ -33,6 +33,8 @@ export interface Fighter {
   lookAt: (point: Vector3 | null) => void;
   /** Stands him ready somewhere along the stage. */
   takePlace: (place: number, facing: Facing) => void;
+  /** Shows him where his figure has been put in one jump, with nothing left of what came before. */
+  settle: () => void;
   /** Shows him as his figure is now, `seconds` after he was last shown: his clothes, hair and face take that long to follow. */
   show: (seconds: number) => void;
   /** Says how far off he is looked at from, in metres: some of him is too fine to draw from far away. */
@@ -89,8 +91,8 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   }
   const followers: readonly Follower[] = [contact, ...worn, ...(head?.followers ?? [])];
 
-  const flesh = new Flesh(rig, definition.flesh);
   const figure = new Figure(rig, definition.moves, definition.body);
+  const flesh = new Flesh(() => figure.rig, definition.flesh);
   const blinking = new Blinking();
   const eyes = new Vector3();
   let gaze: Vector3 | null = null;
@@ -99,22 +101,26 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     const forward = new Matrix4().makeTranslation(body.position);
     const { mouth: [aroundStick, pursed], face: [strain, lids] } = pose;
     const expression = { aroundStick, pursed, blink: lids + (1 - lids) * blinking.closed, strain };
-    const matrices = rig.skinMatrices().map((matrix) => matrix.premultiply(forward));
+    const matrices = figure.rig.skinMatrices().map((matrix) => matrix.premultiply(forward));
     eyes.copy(eyesOf(matrices[BONE_INDEX.head]!));
     return { pose, expression, matrices, gaze };
+  };
+  const goWhereHeIs = () => {
+    const { along, near, heading } = figure.ground;
+    object.position.set(along, 0, near);
+    object.rotation.y = heading;
+    body.position.z = figure.ahead;
   };
   /** Shows him where he has been put in one jump. */
   const settle = () => {
     blinking.settle();
-    body.position.z = figure.ahead;
+    goWhereHeIs();
     flesh.settle(figure.ahead);
     const now = stance();
     for (const follower of followers) follower.settle(now);
   };
   const takePlace = (place: number, facing: Facing) => {
     figure.takePlace(place, facing);
-    object.position.x = place;
-    object.rotation.y = (TOWARDS[facing] * Math.PI) / 2;
     settle();
   };
   await letPageDraw();
@@ -123,6 +129,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     object,
     figure,
     takePlace,
+    settle,
     hasHead: head !== null,
     get eyes() {
       return object.localToWorld(eyes.clone());
@@ -144,7 +151,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     },
     show: (seconds) => {
       blinking.advance(seconds);
-      body.position.z = figure.ahead;
+      goWhereHeIs();
       flesh.advance(seconds, figure.ahead);
       const now = stance();
       for (const follower of followers) follower.advance(seconds, now);

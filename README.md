@@ -1,6 +1,6 @@
 # pang-v
 
-A browser prototype of two fighters for a side-camera fighting game, alone or facing each other. Built with TypeScript, three.js and Vite.
+A fighting game for the browser between two men on a town square: one player against the computer, or two at one keyboard. Built with TypeScript, three.js and Vite.
 
 - **Xiao Pang** stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, throws a quick straight right and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air.
 - **No6tna** stands across from him in a T-shirt with one sleeve pushed up, shorts and trainers, with a smouldering joint between the finger and thumb of his right hand. He is lighter on his feet, jabs with his free left hand, and for his heavy takes two quick steps and kicks at head height. The same kick is a sweep from a crouch and a flying kick in a jump. And he takes a hit from the joint whenever there is a moment for it.
@@ -33,7 +33,32 @@ Baking the clothes and running the tests each keep at most 4 processor cores bus
 
 The heads come from private files that are not in this repository. Without a fighter's files the page still runs: he has no head, a message says what is missing, and the other fighter is not affected. See [The heads](#the-heads).
 
-## Controls
+## The game
+
+The page opens on it. Pick one or two players, how strong the computer is, and who you play, with the arrows and `Enter`, the mouse, or a gamepad.
+
+| | Player one | Player two | Gamepad |
+|---|---|---|---|
+| Walk | `A` `D` | `←` `→` | Stick or cross |
+| Jump, crouch | `W`, `S` | `↑`, `↓` | Stick, cross, or the bottom button to jump |
+| Light, heavy | `F`, `G` | `K`, `L` | Left, top button |
+| His smoke | `H` | `;` | Right button |
+| Xiao Pang's leap | `T` | `O` | Shoulder buttons |
+
+Keys go by where they are on the keyboard, whatever is printed on them. A player who is alone has both halves of the keyboard. `Escape` pauses, and so does hiding the tab.
+
+- **Health.** Each starts a round with 100. A light takes 5 and a heavy 12, a quarter more on the head and a little less on the legs.
+- **Guarding.** Hold away from the other man and he shuts his guard when a blow is on its way. On his feet he stops high blows and those out of the air, crouching he stops low ones. A guarded light costs nothing and a guarded heavy 2, but a guarded blow never finishes anybody. With nothing coming, he just walks back.
+- **Strings.** A light that lands goes on into another light or a heavy, if it is pressed in time. Each further blow takes off less and holds him shorter, and the sixth in a row puts him on the floor, where nobody can hit him.
+- **Going over.** A jump towards a man who is near goes over him, and both turn round. It is also the way out from the end of the stage.
+- **Rounds.** Whoever first wins two has the match. A round lasts 60 seconds at most, and then whoever has more left wins it. When both go down at once, or both have as much left at the end, nobody gets the round and it is fought again.
+- **The smoke** does nothing for him. It is there to be cheeky with.
+
+All these numbers are in `src/match/rules.ts`.
+
+## The workshop
+
+Any address with something after a `#`, such as `#fighter=xiao-pang` or `#fighter=both`, opens a page to look at the men on instead, with its own keys:
 
 | Key | Action |
 |---|---|
@@ -60,7 +85,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `#facing=right` turns a man who is alone to face `left` or `right`.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
 - `#stage=studio` picks where they are: `studio` or `kostnitsa`. Left out, two men are at Костницата and one alone is in the studio.
-- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, or `aloft` when he is hit in the air), and `#still=crouch+head-heavy:0.13` does so in a crouch.
+- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `shut` or `shut-low` with his guard shut, `jump`, `over` the other man, `leap`, or `won` and `lost` for how he ends a round) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, `aloft` when he is hit in the air, `shut-light` and `shut-heavy` on his guard, or `knockout` and `knockout-aloft`), and `#still=crouch+head-heavy:0.13` does so in a crouch.
 - `#hitboxes=on` shows where the men can be hit in blue and what they strike with in red. The zone that was just hit flashes yellow, and a man who can't be hit for now is grey.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres, and `&lens=50` says how much it takes in from top to bottom, in degrees.
 - `#sunglasses=off` takes them off.
@@ -68,12 +93,18 @@ The address can open the page on an exact picture. Options combine with `&`:
 
 ## How it is laid out
 
+- `src/match/` is the rules of a match, in fixed steps of 1/240 s. It knows nothing of three.js, the page, the clock on the wall or chance: the same orders in the same steps always end the same way.
+  - `match.ts` plays rounds between two `Contestant`s. `rules.ts` has every number.
+  - `happenings.ts` is all that happens in a match that can be heard, felt or seen: blows thrown, landed and guarded, steps, jumps, landings, falls, smoke, knockouts, and rounds. Each says when, who, where on the stage, and how hard. `Match.happenings` is the list and `Listener` hands out what is new in it. Sounds and effects hang on it, and it never changes the fight. `witness.ts` works out what the men themselves do.
+  - `driver.ts` is all it knows of a player: something that says what is held and what was pressed, once for each step. `computer.ts` is one that plays by the same presses as anybody else, sees the fight with a person's delay, and decides by a seed.
+- `src/game/` is the game around it: `game.ts` goes from the first screen to the result, `match-camera.ts` films, `players/` reads keyboard and gamepads, and `screen/` is what is written over the picture. They read the match and never change it.
+- `src/workshop.ts` is the page to look at the men on.
 - `src/character/` is what every fighter shares. It knows none of them by name, and offers the rest of the page `createFighter(renderer, definition)` and the `Fighter` it returns.
   - `definition.ts` says what makes a man himself. See [A fighter](#a-fighter).
   - `body`, `hands`, `outfit`, `props` and `build` help make geometry in code, and `tooling/` makes it ahead of time. `small-pack.ts` keeps what it made, and the hair, small enough to load: numbers rounded to what can be seen, then packed. `body/human` is a whole naked body for a fighter whose skin shows: it is mixed and stretched to his measurements, stood on the skeleton, given hands that grip, and bent on the graphics card without joints going thin.
   - `facing.ts` says which foot goes in front when he faces left or right. See [Facing](#facing).
   - `cloth` moves clothes on the graphics card, every frame. `body/flesh.ts`, `head/swing.ts` and `hair/tail.ts` do the same for belly and chest, for cheeks and loose hair, and for a ponytail.
-  - `head` loads the private likeness and moves the face: `face-moves.ts` names what it can do, `face.ts` keeps the eyes on what `Fighter.lookAt()` names, which `ring.ts` makes the other man's face, and `blinking.ts` blinks. `eye.ts` makes an eyeball, and `materials/eye.ts` lets it look wet and clear. `hair` turns strands into ribbons on the graphics card.
+  - `head` loads the private likeness and moves the face: `face-moves.ts` names what it can do, `face.ts` keeps the eyes on what `Fighter.lookAt()` names, which `meet-eyes.ts` makes the other man's face, and `blinking.ts` blinks. `eye.ts` makes an eyeball, and `materials/eye.ts` lets it look wet and clear. `hair` turns strands into ribbons on the graphics card.
   - `rig` and `motion` hold the skeleton and what plays the moves.
     - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a heavy does, and then the legs see that through first, or as a light does, whose lunge only a jump or a leap breaks off. One that needs time in the air (`airTime`), as his flying kick does, waits for the floor when it is asked for too late in a jump. `motion/thrown-leg.ts` throws a leg from the hip.
     - `motion/range.ts` says how far each blow reaches in each stance and how much of that he steps, once for everyone. Each fighter's moves are fitted to it, and `src/fighters/range.test.ts` measures them against each other. Change a range there, then fit both men's reaches until that test passes.
@@ -217,6 +248,7 @@ Everything in the repository is made for it, with two exceptions, a body and fou
 - `src/character/body/human/human.pack` comes from the base body of [MakeHuman](https://github.com/makehumancommunity/makehuman), whose assets are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/body/human/LICENSE.md) says which version and what was kept.
 - The cloth in `src/character/materials/fabrics` is made from scans by [Poly Haven](https://polyhaven.com), which are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/materials/fabrics/LICENSE.md) says which.
 - The sizes and places of what stands in Gabrovo were measured from a private photo, from [Gabrovo City Hall](https://commons.wikimedia.org/wiki/File:Gabrovo_City_Hall.jpg) on Wikimedia Commons ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and from footprints by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)). None of those pictures or files is in the repository or the build.
-- [three.js](https://github.com/mrdoob/three.js), MIT, is the only runtime dependency. The light between surfaces, its denoiser, the smoothing over frames and the sharpening are its own add-ons, under the same licence.
+- The type on the screen is [Sofia Sans Extra Condensed](https://github.com/lettersoup/Sofia-Sans) by Lettersoup, under the [SIL Open Font License 1.1](https://openfontlicense.org), from the package `@fontsource-variable/sofia-sans-extra-condensed`.
+- [three.js](https://github.com/mrdoob/three.js), MIT, is the only other runtime dependency. The light between surfaces, its denoiser, the smoothing over frames and the sharpening are its own add-ons, under the same licence.
 - The private `head.glb` files are fits of [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) Light, MIT, © 2020 USC Institute for Creative Technologies.
 - [MediaPipe](https://github.com/google-ai-edge/mediapipe), Apache-2.0, measured the photos during that fit. Nothing of it ships.

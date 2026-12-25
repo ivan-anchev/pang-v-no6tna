@@ -1,10 +1,14 @@
 import type { Force } from '../../fight/presence';
 import type { Pose } from '../rig/pose';
-import type { Act } from './act';
+import type { Act, Stance } from './act';
 import type { Step } from './box-step';
 import type { Sway } from './idle';
 import type { Reels } from './reel';
 import type { Stride } from './stride';
+import type { Move } from './track';
+
+/** How a round ends for a man who is on his feet. */
+export type Ending = 'won' | 'lost';
 
 /** What his upper body plays once when asked for. A trick is something no other fighter does. */
 export type ActName = 'light' | 'heavy' | 'trick';
@@ -16,6 +20,9 @@ export interface Flight extends Stride {
   /** When he is back on the floor and may stay down instead of getting up, in seconds from its start. */
   lands: number;
 }
+
+/** A jump that takes him over the other man, to land `distance` metres further forward. */
+export type Vault = Pick<Flight, 'create' | 'lands'>;
 
 /** A jump no other fighter does. */
 export interface Leap extends Flight {
@@ -29,12 +36,15 @@ export interface Leap extends Flight {
 export interface MoveSet {
   guard: Pose;
   crouched: Pose;
+  /** His guard shut, for a blow that is coming: on his feet, and down in a crouch. */
+  shut: Record<Exclude<Stance, 'airborne'>, Pose>;
   /** His guard when the other man is right in front of him. */
   drawnIn: Pose;
   /** What goes on top of all of it, so that he is never quite still. */
   idle: Sway;
   walk: Record<'forward' | 'back', Step>;
   jump: Flight;
+  over: Vault;
   /** Not everyone has one. */
   leap?: Leap;
   acts: Record<ActName, Act>;
@@ -42,4 +52,6 @@ export interface MoveSet {
   strikesWith: Record<Force, 'fist' | 'leg'>;
   /** How he takes a blow. */
   reels: Reels;
+  /** What he does once a round is his, and once it is lost without his being knocked out. Each ends in a pose he keeps. */
+  endings: Record<Ending, Move>;
 }

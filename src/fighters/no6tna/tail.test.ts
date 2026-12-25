@@ -6,6 +6,7 @@ import { AT_REST, Animator, type Press } from '../../character/motion/animator';
 import { BLOWS } from '../../character/testing/blows';
 import { asWritten } from '../../character/rig/pose';
 import { BONE_INDEX } from '../../character/rig/skeleton';
+import { REELS_FROM_IT } from '../../fight/exchange';
 import { NECK_AND_SHOULDERS, PONYTAIL } from './head';
 import { standingBody } from './body/standing';
 import { createCharacterRig } from './rig';
@@ -28,7 +29,7 @@ function play(press: Press | null, seconds: number, struck?: { blow: keyof typeo
   tail.settle(stanceOf(animator));
   if (press) animator.press(press);
   return Array.from({ length: Math.round(seconds / FRAME) }, (_, i) => {
-    if (struck && i === Math.round(struck.later / FRAME)) animator.take(BLOWS[struck.blow]);
+    if (struck && i === Math.round(struck.later / FRAME)) animator.take(BLOWS[struck.blow], REELS_FROM_IT);
     animator.advance(FRAME);
     const stance = stanceOf(animator);
     tail.advance(FRAME, stance);
