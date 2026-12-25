@@ -19,17 +19,19 @@ export class Venue {
     const stage = createStage(renderer, FLOOR_LIMIT);
     await ready.once('stage', stage.moveTo(place));
     stage.light(ROSTER.map(({ faces }) => faces));
-    const venue = new Venue(renderer, camera, stage, new Picture(renderer, stage.scene, camera.camera));
+    const venue = new Venue(renderer, camera, stage, new Picture(renderer, stage, camera.camera));
+    venue.picture.keepsPace = false;
     venue.fitToWindow();
     addEventListener('resize', () => venue.fitToWindow());
     await ready.once('light', venue.picture.prepare(camera.focus));
     return venue;
   }
 
-  /** Has others in it as well, once they can be drawn without holding up the picture. */
+  /** Has others in it as well, once they can be drawn without holding up the picture. From then on the picture has to keep pace. */
   async letIn(newcomers: readonly Object3D[]): Promise<void> {
     this.stage.scene.add(...newcomers);
     await this.picture.getReadyFor(newcomers);
+    this.picture.keepsPace = true;
   }
 
   /** Takes the picture the camera sees, with the light on what is `middle` metres along the stage. */

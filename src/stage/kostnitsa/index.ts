@@ -25,8 +25,8 @@ export const KOSTNITSA: Place = {
   },
   build: async (renderer, key): Promise<Scenery> => {
     const [grain, surroundings] = await Promise.all([loadGrain(), loadSurroundings(renderer)]);
-    const objects = await Promise.all([createBackdrop(), createFloor(key, grain), ...STONES.map((stones) => createStones(stones, grain)), createPosts()]);
-    const small = [...createFlags(), createPigeons(), ...(await createUndergrowth(key))];
+    const objects = await Promise.all([createFloor(key, grain), ...STONES.map((stones) => createStones(stones, grain)), createPosts()]);
+    const small = [...(await createBackdrop()), ...createFlags(), createPigeons(), ...(await createUndergrowth(key))];
     return { objects: [...objects, ...small], surroundings: () => surroundings };
   },
   filming: { views: { side: { from: new Vector3(0, 0.55, 5.6), at: new Vector3(0, 1.34, 0), lens: 34.5 } }, furthest: 12 },

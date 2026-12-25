@@ -10,6 +10,7 @@ The buildings, the monument, the trees but for the firs, the hills and the light
 | [granular_concrete](https://polyhaven.com/a/granular_concrete) | Poly Haven | Mortar, kerbs and plinths |
 | [concrete_wall_007](https://polyhaven.com/a/concrete_wall_007), [concrete_wall_008](https://polyhaven.com/a/concrete_wall_008), [concrete_wall_009](https://polyhaven.com/a/concrete_wall_009) | Poly Haven | The town hall |
 | [Travertine009](https://ambientcg.com/view?id=Travertine009) | ambientCG | The stone tiles on the town hall |
+| [LeafSet009](https://ambientcg.com/view?id=LeafSet009) | ambientCG | The dry leaves on the platform |
 | [exterior_wall_cladding](https://polyhaven.com/a/exterior_wall_cladding) | Poly Haven | The rubble wall at its foot |
 | [plastered_wall](https://polyhaven.com/a/plastered_wall), [grey_plaster](https://polyhaven.com/a/grey_plaster) | Poly Haven | The house of culture and the town houses |
 | [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02) | Poly Haven | Roofs |

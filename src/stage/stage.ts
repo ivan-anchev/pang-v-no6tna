@@ -6,6 +6,8 @@ import type { Place, Scenery } from './place';
 
 export interface Stage {
   readonly scene: Scene;
+  /** The sun, or the one big lamp. */
+  readonly key: Lights['key'];
   /** Keeps the shadows sharp around whoever is `x` metres along the stage. */
   follow: Lights['follow'];
   /** Puts up another place in place of the one that is there. `light` it afterwards. */
@@ -34,6 +36,7 @@ export function createStage(renderer: WebGPURenderer, reach: number): Stage {
   };
   return {
     scene,
+    key,
     follow,
     moveTo: async (place) => {
       if (here?.place === place) return;

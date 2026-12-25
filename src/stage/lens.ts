@@ -1,8 +1,8 @@
 import type { Node, TextureNode } from 'three/webgpu';
-import { Fn, If, Loop, cameraFar, cameraNear, convertToTexture, deltaTime, float, max, min, mix, perspectiveDepthToViewZ, rtt, smoothstep, step, textureSize, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, Loop, convertToTexture, deltaTime, float, max, min, mix, rtt, smoothstep, step, textureSize, uv, vec2, vec3, vec4 } from 'three/tsl';
 
 /** How wide a point far behind the men is on the picture, for each metre and over the difference in one over the distance: the lens is this open. A share of the picture's height. */
-const OPENING = 0.02;
+const OPENING = 0.012;
 /** A point this wide still counts as sharp, and none gets wider than the second, as shares of the picture's height. */
 const SHARP = 0.0005;
 const WIDEST = 0.0026;
@@ -10,14 +10,11 @@ const TAPS = 18;
 /** The angle that keeps turning points apart, so that they fill a disc evenly. */
 const GOLDEN = 2.39996;
 
-/** Lets what is far behind go a little soft, as a lens does that is set to `distance` metres. Whatever is nearer than that stays sharp, and never spills over its edges. */
-export function focusOn(picture: Node<'vec4'>, depth: TextureNode, distance: Node<'float'>): Node<'vec4'> {
+/** Lets what is far behind go a little soft, as a lens does that is set to `distance` metres. Whatever is nearer than that stays sharp, and never spills over its edges. `awayAt` says how far off things are at a spot of the picture. */
+export function focusOn(picture: Node<'vec4'>, awayAt: (at: Node<'vec2'>) => Node<'float'>, distance: Node<'float'>): Node<'vec4'> {
   const sharp = convertToTexture(picture);
   /** How wide a point at that spot of the picture comes out. */
-  const widthAt = (at: Node<'vec2'>): Node<'float'> => {
-    const away = perspectiveDepthToViewZ(depth.sample(at).r, cameraNear, cameraFar).negate();
-    return float(1).div(distance).sub(float(1).div(away)).mul(OPENING).sub(SHARP).clamp(0, WIDEST);
-  };
+  const widthAt = (at: Node<'vec2'>): Node<'float'> => float(1).div(distance).sub(float(1).div(awayAt(at))).mul(OPENING).sub(SHARP).clamp(0, WIDEST);
   return Fn(() => {
     const middle = sharp.sample(uv()).toVar();
     const width = widthAt(uv()).toVar();
@@ -74,7 +71,8 @@ export function filmed(picture: Node<'vec4'>, awayAt: (at: Node<'vec2'>) => Node
       // The points it was spread into run into each other between here and there.
       const soft = vec4(0).toVar();
       for (const [x, y] of ROUND_IT) soft.addAssign(spread.sample(uv().add(pixel.mul(vec2(x, y)))).div(ROUND_IT.length));
-      const own = smoothstep(pixel.y.mul(0.35), pixel.y.mul(1.6), spreadOf(nearnessAt(uv())));
+      // Up to one pixel wide it counts as sharp, and what it was spread into shows only what lies behind it.
+      const own = smoothstep(pixel.y, pixel.y.mul(2), spreadOf(nearnessAt(uv())));
       colour.rgb.assign(mix(colour.rgb, soft.rgb, max(own, soft.a)));
     });
     return colour;

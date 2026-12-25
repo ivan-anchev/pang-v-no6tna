@@ -12,8 +12,10 @@ from .materials import Nodes, linear
 
 NEAREST, FURTHEST = 330, 900
 # How far apart the trees stand, in metres.
-APART = 4.3
+APART = 4.8
 SPECIES = 6
+# How many clusters of leaves the crown of one has.
+CLUSTERS = 60
 
 
 def ridge(way: float) -> float:
@@ -46,7 +48,7 @@ def build(collection) -> None:
             at.z = height(at.x, at.y)
             # Trees of a kind stand together.
             kind = int((noise(at / 70) * 0.5 + 0.5) * SPECIES + chance.uniform(-1.2, 1.2)) % SPECIES
-            size = chance.uniform(0.38, 0.6) + 0.25 * chance.random() ** 3
+            size = chance.uniform(0.42, 0.72) + 0.3 * chance.random() ** 3
             stands.append((trees[kind * 2 + chance.randrange(2)], Matrix.Translation(at) @ Matrix.Rotation(chance.random() * 6.3, 4, "Z") @ Matrix.Diagonal((size, size, size * chance.uniform(0.85, 1.25), 1))))
         x += APART
     scatter(collection, Vector((0, 0, 0)), stands)
@@ -68,7 +70,7 @@ def build_slopes(collection) -> None:
     collection.objects.link(bpy.data.objects.new("slopes", mesh))
 
 
-GREENS = ((0x687D30, 0x8FA04B), (0x75853B, 0x9BAA57), (0x546A2E, 0x748842), (0x727D39, 0x969E4F), (0x617737, 0x83984B), (0x50672E, 0x6D833E))
+GREENS = ((0x68783A, 0x8C9A57), (0x768145, 0x99A264), (0x566839, 0x73834D), (0x727445, 0x92925C), (0x627243, 0x829057), (0x536239, 0x6D7D49))
 
 
 def woodland_tree(which: int) -> bpy.types.Mesh:
@@ -77,17 +79,17 @@ def woodland_tree(which: int) -> bpy.types.Mesh:
     high = chance.uniform(11, 15)
     points, faces, of = [], [], []
     lumps = []
-    for i in range(34):
-        z = 1 - 2 * (i + 0.5) / 34
+    for i in range(CLUSTERS):
+        z = 1 - 2 * (i + 0.5) / CLUSTERS
         flat = math.sqrt(1 - z * z)
         way = Vector((math.cos(i * 2.4) * flat, math.sin(i * 2.4) * flat, z))
-        lumps.append((Vector((0, 0, high * 0.6)) + Vector((way.x * high * 0.25, way.y * high * 0.25, way.z * high * 0.38)) * chance.uniform(0.55, 1.05), high * chance.uniform(0.08, 0.16)))
+        lumps.append((Vector((0, 0, high * 0.6)) + Vector((way.x * high * 0.25, way.y * high * 0.25, way.z * high * 0.38)) * chance.uniform(0.35, 1.12), high * chance.uniform(0.07, 0.15)))
     for at, size in lumps:
-        for _ in range(80):
+        for _ in range(90):
             way = Vector((chance.gauss(0, 1), chance.gauss(0, 1), chance.gauss(0.3, 1))).normalized()
             middle = at + way * size * chance.random() ** 0.4
             facing = (way + Vector((chance.uniform(-1, 1), chance.uniform(-1, 1), chance.uniform(-0.4, 1))) * 0.8).to_track_quat("Z", "Y").to_matrix()
-            half = chance.uniform(0.13, 0.3)
+            half = chance.uniform(0.1, 0.24)
             first = len(points)
             points += [middle + facing @ Vector((x * half, y * half, bend * half)) for x, y, bend in ((-1, -0.7, 0), (0.2, -1, 0.35), (1, 0.1, 0), (0.3, 1, -0.3), (-0.8, 0.7, 0.2))]
             faces.append(tuple(first + i for i in range(5)))
@@ -113,7 +115,7 @@ def woodland_leaves(species: int) -> bpy.types.Material:
     dark, light = GREENS[species]
     n = Nodes(name)
     tone = n.mix(n.math("ADD", n.math("MULTIPLY", n.island(), 0.4), n.math("MULTIPLY", n.add("ShaderNodeObjectInfo").outputs["Random"], 0.6)), linear(dark), linear(light))
-    return n.shade(n.blend(0.35, n.add("ShaderNodeBsdfDiffuse", {"Color": tone}).outputs[0], n.add("ShaderNodeBsdfTranslucent", {"Color": tone}).outputs[0]))
+    return n.shade(n.blend(0.48, n.add("ShaderNodeBsdfDiffuse", {"Color": tone}).outputs[0], n.add("ShaderNodeBsdfTranslucent", {"Color": tone}).outputs[0]))
 
 
 def woodland_bark() -> bpy.types.Material:

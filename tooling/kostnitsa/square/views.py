@@ -2,33 +2,40 @@
 import math
 from dataclasses import asdict, dataclass
 
+from .ground import SLAB, SLABS, TILE_AT
 from .layout import CAMERA, COPING, GROUND, PLATFORM, SUN, SUN_COLOUR, SUNLIGHT, spot
 from .street import FLAGGED, POLE_TOP
 
 LAYERS = ("close", "trees", "town", "far")
 # Nearer trees and lamps than this move against the ones behind them as the camera glides.
-CLOSE = 70
+CLOSE = 71
 
 
 @dataclass(frozen=True)
 class Region:
-    """A part of the round view, from one compass direction to another, in radians from ahead and up from level. `dense` is how many pixels a radian gets."""
+    """
+    A part of the round view, from one compass direction to another, in radians from ahead and up from level. `dense` is how many pixels a radian gets.
+    The game draws `either_side` of it, and `spare` more is photographed: what is further off comes out from behind the edge as the camera moves.
+    """
 
     name: str
     towards: float
     either_side: float
+    spare: float
     lowest: float
     highest: float
     dense: int
 
     @property
     def size(self) -> tuple[int, int]:
-        return round(2 * self.either_side * self.dense), round((self.highest - self.lowest) * self.dense)
+        return round(2 * (self.either_side + self.spare) * self.dense), round((self.highest - self.lowest) * self.dense)
 
 
 REGIONS = (
-    Region("ahead", 0.0, math.radians(52), math.radians(-6), math.radians(36), 2600),
-    Region("around", math.pi, math.radians(129), math.radians(-14), math.radians(28), 1000),
+    Region("ahead", 0.0, math.radians(44), math.radians(8), math.radians(-6), math.radians(36), 2600),
+    Region("left", math.radians(-95), math.radians(51), math.radians(8), math.radians(-7), math.radians(29), 2000),
+    Region("right", math.radians(95), math.radians(51), math.radians(8), math.radians(-7), math.radians(29), 2000),
+    Region("behind", math.pi, math.radians(34), math.radians(8), math.radians(-7), math.radians(29), 2000),
 )
 
 
@@ -49,6 +56,9 @@ class Sheet:
 
 
 GROUND_SHEET = Sheet("ground", -110, 110, -55, 150, 4096)
+# Slabs that repeat, with the light on them, and what the average of them is kept as: the sheet of the ground has how light it is on the whole.
+PAVING_METRES, PAVING_MEAN = SLAB * SLABS, 0.45
+PAVING_TILE = Sheet("paving", TILE_AT[0] - PAVING_METRES / 2, TILE_AT[0] + PAVING_METRES / 2, TILE_AT[1] - PAVING_METRES / 2, TILE_AT[1] + PAVING_METRES / 2, 4096)
 FLOOR_SHEETS = (
     Sheet("floor-near", -10, 10, PLATFORM["front"], PLATFORM["front"] + 5, 8192),
     Sheet("floor-all", PLATFORM["left"], PLATFORM["right"], PLATFORM["front"], PLATFORM["back"], 4096),
@@ -59,8 +69,8 @@ FLOOR_LIGHT = Sheet("floor-light", PLATFORM["left"], PLATFORM["right"], PLATFORM
 # The stones the game draws in full, and how many pixels to a side the picture of all their faces has.
 STONES = {"monument": 4096, "inner block": 1024, "steps": 4096}
 # The plants it draws, each kind with the pictures of its leaves.
-PLANTS = {"grass": "grass_medium_01", "dandelions": "dandelion_01"}
-# What lies about on the platform, in its own colours.
+PLANTS = {"grass": "grass_medium_01", "dandelions": "dandelion_01", "leaves": "LeafSet009"}
+# What else lies about on the platform, in its own colours.
 LITTER = "litter"
 # What stands about on the square and is too thin for a picture. It has the light on it in the colours of its corners.
 POSTS = "posts"
@@ -82,5 +92,5 @@ SKY_ROWS = 512
 def manifest() -> dict:
     return {
         "centre": list(CAMERA), "ground": GROUND, "flags": {"poles": [list(spot(at, POLE_TOP)) for at in FLAGGED]}, "sun": {"towards": list(SUN), "strength": SUNLIGHT, "colour": list(SUN_COLOUR)}, "layers": list(LAYERS),
-        "regions": [asdict(region) for region in REGIONS], "sheets": [asdict(sheet) for sheet in (GROUND_SHEET, *FLOOR_SHEETS, FLOOR_LIGHT)], "grain": GRAIN_METRES, "platform": PLATFORM, "coping": COPING,
+        "regions": [asdict(region) for region in REGIONS], "sheets": [asdict(sheet) for sheet in (GROUND_SHEET, *FLOOR_SHEETS, FLOOR_LIGHT)], "grain": GRAIN_METRES, "platform": PLATFORM, "coping": COPING, "paving": {"metres": PAVING_METRES, "mean": PAVING_MEAN},
     }

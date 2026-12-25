@@ -16,7 +16,7 @@ from mathutils import Vector
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from square import scene as lighting  # noqa: E402
 from square.layout import CAMERA  # noqa: E402
-from square.views import CLOSE, FLOOR_LIGHT, FLOOR_SHEETS, GROUND_SHEET, LAYERS, LITTER, PLANTS, POSTS, REGIONS, STONES, WHITE_STONE, Region, Sheet  # noqa: E402
+from square.views import CLOSE, FLOOR_LIGHT, FLOOR_SHEETS, GROUND_SHEET, LAYERS, LITTER, PAVING_TILE, PLANTS, POSTS, REGIONS, STONES, WHITE_STONE, Region, Sheet  # noqa: E402
 
 given = sys.argv[sys.argv.index("--") + 1:]
 options = dict(each[2:].split("=", 1) for each in given if each.startswith("--"))
@@ -77,7 +77,8 @@ def stand_round(camera: bpy.types.Object, at: Vector, region: Region | None = No
     camera.location = at
     camera.rotation_euler = (math.pi / 2, 0, -(region.towards if region else 0))
     if region:
-        lens.longitude_min, lens.longitude_max, lens.latitude_min, lens.latitude_max = -region.either_side, region.either_side, region.lowest, region.highest
+        half = region.either_side + region.spare
+        lens.longitude_min, lens.longitude_max, lens.latitude_min, lens.latitude_max = -half, half, region.lowest, region.highest
 
 
 def take_layers() -> None:
@@ -94,6 +95,7 @@ def take_layers() -> None:
 
 def take_from_above(sheet: Sheet, passes=()) -> None:
     camera = add_camera("ORTHO")
+    camera.data.clip_end = 400
     camera.location = ((sheet.left + sheet.right) / 2, (sheet.front + sheet.back) / 2, 200)
     camera.data.ortho_scale = max(sheet.right - sheet.left, sheet.back - sheet.front)
     take(sheet.name, sheet.size, passes)
@@ -103,6 +105,8 @@ def take_ground() -> None:
     scene.render.film_transparent = False
     show(lambda _, name: name == "ground")
     take_from_above(GROUND_SHEET)
+    show(lambda _, name: name == "paving")
+    take_from_above(PAVING_TILE)
 
 
 def take_floor() -> None:

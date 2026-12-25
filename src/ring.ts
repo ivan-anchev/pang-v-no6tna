@@ -65,7 +65,7 @@ export class Ring {
   constructor(private readonly renderer: WebGPURenderer, private readonly hud: Hud) {
     this.stage = createStage(renderer, FLOOR_LIMIT);
     this.view = new StageCamera(renderer.domElement);
-    this.picture = new Picture(renderer, this.stage.scene, this.view.camera);
+    this.picture = new Picture(renderer, this.stage, this.view.camera);
     this.zones = new ZonesOverlay(renderer, this.view.camera);
     this.timer.connect(document);
     this.fitToWindow();
