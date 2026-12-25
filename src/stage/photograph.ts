@@ -8,6 +8,7 @@ import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
+import { smoothMovingEdges } from './moving-edges';
 import { drawn, litScale, type Picture } from './picture';
 import { Steady } from './steady';
 import { widened } from './widened';
@@ -27,7 +28,7 @@ const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 18, d
 /**
  * Takes a picture like a camera. A first pass sees what is where and how it moved. From that and the last picture comes the light
  * that surfaces throw onto each other, and how little gets into the corners. The second pass lights the scene with
- * both, and the frames before smooth its edges.
+ * both, and the frames before smooth its edges, or for what moves too fast for them, the pixels round about.
  */
 export class Photograph implements Picture {
   private readonly pipeline: RenderPipeline;
@@ -63,7 +64,8 @@ export class Photograph implements Picture {
     this.steady = new Steady(lit.getTextureNode(), { depth, movement }, camera, NEWEST);
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
-    const sharp = sharpen(renderOutput(this.steady.picture as unknown as Node<'vec4'>), SHARPENING, true).getTextureNode();
+    const smoothed = smoothMovingEdges(renderOutput(this.steady.picture as unknown as Node<'vec4'>), movement);
+    const sharp = sharpen(smoothed, SHARPENING, true).getTextureNode();
     this.pipeline.outputNode = Fn(() => develop(sharp.sample(uv().clamp(RIM, 1 - RIM))))();
   }
 
