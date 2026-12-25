@@ -49,7 +49,7 @@ const GOES_IN = { height: 0.5, takes: 0.5, beside: 0.3, above: 0.14, nearer: 0.3
 /** How long it takes to give them more room, and to close in on what they leave, in seconds. */
 const ROOM = { more: 0.035, less: 0.5 };
 /** The winner on his own from the middle of his thighs up, with room on the side he looks to: how near, how far round to his front, in radians, and how open its lens is then. It is `further` off at first, in metres, and `takes` so many seconds to come up to him. */
-const WINNER = { distance: 2.25, further: 0.3, takes: 2.4, round: 0.42, from: 1.5, at: 1.3, aside: 0.68, aperture: 0.026 };
+const WINNER = { distance: 2.25, further: 0.3, takes: 2.4, round: 0.42, from: 1.5, at: 1.3, aside: 0.77, aperture: 0.026 };
 /** How long after a round has ended on the clock it cuts to him, and how long after the other man has hit the floor, in seconds. */
 const CUTS_TO_HIM = { time: 1.7, lies: 0.95 };
 /** When the clock has run out it steps back so far, in metres, to leave room above their heads for what is called out, and takes so long, in seconds. */
