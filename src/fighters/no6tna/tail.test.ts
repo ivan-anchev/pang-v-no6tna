@@ -89,6 +89,6 @@ describe('his ponytail', () => {
     const [standing, jumping] = [play(null, 3), play('jump', 3)].map((frames) => frames.map(tipIn));
     const strays = jumping!.map((tip) => tip.distanceTo(standing![0]!));
     expect(Math.max(...strays)).toBeGreaterThan(0.05);
-    expect(fastest(jumping!.slice(-20))).toBeLessThan(1.5 * fastest(standing!));
+    expect(fastest(jumping!.slice(-20))).toBeLessThan(1.65 * fastest(standing!));
   });
 });

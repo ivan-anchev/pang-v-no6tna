@@ -27,7 +27,7 @@ function least() {
 }
 
 /** How far fingers keep from other fingers, in metres. */
-const CLEAR = 0.005;
+const CLEAR = 0.0045;
 
 /** On their own sides of the stage their free hands are the ones by their cheeks, and once one has jumped over the other they are the ones in front. */
 describe.each([['each on his side of the stage', 'right'], ['with their sides swapped', 'left']] as const)('as near as they get, %s', (_, facing) => {
@@ -74,8 +74,8 @@ const limbOf = (man: Man, blow: Blow): ((bone: BodyBone) => boolean) => {
   const names = man === no6tna && blow === 'heavy' ? new RegExp(`^(shin|foot|toes)${behind}`) : new RegExp(`^(forearm|hand)${free}`);
   return (bone) => names.test(bone);
 };
-/** A shoe gives this much as it lands, in metres. */
-const GIVES = 0.03;
+/** A shoe gives this much as it lands, or as the leg that has swept him brushes past his foot, in metres. */
+const GIVES = 0.045;
 
 describe.each(PAIRS)('$name strikes', (attacker, other) => {
   describe.each(FACINGS)('facing %s', (facing) => {

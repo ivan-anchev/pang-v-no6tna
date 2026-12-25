@@ -266,6 +266,11 @@ export class Figure implements Combatant {
     this.animator.giveGround(metres / this.skeleton.stature);
   }
 
+  /** Says how weary he is, from 0 to 1. */
+  tire(weariness: number): void {
+    this.animator.tire(weariness);
+  }
+
   /** Does what he does once a round is won or lost, and stays in that. */
   end(how: Ending): void {
     this.animator.end(how);

@@ -2,7 +2,7 @@ import type { Force } from '../../fight/presence';
 import type { Pose } from '../rig/pose';
 import type { Act, Stance } from './act';
 import type { Step } from './box-step';
-import type { Sway } from './idle';
+import type { Idle } from './idle';
 import type { Reels } from './reel';
 import type { Stride } from './stride';
 import type { Move } from './track';
@@ -41,7 +41,7 @@ export interface MoveSet {
   /** His guard when the other man is right in front of him. */
   drawnIn: Pose;
   /** What goes on top of all of it, so that he is never quite still. */
-  idle: Sway;
+  idle: Idle;
   walk: Record<'forward' | 'back', Step>;
   jump: Flight;
   over: Vault;

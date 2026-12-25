@@ -150,13 +150,13 @@ describe.each(['light', 'heavy'] as const)('the punching arm in the %s attack', 
 });
 
 /** The most he may slow down and speed up again on the way back, in radians and in metres a second, and how suddenly a joint may be turned. A light throws his weight out and back in a third of a second, so his guarding arm is shaken a little, and his fist comes back round the other man's guard, at up to 6 m a second. */
-const WAYS_BACK = [['light', { turning: 0.75, jolt: 180, moving: 0.4 }], ['heavy', { turning: 0.35, jolt: 60, moving: 0.2 }]] as const;
+const WAYS_BACK = [['light', { turning: 0.75, jolt: 180, moving: 0.4 }], ['heavy', { turning: 0.55, jolt: 60, moving: 0.2 }]] as const;
 
 describe.each(WAYS_BACK)('the way back from the %s attack', (attack, most) => {
   const { joints, points } = speedsAfterReach(attack);
 
   it.each(joints)('turns the $bone in one movement, never stopping and starting again', ({ speeds }) => {
-    // His weight still settles a little once he is home, at up to a third of a radian a second.
+    // His weight still settles once he is home and he starts to sway again, at up to half a radian a second.
     expect(deepestLull(speeds)).toBeLessThan(most.turning);
   });
 

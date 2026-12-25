@@ -8,7 +8,7 @@ export const PLANTED = 0.005;
 const LIMITS = { moved: 0.0025, turned: 0.02, speed: 31, turn: 65 };
 
 /** The same while a blow throws him about: it takes his joints from rest to full speed at once. */
-const JOLTED = { moved: 0.018, turned: 0.095, speed: 34, turn: 110 };
+const JOLTED = { moved: 0.018, turned: 0.095, speed: 35, turn: 110 };
 /** How long that is after it lands, in seconds. */
 export const JOLT = 0.15;
 

@@ -9,6 +9,9 @@ export const STEP = 1 / 240;
 
 export const FULL_HEALTH = 100;
 
+/** With this much of it left a man begins to look weary, and more so the less he has. */
+export const WEARY_FROM = 45;
+
 /** Whoever has won so many rounds has won the match. */
 export const WINS_NEEDED = 2;
 /** How long a round lasts at most. */
@@ -53,3 +56,5 @@ export const OVER = { from: 1.5, room: 0.12 };
 export const KNOCKED_OUT = { pace: 0.24, lasts: 1.25 };
 /** How long the end of a round is shown before the next one starts, and the end of the last one before the match is over. */
 export const AFTERMATH = 5.6;
+/** Two men who are both on their feet as a round ends step back to this far from each other, for so many seconds, before they show what they make of it. */
+export const STEPS_BACK = { to: 1.6, takes: 0.27 };
