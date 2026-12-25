@@ -1,8 +1,8 @@
 import type { Matrix3 } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
-  abs, cameraPosition, clamp, diffuseColor, dot, float, length, max, mix, modelNormalMatrix, modelWorldMatrixInverse, normalView, normalize,
-  positionGeometry, refract, roughness, smoothstep, texture, vec2, vec3, vec4, type uniform,
+  abs, cameraPosition, cameraViewMatrix, clamp, diffuseColor, dot, float, length, max, mix, modelNormalMatrix, modelWorldMatrixInverse, normalView, normalize,
+  positionGeometry, positionViewDirection, reflect, refract, roughness, smoothstep, texture, vec2, vec3, vec4, type uniform,
 } from 'three/tsl';
 import { paintIris, paintWhite, type EyeColours } from './eye-paint';
 import { reflected, shineOff } from './lighting';
@@ -75,6 +75,13 @@ function underLids({ upper, lower }: Lids): Node<'float'> {
   return fromAbove.mul(0.72).add(0.28).mul(fromBelow.mul(0.3).add(0.7)).mul(corners);
 }
 
+/** How much of what his eye mirrors gets to it, from 0 to 1. Brow and lashes hide the sky overhead and his cheeks the ground, which leaves a band of low sky. */
+function pastHisBrow(): Node<'float'> {
+  const mirrored = reflect(positionViewDirection.negate(), normalView);
+  const height = cameraViewMatrix.transpose().mul(vec4(mirrored, 0)).y;
+  return smoothstep(0.1, 0.2, height).mul(smoothstep(0.7, 0.45, height)).mul(0.95).add(0.05);
+}
+
 interface EyeParts {
   /** The surface that light falls on once it is in the eye. */
   inside: Node<'vec3'>;
@@ -105,7 +112,6 @@ class EyeLighting extends PhysicalLightingModel {
     const { indirectDiffuse, indirectSpecular } = reflected(builder.context);
     const { open, isIris } = this.eye;
     indirectDiffuse.mulAssign(open);
-    // Brow and lashes stand between his eyes and most of the sky they would mirror.
-    indirectSpecular.mulAssign(open.mul(open).mul(mix(0.3, 0.07, isIris)));
+    indirectSpecular.mulAssign(mix(open.mul(0.3), open.mul(0.4).add(0.6), isIris).mul(pastHisBrow()));
   }
 }
