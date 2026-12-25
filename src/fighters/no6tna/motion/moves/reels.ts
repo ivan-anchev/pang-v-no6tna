@@ -6,6 +6,7 @@ import { courseThrough, createRecoil } from '../../../../character/motion/track'
 import { GUARD } from '../guard';
 import { FALLS } from './falls';
 import { lowBodyHeavy, lowHeadHeavy } from './low-reels';
+import { SHUT_REELS } from './shut';
 import { CROUCHED } from './stances';
 
 /*
@@ -135,5 +136,6 @@ export const REELS: Reels = {
   'body-light': { standing: bodyLight(GUARD), low: bodyLight(CROUCHED) },
   'body-heavy': { standing: bodyHeavy, low: lowBodyHeavy },
   'legs-light': { standing: legsLight(GUARD, 1), low: legsLight(CROUCHED, 0.4) },
+  ...SHUT_REELS,
   ...FALLS,
 };

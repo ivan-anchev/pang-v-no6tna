@@ -3,8 +3,9 @@ import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
 import { FLOOR_LIMIT, keepApart, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
 import { sameCast, type Cast, type Contender } from './fighters';
-import { Exchange } from './fight/exchange';
+import { Exchange, REELS_FROM_IT, type Effect } from './fight/exchange';
 import type { Pair } from './fight/presence';
+import type { Hit } from './fight/referee';
 import { StageCamera, type View } from './stage/cameras';
 import type { Hud } from './stage/hud';
 import { Picture } from './stage/picture';
@@ -203,9 +204,15 @@ export class Ring {
       fighter.takePlace(faces === 'right' ? -side : side, faces);
       fighter.figure.steer(NOTHING_HELD);
     }
-    this.bout = one && other ? { men: [one, other], least, exchange: new Exchange([one, other], ({ on, zone }) => this.zones.flash(on, zone)) } : null;
+    this.bout = one && other ? { men: [one, other], least, exchange: new Exchange([one, other], (hit) => this.judge(hit)) } : null;
     this.keepInPlace();
     this.stage.light(this.on.map(({ fighter }) => fighter.figure.facing));
+  }
+
+  /** Here a blow does all it can, and nobody is ever beaten. */
+  private judge({ on, zone }: Hit): Effect {
+    this.zones.flash(on, zone);
+    return REELS_FROM_IT;
   }
 
   /** Neither may walk into the other, nor so far off that one picture can't hold both, nor off the floor. */

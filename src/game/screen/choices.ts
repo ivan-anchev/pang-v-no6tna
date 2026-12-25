@@ -1,0 +1,82 @@
+import { element } from './element';
+import type { MenuMove } from '../menu-keys';
+
+/** One line of a menu: some things to pick one of, or something to do. */
+export interface Line {
+  node: HTMLElement;
+  /** Whether it can be got to now. */
+  isOpen: () => boolean;
+  move: (by: -1 | 1) => void;
+  choose: () => void;
+}
+
+/** Things to pick one of, side by side. */
+export function pickOne<Value extends string>(label: string, options: readonly { value: Value; label: string }[], from: Value, picked: (value: Value) => void, isOpen = () => true): Line {
+  let at = options.findIndex(({ value }) => value === from);
+  const buttons = options.map((option, i) => {
+    const button = element('button', 'option', option.label);
+    button.type = 'button';
+    button.tabIndex = -1;
+    button.addEventListener('click', () => pick(i));
+    return button;
+  });
+  const pick = (i: number) => {
+    at = i;
+    buttons.forEach((button, each) => button.setAttribute('aria-pressed', String(each === at)));
+    picked(options[at]!.value);
+  };
+  const node = element('div', 'line', element('span', 'label', label), element('div', 'options', ...buttons));
+  node.setAttribute('role', 'group');
+  node.setAttribute('aria-label', label);
+  pick(at);
+  const move = (by: -1 | 1) => pick(Math.min(options.length - 1, Math.max(0, at + by)));
+  return { node, isOpen, move, choose: () => pick((at + 1) % options.length) };
+}
+
+/** Something to do. */
+export function action(label: string, run: () => void, className = 'action'): Line {
+  const node = element('button', className, label);
+  node.type = 'button';
+  node.tabIndex = -1;
+  node.addEventListener('click', run);
+  return { node, isOpen: () => true, move: () => {}, choose: run };
+}
+
+/** Lines one under the other, gone through with the arrows, a gamepad or a pointer. */
+export class Menu {
+  readonly node: HTMLElement;
+  private at: number;
+
+  constructor(private readonly lines: readonly Line[], start: number, private readonly back: () => void = () => {}) {
+    this.at = start;
+    this.node = element('div', 'menu', ...lines.map(({ node }) => node));
+    lines.forEach(({ node }, i) => node.addEventListener('pointerenter', () => this.goTo(i)));
+    this.goTo(start);
+  }
+
+  move(how: MenuMove): void {
+    const line = this.lines[this.at]!;
+    if (how === 'left') line.move(-1);
+    else if (how === 'right') line.move(1);
+    else if (how === 'choose') line.choose();
+    else if (how === 'back') this.back();
+    else this.step(how === 'up' ? -1 : 1);
+    this.refresh();
+  }
+
+  /** Greys out what can't be got to. */
+  refresh(): void {
+    for (const { node, isOpen } of this.lines) node.classList.toggle('shut', !isOpen());
+  }
+
+  private step(by: -1 | 1): void {
+    for (let i = this.at + by; i >= 0 && i < this.lines.length; i += by) if (this.lines[i]!.isOpen()) return this.goTo(i);
+  }
+
+  private goTo(i: number): void {
+    if (!this.lines[i]!.isOpen()) return;
+    this.at = i;
+    this.lines.forEach(({ node }, each) => node.classList.toggle('at', each === i));
+    this.refresh();
+  }
+}

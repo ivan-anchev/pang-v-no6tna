@@ -1,18 +1,20 @@
 import { Matrix4, Vector3 } from 'three';
-import type { Combatant } from '../fight/exchange';
-import type { Force, Presence, Strike } from '../fight/presence';
+import type { Combatant, Effect } from '../fight/exchange';
+import type { Force, Height, Presence, Strike } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import type { Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
 import type { BodyPart } from './body/body-part';
-import { targetsOn, type TargetPart } from './body/targets';
-import { LEADING_FOOT, TOWARDS, postureFacing, type Facing } from './facing';
+import { shutGuardOf, targetsOn, type TargetPart } from './body/targets';
+import { LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, type Foot } from './facing';
+import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
-import type { MoveSet } from './motion/move-set';
-import type { Pose } from './rig/pose';
+import type { Ending, MoveSet } from './motion/move-set';
+import type { Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
 import { blowsFacing, type Blows } from './striking';
+import { TURN_TAKES, headingAt, postureTurning } from './turning';
 
 /** What is being held down right now, as the side camera sees it. */
 export interface Steering {
@@ -20,20 +22,82 @@ export interface Steering {
   crouch: boolean;
 }
 
+/** A place on the stage: how far along it and how near the camera, in metres, and which way it is turned about the upright, in radians. At 0 it faces the camera. */
+export interface Ground {
+  along: number;
+  near: number;
+  heading: number;
+}
+
+/** A blow he is throwing. */
+export interface Thrown {
+  /** Tells it from the next. */
+  id: number;
+  force: Force;
+  height: Height;
+  with: 'fist' | 'leg';
+  /** Seconds since he set out to. */
+  time: number;
+  /** Whether it can still land: from then until it is as far out as it gets. */
+  coming: boolean;
+  /** Whether it is on its way out. */
+  flies: boolean;
+}
+
+/** How a blow thrown in each stance has to be guarded against. */
+const HEIGHT_FROM: Record<Stance, Height> = { standing: 'high', low: 'low', airborne: 'flying' };
+
+/** About where a man's lips are, in the bind pose. */
+const LIPS: Vec3 = [0, 1.655, 0.128];
+
+/** How long he remembers what was pressed too early, in seconds. */
+const REMEMBERS = 0.3;
+
 /** A man as he moves about the stage, without anything there is to see of him: his skeleton, what it does, and what can hit and be hit. */
 export class Figure implements Combatant {
   private readonly animator: Animator;
   private readonly targets: readonly TargetPart[];
+  private readonly shutGuard: readonly TargetPart[];
   private readonly blows = new Map<Facing, Record<Force, Blows>>();
   private faces: Facing;
-  /** Where along the stage he was put, in metres. */
+  /** Where along the stage he would be if he hadn't gone forward or back, in metres. */
   private stood = 0;
+  /** Seconds left until he has turned round to face the way he does. */
+  private turnsFor = 0;
+  /** Whether the other man is behind him, as when he has jumped over him. */
+  private isPast = false;
+  /** What was last pressed while he couldn't go for the other man, and how long ago: he does it once he faces him, unless that takes too long. */
+  private pressed: { press: Press; ago: number } | null = null;
+  /** Whether his skeleton is as he is now. It is only put there for whoever looks. */
+  private posed = false;
+  /** Where along the stage he is, once somebody has asked, for as long as he hasn't moved. */
+  private isAt: number | null = null;
+  /** How he is posed, for as long. */
+  private isPosed: Pose | null = null;
 
-  constructor(readonly rig: Rig, private readonly moves: MoveSet, private readonly body: readonly BodyPart[]) {
+  constructor(private readonly skeleton: Rig, private readonly moves: MoveSet, private readonly body: readonly BodyPart[]) {
     this.animator = new Animator(moves);
     this.targets = targetsOn(body);
-    this.faces = LEADING_FOOT.right === rig.guards ? 'right' : 'left';
+    this.shutGuard = shutGuardOf(body);
+    this.faces = LEADING_FOOT.right === skeleton.guards ? 'right' : 'left';
     this.takePlace(0, this.faces);
+  }
+
+  /** His skeleton, as he is posed. */
+  get rig(): Rig {
+    if (!this.posed) {
+      this.posed = true;
+      this.skeleton.apply(this.posture());
+    }
+    return this.skeleton;
+  }
+
+  /** Where the space he moves about in is on the stage, and which way it is turned. As he turns round, it turns about him. */
+  get ground(): Ground {
+    const heading = headingAt(this.faces, this.turned);
+    const from = this.ahead * this.skeleton.stature;
+    const middle = this.stood + TOWARDS[this.faces] * from;
+    return { along: middle - Math.sin(heading) * from, near: this.turnsFor > 0 ? -Math.cos(heading) * from : 0, heading };
   }
 
   get doing(): Doing {
@@ -46,7 +110,8 @@ export class Figure implements Combatant {
 
   /** Where along the stage he is, in metres. */
   get place(): number {
-    return this.stood + TOWARDS[this.faces] * this.animator.whereabouts * this.rig.stature;
+    this.isAt ??= this.stood + TOWARDS[this.faces] * this.animator.whereabouts * this.skeleton.stature;
+    return this.isAt;
   }
 
   /** Where along the stage the end of him is that is furthest from the other man, in metres: his feet's place, or his head's once he is taken off them. */
@@ -58,7 +123,7 @@ export class Figure implements Combatant {
 
   /** How far he is above where he stands in his guard, in metres; negative when he is down. */
   get rise(): number {
-    return this.animator.rise * this.rig.stature;
+    return this.animator.rise * this.skeleton.stature;
   }
 
   /** How far forward his rig has to be put from where he was, before he is scaled to his stature, in metres. */
@@ -67,13 +132,78 @@ export class Figure implements Combatant {
   }
 
   get pose(): Pose {
-    return this.animator.pose();
+    this.isPosed ??= this.animator.pose();
+    return this.isPosed;
+  }
+
+  /** Whether he would do something else at once if it were asked of him. In the middle of a blow, a jump or his trick he wouldn't. */
+  get isFree(): boolean {
+    return this.turnsFor === 0 && this.animator.isFree;
+  }
+
+  /** Whether he could guard against a blow that lands now. He can while he turns round. */
+  get canGuard(): boolean {
+    return this.animator.isFree;
+  }
+
+  /** Whether a blow keeps him from doing anything. */
+  get isReeling(): boolean {
+    return this.animator.doing.legs === 'reel' && !this.animator.isFree;
+  }
+
+  get isAloft(): boolean {
+    return this.animator.isAloft;
+  }
+
+  /** Where along the stage he will come down, in metres, while he is in the air over the other man. */
+  get landsAt(): number | null {
+    const { landsAt } = this.animator;
+    return landsAt === null ? null : this.stood + TOWARDS[this.faces] * landsAt * this.skeleton.stature;
+  }
+
+  /** Whether a blow has taken him off his feet and he isn't back on them. */
+  get isDown(): boolean {
+    return this.animator.isDown;
+  }
+
+  get isStriking(): boolean {
+    const { hands } = this.animator.underway;
+    return hands === 'light' || hands === 'heavy';
+  }
+
+  /** The blow he is in the middle of, if any. */
+  get thrown(): Thrown | null {
+    const { hands, stance, time, id } = this.animator.underway;
+    if (hands !== 'light' && hands !== 'heavy') return null;
+    const { from, until } = this.blows.get(this.faces)![hands].when[stance];
+    return { id, force: hands, height: HEIGHT_FROM[stance], with: this.moves.strikesWith[hands], time, coming: time <= until, flies: time >= from && time <= until };
+  }
+
+  /** How high each of his feet is off the floor, in metres. */
+  get feet(): Record<Foot, number> {
+    const { footL, footR } = this.pose;
+    return { front: footL[1] * this.skeleton.stature, back: footR[1] * this.skeleton.stature };
+  }
+
+  /** How hard he blows out smoke, from 0 to 1. */
+  get breathesOut(): number {
+    return this.pose.mouth[2];
+  }
+
+  /** Where on the stage his lips are, or the floor below his hips or one of his feet. */
+  whereIs(part: Foot | 'hips' | 'lips'): Vec3 {
+    if (part === 'lips') return new Vector3(...LIPS).applyMatrix4(this.rig.carriedBy('head')).applyMatrix4(this.toStage).toArray();
+    const lead = LEADING_FOOT[this.faces];
+    const bone = part === 'hips' ? 'hips' : (`toes${part === 'front' ? lead : lead === 'L' ? 'R' : 'L'}` as const);
+    const { x, z } = new Vector3().setFromMatrixPosition(this.rig.placement(bone)).applyMatrix4(this.toStage);
+    return [x, 0, z];
   }
 
   /** Where he can be hit and what he strikes with, as he is posed. */
   get presence(): Presence {
     const placed = this.placing();
-    return { targets: this.targets.map(({ zone, part }) => ({ zone, shape: placed(part) })), canBeHit: !this.animator.isDown, strike: this.strikeAs(placed) };
+    const targets = this.animator.isShut ? [...this.targets, ...this.shutGuard] : this.targets;
+    return { targets: targets.map(({ zone, part }) => ({ zone, shape: placed(part) })), canBeHit: !this.animator.isDown, strike: this.strikeAs(placed) };
   }
 
   /** Where he can be hit as he stands ready in the middle of the stage, and as he crouches there. He is left like that. */
@@ -87,58 +217,116 @@ export class Figure implements Combatant {
 
   /** Stands him ready somewhere along the stage. */
   takePlace(place: number, facing: Facing): void {
-    [this.stood, this.faces] = [place, facing];
-    if (!this.blows.has(facing)) this.blows.set(facing, blowsFacing(facing, this.rig, this.moves, this.body));
+    [this.stood, this.faces, this.turnsFor, this.isPast, this.pressed] = [place, facing, 0, false, null];
+    if (!this.blows.has(facing)) this.blows.set(facing, blowsFacing(facing, this.skeleton, this.moves, this.body));
     this.seek(AT_REST);
   }
 
   /** Starts a move that plays once, or remembers it for a moment when it comes a little too early. */
   press(press: Press): void {
-    this.animator.press(press);
+    if (this.facesHim) this.animator.press(press);
+    else this.pressed = { press, ago: 0 };
+  }
+
+  /** Turns round to face the other way. */
+  turnRound(): void {
+    // As far forward as he had gone one way he now counts as having gone the other.
+    this.stood += 2 * TOWARDS[this.faces] * this.ahead * this.skeleton.stature;
+    this.faces = opposite(this.faces);
+    this.turnsFor = TURN_TAKES;
+    this.isPast = false;
+    this.hasMoved();
+  }
+
+  /** Has him shut his guard, or open it again. */
+  brace(braced: boolean): void {
+    this.animator.brace(braced);
+  }
+
+  /** Steps back so many metres to make room, if his legs are free to. */
+  giveGround(metres: number): void {
+    this.animator.giveGround(metres / this.skeleton.stature);
+  }
+
+  /** Does what he does once a round is won or lost, and stays in that. */
+  end(how: Ending): void {
+    this.animator.end(how);
   }
 
   /** Says what is held: he walks or stays down for as long as it is. */
   steer({ walk, crouch }: Steering): void {
-    this.animator.steer({ walk: walk && (walk === this.faces ? 'forward' : 'back'), crouch });
+    // Until he has turned round he stays where he is.
+    this.animator.steer({ walk: this.turnsFor > 0 ? null : walk && (walk === this.faces ? 'forward' : 'back'), crouch });
   }
 
-  /** Says between which two places along the stage he has to stay, and where the other man is, if he has one in front of him. */
-  keepWithin(least: number, most: number, other?: number): void {
-    const forward = (place: number) => ((place - this.stood) * TOWARDS[this.faces]) / this.rig.stature;
+  /** Says between which two places along the stage he has to stay, where the other man is, if there is one, and where a jump over that one would land him, if he may take it. */
+  keepWithin(least: number, most: number, other?: number, beyond?: number): void {
+    const forward = (place: number) => ((place - this.stood) * TOWARDS[this.faces]) / this.skeleton.stature;
     const [a, b] = [forward(least), forward(most)];
-    this.animator.keepWithin([Math.min(a, b), Math.max(a, b)], other === undefined ? Infinity : forward(other));
+    this.isPast = other !== undefined && forward(other) < this.animator.whereabouts;
+    this.animator.keepWithin([Math.min(a, b), Math.max(a, b)], other === undefined ? Infinity : forward(other), beyond === undefined ? null : forward(beyond));
   }
 
   /** Puts him at an exact moment, where he was put. */
   seek(moment: Moment): void {
     this.animator.seek(moment);
-    this.applyPose();
+    this.hasMoved();
   }
 
   advance(seconds: number): void {
     this.animator.advance(seconds);
-    this.applyPose();
+    this.turnsFor = Math.max(0, this.turnsFor - seconds);
+    this.doWhatWasPressed(seconds);
+    this.hasMoved();
+  }
+
+  /** Whether the other man is in front of him, and he isn't on his way over him or still turning round. */
+  private get facesHim(): boolean {
+    return this.turnsFor === 0 && !this.isPast && this.animator.landsAt === null;
+  }
+
+  private doWhatWasPressed(seconds: number): void {
+    if (!this.pressed) return;
+    const { press, ago } = this.pressed;
+    if (this.facesHim) this.animator.press(press);
+    // It doesn't get any older while he turns.
+    this.pressed = this.facesHim || ago > REMEMBERS ? null : { press, ago: this.turnsFor > 0 ? ago : ago + seconds };
   }
 
   takeBack(seconds: number): void {
     this.animator.takeBack(seconds);
-    this.applyPose();
+    this.hasMoved();
   }
 
   land(): void {
     const { hands, stance, time } = this.animator.underway;
     if (hands !== 'light' && hands !== 'heavy') return;
     this.animator.pullBack(this.blows.get(this.faces)![hands].when[stance].backFrom(time));
-    this.applyPose();
+    this.hasMoved();
   }
 
-  take({ zone, force, way }: Hit): void {
-    this.animator.take({ zone, force, way: this.asHisPosesSee(way) });
-    this.applyPose();
+  take({ zone, force, way }: Hit, effect: Effect): void {
+    this.animator.take({ zone, force, way: this.asHisPosesSee(way) }, effect);
+    this.hasMoved();
   }
 
-  private applyPose(): void {
-    this.rig.apply(postureFacing(this.faces, this.rig.guards, this.pose, this.moves.guard));
+  /** What anybody saw of him before no longer holds. */
+  private hasMoved(): void {
+    this.posed = false;
+    this.isAt = null;
+    this.isPosed = null;
+  }
+
+  /** He stands as his poses have him for the way he faces, or is still on his way round to that. */
+  private posture(): Posture {
+    const { guards } = this.skeleton;
+    if (this.turned < 1) return postureTurning(this.faces, guards, this.pose, this.moves.guard, this.turned);
+    return postureFacing(this.faces, guards, this.pose, this.moves.guard);
+  }
+
+  /** How much of the way round he is, from 0 to 1. */
+  private get turned(): number {
+    return 1 - this.turnsFor / TURN_TAKES;
   }
 
   private strikeAs(placed: (part: BodyPart) => Capsule): Strike | null {
@@ -146,14 +334,19 @@ export class Figure implements Combatant {
     if (hands !== 'light' && hands !== 'heavy') return null;
     const { parts, when } = this.blows.get(this.faces)![hands];
     const { from, until } = when[stance];
-    return { id, force: hands, live: time >= from && time <= until, shapes: parts.map(placed) };
+    return { id, force: hands, height: HEIGHT_FROM[stance], live: time >= from && time <= until, shapes: parts.map(placed) };
+  }
+
+  /** From the space he moves about in to the stage. */
+  private get toStage(): Matrix4 {
+    const { along, near, heading } = this.ground;
+    return new Matrix4().makeRotationY(heading)
+      .scale(new Vector3().setScalar(this.rig.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(along, 0, near));
   }
 
   /** Takes parts of him from the bind pose to where they are on the stage. */
   private placing(): (part: BodyPart) => Capsule {
-    const towards = TOWARDS[this.faces];
-    const onStage = new Matrix4().makeBasis(new Vector3(0, 0, -towards), new Vector3(0, 1, 0), new Vector3(towards, 0, 0))
-      .scale(new Vector3().setScalar(this.rig.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(this.stood, 0, 0));
+    const onStage = this.toStage;
     const carried = new Map<BoneName, Matrix4>();
     const carriedBy = (bone: BoneName): Matrix4 => {
       const matrix = carried.get(bone) ?? this.rig.carriedBy(bone).premultiply(onStage);

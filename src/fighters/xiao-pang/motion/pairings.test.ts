@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BETWEEN_HIS_LIPS, HEAD_SPACE } from '../head-seat';
 import type { ActName } from '../../../character/motion/move-set';
-import { LEGS as LEGS_NAMES, type AskedLegs, type Legs } from '../../../character/motion/legs';
+import type { Legs } from '../../../character/motion/legs';
 import { deviceClearance, stickEndTo } from './testing/clearance';
 import { expectToBeClean, expectToReelCleanly } from '../../../character/testing/clean';
 import { BLOWS } from '../../../character/testing/blows';
@@ -12,14 +12,16 @@ const SLEEVE_THICKNESS = 0.03;
 const FRAME = 1 / 60;
 
 /** Gets his legs doing each thing at some moment, and keeps them at it. */
-const LEGS: Record<AskedLegs, (at: number) => Input> = {
+const LEGS = {
   stand: (at) => hold(at, {}),
   'walk-forward': (at) => hold(at, { walk: 'forward' }),
   'walk-back': (at) => hold(at, { walk: 'back' }),
   crouch: (at) => hold(at, { crouch: true }),
   jump: (at) => press(at, 'jump'),
   leap: (at) => press(at, 'leap'),
-};
+} satisfies Partial<Record<Legs, (at: number) => Input>>;
+type AskedLegs = keyof typeof LEGS;
+const LEGS_NAMES = Object.keys(LEGS) as AskedLegs[];
 /** What takes him off the floor breaks off a smoke, and waits until he is back on it. */
 const isLeaving = (legs: AskedLegs) => legs === 'jump' || legs === 'leap';
 const startOn = (legs: AskedLegs) => (isLeaving(legs) ? 0.08 : 0.5);
