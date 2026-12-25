@@ -45,7 +45,7 @@ The page opens on it. Pick one or two players, how strong the computer is, and w
 | His smoke | `H` | `;` | Right button |
 | Xiao Pang's leap | `T` | `O` | Shoulder buttons |
 
-Keys go by where they are on the keyboard, whatever is printed on them. A player who is alone has both halves of the keyboard. `Escape` pauses, and so does hiding the tab.
+Keys go by where they are on the keyboard, whatever is printed on them. A player who is alone has both halves of the keyboard. `Escape` pauses, and so does hiding the tab. `M` turns the sound off and on, and how loud it is is set while paused. The browser keeps both for the next visit.
 
 - **Health.** Each starts a round with 100. A light takes 5 and a heavy 12, a quarter more on the head and a little less on the legs.
 - **Guarding.** Hold away from the other man and he shuts his guard when a blow is on its way. On his feet he stops high blows and those out of the air, crouching he stops low ones. A guarded light costs nothing and a guarded heavy 2, but a guarded blow never finishes anybody. With nothing coming, he just walks back.
@@ -98,6 +98,11 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `happenings.ts` is all that happens in a match that can be heard, felt or seen: blows thrown, landed and guarded, steps, jumps, landings, falls, smoke, knockouts, and rounds. Each says when, who, where on the stage, and how hard. `Match.happenings` is the list and `Listener` hands out what is new in it. Sounds and effects hang on it, and it never changes the fight. `witness.ts` works out what the men themselves do.
   - `driver.ts` is all it knows of a player: something that says what is held and what was pressed, once for each step. `computer.ts` is one that plays by the same presses as anybody else, sees the fight with a person's delay, and decides by a seed.
 - `src/game/` is the game around it: `game.ts` goes from the first screen to the result, `match-camera.ts` films, `players/` reads keyboard and gamepads, and `screen/` is what is written over the picture. They read the match and never change it.
+- `src/sound/` is all that can be heard.
+  - `cues.ts` is one table from what happens in a match to what is heard of it: which sound, how loud, and from where. Its test fails when something new happens in silence. `ear.ts` follows a match and says what is due now, and `square.ts` does the same for the birds, the wind and the clock.
+  - `desk.ts` mixes it: from the side it happens on, with what the houses round the square give back, and never louder than a decibel below full. One source says how fast time goes by on the stage and drives every sound there, so slow motion slows them all and a pause stops them where they are.
+  - `takes/` has a few takes of every sound, never the same twice in a row, and `sources.json` says whose recordings each is made of. `tooling/sounds/cut.py` cuts them all from those recordings by the recipes in `takes.py`.
+- `src/effects/` is what a fight leaves in the air and on the men. `air.ts` throws up sweat, dust and lint, `puffs.ts` draws everything thin in the air, the smoke included, `skin-marks.ts` reddens and swells skin where it was hit and wets it with sweat, and `condition.ts` keeps how tired and how wet each man is.
 - `src/workshop.ts` is the page to look at the men on.
 - `src/character/` is what every fighter shares. It knows none of them by name, and offers the rest of the page `createFighter(renderer, definition)` and the `Fighter` it returns.
   - `definition.ts` says what makes a man himself. See [A fighter](#a-fighter).
@@ -264,11 +269,12 @@ They were made on one Mac by fitting a face model to the photos, projecting the 
 
 ## Licences
 
-Everything in the repository is made for it, with three exceptions, a body, scans of cloth and scans for one of the places: no other downloaded models, textures or sounds.
+Everything in the repository is made for it, with four exceptions, a body, scans of cloth, scans for one of the places and the recordings the sounds are cut from: no other downloaded models, textures or sounds.
 
 - `src/character/body/human/human.pack` comes from the base body of [MakeHuman](https://github.com/makehumancommunity/makehuman), whose assets are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/body/human/LICENSE.md) says which version and what was kept.
 - The cloth in `src/character/materials/fabrics` is made from scans by [Poly Haven](https://polyhaven.com), which are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/materials/fabrics/LICENSE.md) says which.
 - Костницата is built with scanned materials and plants from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), all [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [Each one and where it is](tooling/kostnitsa/SOURCES.md).
+- The sounds in `src/sound/takes` are cut from recordings on [Freesound](https://freesound.org), got from [FSD50K](https://zenodo.org/records/4060432), and from words spoken for [Lingua Libre](https://lingualibre.org) on Wikimedia Commons. Every one is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [`sources.json`](src/sound/takes/sources.json) names the title, the author and the page of each one in each take.
 - The sizes and places of what stands in Gabrovo were measured from a private photo, from [Gabrovo City Hall](https://commons.wikimedia.org/wiki/File:Gabrovo_City_Hall.jpg) on Wikimedia Commons ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and from footprints by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)). None of those pictures or files is in the repository or the build.
 - The type on the screen is [Sofia Sans Extra Condensed](https://github.com/lettersoup/Sofia-Sans) by Lettersoup, under the [SIL Open Font License 1.1](https://openfontlicense.org), from the package `@fontsource-variable/sofia-sans-extra-condensed`.
 - [three.js](https://github.com/mrdoob/three.js), MIT, is the only other runtime dependency. The light between surfaces, its denoiser, the smoothing over frames and the sharpening are its own add-ons, under the same licence.

@@ -5,7 +5,7 @@ import { BONE_INDEX } from '../rig/skeleton';
 import type { VapourSource } from './vapour';
 
 /** Metres a second at his lips. */
-const BREATH_SPEED = 1.25;
+const BREATH_SPEED = 1.7;
 
 /** What he breathes out: from between his `lips`, straight ahead of his face and a little down. */
 export function breathOf(space: HeadSpace, lips: Vec3): VapourSource {

@@ -2,7 +2,9 @@ import type { PerspectiveCamera } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { FLOOR_LIMIT, nearestApart, type Fighter } from '../character';
 import { ROSTER, type Contender } from '../fighters';
+import { Effects } from '../effects';
 import type { Pair } from '../fight/presence';
+import type { MatchView } from '../match/match';
 import type { Floor } from '../match/spacing';
 import type { Filming } from '../stage/cameras';
 import { Picture } from '../stage/picture';
@@ -13,7 +15,7 @@ const MAX_PIXEL_RATIO = 2;
 
 /** Both men in the place they fight in, made ready before anybody sees them, and the picture that is taken of them. */
 export class Arena {
-  private constructor(private readonly renderer: WebGPURenderer, private readonly stage: ReturnType<typeof createStage>, private readonly picture: Picture, readonly fighters: Pair<Fighter>, readonly floor: Floor, readonly filming: Filming | undefined) {}
+  private constructor(private readonly renderer: WebGPURenderer, private readonly stage: ReturnType<typeof createStage>, private readonly picture: Picture, readonly fighters: Pair<Fighter>, private readonly effects: Effects, readonly floor: Floor, readonly filming: Filming | undefined) {}
 
   /** `says` hears what is being got ready. */
   static async open(renderer: WebGPURenderer, camera: PerspectiveCamera, choice: PlaceChoice, says: (step: string) => void): Promise<Arena> {
@@ -22,6 +24,7 @@ export class Arena {
       return contender.create(renderer);
     };
     const fighters = [await dress(ROSTER[0]), await dress(ROSTER[1])] as const;
+    const effects = new Effects(fighters);
     says('Setting the stage');
     const stage = createStage(renderer, FLOOR_LIMIT);
     const place = await choice.load();
@@ -29,8 +32,9 @@ export class Arena {
     const [one, other] = fighters.map(({ figure }) => figure) as [Fighter['figure'], Fighter['figure']];
     const floor = { limit: FLOOR_LIMIT, nearest: nearestApart(one, other) };
     for (const { object } of fighters) stage.scene.add(object);
+    stage.scene.add(effects.object);
     stage.light(ROSTER.map(({ faces }) => faces));
-    return new Arena(renderer, stage, new Picture(renderer, stage, camera), fighters, floor, place.filming);
+    return new Arena(renderer, stage, new Picture(renderer, stage, camera), fighters, effects, floor, place.filming);
   }
 
   /** Takes a first picture with everything in it that there will ever be, so that nothing has to be made while they fight. */
@@ -50,6 +54,16 @@ export class Arena {
   /** Has clothes and hair follow for so many seconds. */
   show(seconds: number): void {
     for (const fighter of this.fighters) fighter.show(seconds);
+  }
+
+  /** How tired each of them is, from 0 to 1. */
+  get tired(): Pair<number> {
+    return this.effects.tired;
+  }
+
+  /** Shows what their match has just done to them and to the air round them, over so many seconds. */
+  showFight(match: MatchView, seconds: number): void {
+    this.effects.follow(match, seconds);
   }
 
   /** Takes the picture from where the camera is, sharpest `distance` metres away, with the light on what is `middle` metres along the stage. */

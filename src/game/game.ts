@@ -7,6 +7,7 @@ import type { Driver } from '../match/driver';
 import { Match } from '../match/match';
 import { AFTERMATH } from '../match/rules';
 import { Steps } from '../match/steps';
+import { Sound } from '../sound';
 import { usualPlace } from '../stage/places';
 import { Arena } from './arena';
 import { MatchCamera } from './match-camera';
@@ -29,6 +30,9 @@ const TEMPERS: Pair<Temper> = [PATIENT, CHEEKY];
 const DARK = { before: 0.4, after: 0.45 };
 /** How far into showing how the last round ended the result comes up, in seconds. */
 const RESULT_AFTER = 3.6;
+
+/** The key that turns the sound off and on. */
+const MUTES = 'KeyM';
 
 /** What is going on. */
 type Going =
@@ -55,7 +59,7 @@ export class Game {
   private hasArrived = false;
   private waited = 0;
 
-  private constructor(private readonly arena: Arena, private readonly camera: MatchCamera, private readonly screen: Screen) {
+  private constructor(private readonly arena: Arena, private readonly camera: MatchCamera, private readonly screen: Screen, private readonly sound: Sound) {
     this.match = this.newMatch();
     this.first = new FirstScreen(this.setup, () => this.start());
     this.listen();
@@ -67,8 +71,8 @@ export class Game {
     const { filming } = await choice.load();
     const camera = new MatchCamera(filming);
     camera.resize(innerWidth, innerHeight);
-    const arena = await Arena.open(renderer, camera.camera, choice, (step) => screen.showLoading(step));
-    const game = new Game(arena, camera, screen);
+    const [arena, sound] = await Promise.all([Arena.open(renderer, camera.camera, choice, (step) => screen.showLoading(step)), Sound.load(camera.camera)]);
+    const game = new Game(arena, camera, screen, sound);
     screen.showLoading('Setting up the light');
     camera.wait(0);
     await arena.warmUp();
@@ -158,6 +162,7 @@ export class Game {
     if (this.shownRound === 0) this.takePlaces();
     for (const figure of this.figures) figure.advance(seconds);
     this.arena.show(seconds);
+    this.sound.pass(seconds);
   }
 
   /** Lets the match go on for so many seconds on the clock on the wall, in its own steps, and shows it. */
@@ -166,8 +171,10 @@ export class Game {
     for (let steps = this.steps.take(seconds); steps > 0; steps--) moved += this.match.step();
     if (this.shownRound !== this.match.round) this.takePlaces();
     this.arena.show(moved);
+    this.arena.showFight(this.match, moved);
     this.camera.follow(this.figures, this.match, seconds);
     this.fight.show(this.match, seconds);
+    this.sound.follow(this.match, seconds, this.arena.tired);
     this.screen.darken(this.darkness());
   }
 
@@ -207,8 +214,9 @@ export class Game {
 
   private pause(): void {
     if (this.going.on !== 'fighting' || this.going.paused) return;
-    const overlay = pauseScreen(() => this.unpause(), () => this.toFirstScreen());
+    const overlay = pauseScreen(this.sound, () => this.unpause(), () => this.toFirstScreen());
     this.going.paused = overlay;
+    this.sound.hold();
     this.screen.show('paused', this.fight.node, overlay.node);
   }
 
@@ -227,6 +235,12 @@ export class Game {
     else if (move === 'back') this.pause();
   }
 
+  private turnSoundOffOrOn(): void {
+    const isMute = !this.sound.volume.isMute;
+    this.sound.setVolume({ isMute });
+    this.screen.mention(isMute ? 'Sound off' : 'Sound on');
+  }
+
   private listen(): void {
     const hear = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -234,7 +248,9 @@ export class Game {
       const isHis = this.keyboards.map((keyboard) => keyboard.hear(type, event.code)).includes(true);
       const move = menuMoveOf(event.code);
       if (isHis || move) event.preventDefault();
-      if (type === 'keydown' && !event.repeat && move) this.hearMenu(move);
+      if (type !== 'keydown' || event.repeat) return;
+      if (move) this.hearMenu(move);
+      if (event.code === MUTES) this.turnSoundOffOrOn();
     };
     addEventListener('keydown', hear);
     addEventListener('keyup', hear);

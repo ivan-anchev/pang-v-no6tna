@@ -8,14 +8,14 @@ import { EMBER } from './joint';
 
 /** A thread that goes straight up, then curls and thins out over his head. */
 const WISP: VapourLook = {
-  most: 340, perSecond: 170, drag: 2.2, rises: 0.24, wanders: 0.075, lasts: [1.2, 2],
-  size: { from: 0.0036, grows: 0.024, perSecond: 0.7 }, colour: [0.78, 0.81, 0.87], opacity: 0.13,
+  most: 340, perSecond: 170, drag: 1.1, rises: 0.24, wanders: 0.075, lasts: [1.2, 2],
+  size: { from: 0.0036, grows: 0.024, perSecond: 0.7 }, colour: [0.47, 0.6, 0.8], opacity: 0.15,
 };
 
-/** Thicker and whiter than vapour, and it hangs about. */
+/** Thick at his lips, and it hangs about: it rolls out over the other man's head, opens up and is carried off. */
 const BREATH: VapourLook = {
-  most: 420, perSecond: 230, drag: 2.7, rises: 0.09, wanders: 0.07, lasts: [1.1, 2.3],
-  size: { from: 0.011, grows: 0.15, perSecond: 1.5 }, colour: [0.8, 0.82, 0.86], opacity: 0.17,
+  most: 190, perSecond: 105, drag: 2.3, rises: 0.07, wanders: 0.06, lasts: [1.6, 3.6],
+  size: { from: 0.014, grows: 0.3, perSecond: 0.95 }, colour: [0.52, 0.66, 0.82], opacity: 0.19,
 };
 
 /** What he breathes out after a pull. */
