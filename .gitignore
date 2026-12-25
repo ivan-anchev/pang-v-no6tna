@@ -6,3 +6,7 @@ captures/
 
 # Likeness data made from private photos. Never commit.
 local-assets/
+
+# What the sounds are cut from. tooling/sounds/cut.py fetches it.
+tooling/sounds/recordings/
+__pycache__/

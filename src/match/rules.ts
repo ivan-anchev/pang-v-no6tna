@@ -51,5 +51,7 @@ export const OVER = { from: 1.5, room: 0.12 };
 
 /** How time goes by from when the last blow lands. */
 export const KNOCKED_OUT = { pace: 0.24, lasts: 1.25 };
+/** How long after the last blow of a round the referee calls it: over his face just as he is hit, the words would hide the best of it. */
+export const CALLED_AFTER = 0.5;
 /** How long the end of a round is shown before the next one starts, and the end of the last one before the match is over. */
 export const AFTERMATH = 5.6;
