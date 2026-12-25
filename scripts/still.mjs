@@ -15,7 +15,7 @@ const SETTLES = 2500;
 
 const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error' });
 await server.listen();
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
   // Whoever wants less motion gets a camera that stays where the film starts.
   const page = await browser.newPage({ viewport: SIZE, reducedMotion: 'reduce' });
