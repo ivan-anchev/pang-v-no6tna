@@ -49,7 +49,8 @@ export interface Contestant extends Combatant {
   readonly rise: number;
   /** How high each of his feet is off the floor, in metres. */
   readonly feet: Record<Foot, number>;
-  /** How hard he blows out smoke, from 0 to 1. */
+  /** How hard he draws on what he smokes, and how hard he blows it out, from 0 to 1. */
+  readonly drawsIn: number;
   readonly breathesOut: number;
   /** Where on the stage that part of him is, and for a foot or his hips, the floor below it. */
   whereIs: (part: Foot | 'hips' | 'lips') => Vec3;

@@ -70,6 +70,20 @@ describe.each(Object.entries(MEN))('what is told of %s', (_, corner) => {
     expect(smoked[0]!.at[1]).toBeGreaterThan(1.3);
   });
 
+  it.each([['a heavy', false], ['a sweep', true]] as const)('%s knocks no smoke out of him who has drawn none', (_, crouch) => {
+    const answer = playing((time) => ({ crouch, presses: isAt(time, 0.3) ? ['heavy'] : [] }));
+    const match = play(corner, () => ({}), { answer });
+    expect(told(match)).toContain('landed');
+    expect(told(match)).not.toContain('smoked');
+  });
+
+  it('a blow knocks out of him the smoke he has just drawn, and he has none left after it', () => {
+    const answer = playing((time) => ({ presses: isAt(time, 0.45) || isAt(time, 1.8) ? ['heavy'] : [] }));
+    const match = play(corner, (time) => ({ presses: isAt(time, 0.1) ? ['trick'] : [] }), { answer, seconds: 3 });
+    expect(only(match, 'landed').filter(({ on }) => on === corner).length).toBeGreaterThan(0);
+    expect(only(match, 'smoked')).toHaveLength(1);
+  });
+
   it('a sweep has the other man hit the floor, each part of him', () => {
     const match = play(corner, (time) => ({ crouch: time < 0.8, presses: isAt(time, 0.3) ? ['heavy'] : [] }));
     const hits = only(match, 'hit-the-floor');

@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import type { Follower, Stance } from '../../../character/following';
 import { seatInHand } from '../../../character/hands/placement';
+import { drawsOn } from '../../../character/lungs';
 import { Ember, createJointMaterial } from '../../../character/materials/joint';
 import { createRandom } from '../../../geometry/noise';
 import { lerp, smoothstep, type Vec3 } from '../../../geometry/sdf';
@@ -34,16 +35,14 @@ export class Joint implements Follower {
   }
 
   settle(stance: Stance): void {
-    this.ember.settle(drawing(stance));
+    this.ember.settle(drawsOn(stance.pose));
   }
 
   /** It flares up while he draws on it. */
   advance(seconds: number, stance: Stance): void {
-    this.ember.advance(seconds, drawing(stance));
+    this.ember.advance(seconds, drawsOn(stance.pose));
   }
 }
-
-const drawing = ({ pose: { stickToLips: [atHisLips], mouth: [closed] } }: Stance) => smoothstep(0.8, 1, atHisLips * closed);
 
 const [ROUND, RINGS] = [40, 72];
 

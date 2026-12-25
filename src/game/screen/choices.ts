@@ -70,24 +70,42 @@ export function action(label: string, run: () => void, className = 'action'): Li
   return { node, isOpen: () => true, move: () => {}, choose: run };
 }
 
+/** What a menu tells of itself: that somebody wants to go back, and that another line has been gone to. */
+interface Tells {
+  back?: () => void;
+  wentTo?: () => void;
+}
+
 /** Lines one under the other, gone through with the arrows, a gamepad or a pointer. */
 export class Menu {
   readonly node: HTMLElement;
-  private at: number;
+  private on: number;
 
-  constructor(private readonly lines: readonly Line[], start: number, private readonly back: () => void = () => {}) {
-    this.at = start;
+  constructor(private readonly lines: readonly Line[], start: number, private readonly tells: Tells = {}) {
+    this.on = start;
     this.node = element('div', 'menu', ...lines.map(({ node }) => node));
     lines.forEach(({ node }, i) => node.addEventListener('pointerenter', () => this.goTo(i)));
-    this.goTo(start);
+    this.show();
+  }
+
+  /** Which line it is on. */
+  get at(): number {
+    return this.on;
+  }
+
+  goTo(i: number): void {
+    if (i === this.on || !this.lines[i]!.isOpen()) return;
+    this.on = i;
+    this.show();
+    this.tells.wentTo?.();
   }
 
   move(how: MenuMove): void {
-    const line = this.lines[this.at]!;
+    const line = this.lines[this.on]!;
     if (how === 'left') line.move(-1);
     else if (how === 'right') line.move(1);
     else if (how === 'choose') line.choose();
-    else if (how === 'back') this.back();
+    else if (how === 'back') this.tells.back?.();
     else this.step(how === 'up' ? -1 : 1);
     this.refresh();
   }
@@ -98,13 +116,11 @@ export class Menu {
   }
 
   private step(by: -1 | 1): void {
-    for (let i = this.at + by; i >= 0 && i < this.lines.length; i += by) if (this.lines[i]!.isOpen()) return this.goTo(i);
+    for (let i = this.on + by; i >= 0 && i < this.lines.length; i += by) if (this.lines[i]!.isOpen()) return this.goTo(i);
   }
 
-  private goTo(i: number): void {
-    if (!this.lines[i]!.isOpen()) return;
-    this.at = i;
-    this.lines.forEach(({ node }, each) => node.classList.toggle('at', each === i));
+  private show(): void {
+    this.lines.forEach(({ node }, each) => node.classList.toggle('at', each === this.on));
     this.refresh();
   }
 }

@@ -1,31 +1,45 @@
 import type { Contender } from '../../fighters';
-import { element } from './element';
+import { element, say } from './element';
+import still from './still.webp';
 
 /** Which screen is on. The page says so, for its looks and for whoever drives it from outside. */
-export type ScreenName = 'loading' | 'first' | 'arriving' | 'fight' | 'paused' | 'result';
+export type ScreenName = 'loading' | 'opening' | 'first' | 'arriving' | 'fight' | 'paused' | 'result';
+
+/** How long the still takes to give way to the picture, and the dark to a new scene, in milliseconds. */
+const GIVES_WAY = 900;
+const OPENS = 450;
 
 /** Everything in front of the picture. */
 export class Screen {
   private readonly dark = element('div', 'dark');
   private readonly shown = element('main', 'screen');
-  private readonly loading = element('p', 'getting-ready');
+  /** What the film starts with, for as long as there is no picture yet. */
+  private readonly still = element('div', 'still');
+  private readonly waitsFor = element('span', '');
+  private readonly percent = element('span', 'percent');
+  private readonly bar = element('i', '');
+  private readonly loading = element('div', 'getting-ready', element('p', '', this.waitsFor, this.percent), element('div', 'progress', this.bar));
   private readonly mentioned = element('p', 'mentioned');
   private readonly notice = element('p', 'headless');
 
   constructor() {
-    this.loading.setAttribute('role', 'status');
+    this.waitsFor.setAttribute('role', 'status');
+    this.still.style.backgroundImage = `url(${still})`;
     this.mentioned.setAttribute('role', 'status');
-    document.body.append(this.dark, this.shown, this.mentioned);
+    document.body.append(this.still, this.dark, this.shown, this.mentioned);
     document.title = 'Pang v No6tna';
   }
 
-  /** Says what is being got ready. */
-  showLoading(step: string): void {
-    this.loading.textContent = step;
-    this.show('loading', this.loading);
+  /** Says how much is ready, from 0 to 1, and what it is still waiting for. */
+  showLoading(share: number, waitsFor: string): void {
+    say(this.waitsFor, waitsFor);
+    say(this.percent, `${Math.round(share * 100)}%`);
+    this.bar.style.transform = `scaleX(${share})`;
+    if (!this.loading.isConnected) this.show('loading', this.loading);
   }
 
   show(name: ScreenName, ...nodes: HTMLElement[]): void {
+    if (name !== 'loading') this.liftStill();
     this.shown.replaceChildren(...nodes);
     document.body.dataset['screen'] = name;
     if (name === 'first') {
@@ -33,6 +47,16 @@ export class Screen {
       if (this.notice.textContent) this.shown.append(this.notice);
     }
     if (name !== 'fight') this.darken(0);
+  }
+
+  /** Cuts to another scene through black. */
+  openFromDark(): void {
+    this.dark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: OPENS, easing: 'ease-in-out' });
+  }
+
+  private liftStill(): void {
+    if (!this.still.isConnected || this.still.getAnimations().length > 0) return;
+    this.still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: GIVES_WAY, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => this.still.remove());
   }
 
   /** Says something in passing. */
