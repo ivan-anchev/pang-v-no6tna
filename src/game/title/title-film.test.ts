@@ -52,6 +52,11 @@ describe('the film before a match', () => {
     for (const time of [0, 1, 4, 20, 300]) for (const man of [xiaoPang, no6tna]) expect(faceIn(towerAt(time), man).isInPicture).toBe(false);
   });
 
+  it('sets off from a stand, so that the still it starts from can give way to it unseen', () => {
+    const goneBetween = (from: number, to: number) => towerAt(to).at.distanceTo(towerAt(from).at);
+    expect(goneBetween(0, 0.5)).toBeLessThan(goneBetween(3, 3.5) / 5);
+  });
+
   it('goes on from where the picture has got to while they were being got ready', () => {
     const { film, run } = open();
     film.play(3);

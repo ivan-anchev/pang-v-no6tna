@@ -239,7 +239,7 @@ blender -b --factory-startup -P tooling/kostnitsa/pack.py -- $SHOTS $SCANS src/s
 
 The title film starts before the men are there:
 
-1. `screen/still.webp` is on the page at once. It is the page's own picture of the first moment of the film, so the film sets off from it without a jump. `pnpm still` takes it, with the men kept out: they are private and it is in the repository.
+1. `screen/still.webp` is on the page at once. It is the page's own picture of the first moment of the film, and the film sets off from a stand, so one gives way to the other unseen. `pnpm still` takes it again, which it needs whenever the square changes. The men are kept out of it, as they are private and it is in the repository, and so are the birds, which are never in the same place twice.
 2. The square's files, its light and its shaders. Then `title/overture.ts` films the first shot of the title, which has nobody in it, and goes on for as long as it has to.
 3. Behind that both men, the sounds and the music. The shaders the men are lit with are built off the page's thread, and their shadows' one part at a time, so the picture hardly stops when they come in. Then the film cuts to them.
 
