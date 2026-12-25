@@ -140,7 +140,7 @@ A look is a `Look`, and it is all a look can change:
 | `lighting` | The colour, strength and width of the lamps |
 | `takePictures` | What happens to a picture after that, such as ink lines or brush strokes |
 
-The clothes and moves are the same in all of them, so a new move needs nothing extra. Nothing outside `src/looks/`, `src/showing.ts` and the page's controls knows which look is on. Whatever a look needs beyond that, such as hair of its own, lives in its own folder.
+The clothes and moves are the same in all of them, so a new move needs nothing extra. Nothing outside `src/looks/`, `src/showing.ts` and the page's controls knows which look is on. Whatever a look needs beyond that, such as hair of its own, lives in its own folder. A man's head is made the first time a look wants it, so the first change between a look with its own heads and one without takes up to a second.
 
 To add a look, write its folder in `src/looks/` and give it a line in `src/looks/index.ts`. To drop one, delete both. The page opens in the first one on that list, and key `8` goes down it. `looks/drawing/` holds what several of them share. Its `face-plan.ts` takes a face apart into one skin colour and clean shapes for beard, brows, lips and lines, so nothing of a photo is left in them.
 
