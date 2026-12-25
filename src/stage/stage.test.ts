@@ -14,8 +14,7 @@ function createMeadow(): Place & { grass: Mesh; sun: DirectionalLight } {
     grass,
     sun,
     lamps: { key: { ...WHITE, intensity: 4, width: 0.01 }, rims: [WHITE, WHITE], allRound: 0.6, at: () => ({ key: new Vector3(0, 5, 5), rims: [new Vector3(3, 3, -3), new Vector3(-3, 3, -3)] }), shadowReach: 3 },
-    build: async () => ({ objects: [grass], suns: [sun], haze: null }),
-    surroundings: () => new Texture(),
+    build: async () => ({ objects: [grass], surroundings: () => new Texture(), suns: [sun], haze: null }),
   };
 }
 

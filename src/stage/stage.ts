@@ -48,10 +48,10 @@ export function createStage(renderer: WebGPURenderer, reach: number): Stage {
       swap(place.lamps, suns);
     },
     light: (facing) => {
-      const { place, roundThem } = current();
+      const { place, scenery, roundThem } = current();
       stand(place.lamps, facing);
       const ways = facing.join();
-      const surroundings = roundThem.get(ways) ?? place.surroundings(renderer, facing);
+      const surroundings = roundThem.get(ways) ?? scenery.surroundings(facing);
       roundThem.set(ways, surroundings);
       scene.environment = surroundings;
     },
