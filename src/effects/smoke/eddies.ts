@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { createRandom } from '../geometry/noise';
+import { createRandom } from '../../geometry/noise';
 
 /** Places along each side of the stretch of air that is worked out. It repeats beyond that. */
 const SIDE = 32;

@@ -1,5 +1,6 @@
 import { Matrix3, Vector3, type Matrix4 } from 'three';
-import { Plume, type PlumeLook } from '../../effects/plume';
+import { Plume } from '../../effects/smoke/plume';
+import type { SmokeLook } from '../../effects/smoke/smoke-material';
 import type { Vec3 } from '../../geometry/sdf';
 import type { Follower, Stance } from '../following';
 import type { HeadSpace } from '../head/head-space';
@@ -17,7 +18,7 @@ export class Breath implements Follower {
   private readonly wind = new Wind();
   private lipsWere = new Vector3();
 
-  constructor(look: PlumeLook, private readonly space: HeadSpace, private readonly lips: Vec3) {
+  constructor(look: SmokeLook, private readonly space: HeadSpace, private readonly lips: Vec3) {
     this.plume = new Plume(look);
   }
 
