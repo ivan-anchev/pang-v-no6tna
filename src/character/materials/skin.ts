@@ -1,7 +1,7 @@
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import type { Texture } from 'three';
 import {
-  attribute, clamp, diffuseColor, dot, dFdx, dFdy, float, max, mix, normalGeometry, normalView, normalViewGeometry, normalize, positionGeometry,
+  attribute, clamp, diffuseColor, dot, dFdx, dFdy, float, luminance, max, mix, normalGeometry, normalView, normalViewGeometry, normalize, positionGeometry,
   positionLocal, positionPrevious, positionView, positionViewDirection, pow, roughness, smoothstep, texture, uv, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
 import { reliefHeight, reliefSlope, tiltBySlope, triplanar } from './surface';
@@ -71,7 +71,8 @@ function faceRelief({ relief }: Face, grain: Texture, pores: Node<'float'>): Rel
   const rise = vec2(RELIEF.pixels[0], RELIEF.pixels[1] * 2).mul(RELIEF.step / RELIEF.spans);
   const slope = own.rg.mul(2).sub(1).mul(rise).add(fine.rg.sub(0.5).mul(pores));
   return {
-    pitted: tiltBySlope(normalViewGeometry, vec3(at, 0), vec3(slope, 0)),
+    // Seen from the side, the near wall of every pore hides the far one.
+    pitted: tiltBySlope(normalViewGeometry, vec3(at, 0), vec3(slope.mul(smoothstep(0.05, 0.6, dot(normalViewGeometry, positionViewDirection))), 0)),
     depth: float(0.75).sub(fine.b).mul(pores).mul(0.6).add(own.b.oneMinus().sub(0.5).mul(0.7)),
   };
 }
@@ -140,16 +141,21 @@ class SkinLighting extends PhysicalLightingModel {
     const { directDiffuse, directSpecular, indirectDiffuse, indirectSpecular } = reflected(builder.context);
     const { open } = this.traits;
     // What little light finds its way into a crease has been through skin, and comes out red.
-    const bounce = mix(vec3(open), vec3(1), vec3(0.25, 0.14, 0.115).mul(open.oneMinus()));
-    indirectDiffuse.mulAssign(bounce);
+    const bounce = mix(vec3(open), vec3(1), vec3(0.25, 0.175, 0.155).mul(open.oneMinus()));
+    indirectDiffuse.assign(mix(indirectDiffuse, untinted(indirectDiffuse), 0.7).mul(bounce));
     directDiffuse.mulAssign(mix(vec3(1), bounce, 0.45));
     indirectSpecular.mulAssign(open.mul(open));
     directSpecular.mulAssign(smoothstep(0.38, 0.8, open));
   }
 }
 
+/** The same amount of light in the colour of the skin. What skin throws onto skin grows redder at every turn, far past what shows on a real face. */
+function untinted(light: Node<'vec3'>): Node<'vec3'> {
+  return diffuseColor.rgb.mul(luminance(light).div(max(luminance(diffuseColor.rgb), 1e-3)));
+}
+
 /** The light that reaches skin, with a warm edge to every shadow: under the skin, red light carries on past it. */
 function scattered(input: LightingModelDirectInput): Node<'vec3'> {
   const share = litShare(input);
-  return (input.lightColor as Node<'vec3'>).mul(vec3(pow(share, -0.22), 1, pow(share, 0.08)));
+  return (input.lightColor as Node<'vec3'>).mul(vec3(pow(share, -0.12), 1, pow(share, 0.05)));
 }

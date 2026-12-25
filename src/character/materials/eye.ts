@@ -47,7 +47,7 @@ export function createEyeMaterial(radius: number, look: EyeLook, straight: Retur
 
   const open = underLids(look.lids).toVar();
   material.colorNode = vec4(mix(white, iris, isIris), 1);
-  material.roughnessNode = mix(float(0.16), float(0.07), onCornea);
+  material.roughnessNode = mix(float(0.3), float(0.09), onCornea);
   material.normalNode = normalize(modelNormalMatrix.mul(straight.transpose().mul(domed)));
   // A dish catches light on the side away from the lamp.
   const dish = normalize(vec3(onIris.mul(-0.55), 1));
