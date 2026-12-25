@@ -1,9 +1,10 @@
 import { clamp, smoothstep, type Sdf, type Vec3 } from '../../geometry/sdf';
 import type { Share } from '../../geometry/topology';
 import type { Fabric } from './cloth-links';
-import type { GarmentPattern } from './patterns';
+import type { GarmentPattern } from './pattern';
+import { pushUp } from './pushed-up';
 
-/** What is sewn on top of a garment: pocket edges, the folds of cloth beside a zip, and the zip's teeth. */
+/** What lies on top of a garment: pocket edges, a sleeve pushed up into folds, the folds of cloth beside a zip, and the zip's teeth. */
 export interface Trims {
   vertices: TrimVertex[];
   /** Triangles between the vertices above. */
@@ -48,15 +49,21 @@ export function slitPocket(line: Strip['line'], steps: number): Strip[] {
   ];
 }
 
-export function buildTrims({ shape, strips, teeth }: Pick<GarmentPattern, 'shape' | 'strips' | 'teeth'>, surface: Fabric): Trims {
+export function buildTrims({ shape, strips, teeth, pushedUp }: Pick<GarmentPattern, 'shape' | 'strips' | 'teeth' | 'pushedUp'>, surface: Fabric): Trims {
   const trims: Trims = { vertices: [], cloth: [], metal: [] };
   const attach = createAttach(surface);
   for (const strip of strips) for (const side of [1, -1] as const) sewStrip(trims, strip, side, shape, attach);
   if (teeth) setTeeth(trims, teeth, shape, attach);
+  if (pushedUp) {
+    const { vertices, triangles } = pushUp(pushedUp, shape, attach);
+    trims.cloth.push(...triangles.map((corner) => trims.vertices.length + corner));
+    trims.vertices.push(...vertices);
+  }
   return trims;
 }
 
-type Attach = (at: Vec3) => Pick<TrimVertex, 'on' | 'nearest'>;
+/** Finds the place on the cloth nearest to a point. */
+export type Attach = (at: Vec3) => Pick<TrimVertex, 'on' | 'nearest'>;
 
 function sewStrip(trims: Trims, { line, steps, profile, inside = 0 }: Strip, side: 1 | -1, shape: Sdf, attach: Attach): void {
   const start = trims.vertices.length;

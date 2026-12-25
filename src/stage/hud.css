@@ -14,6 +14,11 @@ canvas {
   touch-action: none;
 }
 
+.loading[hidden],
+.notice[hidden] {
+  display: none;
+}
+
 .loading {
   position: fixed;
   inset: 0;
@@ -68,6 +73,11 @@ canvas {
   background: rgb(20 20 22 / 0.62);
   pointer-events: auto;
 }
+
+.key[hidden] {
+  display: none;
+}
+
 
 .key {
   display: flex;

@@ -1,10 +1,12 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { ComputeNode, WebGPURenderer } from 'three/webgpu';
+import type { BodyPart } from '../body/body-part';
 import { toClothGeometry } from '../to-buffer-geometry';
+import { ClothMemory } from './buffers';
 import { layOutCloth, layOutSurface } from './layout';
 import { ClothMotion, type Wearer } from './motion';
 import { ClothSurface } from './surface';
-import type { WornGarment } from './worn';
+import type { WornGarment } from './worn-garment';
 
 /** The longest the cloth goes without being pulled back into shape, in seconds. */
 const LONGEST_STEP = 1 / 110;
@@ -22,16 +24,20 @@ export class LiveCloth {
   readonly geometry: BufferGeometry;
   /** The same, for the parts made of metal. */
   readonly metal: BufferGeometry;
+  /** Each garment by itself, in the order they were given, for those that aren't all made of one fabric. */
+  readonly pieces: BufferGeometry[];
   readonly surface: ClothSurface;
   private readonly motion: ClothMotion;
+  private readonly memory = new ClothMemory();
 
-  constructor(private readonly renderer: WebGPURenderer, worn: readonly WornGarment[]) {
+  constructor(private readonly renderer: WebGPURenderer, worn: readonly WornGarment[], body: readonly BodyPart[]) {
     const garments = worn.map(({ garment }) => garment);
     const cloth = layOutCloth(garments);
     const skin = layOutSurface(garments, cloth.starts);
-    this.motion = new ClothMotion(worn, cloth);
-    this.surface = new ClothSurface(this.motion, cloth.count, skin);
+    this.motion = new ClothMotion(worn, cloth, body, this.memory);
+    this.surface = new ClothSurface(this.motion, cloth.count, skin, this.memory);
     this.geometry = toClothGeometry(garments.map(({ surface }) => surface.extras), skin.indices);
+    this.pieces = skin.pieces.map(({ from, count }) => partOf(this.geometry, from, count));
     this.metal = this.geometry.clone().setIndex(new BufferAttribute(skin.metal, 1));
   }
 
@@ -48,7 +54,20 @@ export class LiveCloth {
     this.renderer.compute(this.surface.passes);
   }
 
+  dispose(): void {
+    this.memory.release();
+  }
+
   private run(motion: ComputeNode[]): void {
     this.renderer.compute([...motion, ...this.surface.passes]);
   }
+}
+
+/** Some of a geometry's triangles, on the same vertices. */
+function partOf(whole: BufferGeometry, from: number, count: number): BufferGeometry {
+  const part = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(whole.attributes)) part.setAttribute(name, attribute);
+  part.setIndex(whole.index);
+  part.setDrawRange(from, count);
+  return part;
 }

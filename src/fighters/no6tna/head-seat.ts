@@ -1,0 +1,11 @@
+import type { NeckBend } from '../../character/body/neck';
+import { HeadSpace } from '../../character/head/head-space';
+import type { Vec3 } from '../../geometry/sdf';
+
+/** A short neck: his chin is about 7 cm above his collarbones. */
+export const HEAD_SPACE = new HeadSpace([0, 1.702, 0.01]);
+/** Where his breath leaves his lips, and how far in between them the joint goes, in head space. */
+export const LIPS: Vec3 = [0, -6.5, 11.6];
+export const BETWEEN_HIS_LIPS: Vec3 = [0.1, -6.5, 10.8];
+/** His turns run on into his shoulders. */
+export const NECK: NeckBend = { toHead: [1.545, 1.625], toNeck: [1.5, 1.57] };

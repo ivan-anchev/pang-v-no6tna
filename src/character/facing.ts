@@ -1,0 +1,21 @@
+import type { Pose, Posture } from './rig/pose';
+import type { Side } from './rig/skeleton';
+import { switchFeet } from './rig/switched';
+
+/** Which way he faces along the stage, as the side camera sees it. */
+export const FACINGS = ['left', 'right'] as const;
+export type Facing = (typeof FACINGS)[number];
+
+/** Which way along the stage's x that is. */
+export const TOWARDS: Record<Facing, -1 | 1> = { left: -1, right: 1 };
+
+/** The foot he puts in front, so that his chest and face are open to the side camera. */
+export const LEADING_FOOT: Record<Facing, Side> = { left: 'R', right: 'L' };
+
+/**
+ * A pose for a man who faces that way, and guards with the hand on side `guards`. As written, it puts the foot in front that goes
+ * with that hand. `guard` is how he stands ready.
+ */
+export function postureFacing(facing: Facing, guards: Side, pose: Pose, guard: Pose): Posture {
+  return { pose: LEADING_FOOT[facing] === guards ? pose : switchFeet(pose, guard), arms: pose };
+}

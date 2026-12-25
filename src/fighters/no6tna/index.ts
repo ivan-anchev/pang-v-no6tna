@@ -1,0 +1,23 @@
+import partsUrl from 'virtual:baked-parts/no6tna';
+import type { FighterDefinition } from '../../character/definition';
+import { dress } from './dress';
+import { HEAD } from './head';
+import { MOVES } from './motion';
+import type { Parts } from './parts';
+import { createCharacterRig } from './rig';
+
+export const NO6TNA: FighterDefinition<Parts> = {
+  name: 'no6tna',
+  title: 'No6tna',
+  trick: 'Hit',
+  partsUrl,
+  createRig: ({ hands }) => createCharacterRig(hands),
+  moves: MOVES,
+  // His belly gives a little. Next to nothing else on him does.
+  flesh: {
+    paunch: { perSecond: 3.4, damping: 0.5, give: 0.007 },
+    breast: { perSecond: 5, damping: 0.6, give: 0.002 },
+  },
+  head: HEAD,
+  dress,
+};

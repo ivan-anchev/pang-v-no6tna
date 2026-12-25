@@ -33,7 +33,7 @@ function flaredCuff() {
 
 describe('a turned-in edge', () => {
   const cuff = flaredCuff();
-  const lip = foldOpenings(cuff, () => 1);
+  const lip = foldOpenings(cuff, { hem: () => 1, hemThickness: 1 });
   const [positions, normals] = [cuff.positions, cuff.normals];
   const turnedIn = lip.turned
     .map(({ behind, nearest, inward }) => [0, 1, 2].map((axis) => (

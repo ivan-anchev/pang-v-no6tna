@@ -4,14 +4,15 @@ import { extname, join, normalize } from 'node:path';
 import type { Connect, Plugin } from 'vite';
 import { bakeParts } from './bake-parts.ts';
 
-const PRIVATE_ROUTE = '/local-assets/xiao-pang/';
+/** One folder for each fighter. */
+const PRIVATE_FILE = /^\/local-assets\/[\w-]+\/[\w-]+\.\w+$/;
 const CONTENT_TYPES: Record<string, string> = { '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png' };
 
 /** Serves the private likeness from the working copy. It never enters `dist`, and a missing file is a real 404. */
 export function privateLikeness(): Plugin {
   const serve: Connect.NextHandleFunction = (request, response, next) => {
     const path = normalize((request.url ?? '').split('?')[0]!);
-    if (!path.startsWith(PRIVATE_ROUTE)) return next();
+    if (!PRIVATE_FILE.test(path)) return next();
     const file = join(import.meta.dirname, '..', path);
     if (!existsSync(file)) {
       response.statusCode = 404;
@@ -29,27 +30,28 @@ export function privateLikeness(): Plugin {
   };
 }
 
-const PARTS_MODULE = 'virtual:baked-parts';
+const PARTS_MODULE = 'virtual:baked-parts/';
 const RESOLVED = `\0${PARTS_MODULE}`;
 const BAKED_ROUTE = '/@baked/';
 
-/** `import url from 'virtual:baked-parts'` gives the address of the parts, which are made now if the code that makes them has changed. */
-export function bakedParts(): Plugin {
+/** `import url from 'virtual:baked-parts/<fighter>'` gives the address of his parts, which are made now if the code that makes them has changed. */
+export function bakedParts(fighters: readonly string[]): Plugin {
   let building = false;
   const files = new Map<string, string>();
   return {
     name: 'baked-parts',
     configResolved: ({ command }) => void (building = command === 'build'),
-    resolveId: (id) => (id === PARTS_MODULE ? RESOLVED : undefined),
+    resolveId: (id) => (id.startsWith(PARTS_MODULE) ? `\0${id}` : undefined),
     async load(id) {
-      if (id !== RESOLVED) return undefined;
-      const { hash, file, sources } = await bakeParts();
+      if (!id.startsWith(RESOLVED)) return undefined;
+      const fighter = id.slice(RESOLVED.length);
+      const { hash, file, sources } = await bakeParts(fighter);
       if (building) {
-        const asset = this.emitFile({ type: 'asset', name: 'parts.pack', source: await readFile(file) });
+        const asset = this.emitFile({ type: 'asset', name: `${fighter}.pack`, source: await readFile(file) });
         return `export default import.meta.ROLLUP_FILE_URL_${asset};`;
       }
       for (const source of sources) this.addWatchFile(source);
-      const address = `${BAKED_ROUTE}${hash}.pack`;
+      const address = `${BAKED_ROUTE}${fighter}-${hash}.pack`;
       files.set(address, file);
       return `export default ${JSON.stringify(address)};`;
     },
@@ -62,7 +64,7 @@ export function bakedParts(): Plugin {
         createReadStream(file).pipe(response);
       });
       // Before the server says it is ready, so that the first page doesn't wait for it. The unit tests start one without HTTP and need no parts.
-      if (httpServer) await bakeParts();
+      if (httpServer) for (const fighter of fighters) await bakeParts(fighter);
     },
   };
 }

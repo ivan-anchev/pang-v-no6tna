@@ -1,0 +1,37 @@
+import type { Pose } from '../rig/pose';
+import type { Act } from './act';
+import type { Sway } from './idle';
+import type { Stride } from './stride';
+import type { Move } from './track';
+
+/** What his upper body plays once when asked for. A trick is something no other fighter does. */
+export type ActName = 'light' | 'heavy' | 'trick';
+/** What his upper body does, whatever his legs are doing. A leap opens his arms of its own accord. */
+export type Hands = 'guard' | 'open-arms' | ActName;
+
+/** Something that takes him off the floor and sets him down again. */
+export interface Flight extends Stride {
+  /** When he is back on the floor and may stay down instead of getting up, in seconds from its start. */
+  lands: number;
+}
+
+/** A jump no other fighter does. */
+export interface Leap extends Flight {
+  /** What the controls call it. */
+  called: string;
+  /** What his arms do in it when they have nothing better to do. */
+  arms: Act;
+}
+
+/** Everything a fighter does, in his own way. Every move starts and ends in his guard. */
+export interface MoveSet {
+  guard: Pose;
+  crouched: Pose;
+  /** What goes on top of all of it, so that he is never quite still. */
+  idle: Sway;
+  walk: Record<'forward' | 'back', Move>;
+  jump: Flight;
+  /** Not everyone has one. */
+  leap?: Leap;
+  acts: Record<ActName, Act>;
+}

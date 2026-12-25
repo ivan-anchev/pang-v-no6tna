@@ -4,7 +4,7 @@ import { readPack } from '../pack-file';
 import type { PackedStrands } from '../hair/packed';
 
 /** Made from private photos, so it stays out of the repository. The README says what belongs here. */
-const LIKENESS_FOLDER = '/local-assets/xiao-pang/';
+const folderOf = (name: string) => `/local-assets/${name}/`;
 
 /** The reconstructed head, in head space. */
 export interface Likeness {
@@ -16,25 +16,23 @@ export interface Likeness {
   teeth: BufferGeometry;
   gums: BufferGeometry;
   eyes: Object3D[];
-  strands: Record<HairRegion, PackedStrands>;
+  /** His hair, by region. */
+  strands: Record<string, PackedStrands>;
   albedo: Texture;
   /** Fine height of the skin, 0.5 where it is level. */
   relief: Texture;
 }
 
-/** `loose` hairs escape the comb or thin out along the hairline, `bun` is the length wound up at the back, and `brows` include the lashes. */
-const HAIR_REGIONS = ['scalp', 'loose', 'bun', 'beard', 'brows'] as const;
-export type HairRegion = (typeof HAIR_REGIONS)[number];
-
-/** Resolves to null when this copy of the project doesn't have the private files. */
-export async function loadLikeness(): Promise<Likeness | null> {
-  const head = await fetch(`${LIKENESS_FOLDER}head.glb`);
+/** Resolves to null when this copy of the project doesn't have that fighter's private files. */
+export async function loadLikeness(name: string): Promise<Likeness | null> {
+  const folder = folderOf(name);
+  const head = await fetch(`${folder}head.glb`);
   if (head.status === 404) return null;
   const [{ scene }, strands, albedo, relief] = await Promise.all([
     head.arrayBuffer().then((data) => new GLTFLoader().parseAsync(data, '')),
-    loadHair(),
-    loadMap('albedo.jpg'),
-    loadMap('relief.png'),
+    loadHair(folder),
+    loadMap(`${folder}albedo.jpg`),
+    loadMap(`${folder}relief.png`),
   ]);
   albedo.colorSpace = SRGBColorSpace;
   return {
@@ -48,20 +46,14 @@ export async function loadLikeness(): Promise<Likeness | null> {
   };
 }
 
-async function loadHair(): Promise<Record<HairRegion, PackedStrands>> {
-  const response = await fetch(`${LIKENESS_FOLDER}hair.pack`);
+async function loadHair(folder: string): Promise<Record<string, PackedStrands>> {
+  const response = await fetch(`${folder}hair.pack`);
   if (!response.ok) throw new Error('The likeness has no hair.pack; make it with `pnpm pack-hair`');
-  const regions = readPack<Partial<Record<HairRegion, PackedStrands>>>(await response.arrayBuffer());
-  const region = (name: HairRegion) => {
-    const strands = regions[name];
-    if (!strands) throw new Error(`hair.pack has no "${name}"; run \`pnpm pack-hair\` again`);
-    return strands;
-  };
-  return Object.fromEntries(HAIR_REGIONS.map((name) => [name, region(name)])) as Record<HairRegion, PackedStrands>;
+  return readPack<Record<string, PackedStrands>>(await response.arrayBuffer());
 }
 
-async function loadMap(file: string): Promise<Texture> {
-  const map = await new TextureLoader().loadAsync(LIKENESS_FOLDER + file);
+async function loadMap(url: string): Promise<Texture> {
+  const map = await new TextureLoader().loadAsync(url);
   map.flipY = false;
   map.minFilter = LinearMipmapLinearFilter;
   map.anisotropy = 8;

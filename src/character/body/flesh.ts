@@ -2,7 +2,10 @@ import { smoothstep } from '../../geometry/sdf';
 import type { Rig } from '../rig/rig';
 import { BONE_INDEX, SOFT_BONES, type SoftBone } from '../rig/skeleton';
 import { mixWeights, type SkinWeights } from '../rig/skinning';
-import { Soft } from './soft';
+import { Soft, type Softness } from './soft';
+
+/** How each soft part of a body moves. */
+export type FleshLook = Record<SoftBone, Softness>;
 
 /** Where on the front of a jacket the cloth follows each soft part under it, from 0 to 1. */
 const COVERS: Record<SoftBone, (x: number, y: number) => number> = {
@@ -30,14 +33,13 @@ function boundTo(bone: SoftBone, count: number): SkinWeights {
   return skin;
 }
 
-/** His belly and chest lag behind his body a little and catch up again, still within two or three swings. */
+/** What is soft on his trunk lags behind his body a little and catches up again. */
 export class Flesh {
-  private readonly parts: Record<SoftBone, Soft> = {
-    paunch: new Soft({ perSecond: 2.7, damping: 0.42, give: 0.02 }),
-    breast: new Soft({ perSecond: 3.6, damping: 0.45, give: 0.009 }),
-  };
+  private readonly parts: Record<SoftBone, Soft>;
 
-  constructor(private readonly rig: Rig) {}
+  constructor(private readonly rig: Rig, { paunch, breast }: FleshLook) {
+    this.parts = { paunch: new Soft(paunch), breast: new Soft(breast) };
+  }
 
   /** Puts it at rest, for when he is moved in one jump. */
   settle(place: number): void {

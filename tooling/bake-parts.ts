@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
-import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { build, type Rolldown } from 'vite';
 import { readPack, writePack } from '../src/character/pack-file.ts';
+import { WORKERS } from './workers.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const CACHE = join(ROOT, 'node_modules/.cache/pang-v');
@@ -18,19 +18,31 @@ export interface BakedParts {
   sources: string[];
 }
 
-/** Makes all the geometry he and his clothes are built from and keeps it in one file, unless the same code has done so before. */
-export async function bakeParts(): Promise<BakedParts> {
-  const { code, sources } = await bundleBuilders();
+let lastBake: Promise<unknown> = Promise.resolve();
+
+/**
+ * Makes all the geometry a fighter and his clothes are built from and keeps it in one file, unless the same code has done so before.
+ * One bake waits for another, or two fighters would take twice the workers. Each reads the code when its turn comes, so edits made meanwhile are baked once.
+ */
+export function bakeParts(fighter: string): Promise<BakedParts> {
+  const bake = lastBake.then(() => bakeNow(fighter));
+  lastBake = bake.catch(() => undefined);
+  return bake;
+}
+
+async function bakeNow(fighter: string): Promise<BakedParts> {
+  const { code, sources } = await bundleBuilders(fighter);
   const hash = createHash('sha256').update(code).digest('hex').slice(0, 16);
-  const file = join(CACHE, `parts-${hash}.pack`);
-  if (!existsSync(file)) await makeAll(code, hash, file);
+  const file = join(CACHE, `${fighter}-${hash}.pack`);
+  if (!existsSync(file)) await makeAll(code, fighter, hash, file);
   return { hash, file, sources };
 }
 
 /** The builders and everything they need as one script for Node. */
-async function bundleBuilders(): Promise<{ code: string; sources: string[] }> {
+async function bundleBuilders(fighter: string): Promise<{ code: string; sources: string[] }> {
   const { output } = await build({
     root: ROOT, configFile: false, logLevel: 'warn',
+    resolve: { alias: { 'virtual:part-builders': join(ROOT, 'src/fighters', fighter, 'parts.ts') } },
     ssr: { noExternal: true },
     build: { ssr: join(import.meta.dirname, 'part-worker.ts'), write: false, minify: false, rolldownOptions: { output: { codeSplitting: false } } },
   }) as Rolldown.RolldownOutput;
@@ -38,9 +50,9 @@ async function bundleBuilders(): Promise<{ code: string; sources: string[] }> {
   return { code: chunk.code, sources: chunk.moduleIds.filter((id) => id.startsWith(join(ROOT, 'src'))) };
 }
 
-async function makeAll(code: string, hash: string, file: string): Promise<void> {
+async function makeAll(code: string, fighter: string, hash: string, file: string): Promise<void> {
   await mkdir(CACHE, { recursive: true });
-  const script = join(CACHE, `builders-${hash}.mjs`);
+  const script = join(CACHE, `${fighter}-${hash}.mjs`);
   await writeFile(script, code);
   const started = performance.now();
   const parts = await makeInWorkers(script);
@@ -48,19 +60,19 @@ async function makeAll(code: string, hash: string, file: string): Promise<void> 
   const unfinished = `${file}.${process.pid}`;
   await writeFile(unfinished, writePack(parts));
   await rename(unfinished, file);
-  await forgetOthers(hash);
-  console.log(`Tailored his clothes in ${((performance.now() - started) / 1000).toFixed(1)} s; they are kept in node_modules/.cache/pang-v`);
+  await forgetOthers(fighter, hash);
+  console.log(`Tailored the clothes of ${fighter} in ${((performance.now() - started) / 1000).toFixed(1)} s; they are kept in node_modules/.cache/pang-v`);
 }
 
-/** Clears out what earlier code made: nothing asks for it again, and it takes 50 MB each time. */
-async function forgetOthers(hash: string): Promise<void> {
-  const old = (await readdir(CACHE)).filter((name) => /\.(pack|mjs)$/.test(name) && !name.includes(hash));
+/** Clears out what earlier code made for him: nothing asks for it again, and it takes 50 MB each time. */
+async function forgetOthers(fighter: string, hash: string): Promise<void> {
+  const old = (await readdir(CACHE)).filter((name) => name.startsWith(`${fighter}-`) && !name.includes(hash));
   await Promise.all(old.map((name) => rm(join(CACHE, name), { force: true })));
 }
 
 /** The drapes take longest, so they go first and never wait behind quick parts. */
 const slowestFirst = (names: readonly string[]) => [...names].sort((a, b) => slowness(b) - slowness(a));
-const slowness = (name: string) => (/^(jacket|trousers)/.test(name) ? 1 : 0) + (/^hand/.test(name) ? 2 : 0);
+const slowness = (name: string) => (/^(jacket|trousers|shirt|shorts)/.test(name) ? 1 : 0) + (/^hand/.test(name) ? 2 : 0);
 
 async function makeInWorkers(script: string): Promise<Record<string, unknown>> {
   const parts: Record<string, unknown> = {};
@@ -78,7 +90,6 @@ async function makeInWorkers(script: string): Promise<Record<string, unknown>> {
     });
     worker.on('error', (error: Error) => reject(new Error(`Could not make ${making ?? 'any part'}: ${error.message}`, { cause: error })));
   });
-  const workers = Math.min(Math.max(availableParallelism() - 4, 2), 12);
-  await Promise.all(Array.from({ length: workers }, run));
+  await Promise.all(Array.from({ length: WORKERS }, run));
   return parts;
 }

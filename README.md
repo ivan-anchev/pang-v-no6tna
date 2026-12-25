@@ -1,6 +1,11 @@
 # pang-v
 
-A browser prototype of one fighter, Xiao Pang, for a side-camera fighting game. He stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, throws a quick straight right and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air. Built with TypeScript, three.js and Vite.
+A browser prototype of two fighters for a side-camera fighting game, alone or facing each other. Built with TypeScript, three.js and Vite.
+
+- **Xiao Pang** stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, throws a quick straight right and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air.
+- **No6tna** stands across from him in a T-shirt with one sleeve pushed up, shorts and trainers, with a smouldering joint between the finger and thumb of his right hand. He is lighter on his feet, jabs with his free left hand, and for his heavy takes two quick steps and kicks at head height. The same kick is a sweep from a crouch and a flying kick in a jump. And he takes a hit from the joint whenever there is a moment for it.
+
+Xiao Pang has the left side of the stage and No6tna the right. Together, neither can walk through the other.
 
 ## Run it
 
@@ -11,7 +16,9 @@ pnpm install
 pnpm dev        # http://localhost:5274
 ```
 
-The first start cuts and drapes his clothes, which takes 20 seconds or so, and says when it is ready. The result is kept in `node_modules/.cache/pang-v`, so later starts are immediate until the code that makes them changes.
+The first start cuts and drapes their clothes, which takes about a minute, and says when it is ready. The result is kept in `node_modules/.cache/pang-v`, so later starts are immediate until the code that makes them changes.
+
+Baking the clothes and running the tests each keep at most 4 processor cores busy. Set `PANG_V_WORKERS` to change that, as in `PANG_V_WORKERS=8 pnpm dev`; it counts for `pnpm dev`, `pnpm build` and `pnpm test` alike.
 
 | Command | What it does |
 |---|---|
@@ -21,57 +28,94 @@ The first start cuts and drapes his clothes, which takes 20 seconds or so, and s
 | `pnpm test` | Runs the unit tests |
 | `pnpm typecheck` | Checks types only |
 | `pnpm capture <folder> name="view=face"` | Saves views of the running page as PNGs, using the installed Chrome |
-| `pnpm pack-hair` | Packs the private `hair.glb` into the `hair.pack` the page loads. Run it whenever `hair.glb` changes |
+| `pnpm pack-human` | Makes the shared naked body from a copy of MakeHuman's files |
+| `pnpm pack-hair <fighter>` | Packs a fighter's private `hair.glb` into the `hair.pack` the page loads, as in `pnpm pack-hair no6tna`. Run it whenever `hair.glb` changes |
 
-His head comes from private files that are not in this repository. Without them the page still runs: he has no head, and a message says what is missing. See [His head](#his-head).
+The heads come from private files that are not in this repository. Without a fighter's files the page still runs: he has no head, a message says what is missing, and the other fighter is not affected. See [The heads](#the-heads).
 
 ## Controls
 
 | Key | Action |
 |---|---|
-| `A` `D` or `←` `→` | Walk back and forward while held |
+| `A` `D` or `←` `→` | Walk left and right while held: whichever is towards the opponent is forward |
 | `W` or `↑` | Jump, or jump back or forward with a walk key held |
-| `I` | Split leap: forward, or on the spot with back held |
+| `I` | Xiao Pang's split leap: forward, or on the spot with back held. No6tna has none, so for him the key does nothing and has no button |
 | `S` or `↓` | Crouch while held |
-| `J` | Light punch |
-| `K` | Heavy punch |
-| `L` | Smoke; a punch, a jump or a leap breaks it off |
+| `J` | Light: a quick punch |
+| `K` | Heavy: Xiao Pang's overhand punch, No6tna's kick |
+| `L` | His own trick: a smoke for Xiao Pang, a hit from the joint for No6tna. A strike, a jump or a leap breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
+| `5` `6` `7` | Xiao Pang, No6tna, both together |
+| `C` | With both on: hands the keys to the other man |
 | `G` | Sunglasses on or off |
 | Drag, scroll | Orbit, zoom |
 
-Punches and the smoke work standing, walking, crouching and in the air, and the crouched and airborne punches are moves of their own. A press that comes up to 0.15 s too early is kept and plays as soon as it can.
+Strikes and tricks work standing, walking, crouching and in the air, and the crouched and airborne strikes are moves of their own. A press that comes up to 0.15 s too early is kept and plays as soon as it can.
 
 The address can open the page on an exact picture. Options combine with `&`:
 
+- `#fighter=no6tna` picks who is there: `xiao-pang`, `no6tna` or `both`. The controls keep it up to date.
+- `#fighter=both&played=no6tna` says who the keys go to.
+- `#facing=right` turns a man who is alone to face `left` or `right`.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
-- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `smoke` or the leap's `open-arms`), in seconds. Either half can be left out.
+- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
 - `#sunglasses=off` takes them off.
 - `#bounce=off` stops surfaces lighting and shading each other, to see what that adds.
 
 ## How it is laid out
 
-- `src/character/` is everything about him. The rest of the page sees only what `index.ts` exports: `createXiaoPang()` and the `Fighter` it returns.
-  - `body`, `hands`, `outfit`, `props` make the geometry in code. `build` lists the parts, and `tooling/` makes them ahead of time.
-  - `cloth` moves his clothes on the graphics card, every frame. `body/flesh.ts`, `head/head-sway.ts`, `outfit/zip.ts` and `props/wind.ts` do the same for his belly, chest, cheeks, bun, zip puller and vapour.
-  - `head` loads the private likeness and moves his face: `face-moves.ts` names what it can do, `face.ts` keeps his eyes on whoever is in front of him, and `blinking.ts` blinks. `hair` turns its strands into ribbons on the graphics card.
-  - `rig` and `motion` hold the skeleton, the poses and the timing of each move. His punching arm is one chain of joint angles hanging off the chest; the guarding arm and the legs reach for targets.
-    - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and smokes; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in.
-    - `motion/moves` has one file per move, with a version for each stance where it needs one. `motion/blend.ts` carries any moment of one move into the start of another, and `motion/heft.ts` lets his trunk lag behind his hips.
-  - `materials` holds the skin, hair, cashmere, trainer and device shaders.
-- `src/stage/` is the studio, its lights, the cameras and the on-screen controls. `stage/picture.ts` is how a picture is taken. None of it knows how he is made.
+- `src/character/` is what every fighter shares. It knows none of them by name, and offers the rest of the page `createFighter(renderer, definition)` and the `Fighter` it returns.
+  - `definition.ts` says what makes a man himself. See [A fighter](#a-fighter).
+  - `body`, `hands`, `outfit`, `props` and `build` help make geometry in code, and `tooling/` makes it ahead of time. `body/human` is a whole naked body for a fighter whose skin shows: it is mixed and stretched to his measurements, stood on the skeleton, given hands that grip, and bent on the graphics card without joints going thin.
+  - `facing.ts` says which foot goes in front when he faces left or right. See [Facing](#facing).
+  - `cloth` moves clothes on the graphics card, every frame. `body/flesh.ts`, `head/swing.ts` and `hair/tail.ts` do the same for belly and chest, for cheeks and loose hair, and for a ponytail.
+  - `head` loads the private likeness and moves the face: `face-moves.ts` names what it can do, `face.ts` keeps the eyes on whoever is in front of him, and `blinking.ts` blinks. `hair` turns strands into ribbons on the graphics card.
+  - `rig` and `motion` hold the skeleton and what plays the moves.
+    - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a kick does, and then the legs see that through first. One that needs time in the air (`airTime`), as his flying kick does, waits for the floor when it is asked for too late in a jump. `motion/thrown-leg.ts` throws a leg from the hip.
+    - `motion/blend.ts` carries any moment of one move into the start of another, and `motion/heft.ts` lets his trunk lag behind his hips.
+  - `materials` holds the skin, hair, trainer and device shaders.
+- `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them.
+- `src/ring.ts` puts one fighter or both on the page, keeps two of them apart by how far each one's guard reaches (`src/character/standing-apart.ts`), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
+- `src/stage/` is the studio, its lights, the cameras and the on-screen controls. `stage/picture.ts` is how a picture is taken. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
+- `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair.
 
-- `tooling/` runs in Node: it bakes the parts, serves them and the private files, and packs his hair.
+### A fighter
+
+A fighter is a `FighterDefinition` in `src/fighters/<name>/index.ts`:
+
+| Field | What it says |
+|---|---|
+| `name`, `title`, `trick` | What the address and `local-assets/` call him, what the page calls him, and what the button calls his own trick |
+| `partsUrl` | Where to load the geometry baked from his `parts.ts`, which lists every part of him made in code |
+| `createRig` | The shared skeleton with his hands on it, and which of them holds something |
+| `moves` | His `MoveSet`: poses and timings for everything the legs and hands can do. A leap is optional: without one its key does nothing and its button isn't shown |
+| `flesh` | How freely his belly and chest give |
+| `head` | How his eyes look, cheeks, and how each region of his hair looks and moves |
+| `dress` | Puts his clothes and shoes on him, and hands back his sunglasses and anything that moves by itself |
+
+To add one, write that folder, add him and the way he faces to `ROSTER` in `src/fighters/index.ts`, and put his head in `local-assets/<name>/`. The tooling bakes any folder it finds there.
+
+Xiao Pang's folder shows a complete one. `motion/moves` has one file per move, with a version for each stance where it needs one. His punching arm is one chain of joint angles hanging off the chest; the guarding arm and the legs reach for targets.
+
+### Facing
+
+Poses are written once, for a man who guards with his left hand and has his left foot in front. The rig mirrors them for someone who holds something in his right hand. Facing left or right, a man turns his chest to the camera, so the foot away from it leads. When that isn't the foot of his guarding hand, `rig/switched.ts` makes the same moment with the other foot in front and leaves his arms as they were. So whatever he holds stays in the same hand either way round.
 
 ### Clothes
 
-Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in `motion/drape-poses.ts`. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. If a move shows a sleeve passing into the jacket, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
+Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in the fighter's `motion/drape-poses.ts`. He is draped facing each way, as his front foot, his arms and the camera's side of him change with it. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. If a move shows a sleeve passing into the jacket, or shorts coming through a shirt, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
 
-During play those drapes, blended and carried by his bones, say where the cloth would hang if he stood still. Every vertex is drawn there like a weight on a spring, so cloth lags, swings past and settles. Threads keep their length, his body and the garment underneath keep it out, and it strays at most a few centimetres, so it can't tear or blow up. A tab that was hidden goes on from where it was. Cloth squeezed between his arm and his side stays as close to both as it was draped, and slow movement rubs itself to a stop, so nothing quivers while he only breathes.
+The simulation leaves more small ripples than real cloth has. `outfit/finishing.ts` presses them out of each drape, as often as the garment's `pressed` says, and leaves the broad folds. To make a garment calmer, press it more, or raise its `firmness` so that it folds less often and larger. Too much of either and it looks like plastic.
 
-Seams, topstitching, pocket edges and zip teeth are strips of their own, sewn onto the cloth by `outfit/trims.ts`, and go wherever it goes. The knit and its loose fibres are in `materials/cashmere.ts`.
+During play those drapes, blended and carried by his bones, say where the cloth would hang if he stood still. Every vertex is drawn there like a weight on a spring, so cloth lags, swings past and settles. Threads keep the length they were draped to, his body and the garment underneath keep it out, and it strays at most a few centimetres, so it can't tear or blow up. A tab that was hidden goes on from where it was. Cloth squeezed between his arm and his side stays as close to both as it was draped, and slow movement rubs itself to a stop, so nothing quivers while he only breathes.
+
+Seams, topstitching, pocket edges and zip teeth are strips of their own, sewn onto the cloth by `outfit/trims.ts`, and go wherever it goes. Xiao Pang's knit and its loose fibres are in his `cloth/cashmere.ts`.
+
+### Ponytail
+
+No6tna's ponytail is a chain of ten points hanging from the tie. Each is pulled to where it would hang, more loosely towards the end, keeps its distance to the next and the curve it has at rest, and is kept off his neck, back and shoulders. Every hair in it is carried by the two points it is between.
 
 ### Detail by distance
 
@@ -79,7 +123,7 @@ From further than 2.4 m, which every whole-body view is, his head, hands, shoes 
 
 ### Loading
 
-All shaders are built at once, off the page's thread, before the first picture. In a browser that has never drawn him that takes about 4 seconds, and about 1 after that.
+All shaders are built at once, off the page's thread, before the first picture. In a browser that has never drawn a fighter that takes about 4 seconds, and about 1 after that.
 
 ### Light
 
@@ -95,16 +139,16 @@ The renderer is three.js's `WebGPURenderer`. We tried both in three.js 0.188, wi
 
 The machine was busy with other work, so the times only compare with each other. The cost is that a browser without WebGPU shows a message instead of him.
 
-## His head
+## The heads
 
-The head is reconstructed from private photos of a real person, so its files stay on the machines of people who have them. Git ignores `local-assets/`. The dev and preview servers read it from there, and a build never copies it into `dist/`. Never commit, upload or attach these files.
+Each head is reconstructed from private photos of a real person, so its files stay on the machines of people who have them. Git ignores `local-assets/`. The dev and preview servers read it from there, and a build never copies it into `dist/`. Never commit, upload or attach these files.
 
-`local-assets/xiao-pang/` holds five files, with units in centimetres, +z out of the face and +x to his left:
+`local-assets/xiao-pang/` and `local-assets/no6tna/` hold the same five files, with units in centimetres, +z out of the face and +x to his left:
 
 | File | Contents |
 |---|---|
 | `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and the morphs `aroundStick`, `pursed`, `blink` and `strain`), `teeth` and `gums`, and nodes `eyeL` and `eyeR` with a `radius` |
-| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `bun`, `beard` and `brows`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the hairline and round the ears; `beard` and `brows` have the skin's morphs that move them |
+| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `beard`, `brows` and either `bun` or `tail` and `frizz`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the hairline and round the ears; `beard` and `brows` have the skin's morphs that move them |
 | `hair.pack` | The same hairs, packed for the graphics card by `pnpm pack-hair`. The page loads this one |
 | `albedo.jpg` | Skin colour |
 | `relief.png` | Fine skin height, mid-grey where level |
@@ -113,8 +157,9 @@ They were made on one Mac by fitting a face model to the photos, projecting the 
 
 ## Licences
 
-Everything in the repository is made for it: no downloaded models, textures or sounds.
+Everything in the repository is made for it, with one exception: no other downloaded models, textures or sounds.
 
+- `src/character/body/human/human.pack` comes from the base body of [MakeHuman](https://github.com/makehumancommunity/makehuman), whose assets are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/body/human/LICENSE.md) says which version and what was kept.
 - [three.js](https://github.com/mrdoob/three.js), MIT, is the only runtime dependency. The light between surfaces, its denoiser, the smoothing over frames and the sharpening are its own add-ons, under the same licence.
-- The private `head.glb` is a fit of [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) Light, MIT, © 2020 USC Institute for Creative Technologies.
+- The private `head.glb` files are fits of [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) Light, MIT, © 2020 USC Institute for Creative Technologies.
 - [MediaPipe](https://github.com/google-ai-edge/mediapipe), Apache-2.0, measured the photos during that fit. Nothing of it ships.

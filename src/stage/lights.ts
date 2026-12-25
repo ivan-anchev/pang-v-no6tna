@@ -1,5 +1,6 @@
 import { BoxGeometry, Color, DirectionalLight, Mesh, MeshBasicMaterial, Scene, Vector3, type Texture } from 'three';
 import { PMREMGenerator, type WebGPURenderer } from 'three/webgpu';
+import { TOWARDS, type Facing } from '../character';
 import { castSoftShadows } from './soft-shadow';
 
 const KEY_LIGHT_AT = new Vector3(2.6, 4.2, 3.6);
@@ -9,6 +10,18 @@ const SHADOW_MAP_SIZE = 4096;
 /** Half the width of the picture the key light takes of him and his shadow, in metres. */
 const SHADOW_REACH = 2.6;
 
+interface Lamp {
+  colour: number;
+  intensity: number;
+  from: Vector3;
+}
+
+/** One behind him, and one behind whatever he looks at. */
+const RIMS: readonly Lamp[] = [
+  { colour: 0xcfe0ff, intensity: 2.2, from: new Vector3(-3.2, 3.0, -3.0) },
+  { colour: 0xffe3cc, intensity: 1.2, from: new Vector3(3.4, 2.2, -2.6) },
+];
+
 export interface Lights {
   /** The one big lamp in front. The set is lit by this one alone. */
   readonly key: DirectionalLight;
@@ -16,18 +29,29 @@ export interface Lights {
   readonly rims: readonly DirectionalLight[];
   /** Keeps the shadows sharp around whoever is `x` metres along the stage. */
   follow: (x: number) => void;
+  /** Puts them in front of men who face these ways. Two who face each other get the big one from halfway between. */
+  light: (facing: readonly Facing[]) => void;
 }
 
 export function createLights(): Lights {
   const key = createKeyLight();
-  const rims = [
-    createLight({ colour: 0xcfe0ff, intensity: 2.2, from: new Vector3(-3.2, 3.0, -3.0) }),
-    createLight({ colour: 0xffe3cc, intensity: 1.2, from: new Vector3(3.4, 2.2, -2.6) }),
-  ];
-  return { key, rims, follow: (x) => (key.position.x = KEY_LIGHT_AT.x + wholeTexels(x)) };
+  const rims = RIMS.map(createLight);
+  const at = new Vector3();
+  return {
+    key,
+    rims,
+    follow: (x) => (key.position.x = at.x + wholeTexels(x, at)),
+    light: (facing) => {
+      const way = facing.reduce((sum, each) => sum + TOWARDS[each], 0);
+      at.copy(KEY_LIGHT_AT).setX(KEY_LIGHT_AT.x * way);
+      key.position.copy(at);
+      key.target.position.set(0, 0.95, 0).sub(at);
+      for (const [i, rim] of rims.entries()) rim.position.copy(RIMS[i]!.from).multiply(new Vector3(way || 1, 1, 1));
+    },
+  };
 }
 
-function createLight({ colour, intensity, from }: { colour: number; intensity: number; from: Vector3 }): DirectionalLight {
+function createLight({ colour, intensity, from }: Lamp): DirectionalLight {
   const light = new DirectionalLight(colour, intensity);
   light.position.copy(from);
   return light;
@@ -45,27 +69,29 @@ function createKeyLight(): DirectionalLight {
   castSoftShadows(key, KEY_LAMP);
   // The lamp keeps looking the same way as it goes along with him.
   key.add(key.target);
-  key.target.position.set(0, 0.95, 0).sub(key.position);
   return key;
 }
 
 /** A step the shadow map can follow without its edges crawling: the light looks aslant, so a texel is this much further along the floor. */
-function wholeTexels(x: number): number {
+function wholeTexels(x: number, from: Vector3): number {
   const texel = (2 * SHADOW_REACH) / SHADOW_MAP_SIZE;
-  const across = Math.hypot(KEY_LIGHT_AT.x, KEY_LIGHT_AT.z) / KEY_LIGHT_AT.z;
+  const across = Math.hypot(from.x, from.z) / from.z;
   return Math.round(x / (texel * across)) * texel * across;
 }
 
-/** Light from all round: a small room of glowing panels, which the sunglasses mirror. */
-export function renderStudioLight(renderer: WebGPURenderer): Texture {
+/** Light from all round: a small room of glowing panels in front of men who face these ways, which their sunglasses mirror. */
+export function renderStudioLight(renderer: WebGPURenderer, facing: readonly Facing[]): Texture {
   const room = new Scene();
   room.background = new Color(0x1c1d20);
-  const panel = (size: [number, number, number], at: [number, number, number], colour: number, strength: number) => {
-    const material = new MeshBasicMaterial({ color: new Color(colour).multiplyScalar(strength) });
-    const mesh = new Mesh(new BoxGeometry(...size), material);
-    mesh.position.set(...at);
-    mesh.lookAt(0, 0, 0);
-    room.add(mesh);
+  const panel = (size: [number, number, number], [x, y, z]: [number, number, number], colour: number, strength: number) => {
+    // Two men share the light, so that each part of the room stays as bright as it is for one.
+    const material = new MeshBasicMaterial({ color: new Color(colour).multiplyScalar(strength / (x === 0 ? 1 : facing.length)) });
+    for (const way of x === 0 ? [1] : facing.map((each) => TOWARDS[each])) {
+      const mesh = new Mesh(new BoxGeometry(...size), material);
+      mesh.position.set(x * way, y, z);
+      mesh.lookAt(0, 0, 0);
+      room.add(mesh);
+    }
   };
   panel([4.5, 3, 0.1], [4.5, 4.2, 5], 0xfff4e6, 7);
   // A wide window at eye height: the sunglasses always have something to mirror.

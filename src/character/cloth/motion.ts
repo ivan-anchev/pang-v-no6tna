@@ -1,13 +1,14 @@
 import { Matrix4 } from 'three';
-import type { ComputeNode, Node } from 'three/webgpu';
+import type { ComputeNode, Node, UniformArrayNode } from 'three/webgpu';
 import {
   Fn, If, Loop, abs, clamp, dot, float, instanceIndex, length, max, min, mix, select, smoothstep, tanh, uint, uniform, uniformArray, vec3, vec4,
 } from 'three/tsl';
+import type { BodyPart } from '../body/body-part';
 import { BONE_NAMES } from '../rig/skeleton';
-import { BodyShapes, PART_COUNT, PER_PART } from './body-shapes';
-import { fours, vectors, wholeFours, type Fours, type Vectors, type WholeFours } from './buffers';
+import { BodyShapes, PER_PART } from './body-shapes';
+import type { ClothMemory, Fours, Vectors, WholeFours } from './buffers';
 import type { ClothLayout } from './layout';
-import type { WornGarment } from './worn';
+import type { WornGarment } from './worn-garment';
 
 /** Even, because each pass writes where the next one reads. */
 const PULLS = 6;
@@ -68,9 +69,9 @@ export class ClothMotion {
 
   private readonly matrices = BONE_NAMES.map(() => new Matrix4());
   private readonly bones = uniformArray<'mat4'>(this.matrices, 'mat4');
-  private readonly body = new BodyShapes();
-  private readonly bodyNow = uniformArray<'vec4'>(this.body.now, 'vec4');
-  private readonly bodyBefore = uniformArray<'vec4'>(this.body.before, 'vec4');
+  private readonly body: BodyShapes;
+  private readonly bodyNow: UniformArrayNode<'vec4'>;
+  private readonly bodyBefore: UniformArrayNode<'vec4'>;
   /** Per garment, how close he is to each pose it was draped in. */
   private readonly closeness: number[][];
   private readonly frame = uniform(1 / 60);
@@ -78,13 +79,15 @@ export class ClothMotion {
   private readonly drop: ComputeNode;
   private readonly steps: Step[] = [];
 
-  constructor(worn: readonly WornGarment[], private readonly cloth: ClothLayout) {
+  constructor(worn: readonly WornGarment[], private readonly cloth: ClothLayout, private readonly wearerBody: readonly BodyPart[], memory: ClothMemory) {
     const { count } = cloth;
-    [this.at, this.spare, this.started, this.velocity] = [vectors(count), vectors(count), vectors(count), vectors(count)];
-    [this.hanging, this.hungBefore] = [vectors(count), vectors(count)];
-    [this.traits, this.links, this.spans] = [fours(cloth.traits), fours(cloth.links), wholeFours(cloth.spans)];
-    this.closeness = worn.map(({ poses }) => poses.map(() => 0));
-    this.follow = worn.map((garment, g) => this.followBody(garment, g));
+    this.body = new BodyShapes(wearerBody);
+    [this.bodyNow, this.bodyBefore] = [uniformArray<'vec4'>(this.body.now, 'vec4'), uniformArray<'vec4'>(this.body.before, 'vec4')];
+    [this.at, this.spare, this.started, this.velocity] = [memory.vectors(count), memory.vectors(count), memory.vectors(count), memory.vectors(count)];
+    [this.hanging, this.hungBefore] = [memory.vectors(count), memory.vectors(count)];
+    [this.traits, this.links, this.spans] = [memory.fours(cloth.traits), memory.fours(cloth.links), memory.wholeFours(cloth.spans)];
+    this.closeness = worn.map(({ postures }) => postures.map(() => 0));
+    this.follow = worn.map((garment, g) => this.followBody(garment, g, memory));
     this.drop = this.dropInPlace();
   }
 
@@ -124,13 +127,13 @@ export class ClothMotion {
   }
 
   /** Where a garment would hang if he had always stood like this: its drapes blended by how close he is to each pose, and carried by his bones. */
-  private followBody({ garment: { cloth }, drapes }: WornGarment, g: number): ComputeNode {
+  private followBody({ garment: { cloth }, drapes }: WornGarment, g: number, memory: ClothMemory): ComputeNode {
     const count = cloth.hold.length;
     const hung = new Float32Array(count * drapes.length * 4);
     drapes.forEach((drape, d) => {
       for (let v = 0; v < count; v++) hung.set(drape.subarray(v * 3, v * 3 + 3), (d * count + v) * 4);
     });
-    const [drapeAt, weightOf, boneOf] = [fours(hung), fours(cloth.skin.weights), wholeFours(Uint32Array.from(cloth.skin.indices))];
+    const [drapeAt, weightOf, boneOf] = [memory.fours(hung), memory.fours(cloth.skin.weights), memory.wholeFours(Uint32Array.from(cloth.skin.indices))];
     const closeness = uniformArray<'float'>(this.closeness[g]!, 'float');
     return Fn(() => {
       const inBind = vec3(0).toVar();
@@ -188,8 +191,9 @@ export class ClothMotion {
         const there = source.element(uint(link.x)).toVar();
         const across = there.xyz.sub(here.xyz).toVar();
         const apart = max(length(across), 1e-6).toVar();
-        const excess = apart.sub(link.y).toVar();
-        const hangsApart = length(this.hanging.element(uint(link.x)).xyz.sub(hangs));
+        const hangsApart = length(this.hanging.element(uint(link.x)).xyz.sub(hangs)).toVar();
+        // Drawn back to the lengths it was cut to instead, it would ripple wherever it was draped smoother than that.
+        const excess = apart.sub(hangsApart).toVar();
         const roomToPush = smoothstep(CRUSHED.wholly, CRUSHED.notAtAll, hangsApart.div(link.y));
         const stiffness = select(excess.greaterThan(0), link.z, link.w.mul(roomToPush)).toVar();
         // Whatever is sewn on stays put, so its neighbour goes the whole way.
@@ -211,7 +215,7 @@ export class ClothMotion {
       const place = hangs.add(withinGive(here.xyz.sub(hangs).toVar(), give)).toVar();
       If(here.w.greaterThan(0.5), () => {
         const underneath = float(this.spans.element(instanceIndex).w).mul(1e-4).toVar();
-        Loop(PART_COUNT, ({ i }) => {
+        Loop(this.wearerBody.length, ({ i }) => {
           const slot = i.mul(PER_PART).toVar();
           const endAt = (offset: number) => mix(this.bodyBefore.element(slot.add(offset)), this.bodyNow.element(slot.add(offset)), to).toVar();
           const [start, end] = [endAt(0), endAt(1)];

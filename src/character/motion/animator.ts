@@ -1,10 +1,9 @@
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { addPose, type Pose } from '../rig/pose';
-import { GUARD } from './guard';
-import { HandsLayer, type ActName, type Hands } from './hands';
+import { HandsLayer } from './hands';
 import { Heft } from './heft';
-import { withIdle } from './idle';
-import { LegsLayer, type Held, type Leaving, type Legs } from './legs';
+import { LegsLayer, type AskedLegs, type Held, type Leaving, type Legs, type Room } from './legs';
+import type { ActName, Hands, MoveSet } from './move-set';
 
 /** What plays once when asked for. */
 export type Press = ActName | Leaving;
@@ -16,26 +15,32 @@ export interface Doing {
 }
 
 /** One moment of a pairing, with how long each half has been at it, in seconds. */
-export interface Moment extends Doing {
+export interface Moment {
+  legs: AskedLegs;
+  hands: Hands;
   legsTime: number;
   handsTime: number;
 }
 
 /**
  * Decides what he does and where he stands. His legs hold him up in some pose and place, and what his upper body does
- * is added to that. The two only meet at the start of something: a punch is thrown to suit the stance he is in
- * and may take a step with it if he is standing still, and leaving the floor breaks off a smoke. The idle's sway and the drag of his own weight go on top of everything.
+ * is added to that. The two only meet at the start of something: a blow is thrown to suit the stance he is in, a punch
+ * may take a step with it if he is standing still, a kick takes his legs along, and leaving the floor breaks off a trick. The idle's sway and the drag of his own weight go on top of everything.
  */
 export class Animator {
-  private readonly legs = new LegsLayer((how) => this.hands.onTakeOff(how));
-  private readonly hands = new HandsLayer({
-    stance: () => this.legs.stance,
-    onFootwork: (footwork) => this.legs.stepAlong(footwork),
-  });
+  private readonly legs: LegsLayer;
+  private readonly hands: HandsLayer;
   private readonly heft = new Heft();
   private idleTime = 0;
 
-  constructor() {
+  constructor(private readonly moves: MoveSet) {
+    this.legs = new LegsLayer(moves, (how) => this.hands.onTakeOff(how));
+    this.hands = new HandsLayer(moves, {
+      stance: () => this.legs.stance,
+      untilLanding: () => this.legs.untilLanding,
+      carried: (ahead) => this.legs.poseIn(ahead),
+      onFootwork: (footwork) => this.legs.stepAlong(footwork),
+    });
     this.heft.settle(this.bearing(), this.place);
   }
 
@@ -50,18 +55,23 @@ export class Animator {
 
   /** How far forward his weight is, in the same metres. It glides where `place` steps. */
   get whereabouts(): number {
-    return this.legs.place + this.legs.poseIn(0).hips[2] - GUARD.hips[2];
+    return this.legs.place + this.legs.poseIn(0).hips[2] - this.moves.guard.hips[2];
   }
 
   /** How far his hips are above where they are in his guard, in metres; below it is negative. */
   get rise(): number {
-    return this.legs.poseIn(0).hips[1] - GUARD.hips[1];
+    return this.legs.poseIn(0).hips[1] - this.moves.guard.hips[1];
   }
 
   /** Starts a move at once, or as soon as he can if that is within a moment. */
   press(press: Press): void {
     if (press === 'jump' || press === 'leap') this.legs.takeOff(press);
     else this.hands.start(press);
+  }
+
+  /** Says how far he may go. */
+  keepWithin(room: Room): void {
+    this.legs.room = room;
   }
 
   /** Says what is held. */
@@ -80,12 +90,14 @@ export class Animator {
   seek({ legs, legsTime, hands, handsTime }: Moment): void {
     this.legs.seek(legs, legsTime);
     this.hands.seek(hands, handsTime);
+    const { footwork } = this.hands;
+    if (footwork?.seenThrough) this.legs.seekStrike(footwork, handsTime);
     this.idleTime = legs === 'stand' || legs === 'crouch' ? legsTime : 0;
     this.heft.settle(this.bearing(), this.place);
   }
 
   pose(): Pose {
-    return withIdle(this.heft.weighDown(this.bearing()), this.idleTime);
+    return addPose(this.heft.weighDown(this.bearing()), this.moves.idle(this.idleTime));
   }
 
   /** How he carries himself, before the idle and his weight have their say. */

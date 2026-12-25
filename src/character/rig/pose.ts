@@ -38,6 +38,11 @@ export interface Pose {
   /** [heel lift, turn out to his left, knee drift to his left] */
   footTurnL: Vec3;
   footTurnR: Vec3;
+  /**
+   * [how far the left leg, and how far the right one, has left its stance for a kick, 0 to 1, unused]. At 1 the foot is where its ankle
+   * is and hangs from its shin instead of being level with the floor, and his trunk and arms go with that leg.
+   */
+  kick: Vec3;
   /** [how far the left hand has brought the IQOS's stick to his lips, 0 to 1, unused, unused]. At 1 it stays there wherever his head goes. */
   stickToLips: Vec3;
   /** [lips closed round the stick, lips pursed to blow, breath blown out], each 0 to 1. */
@@ -45,6 +50,15 @@ export interface Pose {
   /** [strain of throwing his weight into something, how far his lids have come down, unused], each 1 at most. Below 0 his brows ease up and his eyes open wider than the face he was photographed with. */
   face: Vec3;
 }
+
+/** How his skeleton is posed: `arms` is the pose his arms hang from, which is another one when his feet are switched. */
+export interface Posture {
+  pose: Pose;
+  arms: Pose;
+}
+
+/** Just as it is written. */
+export const asWritten = (pose: Pose): Posture => ({ pose, arms: pose });
 
 export type Channel = keyof Pose;
 export type PartialPose = Partial<Pose>;

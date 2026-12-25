@@ -17,4 +17,6 @@ export interface Follower {
   advance: (seconds: number, stance: Stance) => void;
   /** He has been put here in one jump, and it is as if he had always been. */
   settle: (stance: Stance) => void;
+  /** Gives back the memory it has on the graphics card, if it has any there of its own. */
+  dispose?: () => void;
 }

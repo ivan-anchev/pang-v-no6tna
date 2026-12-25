@@ -1,71 +1,77 @@
 import {
-  BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, Object3D, type BufferGeometry,
+  BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, Object3D, type BufferGeometry, type Material, type SkinnedMesh,
 } from 'three';
-import type { Node } from 'three/webgpu';
-import { float, smoothstep } from 'three/tsl';
 import { bindNeck } from '../body/neck';
+import type { HeadLook } from '../definition';
+import { Detail } from '../detail';
+import type { Follower } from '../following';
 import { coarserTriangles } from '../../geometry/coarser';
 import { createHair } from '../hair/create-hair';
-import { HairMotion } from '../materials/hair';
-import { createEyeball } from '../props/eyes';
-import { CENTIMETRE, HEAD_ORIGIN } from './head-space';
+import { letPageDraw } from '../let-page-draw';
+import { HairOnFace } from '../materials/hair';
+import { createSkinMaterial } from '../materials/skin';
+import { skinRelief } from '../materials/textures';
+import { createEyeball, type EyeLook } from '../props/eyes';
 import { cheekShare } from './cheeks';
+import { Face } from './face';
+import { CENTIMETRE } from './head-space';
 import type { Likeness } from './load-likeness';
-
-/** Where the bun starts and how far back it goes, along z in head space. */
-const [TIED_AT, FURTHEST_BACK] = [-8.6, -14.5];
+import { Swing } from './swing';
 
 /** Teeth as they look in the shade of a mouth that hardly opens. */
 const BEHIND_HIS_LIPS = 0x4a3a30;
 
-/** Everything on the head that isn't skin, in head space. */
-export interface HeadFittings {
-  object: Group;
-  eyes: Object3D[];
+export interface Head {
+  /** Everything on the head that isn't skin, in head space. */
+  fittings: Group;
   /** Teeth, gums and tongue, which only show from close by. */
   insideMouth: Object3D;
-  /** Swings what hangs loose at the back of his head. */
-  hair: HairMotion;
-  /** Moves the beard with the mouth and cheeks it grows on. */
-  beard: HairMotion;
+  detail: Detail;
+  followers: readonly Follower[];
 }
 
-export function createHeadFittings(likeness: Likeness): HeadFittings {
-  const object = new Group();
-  const [hair, face] = [new HairMotion(), new HairMotion()];
-  const { scalp, loose, bun, beard, brows } = likeness.strands;
-  const eyes = likeness.eyes.map(placeEyeball);
+/** Puts a head together, piece by piece so that the page never stands still for long. `wear` ties its skin to his bones. */
+export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin: BufferGeometry, material: Material) => SkinnedMesh): Promise<Head> {
+  const cheeks = new Swing(look.space, look.cheeks);
+  const skin = wear(bindSkin(likeness.skin, look), createSkinMaterial(skinRelief('face'), {
+    face: { ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) },
+  }));
+  const detail = new Detail(skin.geometry, coarserSkin(skin.geometry));
+  const eyes: Mesh[] = [];
+  for (const anchor of likeness.eyes) {
+    await letPageDraw();
+    eyes.push(placeEyeball(anchor, look.eyes));
+  }
+  await letPageDraw();
   const insideMouth = new Group().add(
     new Mesh(likeness.teeth, new MeshPhysicalMaterial({ color: BEHIND_HIS_LIPS, roughness: 0.5, envMapIntensity: 0.2 })),
     new Mesh(likeness.gums, new MeshPhysicalMaterial({ color: 0x5a2522, roughness: 0.4 })),
   );
-  object.add(
-    ...eyes,
+  const { regions, worn, followers } = look.createHair(cheeks);
+  const onFace = new HairOnFace();
+  const hair = Object.entries(regions).map(([region, hairLook]) => {
+    const strands = likeness.strands[region];
+    if (!strands) throw new Error(`hair.pack has no "${region}"; run \`pnpm pack-hair\` again`);
+    return createHair(strands, hairLook, onFace);
+  });
+  return {
+    fittings: new Group().add(...eyes, insideMouth, ...hair, ...worn),
     insideMouth,
-    createHair(scalp, { shine: 0.85, cover: 2, body: 'mass', loose: combedDown }, hair),
-    createHair(loose, { shine: 0.9, cover: 1, body: 'wisps', loose: flyaway }, hair),
-    createHair(bun, { shine: 0.85, cover: 2, body: 'mass', loose: hanging }, hair),
-    createHair(beard, { shine: 0.35, cover: 1, body: 'wisps', loose: cheekShare }, face),
-    createHair(brows, { shine: 0.35, cover: 1, body: 'wisps', loose: combedDown }, hair),
-  );
-  return { object, eyes, insideMouth, hair, beard: face };
+    detail,
+    followers: [new Face({ skin, eyes }), cheeks, onFace, ...followers],
+  };
 }
 
-const combedDown = () => float(0);
-/** The bun gives more the further it hangs out from where it is tied. */
-const hanging = (at: Node<'vec3'>) => smoothstep(FURTHEST_BACK, TIED_AT, at.z).oneMinus();
-const flyaway = (_at: Node<'vec3'>, along: Node<'float'>) => along.mul(along).mul(0.8);
-
-function placeEyeball(anchor: Object3D): Mesh {
-  const eye = createEyeball(anchor.userData['radius']);
+function placeEyeball(anchor: Object3D, look: EyeLook): Mesh {
+  const eye = createEyeball(anchor.userData['radius'], look);
   eye.position.copy(anchor.position);
   return eye;
 }
 
 /** Moves the skin into character space and ties it to the bones. */
-export function bindSkin(skin: BufferGeometry): BufferGeometry {
-  const geometry = skin.clone().scale(CENTIMETRE, CENTIMETRE, CENTIMETRE).translate(...HEAD_ORIGIN);
-  const { indices, weights } = bindNeck(geometry.getAttribute('position').array);
+function bindSkin(skin: BufferGeometry, { space, neck }: HeadLook): BufferGeometry {
+  const geometry = skin.clone().scale(CENTIMETRE, CENTIMETRE, CENTIMETRE).translate(...space.origin);
+  const { indices, weights } = bindNeck(geometry.getAttribute('position').array, neck);
   for (const morphs of Object.values(geometry.morphAttributes))
     for (const morph of morphs) (morph as BufferAttribute).applyMatrix4(new Matrix4().makeScale(CENTIMETRE, CENTIMETRE, CENTIMETRE));
   geometry.setAttribute('skinIndex', new BufferAttribute(indices, 4));
@@ -77,7 +83,7 @@ export function bindSkin(skin: BufferGeometry): BufferGeometry {
 const TOO_SMALL_FROM_AFAR = 0.0035;
 
 /** The triangles of his skin that show from far off. */
-export function coarserSkin(skin: BufferGeometry): Uint32Array {
+function coarserSkin(skin: BufferGeometry): Uint32Array {
   const [positions, normals, uvs] = ['position', 'normal', 'uv'].map((name) => skin.getAttribute(name).array as Float32Array);
   return coarserTriangles({ positions: positions!, normals: normals!, uvs: uvs!, indices: Uint32Array.from(skin.index!.array) }, TOO_SMALL_FROM_AFAR);
 }

@@ -66,6 +66,41 @@ export function mixWeights(from: SkinWeights, to: SkinWeights, share: (vertex: n
   return result;
 }
 
+/** The same binding to other bones: `to` says which one takes over from each. Bones that become one add up. */
+export function regrouped(skin: SkinWeights, to: readonly number[]): SkinWeights {
+  const result: SkinWeights = { indices: new Uint16Array(skin.indices.length), weights: new Float32Array(skin.weights.length) };
+  const perBone = new Map<number, number>();
+  for (let v = 0; v < skin.weights.length / 4; v++) {
+    perBone.clear();
+    for (let slot = v * 4; slot < v * 4 + 4; slot++) {
+      const bone = to[skin.indices[slot]!]!;
+      perBone.set(bone, (perBone.get(bone) ?? 0) + skin.weights[slot]!);
+    }
+    writeStrongest(result, v, perBone);
+  }
+  return result;
+}
+
+/** The binding of points that are each a blend of those `skin` is for. */
+export function blendWeights(skin: SkinWeights, blends: readonly (readonly (readonly [from: number, weight: number])[])[]): SkinWeights {
+  const result: SkinWeights = { indices: new Uint16Array(blends.length * 4), weights: new Float32Array(blends.length * 4) };
+  const perBone = new Map<number, number>();
+  blends.forEach((blend, v) => {
+    perBone.clear();
+    for (const [from, share] of blend) addWeights(perBone, skin, from, share);
+    writeStrongest(result, v, perBone);
+  });
+  return result;
+}
+
+/** The binding of the vertices listed, in that order. */
+export function pickWeights({ indices, weights }: SkinWeights, vertices: readonly number[]): SkinWeights {
+  return {
+    indices: Uint16Array.from(vertices.flatMap((v) => [...indices.subarray(v * 4, v * 4 + 4)])),
+    weights: Float32Array.from(vertices.flatMap((v) => [...weights.subarray(v * 4, v * 4 + 4)])),
+  };
+}
+
 /** The blended bone matrix of a vertex, row by row in `out` (3 × 4). */
 function blendMatrix(out: Float64Array, skin: SkinWeights, matrices: readonly Matrix4[], vertex: number): void {
   out.fill(0);
