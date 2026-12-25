@@ -20,7 +20,7 @@ export interface Blows {
 }
 
 /** How thick a fist is round the line from the wrist to its front, and a shoe round its sole, in metres. */
-const FIST = 0.04;
+const FIST = 0.03;
 const SHOE = 0.045;
 /** Where the tip of a shoe is, in the bind pose. */
 const TIP = { y: 0.045, z: 0.125 };
@@ -41,11 +41,17 @@ export function blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: read
     const reachIn = (stance: Stance) => (time: number) => {
       animator.seek({ ...AT_REST, ...HELD[stance](time), hands: force, handsTime: time });
       rig.apply(postureFacing(facing, rig.guards, animator.pose(), moves.guard));
-      return new Vector3(...to).applyMatrix4(rig.carriedBy(bone)).z;
+      return stretch(new Vector3(...to).applyMatrix4(rig.carriedBy(bone)), new Vector3().setFromMatrixPosition(rig.placement('hips')));
     };
     return { parts, when: Object.fromEntries(STANCES.map((stance) => [stance, strikeWindow(reachIn(stance), moves.acts[force][stance].duration)])) as Record<Stance, StrikeWindow> };
   };
   return Object.fromEntries(FORCES.map((force) => [force, blows(force)])) as Record<Force, Blows>;
+}
+
+/** How far out he has it: ahead of him, or as far to a side, as a sweep is still on its way there. Behind him it is less than nothing. */
+function stretch(at: Vector3, hips: Vector3): number {
+  const ahead = at.z - hips.z;
+  return ahead < 0 ? ahead : hips.z + Math.hypot(at.x - hips.x, ahead);
 }
 
 /** From his wrist to the front of his fingers. */

@@ -11,7 +11,7 @@ const UNDER_WAY = 0.3;
 /** Until it is this near to as far as it gets, in metres, and on its way back. */
 const ALL_THE_WAY = 0.01;
 
-/** Finds it in the move itself: `reachAt` says how far ahead of him his fist or foot is at each moment of an act that lasts `duration`. */
+/** Finds it in the move itself: `reachAt` says how far out from him his fist or foot is, less than 0 when it is behind him, at each moment of an act that lasts `duration`. */
 export function strikeWindow(reachAt: (time: number) => number, duration: number): StrikeWindow {
   const reach = Array.from({ length: Math.floor(duration / LOOK) }, (_, i) => reachAt(i * LOOK));
   const speed = reach.map((ahead, i) => ahead - (reach[i - 1] ?? ahead));
