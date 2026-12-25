@@ -89,7 +89,8 @@ export const T_SHIRT: GarmentPattern = {
     const onSleeve = smoothstep(0, 0.08, downSleeve(x, y, z));
     return { along: 1 + spare * (0.03 + 0.02 * onSleeve), across: 1 + spare * 0.03 - ROLL_PULLS * nearRoll(x, y, z) };
   },
-  firmness: (x, y, z) => 0.05 + 0.35 * nearNeck(x, y, z),
+  // Any softer, and it gathers into many small folds instead of a few long ones.
+  firmness: (x, y, z) => lerp(0.45, 0.4, nearNeck(x, y, z)),
   hold: (x, y, z) => Math.max(nearNeck(x, y, z), 0.12 * nearRoll(x, y, z), SHAPE_MEMORY),
   give: (x, y, z) => {
     const onShoulders = smoothstep(1.42, 1.48, y) * smoothstep(0.1, 0, downSleeve(x, y, z));
@@ -125,6 +126,7 @@ export const T_SHIRT: GarmentPattern = {
   bind: (positions) => mixWeights(bindToBody(positions, inCuttingStance(ABOVE_LEGS)), bindNeck(positions, NECK), (v) => (
     nearNeck(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!)
   )),
+  pressed: 8,
   overHips: 0.02,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };

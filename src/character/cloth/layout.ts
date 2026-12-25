@@ -13,7 +13,7 @@ export interface ClothLayout {
   traits: Float32Array;
   /** Per vertex: where its links start, where the ones along threads end, where they all end, and the room for clothes underneath in tenths of a millimetre. */
   spans: Uint32Array;
-  /** Per link: the vertex at the other end, how far off it should be, and how hard the fabric pulls when it is further and pushes when it is nearer. */
+  /** Per link: the vertex at the other end, how far off it was cut to be, and how hard the fabric pulls when it is further and pushes when it is nearer. */
   links: Float32Array;
 }
 

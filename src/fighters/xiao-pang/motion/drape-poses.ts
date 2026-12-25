@@ -4,7 +4,7 @@ import {
 } from './moves/attacks';
 import { MOVES } from '.';
 import { GUARD } from './guard';
-import { LEAPING_UP, SPLIT } from './moves/leap';
+import { LEAPING_UP, OPENING_OUT, SPLIT } from './moves/leap';
 import { DRAWING } from './moves/smoke';
 import { CROUCHED, TUCKED } from './moves/stances';
 import { AT_REST, Animator, type Moment } from '../../../character/motion/animator';
@@ -44,5 +44,5 @@ export const JACKET_DRAPES = {
 export const TROUSER_DRAPES = {
   lunging: [HEAVY_WINDUP, HEAVY_REACH],
   low: [CROUCHED, TUCKED],
-  leaping: [LEAPING_UP, SPLIT],
+  leaping: [LEAPING_UP, OPENING_OUT, SPLIT],
 } satisfies Record<string, readonly Pose[]>;
