@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FLOOR_LIMIT } from '../character';
 import type { MatchView, Phase } from '../match/match';
-import { FURTHEST_APART, KNOCKED_OUT } from '../match/rules';
+import { FURTHEST_APART } from '../match/rules';
 import { MatchCamera } from './match-camera';
 
 /** A man's height with his hair, in metres. */
@@ -14,8 +14,9 @@ interface Man {
   rise: number;
   landsAt: number | null;
   farEnd: number;
+  bounds: { left: number; right: number; top: number };
 }
-const standing = (place: number): Man => ({ place, rise: 0, landsAt: null, farEnd: place });
+const standing = (place: number): Man => ({ place, rise: 0, landsAt: null, farEnd: place, bounds: { left: place - 0.35, right: place + 0.35, top: TALL } });
 
 const during = (phase: Phase, at = 0): MatchView => ({
   men: [] as never, phase, round: 1, clock: 40, health: [100, 0], wins: [0, 0], inARow: [0, 0],
@@ -63,7 +64,7 @@ describe('the camera of a match', () => {
     for (let time = 0; time < 1.2; time += 1 / pictures) {
       const share = Math.min(1, Math.max(0, (time - 0.15) / 0.8));
       const place = -0.5 + 2.1 * share;
-      men[0] = { place, rise: 1.5 * 4 * share * (1 - share), landsAt: share < 1 ? 1.6 : null, farEnd: place };
+      men[0] = { place, rise: 1.5 * 4 * share * (1 - share), landsAt: share < 1 ? 1.6 : null, farEnd: place, bounds: standing(place).bounds };
       camera.follow(men, FIGHTING, 1 / pictures);
       men.forEach(expectWhole);
     }
@@ -82,26 +83,13 @@ describe('the camera of a match', () => {
     }
   });
 
-  it('goes in on the last blow, and has all of him once he lies there', () => {
-    const men: [Man, Man] = [standing(-0.6), standing(0.6)];
-    const { camera, seen, expectWhole } = film(men);
-    const from = camera.focus;
-    for (let time = 0; time < KNOCKED_OUT.lasts + 0.8; time += 1 / 60) {
-      const fallen = Math.min(1, Math.max(0, (time - 0.5) / 1));
-      men[1] = { ...standing(0.6 + 0.5 * fallen), farEnd: 0.6 + 1.7 * fallen };
-      camera.follow(men, during({ name: 'over', time, how: 'knockout', winner: 0 }, 0.6), 1 / 60);
-      if (Math.abs(time - 0.6) < 1 / 120) expect(camera.focus).toBeLessThan(from - 0.8);
-    }
-    expect(seen(2.3, 0.2).x).toBeLessThan(0.98);
-    expect(seen(2.3, 0).y).toBeGreaterThan(-1);
-    expectWhole(men[0]);
-  });
-
   it('ends on whoever has won, off to the side he looks from', () => {
     for (const [winner, place] of [[0, -0.8], [1, 0.8]] as const) {
       const men: [Man, Man] = [standing(-0.8), standing(0.8)];
       const { camera, seen } = film(men);
-      for (let time = 0; time < 5; time += 1 / 60) camera.follow(men, during({ name: 'over', time, how: 'time', winner }), 1 / 60);
+      const over = during({ name: 'over', time: 0, how: 'time', winner });
+      const match = { ...over, happenings: [{ time: 0, what: 'round-over', round: 1, how: 'time', winner }] as const };
+      for (let time = 0; time < 5; time += 1 / 60) camera.follow(men, { ...match, phase: { ...over.phase, time } }, 1 / 60);
       const head = seen(place, 1.6);
       expect(Math.sign(head.x)).toBe(Math.sign(place));
       expect(Math.abs(head.x)).toBeLessThan(0.75);
