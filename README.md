@@ -47,7 +47,7 @@ The page opens on it. Pick one or two players, how strong the computer is, and w
 
 Keys go by where they are on the keyboard, whatever is printed on them. A player who is alone has both halves of the keyboard. `Escape` pauses, and so does hiding the tab.
 
-- **Health.** Each starts a round with 100. A light takes 5 and a heavy 12, a quarter more on the head and a little less on the legs.
+- **Health.** Each starts a round with 100. A light takes 5 and a heavy 12, two fifths more on the head and a tenth less on the legs.
 - **Guarding.** Hold away from the other man and he shuts his guard when a blow is on its way. On his feet he stops high blows and those out of the air, crouching he stops low ones. A guarded light costs nothing and a guarded heavy 2, but a guarded blow never finishes anybody. With nothing coming, he just walks back.
 - **Strings.** A light that lands goes on into another light or a heavy, if it is pressed in time. Each further blow takes off less and holds him shorter, and the sixth in a row puts him on the floor, where nobody can hit him.
 - **Getting tired.** With less than 45 health left a man begins to show it: he sinks into his knees, breathes hard and lets his hands drop, more so the less he has. It is only how he looks: he is no slower and hits no softer.
@@ -149,7 +149,7 @@ Poses are written once, for a man who guards with his left hand and has his left
 
 - Each man says where he can be hit (head, chest, belly and legs, as shapes on his bones) and what he strikes with (`Presence`). His forearms and hands stop nothing, and his upper arms count as his chest. A fist, or a foot with its shin, counts from when it sets out until it is as far out as it gets. `motion/strike-window.ts` finds that in the move itself, so a changed attack needs no numbers changed here.
 - `Referee` follows both men from one look to the next, along the whole way they went. Each attack lands once, on the zone it reaches first.
-- `Exchange` moves the men on in steps of 1/240 s, so a hit is the same at any frame rate. It stops them where a blow lands, freezes both for a moment, and tells the one who was hit. The one who struck starts back from there, so nothing goes on through the other man. Health, blocking and rounds can be built on what it reports.
+- `Exchange` moves the men on in steps of 1/240 s, so a hit is the same at any frame rate. It stops them where a blow lands, freezes both for a moment, and tells the one who was hit. A quick punch and a crouched heavy start back from there; a heavy thrown on his feet or in the air goes on through where the other man was, who is on his way out of it. Health, blocking and rounds can be built on what it reports.
 
 A blow breaks off whatever a man is doing. Which reaction he plays depends on the zone, the force and whether he is standing or crouching, and which way his head and trunk go depends on where the blow came from. Two take him to the floor: a heavy blow to the legs, and any blow in the air. From then until he is back on his feet he can't be hit (`canBeHit`), and nobody can stand where he is going to get up.
 

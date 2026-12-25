@@ -36,7 +36,7 @@ const weary: Sway = (time) => {
   const late = wave(time, 4, -0.8);
   const roll = wave(time, 1) + 0.35 * wave(time, 2, 1.4);
   return {
-    hips: [0.034 * roll, -0.065 + 0.01 * breath, -0.075 + 0.012 * wave(time, 1, 1.3)],
+    hips: [0.034 * roll, -0.065 + 0.01 * breath, -0.012 + 0.012 * wave(time, 1, 1.3)],
     hipsTurn: [0.06, 0.03 * roll, 0.035 * roll],
     torsoTurn: [0.24 - 0.065 * breath, 0.03 * wave(time, 1, 1.2), 0.03 * wave(time, 1, 0.6)],
     neckTurn: [0.05 + 0.03 * late, -0.03 * roll, -0.02 * roll],

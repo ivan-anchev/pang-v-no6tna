@@ -21,7 +21,7 @@ export const READY = { lasts: 1.9, saysFight: 1.3 };
 
 /** What a clean blow takes off, and how much of that where it lands. */
 export const DAMAGE: Record<Force, number> = { light: 5, heavy: 12 };
-export const DAMAGE_AT: Record<Zone, number> = { head: 1.25, chest: 1, belly: 1, legs: 0.85 };
+export const DAMAGE_AT: Record<Zone, number> = { head: 1.4, chest: 1, belly: 1, legs: 0.9 };
 /** What a blow costs him who takes it on his guard. It never finishes him. */
 export const CHIPPED: Record<Force, number> = { light: 0, heavy: 2 };
 

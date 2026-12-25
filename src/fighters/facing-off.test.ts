@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../character/facing';
 import { IDLE_LOOP } from '../character/motion/idle';
-import { RANGE, type Blow } from '../character/motion/range';
+import { RANGE, strikesFrom, type Blow } from '../character/motion/range';
 import type { BodyBone, Side } from '../character/rig/skeleton';
 import type { Zone } from '../fight/presence';
 import { nearness, type Capsule } from '../geometry/capsule';
@@ -81,6 +81,18 @@ describe.each(FACINGS)('two weary men facing each other, %s', (facing) => {
     for (const man of men) man.tire(0);
     expect(others.value).toBeGreaterThan(CLEAR);
     expect(own.value).toBeGreaterThan(OWN_CLOTHES);
+  }, 20_000);
+
+  it.each(PAIRS)('can be reached by $name from as far off as fresh ones', (attacker, other) => {
+    for (const blow of ['light', 'heavy'] as const) {
+      const { hits, pass } = standUp(attacker, other, facing, strikesFrom(blow, 'standing') + RANGE[blow].standing.steps);
+      for (const man of [attacker, other]) man.tire(1);
+      pass(1.5);
+      attacker.press(blow);
+      pass(0.8);
+      for (const man of [attacker, other]) man.tire(0);
+      expect(hits, blow).toMatchObject([{ by: 0, on: 1, force: blow }]);
+    }
   });
 });
 

@@ -173,7 +173,7 @@ describe.each(WAYS_BACK)('the way back from the %s attack', (attack, most) => {
 
 it('starts the heavy swing in the hips, then chest, upper arm and elbow, each a little ahead of the next', () => {
   const swing = Array.from({ length: 300 }, (_, i) => {
-    const joints = jointsAt({ hands: 'heavy', handsTime: 0.17 + i / 1500 });
+    const joints = jointsAt({ hands: 'heavy', handsTime: 0.19 + i / 1500 });
     const upperArm = joints.forearmR.clone().sub(joints.upperArmR);
     return [heading(facing('hips')), heading(facing('chest')), heading(upperArm), -elbowBend(joints)];
   });
