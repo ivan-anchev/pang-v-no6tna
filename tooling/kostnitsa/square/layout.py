@@ -24,8 +24,8 @@ COPING = 0.5
 # The game's side camera when both men are in the middle of the stage. Whatever is far off is photographed from there.
 CAMERA = Vector((0, -5.6, 0.55))
 
-# At the hour of the photo the sun was high and behind the man on the left. Here it is over our right shoulder, so that it lights both men's faces.
-SUN_AZIMUTH, SUN_HEIGHT = math.radians(30), math.radians(40)
+# Over our left shoulder, as in the photo: just far enough round to leave the right side of the tower and the inner sides of the monument in the shade.
+SUN_AZIMUTH, SUN_HEIGHT = math.radians(-33), math.radians(40)
 SUN = Vector((math.sin(SUN_AZIMUTH) * math.cos(SUN_HEIGHT), -math.cos(SUN_AZIMUTH) * math.cos(SUN_HEIGHT), math.sin(SUN_HEIGHT)))
 # As strong as the game's key light, which stands in for it on the men.
 SUNLIGHT, SUN_COLOUR = 3.6, (1.0, 0.94, 0.86)
