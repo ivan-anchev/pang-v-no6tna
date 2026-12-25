@@ -1,15 +1,15 @@
 import type { DepthTexture, DirectionalLight } from 'three';
 import type { Node } from 'three/webgpu';
 import {
-  Fn, If, Loop, clamp, cos, float, frameId, interleavedGradientNoise, ivec2, lightTargetDirection, max, normalWorld, screenCoordinate, sin, texture, textureLoad, vec2, vogelDiskSample,
+  Fn, If, Loop, clamp, cos, float, frameId, interleavedGradientNoise, ivec2, lightTargetDirection, max, mix, normalWorld, screenCoordinate, sin, texture, textureLoad, vec2, vogelDiskSample,
 } from 'three/tsl';
 
 const LOOKS = 9;
 const SAMPLES = 9;
 /** The furthest a surface is looked for between a point and the light, in metres: beyond it shadows get no softer. */
 const FURTHEST = 2.4;
-/** Sharpest edge a shadow has, in texels of the shadow map. */
-const SHARPEST = 1.3;
+/** Sharpest edge a shadow has, in texels of the shadow map: on what faces the lamp, and on what it only grazes, where each texel is drawn out into a long step. */
+const SHARPEST = { facing: 1.3, grazed: 4 };
 
 /** Where a surface turns away from the lamp it would shade itself too soon. From this much light on, down to none, it is taken to be up to so many metres nearer. */
 const TURNING = { from: 0.5, nearer: 0.03 };
@@ -33,7 +33,7 @@ export function castSoftShadows(light: DirectionalLight, lamp: Node<'float'>, re
 
   const filter = Fn(({ depthTexture, shadowCoord }: ShadowLookup) => {
     const at = shadowCoord.xy.toVar();
-    const turned = normalWorld.dot(lightTargetDirection(light)).div(TURNING.from).saturate().oneMinus();
+    const turned = normalWorld.dot(lightTargetDirection(light)).div(TURNING.from).saturate().oneMinus().toVar();
     const depth = shadowCoord.z.sub(turned.mul(turned).mul(TURNING.nearer / deep)).toVar();
     const turn = interleavedGradientNoise(screenCoordinate.xy.add(float(frameId.mod(64)).mul(5.588238))).mul(2 * Math.PI).toVar();
 
@@ -51,7 +51,7 @@ export function castSoftShadows(light: DirectionalLight, lamp: Node<'float'>, re
     });
 
     // So few looks can miss something thin or near, which then shades with as sharp an edge as there is.
-    const sharpest = metres.x.mul(SHARPEST / texels).toVar();
+    const sharpest = metres.x.mul(mix(SHARPEST.facing, SHARPEST.grazed, turned)).div(texels).toVar();
     const beside = vec2(cos(turn), sin(turn)).mul(sharpest.mul(0.7)).div(metres);
     const lit = texture(depthTexture, at.add(beside)).compare(depth).toVar();
     If(blocked.greaterThan(0), () => {
