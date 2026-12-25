@@ -150,6 +150,31 @@ body[data-screen='arriving'] {
   opacity: 1;
 }
 
+.level {
+  display: flex;
+  align-items: center;
+  gap: calc(7 * var(--u));
+  height: calc(44 * var(--u));
+  cursor: pointer;
+}
+
+.tick {
+  width: calc(26 * var(--u));
+  height: 100%;
+  background: linear-gradient(currentColor, currentColor) center / 100% calc(12 * var(--u)) no-repeat;
+  opacity: 0.26;
+  transform: skewX(-20deg);
+}
+
+.tick.on {
+  opacity: 0.7;
+}
+
+.line.at .tick.on {
+  color: var(--blood);
+  opacity: 1;
+}
+
 .action {
   position: relative;
   font-size: calc(60 * var(--u));
@@ -483,6 +508,36 @@ body[data-screen='arriving'] {
 
 .pause {
   background: rgb(8 7 6 / 0.66);
+}
+
+.pause .note {
+  flex-basis: auto;
+  margin-top: calc(40 * var(--u));
+}
+
+/* Said in passing, over whatever is on. */
+.mentioned {
+  position: fixed;
+  left: calc(120 * var(--u));
+  top: calc(200 * var(--u));
+  margin: 0;
+  font-family: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  font-size: calc(44 * var(--u));
+  font-weight: 600;
+  color: var(--bone);
+  text-shadow: 0 0 calc(14 * var(--u)) rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+
+.mentioned span {
+  opacity: 0;
+  animation: mentioned 1500ms ease-out;
+}
+
+@keyframes mentioned {
+  0%, 70% {
+    opacity: 1;
+  }
 }
 
 .result {
