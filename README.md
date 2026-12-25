@@ -212,7 +212,7 @@ The monument stands in the centre of Gabrovo, with the town hall and its clock t
 - The platform runs 8.3 m further towards the camera, so that the men stand on it with the monument about 10 m behind them.
 - Its front edge runs along the stage. The monument keeps its real turn, 16.5° from that.
 - Four steps of 39 cm go down from it, instead of seven of 22. Together they are as high.
-- The sun stands over the camera's left shoulder, as in the photo, 40° high. It is just far enough round to leave the right side of the tower in the shade.
+- The sun stands over the camera's right shoulder, 40° high, to light both faces. At the hour of the photo it was behind the man on the left.
 - The library is left out, and the houses on the other three sides of the square are made up.
 
 The game gets it in these parts:
