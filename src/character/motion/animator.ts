@@ -138,6 +138,11 @@ export class Animator {
     this.idling.tire(weariness);
   }
 
+  /** Has him stand about with his hands down, or get back into his guard. */
+  standEasy(easy: boolean): void {
+    this.idling.standEasy(easy);
+  }
+
   /** Steps back so many metres to make room, if his legs are free to. */
   giveGround(metres: number): void {
     this.legs.giveGround(metres);

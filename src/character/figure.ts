@@ -263,7 +263,7 @@ export class Figure implements Combatant {
     });
   }
 
-  /** Stands him ready somewhere along the stage. */
+  /** Stands him somewhere along the stage, ready or as easy as he stood. */
   takePlace(place: number, facing: Facing): void {
     [this.stood, this.faces, this.turnsFor, this.isPast, this.pressed] = [place, facing, 0, false, null];
     this.seek(AT_REST);
@@ -298,6 +298,11 @@ export class Figure implements Combatant {
   /** Says how weary he is, from 0 to 1. */
   tire(weariness: number): void {
     this.animator.tire(weariness);
+  }
+
+  /** Has him stand about with his hands down while nobody fights, or get back into his guard. He goes on standing like that wherever he is put. */
+  standEasy(easy: boolean): void {
+    this.animator.standEasy(easy);
   }
 
   /** Does what he does once a round is won or lost, and stays in that. */

@@ -3,8 +3,10 @@ import {
 } from 'three';
 import { roundedBox, smax, type Sdf, type Vec3 } from '../../../geometry/sdf';
 import { meshSdf } from '../../../geometry/surface-nets';
+import type { Follower, Stance } from '../../../character/following';
 import { seatInHand } from '../../../character/hands/placement';
 import { GRIPPED_BOX } from '../../../character/hands/sculpt';
+import type { Finger } from '../../../character/rig/skeleton';
 import { createDeviceMaterial } from '../../../character/materials/device';
 import type { PartGeometry } from '../../../character/skinned-part';
 import { toBufferGeometry } from '../../../character/to-buffer-geometry';
@@ -38,9 +40,35 @@ const body: Sdf = (x, y, z) => {
 
 export const buildIqosShell = (): PartGeometry => ({ ...meshSdf(body, { min: [-1.8, -1.1, -6.4], max: [1.8, 1.1, 6.4] }, 0.09), extras: {} });
 
-export function createIqos(shell: PartGeometry): Group {
+/** The IQOS in his left hand, which he turns over in his fingers when he has nothing else to do. */
+export class Iqos implements Follower {
+  readonly object = new Group();
+  private readonly device: Group;
+
+  constructor(shell: PartGeometry) {
+    this.device = createDevice(shell);
+    this.object.name = 'iqos';
+    this.object.add(this.device);
+    placeInGrip(this.object);
+  }
+
+  settle({ pose: { stickToLips: [, turned] } }: Stance): void {
+    this.device.rotation.z = Math.PI * turned;
+  }
+
+  advance(_seconds: number, stance: Stance): void {
+    this.settle(stance);
+  }
+}
+
+/** How far his fingers let go of it for it to get round between them, when it is so far round to its other side. */
+export const makingRoom = (turned: number): Partial<Record<Finger, number>> => {
+  const room = Math.sin(Math.PI * Math.min(1, Math.max(0, turned)));
+  return { index: 0.2 * room, middle: 0.3 * room, ring: 0.34 * room, little: 0.4 * room };
+};
+
+function createDevice(shell: PartGeometry): Group {
   const device = new Group();
-  device.name = 'iqos';
   device.add(new Mesh(toBufferGeometry(shell), createDeviceMaterial(SEAMS)));
 
   const light = new Mesh(new CylinderGeometry(0.045, 0.045, 0.9, 8).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfeee2, emissiveIntensity: 0.9 }));
@@ -49,7 +77,6 @@ export function createIqos(shell: PartGeometry): Group {
   device.add(light, createStick());
 
   for (const child of device.children) child.castShadow = child.receiveShadow = true;
-  placeInGrip(device);
   return device;
 }
 
