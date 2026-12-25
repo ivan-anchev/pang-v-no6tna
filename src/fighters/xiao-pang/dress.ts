@@ -1,6 +1,7 @@
-import { DoubleSide, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from 'three';
+import { DoubleSide, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Object3D, type Texture } from 'three';
 import { vertexColor } from 'three/tsl';
 import type { Fitting, Outfit } from '../../character/definition';
+import { letPageDraw } from '../../character/let-page-draw';
 import { Fist } from '../../character/hands/fist';
 import { uncreased } from '../../character/materials/creases';
 import { loadFabric } from '../../character/materials/fabric';
@@ -9,8 +10,9 @@ import { drawHands } from '../../character/materials/hands';
 import { createSkinMaterial } from '../../character/materials/skin';
 import { skinRelief } from '../../character/materials/textures';
 import { createTrainerKnitMaterial } from '../../character/materials/trainer-knit';
+import type { SkinnedPart } from '../../character/skinned-part';
 import { toBufferGeometry } from '../../character/to-buffer-geometry';
-import { createCashmereMaterial, type CashmereMaker } from './cloth/cashmere';
+import { createCashmereMaterial } from './cloth/cashmere';
 import { Clothes, ZIP_METAL } from './cloth/clothes';
 import { Zip } from './outfit/zip';
 import type { Parts } from './parts';
@@ -19,20 +21,23 @@ import { createAerosol } from './props/aerosol';
 
 /** The cashmere set, white T-shirt and charcoal trainers, with the IQOS in his left hand and its vapour in front of him. */
 export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Promise<Outfit> {
-  const materials = createMaterials();
-  const wool = await loadFabric('cashmere');
-  const createCashmere: CashmereMaker = (hang) => createCashmereMaterial(wool, hang);
+  const cashmere = loadFabric('cashmere');
+  const [grain, wool, clothes] = await Promise.all([skinRelief('hands'), cashmere, Clothes.create(renderer, parts, rig, cashmere)]);
+  const materials = createMaterials(grain);
   wear(parts.handL, materials.skin);
   const fist = new Fist(wear(parts.handR, materials.skin));
-  wear(parts.collar, createCashmere(uncreased(vertexColor().a)));
-  wear(parts.tShirt, materials.cotton);
-  for (const upper of [parts.shoeUpperL, parts.shoeUpperR]) wear(upper, materials.trainerKnit);
-  for (const laces of [parts.shoeLacesL, parts.shoeLacesR]) wear(laces, materials.laces);
-  for (const foam of [parts.shoeMidsoleL, parts.shoeMidsoleR]) wear(foam, materials.foam);
-  for (const rubber of [parts.shoeOutsoleL, parts.shoeOutsoleR]) wear(rubber, materials.rubber);
-  rig.bones.handL.add(createIqos());
+  const worn: [SkinnedPart, Material][] = [
+    [parts.collar, createCashmereMaterial(wool, uncreased(vertexColor().a))], [parts.tShirt, materials.cotton],
+    [parts.shoeUpperL, materials.trainerKnit], [parts.shoeUpperR, materials.trainerKnit], [parts.shoeLacesL, materials.laces], [parts.shoeLacesR, materials.laces],
+    [parts.shoeMidsoleL, materials.foam], [parts.shoeMidsoleR, materials.foam], [parts.shoeOutsoleL, materials.rubber], [parts.shoeOutsoleR, materials.rubber],
+  ];
+  for (const [part, material] of worn) {
+    await letPageDraw();
+    wear(part, material);
+  }
+  rig.bones.handL.add(createIqos(parts.iqosShell));
 
-  const [clothes, zip, vapour] = [new Clothes(renderer, parts, rig, createCashmere), new Zip(parts.zipSlider, materials.zip), createAerosol()];
+  const [zip, vapour] = [new Zip(parts.zipSlider, materials.zip), createAerosol()];
   return {
     loose: [clothes.object, zip.object, vapour.object],
     followers: [fist, clothes, zip, vapour],
@@ -43,9 +48,9 @@ export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Pro
 
 type Materials = ReturnType<typeof createMaterials>;
 
-function createMaterials() {
+function createMaterials(grain: Texture) {
   return {
-    skin: createSkinMaterial(skinRelief('hands'), { hair: growBodyHair([0.05, 0.03, 0.02]), hands: drawHands({ nails: false, veins: 0.4 }) }),
+    skin: createSkinMaterial(grain, { hair: growBodyHair([0.05, 0.03, 0.02]), hands: drawHands({ nails: false, veins: 0.4 }) }),
     zip: new MeshStandardMaterial(ZIP_METAL),
     cotton: new MeshStandardMaterial({ color: 0xd8d4cb, roughness: 0.95, vertexColors: true, side: DoubleSide }),
     trainerKnit: createTrainerKnitMaterial(0x484a4f),

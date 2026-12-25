@@ -6,6 +6,7 @@ import { meshSdf } from '../../../geometry/surface-nets';
 import { seatInHand } from '../../../character/hands/placement';
 import { GRIPPED_BOX } from '../../../character/hands/sculpt';
 import { createDeviceMaterial } from '../../../character/materials/device';
+import type { PartGeometry } from '../../../character/skinned-part';
 import { toBufferGeometry } from '../../../character/to-buffer-geometry';
 
 /**
@@ -35,11 +36,12 @@ const body: Sdf = (x, y, z) => {
   return smax(shell, -mouth, 0.05);
 };
 
-export function createIqos(): Group {
+export const buildIqosShell = (): PartGeometry => ({ ...meshSdf(body, { min: [-1.8, -1.1, -6.4], max: [1.8, 1.1, 6.4] }, 0.09), extras: {} });
+
+export function createIqos(shell: PartGeometry): Group {
   const device = new Group();
   device.name = 'iqos';
-  const shell = meshSdf(body, { min: [-1.8, -1.1, -6.4], max: [1.8, 1.1, 6.4] }, 0.09);
-  device.add(new Mesh(toBufferGeometry({ ...shell, extras: {} }), createDeviceMaterial(SEAMS)));
+  device.add(new Mesh(toBufferGeometry(shell), createDeviceMaterial(SEAMS)));
 
   const light = new Mesh(new CylinderGeometry(0.045, 0.045, 0.9, 8).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfeee2, emissiveIntensity: 0.9 }));
   light.position.set(0, -HALF_DEPTH - 0.005, 1.3);

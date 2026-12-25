@@ -2,7 +2,8 @@ import { Group } from 'three';
 import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import type { Parts } from '../parts';
 import type { Follower, Stance } from '../../../character/following';
-import { createNapMaterial, napHeight, type CashmereMaker } from './cashmere';
+import { createCashmereMaterial, createNapMaterial, napHeight } from './cashmere';
+import type { Fabric } from '../../../character/materials/fabric';
 import { PoseProximity } from '../../../character/rig/pose-proximity';
 import type { Rig } from '../../../character/rig/rig';
 import { LiveCloth } from '../../../character/cloth/live-cloth';
@@ -20,20 +21,21 @@ export const ZIP_METAL = { color: 0xb9b6b0, roughness: 0.32, metalness: 1 };
 export class Clothes implements Follower {
   readonly object = new Group();
   private readonly nap = new Group();
-  private readonly cloth: LiveCloth;
-  private readonly closeness: PoseProximity[];
 
-  constructor(renderer: WebGPURenderer, parts: Parts, rig: Rig, createCashmere: CashmereMaker) {
-    const worn = wornGarments(parts);
-    this.cloth = new LiveCloth(renderer, worn, BODY);
-    this.closeness = worn.map(({ postures, movedBy }) => new PoseProximity(postures, movedBy, rig));
-    const { surface, geometry, metal } = this.cloth;
+  private constructor(private readonly cloth: LiveCloth, private readonly closeness: readonly PoseProximity[], wool: Fabric) {
+    const { surface, geometry, metal } = cloth;
     this.object.add(
-      showCloth(surface, geometry, createCashmere(hangOf(surface))),
+      showCloth(surface, geometry, createCashmereMaterial(wool, hangOf(surface))),
       showCloth(surface, metal, new MeshStandardNodeMaterial(ZIP_METAL)),
       this.nap,
     );
     this.nap.add(...NAP_LAYERS.map((level) => showCloth(surface, geometry, createNapMaterial(level), { out: napHeight(level) })));
+  }
+
+  static async create(renderer: WebGPURenderer, parts: Parts, rig: Rig, wool: Promise<Fabric>): Promise<Clothes> {
+    const worn = wornGarments(parts);
+    const closeness = worn.map(({ postures, movedBy }) => new PoseProximity(postures, movedBy, rig));
+    return new Clothes(await LiveCloth.create(renderer, worn, BODY), closeness, await wool);
   }
 
   /** Says whether he is looked at from near enough to see loose fibres: further off they are thinner than a pixel. */

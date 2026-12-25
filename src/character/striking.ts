@@ -10,7 +10,6 @@ import { strikeWindow, type StrikeCourse } from './motion/strike-window';
 import type { Rig } from './rig/rig';
 import { BIND_JOINTS, type BoneName, type Finger, type Side } from './rig/skeleton';
 
-const FORCES = ['light', 'heavy'] as const satisfies readonly Force[];
 const STANCES = ['standing', 'low', 'airborne'] as const satisfies readonly Stance[];
 
 /** What he strikes with one way, and when. */
@@ -37,22 +36,35 @@ const HELD: Record<Stance, (time: number) => Partial<Moment>> = {
   airborne: (time) => ({ legs: 'jump', legsTime: ALOFT_FOR + time }),
 };
 
-/** Works out from his moves what each of his blows lands with and when it is on its way, when he faces one way. The rig is left in one of them. */
-export function blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: readonly BodyPart[]): Record<Force, Blows> {
+/**
+ * Works out from his moves what each of his blows lands with and when it is on its way, when he faces one way. That takes a
+ * while, so it stops after each one for whoever has something better to do. The rig is left in one of them.
+ */
+export function* blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: readonly BodyPart[]): Generator<void, Record<Force, Blows>> {
   const animator = new Animator(moves);
-  const blows = (force: Force): Blows => {
+  const take = (moment: Moment) => {
+    animator.seek(moment);
+    rig.apply(postureFacing(facing, rig.guards, animator.pose(), moves.guard));
+  };
+  // His fist is as big as it is in his guard, even if he has just opened it for something.
+  take(AT_REST);
+  function* blows(force: Force): Generator<void, Blows> {
     const parts = moves.strikesWith[force] === 'fist' ? fist(rig, rig.guards === 'L' ? 'R' : 'L') : leg(body, LEADING_FOOT[facing] === 'L' ? 'R' : 'L');
     const { bone, to } = parts.at(-1)!;
     const reachIn = (stance: Stance) => (time: number) => {
-      animator.seek({ ...AT_REST, ...HELD[stance](time), hands: force, handsTime: time });
-      rig.apply(postureFacing(facing, rig.guards, animator.pose(), moves.guard));
+      take({ ...AT_REST, ...HELD[stance](time), hands: force, handsTime: time });
       return stretch(new Vector3(...to).applyMatrix4(rig.carriedBy(bone)), new Vector3().setFromMatrixPosition(rig.placement('hips')));
     };
     // Once he has landed, a strike from the air is over.
     const lasts = (stance: Stance) => Math.min(moves.acts[force][stance].duration, stance === 'airborne' ? moves.jump.lands - ALOFT_FOR : Infinity);
-    return { parts, when: Object.fromEntries(STANCES.map((stance) => [stance, strikeWindow(reachIn(stance), lasts(stance))])) as Record<Stance, StrikeCourse> };
-  };
-  return Object.fromEntries(FORCES.map((force) => [force, blows(force)])) as Record<Force, Blows>;
+    const when: Partial<Blows['when']> = {};
+    for (const stance of STANCES) {
+      when[stance] = strikeWindow(reachIn(stance), lasts(stance));
+      yield;
+    }
+    return { parts, when: when as Blows['when'] };
+  }
+  return { light: yield* blows('light'), heavy: yield* blows('heavy') };
 }
 
 /** How far out he has it: ahead of him, or as far to a side, as a sweep is still on its way there. Behind him it is less than nothing. */

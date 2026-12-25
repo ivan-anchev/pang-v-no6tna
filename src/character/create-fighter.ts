@@ -1,7 +1,7 @@
 import { Group, Matrix4, Mesh, Object3D, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { Flesh } from './body/flesh';
-import { loadParts } from './build/load-parts';
+import { loadPack } from './build/load-pack';
 import type { FighterDefinition } from './definition';
 import { Detail } from './detail';
 import type { Facing } from './facing';
@@ -52,7 +52,7 @@ export interface Fighter {
 const CLOSE = 2.4;
 
 export async function createFighter<Parts>(renderer: WebGPURenderer, definition: FighterDefinition<Parts>): Promise<Fighter> {
-  const [parts, likeness] = await Promise.all([loadParts<Parts>(definition.partsUrl), loadLikeness(definition.name)]);
+  const [parts, likeness] = await Promise.all([loadPack<Parts>(definition.partsUrl), loadLikeness(definition.name)]);
   return assemble(renderer, definition, parts, likeness);
 }
 
@@ -82,12 +82,13 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     return mesh;
   };
 
-  const { loose, followers: worn, sunglasses, seenClose } = await definition.dress(parts, { renderer, rig, wear });
+  const [{ loose, followers: worn, sunglasses, seenClose }, head] = await Promise.all([
+    definition.dress(parts, { renderer, rig, wear }),
+    likeness && createHead(likeness, definition.head, bind),
+  ]);
   for (const each of loose) object.add(each);
   const contact = new ContactShadow();
   object.add(contact.object);
-  await letPageDraw();
-  const head = likeness && await createHead(likeness, definition.head, bind);
   if (head) {
     rig.bones.head.add(definition.head.space.groupOn('head').add(head.fittings, sunglasses));
     details.push(head.detail);
@@ -95,6 +96,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const followers: readonly Follower[] = [contact, ...worn, ...(head?.followers ?? [])];
 
   const figure = new Figure(rig, definition.moves, definition.body);
+  await figure.learnBlows(letPageDraw);
   const flesh = new Flesh(() => figure.rig, definition.flesh);
   const blinking = new Blinking();
   const eyes = new Vector3();
