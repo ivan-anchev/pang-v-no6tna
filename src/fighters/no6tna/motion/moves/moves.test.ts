@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../../../../character/facing';
 import { handToCharacter } from '../../../../character/hands/placement';
 import type { Doing } from '../../../../character/motion/animator';
+import { RANGE } from '../../../../character/motion/range';
 import { placed } from '../../../../character/testing/clearance';
 import { PLANTED, expectToBeClean } from '../../../../character/testing/clean';
 import { deepestLull, furthestApart, furthestSlide, hold, press, speedsOf, type Input, type Joints, type Sample } from '../../../../character/testing/performance';
@@ -119,7 +120,7 @@ describe.each(FACINGS)('facing %s', (facing) => {
     });
 
     it('carries him forward, and nowhere when he is held back', () => {
-      expect(samples.at(-1)!.place).toBeCloseTo(0.8, 2);
+      expect(samples.at(-1)!.place).toBeCloseTo(RANGE.heavy.standing.steps, 2);
       expect(perform([hold(0, { walk: 'back' }), press(0.002, 'heavy'), hold(0.05, {})], 1.4).at(-1)!.place).toBeCloseTo(0, 1);
     });
 

@@ -82,7 +82,7 @@ export class LegsLayer {
   steer(held: Held): void {
     this.held = held;
     const wanted = this.whatIsHeld();
-    if (!this.isBusy && wanted !== this.current) this.enter(wanted);
+    if (!this.isBusy && !this.isOutOnAStep && wanted !== this.current) this.enter(wanted);
   }
 
   /** Jumps or leaps, or remembers to if he has yet to recover from the last one or from a kick. Does nothing if it is no move of his. */
@@ -97,7 +97,9 @@ export class LegsLayer {
     if (footwork.seenThrough) {
       this.struckFrom = this.stance;
       this.play('strike', () => this.asHeld(footwork));
-    } else if (this.current === 'stand') this.play('stand', () => this.asHeld(footwork));
+    } else if (this.current === 'stand' || this.current === 'crouch') this.play(this.current, () => this.asHeld(footwork));
+    // Held back, he stops for it, at whichever end of the step he is nearer to.
+    else if (this.current === 'walk-back') this.play('stand', () => this.asHeld(footwork), nearerEndOf(this.move.travel));
   }
 
   advance(deltaSeconds: number): void {
@@ -135,6 +137,11 @@ export class LegsLayer {
     return this.current === 'strike' || isLeaving(this.current);
   }
 
+  /** Whether he is in the middle of the footwork of something quick. Only what takes him off the floor breaks that off. */
+  private get isOutOnAStep(): boolean {
+    return (this.current === 'stand' || this.current === 'crouch') && this.move.duration < Infinity;
+  }
+
   /** What the held keys ask for, once he stands at `place`. */
   private whatIsHeld(place = this.standsAt): Grounded {
     if (this.held.crouch) return 'crouch';
@@ -165,9 +172,10 @@ export class LegsLayer {
   }
 
   /** Passes into a move, which may depend on where he will be standing by then. */
-  private play(legs: Legs, moveFrom: () => Move): void {
+  private play(legs: Legs, moveFrom: () => Move, shiftFrom = plantedShift): void {
     const from = motionOf((ahead) => this.poseIn(ahead));
-    const shift = plantedShift(from, this.moves.guard);
+    const planted = shiftFrom(from, this.moves.guard);
+    const shift = planted * this.shareOf(planted, this.standsAt);
     this.standsAt += shift;
     this.current = legs;
     this.move = moveFrom();
@@ -206,8 +214,15 @@ const GROUNDED = 0.002;
  * How far to move the spot he stands on so that the foot bearing his weight is already where his guard has it,
  * and only the other has to move. With both down, he stays over the one he was moving towards.
  */
-function plantedShift({ pose: { footL, footR }, speed }: Motion, guard: Pose): number {
-  const [left, right] = [footL[2] - guard.footL[2], footR[2] - guard.footR[2]];
+function plantedShift({ pose, speed }: Motion, guard: Pose): number {
+  const { footL, footR } = pose;
+  const [left, right] = shiftsOf(pose, guard);
   if (footL[1] > GROUNDED || footR[1] > GROUNDED) return footL[1] < footR[1] ? left : right;
   return speed.hips[2] < 0 ? Math.min(left, right) : Math.max(left, right);
 }
+
+/** The same for one end of a step back that carries him `travel` metres, or the other: whichever his back foot is nearer to. */
+const nearerEndOf = (travel: number) => ({ pose }: Motion, guard: Pose): number => (shiftsOf(pose, guard)[1] / travel > 0.5 ? travel : 0);
+
+/** How far his left foot and his right one are ahead of where his guard has them. */
+const shiftsOf = ({ footL, footR }: Pose, guard: Pose) => [footL[2] - guard.footL[2], footR[2] - guard.footR[2]] as const;

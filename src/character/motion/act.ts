@@ -30,6 +30,12 @@ export interface Footwork extends Stride {
   seenThrough: boolean;
 }
 
+/** Steps he sees through, which leave him `metres` further forward. Held back, he strikes where he stands. */
+export const stepsInto = (create: Stride['create'], metres: number): Footwork => ({ create, reach: { held: { forward: metres, back: 0 }, free: metres }, seenThrough: true });
+
+/** Goes with something quick, unless his legs are taking him elsewhere, and leaves him where he stood. */
+export const onTheSpot = (move: Move): Footwork => ({ create: () => move, reach: { held: { forward: 0, back: 0 }, free: 0 }, seenThrough: false });
+
 /** Something his upper body does, as what it adds to the pose each stance holds him in, with the steps that go with it. */
 export type Act = Record<Stance, Addition> & {
   /** How long before he lands he has to start it to do it in the air, in seconds. Later than that, he does it once he is down. Without it, any moment will do. */

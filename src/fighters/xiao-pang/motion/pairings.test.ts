@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BETWEEN_HIS_LIPS, HEAD_SPACE } from '../head-seat';
 import type { ActName } from '../../../character/motion/move-set';
-import { LEGS as LEGS_NAMES, type AskedLegs } from '../../../character/motion/legs';
+import { LEGS as LEGS_NAMES, type AskedLegs, type Legs } from '../../../character/motion/legs';
 import { deviceClearance, stickEndTo } from './testing/clearance';
 import { expectToBeClean } from '../../../character/testing/clean';
 import { furthestApart, hold, press, type Input, type Sample } from '../../../character/testing/performance';
@@ -25,6 +25,12 @@ const startOn = (legs: AskedLegs) => (isLeaving(legs) ? 0.08 : 0.5);
 const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.33, over: 0.75 }, trick: { lands: 0.25, over: 1.5 } };
 const ACT_NAMES = Object.keys(ACTS) as ActName[];
 
+/** What his legs do instead of what they were doing: he steps into a heavy, and stops walking back for a light. */
+function legsStoppedBy(act: ActName, legs: AskedLegs): Legs | undefined {
+  if (act === 'heavy' && !isLeaving(legs)) return 'strike';
+  return act === 'light' && legs === 'walk-back' ? 'stand' : undefined;
+}
+
 function expectRoomForTheIqos(samples: readonly Sample[]): void {
   const now = samples.filter((_, i) => i % 4 === 0);
   // While he smokes it goes to his face, and only has to miss the rest of him.
@@ -41,12 +47,22 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
     const samples = perform([LEGS[legs](0), press(START, act)], 2.4);
     const acting = samples.filter(({ doing }) => doing.hands === act);
 
-    it('runs its full course while his legs carry on as they were', () => {
+    it('runs its full course', () => {
       expect(acting[0]!.time).toBeCloseTo(START, 2);
       expect(acting.at(-1)!.time - START).toBeCloseTo(over, 1);
-      expect(samples.map(({ doing }) => doing.legs)).toEqual(plain.map(({ doing }) => doing.legs));
-      expect(samples.at(-1)!.place).toBeCloseTo(plain.at(-1)!.place, 6);
     });
+
+    const stops = legsStoppedBy(act, legs);
+    if (stops)
+      it('stops his legs for as long as it takes', () => {
+        expect(acting.every(({ doing }) => doing.legs === stops)).toBe(true);
+        expect(samples.at(-1)!.doing.legs).toBe(legs);
+      });
+    else
+      it('lets his legs carry on as they were', () => {
+        expect(samples.map(({ doing }) => doing.legs)).toEqual(plain.map(({ doing }) => doing.legs));
+        expect(samples.at(-1)!.place).toBeCloseTo(plain.at(-1)!.place, 6);
+      });
 
     it('moves him visibly within two frames of the press', () => {
       const frames = Math.round((START + 2 * FRAME) * 240);

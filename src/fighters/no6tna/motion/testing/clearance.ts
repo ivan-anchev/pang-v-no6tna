@@ -9,7 +9,7 @@ import { EMBER, alongJoint } from '../../props/joint';
 
 /** Distances between him and what he holds, and between parts of him, for tests. All are of the rig as it was last posed. */
 
-const HEAD: Part = { bone: 'head', from: HEAD_SPACE.toCharacter([0, -3, 1]), to: HEAD_SPACE.toCharacter([0, 5, -1]), fromRadius: 0.085, toRadius: 0.095 };
+export const HEAD: Part = { bone: 'head', from: HEAD_SPACE.toCharacter([0, -3, 1]), to: HEAD_SPACE.toCharacter([0, 5, -1]), fromRadius: 0.085, toRadius: 0.095 };
 const partsOn = (bones: RegExp): readonly BodyPart[] => BODY.filter(({ bone }) => bones.test(bone));
 
 /** All of him but the arm that holds it. */
