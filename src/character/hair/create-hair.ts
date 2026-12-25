@@ -1,4 +1,4 @@
-import { BufferAttribute, InstancedBufferGeometry, Mesh, PerspectiveCamera, Vector2, Vector3, type Camera } from 'three';
+import { BufferAttribute, Frustum, InstancedBufferGeometry, Matrix4, Mesh, PerspectiveCamera, Sphere, Vector2, Vector3, type Camera } from 'three';
 import { createHairMaterial, shareDrawn, type HairLook, type HairOnFace } from '../materials/hair';
 import type { PackedStrands } from './packed';
 import { Polylines } from './polyline';
@@ -16,12 +16,18 @@ export function createHair(packed: PackedStrands, look: HairLook, face: HairOnFa
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(pointsPerStrand * 6), 3));
   const mesh = new Mesh(geometry, createHairMaterial(new Polylines(packed), pointsPerStrand, look, face));
   mesh.receiveShadow = true;
+  // It leaves its hairs out itself when nobody sees them, so that its shaders are built with the rest even while he is out of the picture.
   mesh.frustumCulled = false;
+  const reaches = reachOf(packed);
   // See-through hair goes before the lenses in front of it.
   if (look.body === 'wisps') mesh.renderOrder = -1;
 
   const pixels = new Vector2();
   mesh.onBeforeRender = (renderer, _scene, camera) => {
+    if (!isInView(mesh, reaches, camera)) {
+      geometry.instanceCount = 0;
+      return;
+    }
     const zoom = pixelsPerCentimetre(mesh, camera, renderer.getDrawingBufferSize(pixels).y);
     geometry.instanceCount = Math.ceil(strandCount * shareDrawn(look, typical.width * zoom));
     const bends = ((look.curl ?? 1) * typical.length * zoom) / PIXELS_PER_BEND;
@@ -29,6 +35,22 @@ export function createHair(packed: PackedStrands, look: HairLook, face: HairOnFa
     geometry.setDrawRange(strip.start, strip.indices.length);
   };
   return mesh;
+}
+
+/** All the room the hair can take up, whichever way it swings, in the head's space. */
+function reachOf({ corner, size, reach, typical }: PackedStrands): Sphere {
+  const half = new Vector3(...size).multiplyScalar(0.5);
+  return new Sphere(new Vector3(...corner).add(half), half.length() + reach + typical.length);
+}
+
+const frustum = new Frustum();
+const projected = new Matrix4();
+const room = new Sphere();
+
+function isInView(mesh: Mesh, reaches: Sphere, camera: Camera): boolean {
+  projected.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  frustum.setFromProjectionMatrix(projected, camera.coordinateSystem, camera.reversedDepth);
+  return frustum.intersectsSphere(room.copy(reaches).applyMatrix4(mesh.matrixWorld));
 }
 
 /** The strip in several versions, from one that bends at every point to one that bends at every sixth. */

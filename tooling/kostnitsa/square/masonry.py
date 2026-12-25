@@ -1,7 +1,7 @@
 """
 Blocks of granite as a mason leaves them and years wear them: edges worn round unevenly and chipped, faces that aren't quite flat.
 These are the ones the game draws itself, so each corner also says where it lies on the stone (`metres`), where its light is kept
-(`light`), and how worn and how dirty it is there (`wear`).
+(`light`), and how worn and how dirty it is there and how far below the top of its stone (`wear`).
 """
 import math
 import random
@@ -57,7 +57,7 @@ class Masonry:
                 self.points.append(world)
                 self.normals.append((turn @ normal).normalized())
                 self.metres.append((point[a] + offset[a], point[b] + offset[b]))
-                self.wear.append((tone, edge, dirt(point.z) if callable(dirt) else dirt, self.random.random()))
+                self.wear.append((tone, edge, dirt(point.z) if callable(dirt) else dirt, high.z - point.z))
         wide = len(across)
         for j in range(len(along) - 1):
             for i in range(wide - 1):

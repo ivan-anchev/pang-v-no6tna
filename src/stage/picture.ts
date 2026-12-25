@@ -1,5 +1,5 @@
 import { HalfFloatType, Mesh, UnsignedByteType, Vector2, type Object3D, type PerspectiveCamera } from 'three';
-import { RenderPipeline, type Node, type PassNode, type WebGPURenderer } from 'three/webgpu';
+import { RenderPipeline, type Node, type PassNode, type RTTNode, type WebGPURenderer } from 'three/webgpu';
 import {
   Fn, builtinIndirectDiffuseContext, builtinShadowContext, lightTargetDirection, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, screenUV, smoothstep, uniform, unpackRGBToNormal,
   uv, vec3, vec4, velocity, velocityViewZ,
@@ -56,6 +56,7 @@ export class Picture {
   private readonly gathered;
   private readonly noisy;
   private readonly settled: Settled;
+  private readonly filming: readonly RTTNode[];
   private readonly sharpUpTo = uniform(1);
   private readonly focus = { distance: uniform(1), aperture: uniform(0), lens: uniform(1) };
   private readonly size = new Vector2();
@@ -103,7 +104,9 @@ export class Picture {
     this.pipeline.outputColorTransform = false;
     const [near, far] = [uniform(camera.near), uniform(camera.far)];
     const awayAt = (at: Node<'vec2'>) => perspectiveDepthToViewZ(depth.sample(at).r, near, far).negate();
-    const solid = smear(filmed(focusOn(this.settled, awayAt, this.sharpUpTo), awayAt, lens, distance, aperture), movement);
+    const film = filmed(focusOn(this.settled, awayAt, this.sharpUpTo), awayAt, lens, distance, aperture);
+    this.filming = film.passes;
+    const solid = smear(film.picture, movement);
     const caught = vec4(solid.rgb.mul(air.a.oneMinus()).add(air.rgb), 1);
     const glowing = caught.add(bloom(caught, GLOW.strength, GLOW.reach, GLOW.from));
     const edged = smoothMovingEdges(develop(glowing), movement);
@@ -186,6 +189,7 @@ export class Picture {
     this.sharpUpTo.value = aperture > 0 ? this.camera.far : distance + DEEP;
     this.focus.distance.value = distance;
     this.focus.aperture.value = aperture;
+    for (const each of this.filming) each.autoUpdate = aperture > 0;
     this.focus.lens.value = 1 / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.pipeline.render();
   }
