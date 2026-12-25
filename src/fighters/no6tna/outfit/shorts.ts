@@ -37,7 +37,7 @@ const gusset = (x: number, y: number) => smoothstep(0.09, 0.04, Math.abs(x)) * s
 export const SHORTS: GarmentPattern = {
   body: BODY,
   shape: (x, y, z) => smin(seat(Math.abs(x), y, z), leg(Math.abs(x), y, z), 0.06),
-  mesh: 0.0115,
+  mesh: 0.0095,
   bounds: { min: [-0.32, 0.48, -0.2], max: [0.32, 1.1, 0.2] },
   cut: (_x, y, z) => Math.max(-aboveHem(y, z), y - WAIST),
   slack: (x, y, z) => {
@@ -65,7 +65,7 @@ export const SHORTS: GarmentPattern = {
   rib: () => ({ amount: 0, angle: 0 }),
   strips: [],
   bind: (positions) => bindTrousers(positions, BODY, { from: 0.92, to: 0.99, distrust: { behind: 0.15, front: 0.1 } }),
-  pressed: 1,
+  pressed: 0,
   overHips: 0,
   grain: () => [0, -1, 0],
 };

@@ -13,7 +13,7 @@ import type { Parts } from '../parts';
 import { wornGarments } from './worn';
 
 /** Washed and light blue. */
-const JERSEY: CottonLook = { colour: 0x849ab3, coarse: 1.7, washed: 0.25, sewn: 0.18, sheer: 0.22, sleeveLean: SLEEVE_LEAN };
+const JERSEY: CottonLook = { colour: 0x7a8b9f, coarse: 1.7, washed: 0.25, sewn: 0.18, sheer: 0.22, sleeveLean: SLEEVE_LEAN };
 const TWILL: CottonLook = { colour: 0x7b765f, coarse: 2, washed: 0.22, sewn: 0.6, sheer: 0.05, sleeveLean: 1 };
 
 /** How far his shorts are set back where the shirt can hang over them, in metres: less than his skin is, which is under both. */
