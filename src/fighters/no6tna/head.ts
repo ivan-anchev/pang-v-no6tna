@@ -21,16 +21,16 @@ export const HEAD: HeadLook = {
   space: HEAD_SPACE,
   neck: NECK,
   // Dark brown all the way out.
-  eyes: { inner: [104, 66, 40], outer: [70, 44, 28], white: [222, 206, 196], lids: { upper: 0.12, lower: -0.42 } },
+  eyes: { inner: [138, 90, 54], outer: [94, 60, 37], white: [222, 206, 196], lids: { upper: 0.12, lower: -0.42 } },
   cheeks: { middle: [0, -6, 6], perSecond: 7, damping: 0.5, give: 0.0014 },
   createHair: (cheeks) => {
     const crown = new Swing(HEAD_SPACE, { middle: [0, 6, -4], perSecond: 3, damping: 0.25, give: 0.012 });
     const tail = new Tail(PONYTAIL);
     return {
       regions: {
-        scalp: { shine: 0.42, cover: 1.1, body: 'mass', curl: 0.7 },
-        // Hairs that slip out at the temples and nape, and flyaways.
-        loose: { shine: 0.9, cover: 1, body: 'wisps', carry: crown.carrying(flyaway) },
+        scalp: { shine: 0.34, cover: 1.1, body: 'mass', curl: 0.7 },
+        // Hairs that slip out at the temples and nape, and flyaways. Most are short, but the few long ones have to bend smoothly.
+        loose: { shine: 0.9, cover: 1, body: 'wisps', curl: 6, carry: crown.carrying(flyaway) },
         tail: { shine: 0.8, cover: 0.8, body: 'mass', curl: 1.3, carry: tail.carry },
         // Fine hairs that stand off the ponytail and soften its edge.
         frizz: { shine: 0.6, cover: 1, body: 'wisps', curl: 1.3, carry: tail.carry },
