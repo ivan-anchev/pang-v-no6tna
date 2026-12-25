@@ -6,12 +6,13 @@ import type { FighterDefinition } from './definition';
 import { Detail } from './detail';
 import { TOWARDS, type Facing } from './facing';
 import { Figure } from './figure';
-import type { Stance } from './following';
+import type { Follower, Stance } from './following';
 import { Blinking } from './head/blinking';
 import { createHead } from './head/create-head';
 import { eyesOf } from './head/face';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import type { Moment } from './motion/animator';
+import { ContactShadow } from './outfit/contact-shadow';
 import { BONE_INDEX, BONE_NAMES } from './rig/skeleton';
 import type { SkinnedPart } from './skinned-part';
 import { letPageDraw } from './let-page-draw';
@@ -78,13 +79,15 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
 
   const { loose, followers: worn, sunglasses, seenClose } = await definition.dress(parts, { renderer, rig, wear });
   for (const each of loose) object.add(each);
+  const contact = new ContactShadow();
+  object.add(contact.object);
   await letPageDraw();
   const head = likeness && await createHead(likeness, definition.head, bind);
   if (head) {
     rig.bones.head.add(definition.head.space.groupOn('head').add(head.fittings, sunglasses));
     details.push(head.detail);
   }
-  const followers = [...worn, ...(head?.followers ?? [])];
+  const followers: readonly Follower[] = [contact, ...worn, ...(head?.followers ?? [])];
 
   const flesh = new Flesh(rig, definition.flesh);
   const figure = new Figure(rig, definition.moves, definition.body);

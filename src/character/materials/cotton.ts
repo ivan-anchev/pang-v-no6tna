@@ -1,13 +1,14 @@
 import { DoubleSide, type ColorRepresentation, type Texture } from 'three';
-import { MeshPhysicalNodeMaterial } from 'three/webgpu';
+import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type NodeBuilder } from 'three/webgpu';
 import { frontFacing, materialColor, mix, normalView, smoothstep, vec3, vec4 } from 'three/tsl';
 import { readCut, ribbing, sewing } from './cut';
 import { creasing, lightBetweenFolds, type Hang } from './creases';
 import { threadsOf } from './fabric';
+import { reflected, untinted } from './lighting';
 import { tiltBySlope, valueNoise } from './surface';
 
 /** How steep creases stay in washed cotton, against cloth that would hold every one of them. */
-const CREASED = 0.3;
+const CREASED = 0.5;
 
 export interface CottonLook {
   colour: ColorRepresentation;
@@ -38,7 +39,17 @@ export function createCottonMaterial(scan: Texture, { colour, coarse, washed, se
   const open = lightBetweenFolds(foldDepth).mul(creases.depth.mul(0.9).oneMinus().clamp(0.4, 1)).mul(mix(1, 0.4, cut.inside));
   material.colorNode = vec4(dye.mul(threadShade).mul(worn).mul(mix(1, open, 0.35)), 1);
   material.aoNode = open;
-  material.emissiveNode = frontFacing.select(vec3(0), dye.mul(threadShade).mul(worn).mul(sheer));
+  material.emissiveNode = frontFacing.select(vec3(0), dye.mul(threadShade).mul(worn).mul(open).mul(sheer));
+  material.setupLightingModel = () => new CottonLighting();
   material.normalNode = tiltBySlope(normalView, cut.flat, threads.slope.mul(coarse).add(rib.slope.mul(0.8)).add(creases.slope.mul(CREASED)), seams.relief);
   return material;
+}
+
+/** Folds light each other, and dyed cloth would come out of it glowing in its own colour. */
+class CottonLighting extends PhysicalLightingModel {
+  override indirect(builder: NodeBuilder): void {
+    super.indirect(builder);
+    const { indirectDiffuse } = reflected(builder.context);
+    indirectDiffuse.assign(mix(indirectDiffuse, untinted(indirectDiffuse), 0.8));
+  }
 }
