@@ -46,7 +46,13 @@ export interface Focus {
 }
 
 /** How wide anything gets that a film camera lets go, as a share of the picture's height, and into how many points it is spread. */
-const LETS_GO = { most: 0.021, points: 120 };
+const LETS_GO = { most: 0.021, points: 72 };
+/** What is out of focus is worked out at this share of the picture's size: there is nothing fine left in it. */
+const LET_GO_SCALE = 0.5;
+/** Where it is looked up again for the whole picture, in its own pixels round each spot. */
+const ROUND_IT = [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]] as const;
+/** The furthest and the nearest that is told apart, as one over how far off it is, in metres. */
+const NEARNESS = { least: 1e-3, most: 20 };
 
 /**
  * What a film camera sees whose lens is open `aperture` metres wide and set to `distance`: only what is that far off is sharp. A point nearer or further
@@ -55,36 +61,54 @@ const LETS_GO = { most: 0.021, points: 120 };
  */
 export function filmed(picture: Node<'vec4'>, awayAt: (at: Node<'vec2'>) => Node<'float'>, lens: Node<'float'>, distance: Node<'float'>, aperture: Node<'float'>): Node<'vec4'> {
   const sharp = convertToTexture(picture);
-  // Points lie further apart than a pixel, so each has to stand for those round it, or whatever is thin would be seen as many times as there are points.
-  const coarse = rtt(sharp, null, null, { resolutionScale: 0.5 });
-  const coarser = rtt(coarse, null, null, { resolutionScale: 0.25 });
-  /** How far from its middle a point that far off spreads. */
-  const spreadOf = (away: Node<'float'>): Node<'float'> => float(1).div(distance).sub(float(1).div(away)).abs().mul(aperture).mul(lens).mul(0.5).min(LETS_GO.most);
+  const nearnessAt = (at: Node<'vec2'>): Node<'float'> => float(1).div(awayAt(at)).clamp(NEARNESS.least, NEARNESS.most);
+  /** How far from its middle a point that near spreads. */
+  const spreadOf = (nearness: Node<'float'>): Node<'float'> => float(1).div(distance).sub(nearness).abs().mul(aperture).mul(lens).mul(0.5).min(LETS_GO.most);
+  // Each colour with how near it is, so that one look tells both.
+  const seen = rtt(vec4(sharp.sample(uv()).rgb, nearnessAt(uv())), null, null, { resolutionScale: LET_GO_SCALE });
+  const spread = rtt(letGo(seen, spreadOf, aperture), null, null, { resolutionScale: LET_GO_SCALE });
   return Fn(() => {
-    const middle = sharp.sample(uv()).toVar();
+    const colour = sharp.sample(uv()).toVar();
     If(aperture.greaterThan(0), () => {
-      const size = vec2(textureSize(sharp, 0));
+      const pixel = vec2(1).div(vec2(textureSize(spread, 0))).toVar();
+      // The points it was spread into run into each other between here and there.
+      const soft = vec4(0).toVar();
+      for (const [x, y] of ROUND_IT) soft.addAssign(spread.sample(uv().add(pixel.mul(vec2(x, y)))).div(ROUND_IT.length));
+      const own = smoothstep(pixel.y.mul(0.35), pixel.y.mul(1.6), spreadOf(nearnessAt(uv())));
+      colour.rgb.assign(mix(colour.rgb, soft.rgb, max(own, soft.a)));
+    });
+    return colour;
+  })();
+}
+
+/** Everything out of focus, spread as wide as it gets, as if what is sharp weren't there. With it, how much of what is sharp there lies behind something near. */
+function letGo(seen: TextureNode<'vec4'>, spreadOf: (nearness: Node<'float'>) => Node<'float'>, aperture: Node<'float'>): Node<'vec4'> {
+  return Fn(() => {
+    const middle = seen.sample(uv()).toVar();
+    const covered = float(0).toVar();
+    If(aperture.greaterThan(0), () => {
+      const size = vec2(textureSize(seen, 0));
       const pixel = float(1).div(size.y).toVar();
-      const away = awayAt(uv()).toVar();
-      const own = spreadOf(away).max(pixel).toVar();
+      const own = spreadOf(middle.a).toVar();
+      const isSharp = own.lessThan(pixel).toVar();
       /** What each point that is looked at stands for, against one pixel. */
       const stands = float(LETS_GO.most).pow(2).div(LETS_GO.points);
-      const total = vec4(middle.rgb, 1).mul(pixel.div(own).pow(2)).toVar();
+      const total = vec4(middle.rgb, 1).mul(isSharp.select(0.001, pixel.div(own.max(pixel)).pow(2))).toVar();
       Loop(LETS_GO.points, ({ i }: { i: Node<'int'> }) => {
-        const from = float(i).add(0.5).div(LETS_GO.points).sqrt().mul(LETS_GO.most);
+        const from = float(i).add(0.5).div(LETS_GO.points).sqrt().mul(LETS_GO.most).toVar();
         const turn = float(i).mul(GOLDEN);
-        const at = uv().add(vec2(turn.cos().mul(size.y).div(size.x), turn.sin()).mul(from));
-        const there = awayAt(at).toVar();
-        const spread = spreadOf(there).max(pixel).toVar();
-        // What is behind this pixel gets here no further than this pixel itself is spread, or a sharp edge would glow with what is behind it.
-        const reach = there.greaterThan(away.mul(1.02)).select(min(spread, own), spread);
-        const weight = smoothstep(from.sub(pixel), from.add(pixel), reach).mul(stands).div(spread.pow(2));
-        const colour = mix(mix(sharp.sample(at).rgb, coarse.sample(at).rgb, smoothstep(pixel.mul(2), pixel.mul(5), spread)), coarser.sample(at).rgb, smoothstep(pixel.mul(6), pixel.mul(14), spread));
-        total.addAssign(vec4(colour, 1).mul(weight));
+        const there = seen.sample(uv().add(vec2(turn.cos().mul(size.y).div(size.x), turn.sin()).mul(from))).toVar();
+        const wide = spreadOf(there.a).toVar();
+        const isNearer = there.a.greaterThan(middle.a.mul(1.03)).toVar();
+        // What is behind this spot gets here no further than this spot itself is spread, or the edge of something half sharp would glow.
+        const reach = isNearer.or(isSharp).select(wide, min(wide, own));
+        const weight = smoothstep(from.sub(pixel), from.add(pixel), reach).mul(stands).div(wide.max(pixel).pow(2)).mul(step(pixel, wide)).toVar();
+        total.addAssign(vec4(there.rgb, 1).mul(weight));
+        covered.addAssign(isNearer.select(weight, 0));
       });
       middle.rgb.assign(total.rgb.div(total.a));
     });
-    return middle;
+    return vec4(middle.rgb, covered.clamp(0, 1));
   })();
 }
 
