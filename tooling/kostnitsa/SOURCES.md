@@ -1,0 +1,20 @@
+# Where Костницата's materials come from
+
+The buildings, the monument, the trees but for the firs, the hills and the light were made by the scripts in this folder. What was scanned from real things is listed here. All of it is [CC0](https://creativecommons.org/publicdomain/zero/1.0/): free to use, change and sell in a game, with nobody to name. `fetch.py` downloads it.
+
+| Scan | From | Where it is |
+|---|---|---|
+| [rough_concrete](https://polyhaven.com/a/rough_concrete) | Poly Haven | The grain of all the granite |
+| [Granite002B](https://ambientcg.com/view?id=Granite002B) | ambientCG | The crystals in it |
+| [Granite005B](https://ambientcg.com/view?id=Granite005B) | ambientCG | The reddish block between the piers |
+| [granular_concrete](https://polyhaven.com/a/granular_concrete) | Poly Haven | Mortar, kerbs and plinths |
+| [concrete_wall_007](https://polyhaven.com/a/concrete_wall_007), [concrete_wall_008](https://polyhaven.com/a/concrete_wall_008), [concrete_wall_009](https://polyhaven.com/a/concrete_wall_009) | Poly Haven | The town hall |
+| [Travertine009](https://ambientcg.com/view?id=Travertine009) | ambientCG | The stone tiles on the town hall |
+| [exterior_wall_cladding](https://polyhaven.com/a/exterior_wall_cladding) | Poly Haven | The rubble wall at its foot |
+| [plastered_wall](https://polyhaven.com/a/plastered_wall), [grey_plaster](https://polyhaven.com/a/grey_plaster) | Poly Haven | The house of culture and the town houses |
+| [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02) | Poly Haven | Roofs |
+| [concrete_pavement](https://polyhaven.com/a/concrete_pavement), [asphalt_04](https://polyhaven.com/a/asphalt_04), [leafy_grass](https://polyhaven.com/a/leafy_grass) | Poly Haven | The square, the streets and the lawns |
+| [bark_brown_02](https://polyhaven.com/a/bark_brown_02) | Poly Haven | Trunks |
+| [grass_medium_01](https://polyhaven.com/a/grass_medium_01), [dandelion_01](https://polyhaven.com/a/dandelion_01) | Poly Haven | What grows in the joints of the steps |
+
+Sizes and colours were measured from photos of the square. No photo, nor any piece of one, is in the repository or in what the page loads.
