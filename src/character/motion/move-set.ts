@@ -1,10 +1,10 @@
 import type { Force } from '../../fight/presence';
 import type { Pose } from '../rig/pose';
 import type { Act } from './act';
+import type { Step } from './box-step';
 import type { Sway } from './idle';
 import type { Reels } from './reel';
 import type { Stride } from './stride';
-import type { Move } from './track';
 
 /** What his upper body plays once when asked for. A trick is something no other fighter does. */
 export type ActName = 'light' | 'heavy' | 'trick';
@@ -31,7 +31,7 @@ export interface MoveSet {
   crouched: Pose;
   /** What goes on top of all of it, so that he is never quite still. */
   idle: Sway;
-  walk: Record<'forward' | 'back', Move>;
+  walk: Record<'forward' | 'back', Step>;
   jump: Flight;
   /** Not everyone has one. */
   leap?: Leap;

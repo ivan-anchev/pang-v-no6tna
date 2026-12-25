@@ -3,6 +3,7 @@ import type { Pose } from '../rig/pose';
 import { movedForward } from '../rig/pose-space';
 import type { Footwork, Stance } from './act';
 import { Transition, motionOf, type Motion } from './blend';
+import type { Step } from './box-step';
 import type { MoveSet } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
 import type { Reel } from './reel';
@@ -28,6 +29,9 @@ export interface Held {
 
 /** How long his legs take to pass into each from whatever they were doing. */
 const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, jump: 0.08, leap: 0.08, strike: 0.08, reel: 0.12 };
+
+/** Too little of a step to be worth taking. */
+const LEAST_STEP = 0.1;
 
 const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'leap';
 
@@ -166,6 +170,12 @@ export class LegsLayer {
     return this.current === 'strike' || this.current === 'reel' || isLeaving(this.current);
   }
 
+  /** Whether there is room to go on from the step he is on with another whole one. */
+  private get canRepeat(): boolean {
+    const { forward, back } = this.moves.walk;
+    return (this.move === forward || this.move === back) && this.shareOf(this.move.travel, this.standsAt + this.move.travel) === 1;
+  }
+
   /** Thrown back as far as there is room for. */
   private reelingBack({ push, create }: Reel, way: Vec3): Move {
     return create(-push * this.shareOf(-push, this.standsAt), way);
@@ -175,18 +185,24 @@ export class LegsLayer {
   private whatIsHeld(place = this.standsAt): Grounded {
     if (this.held.crouch) return 'crouch';
     const { walk } = this.held;
-    return walk && this.shareOf(this.moves.walk[walk].travel, place) === 1 ? `walk-${walk}` : 'stand';
+    return walk && this.shareOf(this.moves.walk[walk].travel, place) > LEAST_STEP ? `walk-${walk}` : 'stand';
   }
 
   private moveFor(legs: AskedLegs): Move {
     switch (legs) {
       case 'stand': return this.standing;
       case 'crouch': return this.crouching;
-      case 'walk-forward': return this.moves.walk.forward;
-      case 'walk-back': return this.moves.walk.back;
+      case 'walk-forward': return this.stepWithin(this.moves.walk.forward);
+      case 'walk-back': return this.stepWithin(this.moves.walk.back);
       case 'jump':
       case 'leap': return this.asHeld(this.moves[legs] ?? this.moves.jump);
     }
+  }
+
+  /** The last step before he is out of room is a shorter one. */
+  private stepWithin(step: Step): Move {
+    const share = this.shareOf(step.travel, this.standsAt);
+    return share === 1 ? step : step.shortened(share);
   }
 
   private asHeld({ create, reach }: Stride): Move {
@@ -218,7 +234,7 @@ export class LegsLayer {
   private finish(): void {
     const beyond = this.time - this.move.duration;
     const next = this.early.take() ?? this.whatIsHeld(this.standsAt + this.move.travel);
-    if (next === this.current && (next === 'walk-forward' || next === 'walk-back')) {
+    if (next === this.current && this.canRepeat) {
       this.standsAt += this.move.travel;
       this.time = beyond;
       return;

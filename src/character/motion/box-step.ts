@@ -1,5 +1,5 @@
-import type { Vec3 } from '../../geometry/sdf';
-import { add } from '../../geometry/vec';
+import { lerp, type Vec3 } from '../../geometry/sdf';
+import { add, scale } from '../../geometry/vec';
 import type { PartialPose, Pose } from '../rig/pose';
 import { footsteps, type Course } from './courses';
 import { createCycle, type Move } from './track';
@@ -27,15 +27,39 @@ export interface BoxStep {
   turns: readonly (readonly [share: number, turns: Turns])[];
 }
 
+/** One step of a walk, which goes on for as long as there is room for it. */
+export interface Step extends Move {
+  /** The same step where there is only room for a `share` of it. */
+  shortened: (share: number) => Move;
+}
+
 /**
  * A boxer's step-and-drag: one foot reaches out, his weight goes onto it, and the other is drawn up behind, so he
  * is back in his guard after every step and his feet never cross. A cycle is one step of each foot.
  */
-export function createBoxStep(guard: Pose, how: BoxStep): Move {
+export const createBoxStep = (guard: Pose, how: BoxStep): Step => ({ ...stepping(guard, how), shortened: (share) => stepping(guard, shorter(how, share)) });
+
+/** A shorter step is quicker, lower and turns him less, or he would stamp on the spot. */
+function shorter(how: BoxStep, share: number): BoxStep {
+  const less = lerp(0.35, 1, share);
+  const lower = ({ from, to, lift }: BoxStep['feet']['footL']) => ({ from, to, lift: lift * less });
+  return {
+    ...how,
+    seconds: how.seconds * lerp(0.7, 1, share),
+    step: how.step * share,
+    sink: how.sink * less,
+    sway: how.sway * less,
+    lean: how.lean * less,
+    feet: { footL: lower(how.feet.footL), footR: lower(how.feet.footR) },
+    turns: how.turns.map(([when, turns]) => [when, Object.fromEntries(Object.entries(turns).map(([channel, turn]) => [channel, scale(turn, less)]))]),
+  };
+}
+
+function stepping(guard: Pose, how: BoxStep): Move {
   const { seconds, step, turns } = how;
   const shift = weightShift(how);
   const turnedBy = (by: Turns): PartialPose => Object.fromEntries(Object.entries(by).map(([channel, turn]) => [channel, add(guard[channel as Turning], turn)]));
-  const stepping = (foot: 'footL' | 'footR'): Course => {
+  const coursing = (foot: 'footL' | 'footR'): Course => {
     const { from, to, lift } = how.feet[foot];
     return footsteps(guard[foot], [{ from: from * seconds, to: to * seconds, at: add(guard[foot], [0, 0, step]), lift }]);
   };
@@ -46,8 +70,8 @@ export function createBoxStep(guard: Pose, how: BoxStep): Move {
       const [sideways, height, along] = shift(time);
       return add(guard.wristL, [sideways * 0.6, height * 0.5, along + how.lean]);
     },
-    footL: stepping('footL'),
-    footR: stepping('footR'),
+    footL: coursing('footL'),
+    footR: coursing('footR'),
   });
 }
 
