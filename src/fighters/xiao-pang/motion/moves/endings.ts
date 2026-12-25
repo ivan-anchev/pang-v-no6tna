@@ -44,12 +44,21 @@ const SPENT: Pose = {
   mouth: [0, 0.4, 0],
   face: [0.3, 0.5, 0],
 };
-const lost: Move = stayingAt(createMove(GUARD, 4, [
+/** With every breath his back comes up and goes down again. */
+const BREATHES_IN: PartialPose = { torsoTurn: [0.33, -0.08, 0], shoulderL: [0.08, 0.08, 0], shoulderR: [0.19, 0.03, 0], mouth: [0, 0.8, 0.2] };
+const BREATHES_OUT: PartialPose = { torsoTurn: SPENT.torsoTurn, shoulderL: SPENT.shoulderL, shoulderR: SPENT.shoulderR, mouth: SPENT.mouth };
+const lost: Move = stayingAt(createMove(GUARD, 6, [
   { time: 0.4, pose: { ...AT_EASE, headTurn: [-0.2, 0.1, 0], face: [0.5, 0.9, 0] } },
   { time: 1.1, pose: SPENT },
-  { time: 1.8, pose: { torsoTurn: [0.36, -0.08, 0], shoulderR: [0.17, 0.05, 0], mouth: [0, 0.8, 0.2] } },
-  { time: 2.5, pose: SPENT },
-  { time: 2.8, pose: SPENT },
-]), 2.8);
+  { time: 1.65, pose: BREATHES_IN },
+  { time: 2.2, pose: SPENT },
+  { time: 2.75, pose: BREATHES_IN },
+  // Up at the other man, over his glasses, and down again.
+  { time: 3.3, pose: { ...BREATHES_OUT, neckTurn: [-0.05, 0.12, 0], headTurn: [-0.12, 0.1, 0] } },
+  { time: 3.85, pose: { ...BREATHES_IN, neckTurn: [-0.05, 0.12, 0], headTurn: [-0.12, 0.1, 0] } },
+  { time: 4.5, pose: SPENT },
+  { time: 5.1, pose: BREATHES_IN },
+  { time: 5.7, pose: SPENT },
+]), 5.7);
 
 export const ENDINGS: Record<Ending, Move> = { won, lost };

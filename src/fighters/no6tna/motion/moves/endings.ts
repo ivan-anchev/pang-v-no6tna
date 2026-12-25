@@ -2,7 +2,7 @@ import type { Ending } from '../../../../character/motion/move-set';
 import { createMove, stayingAt, type Move } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
-import { AT_EASE } from './at-ease';
+import { AT_EASE, EASIER, ON_BACK_LEG } from './at-ease';
 import { DRAWING } from './hit';
 
 const LONG_HIT: Pose = { ...AT_EASE, ...lipsOf(DRAWING), neckTurn: [0.08, 0.24, 0], headTurn: [0.04, 0.18, 0.03], stickToLips: [1, 0, 0], mouth: [1, 0, 0], face: [0, 0.6, 0] };
@@ -25,29 +25,30 @@ const won: Move = stayingAt(createMove(GUARD, 5, [
   { time: 4.2, pose: AT_EASE },
 ]), 4.2);
 
-/** Beaten on the clock: his head drops back, he looks at the sky for a moment, and then at his shoes. */
-const SPENT: Pose = {
-  ...AT_EASE,
-  hips: [-0.02, 0.95, -0.05],
-  torsoTurn: [0.24, 0.02, 0.06],
-  neckTurn: [0.24, 0.14, 0],
-  headTurn: [0.3, 0.08, -0.04],
-  shoulderR: [-0.1, 0.1, 0],
-  shoulderL: [-0.06, 0.1, 0],
-  wristL: [0.28, 1.02, 0.34],
-  upperArmR: [0.7, -1.25, 0.1],
-  forearmR: [0.25, 0.5, 0],
-  mouth: [0, 0.2, 0],
-  face: [0.1, 0.6, 0],
-};
-const lost: Move = stayingAt(createMove(GUARD, 4, [
-  { time: 0.45, pose: { ...AT_EASE, neckTurn: [-0.12, 0.2, 0], headTurn: [-0.4, 0.14, -0.04], face: [0.6, 1, 0], mouth: [0, 0.5, 0.3] } },
-  { time: 0.9, pose: { headTurn: [-0.36, 0.14, -0.04], neckTurn: [-0.12, 0.2, 0], mouth: [0, 0.7, 0.4] } },
-  { time: 1.7, pose: SPENT },
-  { time: 2.2, pose: { headTurn: [0.28, 0.24, -0.04] } },
-  { time: 2.6, pose: { headTurn: [0.28, -0.04, -0.04] } },
-  { time: 3, pose: SPENT },
-  { time: 3.3, pose: SPENT },
-]), 3.3);
+/** His free hand holds his side, where he has a stitch, as he leans back and as he bends over it. */
+const HOLDS_HIS_SIDE: PartialPose = { upperArmR: [-0.025, -0.83, -0.92], forearmR: [1.93, -0.29, 0], handR: [-0.28, 0, 0], openR: [0.6, 0, 0] };
+const BENT_OVER_IT: PartialPose = { upperArmR: [0.07, -0.76, -0.84], forearmR: [1.98, 0.06, 0], handR: [-0.11, 0, 0] };
+
+/** Spent: all his weight on his back leg, his chest working, and his face to the sky for air or his chin on his chest. */
+const SPENT: Pose = { ...EASIER, ...ON_BACK_LEG, ...HOLDS_HIS_SIDE, face: [0.1, 0.6, 0] };
+const FOR_AIR: PartialPose = { torsoTurn: [-0.14, 0.05, 0.12], neckTurn: [-0.16, 0.16, -0.02], headTurn: [-0.42, 0.08, -0.05], shoulderL: [0.1, -0.03, 0], shoulderR: [0.12, -0.03, 0], mouth: [0, 0.3, 0], face: [0.35, 0.95, 0] };
+const LETS_IT_OUT: PartialPose = { torsoTurn: [0.24, 0.03, 0.1], neckTurn: [0.2, 0.16, 0], headTurn: [0.24, 0.1, -0.04], shoulderL: [-0.05, 0.06, 0], shoulderR: [-0.04, 0.04, 0], ...BENT_OVER_IT, mouth: [0, 0.9, 0.2], face: [0.1, 0.7, 0] };
+
+/** Out of breath as the clock runs out: he straightens up, holds his side and gasps at the sky, and shakes his head at how it went. */
+const lost: Move = stayingAt(createMove(GUARD, 6, [
+  { time: 0.3, pose: { footL: [0.12, 0.05, 0.13], knees: [0.5, 0, 0], headTurn: [0.12, 0.2, -0.02], mouth: [0, 0.7, 0.2] } },
+  { time: 0.6, pose: { ...SPENT, upperArmR: [0.2, -1.1, -0.4], forearmR: [1.5, 0, 0], headTurn: [0, 0.16, -0.04], mouth: [0, 0.4, 0] } },
+  { time: 1, pose: { ...SPENT, ...FOR_AIR } },
+  { time: 1.2, pose: { ...SPENT, ...FOR_AIR } },
+  { time: 1.75, pose: { ...SPENT, ...LETS_IT_OUT } },
+  { time: 2.3, pose: { ...SPENT, ...FOR_AIR, headTurn: [-0.3, 0.02, -0.04] } },
+  { time: 2.85, pose: { ...SPENT, ...LETS_IT_OUT } },
+  { time: 3.15, pose: { ...SPENT, ...LETS_IT_OUT, headTurn: [0.26, 0.34, -0.04], mouth: [0, 0.3, 0] } },
+  { time: 3.5, pose: { ...SPENT, ...LETS_IT_OUT, headTurn: [0.26, -0.14, -0.02], shoulderL: [0.03, 0.06, 0], shoulderR: [0.04, 0.04, 0], mouth: [0, 0, 0] } },
+  { time: 3.85, pose: { ...SPENT, ...LETS_IT_OUT, headTurn: [0.24, 0.26, -0.04], mouth: [0, 0.5, 0] } },
+  { time: 4.4, pose: { ...SPENT, ...FOR_AIR, headTurn: [-0.2, 0.1, -0.04], face: [0.2, 0.6, 0] } },
+  { time: 5, pose: { ...SPENT, ...LETS_IT_OUT, headTurn: [0.1, 0.12, -0.04] } },
+  { time: 5.5, pose: { ...SPENT, neckTurn: [0.1, 0.2, 0], headTurn: [0.06, 0.12, -0.04] } },
+]), 5.5);
 
 export const ENDINGS: Record<Ending, Move> = { won, lost };

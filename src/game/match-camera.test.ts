@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FLOOR_LIMIT } from '../character';
+import { across } from '../fight/presence';
 import type { MatchView, Phase } from '../match/match';
 import { FURTHEST_APART } from '../match/rules';
 import { MatchCamera } from './match-camera';
@@ -83,18 +84,32 @@ describe('the camera of a match', () => {
     }
   });
 
-  it('ends on whoever has won, off to the side he looks from', () => {
-    for (const [winner, place] of [[0, -0.8], [1, 0.8]] as const) {
+  describe.each([[0, -0.8], [1, 0.8]] as const)('once %i has won, who stands at %f', (winner, place) => {
+    /** What it has settled on after a round that ended like this. */
+    const endOf = (how: 'knockout' | 'time') => {
       const men: [Man, Man] = [standing(-0.8), standing(0.8)];
       const { camera, seen } = film(men);
-      const over = during({ name: 'over', time: 0, how: 'time', winner });
-      const match = { ...over, happenings: [{ time: 0, what: 'round-over', round: 1, how: 'time', winner }] as const };
+      const over = during({ name: 'over', time: 0, how, winner });
+      const health: [number, number] = winner === 0 ? [60, how === 'knockout' ? 0 : 40] : [how === 'knockout' ? 0 : 40, 60];
+      const lies = { time: 1, what: 'hit-the-floor', by: across(winner), zone: 'chest', at: [-place, 0, 0], speed: 3 } as const;
+      const match = { ...over, health, happenings: [{ time: 0, what: 'round-over', round: 1, how, winner } as const, ...(how === 'knockout' ? [lies] : [])] };
       for (let time = 0; time < 5; time += 1 / 60) camera.follow(men, { ...match, phase: { ...over.phase, time } }, 1 / 60);
       const head = seen(place, 1.6);
-      expect(Math.sign(head.x)).toBe(Math.sign(place));
       expect(Math.abs(head.x)).toBeLessThan(0.75);
       expect(head.y).toBeLessThan(0.7);
-    }
+      return { head, seen };
+    };
+
+    it('ends on him, with room above the man on the floor before him', () => {
+      expect(Math.sign(endOf('knockout').head.x)).toBe(Math.sign(place));
+    });
+
+    it('has room behind him, and none of the other man in the picture, if that one still stands', () => {
+      const { head, seen } = endOf('time');
+      expect(Math.sign(head.x)).toBe(-Math.sign(place));
+      const REACHES = 0.55;
+      expect(Math.abs(seen(-place + Math.sign(place) * REACHES, 1.2).x)).toBeGreaterThan(1);
+    });
   });
 
   it('goes from wherever it was to where the fight is filmed from', () => {
