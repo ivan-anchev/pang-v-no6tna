@@ -7,13 +7,21 @@ import { BONE_INDEX } from '../rig/skeleton';
 export const PER_PART = 3;
 const LEGS = ['thighL', 'thighR'].map(limbOf);
 
-/** The body under the clothes, laid out for the graphics card as tapered capsules. */
+/** The body under the clothes, laid out for the graphics card as tapered capsules: those of his trunk first, then his arms and legs. */
 export class BodyShapes {
+  /** How many of them are his trunk's, and how many there are. */
+  readonly trunk: number;
+  readonly count: number;
+  private readonly body: readonly BodyPart[];
   readonly now: Vector4[];
   readonly before: Vector4[];
   private readonly end = new Vector3();
 
-  constructor(private readonly body: readonly BodyPart[]) {
+  constructor(body: readonly BodyPart[]) {
+    const isTrunk = ({ bone }: BodyPart) => limbOf(bone) === 0;
+    const trunk = body.filter(isTrunk);
+    this.body = [...trunk, ...body.filter((part) => !isTrunk(part))];
+    [this.trunk, this.count] = [trunk.length, body.length];
     this.now = blankFor(body);
     this.before = blankFor(body);
   }
