@@ -1,11 +1,13 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { Bounds } from '../character';
+import { TOWARDS } from '../character/facing';
 import { across, type Corner, type Pair } from '../fight/presence';
 import type { Filming } from '../stage/cameras';
 import { Listener, type Happening } from '../match/happenings';
 import { LaidOut } from '../match/laid-out';
 import type { MatchView } from '../match/match';
 import type { Focus } from '../stage/lens';
+import { besideWinner } from './beside-winner';
 import { eased, sharpIn, towards, type Shot } from './shot';
 
 /** Someone it films. */
@@ -50,10 +52,10 @@ const THUD = { perSpeed: 0.0011, most: 0.0042 };
 const GOES_IN = { height: 0.5, takes: 0.5, beside: 0.3, above: 0.14, nearer: 0.35, least: 3.8 };
 /** How long it takes to give them more room, and to close in on what they leave, in seconds. */
 const ROOM = { more: 0.035, less: 0.5 };
-/** The winner on his own from the middle of his thighs up, with room on the side he looks to: how near, how far round to his front, in radians, and how open its lens is then. It is `further` off at first, in metres, and `takes` so many seconds to come up to him. */
-const WINNER = { distance: 2.25, further: 0.3, takes: 2.4, round: 0.42, from: 1.5, at: 1.3, aside: 0.77, aperture: 0.026 };
+/** The winner on his own from the middle of his thighs up, with room beside him, less of it behind him than before him, where his hands are: how near, how far round to his front, in radians, and how open its lens is then. It is `further` off at first, in metres, and `takes` so many seconds to come up to him. */
+const WINNER = { distance: 2.25, further: 0.3, takes: 2.4, round: 0.42, from: 1.5, at: 1.3, aside: { before: 0.77, behind: 0.45 }, aperture: 0.026 };
 /** How long after a round has ended on the clock it cuts to him, and how long after the other man has hit the floor, in seconds. */
-const CUTS_TO_HIM = { time: 1.7, lies: 0.95 };
+export const CUTS_TO_HIM = { time: 1.7, lies: 0.95 };
 /** When the clock has run out it steps back so far, in metres, to leave room above their heads for what is called out, and takes so long, in seconds. */
 const TIME_IS_UP = { distance: 6.4, takes: 0.5 };
 
@@ -185,10 +187,10 @@ export class MatchCamera {
   private ending(men: Pair<Filmed>, match: MatchView): Shot {
     const { phase } = match;
     const side = this.sideShot(this.framed);
-    if (phase.name === 'finished') return this.ofWinner(men, phase.winner, WINNER.takes);
+    if (phase.name === 'finished') return this.ofWinner(men, match, phase.winner, WINNER.takes);
     if (phase.name !== 'over' || !this.both) return side;
     const cutsToHim = phase.how === 'knockout' ? this.laidOut.in(match) + CUTS_TO_HIM.lies : CUTS_TO_HIM.time;
-    if (phase.winner !== null && phase.time >= cutsToHim) return this.ofWinner(men, phase.winner, phase.time - cutsToHim);
+    if (phase.winner !== null && phase.time >= cutsToHim) return this.ofWinner(men, match, phase.winner, phase.time - cutsToHim);
     return phase.how === 'knockout'
       ? towards(side, this.ofBoth(this.both), eased(phase.time, GOES_IN.takes))
       : towards(side, this.sideShot({ ...this.framed, distance: Math.max(TIME_IS_UP.distance, this.framed.distance) }), eased(phase.time, TIME_IS_UP.takes));
@@ -210,13 +212,14 @@ export class MatchCamera {
     return { left: follow(was.left, now.left, now.left < was.left), right: follow(was.right, now.right, now.right > was.right), top: follow(was.top, now.top, now.top > was.top) };
   }
 
-  /** From the side he looks to, which is where the other man is, `time` seconds after it cut to him. */
-  private ofWinner(men: Pair<Filmed>, corner: Corner, time: number): Shot {
+  /** From in front of him, with room beside him on the side that is free, `time` seconds after it cut to him: a man who still stands before him is out of the picture. */
+  private ofWinner(men: Pair<Filmed>, { health }: MatchView, corner: Corner, time: number): Shot {
     const { place } = men[corner];
-    const way = Math.sign(men[across(corner)].place - place) || 1;
-    const at = new Vector3(place + way * WINNER.aside, WINNER.at, 0);
+    const front = Math.sign(men[across(corner)].place - place) || 1;
+    const free = TOWARDS[besideWinner({ men, health }, corner)];
+    const at = new Vector3(place + free * (free === front ? WINNER.aside.before : WINNER.aside.behind), WINNER.at, 0);
     const distance = WINNER.distance + WINNER.further * (1 - eased(time, WINNER.takes));
-    const from = new Vector3(at.x + Math.sin(WINNER.round * way) * distance, WINNER.from, Math.cos(WINNER.round) * distance);
+    const from = new Vector3(at.x + Math.sin(WINNER.round * front) * distance, WINNER.from, Math.cos(WINNER.round) * distance);
     return { at, from, lens: this.base.lens, aperture: WINNER.aperture, sharpAt: new Vector3(place, 1.6, 0) };
   }
 

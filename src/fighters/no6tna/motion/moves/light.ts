@@ -1,6 +1,7 @@
 import { additionTo, leansInto, type Act } from '../../../../character/motion/act';
 import { createLunge } from '../../../../character/motion/lunge';
 import { strikesFrom } from '../../../../character/motion/range';
+import type { Combination } from '../../../../character/motion/move-set';
 import { createMove, throughTheChain, type Key } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
@@ -22,6 +23,42 @@ export const LIGHT_REACH: Pose = {
   wristL: [0.21, 1.33, 0.3],
   footTurnR: [0.4, -0.42, 0.1],
   face: [0.45, 0, 0],
+};
+
+/** Under the other man's guard into his belly: he dips to it, and his hips and shoulder go in behind a bent arm. */
+export const BODY_REACH: Pose = {
+  ...GUARD,
+  hips: [0.03, 0.9, 0.04],
+  hipsTurn: [0.1, -0.14, 0.04],
+  torsoTurn: [0.33, 0.56, 0.1],
+  neckTurn: [-0.08, -0.26, -0.04],
+  headTurn: [-0.22, -0.28, -0.04],
+  shoulderR: [0.02, 0.2, 0],
+  upperArmR: [1.02, -0.12, 0.9],
+  forearmR: [0.6, 0.35, 0],
+  handR: [0, 0, 0],
+  shoulderL: [0.08, 0.02, 0],
+  wristL: [0.13, 1.36, 0.36],
+  footTurnR: [0.5, -0.42, 0.1],
+  face: [0.5, 0, 0],
+};
+
+/** Round the other man's guard into the side of his jaw: his elbow is as high as his fist, and all of him turns with it. */
+export const HOOK_REACH: Pose = {
+  ...GUARD,
+  hips: [0.03, 0.96, 0.09],
+  hipsTurn: [0.02, -0.02, -0.03],
+  torsoTurn: [0.09, 0.63, 0.06],
+  neckTurn: [0.04, -0.42, 0.02],
+  headTurn: [0, -0.46, 0.06],
+  shoulderR: [0.17, 0.25, 0],
+  upperArmR: [0.66, 0.51, -0.3],
+  forearmR: [0.85, -1.23, 0],
+  handR: [0, 0, 0],
+  shoulderL: [0.05, -0.08, 0],
+  wristL: [0.24, 1.3, 0.24],
+  footTurnR: [0.6, -0.2, 0.12],
+  face: [0.6, 0, 0],
 };
 
 /** The same from down there, at the other man's belt. */
@@ -78,9 +115,30 @@ const ON_ITS_SIDE: readonly Key[] = [
 const LUNGE = { thrown: 0.085, lands: 0.09, leaves: 0.13, over: DURATION, hips: 0.14, foot: 0.15, heel: 0.12 };
 const LOW_LUNGE = { ...LUNGE, thrown: 0.088, lands: 0.1, hips: 0.08, foot: 0.09, heel: 0 };
 
-export const LIGHT: Act = {
+/** Down past his own ribs first, so that it goes in below the other man's elbows, and home the same way. */
+const UNDER_HIS_GUARD: readonly Key[] = [
+  { time: 0.045, pose: { upperArmR: [1.4, -0.5, 0.19], forearmR: [1.5, 0.59, 0] } },
+  { time: 0.068, pose: { upperArmR: [1.21, -0.32, 0.51], forearmR: [1.05, 0.46, 0] } },
+  { time: 0.18, pose: { upperArmR: [0.89, -0.81, 0.69], forearmR: [1.29, 0.53, 0] } },
+];
+
+/** Folded until it is past the other's hands, with the elbow coming up behind it. */
+const ROUND_HIS_GUARD: readonly Key[] = [
+  { time: 0.045, pose: { upperArmR: [0.86, -0.3, 0.3], forearmR: [1.62, 0.01, 0] } },
+  { time: 0.068, pose: { upperArmR: [0.54, 0.16, 0.01], forearmR: [1.47, -0.58, 0] } },
+  { time: 0.18, pose: { upperArmR: [1.11, 0.14, 0.3], forearmR: [1.57, -0.26, 0] } },
+];
+
+const STRAIGHT: Act = {
   standing: punchFrom(GUARD, LIGHT_REACH, ON_ITS_SIDE),
   low: punchFrom(CROUCHED, LOW_LIGHT_REACH),
   airborne: punchFrom(TUCKED, AIRBORNE_LIGHT_REACH),
   footwork: { standing: leansInto(createLunge(GUARD, LUNGE), LUNGE.hips, strikesFrom('light', 'standing') - LUNGE.hips), low: leansInto(createLunge(CROUCHED, LOW_LUNGE), LOW_LUNGE.hips, strikesFrom('light', 'low') - LOW_LUNGE.hips) },
 };
+
+/** A straight at his face, one to the body as his guard goes up, and a hook as it comes down. Only on his feet: elsewhere they are all the same. */
+export const LIGHTS: Combination = [
+  STRAIGHT,
+  { ...STRAIGHT, standing: punchFrom(GUARD, BODY_REACH, UNDER_HIS_GUARD) },
+  { ...STRAIGHT, standing: punchFrom(GUARD, HOOK_REACH, ROUND_HIS_GUARD) },
+];

@@ -25,6 +25,8 @@ export interface Moment {
   hands: Hands;
   legsTime: number;
   handsTime: number;
+  /** How far into his combination it is, if not at the start of it. */
+  turn?: number;
   /** Reeling from a blow instead, that found him as `legs` has him. */
   reel?: { name: ReelName; time: number };
 }
@@ -177,9 +179,9 @@ export class Animator {
   }
 
   /** Puts him at one moment of a pairing, where he was put and with nothing left of what came before. */
-  seek({ legs, legsTime, hands, handsTime, reel }: Moment): void {
+  seek({ legs, legsTime, hands, handsTime, turn = 0, reel }: Moment): void {
     this.legs.seek(legs, legsTime);
-    this.hands.seek(hands, handsTime);
+    this.hands.seek(hands, handsTime, turn);
     const { footwork } = this.hands;
     if (footwork) this.legs.seekAlong(footwork, handsTime);
     if (reel) this.legs.seekReel(reelNamed(this.moves.reels, reel.name, legs === 'crouch' ? 'low' : 'standing'), STRAIGHT_AT_HIM, reel.time);

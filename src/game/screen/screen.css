@@ -109,10 +109,12 @@ body[data-screen='arriving'] {
 .headless {
   position: absolute;
   right: calc(60 * var(--u));
-  bottom: calc(50 * var(--u));
-  max-width: calc(620 * var(--u));
-  font-size: calc(28 * var(--u));
-  line-height: 1.25;
+  top: calc(50 * var(--u));
+  max-width: calc(640 * var(--u));
+  padding: calc(18 * var(--u)) calc(26 * var(--u));
+  background: rgb(12 11 10 / 0.72);
+  font-size: calc(30 * var(--u));
+  line-height: 1.3;
 }
 
 /* Menus */

@@ -27,13 +27,13 @@ export const AT_EASE: Pose = {
 const LASTS = 17;
 
 /** His front foot drawn in, and both arms hanging of their own weight. */
-const EASIER: Pose = {
+export const EASIER: Pose = {
   ...AT_EASE, knees: [1, 0, 0], footL: [0.13, 0, 0.03],
   wristL: [0.31, 0.99, 0.17], elbowL: [0.6, -0.5, -1], knucklesL: [-0.08, -0.42, 0.9], backL: [0.95, -0.15, 0],
   upperArmR: [0.3, -1.36, 0.1], forearmR: [0.2, 0.6, 0], openR: [1, 0, 0],
 };
 const ON_FRONT_LEG: PartialPose = { hips: [0.065, 1.09, -0.01], hipsTurn: [-0.04, -0.46, 0.07], torsoTurn: [0.02, 0.03, -0.08], footTurnR: [0.14, -0.74, 0.08], footTurnL: [0, -0.1, 0] };
-const ON_BACK_LEG: PartialPose = { hips: [-0.06, 1.09, -0.16], hipsTurn: [-0.04, -0.5, -0.08], torsoTurn: [0.02, 0.05, 0.1], footTurnR: [0, -0.74, 0], footTurnL: [0.05, -0.1, 0.14] };
+export const ON_BACK_LEG: PartialPose = { hips: [-0.06, 1.09, -0.16], hipsTurn: [-0.04, -0.5, -0.08], torsoTurn: [0.02, 0.05, 0.1], footTurnR: [0, -0.74, 0], footTurnL: [0.05, -0.1, 0.14] };
 /** Out and away from his leg, to tap the ash off. */
 const LOWERED: PartialPose = { wristL: [0.35, 1.04, 0.27], elbowL: [0.6, -0.8, -0.8], knucklesL: [-0.05, -0.2, 0.97] };
 const PULL: PartialPose = { ...lipsOf(DRAWING), neckTurn: [0.08, 0.24, 0], headTurn: [0.04, 0.18, 0.03], stickToLips: [1, 0, 0], mouth: [1, 0, 0], face: [0, 0.5, 0] };

@@ -15,6 +15,8 @@ export interface Underway {
   /** Seconds since then. */
   time: number;
   id: number;
+  /** How far into his combination it is: what he strikes with first is 0. */
+  turn: number;
 }
 
 /** How long his upper body takes to pass into each from whatever it was doing. */
@@ -32,6 +34,9 @@ const GIVES_WAY: Record<Exclude<Hands, 'guard' | 'reel'>, Partial<Record<ActName
 
 /** A light that has landed makes way sooner, so that one blow runs into the next: for a heavy at once. */
 const GIVES_WAY_ONCE_LANDED: Partial<Record<ActName, number>> = { light: 0.18, heavy: 0 };
+
+/** Asked for again within this of when it last began, in seconds, it goes on to the next in his combination. */
+const IN_A_ROW = 0.6;
 
 const GUARDING = nothingFor(Infinity);
 
@@ -55,6 +60,8 @@ export class HandsLayer {
   private time = 0;
   private stance: Stance = 'standing';
   private started = 0;
+  /** What he has started last, how far into his combination that was, and how long ago. */
+  private string: { act: Hands; turn: number; ago: number } = { act: 'guard', turn: 0, ago: 0 };
   /** Whether what he is in the middle of has landed on the other man. */
   private landed = false;
   /** When he can do something else after a blow, in seconds from when it landed. */
@@ -69,7 +76,7 @@ export class HandsLayer {
   }
 
   get underway(): Underway {
-    return { hands: this.current, stance: this.stance, time: this.time, id: this.started };
+    return { hands: this.current, stance: this.stance, time: this.time, id: this.started, turn: this.string.turn };
   }
 
   /** Starts an act, or remembers to when he can't yet: he is in the middle of another one, or about to land. */
@@ -95,6 +102,7 @@ export class HandsLayer {
     this.early.forget();
     this.freeFrom = free;
     this.pass('reel', () => {
+      this.string = { act: 'reel', turn: 0, ago: 0 };
       this.take('reel', 0);
       this.addition = nothingFor(over);
     });
@@ -117,11 +125,13 @@ export class HandsLayer {
   /** Undoes the end of the last `advance`. */
   takeBack(seconds: number): void {
     this.time -= seconds;
+    this.string.ago -= seconds;
     this.transition.advance(-seconds);
   }
 
   advance(deltaSeconds: number): void {
     this.time += deltaSeconds;
+    this.string.ago += deltaSeconds;
     this.transition.advance(deltaSeconds);
     // What only waits for the floor is not forgotten: it is never far off.
     if (!this.early.has((act) => this.letsIn(act) && this.isTooLateInTheAir(act))) this.early.advance(deltaSeconds);
@@ -131,7 +141,8 @@ export class HandsLayer {
     if (next) this.enter(next);
   }
 
-  seek(hands: Hands, time: number): void {
+  seek(hands: Hands, time: number, turn: number): void {
+    this.string = { act: hands, turn, ago: time };
     this.take(hands, time);
     this.transition.clear();
     this.early.forget();
@@ -148,7 +159,7 @@ export class HandsLayer {
 
   private isTooLateInTheAir(act: ActName): boolean {
     const left = this.around.untilLanding();
-    return left > 0 && left < (this.moves.acts[act].airTime ?? 0);
+    return left > 0 && left < (this.moves.acts[act][0].airTime ?? 0);
   }
 
   /** Whether what he is in the middle of makes way for it. */
@@ -176,12 +187,18 @@ export class HandsLayer {
 
   private actOf(hands: Hands): Act | undefined {
     if (hands === 'guard' || hands === 'reel') return undefined;
-    return hands === 'open-arms' ? this.moves.leap?.arms : this.moves.acts[hands];
+    if (hands === 'open-arms') return this.moves.leap?.arms;
+    const acts = this.moves.acts[hands];
+    return acts[this.string.turn % acts.length];
   }
 
   private enter(hands: Hands): void {
     const followsUp = this.landed;
-    this.pass(hands, () => this.take(hands, 0));
+    const goesOn = this.string.act === hands && this.string.ago < IN_A_ROW;
+    this.pass(hands, () => {
+      this.string = { act: hands, turn: goesOn ? this.string.turn + 1 : 0, ago: 0 };
+      this.take(hands, 0);
+    });
     if (this.footwork) this.around.onFootwork(this.footwork, followsUp);
   }
 

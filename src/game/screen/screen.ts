@@ -5,6 +5,9 @@ import still from './still.webp';
 /** Which screen is on. The page says so, for its looks and for whoever drives it from outside. */
 export type ScreenName = 'loading' | 'opening' | 'first' | 'arriving' | 'fight' | 'paused' | 'result';
 
+/** Before any match, when there is time to read what this copy lacks. */
+const NOBODY_FIGHTS: ReadonlySet<ScreenName> = new Set(['opening', 'first']);
+
 /** How long the still takes to give way to the picture, and the dark to a new scene, in milliseconds. */
 const GIVES_WAY = 900;
 const OPENS = 450;
@@ -41,10 +44,8 @@ export class Screen {
   show(name: ScreenName, ...nodes: HTMLElement[]): void {
     this.shown.replaceChildren(...nodes);
     document.body.dataset['screen'] = name;
-    if (name === 'first') {
-      document.body.dataset['ready'] = 'true';
-      if (this.notice.textContent) this.shown.append(this.notice);
-    }
+    if (name === 'first') document.body.dataset['ready'] = 'true';
+    if (NOBODY_FIGHTS.has(name) && this.notice.textContent) this.shown.append(this.notice);
     if (name !== 'fight') this.darken(0);
   }
 
@@ -70,7 +71,8 @@ export class Screen {
 
   /** Says why some have no head: the private files they are made from are not in this copy. */
   explainHeadless(men: readonly Contender[]): void {
-    this.notice.textContent = men.map(({ title, name }) => `${title}’s head is made from private photos that are not in this copy. Put his files into local-assets/${name} and reload.`).join(' ');
-    if (men.length > 0) this.shown.append(this.notice);
+    if (men.length === 0) return;
+    const all = (say: (man: Contender) => string) => men.map(say).join(' and ');
+    this.notice.textContent = `This copy comes without the ${men.length > 1 ? 'heads' : 'head'} of ${all(({ title }) => title)}, made from private photos. Put the files into ${all(({ name }) => `local-assets/${name}`)}, then reload.`;
   }
 }
