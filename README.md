@@ -5,7 +5,7 @@ A browser prototype of two fighters for a side-camera fighting game, alone or fa
 - **Xiao Pang** stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, throws a quick straight right and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air.
 - **No6tna** stands across from him in a T-shirt with one sleeve pushed up, shorts and trainers, with a smouldering joint between the finger and thumb of his right hand. He is lighter on his feet, jabs with his free left hand, and for his heavy takes two quick steps and kicks at head height. The same kick is a sweep from a crouch and a flying kick in a jump. And he takes a hit from the joint whenever there is a moment for it.
 
-Xiao Pang has the left side of the stage and No6tna the right. Together, neither can walk through the other.
+Xiao Pang has the left side of the stage and No6tna the right. Together, neither can walk through the other, and whoever has the keys can hit the one who stands in his guard. See [Hits](#hits).
 
 ## Run it
 
@@ -48,6 +48,7 @@ The heads come from private files that are not in this repository. Without a fig
 | `5` `6` `7` | Xiao Pang, No6tna, both together |
 | `C` | With both on: hands the keys to the other man |
 | `G` | Sunglasses on or off |
+| `H` | Shows or hides where the men can be hit and what they strike with |
 | Drag, scroll | Orbit, zoom |
 
 Strikes and tricks work standing, walking, crouching and in the air, and the crouched and airborne strikes are moves of their own. A press that comes up to 0.15 s too early is kept and plays as soon as it can.
@@ -58,7 +59,8 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `#fighter=both&played=no6tna` says who the keys go to.
 - `#facing=right` turns a man who is alone to face `left` or `right`.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
-- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out.
+- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light` or `body-heavy`), and `#still=crouch+head-heavy:0.13` does so in a crouch.
+- `#hitboxes=on` shows where the men can be hit in blue and what they strike with in red. The zone that was just hit flashes yellow.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
 - `#sunglasses=off` takes them off.
 - `#bounce=off` stops surfaces lighting and shading each other, to see what that adds.
@@ -73,8 +75,11 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `head` loads the private likeness and moves the face: `face-moves.ts` names what it can do, `face.ts` keeps the eyes on whoever is in front of him, and `blinking.ts` blinks. `hair` turns strands into ribbons on the graphics card.
   - `rig` and `motion` hold the skeleton and what plays the moves.
     - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a kick does, and then the legs see that through first. One that needs time in the air (`airTime`), as his flying kick does, waits for the floor when it is asked for too late in a jump. `motion/thrown-leg.ts` throws a leg from the hip.
+    - `motion/reel.ts` says what a man's reactions to a blow are made of. The reactions themselves are his own, in `motion/moves/reels.ts` in his folder.
     - `motion/blend.ts` carries any moment of one move into the start of another, and `motion/heft.ts` lets his trunk lag behind his hips.
   - `materials` holds the skin, hair, trainer and device shaders.
+  - `figure.ts` is a man as he moves about the stage, with nothing there is to see of him: enough to play a fight in a test.
+- `src/fight/` holds the rules of a hit, for any two men. See [Hits](#hits).
 - `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them.
 - `src/ring.ts` puts one fighter or both on the page, keeps two of them apart by how far each one's guard reaches (`src/character/standing-apart.ts`), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
 - `src/stage/` is the studio, its lights, the cameras and the on-screen controls. `stage/picture.ts` is how a picture is taken. None of it knows how a fighter is made.
@@ -91,6 +96,7 @@ A fighter is a `FighterDefinition` in `src/fighters/<name>/index.ts`:
 | `partsUrl` | Where to load the geometry baked from his `parts.ts`, which lists every part of him made in code |
 | `createRig` | The shared skeleton with his hands on it, and which of them holds something |
 | `moves` | His `MoveSet`: poses and timings for everything the legs and hands can do. A leap is optional: without one its key does nothing and its button isn't shown |
+| `body` | The round shapes he is built on, his head among them. They are also where he can be hit |
 | `flesh` | How freely his belly and chest give |
 | `head` | How his eyes look, cheeks, and how each region of his hair looks and moves |
 | `dress` | Puts his clothes and shoes on him, and hands back his sunglasses and anything that moves by itself |
@@ -102,6 +108,16 @@ Xiao Pang's folder shows a complete one. `motion/moves` has one file per move, w
 ### Facing
 
 Poses are written once, for a man who guards with his left hand and has his left foot in front. The rig mirrors them for someone who holds something in his right hand. Facing left or right, a man turns his chest to the camera, so the foot away from it leads. When that isn't the foot of his guarding hand, `rig/switched.ts` makes the same moment with the other foot in front and leaves his arms as they were. So whatever he holds stays in the same hand either way round.
+
+### Hits
+
+`src/fight/` decides who hit whom, where, how hard and from which side. It knows nothing of the page, a clock or chance: shown the same men in the same places, it always says the same.
+
+- Each man says where he can be hit (head, chest, belly and legs, as shapes on his bones) and what he strikes with (`Presence`). His arms stop nothing. A fist, or a foot with its shin, counts from when it sets out until it is as far out as it gets. `motion/strike-window.ts` finds that in the move itself, so a changed attack needs no numbers changed here.
+- `Referee` follows both men from one look to the next, along the whole way they went. Each attack lands once, on the zone it reaches first.
+- `Exchange` moves the men on in steps of 1/240 s, so a hit is the same at any frame rate. It stops them where a blow lands, freezes both for a moment, and tells the one who was hit. Health, blocking and rounds can be built on what it reports.
+
+A blow breaks off whatever a man is doing. Which reaction he plays depends on the zone and the force, and which way his head and trunk go depends on where the blow came from. Hits on the legs use the reaction to a body blow for now, and hits in the air the one he has on his feet.
 
 ### Clothes
 
