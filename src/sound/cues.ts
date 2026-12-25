@@ -45,9 +45,11 @@ const tell = (sound: Sound | Call, how?: Tuning) => cue(sound, { from: 'speakers
 /** The bell strikes as many times as there have been rounds, up to so many, and so many seconds apart. */
 const STRIKES = { most: 3, apart: 0.52 };
 
+export const drawsOnce = (corner: Corner, lips: Vec3, after = 0): Cue => cue(`draw-${MEN[corner]}`, { from: 'stage', at: lips, mouth: corner }, { after });
+
 /** What can be heard as he starts on his smoke: the button of the one, and then each draws on his own. */
 export const lightsUp = (corner: Corner, lips: Vec3): Cue[] => {
-  const draw = cue(`draw-${MEN[corner]}`, { from: 'stage', at: lips, mouth: corner }, { after: 0.24 });
+  const draw = drawsOnce(corner, lips, 0.24);
   return MEN[corner] === 'xiao-pang' ? [cue('click-xiao-pang', at(lips), { after: 0.05 }), draw] : [draw];
 };
 

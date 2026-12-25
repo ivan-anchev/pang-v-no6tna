@@ -1,6 +1,6 @@
 import { Layers, type Camera, type Scene } from 'three';
 import type { Node, NodeBuilder, TextureNode } from 'three/webgpu';
-import { Fn, cameraFar, cameraNear, context, pass, perspectiveDepthToViewZ, positionView, screenUV, smoothstep, textureSize, uv, vec2 } from 'three/tsl';
+import { Fn, cameraFar, cameraNear, context, mix, pass, perspectiveDepthToViewZ, positionView, screenUV, smoothstep, textureSize, uv, vec2 } from 'three/tsl';
 
 /** What floats in the air is on this layer, as are the lamps that light it. The passes for what is solid leave it out. */
 export const AIR = 1;
@@ -10,19 +10,26 @@ const MEETS = 0.05;
 
 /** It is filmed this much smaller than the rest: nothing in it has an edge. */
 export const AIR_SCALE = 0.5;
-/** What is mixed with each point of it, in its own pixels away and how much each of those counts. */
-const SOFTENED = [[0, 1], [1.1, 0.6], [2.2, 0.22]] as const;
-const ROUND = 6;
+/** Smoke has no edges finer than its smallest eddies: how far they spread it, in metres, how much of it still has its own shape, and in how many points it is looked at. */
+export const SPREADS = 0.022;
+const KEEPS = 0.3;
+const POINTS = 30;
+/** The angle that keeps turning points apart, so that they fill a disc evenly. */
+const GOLDEN = 2.39996;
 
-/** Runs the thin sheets of it into each other. */
-export function softened(air: TextureNode<'vec4'>): Node<'vec4'> {
-  const pixel = vec2(1).div(vec2(textureSize(air, 0)));
-  const taps = SOFTENED.flatMap(([away, counts], ring) => Array.from({ length: away === 0 ? 1 : ROUND }, (_, i) => {
-    const turn = ((i + ring / 2) / ROUND) * Math.PI * 2;
-    return { counts, light: air.sample(uv().add(pixel.mul(vec2(Math.cos(turn) * away, Math.sin(turn) * away)))) };
-  }));
+/** Runs the thin sheets of it into each other, over `reach` of the picture's height. */
+export function softened(air: TextureNode<'vec4'>, reach: Node<'float'>): Node<'vec4'> {
+  const size = vec2(textureSize(air, 0));
+  const around = (away: number, i: number): Node<'vec2'> => vec2(size.y.div(size.x).mul(Math.cos(i * GOLDEN) * away), Math.sin(i * GOLDEN) * away).mul(reach);
+  const taps = Array.from({ length: POINTS }, (_, i) => {
+    const away = Math.sqrt((i + 0.5) / POINTS);
+    return { counts: Math.exp(-2.6 * away ** 2), light: air.sample(uv().add(around(away, i))) };
+  });
   const all = taps.reduce((sum, { counts }) => sum + counts, 0);
-  return taps.map(({ counts, light }) => light.mul(counts / all)).reduce((sum, each) => sum.add(each));
+  const spread = taps.map(({ counts, light }) => light.mul(counts / all)).reduce((sum, each) => sum.add(each));
+  // Its own shape is taken a little wider than a pixel of it, or its thinnest folds would be lines.
+  const own = [[0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6]].map(([x, y]) => air.sample(uv().add(vec2(x!, y!).div(size))).mul(0.25)).reduce((sum, each) => sum.add(each));
+  return mix(spread, own, KEEPS);
 }
 
 /**

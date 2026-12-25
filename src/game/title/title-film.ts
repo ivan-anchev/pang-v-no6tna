@@ -1,0 +1,85 @@
+import type { Vec3 } from '../../geometry/sdf';
+import { CORNERS, type Corner, type Pair } from '../../fight/presence';
+import type { Contestant } from '../../match/contestant';
+import type { Happening } from '../../match/happenings';
+import { Witness } from '../../match/witness';
+import type { Shot } from '../shot';
+import { ALONE, BOTH, OPENING, type Cut } from './cuts';
+
+/** Everything that is seen before a match: the film the game opens with, both men behind the choices, and the one who is being picked up close. */
+export class TitleFilm {
+  /** What the men do in it that can be heard, for whoever listens. */
+  readonly happenings: Happening[] = [];
+  private witnesses: Pair<Witness>;
+  private cut: Cut = BOTH;
+  /** The cuts that are still to come. */
+  private next: readonly Cut[] = [];
+  /** Seconds into the cut, and into all of it. */
+  private time = 0;
+  private passed = 0;
+
+  /** `settle` puts everything they wear where they have just been put. */
+  constructor(readonly men: Pair<Contestant>, private readonly settle: () => void) {
+    this.witnesses = this.watched();
+  }
+
+  /** From the top. */
+  play(): void {
+    const [first, ...others] = OPENING;
+    this.next = [...others, BOTH];
+    this.turnTo(first!);
+  }
+
+  /** Whether it is still on, with nothing to choose from yet. */
+  get isPlaying(): boolean {
+    return this.next.length > 0;
+  }
+
+  /** Straight to both of them, as they stand before a fight. */
+  rest(): void {
+    this.next = [];
+    this.turnTo(BOTH);
+  }
+
+  /** Shows one of them up close, or both if it is nobody in particular. */
+  lookAt(corner: Corner | null): void {
+    const cut = corner === null ? BOTH : ALONE[corner];
+    if (cut !== this.cut) this.turnTo(cut);
+  }
+
+  /** Lets so many seconds go by for the men and for the film. */
+  advance(seconds: number): void {
+    this.time += seconds;
+    this.passed += seconds;
+    for (const man of this.men) man.advance(seconds);
+    for (const witness of this.witnesses) for (const news of witness.watch(seconds)) this.happenings.push({ time: this.passed, ...news });
+    if (this.time < this.cut.lasts) return;
+    const [next, ...others] = this.next;
+    this.next = others;
+    this.turnTo(next!);
+  }
+
+  /** What the camera sees now. */
+  get shot(): Shot {
+    const lips = this.men.map((man) => man.whereIs('lips')) as [Vec3, Vec3];
+    return this.cut.shot(this.time, lips);
+  }
+
+  /** What the light has to be on, in metres along the stage. */
+  get middle(): number {
+    const { places: [one, other], smokes } = this.cut;
+    return smokes === undefined ? (one + other) / 2 : this.cut.places[smokes];
+  }
+
+  private turnTo(cut: Cut): void {
+    [this.cut, this.time] = [cut, 0];
+    for (const corner of CORNERS) this.men[corner].takePlace(cut.places[corner], corner === 0 ? 'right' : 'left');
+    if (cut.smokes !== undefined) this.men[cut.smokes].end('won');
+    this.witnesses = this.watched();
+    this.settle();
+  }
+
+  private watched(): Pair<Witness> {
+    return [new Witness(0, this.men[0]), new Witness(1, this.men[1])];
+  }
+}

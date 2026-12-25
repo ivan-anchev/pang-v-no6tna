@@ -28,11 +28,8 @@ body[data-screen='loading'] {
   background: #0d0c0b;
 }
 
-body[data-screen='loading'] canvas {
-  visibility: hidden;
-}
-
 body[data-screen='fight'],
+body[data-screen='opening'],
 body[data-screen='arriving'] {
   cursor: none;
 }
@@ -50,30 +47,63 @@ body[data-screen='arriving'] {
   cursor: pointer;
 }
 
-/* Getting ready */
+/* Getting ready. The still is wider than most windows and just as high as what the film starts with. */
+
+.still {
+  position: fixed;
+  inset: 0;
+  background: #7ea9d8 center / auto 100% no-repeat;
+}
+
+@media (min-aspect-ratio: 21 / 9) {
+  .still {
+    background-size: cover;
+  }
+}
 
 .getting-ready {
   position: absolute;
   left: calc(120 * var(--u));
-  bottom: calc(110 * var(--u));
+  bottom: calc(96 * var(--u));
+  width: calc(520 * var(--u));
   font-size: calc(44 * var(--u));
-  font-weight: 600;
+  font-weight: 650;
+  text-shadow: 0 0 calc(18 * var(--u)) rgb(0 0 0 / 0.55);
 }
 
-.getting-ready::after {
-  content: '';
+.getting-ready p {
+  display: flex;
+  justify-content: space-between;
+}
+
+.percent {
+  font-variant-numeric: tabular-nums;
+}
+
+.progress {
+  height: calc(5 * var(--u));
+  margin-top: calc(16 * var(--u));
+  background: rgb(12 11 10 / 0.45);
+}
+
+.progress i {
   display: block;
-  width: calc(420 * var(--u));
-  height: calc(3 * var(--u));
-  margin-top: calc(20 * var(--u));
-  background: linear-gradient(90deg, transparent, var(--bone), transparent) 0 0 / 45% 100% no-repeat rgb(255 255 255 / 0.16);
-  animation: waiting 1.3s ease-in-out infinite alternate;
+  height: 100%;
+  background: var(--bone);
+  transform-origin: left;
+  transition: transform 350ms ease-out;
 }
 
-@keyframes waiting {
-  to {
-    background-position: 100% 0;
-  }
+/* The film it opens with */
+
+.press {
+  position: absolute;
+  left: calc(120 * var(--u));
+  bottom: calc(96 * var(--u));
+  font-size: calc(44 * var(--u));
+  font-weight: 650;
+  text-shadow: 0 0 calc(18 * var(--u)) rgb(0 0 0 / 0.55);
+  animation: appears 900ms 1400ms ease-out backwards;
 }
 
 .headless {
@@ -211,7 +241,25 @@ body[data-screen='arriving'] {
   display: flex;
   flex-direction: column;
   padding: calc(84 * var(--u)) calc(120 * var(--u)) calc(64 * var(--u));
-  background: linear-gradient(90deg, rgb(8 7 6 / 0.86), rgb(8 7 6 / 0.62) 38%, rgb(8 7 6 / 0) 66%);
+  background: linear-gradient(90deg, rgb(8 7 6 / 0.82), rgb(8 7 6 / 0.58) 34%, rgb(8 7 6 / 0) 62%);
+  animation: appears 500ms ease-out;
+}
+
+/* First whose fight it is, and then what there is to choose. */
+.first h1 {
+  animation: comes-in 700ms 150ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.first .menu,
+.first .keys {
+  animation: appears 450ms 750ms ease-out backwards;
+}
+
+@keyframes comes-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-34 * var(--u)));
+  }
 }
 
 .first h1 {
@@ -507,7 +555,8 @@ body[data-screen='arriving'] {
 }
 
 .pause {
-  background: rgb(8 7 6 / 0.66);
+  background: linear-gradient(90deg, rgb(8 7 6 / 0.82), rgb(8 7 6 / 0.58) 34%, rgb(8 7 6 / 0) 62%);
+  animation: appears 350ms ease-out;
 }
 
 .pause .note {
@@ -518,6 +567,11 @@ body[data-screen='arriving'] {
 .credits {
   font-size: calc(21 * var(--u));
   opacity: 0.6;
+}
+
+.credits a {
+  color: inherit;
+  text-underline-offset: 0.15em;
 }
 
 .pause .credits {
@@ -550,11 +604,12 @@ body[data-screen='arriving'] {
 }
 
 .result {
-  background: linear-gradient(transparent 30%, rgb(8 7 6 / 0.8));
+  background: linear-gradient(90deg, rgb(8 7 6 / 0.76), rgb(8 7 6 / 0.5) 34%, rgb(8 7 6 / 0) 62%);
   animation: appears 350ms ease-out;
 }
 
 .result.right {
+  background: linear-gradient(270deg, rgb(8 7 6 / 0.76), rgb(8 7 6 / 0.5) 34%, rgb(8 7 6 / 0) 62%);
   align-items: flex-end;
   text-align: right;
 }

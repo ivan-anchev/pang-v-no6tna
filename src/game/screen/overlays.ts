@@ -20,13 +20,13 @@ export function pauseScreen(sound: Pick<Sound, 'volume' | 'setVolume'>, goOn: ()
     level('Sound', isMute ? 0 : loud, (share) => sound.setVolume({ sound: share, isMute: false })),
     level('Music', isMute ? 0 : music, (share) => sound.setVolume({ music: share, isMute: false })),
     action('Leave the match', leave),
-  ], 0, goOn);
+  ], 0, { back: goOn });
   return { node: element('section', 'overlay pause', element('h2', '', 'Paused'), menu.node, element('p', 'note', 'M turns the sound off and on.'), musicCredits()), move: (how) => menu.move(how) };
 }
 
 /** Says who has won, on that side of the picture, and offers another one. */
 export function resultScreen(men: Pair<Contender>, winner: Corner, wins: Pair<number>, side: 'left' | 'right', again: () => void, leave: () => void): Overlay {
-  const menu = new Menu([action('Rematch', again), action('Back to the start', leave)], 0, leave);
+  const menu = new Menu([action('Rematch', again), action('Back to the start', leave)], 0, { back: leave });
   const score = element('p', 'score', String(wins[0]), element('i', ''), String(wins[1]));
   return { node: element('section', `overlay result ${side}`, element('h2', '', element('span', '', men[winner].title), ' wins'), score, menu.node), move: (how) => menu.move(how) };
 }

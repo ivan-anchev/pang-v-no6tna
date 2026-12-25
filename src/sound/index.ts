@@ -4,7 +4,7 @@ import type { Vec3 } from '../geometry/sdf';
 import type { MatchView } from '../match/match';
 import type { Cue } from './cues';
 import { Desk, share, type Playing } from './desk';
-import { Ear } from './ear';
+import { Ear, type Heard } from './ear';
 import { BEDS, Square } from './square';
 import { Band } from './music/band';
 import { loadLoops, type Loops } from './music/loops';
@@ -53,11 +53,12 @@ export class Sound {
     this.playing?.desk.setVolume(this.loud);
   }
 
-  /** Lets the square be heard for so many seconds, and the music of the first screen. */
-  pass(seconds: number): void {
+  /** Lets the square be heard for so many seconds, what the men do there before a match, and the music of the first screen. */
+  pass(before: Heard, seconds: number): void {
     this.turnMusic(AT_REST);
     this.runAt(1);
     this.visit(seconds);
+    for (const cue of this.ear.hear(before, seconds, [0, 0])) this.play(cue);
   }
 
   /** Lets what happens in a match be heard. `seconds` are those on the clock on the wall, and `tired` is how tired each of them is, from 0 to 1. */
