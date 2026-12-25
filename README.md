@@ -13,15 +13,17 @@ Needs Node 22 or newer, pnpm, and a browser with WebGPU: a current Chrome, Edge,
 
 ```sh
 pnpm install
+pnpm bake       # cuts and drapes their clothes
 pnpm dev        # http://localhost:5274
 ```
 
-The first start cuts and drapes their clothes, which takes a few minutes, and says when it is ready. The result is kept in `node_modules/.cache/pang-v`, so later starts are immediate until the code that makes them changes.
+`pnpm bake` takes a few minutes of hard work, so on a laptop it is better done on another computer. It leaves a file for each fighter in `node_modules/.cache/pang-v`, named after what decides how his clothes come out: `pnpm bake --names` says which files this code needs, and one made anywhere else will do. `pnpm dev` and `pnpm build` make none themselves. They stop and say so when a file is missing, as after a change to a garment, a body or a pose the clothes are draped in.
 
-Baking the clothes and running the tests each keep at most 4 processor cores busy. Set `PANG_V_WORKERS` to change that, as in `PANG_V_WORKERS=8 pnpm dev`; it counts for `pnpm dev`, `pnpm build` and `pnpm test` alike.
+Baking the clothes and running the tests each keep at most 4 processor cores busy. Set `PANG_V_WORKERS` to change that, as in `PANG_V_WORKERS=8 pnpm bake`; it counts for `pnpm test` as well.
 
 | Command | What it does |
 |---|---|
+| `pnpm bake` | Makes the clothes this code needs, if they haven't been made |
 | `pnpm dev` | Serves the page with live reload |
 | `pnpm build` | Checks types, then writes `dist/`, with its own copy of the private heads |
 | `pnpm preview` | Serves `dist/` on the same port |
