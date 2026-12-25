@@ -3,7 +3,7 @@ import { NodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu';
 import {
   float, fwidth, length, min, mix, positionGeometry, positionWorld, screenCoordinate, screenSize, smoothstep, vec2, vec3,
 } from 'three/tsl';
-import { drawFewer } from '../../character/materials/hair';
+import { drawFewer, type HairRegion } from '../../character/materials/hair';
 import { substanceOf } from '../../substance';
 import { outlined } from '../drawing/drawn-picture';
 import { planFace } from '../drawing/face-plan';
@@ -82,10 +82,9 @@ function dots(share: Node<'float'>): Node<'float'> {
 
 type Hair = Extract<ReturnType<typeof substanceOf>, { kind: 'hair' }>;
 
-/** Regions that only soften the edge of the others. */
-const STRAYS = new Set(['loose', 'frizz']);
-/** How much wider than itself a hair is drawn, and the share of them that then does. */
-const LOCKS: Record<string, { wider: number; kept: number }> = {
+/** How much wider than itself a hair is drawn, and the share of them that then does. Those that only soften the edge of the others are left out. */
+const LOCKS: Record<HairRegion, { wider: number; kept: number } | null> = {
+  loose: null, frizz: null, ends: { wider: 4, kept: 0.5 },
   scalp: { wider: 5, kept: 0.5 }, bun: { wider: 5, kept: 0.5 }, tail: { wider: 6, kept: 0.6 }, beard: { wider: 3, kept: 0.6 }, brows: { wider: 3.4, kept: 1 },
 };
 
@@ -93,8 +92,9 @@ const BEARD = vec3(0.022, 0.014, 0.012);
 
 /** One dark shape, with a few strokes of light where it shines. */
 function drawHair(made: Material, { region, ribbon }: Hair): Material | null {
-  if (STRAYS.has(region)) return null;
-  const { wider, kept } = LOCKS[region]!;
+  const lock = LOCKS[region];
+  if (!lock) return null;
+  const { wider, kept } = lock;
   const { position, vertex, fibre, tint, lot, normal } = ribbon(wider);
   const material = shapedLike(made, new NodeMaterial());
   Object.assign(material, { positionNode: position, vertexNode: vertex, maskNode: null, normalNode: fibre.massNormal });

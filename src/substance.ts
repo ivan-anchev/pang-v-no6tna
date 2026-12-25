@@ -1,6 +1,6 @@
 import type { Material, Texture } from 'three';
 import type { Node } from 'three/webgpu';
-import type { Ribbon } from './character/materials/hair';
+import type { HairRegion, Ribbon } from './character/materials/hair';
 
 /**
  * What something on the stage is, apart from how it is lit and drawn. Whoever makes a material `describe`s it, so that a look
@@ -9,7 +9,7 @@ import type { Ribbon } from './character/materials/hair';
 export type Substance =
   | { kind: 'face'; albedo: Texture; open: Node<'float'> }
   | { kind: 'skin'; colour: Node<'vec3'> }
-  | { kind: 'hair'; region: string; ribbon: (wider: number) => Ribbon }
+  | { kind: 'hair'; region: HairRegion; ribbon: (wider: number) => Ribbon }
   | { kind: 'cloth'; colour: Node<'vec3'>; sewn: Sewn }
   /** Rubber, plastic, laces: whatever has one plain colour. */
   | { kind: 'thing'; colour: Node<'vec3'> }

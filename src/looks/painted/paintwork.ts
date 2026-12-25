@@ -1,7 +1,7 @@
 import type { BufferGeometry, Material } from 'three';
 import { NodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu';
 import { abs, diffuseColor, dot, float, length, mix, normalView, positionGeometry, positionViewDirection, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
-import { drawFewer } from '../../character/materials/hair';
+import { drawFewer, type HairRegion } from '../../character/materials/hair';
 import { valueNoise } from '../../character/materials/surface';
 import { substanceOf } from '../../substance';
 import { paintOf, vivid } from '../drawing/colours';
@@ -86,14 +86,15 @@ function paint(material: NodeMaterial, { colour, at, shine, loose = 1 }: Subject
 
 type Hair = Extract<ReturnType<typeof substanceOf>, { kind: 'hair' }>;
 
-/** How much wider than itself a hair is painted, and the share of them that then does. */
-const TUFTS: Record<string, { wider: number; kept: number }> = {
-  scalp: { wider: 6, kept: 0.45 }, bun: { wider: 6, kept: 0.45 }, tail: { wider: 7, kept: 0.5 }, frizz: { wider: 5, kept: 0.05 }, beard: { wider: 2.6, kept: 0.5 }, brows: { wider: 3, kept: 0.9 },
+/** How much wider than itself a hair is painted, and the share of them that then does. Those too fine to paint are left out. */
+const TUFTS: Record<HairRegion, { wider: number; kept: number } | null> = {
+  loose: null, ends: { wider: 5, kept: 0.4 }, scalp: { wider: 6, kept: 0.45 }, bun: { wider: 6, kept: 0.45 }, tail: { wider: 7, kept: 0.5 }, frizz: { wider: 5, kept: 0.05 }, beard: { wider: 2.6, kept: 0.5 }, brows: { wider: 3, kept: 0.9 },
 };
 
 function paintHair(material: NodeMaterial, { region, ribbon }: Hair): NodeMaterial | null {
-  if (region === 'loose') return null;
-  const { wider, kept } = TUFTS[region]!;
+  const tuft = TUFTS[region];
+  if (!tuft) return null;
+  const { wider, kept } = tuft;
   const { position, vertex, fibre, tint, lot } = ribbon(wider);
   Object.assign(material, { positionNode: position, vertexNode: vertex, maskNode: null, normalNode: fibre.massNormal });
   drawFewer(material, kept);

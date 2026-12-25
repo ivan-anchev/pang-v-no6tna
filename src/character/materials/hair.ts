@@ -2,15 +2,20 @@ import { DoubleSide, type Material } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
   cameraProjectionMatrix, clamp, cross, diffuseColor, dot, float, fract, instanceIndex, length, mat3, max, min, mix, modelViewMatrix,
-  normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniform, varying, vec3, vec4, vertexIndex,
+  normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniformArray, varying, vec3, vec4, vertexIndex,
 } from 'three/tsl';
-import { Vector4 } from 'three';
 import type { FaceUniform, Polylines } from '../hair/polyline';
 import type { Follower, Stance } from '../following';
 import { FACE_MOVES } from '../head/face-moves';
 import { describe } from '../../substance';
 import { reflected } from './lighting';
 import { movedFrom } from './moved-from';
+
+/**
+ * The parts of anybody's hair, as `hair.pack` names them: what lies on his head, single hairs along its edge, short ones that
+ * hang free of what is tied, the bun or the tail that is, flyaways, his beard, and his brows with the lashes.
+ */
+export type HairRegion = 'scalp' | 'loose' | 'ends' | 'bun' | 'tail' | 'frizz' | 'beard' | 'brows';
 
 export interface HairLook {
   /** Strength of the highlight that slides along the strands. */
@@ -42,8 +47,8 @@ const BODIES = { mass: { faintest: 1, kept: 0.12 }, wisps: { faintest: 0.07, kep
 
 /** The face he is making and the one he made in the last frame, for the hair that grows on it. */
 export class HairOnFace implements Follower {
-  readonly now: FaceUniform = uniform(new Vector4());
-  readonly before: FaceUniform = uniform(new Vector4());
+  readonly now: FaceUniform = uniformArray(FACE_MOVES.map(() => 0), 'float');
+  readonly before: FaceUniform = uniformArray(FACE_MOVES.map(() => 0), 'float');
 
   settle(stance: Stance): void {
     this.advance(0, stance);
@@ -51,8 +56,8 @@ export class HairOnFace implements Follower {
   }
 
   advance(_seconds: number, { expression }: Stance): void {
-    this.before.value.copy(this.now.value);
-    this.now.value.fromArray(FACE_MOVES.map((name) => expression[name]));
+    this.before.array = this.now.array;
+    this.now.array = FACE_MOVES.map((name) => expression[name]);
   }
 }
 
@@ -130,7 +135,7 @@ function layOut(lines: Polylines, pointsPerStrand: number, look: HairLook, face:
  * Ribbons lit as fibres: a sharp highlight off the surface, a wider coloured one from light that crossed the hair, and a
  * glow when lit from behind. `region` is what `hair.pack` calls this part of his hair.
  */
-export function createHairMaterial(lines: Polylines, pointsPerStrand: number, look: HairLook, face: HairOnFace, region: string): MeshPhysicalNodeMaterial {
+export function createHairMaterial(lines: Polylines, pointsPerStrand: number, look: HairLook, face: HairOnFace, region: HairRegion): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ roughness: 0.5, metalness: 0, side: DoubleSide });
   if (look.body === 'wisps') Object.assign(material, { transparent: true, depthWrite: false });
   const ribbon = (wider: number) => layOut(lines, pointsPerStrand, look, face, wider);

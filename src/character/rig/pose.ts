@@ -47,7 +47,7 @@ export interface Pose {
   stickToLips: Vec3;
   /** [lips closed round the stick, lips pursed to blow, breath blown out], each 0 to 1. */
   mouth: Vec3;
-  /** [strain of throwing his weight into something, how far his lids have come down, unused], each 1 at most. Below 0 his brows ease up and his eyes open wider than the face he was photographed with. */
+  /** [strain of throwing his weight into something, how far his lids have come down, how much he has to grin about], each 1 at most. Below 0 his brows ease up and his eyes open wider than the face he was photographed with. */
   face: Vec3;
 }
 

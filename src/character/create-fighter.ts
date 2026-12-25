@@ -8,6 +8,7 @@ import { disposeOf } from './dispose-of';
 import { LEADING_FOOT, TOWARDS, postureFacing, type Facing } from './facing';
 import type { Stance } from './following';
 import { Blinking } from './head/blinking';
+import { Smiling } from './head/smiling';
 import { createHead } from './head/create-head';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
@@ -106,6 +107,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const flesh = new Flesh(rig, definition.flesh);
   const animator = new Animator(definition.moves);
   const blinking = new Blinking();
+  const smiling = new Smiling();
   let facing: Facing = LEADING_FOOT.right === rig.guards ? 'right' : 'left';
   let stood = 0;
   /** Along the stage, for so many metres ahead of where he was put. */
@@ -120,13 +122,15 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const stance = (pose: Pose): Stance => {
     const forward = new Matrix4().makeTranslation(body.position);
     const { mouth: [aroundStick, pursed], face: [strain, lids] } = pose;
-    const expression = { aroundStick, pursed, blink: lids + (1 - lids) * blinking.closed, strain };
+    const grin = smiling.shown * (1 - Math.max(aroundStick, pursed));
+    const expression = { aroundStick, pursed, blink: lids + (1 - lids) * blinking.closed, strain, grin };
     return { pose, expression, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
   };
   const seek = (moment: Moment) => {
     animator.seek(moment);
     blinking.settle();
     const pose = show();
+    smiling.settle(pose.face[2]);
     flesh.settle(animator.place);
     const now = stance(pose);
     for (const follower of followers) follower.settle(now);
@@ -179,6 +183,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
       animator.advance(deltaSeconds);
       blinking.advance(deltaSeconds);
       const pose = show();
+      smiling.advance(deltaSeconds, pose.face[2]);
       flesh.advance(deltaSeconds, animator.place);
       const now = stance(pose);
       for (const follower of followers) follower.advance(deltaSeconds, now);

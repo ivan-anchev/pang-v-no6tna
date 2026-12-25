@@ -1,6 +1,9 @@
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import { atan, attribute, clamp, diffuseColor, dot, float, length, mix, normalView, positionGeometry, positionViewDirection, pow, sin, smoothstep, vec2, vec3 } from 'three/tsl';
 import { reflected } from '../../../character/materials/lighting';
+import { scored } from '../scored';
+import { depthOf, type Crease } from './creases';
+import type { HeadLook } from '../../../character/definition';
 import type { Vec3 } from '../../../geometry/sdf';
 import { paintOf, vivid } from '../../drawing/colours';
 
@@ -16,16 +19,33 @@ export interface SkinPaint {
   shade: number;
   /** Where skin shows between his hairs, from 0 to 1. */
   bare?: (at: Vec3) => number;
+  /** How broadly the patches of his skin are brushed into each other: 40 leaves only what is big. */
+  strokes?: number;
+  /** How rosy he is at a place, from 0 to 1. */
+  blush?: (at: Vec3) => number;
+  /** The few lines his face is drawn with. */
+  creases?: readonly Crease[];
 }
 
 /** What a face is painted with is kept in `aPaint`, and in `aTone` whether it is lips, how much light from all round reaches it, which is none inside his nose and mouth, and how much comes through. */
-export function faceMaterial({ richer }: SkinPaint): MeshPhysicalNodeMaterial {
+export function faceMaterial({ richer, creases = [] }: SkinPaint, { space }: HeadLook): MeshPhysicalNodeMaterial {
   const [paint, tone] = [attribute<'vec3'>('aPaint', 'vec3'), attribute<'vec3'>('aTone', 'vec3')];
-  const material = softSkin(vivid(paint, richer), tone.z, smoothstep(0, 0.2, tone.y));
-  material.roughnessNode = mix(0.6, 0.56, tone.x);
+  const deep = depthOf(creases, space.fromCharacter(positionGeometry)).toVar();
+  const material = softSkin(vivid(paint, mix(float(IN_THE_SHADE), float(1), smoothstep(0.2, 0.9, tone.y)).mul(richer)).mul(mix(vec3(1), IN_A_CREASE, deep)), tone.z, smoothstep(0, 0.2, tone.y));
+  if (creases.length > 0) material.normalNode = scored(normalView, deep.mul(-CREASE_DEPTH));
+  material.roughnessNode = mix(0.66, 0.56, tone.x);
+  // Dark skin is the ground his hair grows on, and hair hides its shine.
+  material.specularIntensityNode = smoothstep(0.02, 0.12, paint.g);
   material.aoNode = tone.y;
   return material;
 }
+
+/** How much of its colour skin keeps where little light reaches it. With all of it, shade would glow orange. */
+const IN_THE_SHADE = 0.72;
+
+/** What the colour of skin is multiplied with at the bottom of a crease, and how deep one is, in centimetres. */
+const IN_A_CREASE = vec3(0.8, 0.7, 0.68);
+const CREASE_DEPTH = 0.05;
 
 /** Skin that light sinks into. `thin` is how much of it comes through from behind, and `reached` how much of the lamps' light gets there, from 0 to 1. */
 export function softSkin(colour: Node<'vec3'>, thin: Node<'float'>, reached: Node<'float'> = float(1), material = new MeshPhysicalNodeMaterial()): MeshPhysicalNodeMaterial {
@@ -35,7 +55,7 @@ export function softSkin(colour: Node<'vec3'>, thin: Node<'float'>, reached: Nod
 }
 
 /** What the light from all round is multiplied with on skin. */
-const OPEN_SHADE = vec3(1.1, 1.42, 1.56);
+const OPEN_SHADE = vec3(1.02, 1.38, 1.52);
 
 /** Light runs on past the edge of the shade, reddest last, and a little of it comes through from behind. */
 class SunkLight extends PhysicalLightingModel {
@@ -52,7 +72,7 @@ class SunkLight extends PhysicalLightingModel {
     const wrapped = clamp(facing.add(wrap).div(wrap.add(1)), 0, 1).sub(clamp(facing, 0, 1)).max(0);
     const through = pow(clamp(dot(positionViewDirection, lightDirection).negate(), 0, 1), 2).add(0.25).mul(clamp(facing.negate(), 0, 1)).mul(this.thin);
     const { directDiffuse } = reflected(input);
-    directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(wrapped.add(vec3(0.9, 0.3, 0.19).mul(through))).mul(1 / Math.PI));
+    directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(wrapped.add(vec3(0.5, 0.26, 0.2).mul(through))).mul(1 / Math.PI));
   }
 
   override indirect(builder: NodeBuilder): void {

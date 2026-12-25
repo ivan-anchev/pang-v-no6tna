@@ -13,7 +13,8 @@ import { chunky, swell } from './swell';
 
 /** What one man is painted with, and how much rounder than himself he is. */
 export interface ManPaint {
-  skin: number;
+  /** Left out where it stays his own. */
+  skin?: number;
   /** All of his clothes, where they aren't left as they are. */
   cloth?: number;
   /** How far his clothes stand off him, in metres, by where a point is on the garment as it was cut out, x to his left and y up from the floor, and which way the cloth faces there. */
@@ -34,11 +35,11 @@ export const drawMan = (man: ManPaint): Drawing => (made, geometry) => {
   const material = shapedLike(made, new MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.6 }));
   switch (what?.kind) {
     // Paler than his face, as the warm floor and the picture itself make it richer.
-    case 'skin': return softSkin(vivid(paintOf(man.skin), 0.68, 1.08).mul(mix(vec3(1), what.colour.div(dot(what.colour, vec3(1 / 3)).max(0.01)).mul(0.9), 0.15)), float(0.03), float(1), material);
+    case 'skin': return man.skin === undefined ? made : softSkin(vivid(paintOf(man.skin), 0.68, 1.08).mul(mix(vec3(1), what.colour.div(dot(what.colour, vec3(1 / 3)).max(0.01)).mul(0.9), 0.15)), float(0.03), float(1), material);
     case 'cloth': return modelCloth(material, what, man);
     case 'glass': return Object.assign(material, { roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.3, colorNode: vec3(0.008, 0.009, 0.014) });
     case 'smoke': return softPuffs(what.puff);
-    // Where he keeps his own head, it is as real as it is anywhere: only the light on it is this film's.
+    // A head he keeps is as real as it is anywhere: only the light on it is this film's.
     case 'face': case 'hair': case 'eye': return made;
     case 'fuzz': case 'set': return null;
     case 'thing':

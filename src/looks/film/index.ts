@@ -8,10 +8,14 @@ import type { Part } from './part';
 import { print } from './print';
 
 /** Skin throws red light onto skin. All of it would make his sockets look sore. */
-const SKIN_BOUNCE = 0.4;
+const SKIN_BOUNCE = 0.15;
+
+// Only until one of the two is picked: `head=real` in the address leaves him the head made from his photos.
+const REAL = globalThis.location?.hash.includes('head=real');
 
 const cast = (part: Part): Figure => {
-  const { shape, head } = part;
+  const head = REAL ? undefined : part.head;
+  const { shape } = part;
   return { draw: drawMan(part), shape: head ? { ...shape, remodel: (his) => modelHead(his, head) } : shape };
 };
 
@@ -22,9 +26,9 @@ export const FILM: Look = {
   shape: { tall: 1, head: 1.13, hands: 1.12, calmFolds: 1 },
   men: { 'xiao-pang': cast(XIAO_PANG), no6tna: cast(NO6TNA) },
   lighting: {
-    key: { colour: 0xffeedd, intensity: 2.5, width: 0.085 },
-    rims: [{ colour: 0x9fc4ff, intensity: 2.6 }, { colour: 0xffc890, intensity: 1.7 }],
-    allRound: 0.9,
+    key: { colour: 0xfff2e6, intensity: 2, width: 0.085 },
+    rims: [{ colour: 0xbdd2ea, intensity: 2.2 }, { colour: 0xffe0c4, intensity: 1.4 }],
+    allRound: 1,
   },
   takePictures: (renderer, scene, camera) => new Photograph(renderer, scene, camera, print, SKIN_BOUNCE),
 };

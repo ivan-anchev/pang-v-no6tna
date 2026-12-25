@@ -1,6 +1,7 @@
 import type { BufferGeometry, Material, Object3D } from 'three';
 import type { HeadLook } from '../definition';
 import type { Carry } from '../materials/hair';
+import type { Sagging } from '../materials/skin';
 import type { Likeness } from './load-likeness';
 
 /** What a head can be modelled anew from. */
@@ -9,6 +10,10 @@ export interface OwnHead {
   look: HeadLook;
   /** What moves each region of his hair, for those that move by themselves. */
   carries: Readonly<Record<string, Carry | undefined>>;
+  /** What his skin does when his head moves. His own beard goes along with that. */
+  cheeks: Sagging;
+  /** Makes his own hair, brows and lashes, strand by strand, to go with whatever his face does. */
+  makeHair: () => readonly Object3D[];
 }
 
 /** Another head for the same man. All of it is in head space, and none of it is shared with his own. */

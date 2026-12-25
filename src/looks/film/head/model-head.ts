@@ -2,6 +2,7 @@ import { Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector3, typ
 import type { ModelledHead, OwnHead } from '../../../character';
 import { Strands } from '../../../character/hair/unpacked';
 import { FACE_MOVES } from '../../../character/head/face-moves';
+import { lagging } from '../../../character/materials/skin';
 import { clamp, lerp, smoothstep, type Vec3 } from '../../../geometry/sdf';
 import { dot, scale } from '../../../geometry/vec';
 import { linearOf, paintOf } from '../../drawing/colours';
@@ -13,41 +14,53 @@ import { hairMaterial } from '../hair/material';
 import { Clay, toGeometry } from './clay';
 import { coloursOf, middleOf } from './colours';
 import type { HeadDesign } from './design';
-import { flattenOnto, onto } from './face-hair';
+import { flattenOnto, onto, type ModelledFace } from './face-hair';
 import { eyeMaterial, faceMaterial, softSkin } from './materials';
 import { press } from './push';
 
-/** Models his own head as a film would: the same face without its pores, in soft paint, and his own hair in locks. */
+type ModelledSkin = ModelledHead['skins'][number];
+
+/** Models his own head as a film would: the same face without its pores, in soft paint, and his own hair, in locks where the design has them. */
 export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
   const { likeness } = his;
   const clay = Clay.of(likeness.skin);
   const before = clay.at.slice();
-  // Several parts of his hair may come from one region.
-  const growing = new Map([...new Set(design.hair.map(({ from }) => from))].map((from) => [from, hairsOf(his, from, clay)]));
   const features = featuresOf(likeness.eyes);
   clay.at.set(clay.smooth(clay.at, design.smoothed, (i) => 0.5 * features.plain(clay.place(i))));
   openLids(clay, design.eyes.open);
   press(clay, design.pushes);
 
   const paint = paintedOn(clay, his, design, features);
-  const skins = [{ geometry: toGeometry(clay, { aPaint: [paint, 3], aTone: [toneOf(clay, his, features.lips), 3] }), material: faceMaterial(design.skin) }];
-  const hair: FinishedMesh[] = [];
-  const [putOn, flatten] = [onto({ before, clay, paint }), flattenOnto(clay)];
-  for (const each of design.hair) {
-    const { on, from, flat, paint: hairPaint } = each;
-    const grown = growing.get(from)!;
-    if (on === 'face') skins.push({ geometry: modelLocks(putOn(grown), each), material: hairMaterial(hairPaint) });
-    // His skull keeps still, whatever his face does.
-    else hair.push(new Mesh(modelLocks(on === 'skull' ? { ...putOn(grown), moves: undefined, ...(flat && { flattened: flatten(flat) }) } : grown, each), hairMaterial(hairPaint, typeof from === 'string' ? his.carries[from] : undefined)));
-  }
-  const head = { skins, eyes: likeness.eyes.map((eye) => modelEye(eye, design)), fittings: [...hair, ...insideMouth(his), ...(design.tie ? [modelTie(design.tie)] : [])] };
+  const face = faceMaterial(design.skin, his.look);
+  const skins: ModelledSkin[] = [{ geometry: toGeometry(clay, { aPaint: [paint, 3], aTone: [toneOf(clay, his, features.lips), 3] }), material: face }];
+  const locks = design.hair && inLocks(his, design.hair, { before, clay, paint });
+  if (locks) skins.push(...locks.onFace);
+  else face.positionNode = lagging(his.cheeks);
+  const eyes = likeness.eyes.map((eye) => modelEye(eye, design));
+  const modelled = [...(locks?.onSkull ?? []), ...insideMouth(his), ...(design.tie ? [modelTie(design.tie)] : [])];
   for (const { material } of skins) finish(material);
-  for (const part of [...head.eyes, ...head.fittings]) {
+  for (const part of [...eyes, ...modelled]) {
     finish(part.material);
     part.castShadow = part.receiveShadow = true;
     part.frustumCulled = false;
   }
-  return head;
+  return { skins, eyes, fittings: locks ? modelled : [...modelled, ...his.makeHair()] };
+}
+
+/** His hair in locks: what grows on his face goes along with that, and the rest keeps still or hangs. */
+function inLocks(his: OwnHead, designs: readonly HairDesign[], face: ModelledFace): { onFace: ModelledSkin[]; onSkull: FinishedMesh[] } {
+  // Several parts of his hair may come from one region.
+  const growing = new Map([...new Set(designs.map(({ from }) => from))].map((from) => [from, hairsOf(his, from, face.clay)]));
+  const [putOn, flatten] = [onto(face), flattenOnto(face.clay)];
+  const [onFace, onSkull]: [ModelledSkin[], FinishedMesh[]] = [[], []];
+  for (const each of designs) {
+    const { on, from, flat, paint } = each;
+    const grown = growing.get(from)!;
+    if (on === 'face') onFace.push({ geometry: modelLocks(putOn(grown), each), material: hairMaterial(paint) });
+    // His skull keeps still, whatever his face does.
+    else onSkull.push(new Mesh(modelLocks(on === 'skull' ? { ...putOn(grown), moves: undefined, ...(flat && { flattened: flatten(flat) }) } : grown, each), hairMaterial(paint, typeof from === 'string' ? his.carries[from] : undefined)));
+  }
+  return { onFace, onSkull };
 }
 
 function hairsOf({ likeness }: OwnHead, from: HairDesign['from'], clay: Clay): Hairs {
@@ -86,21 +99,44 @@ function openLids(clay: Clay, share: number): void {
 const isForehead = ([x, y, z]: Vec3) => Math.abs(x) < 3 && y > 4 && y < 6 && z > 6;
 
 /** His own colours, brought to what his skin is to be on the whole. */
-function paintedOn(clay: Clay, { likeness }: OwnHead, { skin: { skin, shade, lips: mouthHue, bare = () => 0 } }: HeadDesign, { sockets, lips }: ReturnType<typeof featuresOf>): Float32Array {
-  const own = coloursOf(clay, likeness.skin, likeness.albedo, 3);
-  const [usual, wanted] = [middleOf(own, clay, isForehead), linearOf(skin)];
+function paintedOn(clay: Clay, { likeness }: OwnHead, { skin: { skin, shade, lips: mouthHue, bare = () => 0, blush = () => 0, strokes = 0 } }: HeadDesign, { sockets, lips }: ReturnType<typeof featuresOf>): Float32Array {
+  const photographed = coloursOf(clay, likeness.skin, likeness.albedo, 3);
+  const [usual, wanted] = [middleOf(photographed, clay, isForehead), linearOf(skin)];
+  const own = brushedOut(clay, photographed, strokes, luminance(usual));
   const paint = own.map((value, i) => (value * wanted[i % 3]!) / usual[i % 3]!);
   const [usualLight, mouth] = [luminance(wanted), linearOf(mouthHue)];
   for (let place = 0; place < clay.count; place++) {
     const at = clay.place(place);
     const lit = luminance([paint[place * 3]!, paint[place * 3 + 1]!, paint[place * 3 + 2]!]);
-    const lifted = Math.max(1, usualLight / lit) ** ((1 - shade) * sockets(at) + bare(at));
+    const share = clamp((1 - shade) * sockets(at) + bare(at), 0, 1);
+    const lifted = lit * Math.max(1, usualLight / lit) ** share;
     // As light as they are, so that they keep their edge.
     const [lip, hue] = [0.7 * lips(at), scale(mouth, lit / luminance(mouth))];
-    for (let axis = 0; axis < 3; axis++) paint[place * 3 + axis] = lerp(paint[place * 3 + axis]! * lifted, hue[axis]!, lip);
+    const rosy = blush(at);
+    for (let axis = 0; axis < 3; axis++) {
+      const [own, usual] = [paint[place * 3 + axis]! / lit, wanted[axis]! / usualLight];
+      // Dark skin is redder than light skin. Lifted as it is, it would look sore.
+      paint[place * 3 + axis] = lerp(lerp(own, usual, share) * lifted * lerp(1, ROSY[axis]!, rosy), hue[axis]!, lip);
+    }
   }
   return paint;
 }
+
+/** `colours` with the patches of his skin brushed into each other. Where it is dark under his hair it stays so, and none of that is brushed out over the rest. */
+function brushedOut(clay: Clay, colours: Float32Array, strokes: number, usual: number): Float32Array {
+  if (strokes === 0) return colours;
+  const light = Float32Array.from({ length: clay.count }, (_, place) => luminance([colours[place * 3]!, colours[place * 3 + 1]!, colours[place * 3 + 2]!]) / usual);
+  const clean = light.map((lit) => 0.001 + smoothstep(0.4, 0.75, lit));
+  const brush = (values: Float32Array) => clay.smooth(values, strokes, () => 0.6);
+  const [skin, counted] = [brush(colours.map((value, i) => value * clean[Math.floor(i / 3)]!)), brush(clean)];
+  return colours.map((value, i) => {
+    const place = Math.floor(i / 3);
+    return lerp(skin[i]! / counted[place]!, value, smoothstep(0.65, 0.15, light[place]!));
+  });
+}
+
+/** What the colour of skin is multiplied with where blood shows through it. */
+const ROSY: Vec3 = [1.04, 0.8, 0.8];
 
 const luminance = (colour: Vec3) => dot(colour, [0.2126, 0.7152, 0.0722]);
 
@@ -131,7 +167,7 @@ function modelEye({ position, userData }: Object3D, { eyes }: HeadDesign): Finis
 
 function insideMouth({ likeness }: OwnHead): FinishedMesh[] {
   const gums = softSkin(paintOf(0x7a2f2c), paintOf(0).x);
-  return [new Mesh(likeness.teeth.clone(), new MeshStandardMaterial({ color: 0xcfc4b4, roughness: 0.4 })), new Mesh(likeness.gums.clone(), gums)];
+  return [new Mesh(likeness.teeth.clone(), new MeshStandardMaterial({ color: 0xddd4c8, vertexColors: true, roughness: 0.4 })), new Mesh(likeness.gums.clone(), gums)];
 }
 
 function modelTie({ at, way, radius, thickness, colour }: Tie): FinishedMesh {

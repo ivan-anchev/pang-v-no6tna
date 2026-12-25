@@ -13,7 +13,7 @@ export function linearOf(hex: number): Vec3 {
 export const paintOf = (hex: number): Node<'vec3'> => vec3(...linearOf(hex));
 
 /** `colour` that many times as rich, and that many times as light. */
-export function vivid(colour: Node<'vec3'>, richer: number, lighter = 1): Node<'vec3'> {
+export function vivid(colour: Node<'vec3'>, richer: Node<'float'> | number, lighter = 1): Node<'vec3'> {
   const grey = dot(colour, vec3(0.2126, 0.7152, 0.0722));
   return max(mix(vec3(grey), colour, richer), 0).mul(lighter);
 }

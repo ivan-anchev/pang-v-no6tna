@@ -15,6 +15,7 @@ export interface HeadDesign {
     /** How much further his lids are open, as a share of how far they close when he blinks. */
     open: number;
   };
-  hair: readonly HairDesign[];
+  /** How his hair is modelled in locks. Left out where his own fine strands stay. */
+  hair?: readonly HairDesign[];
   tie?: Tie;
 }

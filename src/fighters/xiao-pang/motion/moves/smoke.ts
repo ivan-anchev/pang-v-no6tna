@@ -38,7 +38,8 @@ const DRAG = additionTo(GUARD, createMove(GUARD, 1.5, [
   // The hand is home while he lifts his chin to blow.
   { time: BACK_IN_GUARD, pose: { ...GUARD, torsoTurn: [0.06, -0.18, 0.02], shoulderR: [0.05, -0.04, 0], headTurn: [-0.17, 0.3, 0.04], neckTurn: [0.03, 0.24, 0], mouth: [0, 1, 1], face: [0, 0.3, 0] } },
   { time: BLOWN_OUT - 0.2, pose: { mouth: [0, 1, 0.7], headTurn: [-0.15, 0.3, 0.03], torsoTurn: [0.16, -0.2, 0.02] } },
-  { time: BLOWN_OUT, pose: { mouth: [0, 0.2, 0], face: [0, 0.1, 0] } },
+  // That was worth a grin.
+  { time: BLOWN_OUT, pose: { mouth: [0, 0.1, 0], face: [0, 0.1, 1] } },
 ]));
 
 /** The stick meets his lips wherever his head is, so one drag does for every stance. */

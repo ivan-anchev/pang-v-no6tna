@@ -8,8 +8,8 @@ import type { Follower } from '../following';
 import { coarserTriangles } from '../../geometry/coarser';
 import { disposeOf } from '../dispose-of';
 import { createHair } from '../hair/create-hair';
-import { HairOnFace } from '../materials/hair';
-import { createSkinMaterial } from '../materials/skin';
+import { HairOnFace, type HairRegion } from '../materials/hair';
+import { createSkinMaterial, type Sagging } from '../materials/skin';
 import { skinRelief } from '../materials/textures';
 import { createEyeball, type EyeLook } from '../props/eyes';
 import { cheekShare } from './cheeks';
@@ -19,8 +19,8 @@ import type { Likeness } from './load-likeness';
 import { Swing } from './swing';
 import type { OwnHead, Remodelling } from './remodel';
 
-/** Teeth as they look in the shade behind his lips when he smiles. */
-const BEHIND_HIS_LIPS = 0x9c9488;
+/** A tooth where most light falls on it. Every point of them keeps how much darker it is. */
+const TOOTH = 0xc9c0b0;
 
 /** What is changed when he gets another head. */
 interface HeadParts {
@@ -41,29 +41,30 @@ export function createHead(likeness: Likeness, look: HeadLook, wear: Wear): Head
   const cheeks = new Swing(look.space, look.cheeks);
   const { regions, worn, followers } = look.createHair(cheeks);
   const onFace = new HairOnFace();
+  const sagging: Sagging = { cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) };
+  const makeHair = () => (Object.keys(regions) as HairRegion[]).map((region) => {
+    const strands = likeness.strands[region];
+    if (!strands) throw new Error(`hair.pack has no "${region}"; run \`pnpm pack-hair\` again`);
+    return createHair(region, strands, regions[region]!, onFace);
+  });
   const makeOwn = (): HeadParts => {
     const skin = wear(bindSkin(likeness.skin, look), createSkinMaterial(skinRelief('face'), {
-      face: { ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) },
+      face: { ...likeness, ...sagging },
     }));
     const detail = new Detail(skin.geometry, coarserSkin(skin.geometry));
     const eyes = likeness.eyes.map((anchor) => placeEyeball(anchor, look.eyes));
     const insideMouth = new Group().add(
-      new Mesh(likeness.teeth, new MeshPhysicalMaterial({ color: BEHIND_HIS_LIPS, roughness: 0.5, envMapIntensity: 0.2 })),
+      new Mesh(likeness.teeth, new MeshPhysicalMaterial({ color: TOOTH, vertexColors: true, roughness: 0.42, envMapIntensity: 0.25 })),
       new Mesh(likeness.gums, new MeshPhysicalMaterial({ color: 0x5a2522, roughness: 0.4 })),
     );
-    const hair = Object.entries(regions).map(([region, hairLook]) => {
-      const strands = likeness.strands[region];
-      if (!strands) throw new Error(`hair.pack has no "${region}"; run \`pnpm pack-hair\` again`);
-      return createHair(region, strands, hairLook, onFace);
-    });
     const seenClose = (close: boolean) => {
       detail.show(close);
       insideMouth.visible = close;
     };
-    return { skins: [skin], eyes, fittings: new Group().add(...eyes, insideMouth, ...hair, ...worn), seenClose };
+    return { skins: [skin], eyes, fittings: new Group().add(...eyes, insideMouth, ...makeHair(), ...worn), seenClose };
   };
   const carries = Object.fromEntries(Object.entries(regions).map(([region, { carry }]) => [region, carry]));
-  return new Head({ likeness, look, carries }, makeOwn, wear, [cheeks, onFace, ...followers]);
+  return new Head({ likeness, look, carries, cheeks: sagging, makeHair }, makeOwn, wear, [cheeks, onFace, ...followers]);
 }
 
 /** His head, which a look can swap for one of its own. Neither is there until `model` first asks for it, as each takes a while to make. */

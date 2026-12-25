@@ -1,7 +1,7 @@
 import { DoubleSide } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
-  Fn, attribute, clamp, dFdx, dFdy, dot, max, mix, normalLocal, normalView, normalize, positionGeometry, positionView, positionViewDirection,
+  Fn, attribute, clamp, dot, max, mix, normalLocal, normalView, normalize, positionGeometry, positionViewDirection,
   pow, smoothstep, sqrt, tangentView, vec3,
 } from 'three/tsl';
 import { reflected } from '../../../character/materials/lighting';
@@ -9,6 +9,7 @@ import type { Carry } from '../../../character/materials/hair';
 import { movedFrom } from '../../../character/materials/moved-from';
 import { valueNoise } from '../../../character/materials/surface';
 import { paintOf, vivid } from '../../drawing/colours';
+import { scored } from '../scored';
 
 export interface HairPaint {
   /** How many times lighter and richer than on his photos it is. */
@@ -55,15 +56,6 @@ function carriedBy(carry: Carry): Node<'vec3'> {
     return place;
   })();
   return movedFrom(carry(positionGeometry, along, 'before'), now);
-}
-
-/** Tilts `normal` by how `height`, in centimetres, changes from one pixel to the next. */
-function scored(normal: Node<'vec3'>, height: Node<'float'>): Node<'vec3'> {
-  const [acrossX, acrossY] = [dFdx(positionView), dFdy(positionView)];
-  const [alongX, alongY] = [acrossY.cross(normal), normal.cross(acrossX)];
-  const area = dot(acrossX, alongX);
-  const metres = height.mul(0.01);
-  return normalize(area.abs().mul(normal).sub(alongX.mul(dFdx(metres)).add(alongY.mul(dFdy(metres))).mul(area.sign())));
 }
 
 interface Combed {

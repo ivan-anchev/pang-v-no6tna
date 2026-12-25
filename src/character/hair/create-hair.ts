@@ -1,5 +1,5 @@
 import { BufferAttribute, InstancedBufferGeometry, Mesh, PerspectiveCamera, Vector2, Vector3, type Camera } from 'three';
-import { createHairMaterial, shareDrawn, shareKept, type HairLook, type HairOnFace } from '../materials/hair';
+import { createHairMaterial, shareDrawn, shareKept, type HairLook, type HairOnFace, type HairRegion } from '../materials/hair';
 import type { PackedStrands } from './packed';
 import { Polylines } from './polyline';
 
@@ -7,7 +7,7 @@ import { Polylines } from './polyline';
 const PIXELS_PER_BEND = 8;
 
 /** Draws the `region` of hair that a pack calls that: every hair an instance of the same strip, bent into shape on the graphics card. */
-export function createHair(region: string, packed: PackedStrands, look: HairLook, face: HairOnFace): Mesh {
+export function createHair(region: HairRegion, packed: PackedStrands, look: HairLook, face: HairOnFace): Mesh {
   const { strandCount, pointsPerStrand, typical } = packed;
   const geometry = new InstancedBufferGeometry();
   const strips = createStrips(pointsPerStrand);
