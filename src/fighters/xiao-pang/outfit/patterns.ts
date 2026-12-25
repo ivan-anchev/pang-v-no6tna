@@ -150,6 +150,8 @@ const WAISTBAND = { from: 0.9, to: 0.97, distrust: { behind: 0.15, front: 0.015 
 
 /** How much shorter than the cloth above it the hem is, so that it closes round his ankle when his foot is off the floor. */
 const DRAWN_IN = 0.3;
+/** How much of the way back to where it is worn the hem is pulled in each of the simulation's short steps: just enough that it stays below the middle of his shin with his leg in the air. */
+const CUFFS_GRIP = 0.0006;
 
 export const TROUSERS: GarmentPattern = {
   body: BODY,
@@ -169,7 +171,7 @@ export const TROUSERS: GarmentPattern = {
     return { along: 1 + free * (0.004 + 0.07 * belowKnee + 0.1 * overShoe), across: (1 + free * 0.02) * (1 - DRAWN_IN * smoothstep(0.045, 0.005, aboveCuff(y, z))) };
   },
   firmness: () => KNIT_FIRMNESS,
-  hold: (_x, y, z) => grippedWaist(y, z),
+  hold: (_x, y, z) => grippedWaist(y, z) + CUFFS_GRIP * smoothstep(0.12, 0.02, aboveCuff(y, z)),
   // The seat has little room, the legs have plenty, and what is under the jacket and the drawn-in hem have next to none.
   give: (_x, y, z) => 0.004 + 0.012 * smoothstep(0.98, 0.93, y) + 0.016 * smoothstep(0.93, 0.8, y) + 0.013 * smoothstep(0.8, 0.55, y) - 0.033 * smoothstep(0.14, 0.02, aboveCuff(y, z)),
   tucked: (_x, y) => smoothstep(0.88, 0.95, y),

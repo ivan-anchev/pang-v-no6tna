@@ -2,14 +2,14 @@ import { BufferAttribute, Frustum, InstancedBufferGeometry, Matrix4, Mesh, Persp
 import type { Vec3 } from '../../geometry/sdf';
 import { createHairMaterial, shareDrawn, type HairLook, type HairOnFace } from '../materials/hair';
 import { InView } from './in-view';
-import type { PackedStrands } from './packed';
+import type { PackedStrands, SweptStrands } from './packed';
 import { Polylines } from './polyline';
 
 /** Hairs bend no more often than every so many pixels, because nobody can see that they do. For straight hair. */
 const PIXELS_PER_BEND = 8;
 
-/** Draws one region of hair: every hair an instance of the same strip, bent into shape on the graphics card. */
-export function createHair(packed: PackedStrands, look: HairLook, face: HairOnFace): Mesh {
+/** Draws one region of hair: every hair an instance of the same strip, bent into shape on the graphics card. `swept` is for hair that grows on his face. */
+export function createHair(packed: PackedStrands, swept: SweptStrands | undefined, look: HairLook, face: HairOnFace): Mesh {
   const { strandCount, pointsPerStrand, typical } = packed;
   const geometry = new InstancedBufferGeometry();
   const strips = createStrips(pointsPerStrand);
@@ -17,7 +17,7 @@ export function createHair(packed: PackedStrands, look: HairLook, face: HairOnFa
   // Three.js wants positions, though these are worked out from the packed hairs.
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(pointsPerStrand * 6), 3));
   const inView = new InView(packed);
-  const mesh = new Mesh(geometry, createHairMaterial(new Polylines(packed), inView.strand(), pointsPerStrand, look, face));
+  const mesh = new Mesh(geometry, createHairMaterial(new Polylines(packed, swept), inView.strand(), pointsPerStrand, look, face));
   mesh.receiveShadow = true;
   // It leaves its hairs out itself when nobody sees them, so that its shaders are built with the rest even while he is out of the picture.
   mesh.frustumCulled = false;

@@ -9,6 +9,7 @@ import { growBodyHair } from '../../character/materials/body-hair';
 import { drawHands } from '../../character/materials/hands';
 import { createSkinMaterial } from '../../character/materials/skin';
 import { skinRelief } from '../../character/materials/textures';
+import { createSockKnitMaterial } from '../../character/materials/sock-knit';
 import { createTrainerKnitMaterial } from '../../character/materials/trainer-knit';
 import type { SkinnedPart } from '../../character/skinned-part';
 import { toBufferGeometry } from '../../character/to-buffer-geometry';
@@ -30,6 +31,7 @@ export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Pro
     [parts.collar, createCashmereMaterial(wool, uncreased(vertexColor().a))], [parts.tShirt, materials.cotton],
     [parts.shoeUpperL, materials.trainerKnit], [parts.shoeUpperR, materials.trainerKnit], [parts.shoeLacesL, materials.laces], [parts.shoeLacesR, materials.laces],
     [parts.shoeMidsoleL, materials.foam], [parts.shoeMidsoleR, materials.foam], [parts.shoeOutsoleL, materials.rubber], [parts.shoeOutsoleR, materials.rubber],
+    [parts.sockL, materials.sockKnit], [parts.sockR, materials.sockKnit],
   ];
   for (const [part, material] of worn) {
     await letPageDraw();
@@ -55,6 +57,7 @@ function createMaterials(grain: Texture) {
     zip: new MeshStandardMaterial(ZIP_METAL),
     cotton: new MeshStandardMaterial({ color: 0xd8d4cb, roughness: 0.95, vertexColors: true, side: DoubleSide }),
     trainerKnit: createTrainerKnitMaterial(0x484a4f),
+    sockKnit: createSockKnitMaterial(0x7c7d80),
     laces: new MeshStandardMaterial({ color: 0x3d3e42, roughness: 0.9, vertexColors: true }),
     foam: new MeshStandardMaterial({ color: 0xe0dace, roughness: 0.78, vertexColors: true }),
     rubber: new MeshStandardMaterial({ color: 0x232223, roughness: 0.85, vertexColors: true }),

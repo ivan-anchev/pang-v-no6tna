@@ -1,8 +1,8 @@
 import { noise3 } from '../../geometry/noise';
-import { smoothstep, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { clamp, smoothstep, type Sdf, type Vec3 } from '../../geometry/sdf';
 import type { Attach, TrimVertex } from './trims';
 
-/** A sleeve or leg pushed up a limb: thin folds of it, stacked round the limb, that lie over the garment's own cloth up to its edge. */
+/** A sleeve or leg pushed up a limb: folds of it, stacked round the limb, that lie over the garment's own cloth up to its edge. */
 export interface PushedUp {
   /** A point in the middle of the limb, the way down it, and which way is on top of it, on the garment as it was cut. */
   middle: Vec3;
@@ -13,11 +13,11 @@ export interface PushedUp {
   reach: (onTop: number) => number;
 }
 
-const STEPS = { round: 96, up: 26 };
+const STEPS = { round: 128, up: 34 };
 /** How far apart the folds are and how high each stands over the cloth beneath, in metres. */
-const [APART, HIGH] = [0.0095, 0.0042];
+const [APART, HIGH] = [0.0145, 0.0095];
 /** The least they stand off it, which the cloth's own edge hides under. */
-const THIN = 0.0012;
+const THIN = 0.002;
 /** Further from the middle than any limb is thick, in metres. */
 const [INNERMOST, OUTERMOST] = [0.04, 0.11];
 
@@ -50,15 +50,15 @@ export function pushUp({ middle, down, top, edge, reach }: PushedUp, shape: Sdf,
 
 /** How high the folds stand at a place, `up` from 0 at the edge to 1 where they start and `full` from 0 to 1, and how dark it is between two of them. */
 function foldAt([x, y, z]: Vec3, up: number, reach: number, full: number): { height: number; inside: number } {
-  const wander = 0.9 * noise3(x * 24, y * 24, z * 24) + 0.35 * noise3(x * 60 + 5, y * 60, z * 60);
+  const wander = 1.1 * noise3(x * 20, y * 20, z * 20);
   // Each fold leans over the next one down, so it falls off steeply on that side.
   const turn = (up * reach) / APART + wander;
   const share = turn - Math.floor(turn);
-  const ridge = share < 0.3 ? smoothstep(0, 0.3, share) : smoothstep(1, 0.3, share);
+  const ridge = Math.sin(Math.PI * share ** 0.75) ** 0.8;
   const there = smoothstep(1, 0.7, up);
   // The edge itself curls in to the limb.
   const curl = smoothstep(0, 0.09, up);
-  return { height: there * (THIN + HIGH * full * (0.75 + 0.5 * noise3(x * 31 + 3, y * 31, z * 31)) * ridge * curl) - 0.004 * (1 - curl) - 0.001 * (1 - there), inside: 0.3 * there * (1 - ridge) * curl };
+  return { height: there * (THIN + HIGH * full * clamp(0.75 + 0.9 * noise3(x * 22 + 3, y * 22, z * 22), 0.25, 1.25) * ridge * curl) - 0.004 * (1 - curl) - 0.001 * (1 - there), inside: 0.45 * there * (1 - ridge) * curl };
 }
 
 /** How far it is from the middle of a limb out to the cloth round it. */

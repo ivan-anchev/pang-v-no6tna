@@ -21,7 +21,7 @@ function hanging(sides = EVERY_SIDE): Mesh {
     moves: {},
   }, () => 0.5);
   const inSight = Uint32Array.from({ length: STRANDS }, (_, strand) => (strand < STRANDS / 2 ? sides : EVERY_SIDE));
-  const hair = createHair(packStrands(strands, inSight), { shine: 1, cover: 1, body: 'mass' }, new HairOnFace());
+  const hair = createHair(packStrands(strands, inSight), undefined, { shine: 1, cover: 1, body: 'mass' }, new HairOnFace());
   hair.scale.setScalar(0.01);
   hair.updateMatrixWorld();
   return hair;

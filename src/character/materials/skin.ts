@@ -24,6 +24,9 @@ const RELIEF = { spans: 0.4, step: 0.00006, pixels: [4096, 2048] } as const;
 /** Skin rougher than `dry` has no oil on it; from `wet` down it has all it gets. */
 const OILY = { dry: 0.66, wet: 0.55 } as const;
 
+/** As much light as comes through any part of his face, whatever the heads say: lips and the tip of a nose are thicker than an ear, and glow like embers with more. */
+const COMES_THROUGH = 0.04;
+
 /** Photographed skin, looked up by `uv`, on cheeks that lag behind his head. */
 interface Face {
   cheeks: Moving;
@@ -118,7 +121,7 @@ function photographed({ albedo, oil }: Face): SkinTraits {
   // Where hair covers his skin the map is as dark as the hair, and hardly any light gets down to it.
   const uncovered = smoothstep(0.015, 0.09, luminance(tone));
   const roughness = surface.x.sub(smoothstep(OILY.dry, OILY.wet, surface.x).mul(oil));
-  return { tone, roughness, open: surface.y.mul(uncovered), translucency: surface.z, pores: surface.w };
+  return { tone, roughness, open: surface.y.mul(uncovered), translucency: surface.z.min(COMES_THROUGH), pores: surface.w };
 }
 
 /** Tilts `normal` by how `height`, in metres, changes from one pixel to the next. */

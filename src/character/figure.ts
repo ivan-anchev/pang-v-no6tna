@@ -15,6 +15,7 @@ import type { Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
 import { blowsFacing, courseOf, type Blows } from './striking';
+import { sufferedIn, type Suffered } from './suffered';
 import { TURN_TAKES, headingAt, postureTurning } from './turning';
 
 /** What is being held down right now, as the side camera sees it. */
@@ -77,6 +78,8 @@ export class Figure implements Combatant {
   private isPast = false;
   /** What was last pressed while he couldn't go for the other man, and how long ago: he does it once he faces him, unless that takes too long. */
   private pressed: { press: Press; ago: number } | null = null;
+  /** The last blow that hurt him, until he has got over it. */
+  private hurtBy: Suffered | null = null;
   /** Whether his skeleton is as he is now. It is only put there for whoever looks. */
   private posed = false;
   /** Where along the stage he is, once somebody has asked, for as long as he hasn't moved. */
@@ -187,6 +190,11 @@ export class Figure implements Combatant {
   /** Whether he could guard against a blow that lands now. He can while he turns round. */
   get canGuard(): boolean {
     return this.animator.isFree;
+  }
+
+  /** The blow that hurts him now, if any: one he hasn't got over yet, or never will this round. */
+  get suffers(): Suffered | null {
+    return this.animator.doing.legs === 'reel' ? this.hurtBy : null;
   }
 
   /** Whether a blow keeps him from doing anything. */
@@ -328,11 +336,13 @@ export class Figure implements Combatant {
   seek(moment: Moment): void {
     this.animator.seek(moment);
     this.lungs.clear();
+    this.hurtBy = moment.reel ? sufferedIn(moment.reel) : null;
     this.hasMoved();
   }
 
   advance(seconds: number): void {
     this.animator.advance(seconds);
+    this.hurtBy &&= { ...this.hurtBy, ago: this.hurtBy.ago + seconds };
     this.turnsFor = Math.max(0, this.turnsFor - seconds);
     this.doWhatWasPressed(seconds);
     this.hasMoved();
@@ -354,6 +364,7 @@ export class Figure implements Combatant {
 
   takeBack(seconds: number): void {
     this.animator.takeBack(seconds);
+    this.hurtBy &&= { ...this.hurtBy, ago: this.hurtBy.ago - seconds };
     this.hasMoved();
   }
 
@@ -367,6 +378,7 @@ export class Figure implements Combatant {
 
   take({ zone, force, way }: Hit, effect: Effect): void {
     this.animator.take({ zone, force, way: this.asHisPosesSee(way) }, effect);
+    this.hurtBy = effect.kind === 'guards' ? null : { zone, force, way: this.asHeFeels(way), ago: 0, isOut: effect.kind === 'beaten' };
     this.hasMoved();
   }
 
@@ -422,10 +434,16 @@ export class Figure implements Combatant {
   }
 
   /** Turns a way on the stage into one his poses are written in: the rig mirrors them for a man who guards with his right, and again when his feet are switched. */
-  private asHisPosesSee([along, up, near]: Vec3): Vec3 {
+  private asHisPosesSee(onStage: Vec3): Vec3 {
     const mirrored = this.rig.guards === 'R' ? -1 : 1;
     const switched = LEADING_FOOT[this.faces] === this.rig.guards ? 1 : -1;
+    const [toLeft, up, ahead] = this.asHeFeels(onStage);
+    return [toLeft * mirrored * switched, up, ahead];
+  }
+
+  /** Turns a way on the stage into one to his own left, up, and the way he faces. */
+  private asHeFeels([along, up, near]: Vec3): Vec3 {
     const towards = TOWARDS[this.faces];
-    return [-towards * near * mirrored * switched, up, towards * along];
+    return [-towards * near, up, towards * along];
   }
 }

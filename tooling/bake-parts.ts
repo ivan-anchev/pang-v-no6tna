@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { readPack } from '../src/character/pack-file.ts';
@@ -44,7 +44,9 @@ export async function nameParts(fighter: string): Promise<string> {
 /** Names the parts that were made for him last, whatever code made them: good enough while his moves are being worked on. */
 async function lastMade(fighter: string): Promise<string | undefined> {
   if (!existsSync(KEPT)) return undefined;
-  return (await readdir(KEPT)).find((name) => name.startsWith(`${fighter}-`) && name.endsWith('.parts'));
+  const names = (await readdir(KEPT)).filter((name) => name.startsWith(`${fighter}-`) && name.endsWith('.parts'));
+  const made = await Promise.all(names.map(async (name) => ({ name, at: (await stat(join(KEPT, name))).mtimeMs })));
+  return made.sort((a, b) => b.at - a.at)[0]?.name;
 }
 
 async function makeAll(code: string, fighter: string, key: string): Promise<void> {

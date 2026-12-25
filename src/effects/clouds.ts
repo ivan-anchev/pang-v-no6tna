@@ -27,14 +27,17 @@ let drawn: DataTexture | null = null;
 function clouds(): DataTexture {
   if (drawn) return drawn;
   const pixels = new Uint8Array(CLOUD * CLOUD * 16);
-  for (let y = 0; y < CLOUD * 2; y++) for (let x = 0; x < CLOUD * 2; x++) {
-    const which = Math.floor(x / CLOUD) + 2 * Math.floor(y / CLOUD);
-    const [u, v] = [((x % CLOUD) + 0.5) / CLOUD * 2 - 1, ((y % CLOUD) + 0.5) / CLOUD * 2 - 1];
-    const thick = thickness(u, v, which);
-    const step = 4 / CLOUD;
-    const slope = [thickness(u + step, v, which) - thickness(u - step, v, which), thickness(u, v + step, which) - thickness(u, v - step, which)].map((rise) => clamp(-rise * 1.5, -1, 1));
-    const fine = noise3(u * 9 + which * 7, v * 9, 3) * 0.5 + 0.5;
-    pixels.set([slope[0]! * 127 + 128, slope[1]! * 127 + 128, thick * 255, fine * 255], (y * CLOUD * 2 + x) * 4);
+  for (const which of [0, 1, 2, 3]) {
+    const across = (pixel: number) => (pixel + 0.5) / CLOUD * 2 - 1;
+    const thick = Float64Array.from({ length: CLOUD * CLOUD }, (_, i) => thickness(across(i % CLOUD), across(Math.floor(i / CLOUD)), which));
+    // Past its edge there is nothing of it left.
+    const at = (x: number, y: number) => (Math.min(x, y) < 0 || Math.max(x, y) >= CLOUD ? 0 : thick[y * CLOUD + x]!);
+    const bulge = (rise: number) => clamp(-rise * 1.5, -1, 1) * 127 + 128;
+    const [left, top] = [(which % 2) * CLOUD, Math.floor(which / 2) * CLOUD];
+    for (let y = 0; y < CLOUD; y++) for (let x = 0; x < CLOUD; x++) {
+      const fine = noise3(across(x) * 9 + which * 7, across(y) * 9, 3) * 0.5 + 0.5;
+      pixels.set([bulge(at(x + 2, y) - at(x - 2, y)), bulge(at(x, y + 2) - at(x, y - 2)), at(x, y) * 255, fine * 255], ((top + y) * CLOUD * 2 + left + x) * 4);
+    }
   }
   drawn = new DataTexture(pixels, CLOUD * 2, CLOUD * 2, RGBAFormat);
   [drawn.minFilter, drawn.magFilter] = [LinearMipmapLinearFilter, LinearFilter];

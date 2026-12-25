@@ -40,8 +40,8 @@ const covered: Sdf = (x, y, z) => {
   return onTrunk || inShorts || y < SOCK_TOP - 0.03 ? 1 : -1;
 };
 
-/** Skin this far short of the end of a sleeve or a leg starts to count as under it, and this far up all of it does, in metres: they ride up and down as he moves. */
-const HIDES = { from: -0.03, wholly: 0.005 };
+/** How far up from the end of a sleeve or a leg skin starts to count as under it, and where all of it does, in metres. Both lie below that end, or his skin would come through the very edge of the cloth. */
+const HIDES = { from: -0.045, wholly: -0.012 };
 /** How far he is set back under his clothes, in metres: less than a sleeve is wide. */
 const SET_BACK = 0.055;
 
@@ -63,7 +63,7 @@ const under: Sdf = (x, y, z) => {
 
 /** Being set back doesn't hide what sticks out past the outline of his clothes, so where they lie closest he is thinner as well. */
 const drawnIn: Sdf = (x, y, z) => {
-  if (isLeg(x, y)) return Math.max(0.034 * lerp(0.4, 1, smoothstep(0.64, 0.8, y)) * smoothstep(0.6, 0.66, y), 0.003 * smoothstep(SOCK_TOP, SOCK_TOP - 0.006, y));
+  if (isLeg(x, y)) return Math.max(0.034 * lerp(0.4, 1, smoothstep(0.64, 0.8, y)) * smoothstep(0.6, 0.66, y), 0.003 * smoothstep(SOCK_TOP - 0.005, SOCK_TOP - 0.02, y));
   const { out, away } = UPPER_ARM.at(x, y, z);
   const up = upSleeve(x, y, z);
   // His chest swells in front of the pushed-up sleeve when that arm goes back. Behind, where the sleeve stands open as he reaches, he keeps his shape.

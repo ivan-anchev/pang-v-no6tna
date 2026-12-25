@@ -4,8 +4,8 @@ import { extname, join, normalize, resolve } from 'node:path';
 import type { Connect, Plugin } from 'vite';
 import { findParts } from './bake-parts.ts';
 
-/** One folder for each fighter. */
-const PRIVATE_FILE = /^\/local-assets\/[\w-]+\/[\w-]+\.\w+$/;
+/** What the page asks for from a fighter's private folder. Everything else in there only goes into making these. */
+const LIKENESS = ['head.glb', 'hair.pack', 'acting.pack', 'albedo.jpg', 'relief.png'];
 const CONTENT_TYPES: Record<string, string> = { '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png' };
 
 const PROJECT = join(import.meta.dirname, '..');
@@ -14,26 +14,27 @@ const PROJECT = join(import.meta.dirname, '..');
  * Serves the private likeness: from the working copy while the page is worked on, and from the build's own copy afterwards, so that
  * a finished build goes on as it is when new files arrive. Git ignores both folders. A missing file is a real 404.
  */
-export function privateLikeness(): Plugin {
+export function privateLikeness(fighters: readonly string[]): Plugin {
+  const files = fighters.flatMap((fighter) => LIKENESS.map((file) => `/local-assets/${fighter}/${file}`));
   let built = '';
   return {
     name: 'private-likeness',
     configResolved: ({ root, build }) => void (built = resolve(root, build.outDir)),
-    configureServer: ({ middlewares }) => void middlewares.use(likenessIn(PROJECT)),
-    configurePreviewServer: ({ middlewares }) => void middlewares.use(likenessIn(built)),
+    configureServer: ({ middlewares }) => void middlewares.use(serve(files, PROJECT)),
+    configurePreviewServer: ({ middlewares }) => void middlewares.use(serve(files, built)),
     async writeBundle() {
-      const mine = join(PROJECT, 'local-assets');
-      if (existsSync(mine)) await cp(mine, join(built, 'local-assets'), { recursive: true, mode: constants.COPYFILE_FICLONE });
+      const mine = files.filter((file) => existsSync(join(PROJECT, file)));
+      await Promise.all(mine.map((file) => cp(join(PROJECT, file), join(built, file), { mode: constants.COPYFILE_FICLONE })));
     },
   };
 }
 
-function likenessIn(folder: string): Connect.NextHandleFunction {
+function serve(files: readonly string[], folder: string): Connect.NextHandleFunction {
   return (request, response, next) => {
     const path = normalize((request.url ?? '').split('?')[0]!);
-    if (!PRIVATE_FILE.test(path)) return next();
+    if (!path.startsWith('/local-assets/')) return next();
     const file = join(folder, path);
-    if (!existsSync(file)) {
+    if (!files.includes(path) || !existsSync(file)) {
       response.statusCode = 404;
       response.end();
       return;

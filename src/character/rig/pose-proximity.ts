@@ -5,6 +5,8 @@ import type { BodyBone } from './skeleton';
 
 /** How clearly the nearest pose wins. Lower, and poses close to his stance creep into it as he breathes. */
 const SHARPNESS = 2.5;
+/** Poses that count for less than this share of the nearest one don't count at all, which leaves a few to blend out of many. */
+const FAINTEST = 0.01;
 /** What he wears hangs from him the same way until he leans this much further one way than another, in radians. Past that, as when he lies on his back, it falls elsewhere. */
 const HANGS_THE_SAME = 0.7;
 
@@ -32,8 +34,10 @@ export class PoseProximity {
       const leant = Math.max(0, reference.down.angleTo(now.down) - HANGS_THE_SAME) ** 2;
       return 1 / (bent + leant + 0.002) ** SHARPNESS;
     });
-    const total = closeness.reduce((sum, value) => sum + value, 0);
-    return closeness.map((value) => value / total);
+    const least = FAINTEST * Math.max(...closeness);
+    const counting = closeness.map((value) => Math.max(0, value - least));
+    const total = counting.reduce((sum, value) => sum + value, 0);
+    return counting.map((value) => value / total);
   }
 
   private bend(): Bend {

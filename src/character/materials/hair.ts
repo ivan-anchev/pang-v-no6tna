@@ -2,9 +2,8 @@ import { DoubleSide } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
   cameraProjectionMatrix, clamp, cross, diffuseColor, dot, exp, float, fract, length, mat3, max, min, mix, modelViewMatrix, modelWorldMatrix,
-  normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniform, varying, vec3, vec4, vertexIndex,
+  normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniformArray, varying, vec3, vec4, vertexIndex,
 } from 'three/tsl';
-import { Vector4 } from 'three';
 import type { FaceUniform, Polylines } from '../hair/polyline';
 import type { Follower, Stance } from '../following';
 import { FACE_MOVES } from '../head/face-moves';
@@ -48,8 +47,8 @@ const BODIES = { mass: { faintest: 1, kept: 0.12 }, wisps: { faintest: 0.07, kep
 
 /** The face he is making and the one he made in the last frame, for the hair that grows on it. */
 export class HairOnFace implements Follower {
-  readonly now: FaceUniform = uniform(new Vector4());
-  readonly before: FaceUniform = uniform(new Vector4());
+  readonly now: FaceUniform = uniformArray<'float'>(FACE_MOVES.map(() => 0), 'float');
+  readonly before: FaceUniform = uniformArray<'float'>(FACE_MOVES.map(() => 0), 'float');
 
   settle(stance: Stance): void {
     this.advance(0, stance);
@@ -57,8 +56,8 @@ export class HairOnFace implements Follower {
   }
 
   advance(_seconds: number, { expression }: Stance): void {
-    this.before.value.copy(this.now.value);
-    this.now.value.fromArray(FACE_MOVES.map((name) => expression[name]));
+    this.before.array = this.now.array;
+    this.now.array = FACE_MOVES.map((name) => expression[name]);
   }
 }
 
@@ -97,8 +96,9 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
   const first = hair.mul(uint(pointsPerStrand));
   const point = first.add(step);
   const along = float(step).div(pointsPerStrand - 1);
+  const swept = { now: lines.sweep(hair, face.now).toVar(), before: lines.sweep(hair, face.before).toVar() };
   const placed = (at: Node<'uint'>, frame: 'now' | 'before') => {
-    const resting = lines.position(at, face[frame]).toVar();
+    const resting = lines.position(at, face[frame]).add(swept[frame]).toVar();
     return pressedByFloor(look.carry ? look.carry(resting, float(at.sub(first)).div(pointsPerStrand - 1), frame) : resting);
   };
   const now = (at: Node<'uint'>) => placed(at, 'now');

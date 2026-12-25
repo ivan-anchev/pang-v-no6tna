@@ -2,8 +2,9 @@ import { Mesh, SRGBColorSpace, type BufferGeometry, type Object3D, type Texture 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { aside } from '../aside';
 import { loadPack } from '../build/load-pack';
-import type { PackedStrands } from '../hair/packed';
+import type { PackedStrands, SweptStrands } from '../hair/packed';
 import { loadTexture } from '../materials/load-texture';
+import { learnActing, type Acting, type ActingPart } from './acting';
 
 /** Made from private photos, so it stays out of the repository. The README says what belongs here. */
 const folderOf = (name: string) => `/local-assets/${name}/`;
@@ -12,7 +13,7 @@ const folderOf = (name: string) => `/local-assets/${name}/`;
 export interface Likeness {
   /**
    * Has `uv` for the maps below and `_surface`: roughness, ambient light, translucency, pore depth.
-   * Its morphs are `FACE_MOVES`; the beard, brows and lashes have those that move them.
+   * Its morphs are `FACE_MOVES`, and those of what is behind his lips and lids are `ACTING_MOVES`.
    */
   skin: BufferGeometry;
   /** The triangles of his skin that show from far off. */
@@ -24,6 +25,8 @@ export interface Likeness {
   tears: BufferGeometry;
   /** His hair, by region. */
   strands: Record<string, PackedStrands>;
+  /** How the hair on his face goes along when he acts, by region. */
+  swept: Record<string, SweptStrands>;
   albedo: Texture;
   /** Fine height of the skin, 0.5 where it is level. */
   relief: Texture;
@@ -34,22 +37,29 @@ export async function loadLikeness(name: string): Promise<Likeness | null> {
   const folder = folderOf(name);
   const head = await fetch(`${folder}head.glb`);
   if (head.status === 404) return null;
-  const [{ scene }, strands, albedo, relief] = await Promise.all([
+  const [{ scene }, strands, { parts, hair: swept }, albedo, relief] = await Promise.all([
     head.arrayBuffer().then((data) => new GLTFLoader().parseAsync(data, '')),
     loadPack<Record<string, PackedStrands>>(`${folder}hair.pack`),
+    loadPack<Acting>(`${folder}acting.pack`),
     loadMap(`${folder}albedo.jpg`),
     loadMap(`${folder}relief.png`),
   ]);
   albedo.colorSpace = SRGBColorSpace;
-  const skin = geometryOf(scene, 'skin');
+  const acts = (part: ActingPart) => {
+    const geometry = geometryOf(scene, part);
+    learnActing(geometry, parts[part]);
+    return geometry;
+  };
+  const skin = acts('skin');
   return {
     skin,
     fromAfar: await coarserSkin(skin),
-    teeth: geometryOf(scene, 'teeth'),
-    gums: geometryOf(scene, 'gums'),
-    tears: geometryOf(scene, 'tear'),
+    teeth: acts('teeth'),
+    gums: acts('gums'),
+    tears: acts('tear'),
     eyes: ['eyeL', 'eyeR'].map((name) => nodeOf(scene, name)),
     strands,
+    swept,
     albedo,
     relief,
   };

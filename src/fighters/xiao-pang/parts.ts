@@ -31,6 +31,8 @@ export const PART_BUILDERS = {
   shoeOutsoleR: () => withCoarse(buildShoe('R', 'outsole'), 0.0055),
   shoeLacesL: () => withCoarse(buildShoe('L', 'laces'), 0.003),
   shoeLacesR: () => withCoarse(buildShoe('R', 'laces'), 0.003),
+  sockL: () => withCoarse(buildShoe('L', 'sock'), 0.012),
+  sockR: () => withCoarse(buildShoe('R', 'sock'), 0.012),
   iqosShell: buildIqosShell,
   frame: buildFrame,
   lenses: buildLenses,
