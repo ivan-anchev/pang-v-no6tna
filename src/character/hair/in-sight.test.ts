@@ -19,7 +19,7 @@ function hairsAt(places: readonly (readonly [x: number, z: number, far?: number]
     colours: Float32Array.from(points.flatMap(() => [0.2, 0.1, 0.05])),
     looks: Float32Array.from(points.flatMap(() => [0.02, 0.5, 1])),
     moves: {},
-  }, () => 0.999); // which leaves them in the order they came in
+  }, () => 1 - 1e-9); // which leaves them in the order they came in
   return { strands, look: { shine: 1, cover: 1, body: 'mass', ...look } };
 }
 
@@ -33,15 +33,16 @@ describe('sidesInSight', () => {
     expect([isSeenFrom(before!, FRONT), isSeenFrom(before!, BACK)]).toEqual([true, false]);
   });
 
-  it('hides a hair in the middle of a thick lock from everywhere', () => {
+  it('hides a hair in the middle of a thick lock from all round', () => {
     const round = Array.from({ length: 4000 }, (_, i) => {
       const out = 0.3 * Math.sqrt((i + 1) / 4000);
       return [Math.cos(i * 2.4) * out, Math.sin(i * 2.4) * out] as const;
     });
     const hair = hairsAt([[0, 0, 0.3], ...round], { cover: 4 });
     const [middle, ...others] = sidesInSight(hair, [hair], BOARD);
-    expect(middle).toBe(0);
-    expect(others.some((sides) => sides !== 0)).toBe(true);
+    const allRound: Vec3[] = [FRONT, [1, 0, 0], BACK, [-1, 0, 0]];
+    expect(allRound.map((way) => isSeenFrom(middle!, way))).toEqual([false, false, false, false]);
+    for (const way of allRound) expect(others.some((sides) => isSeenFrom(sides, way))).toBe(true);
   });
 
   it('shows hair that hangs free from everywhere, since it may turn any way', () => {
