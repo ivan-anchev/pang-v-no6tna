@@ -91,7 +91,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     const forward = new Matrix4().makeTranslation(body.position);
     const { mouth: [aroundStick, pursed], face: [strain, lids] } = pose;
     const expression = { aroundStick, pursed, blink: lids + (1 - lids) * blinking.closed, strain };
-    return { pose, expression, matrices: figure.rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
+    return { pose, smoke: figure.breathesOut, expression, matrices: figure.rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
   };
   const goWhereHeIs = () => {
     const { along, near, heading } = figure.ground;

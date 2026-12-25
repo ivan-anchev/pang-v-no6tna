@@ -7,6 +7,8 @@ export interface Stance {
   /** For each bone, from the bind pose to where it is, in the space he walks about in. */
   matrices: readonly Matrix4[];
   pose: Pose;
+  /** How hard he blows out smoke, from 0 to 1. */
+  smoke: number;
   /** The face his pose asks for, and his blinking on top. */
   expression: Expression;
 }

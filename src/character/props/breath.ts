@@ -10,12 +10,12 @@ const BREATH_SPEED = 1.7;
 /** What he breathes out: from between his `lips`, straight ahead of his face and a little down. */
 export function breathOf(space: HeadSpace, lips: Vec3): VapourSource {
   return {
-    strength: ({ pose }) => pose.mouth[2],
+    strength: ({ smoke }) => smoke,
     from: ({ matrices }) => new Vector3(...space.toCharacter(lips)).applyMatrix4(matrices[BONE_INDEX.head]!),
-    velocity: ({ matrices, pose: { mouth: [, , strength] } }, random) => {
+    velocity: ({ matrices, smoke }, random) => {
       const scatter = () => (random() - 0.5) * 0.2;
       const direction = new Vector3(0, -0.12, 1).transformDirection(matrices[BONE_INDEX.head]!).add(new Vector3(scatter(), scatter(), scatter())).normalize();
-      return direction.multiplyScalar(BREATH_SPEED * (0.6 + 0.4 * strength) * (0.75 + 0.5 * random()));
+      return direction.multiplyScalar(BREATH_SPEED * (0.6 + 0.4 * smoke) * (0.75 + 0.5 * random()));
     },
     seed: (random) => random() * 100,
   };
