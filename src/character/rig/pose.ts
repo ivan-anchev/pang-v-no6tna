@@ -30,7 +30,7 @@ export interface Pose {
   forearmR: Vec3;
   /** Bend of the wrist: [towards the back of the hand, towards the thumb, unused]. */
   handR: Vec3;
-  /** [how far the right fist hangs open, 0 to 1, unused, unused] */
+  /** [how far the right fist hangs open, how far both arms hang loose and neither has a job of its own any more, unused], each 0 to 1. */
   openR: Vec3;
   /** Ball of each foot on the floor. */
   footL: Vec3;
@@ -81,10 +81,31 @@ export function mapPose(pose: Pose, map: (value: Vec3, channel: Channel) => Vec3
 
 /** Works out one pose from the matching numbers of others. */
 export function combinePoses(poses: readonly [Pose, ...Pose[]], combine: (...values: number[]) => number): Pose {
-  return mapPose(poses[0], (_, channel) => {
+  const [one, other] = poses;
+  // Two is what it nearly always is, and spreading them out costs more than the sum.
+  if (other && poses.length === 2) {
+    return mapPose(one, (a, channel) => {
+      const b = other[channel];
+      return [combine(a[0], b[0]), combine(a[1], b[1]), combine(a[2], b[2])];
+    });
+  }
+  return mapPose(one, (_, channel) => {
     const along = (axis: 0 | 1 | 2) => combine(...poses.map((pose) => pose[channel][axis]));
     return [along(0), along(1), along(2)];
   });
+}
+
+/** Some offsets added up, so much of each. */
+export function mixed(parts: readonly (readonly [offset: PartialPose, share: number])[]): PartialPose {
+  const sum: PartialPose = {};
+  for (const [offset, share] of parts) {
+    if (share === 0) continue;
+    for (const channel of CHANNELS) {
+      const [add, to] = [offset[channel], sum[channel]];
+      if (add) sum[channel] = to ? [to[0] + share * add[0], to[1] + share * add[1], to[2] + share * add[2]] : [share * add[0], share * add[1], share * add[2]];
+    }
+  }
+  return sum;
 }
 
 export function addPose(base: Pose, offset: PartialPose): Pose {

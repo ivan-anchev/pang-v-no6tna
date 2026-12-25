@@ -517,17 +517,29 @@ body[data-screen='arriving'] {
   animation: called 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Between the clock and their heads. */
+.call .above {
+  margin-top: calc(-24 * var(--u));
+  font-size: calc(220 * var(--u));
+}
+
+.call .knockout {
+  position: absolute;
+  top: calc(56 * var(--u));
+  font-size: calc(320 * var(--u));
+}
+
 .call .verdict {
   position: absolute;
   top: calc(640 * var(--u));
   font-size: calc(170 * var(--u));
 }
 
-.call .verdict.left {
+.call .left {
   left: calc(92 * var(--u));
 }
 
-.call .verdict.right {
+.call .right {
   right: calc(92 * var(--u));
 }
 

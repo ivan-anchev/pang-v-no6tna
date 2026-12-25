@@ -23,7 +23,7 @@ Baking the clothes and running the tests each keep at most 4 processor cores bus
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Serves the page with live reload |
-| `pnpm build` | Checks types, then writes `dist/` |
+| `pnpm build` | Checks types, then writes `dist/`, with its own copy of the private heads |
 | `pnpm preview` | Serves `dist/` on the same port |
 | `pnpm test` | Runs the unit tests |
 | `pnpm typecheck` | Checks types only |
@@ -48,9 +48,10 @@ The page opens on a short film of the square and both men, and any key, click or
 
 Keys go by where they are on the keyboard, whatever is printed on them. A player who is alone has both halves of the keyboard. `Escape` pauses, and so does hiding the tab. `M` turns the sound off and on, and how loud the effects and the music are is set while paused. The browser keeps both for the next visit.
 
-- **Health.** Each starts a round with 100. A light takes 5 and a heavy 12, a quarter more on the head and a little less on the legs.
+- **Health.** Each starts a round with 100. A light takes 5 and a heavy 12, two fifths more on the head and a tenth less on the legs.
 - **Guarding.** Hold away from the other man and he shuts his guard when a blow is on its way. On his feet he stops high blows and those out of the air, crouching he stops low ones. A guarded light costs nothing and a guarded heavy 2, but a guarded blow never finishes anybody. With nothing coming, he just walks back.
 - **Strings.** A light that lands goes on into another light or a heavy, if it is pressed in time. Each further blow takes off less and holds him shorter, and the sixth in a row puts him on the floor, where nobody can hit him.
+- **Getting tired.** With less than 45 health left a man begins to show it: he sinks into his knees, breathes hard and lets his hands drop, more so the less he has. It is only how he looks: he is no slower and hits no softer.
 - **Going over.** A jump towards a man who is near goes over him, and both turn round. It is also the way out from the end of the stage.
 - **Rounds.** Whoever first wins two has the match. A round lasts 60 seconds at most, and then whoever has more left wins it. When both go down at once, or both have as much left at the end, nobody gets the round and it is fought again.
 - **The smoke** does nothing for him. It is there to be cheeky with.
@@ -86,7 +87,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `#facing=right` turns a man who is alone to face `left` or `right`.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
 - `#stage=studio` picks where they are: `studio` or `kostnitsa`. Left out, two men are at Костницата and one alone is in the studio.
-- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `shut` or `shut-low` with his guard shut, `jump`, `over` the other man, `leap`, or `won` and `lost` for how he ends a round) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, `aloft` when he is hit in the air, `shut-light` and `shut-heavy` on his guard, or `knockout` and `knockout-aloft`), and `#still=crouch+head-heavy:0.13` does so in a crouch.
+- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `shut` or `shut-low` with his guard shut, `jump`, `over` the other man, `leap`, or `won` and `lost` for how he ends a round) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, `aloft` when he is hit in the air, `shut-light` and `shut-heavy` on his guard, or knocked out by what finished him: `knockout-high`, `knockout-body`, `knockout-low` and `knockout-aloft`), and `#still=crouch+head-heavy:0.13` does so in a crouch.
 - `#hitboxes=on` shows where the men can be hit in blue and what they strike with in red. The zone that was just hit flashes yellow, and a man who can't be hit for now is grey.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres, and `&lens=50` says how much it takes in from top to bottom, in degrees.
 - `#sunglasses=off` takes them off.
@@ -118,8 +119,8 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `rig` and `motion` hold the skeleton and what plays the moves.
     - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a heavy does, and then the legs see that through first, or as a light does, whose lunge only a jump or a leap breaks off. One that needs time in the air (`airTime`), as his flying kick does, waits for the floor when it is asked for too late in a jump. `motion/thrown-leg.ts` throws a leg from the hip.
     - `motion/range.ts` says how far each blow reaches in each stance and how much of that he steps, once for everyone. Each fighter's moves are fitted to it, and `src/fighters/range.test.ts` measures them against each other. Change a range there, then fit both men's reaches until that test passes.
-    - `motion/reel.ts` says what a man's reactions to a blow are made of. The reactions themselves are his own, in `motion/moves` in his folder: `reels.ts`, `low-reels.ts` for those in a crouch, and `falls.ts` for those that take him off his feet, which share the legs and the drop in `motion/fall.ts`.
-    - `motion/blend.ts` carries any moment of one move into the start of another, and `motion/heft.ts` lets his trunk lag behind his hips.
+    - `motion/reel.ts` says what a man's reactions to a blow are made of. The reactions themselves are his own, in `motion/moves` in his folder: `reels.ts`, `low-reels.ts` for those in a crouch, `falls.ts` for those that take him off his feet, which share the legs and the drop in `motion/fall.ts`, and `knockouts.ts` for the four ways he goes down for good, whose limp body `motion/limp.ts` lets drop part by part.
+    - `motion/blend.ts` carries any moment of one move into the start of another, `motion/heft.ts` lets his trunk lag behind his hips, `motion/balance.ts` has him rock and find his feet again after a blow, and `motion/idle.ts` sways him as he stands, fresh or weary.
   - `materials` holds the skin, hair, trainer and device shaders.
   - `figure.ts` is a man as he moves about the stage, with nothing there is to see of him: enough to play a fight in a test.
 - `src/fight/` holds the rules of a hit, for any two men. See [Hits](#hits).
@@ -158,7 +159,7 @@ Poses are written once, for a man who guards with his left hand and has his left
 
 - Each man says where he can be hit (head, chest, belly and legs, as shapes on his bones) and what he strikes with (`Presence`). His forearms and hands stop nothing, and his upper arms count as his chest. A fist, or a foot with its shin, counts from when it sets out until it is as far out as it gets. `motion/strike-window.ts` finds that in the move itself, so a changed attack needs no numbers changed here.
 - `Referee` follows both men from one look to the next, along the whole way they went. Each attack lands once, on the zone it reaches first.
-- `Exchange` moves the men on in steps of 1/240 s, so a hit is the same at any frame rate. It stops them where a blow lands, freezes both for a moment, and tells the one who was hit. The one who struck starts back from there, so nothing goes on through the other man. Health, blocking and rounds can be built on what it reports.
+- `Exchange` moves the men on in steps of 1/240 s, so a hit is the same at any frame rate. It stops them where a blow lands, freezes both for a moment, and tells the one who was hit. A quick punch and a crouched heavy start back from there; a heavy thrown on his feet or in the air goes on through where the other man was, who is on his way out of it. Health, blocking and rounds can be built on what it reports.
 
 A blow breaks off whatever a man is doing. Which reaction he plays depends on the zone, the force and whether he is standing or crouching, and which way his head and trunk go depends on where the blow came from. Two take him to the floor: a heavy blow to the legs, and any blow in the air. From then until he is back on his feet he can't be hit (`canBeHit`), and nobody can stand where he is going to get up.
 
@@ -263,7 +264,7 @@ The machine was busy with other work, so the times only compare with each other.
 
 ## The heads
 
-Each head is reconstructed from private photos of a real person, so its files stay on the machines of people who have them. Git ignores `local-assets/`. The dev and preview servers read it from there, and a build never copies it into `dist/`. Never commit, upload or attach these files.
+Each head is reconstructed from private photos of a real person, so its files stay on the machines of people who have them. Git ignores `local-assets/`, where the dev server reads them, and `dist/`, where `pnpm build` puts a copy, so that a finished build stays as it is when new files arrive. That makes `dist/` private too: never commit, upload or attach either.
 
 `local-assets/xiao-pang/` and `local-assets/no6tna/` hold the same five files, with units in centimetres, +z out of the face and +x to his left:
 

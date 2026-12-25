@@ -60,6 +60,8 @@ export interface Contestant extends Combatant {
   turnRound: () => void;
   brace: (braced: boolean) => void;
   giveGround: (metres: number) => void;
+  /** How weary he is, from 0 to 1. It only shows: it takes nothing from what he can do. */
+  tire: (weariness: number) => void;
   end: (how: Ending) => void;
   /** Between which places along the stage he has to stay, where the other man is, and where a jump over him would come down, if he may take it. */
   keepWithin: (least: number, most: number, other: number, beyond?: number) => void;

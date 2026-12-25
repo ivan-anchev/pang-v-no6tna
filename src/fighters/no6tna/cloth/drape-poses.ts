@@ -30,10 +30,12 @@ const ON_HIS_BACK = {
 } satisfies Record<string, Partial<Moment>>;
 
 const OVER_HIM: Partial<Moment> = { legs: 'over', legsTime: 0.55 };
-/** Knocked out: stretched out on the air, and lying there. */
+/** Knocked out: down on his seat, down on one knee, and lying there on his back or on his side. */
 const OUT_COLD = {
-  stretchedOut: { reel: { name: 'knockout', time: 0.26 } },
-  outCold: { reel: { name: 'knockout', time: 2 } },
+  seated: { reel: { name: 'knockout-high', time: 0.57 } },
+  outCold: { reel: { name: 'knockout-high', time: 2 } },
+  onHisKnee: { reel: { name: 'knockout-body', time: 0.48 } },
+  onHisSide: { reel: { name: 'knockout-body', time: 2 } },
 } satisfies Record<string, Partial<Moment>>;
 
 /** What each garment is draped in besides `BASE_DRAPE`. In between, cloth blends towards whichever the body is nearest. */

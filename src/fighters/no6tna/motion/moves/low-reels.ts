@@ -25,7 +25,7 @@ export const lowHeadHeavy: Reel = {
   create: (travel, way) => {
     const { footL: [x, y, z], footTurnL } = CROUCHED;
     const tipped = { hips: hipsAt(-0.1, travel * 0.6 - 0.14), hipsTurn: [-0.55, -0.25 + way[0] * 0.25, 0] as Vec3 };
-    const caught = { hips: hipsAt(-0.36, travel - 0.28), hipsTurn: [-0.55, -0.15 + way[0] * 0.25, 0] as Vec3 };
+    const caught = { hips: hipsAt(-0.345, travel - 0.28), hipsTurn: [-0.55, -0.15 + way[0] * 0.25, 0] as Vec3 };
     const flung = (trunk: typeof tipped, raise: number, bend: number) => {
       const { footL, footTurnL: turn } = flungLegs(trunk, { L: [raise, bend, 0.1], R: [0, 0, 0] });
       return { footL, footTurnL: turn };

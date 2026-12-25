@@ -3,7 +3,7 @@ import { ROSTER } from '../fighters';
 import { CORNERS, ZONES, type Corner, type Force } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { Happening, News } from '../match/happenings';
-import { MEN, breathOf, cuesOf, lightsUp, type Cue } from './cues';
+import { MEN, breathOf, callsOf, cuesOf, lightsUp, type Cue } from './cues';
 import { CALLS, type Call } from './sounds';
 import { BEDS } from './square';
 import sources from './takes/sources.json';
@@ -43,14 +43,15 @@ const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news }
 const OFTEN = /^(face|body|legs|guard|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth)/;
 
 describe('what is heard of a match', () => {
-  it.each(every)('%s is never silent', (_, news) => {
+  /** A knockout is only called once the loser lies there. */
+  it.each(every.filter(([, news]) => news.what !== 'round-over' || news.how === 'time'))('%s is never silent', (_, news) => {
     const cues = heard(news);
     expect(cues.length).toBeGreaterThan(0);
     expect(Math.max(...cues.map(({ level }) => level))).toBeGreaterThan(-20);
   });
 
   it('everything that is asked for is there, and often in several takes', () => {
-    const all = [...every.flatMap(([, news]) => heard(news, talkative)), ...CORNERS.flatMap((corner) => [...lightsUp(corner, HERE), breathOf(corner, HERE, 1)])].map(({ sound }) => sound);
+    const all = [...every.flatMap(([, news]) => heard(news, talkative)), ...ALL['round-over'].flatMap((end) => callsOf(end, lips)).filter(({ sound }) => !isCall(sound)), ...CORNERS.flatMap((corner) => [...lightsUp(corner, HERE), breathOf(corner, HERE, 1)])].map(({ sound }) => sound);
     for (const sound of new Set([...all, ...BEDS.map((bed) => bed.sound), 'bird' as const])) {
       expect(filesOf(sound).length, sound).toBeGreaterThanOrEqual(OFTEN.test(sound) ? 3 : 1);
     }

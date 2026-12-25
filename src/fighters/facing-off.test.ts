@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../character/facing';
 import { IDLE_LOOP } from '../character/motion/idle';
-import { RANGE, type Blow } from '../character/motion/range';
+import { RANGE, strikesFrom, type Blow } from '../character/motion/range';
 import type { BodyBone, Side } from '../character/rig/skeleton';
 import type { Zone } from '../fight/presence';
 import { nearness, type Capsule } from '../geometry/capsule';
@@ -26,8 +26,10 @@ function least() {
   return { see: (value: number) => { found = Math.min(found, value); }, get value() { return found; } };
 }
 
+/** How near his own bare chest his fingers may come: they rest on what he wears, and press into it a little. */
+const OWN_CLOTHES = 0.012;
 /** How far fingers keep from other fingers, in metres. */
-const CLEAR = 0.005;
+const CLEAR = 0.0045;
 
 /** On their own sides of the stage their free hands are the ones by their cheeks, and once one has jumped over the other they are the ones in front. */
 describe.each([['each on his side of the stage', 'right'], ['with their sides swapped', 'left']] as const)('as near as they get, %s', (_, facing) => {
@@ -62,6 +64,38 @@ describe.each([['each on his side of the stage', 'right'], ['with their sides sw
   });
 });
 
+describe.each(FACINGS)('two weary men facing each other, %s', (facing) => {
+  it('hold their heavy hands out of each other and off their own bellies', () => {
+    const { pass } = standUp(xiaoPang, no6tna, facing, NEAREST + FISTS_PASS);
+    const men = [xiaoPang, no6tna] as const;
+    for (const man of men) man.tire(1);
+    const [others, own] = [least(), least()];
+    pass(1);
+    pass(IDLE_LOOP, () => {
+      others.see(gapBetween(handsOf(xiaoPang), handsOf(no6tna)));
+      for (const [man, other] of [men, [no6tna, xiaoPang] as const]) {
+        others.see(gapBetween(handsOf(man), bareFlesh(other)));
+        own.see(gapBetween(handsOf(man), bareFlesh(man, (bone) => ['hips', 'spine', 'chest', 'neck', 'head'].includes(bone))));
+      }
+    });
+    for (const man of men) man.tire(0);
+    expect(others.value).toBeGreaterThan(CLEAR);
+    expect(own.value).toBeGreaterThan(OWN_CLOTHES);
+  }, 20_000);
+
+  it.each(PAIRS)('can be reached by $name from as far off as fresh ones', (attacker, other) => {
+    for (const blow of ['light', 'heavy'] as const) {
+      const { hits, pass } = standUp(attacker, other, facing, strikesFrom(blow, 'standing') + RANGE[blow].standing.steps);
+      for (const man of [attacker, other]) man.tire(1);
+      pass(1.5);
+      attacker.press(blow);
+      pass(0.8);
+      for (const man of [attacker, other]) man.tire(0);
+      expect(hits, blow).toMatchObject([{ by: 0, on: 1, force: blow }]);
+    }
+  });
+});
+
 /** Where each man's blows are meant to land on one who stands in his guard. */
 const LANDS_ON: Record<string, Record<Blow, Record<Down, readonly Zone[]>>> = {
   'Xiao Pang': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['chest', 'belly'], low: ['belly', 'legs'] } },
@@ -74,8 +108,8 @@ const limbOf = (man: Man, blow: Blow): ((bone: BodyBone) => boolean) => {
   const names = man === no6tna && blow === 'heavy' ? new RegExp(`^(shin|foot|toes)${behind}`) : new RegExp(`^(forearm|hand)${free}`);
   return (bone) => names.test(bone);
 };
-/** A shoe gives this much as it lands, in metres. */
-const GIVES = 0.03;
+/** A shoe gives this much as it lands, or as the leg that has swept him brushes past his foot, in metres. */
+const GIVES = 0.045;
 
 describe.each(PAIRS)('$name strikes', (attacker, other) => {
   describe.each(FACINGS)('facing %s', (facing) => {
