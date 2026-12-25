@@ -3,7 +3,7 @@ import { Fn, convertToTexture, float, mix, smoothstep, textureSize, uv, vec2 } f
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 
 /** How many pixels something moves between two pictures before its edges need this, and from where on they get all of it. */
-const FAST = { from: 1, all: 4 };
+const FAST = { from: 0.5, all: 2.5 };
 /** How far round a pixel something can move for it to lie on that thing's edge, in pixels. */
 const ROUND = 1.5;
 

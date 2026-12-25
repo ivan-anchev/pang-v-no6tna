@@ -42,10 +42,10 @@ export function createHead(likeness: Likeness, look: HeadLook, wear: Wear): Head
   const { regions, worn, followers } = look.createHair(cheeks);
   const onFace = new HairOnFace();
   const sagging: Sagging = { cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) };
-  const makeHair = () => (Object.keys(regions) as HairRegion[]).map((region) => {
+  const makeHair = (faintest?: number) => (Object.keys(regions) as HairRegion[]).map((region) => {
     const strands = likeness.strands[region];
     if (!strands) throw new Error(`hair.pack has no "${region}"; run \`pnpm pack-hair\` again`);
-    return createHair(region, strands, regions[region]!, onFace);
+    return createHair(region, strands, { faintest, ...regions[region]! }, onFace);
   });
   const makeOwn = (): HeadParts => {
     const skin = wear(bindSkin(likeness.skin, look), createSkinMaterial(skinRelief('face'), {
@@ -114,7 +114,9 @@ export class Head {
 
   private remodelled(remodelling: Remodelling): HeadParts {
     const { skins, eyes, fittings } = remodelling(this.his);
-    return { skins: skins.map(({ geometry, material }) => this.wear(bindSkin(geometry, this.his.look), material)), eyes, fittings: new Group().add(...eyes, ...fittings) };
+    const worn = skins.map(({ geometry, material }) => this.wear(bindSkin(geometry, this.his.look), material));
+    const detail = new Detail(worn[0]!.geometry, coarserSkin(worn[0]!.geometry));
+    return { skins: worn, eyes, fittings: new Group().add(...eyes, ...fittings), seenClose: (close) => detail.show(close) };
   }
 }
 
@@ -140,6 +142,8 @@ const TOO_SMALL_FROM_AFAR = 0.0035;
 
 /** The triangles of his skin that show from far off. */
 function coarserSkin(skin: BufferGeometry): Uint32Array {
-  const [positions, normals, uvs] = ['position', 'normal', 'uv'].map((name) => skin.getAttribute(name).array as Float32Array);
-  return coarserTriangles({ positions: positions!, normals: normals!, uvs: uvs!, indices: Uint32Array.from(skin.index!.array) }, TOO_SMALL_FROM_AFAR);
+  const [positions, normals] = ['position', 'normal'].map((name) => skin.getAttribute(name).array as Float32Array);
+  // A skin that is painted point by point has no picture.
+  const uvs = skin.hasAttribute('uv') ? (skin.getAttribute('uv').array as Float32Array) : undefined;
+  return coarserTriangles({ positions: positions!, normals: normals!, indices: Uint32Array.from(skin.index!.array), ...(uvs && { uvs }) }, TOO_SMALL_FROM_AFAR);
 }

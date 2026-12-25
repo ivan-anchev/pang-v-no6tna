@@ -18,6 +18,9 @@ import { flattenOnto, onto, type ModelledFace } from './face-hair';
 import { eyeMaterial, faceMaterial, softSkin } from './materials';
 import { press } from './push';
 
+/** On a head this big, hairs as faint as his own would lie in so many layers that they took longer to draw than all the rest of him. */
+const FAINTEST = 0.22;
+
 type ModelledSkin = ModelledHead['skins'][number];
 
 /** Models his own head as a film would: the same face without its pores, in soft paint, and his own hair, in locks where the design has them. */
@@ -37,30 +40,36 @@ export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
   if (locks) skins.push(...locks.onFace);
   else face.positionNode = lagging(his.cheeks);
   const eyes = likeness.eyes.map((eye) => modelEye(eye, design));
-  const modelled = [...(locks?.onSkull ?? []), ...insideMouth(his), ...(design.tie ? [modelTie(design.tie)] : [])];
+  const modelled = [...(locks?.lying ?? []), ...(locks?.hanging ?? []), ...insideMouth(his), ...(design.tie ? [modelTie(design.tie)] : [])];
   for (const { material } of skins) finish(material);
   for (const part of [...eyes, ...modelled]) {
     finish(part.material);
     part.castShadow = part.receiveShadow = true;
     part.frustumCulled = false;
   }
-  return { skins, eyes, fittings: locks ? modelled : [...modelled, ...his.makeHair()] };
+  // It lies so close to his skull that that throws the same shadow, with far less to draw.
+  for (const lock of locks?.lying ?? []) lock.castShadow = false;
+  return { skins, eyes, fittings: locks ? modelled : [...modelled, ...his.makeHair(FAINTEST)] };
 }
 
-/** His hair in locks: what grows on his face goes along with that, and the rest keeps still or hangs. */
-function inLocks(his: OwnHead, designs: readonly HairDesign[], face: ModelledFace): { onFace: ModelledSkin[]; onSkull: FinishedMesh[] } {
+/** His hair in locks: what grows on his face goes along with that, and the rest keeps still on his skull or hangs. */
+function inLocks(his: OwnHead, designs: readonly HairDesign[], face: ModelledFace): { onFace: ModelledSkin[]; lying: FinishedMesh[]; hanging: FinishedMesh[] } {
   // Several parts of his hair may come from one region.
   const growing = new Map([...new Set(designs.map(({ from }) => from))].map((from) => [from, hairsOf(his, from, face.clay)]));
   const [putOn, flatten] = [onto(face), flattenOnto(face.clay)];
-  const [onFace, onSkull]: [ModelledSkin[], FinishedMesh[]] = [[], []];
+  const [onFace, lying, hanging]: [ModelledSkin[], FinishedMesh[], FinishedMesh[]] = [[], [], []];
   for (const each of designs) {
     const { on, from, flat, paint } = each;
     const grown = growing.get(from)!;
     if (on === 'face') onFace.push({ geometry: modelLocks(putOn(grown), each), material: hairMaterial(paint) });
-    // His skull keeps still, whatever his face does.
-    else onSkull.push(new Mesh(modelLocks(on === 'skull' ? { ...putOn(grown), moves: undefined, ...(flat && { flattened: flatten(flat) }) } : grown, each), hairMaterial(paint, typeof from === 'string' ? his.carries[from] : undefined)));
+    else {
+      const material = hairMaterial(paint, typeof from === 'string' ? his.carries[from] : undefined);
+      // His skull keeps still, whatever his face does.
+      if (on === 'skull') lying.push(new Mesh(modelLocks({ ...putOn(grown), moves: undefined, ...(flat && { flattened: flatten(flat) }) }, each), material));
+      else hanging.push(new Mesh(modelLocks(grown, each), material));
+    }
   }
-  return { onFace, onSkull };
+  return { onFace, lying, hanging };
 }
 
 function hairsOf({ likeness }: OwnHead, from: HairDesign['from'], clay: Clay): Hairs {

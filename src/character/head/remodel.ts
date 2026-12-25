@@ -12,13 +12,13 @@ export interface OwnHead {
   carries: Readonly<Record<string, Carry | undefined>>;
   /** What his skin does when his head moves. His own beard goes along with that. */
   cheeks: Sagging;
-  /** Makes his own hair, brows and lashes, strand by strand, to go with whatever his face does. */
-  makeHair: () => readonly Object3D[];
+  /** Makes his own hair, brows and lashes, strand by strand, to go with whatever his face does. `faintest` is as in `HairLook`. */
+  makeHair: (faintest?: number) => readonly Object3D[];
 }
 
 /** Another head for the same man. All of it is in head space, and none of it is shared with his own. */
 export interface ModelledHead {
-  /** What is tied to his bones. Its morphs are `FACE_MOVES`. */
+  /** What is tied to his bones, his face first: that is drawn with fewer triangles from far off. Its morphs are `FACE_MOVES`. */
   skins: readonly { geometry: BufferGeometry; material: Material }[];
   /** Eyeballs that look along +z. */
   eyes: readonly Object3D[];

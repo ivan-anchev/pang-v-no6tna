@@ -23,6 +23,9 @@ const TAKES_OVER = 4;
 /** Up to one height off the floor a foot holds his hips down that way, and from the other on it swings freely, in metres. */
 const HOLDS_HIM_DOWN = { full: 0.05, none: 0.9 };
 
+/** Up to one height of the joint under his skull he lies on his head, and from the other on he doesn't touch the floor with it, in metres. */
+const LYING = { full: 0.16, none: 0.4 };
+
 /** Up to one heel lift his toes stay flat on the floor, and from the other on they are in line with the foot, in radians. */
 const TOES = { flatUpTo: 0.9, pointFrom: 1.7 };
 
@@ -204,6 +207,7 @@ export class Rig {
   /** Swaps his left for his right. The bind pose is the same on both sides. */
   private turnRound(): void {
     this.bones.hips.position.x *= -1;
+    this.bones.head.position.x *= -1;
     for (const name of BONE_NAMES) {
       const opposite = acrossFrom(name);
       if (opposite < name) continue;
@@ -218,6 +222,7 @@ export class Rig {
     this.poseTrunk(pose);
     const sunk = this.beyondHisLegs(pose);
     this.bones.hips.position.y -= sunk;
+    this.keepBigHeadOffFloor();
     this.poseShoulder('L', pose.shoulderL);
     const guarding = new Vector3().setFromMatrixPosition(this.placement('upperArmL'));
     const place = this.placement('chest');
@@ -233,6 +238,15 @@ export class Rig {
     neck.quaternion.setFromEuler(turnOf(pose.neckTurn));
     head.quaternion.setFromEuler(turnOf(pose.headTurn));
     head.scale.setScalar(this.headSize / this.stature);
+  }
+
+  /** A head drawn bigger than his own grows all round, so when he lies on it, it has to come up by that much to rest on the floor and not in it. */
+  private keepBigHeadOffFloor(): void {
+    const { neck, head } = this.bones;
+    head.position.copy(offsetFrom('neck', 'head'));
+    const joint = new Vector3().setFromMatrixPosition(this.placement('head')).y;
+    const up = new Vector3(0, (this.headSize - 1) * joint * smoothstep(LYING.none, LYING.full, joint), 0);
+    head.position.add(up.applyQuaternion(new Quaternion().setFromRotationMatrix(this.placement(neck.name as BoneName)).invert()));
   }
 
   /** How much too high his hips are for the feet he stands on to be where they should. One in the air doesn't hold him down. */
