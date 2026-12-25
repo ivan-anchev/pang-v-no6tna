@@ -103,7 +103,7 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `desk.ts` mixes it: from the side it happens on, with what the houses round the square give back, and never louder than a decibel below full. One source says how fast time goes by on the stage and drives every sound there, so slow motion slows them all and a pause stops them where they are.
   - `takes/` has a few takes of every sound, never the same twice in a row, and `sources.json` says whose recordings each is made of. `tooling/sounds/cut.py` cuts them all from those recordings by the recipes in `takes.py`.
   - `calls/` is empty until somebody records an announcer. Its README names the seven files that give the game one.
-- `src/effects/` is what a fight leaves in the air and on the men. `air.ts` throws up sweat, dust and lint, `puffs.ts` draws everything thin in the air, the smoke included, `skin-marks.ts` reddens and swells skin where it was hit and wets it with sweat, and `condition.ts` keeps how tired and how wet each man is.
+- `src/effects/` is what a fight leaves in the air and on the men. `air.ts` throws up sweat, dust and lint, `puffs.ts` draws the dust, `plume.ts` the smoke they breathe out, as one thin sheet that the eddies of `eddies.ts` fold and tear, `skin-marks.ts` brings blood up in blotches where he was hit and wets his skin with sweat, and `condition.ts` keeps how tired and how wet each man is.
 - `src/workshop.ts` is the page to look at the men on.
 - `src/character/` is what every fighter shares. It knows none of them by name, and offers the rest of the page `createFighter(renderer, definition)` and the `Fighter` it returns.
   - `definition.ts` says what makes a man himself. See [A fighter](#a-fighter).

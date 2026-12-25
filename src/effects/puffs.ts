@@ -3,6 +3,8 @@ import { MeshLambertNodeMaterial, type NodeMaterial } from 'three/webgpu';
 import { attribute, cameraProjectionMatrix, cameraViewMatrix, cos, float, length, mix, positionGeometry, screenSize, sin, smoothstep, texture, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { noise3 } from '../geometry/noise';
 import { clamp, smoothstep as eased } from '../geometry/sdf';
+import { inFront } from '../stage/air';
+import { BREEZE, StaysOnStage, type Stirs } from './in-the-air';
 
 /** What something thin in the air is like. Distances are in metres. */
 export interface PuffLook {
@@ -34,13 +36,7 @@ interface Puff {
   thick: number;
 }
 
-/** The air over the square is never quite still. In metres a second. */
-const BREEZE = new Vector3(0.13, 0.012, -0.05);
-
-/** Moves the air in some place: changes the velocity of a puff there. */
-export type Stirs = (at: Vector3, velocity: Vector3, seconds: number) => void;
-
-/** Smoke or dust in the air of the stage. It goes where it is thrown, is stopped by the air, drifts off with it, spreads, and thins until it is gone. The sun and the sky light it. */
+/** Dust in the air of the stage, or a thread of smoke. It goes where it is thrown, is stopped by the air, drifts off with it, spreads, and thins until it is gone. The sun and the sky light it. */
 export class Puffs {
   readonly object: Mesh;
   private readonly puffs: Puff[] = [];
@@ -59,8 +55,6 @@ export class Puffs {
     this.geometry.setAttribute('aFade', this.faded);
     this.geometry.instanceCount = 0;
     this.object = new StaysOnStage(this.geometry, createPuffMaterial(look));
-    this.object.frustumCulled = false;
-    this.object.renderOrder = 10;
   }
 
   /** Lets one go, `ago` seconds back. */
@@ -107,18 +101,6 @@ export class Puffs {
   }
 }
 
-/** A mesh whose vertices are where they are on the stage, whoever it is part of. */
-class StaysOnStage extends Mesh {
-  override updateMatrixWorld(): void {
-    this.matrixWorld.identity();
-  }
-
-  override updateWorldMatrix(): boolean {
-    this.matrixWorld.identity();
-    return false;
-  }
-}
-
 /** The least a puff's radius takes up on the screen, in pixels. A smaller one is drawn that big and as much fainter, or it would twinkle. */
 const LEAST_PIXELS = 2.5;
 /** From how many pixels to how many a puff's wisps come out. In fewer they are finer than the pixels, and come out as grain. */
@@ -160,7 +142,7 @@ function createPuffMaterial({ colour, opacity }: PuffLook): NodeMaterial {
   const wisps = smoothstep(eaten, eaten.add(0.75), cloud.b).mul(cloud.a.mul(0.35).add(0.75));
   const cover = mix(float(EVEN).mul(smoothstep(0, 1, length(at)).oneMinus()), wisps.mul(edge), smoothstep(WISPS_SHOW.from, WISPS_SHOW.to, pixels));
   const thinning = smoothstep(0, 0.05, age).mul(age.oneMinus().pow(1.5));
-  material.colorNode = vec4(vec3(...colour), cover.mul(thinning).mul(fainter).mul(thick).mul(opacity).mul(smoothstep(0, MEETS_FLOOR, height)));
+  material.colorNode = vec4(vec3(...colour), cover.mul(thinning).mul(fainter).mul(thick).mul(opacity).mul(smoothstep(0, MEETS_FLOOR, height)).mul(inFront()));
   return material;
 }
 

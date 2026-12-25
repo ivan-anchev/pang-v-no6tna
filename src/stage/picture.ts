@@ -10,6 +10,7 @@ import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNod
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
+import { AIR_SCALE, filmAir, softened } from './air';
 import { develop } from './film';
 import { grade } from './grade';
 import { focusOn, smear } from './lens';
@@ -51,6 +52,7 @@ export class Picture {
   private readonly pipeline: RenderPipeline;
   private readonly bounced = uniform(1);
   private readonly passes;
+  private readonly floating;
   private readonly gathered;
   private readonly noisy;
   private readonly uncovered = uniform(0);
@@ -66,7 +68,10 @@ export class Picture {
     const normal = sample((at) => unpackRGBToNormal(seen.getTextureNode().sample(at)));
 
     const lit = pass(scene, camera, { type: HalfFloatType });
-    this.passes = [seen, lit];
+    const floating = filmAir(scene, camera, depth);
+    const air = softened(floating.getTextureNode()).toVar();
+    this.passes = [seen, lit, floating];
+    this.floating = floating;
     this.gathered = ssgi(rtt(reprojectedBeauty(lit, seen)), depth, normal, camera);
     this.gathered.sliceCount.value = BOUNCE.slices;
     this.gathered.stepCount.value = BOUNCE.steps;
@@ -89,7 +94,8 @@ export class Picture {
     });
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
-    const caught = smear(focusOn(smoothed as unknown as Node<'vec4'>, depth, this.sharpUpTo), movement);
+    const solid = smear(focusOn(smoothed as unknown as Node<'vec4'>, depth, this.sharpUpTo), movement);
+    const caught = vec4(solid.rgb.mul(air.a.oneMinus()).add(air.rgb), 1);
     const glowing = caught.add(bloom(caught, GLOW.strength, GLOW.reach, GLOW.from));
     const edged = smoothMovingEdges(develop(glowing), movement);
     const sharp = sharpen(edged, SHARPENING, true).getTextureNode();
@@ -117,6 +123,7 @@ export class Picture {
     const { width, height } = this.renderer.getDrawingBufferSize(this.size);
     const scale = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)));
     for (const each of this.passes) each.setResolutionScale(scale);
+    this.floating.setResolutionScale(scale * AIR_SCALE);
     this.gathered.resolutionScale = scale * BOUNCE_SCALE;
     this.noisy.setResolutionScale(scale * BOUNCE_SCALE);
   }
