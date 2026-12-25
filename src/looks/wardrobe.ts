@@ -1,18 +1,18 @@
 import { Mesh, type Material, type Object3D } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import type { Look } from './look';
+import type { Drawing } from './look';
 
-/** What everything on the stage is drawn with in each look, kept so that going back to one takes no time. */
+/** What everything on the stage has been drawn with, kept so that going back to a look takes no time. */
 export class Wardrobe {
   private readonly made = new WeakMap<Mesh, Material>();
-  private readonly drawn = new WeakMap<Material, Map<Look, Material | null>>();
+  private readonly drawn = new WeakMap<Material, Map<Drawing, Material | null>>();
 
   constructor(private readonly renderer: WebGPURenderer) {}
 
-  /** Draws everything under `root` the way `look` has it. */
-  dress(root: Object3D, look: Look): void {
+  /** Draws everything under `root` with what `draw` makes for it. */
+  dress(root: Object3D, draw: Drawing): void {
     for (const mesh of meshesUnder(root)) {
-      const drawn = this.drawnWith(mesh, look);
+      const drawn = this.drawnWith(mesh, draw);
       mesh.visible = drawn !== null;
       if (drawn) mesh.material = drawn;
     }
@@ -28,14 +28,14 @@ export class Wardrobe {
     }
   }
 
-  private drawnWith(mesh: Mesh, look: Look): Material | null {
+  private drawnWith(mesh: Mesh, draw: Drawing): Material | null {
     const made = this.madeWith(mesh);
-    const looks = this.drawn.get(made) ?? new Map<Look, Material | null>();
-    this.drawn.set(made, looks);
-    const known = looks.get(look);
-    if (known !== undefined) return known;
-    const drawn = look.draw(made, mesh.geometry, this.renderer);
-    looks.set(look, drawn);
+    const known = this.drawn.get(made) ?? new Map<Drawing, Material | null>();
+    this.drawn.set(made, known);
+    const before = known.get(draw);
+    if (before !== undefined) return before;
+    const drawn = draw(made, mesh.geometry, this.renderer);
+    known.set(draw, drawn);
     return drawn;
   }
 

@@ -1,9 +1,10 @@
-import { Group, Matrix4, Mesh, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
+import { Group, Matrix4, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { Flesh } from './body/flesh';
 import { loadParts } from './build/load-parts';
 import type { FighterDefinition } from './definition';
 import { Detail } from './detail';
+import { disposeOf } from './dispose-of';
 import { LEADING_FOOT, TOWARDS, postureFacing, type Facing } from './facing';
 import type { Stance } from './following';
 import { Blinking } from './head/blinking';
@@ -96,8 +97,8 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   await letPageDraw();
   const head = likeness && await createHead(likeness, definition.head, bind);
   if (head) {
-    rig.bones.head.add(definition.head.space.groupOn('head').add(head.fittings, sunglasses));
-    details.push(head.detail);
+    rig.bones.head.add(head.object);
+    head.object.add(sunglasses);
   }
   const followers = [...worn, ...(head?.followers ?? [])];
 
@@ -170,7 +171,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     seenFrom: (distance) => {
       const close = distance < CLOSE;
       seenClose(close);
-      if (head) head.insideMouth.visible = close;
+      head?.seenClose(close);
       for (const detail of details) detail.show(close);
     },
     update: (deltaSeconds) => {
@@ -183,18 +184,15 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     },
     seek,
     takeShape: (shape) => {
+      object.scale.y = shape.tall;
       rig.resize(shape);
-      head?.eyes.resize(shape.eyes);
+      head?.model(shape.remodel ?? null);
       calmFolds(shape.calmFolds);
     },
     dispose: () => {
       for (const follower of followers) follower.dispose?.();
-      object.traverse((part) => {
-        if (!(part instanceof Mesh)) return;
-        // Whatever else hangs on to memory there goes with these, once nothing refers to it any more.
-        part.geometry.dispose();
-        for (const material of [part.material].flat()) material.dispose();
-      });
+      head?.dispose();
+      disposeOf(object);
     },
   };
 }

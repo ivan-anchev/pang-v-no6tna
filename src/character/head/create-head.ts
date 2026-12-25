@@ -6,6 +6,7 @@ import type { HeadLook } from '../definition';
 import { Detail } from '../detail';
 import type { Follower } from '../following';
 import { coarserTriangles } from '../../geometry/coarser';
+import { disposeOf } from '../dispose-of';
 import { createHair } from '../hair/create-hair';
 import { letPageDraw } from '../let-page-draw';
 import { HairOnFace } from '../materials/hair';
@@ -17,23 +18,24 @@ import { Face } from './face';
 import { CENTIMETRE } from './head-space';
 import type { Likeness } from './load-likeness';
 import { Swing } from './swing';
-import { WideEyes } from './wide-eyes';
+import type { OwnHead, Remodelling } from './remodel';
 
 /** Teeth as they look in the shade of a mouth that hardly opens. */
 const BEHIND_HIS_LIPS = 0x4a3a30;
 
-export interface Head {
-  /** Everything on the head that isn't skin, in head space. */
+/** What is changed when he gets another head. */
+interface HeadParts {
+  /** Tied to his bones. */
+  skins: readonly SkinnedMesh[];
+  eyes: readonly Object3D[];
+  /** Everything else, his eyes too, in head space. */
   fittings: Group;
-  /** Teeth, gums and tongue, which only show from close by. */
-  insideMouth: Object3D;
-  detail: Detail;
-  eyes: WideEyes;
-  followers: readonly Follower[];
 }
 
+type Wear = (skin: BufferGeometry, material: Material) => SkinnedMesh;
+
 /** Puts a head together, piece by piece so that the page never stands still for long. `wear` ties its skin to his bones. */
-export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin: BufferGeometry, material: Material) => SkinnedMesh): Promise<Head> {
+export async function createHead(likeness: Likeness, look: HeadLook, wear: Wear): Promise<Head> {
   const cheeks = new Swing(look.space, look.cheeks);
   const skin = wear(bindSkin(likeness.skin, look), createSkinMaterial(skinRelief('face'), {
     face: { ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) },
@@ -51,21 +53,66 @@ export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin
   );
   const { regions, worn, followers } = look.createHair(cheeks);
   const onFace = new HairOnFace();
-  const wideEyes = new WideEyes(skin.geometry, eyes, look.space);
   const hair = Object.entries(regions).map(([region, hairLook]) => {
     const strands = likeness.strands[region];
     if (!strands) throw new Error(`hair.pack has no "${region}"; run \`pnpm pack-hair\` again`);
-    // Whatever moves when he blinks is round his eyes, unless something else already carries it.
-    const carry = hairLook.carry ?? (strands.moves.blink && wideEyes.carry);
-    return createHair(region, strands, carry ? { ...hairLook, carry } : hairLook, onFace);
+    return createHair(region, strands, hairLook, onFace);
   });
-  return {
-    fittings: new Group().add(...eyes, insideMouth, ...hair, ...worn),
-    insideMouth,
-    detail,
-    eyes: wideEyes,
-    followers: [new Face({ skin, eyes }), cheeks, onFace, ...followers],
-  };
+  const carries = Object.fromEntries(Object.entries(regions).map(([region, { carry }]) => [region, carry]));
+  const own = { skins: [skin], eyes, fittings: new Group().add(...eyes, insideMouth, ...hair, ...worn) };
+  return new Head({ likeness, look, carries }, own, { wear, trailing: [cheeks, onFace, ...followers], fineDetail: { detail, insideMouth } });
+}
+
+/** His head, which a look can swap for one of its own. */
+export class Head {
+  /** Everything on it that isn't skin, in head space, to hang on his head bone. */
+  readonly object: Group;
+  readonly followers: readonly Follower[];
+  private readonly face: Face;
+  private readonly body: Object3D;
+  private readonly models = new Map<Remodelling, HeadParts>();
+  private shown: HeadParts;
+
+  constructor(
+    private readonly his: OwnHead,
+    private readonly own: HeadParts,
+    private readonly made: { wear: Wear; trailing: readonly Follower[]; fineDetail: { detail: Detail; insideMouth: Object3D } },
+  ) {
+    this.shown = own;
+    this.body = own.skins[0]!.parent!;
+    this.object = his.look.space.groupOn('head').add(own.fittings);
+    this.face = new Face(own);
+    this.followers = [this.face, ...made.trailing];
+  }
+
+  /** Gives him the head that `remodelling` makes of his own, or his own back. */
+  model(remodelling: Remodelling | null): void {
+    const next = remodelling ? this.modelled(remodelling) : this.own;
+    if (next === this.shown) return;
+    for (const part of [...this.shown.skins, this.shown.fittings]) part.removeFromParent();
+    this.body.add(...next.skins);
+    this.object.add(next.fittings);
+    this.face.showOn(next);
+    this.shown = next;
+  }
+
+  seenClose(close: boolean): void {
+    this.made.fineDetail.detail.show(close);
+    this.made.fineDetail.insideMouth.visible = close;
+  }
+
+  dispose(): void {
+    for (const { skins, fittings } of [this.own, ...this.models.values()]) for (const part of [...skins, fittings]) disposeOf(part);
+  }
+
+  private modelled(remodelling: Remodelling): HeadParts {
+    const known = this.models.get(remodelling);
+    if (known) return known;
+    const { skins, eyes, fittings } = remodelling(this.his);
+    const parts = { skins: skins.map(({ geometry, material }) => this.made.wear(bindSkin(geometry, this.his.look), material)), eyes, fittings: new Group().add(...eyes, ...fittings) };
+    this.models.set(remodelling, parts);
+    return parts;
+  }
 }
 
 function placeEyeball(anchor: Object3D, look: EyeLook): Mesh {

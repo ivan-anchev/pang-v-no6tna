@@ -19,7 +19,13 @@ export class Face implements Follower {
   private stray: readonly [number, number] = [0, 0];
   private nextGlance = 1;
 
-  constructor(private readonly shown: { skin: Mesh; eyes: readonly Object3D[] }) {}
+  /** Its skin, with whatever grows on it, and its eyes. */
+  constructor(private shown: { skins: readonly Mesh[]; eyes: readonly Object3D[] }) {}
+
+  /** Makes the same faces with another skin and other eyes. */
+  showOn(shown: Face['shown']): void {
+    this.shown = shown;
+  }
 
   settle(stance: Stance): void {
     this.stray = [0, 0];
@@ -36,7 +42,7 @@ export class Face implements Follower {
   }
 
   private show({ expression, matrices }: Stance): void {
-    this.shown.skin.morphTargetInfluences = FACE_MOVES.map((name) => expression[name]);
+    for (const skin of this.shown.skins) skin.morphTargetInfluences = FACE_MOVES.map((name) => expression[name]);
     const [yaw, pitch] = lookingAhead(matrices[BONE_INDEX.head]!);
     for (const eye of this.shown.eyes) eye.quaternion.copy(turnedEye(yaw + this.stray[0], pitch + this.stray[1]));
   }

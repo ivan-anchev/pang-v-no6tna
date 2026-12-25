@@ -1,6 +1,6 @@
 import type { PerspectiveCamera, Scene } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import type { Fighter } from './character';
+import { AS_HE_IS, type Fighter } from './character';
 import type { Look } from './looks';
 import { Wardrobe } from './looks/wardrobe';
 import type { Picture } from './stage/picture';
@@ -27,9 +27,11 @@ export class Showing {
 
   /** Puts a look on everything on the stage. They show it from their next `update` or `seek`. */
   putOn(look: Look, fighters: readonly Fighter[]): void {
-    this.wardrobe.dress(this.scene, look);
+    const figures = new Map(fighters.map((fighter) => [fighter.object, look.men?.[fighter.object.name] ?? look]));
+    // Before they are drawn, as a look may give a man parts of its own.
+    for (const fighter of fighters) fighter.takeShape(figures.get(fighter.object)!.shape);
+    for (const thing of this.scene.children) this.wardrobe.dress(thing, (figures.get(thing) ?? look).draw);
     this.stage.relight(look.lighting);
-    for (const fighter of fighters) fighter.takeShape(look.shape);
     this.shown = this.pictures.get(look) ?? this.newPicture(look);
   }
 
@@ -40,6 +42,8 @@ export class Showing {
 
   /** Lets go of what was made to draw a fighter in each look. Call before he is disposed of. */
   forget(fighter: Fighter): void {
+    // First his own head back, which was drawn in other looks too.
+    fighter.takeShape(AS_HE_IS);
     this.wardrobe.undress(fighter.object);
   }
 
