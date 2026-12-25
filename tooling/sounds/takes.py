@@ -88,26 +88,10 @@ add('draw-no6tna', -17, [[dict(of='265361', start=start, lasts=0.62, level=0, ab
 add('smoke-xiao-pang', -19, [[dict(of=of, start=start, lasts=lasts, level=0, above=220, below=5500, fade_in=0.05, fade_out=0.45, pitch=1.25)] for of, start, lasts in [('318090', 0.81, 1.15), ('398944', 0.12, 1.2), ('318088', 0.12, 1.0)]])
 add('smoke-no6tna', -19, [[dict(of=of, start=start, lasts=lasts, level=0, above=300, below=7500, fade_in=0.04, fade_out=0.35)] for of, start, lasts in [('340984', 0.30, 0.6), ('318081', 1.67, 0.8), ('318083', 2.06, 0.88)]])
 
-# The announcer, through loudspeakers that were never good: a word at a time, as each was recorded by itself.
-SPOKEN = {'round': (0.21, 0.46), 'one': (0.17, 0.48), 'two': (0.16, 0.41), 'three': (0.12, 0.47), 'four': (0.17, 0.5), 'five': (0.17, 0.5), 'fight': (0.23, 0.42), 'knock': (0.21, 0.36), 'out': (0.2, 0.42), 'time': (0.17, 0.52), 'draw': (0.2, 0.47)}
-
-
-def say(name, *words, pitch=0.84):
-    late, layers = 0, []
-    for word, gap in words:
-        start, lasts = SPOKEN[word]
-        layers.append(dict(of=f'word-{word}', start=start, lasts=lasts, level=-3, above=260, below=5600, pitch=pitch, late=late, fade_in=0.006, fade_out=0.09))
-        late += lasts / pitch + gap
-    add(f'say-{name}', -5, [layers], drive=2.6)
-
-
-for number in ['one', 'two', 'three', 'four', 'five']:
-    say(f'round-{number}', ('round', -0.02), (number, 0))
-say('round', ('round', 0))
-say('fight', ('fight', 0), pitch=0.78)
-say('knock-out', ('knock', 0.03), ('out', 0), pitch=0.86)
-say('time', ('time', 0), pitch=0.8)
-say('draw', ('draw', 0), pitch=0.8)
+# What tells everybody how the match stands: the bell of the tower strikes the rounds, and one deep blow on a big drum starts the fight and ends it.
+add('call-round', -9, [[dict(of='57070', start=1.06, lasts=2.4, level=0, above=170, below=6000, pitch=0.9, fade_in=0.002, fade_out=1.9)]])
+add('call-fight', -4, [[dict(of='373919', start=0, lasts=1.0, level=-2, above=70, below=700, pitch=0.7, fade_out=0.9), dict(of='73010', start=0.02, lasts=0.3, level=-4, above=60, below=1200, pitch=0.9), dict(of='207824', start=0.12, lasts=0.4, level=-9, above=45, below=140)]], drive=1.3)
+add('call-knock-out', -3, [[dict(of='373919', start=0, lasts=1.7, level=-2, above=80, below=560, pitch=0.55, fade_out=1.6), dict(of='73010', start=0.02, lasts=0.4, level=-4, above=65, below=1000, pitch=0.72), dict(of='207824', start=0.12, lasts=0.5, level=-7, above=50, below=130, pitch=0.85)]], drive=1.4)
 
 # The square. The two beds go round for ever.
 TAKES['air'] = {'peak': -14, 'loops': 2.5, 'layers': [dict(of='405140', start=0, lasts=19.4, above=180, below=9000, fade_in=0, fade_out=0.001)]}

@@ -80,6 +80,12 @@ def looped(sound, overlap):
     return body
 
 
+def at_once(sound, lead=0.008):
+    """Without what is too quiet to be heard before it: a sound is late by as much as it takes to begin."""
+    begins = np.argmax(np.abs(sound) > 0.1 * np.abs(sound).max())
+    return faded(sound[max(0, begins - int(lead * RATE)):], 0.004, 0.001)
+
+
 def cut(name, take):
     layers = [layer(**each) for each in take['layers']]
     sound = np.zeros(max(map(len, layers)))
@@ -87,6 +93,8 @@ def cut(name, take):
         sound[:len(each)] += each
     if 'loops' in take:
         sound = looped(sound, take['loops'])
+    else:
+        sound = at_once(sound)
     sound = np.tanh(sound * take.get('drive', 1))
     sound *= 10 ** (take['peak'] / 20) / np.abs(sound).max()
     sf.write(OUT / f'{name}.flac', sound, RATE, subtype='PCM_16')

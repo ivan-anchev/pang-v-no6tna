@@ -385,6 +385,61 @@
    "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
   }
  ],
+ "call-fight-1": [
+  {
+   "title": "Thump.wav",
+   "author": "Macif",
+   "source": "https://freesound.org/s/207824/",
+   "licence": "CC0 1.0",
+   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+   "title": "Timpani - A#2 (Timpani2_Hit_v4_rr1_Sum.wav)",
+   "author": "Samulis",
+   "source": "https://freesound.org/s/373919/",
+   "licence": "CC0 1.0",
+   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+   "title": "Snippet Bass Drum 64374.wav",
+   "author": "Big_D123",
+   "source": "https://freesound.org/s/73010/",
+   "licence": "CC0 1.0",
+   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+  }
+ ],
+ "call-knock-out-1": [
+  {
+   "title": "Thump.wav",
+   "author": "Macif",
+   "source": "https://freesound.org/s/207824/",
+   "licence": "CC0 1.0",
+   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+   "title": "Timpani - A#2 (Timpani2_Hit_v4_rr1_Sum.wav)",
+   "author": "Samulis",
+   "source": "https://freesound.org/s/373919/",
+   "licence": "CC0 1.0",
+   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+   "title": "Snippet Bass Drum 64374.wav",
+   "author": "Big_D123",
+   "source": "https://freesound.org/s/73010/",
+   "licence": "CC0 1.0",
+   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+  }
+ ],
+ "call-round-1": [
+  {
+   "title": "sorana bells_uno_casa.wav",
+   "author": "dADDoiT",
+   "source": "https://freesound.org/s/57070/",
+   "licence": "CC0 1.0",
+   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+  }
+ ],
  "click-xiao-pang-1": [
   {
    "title": "Mobile Phone Button Click iPhone",
@@ -1853,138 +1908,6 @@
    "title": "Step 6.wav",
    "author": "carrigsound",
    "source": "https://freesound.org/s/32643/",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  }
- ],
- "say-draw-1": [
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-draw",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-draw.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  }
- ],
- "say-fight-1": [
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-fight",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-fight.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  }
- ],
- "say-knock-out-1": [
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-knock",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-knock.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-out",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-out.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  }
- ],
- "say-round-1": [
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-round",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-round.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  }
- ],
- "say-round-five-1": [
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-five",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-five.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-round",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-round.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  }
- ],
- "say-round-four-1": [
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-four",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-four.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-round",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-round.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  }
- ],
- "say-round-one-1": [
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-one",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-one.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-round",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-round.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  }
- ],
- "say-round-three-1": [
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-round",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-round.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-three",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-three.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  }
- ],
- "say-round-two-1": [
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-round",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-round.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-two",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-two.wav",
-   "licence": "CC0 1.0",
-   "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
-  }
- ],
- "say-time-1": [
-  {
-   "title": "LL-Q1860_(eng)-Grendelkhan-time",
-   "author": "Grendelkhan (Lingua Libre)",
-   "source": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-time.wav",
    "licence": "CC0 1.0",
    "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
   }

@@ -73,8 +73,10 @@ export class Sound {
   private play(cue: Cue): void {
     const { desk } = this.playing ?? {};
     if (!desk) return;
+    const take = this.takes.pick(cue.sound);
+    if (!take) return;
     const side = cue.from === 'speakers' ? 0 : this.sideOf(cue.at);
-    const playing = desk.play(this.takes.pick(cue.sound), cue.from, { gain: share(cue.level), pitch: cue.from === 'speakers' ? 1 : cue.pitch * this.anyPitch(), side });
+    const playing = desk.play(take, cue.from, { gain: share(cue.level), pitch: cue.from === 'speakers' ? 1 : cue.pitch * this.anyPitch(), side });
     if (cue.from === 'stage' && cue.mouth !== undefined) this.says(cue.mouth, playing);
   }
 
