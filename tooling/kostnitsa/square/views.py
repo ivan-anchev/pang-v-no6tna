@@ -8,7 +8,7 @@ from .street import FLAGGED, POLE_TOP
 
 LAYERS = ("close", "trees", "town", "far")
 # Nearer trees and lamps than this move against the ones behind them as the camera glides.
-CLOSE = 78
+CLOSE = 71
 
 
 @dataclass(frozen=True)

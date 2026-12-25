@@ -26,12 +26,12 @@ WHITE = 1.4
 # How far one sees through the air, in metres, for red, green and blue, and the light it adds in place of what it takes.
 CLEAR = numpy.array([26000.0, 21000.0, 17000.0])
 AIR = numpy.array([0.32, 0.52, 0.90])
-# Pixels to a side of each patch of a layer whose distance is kept as one number.
-PATCH = 4
-# The distance of what is in front is kept for every so many of those.
-FRONT_EVERY = 4
-# How often the distances of leaves are smoothed: every leaf has its own, and the picture would tear between them.
-SMOOTHED = {"close": 24, "trees": 24, "town": 1, "far": 1}
+# Pixels to a side of each patch of a layer whose distance is kept as one number: fewer where one looks in every fight.
+PATCHES = {"ahead": 4, "left": 8, "right": 8, "behind": 8}
+# The distance of what is in front is kept for a square of pixels this large.
+FRONT = 16
+# The distances of leaves are smoothed over this many pixels, more or less: every leaf has its own, and the picture would tear between them.
+SMOOTHED = {"close": 20, "trees": 20, "town": 4, "far": 4}
 
 
 def read(name: str, part: str) -> numpy.ndarray:
@@ -71,24 +71,25 @@ def blurred(field: numpy.ndarray) -> numpy.ndarray:
     return sum(padded[1 + y:padded.shape[0] - 1 + y, 1 + x:padded.shape[1] - 1 + x] * w for y, x, w in ((0, 0, 0.25), (0, 1, 0.125), (0, -1, 0.125), (1, 0, 0.125), (-1, 0, 0.125), (1, 1, 0.0625), (1, -1, 0.0625), (-1, 1, 0.0625), (-1, -1, 0.0625)))
 
 
-def patched(field: numpy.ndarray) -> numpy.ndarray:
+def patched(field: numpy.ndarray, patch: int) -> numpy.ndarray:
     """The sum over every patch."""
-    high, wide = (math.ceil(side / PATCH) for side in field.shape)
-    padded = numpy.zeros((high * PATCH, wide * PATCH))
+    high, wide = (math.ceil(side / patch) for side in field.shape)
+    padded = numpy.zeros((high * patch, wide * patch))
     padded[:field.shape[0], :field.shape[1]] = field
-    return padded.reshape(high, PATCH, wide, PATCH).sum((1, 3))
+    return padded.reshape(high, patch, wide, patch).sum((1, 3))
 
 
-def whole(patches: numpy.ndarray, shape: tuple[int, int]) -> numpy.ndarray:
+def whole(patches: numpy.ndarray, patch: int, shape: tuple[int, int]) -> numpy.ndarray:
     """The patches again as large as the picture. A pixel on an edge has the distance of whatever is behind it, so its own is no use there."""
-    return patches.repeat(PATCH, 0).repeat(PATCH, 1)[:shape[0], :shape[1]]
+    return patches.repeat(patch, 0).repeat(patch, 1)[:shape[0], :shape[1]]
 
 
-def nearness(distance: numpy.ndarray, cover: numpy.ndarray, smoothed: int) -> numpy.ndarray:
+def nearness(distance: numpy.ndarray, cover: numpy.ndarray, patch: int, smoothed: int) -> numpy.ndarray:
     """One over the distance for every patch, and for patches with nothing on them what is round about."""
     seen = cover * (distance < 1e6)
-    near = filled(patched(seen / numpy.maximum(distance, 1)), patched(seen))
-    for _ in range(smoothed):
+    near = filled(patched(seen / numpy.maximum(distance, 1), patch), patched(seen, patch))
+    # Blurring once more adds as much to the square of how far it reaches, whatever a patch is.
+    for _ in range(max(1, round((smoothed / patch) ** 2))):
         near = blurred(near)
     return near
 
@@ -106,15 +107,15 @@ def filled(total: numpy.ndarray, weight: numpy.ndarray) -> numpy.ndarray:
     return average * sure + wider * (1 - sure)
 
 
-def spread(colour: numpy.ndarray, cover: numpy.ndarray) -> numpy.ndarray:
+def spread(colour: numpy.ndarray, cover: numpy.ndarray, patch: int) -> numpy.ndarray:
     """The colour of things without what shows past them. Where there is nothing it is that of whatever is round about, so that no other colour is ever mixed in at an edge."""
-    known = patched(cover[:, :, 0])
-    totals = [patched(colour[:, :, i]) for i in range(3)]
+    known = patched(cover[:, :, 0], patch)
+    totals = [patched(colour[:, :, i], patch) for i in range(3)]
     for _ in range(3):
         wider = blurred(known)
         totals = [numpy.where(known < 1, blurred(total), total) for total in totals]
         known = numpy.where(known < 1, wider, known)
-    round_about = numpy.stack([whole(total / numpy.maximum(known, 1e-5), cover.shape[:2]) for total in totals], 2)
+    round_about = numpy.stack([whole(total / numpy.maximum(known, 1e-5), patch, cover.shape[:2]) for total in totals], 2)
     return numpy.where(cover < 0.02, round_about, colour / numpy.maximum(cover, 1e-5))
 
 
@@ -122,22 +123,23 @@ def pack_layers() -> dict:
     """Every layer in its colours, and for each region how near all four are, and how near whatever is in front."""
     patches, fronts = {}, {}
     for region in REGIONS:
-        nearnesses, front = [], None
+        nearnesses, front, patch = [], None, PATCHES[region.name]
         for layer in LAYERS:
             name = f"{region.name}-{layer}"
             picture, distance = read(name, "Combined"), read(name, "Depth")[:, :, 0]
             cover = picture[:, :, 3:]
-            near = nearness(distance, cover[:, :, 0], SMOOTHED[layer])
-            through = numpy.exp(-1 / numpy.maximum(whole(near, distance.shape), 1 / 5000)[:, :, None] / CLEAR)
+            near = nearness(distance, cover[:, :, 0], patch, SMOOTHED[layer])
+            through = numpy.exp(-1 / numpy.maximum(whole(near, patch, distance.shape), 1 / 5000)[:, :, None] / CLEAR)
             hazy = picture[:, :, :3] * through + AIR * (1 - through) * cover
-            write(name, numpy.concatenate([for_screen(spread(hazy, cover)), cover], 2), 97 if region.name == "ahead" else 92)
-            shown = patched(cover[:, :, 0]) > 0.35 * PATCH**2
+            write(name, numpy.concatenate([for_screen(spread(hazy, cover, patch)), cover], 2), 97 if region.name == "ahead" else 92)
+            shown = patched(cover[:, :, 0], patch) > 0.35 * patch**2
             front = numpy.where(shown, near, 0) if front is None else numpy.where((front == 0) & shown, near, front)
             nearnesses.append(near)
         keep(f"{region.name}-nearness", numpy.stack(nearnesses, 2))
         patches[region.name] = [front.shape[1], front.shape[0]]
         # The shell needs no more than a corner for every few of them.
-        front = front[FRONT_EVERY // 2::FRONT_EVERY, FRONT_EVERY // 2::FRONT_EVERY]
+        every = FRONT // patch
+        front = front[every // 2::every, every // 2::every]
         keep(f"{region.name}-front", front)
         fronts[region.name] = [front.shape[1], front.shape[0]]
     return {"patches": patches, "fronts": fronts}
@@ -234,23 +236,25 @@ def pack_plants(name: str, scan: str) -> dict:
     if textures.exists():
         colour, leaf = smaller(textures / f"{scan}_diff_2k.jpg")[:, :, :3], smaller(textures / f"{scan}_alpha_2k.png")[:, :, :1]
     else:
-        colour, leaf = dried(smaller(scans / scan / "colour.jpg")[:, :, :3]), smaller(scans / scan / "opacity.jpg")[:, :, :1]
+        leaf = smaller(scans / scan / "opacity.jpg")[:, :, :1]
+        colour = dried(smaller(scans / scan / "colour.jpg")[:, :, :3], leaf)
     write(f"{name}-leaves", numpy.concatenate([colour, leaf], 2), 90)
     shape = numpy.load(took / f"{name}-shape.npz")
     return pack_shape(name, shape, shape["leaf"].astype("<f4"))
 
 
 # What the six leaves of the scan look like when they are dry, row by row.
-DRY = ((0x6B, 0x4A, 0x2C), (0x8A, 0x74, 0x40), (0x4D, 0x3A, 0x26), (0x7E, 0x5C, 0x34), (0x5F, 0x5C, 0x32), (0x86, 0x62, 0x3A))
+DRY = ((0x6B, 0x55, 0x40), (0x85, 0x76, 0x55), (0x52, 0x45, 0x38), (0x76, 0x62, 0x48), (0x63, 0x60, 0x45), (0x7A, 0x66, 0x50))
 
 
-def dried(leaves: numpy.ndarray) -> numpy.ndarray:
-    """Green leaves gone brown: the same veins and holes in other colours, with a little of the green left."""
+def dried(leaves: numpy.ndarray, cover: numpy.ndarray) -> numpy.ndarray:
+    """Green leaves gone brown: the same veins in other colours, with a little of the green left. The colour goes on past their rims, or those would look burnt from afar."""
     high, wide, _ = leaves.shape
     grey = leaves @ numpy.array([0.2126, 0.7152, 0.0722])
     tones = numpy.array(DRY).reshape(2, 3, 3) / 255
     tone = tones.repeat(high // 2, 0).repeat(math.ceil(wide / 3), 1)[:, :wide]
-    return numpy.clip(tone * (grey / 0.52)[:, :, None] * 0.88 + leaves * 0.12, 0, 1)
+    brown = numpy.clip(tone * (grey / 0.52)[:, :, None] * 0.92 + leaves * 0.08, 0, 1)
+    return numpy.where(cover > 0.6, brown, tone)
 
 
 def pack_grain() -> None:

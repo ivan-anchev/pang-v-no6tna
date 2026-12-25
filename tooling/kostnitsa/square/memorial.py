@@ -90,7 +90,9 @@ def granite(name: str, colour: int, trodden=0.0):
         stone = n.mix(n.math("MULTIPLY", stains, 0.25), stone, n.times(stone, (0.55, 0.52, 0.46)))
     worn = n.math("MULTIPLY", edge, n.between(n.noise(place, 7, 4), 0.4, 0.65))
     stone = n.mix(n.math("MULTIPLY", worn, 0.3), stone, linear(0xBDB9AE))
-    stone = n.mix(n.between(tone, 1.4, 1.6), stone, n.times(linear(0xCFC9BB), n.between(n.noise(place, 9, 7, 0.7), 0.3, 0.7, 0.5, 1.1)))
+    # Mortar is pale where rain washes it, and dark with dust where it lies flat.
+    lies = n.between(n.add("ShaderNodeSeparateXYZ", {0: n.add("ShaderNodeNewGeometry").outputs["Normal"]}).outputs[2], 0.4, 0.8)
+    stone = n.mix(n.between(tone, 1.4, 1.6), stone, n.times(n.mix(lies, linear(0xB9B3A5), linear(0x716B5E)), n.between(n.noise(place, 9, 7, 0.7), 0.3, 0.7, 0.5, 1.1)))
     relief = n.add("ShaderNodeBump", {"Height": n.flat_scan(GRAIN, "height", metres, GRAIN_METRES / 2), "Distance": 0.005}).outputs[0]
     return n.shade(n.add("ShaderNodeBsdfPrincipled", {"Base Color": stone, "Roughness": 0.92, "Normal": relief, "Specular IOR Level": 0.3}).outputs[0])
 
@@ -146,7 +148,7 @@ def build_steps(m: Masonry) -> None:
         inwards = COPING if course == 0 else TREAD + 0.06
         # Behind the topmost lies the floor, with a joint between them like any other.
         if course == 0:
-            m.fill(before, (left, right), (top - RISE, top - 0.002), (-COPING - 0.03, -COPING + 0.03), sides=("top",))
+            m.fill(before, (left, right), (top - RISE, top - 0.004), (-COPING - 0.03, -COPING + 0.03), sides=("top",))
         row(m, before, (left, right), (top - RISE, top), ((course - 1) * TREAD + TREAD - inwards, course * TREAD), ("front", "top", "left", "right"))
     sides = ((Matrix.Translation((left, back, 0)) @ Matrix.Rotation(-1.5708, 4, "Z"), back - front), (Matrix.Translation((right, front, 0)) @ Matrix.Rotation(1.5708, 4, "Z"), back - front), (Matrix.Translation((right, back, 0)) @ Matrix.Rotation(3.14159, 4, "Z"), right - left))
     for frame, long in sides:

@@ -1,7 +1,7 @@
 import { HalfFloatType, Matrix4, Vector2, type PerspectiveCamera } from 'three';
 import { Node, NodeMaterial, NodeUpdateType, QuadMesh, RenderTarget, RendererUtils, type NodeBuilder, type NodeFrame, type TextureNode } from 'three/webgpu';
 import {
-  Fn, OnAfterRenderPipeline, OnBeforeRenderPipeline, convertToTexture, float, floor, ivec2, luminance, mix, safeHalfFloat, select, smoothstep, texture, textureSize, uniform, uv, vec2, vec4, velocity,
+  Fn, OnAfterRenderPipeline, OnBeforeRenderPipeline, convertToTexture, float, floor, ivec2, luminance, min, mix, safeHalfFloat, select, smoothstep, texture, textureSize, uniform, uv, vec2, vec4, velocity,
 } from 'three/tsl';
 import { haltonSequence } from 'three/addons/math/Halton.js';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
@@ -13,12 +13,14 @@ const EDGE = 0.001;
 const MOVING = 0.05;
 /** How many looks at a spot are averaged at most. Each new one takes the place of an older one from there. Far fewer, and hair frays. */
 const LOOKS = 11;
-/** What a first guess at a spot counts for beside a true look: it is only what lies round about. */
-const GUESS = 0.35;
+/** For how many looks a first guess at a spot counts. It is what lies round about, so it is soft, but one look alone would show as a speck. */
+const GUESS = 2;
 /** Moving this many pixels between two pictures, something is taken from the newest one alone. */
 const TOO_FAST = 128;
 /** How far from what the newest picture has round about an older colour may lie, in standard deviations: for what is still, and for what is too fast. */
 const TOLERANCE = { still: 1, fast: 0.5 };
+/** How far an older colour has to be brought back towards what is round about for it to count for less, and to count for nothing: shares of the way there. */
+const DOUBTED = { from: 0.35, gone: 0.75 };
 /** The pixels looked at round each: itself, then its neighbours. */
 const ROUND = [[0, 0], [-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const;
 /** What was there before is gone for good once it was nearer by this share of the distance. Less can be the edge of one leaf or the next. */
@@ -28,6 +30,7 @@ const ALIKE = 0.08;
 /** How far round a spot has to be free of movement for it to be still, in pixels. A beard is see-through, so how it moves is known only from the skin next to it. */
 const REACH = 5;
 const ABOUT = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] as const;
+const BESIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 /** After how many pictures without movement a spot counts as still. Sooner, and the last trace of a fist would be held on to as if it were a leaf. */
 const STILL_AFTER = 12;
 /** Where within a pixel each picture looks, one after another. */
@@ -159,16 +162,23 @@ export class Settled extends Node<'vec4'> {
     const { closest, furthest, texel } = this.nearest(sharp);
     const before = this.reprojection.getHistoryUV(uv(), texel).toConst();
     const depthBefore = this.reprojection.getPreviousDepth(before, this.nearAndFar).toConst();
-    const pixelsMoved = (at: Node<'vec2'>): Node<'float'> => movement.sample(at).xy.mul(0.5).mul(sharp).length();
-    const pixels = pixelsMoved(texel.add(0.5).div(sharp)).toConst();
+    const moved = (at: Node<'vec2'>): Node<'vec2'> => movement.sample(at).xy.mul(0.5).mul(sharp);
+    const own = moved(texel.add(0.5).div(sharp)).toConst();
+    const pixels = own.length().toConst();
+    const about = ABOUT.map(([x, y]) => moved(uv().add(vec2(x, y).mul(REACH).div(sharp))).toConst());
+    const fastestAbout = about.reduce<Node<'float'>>((fastest, each) => fastest.max(each.length()), pixels).toConst();
+    const partingAbout = about.reduce<Node<'float'>>((fastest, each) => fastest.max(each.sub(own).length()), float(0)).toConst();
     const isMoving = pixels.greaterThan(MOVING).toConst();
     const isEdge = furthest.sub(closest).greaterThan(EDGE);
     const isUncovered = closest.sub(depthBefore).greaterThan(this.uncovered);
     const wasSeen = before.greaterThanEqual(0).all().and(before.lessThanEqual(1).all()).toConst();
-    const isGone = depthBefore.oneMinus().greaterThan(closest.oneMinus().mul(1 + GONE));
+    // A pixel of the picture before could be larger than one of the screen, and took the colour of whatever stood next to this spot along with it.
+    const wide = vec2(1).div(vec2(textureSize(this.taken.picture, 0))).toConst();
+    const nearestBefore = BESIDE.map(([x, y]) => this.reprojection.getPreviousDepth(before.add(vec2(x, y).mul(wide)), this.nearAndFar)).reduce<Node<'float'>>((nearest, each) => nearest.min(each), depthBefore);
+    const isGone = select(partingAbout.greaterThan(MOVING), nearestBefore, depthBefore).oneMinus().greaterThan(closest.oneMinus().mul(1 + GONE));
     const hasPast = wasSeen.and(isGone.not()).and(isMoving.or(isEdge).or(isUncovered.not())).toConst();
 
-    const { colour, mean, deviation, weight } = this.newest(hasPast);
+    const { colour, guess, mean, deviation, weight } = this.newest();
     const speed = pixels.div(TOO_FAST).saturate().toConst();
     const allowed = deviation.mul(mix(TOLERANCE.fast, TOLERANCE.still, speed.oneMinus().pow2())).toConst();
     const past = safeHalfFloat(sharply(this.old, before)).toConst();
@@ -176,14 +186,17 @@ export class Settled extends Node<'vec4'> {
     // Something thin comes and goes from one picture to the next, as each looks elsewhere. Where nothing has moved, its old colour still holds.
     const around = luminance(mean.rgb).toConst();
     const thin = smoothstep(0, 0.2, luminance(colour.rgb).sub(around).abs().div(around));
-    const fastestAbout = ABOUT.map(([x, y]) => pixelsMoved(uv().add(vec2(x, y).mul(REACH).div(sharp)))).reduce((fastest, each) => fastest.max(each), pixels);
     const isStill = wasSeen.and(fastestAbout.lessThanEqual(MOVING)).and(closest.sub(depthBefore).abs().lessThanEqual(this.uncovered));
     const known = recall(this.old, before);
     const calm = select(isStill, known.calm.add(1).min(STILL_AFTER), 0).toConst();
-    const kept = mix(likely, past, calm.greaterThanEqual(STILL_AFTER).select(thin, 0));
+    // A colour that nothing round about bears out any more was something else's.
+    const doubt = smoothstep(DOUBTED.from, DOUBTED.gone, luminance(past.sub(likely).abs().rgb).div(luminance(past.sub(mean).abs().rgb).max(1e-4))).toConst();
+    const borneOut = mix(likely, past, calm.greaterThanEqual(STILL_AFTER).select(thin, 0));
     // All looks count alike, however many there have been, so what has just come into view is sharp in a few pictures.
-    const looks = select(hasPast, known.looks.add(weight).min(LOOKS), GUESS).toConst();
-    const share = select(hasPast, weight.div(looks).add(speed).saturate(), 1);
+    const had = select(hasPast, mix(known.looks, min(known.looks, GUESS), doubt), GUESS).toConst();
+    const kept = select(hasPast, mix(borneOut, guess, doubt), guess);
+    const looks = had.add(weight).min(LOOKS).toConst();
+    const share = weight.div(looks).add(select(hasPast, speed, 0)).saturate();
     return vec4(flickerReduction(colour, kept, share).rgb, remember(looks, calm));
   }
 
@@ -193,8 +206,8 @@ export class Settled extends Node<'vec4'> {
     return { closest: found.get('closestDepth'), furthest: found.get('farthestDepth'), texel: found.get('closestPositionTexel') };
   }
 
-  /** What the newest picture has at this spot, and how colours vary round about. Its pixels count by how near they looked. */
-  private newest(hasPast: Node<'bool'>) {
+  /** What the newest picture has at this spot, and how colours vary round about. Its pixels count by how near they looked. The `guess` is what one would take it for from its neighbours. */
+  private newest() {
     const { picture, depth } = this.taken;
     const size = vec2(textureSize(picture, 0)).toConst();
     // One less its depth is as good as one over how far off something is.
@@ -202,19 +215,24 @@ export class Settled extends Node<'vec4'> {
     const own = nearness(uv()).toConst();
     const at = uv().mul(size).toConst();
     const closest = at.sub(this.jitter.add(0.5)).round().toConst();
-    // Its pixels may be larger than the screen's. With a past to fill the gaps, each speaks only for as much as a pixel of the screen.
-    const finer = select(hasPast, vec2(textureSize(this.old, 0)).div(size).min(1.99), vec2(1)).toConst();
+    // Its pixels may be larger than the screen's. The pictures before fill the gaps, so each speaks only for as much as a pixel of the screen.
+    const finer = vec2(textureSize(this.old, 0)).div(size).min(1.99).toConst();
     const [sum, weights, first, second] = [vec4(0).toVar(), float(0).toVar(), vec4(0).toVar(), vec4(0).toVar()];
+    const [alike, alikes] = [vec4(0).toVar(), float(0).toVar()];
     const [least, most] = [vec4(1e5).toVar(), vec4(-1e5).toVar()];
     for (const [x, y] of ROUND) {
       const tap = closest.add(vec2(x, y));
-      const away = at.sub(tap.add(this.jitter).add(0.5)).mul(finer);
-      // A pixel without a past would take on the colour of whatever just moved off it, so then only those as far off as it is count.
-      const isAlike = nearness(tap.add(0.5).div(size)).sub(own).abs().lessThan(own.mul(ALIKE));
-      const weight = lanczos(away.dot(away)).mul(select(hasPast.or(isAlike), 1, 0)).toConst();
+      const apart = at.sub(tap.add(this.jitter).add(0.5)).toConst();
+      const away = apart.mul(finer);
+      const weight = lanczos(away.dot(away)).toConst();
       const seen = safeHalfFloat(picture.load(ivec2(tap.clamp(vec2(0), size.sub(1))))).toConst();
       sum.addAssign(seen.mul(weight));
       weights.addAssign(weight);
+      // Only what is as far off counts for the guess. Else it would take on the colour of whatever has just moved off it.
+      const isAlike = nearness(tap.add(0.5).div(size)).sub(own).abs().lessThan(own.mul(ALIKE));
+      const bearing = select(isAlike, apart.dot(apart).mul(-0.7).exp(), 0).toConst();
+      alike.addAssign(seen.mul(bearing));
+      alikes.addAssign(bearing);
       first.addAssign(seen);
       second.addAssign(seen.mul(seen));
       least.assign(least.min(seen));
@@ -224,6 +242,7 @@ export class Settled extends Node<'vec4'> {
     const isCovered = weights.greaterThan(1e-5);
     return {
       colour: select(isCovered, sum.div(weights.max(1e-5)).clamp(least, most), mean).toConst(),
+      guess: select(alikes.greaterThan(1e-3), alike.div(alikes.max(1e-3)), mean).toConst(),
       mean,
       deviation: second.div(ROUND.length).sub(mean.mul(mean)).max(0).sqrt().toConst(),
       weight: select(isCovered, weights.mul(finer.x).mul(finer.y), 0),
