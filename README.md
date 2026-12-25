@@ -117,7 +117,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/ring.ts` puts one fighter or both on the page, keeps two of them from walking into each other (`src/character/standing-apart.ts` works out how near their bodies let them), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
 - `src/stage/` is the places they can be in, the lights, the cameras, the picture and the on-screen controls. `stage/places.ts` lists the places, and each has a folder: `studio` and `kostnitsa`. See [Stages](#stages). `stage/picture.ts` is how a picture is taken. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
-- `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair.
+- `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair. `tooling/kostnitsa/` is Python for Blender: it builds the square and photographs it.
 
 ### A fighter
 
@@ -183,8 +183,7 @@ A stage is a `Place`, in `src/stage/place.ts`, and it is all that a stage can ch
 | Field | What it says |
 |---|---|
 | `lamps` | The key light, the two rim lights and the light from all round: their colour and strength, how wide the key light is, where they stand, and how far to either side shadows are drawn |
-| `build` | Fetches and puts up whatever stands there, behind the loading screen, and hands back the objects, any suns of its own for what is too far off for the key light's shadows, and the haze |
-| `surroundings` | The light from all round, which sunglasses mirror as well |
+| `build` | Fetches and puts up whatever stands there, behind the loading screen, and hands back the objects and the light from all round the men, which sunglasses mirror as well |
 | `filming` | Where the camera stands for two men, and how far off it can be moved. Left out where it is the usual |
 
 The men stand at a height of 0 and can walk 4 metres either way from the middle, so the floor has to be level there, and a little further for whoever falls. A stage doesn't know who is fighting.
@@ -193,17 +192,36 @@ To add one, write its folder in `src/stage/` and give it a line in `src/stage/pl
 
 #### Костницата
 
-The monument stands in the centre of Gabrovo, with the town hall and its clock tower behind it. All of it is made in code, from blocks, wheels and leaves that are collected into a few meshes. The stone, the sky and the shade are painted when the page loads. No picture is loaded, and no part of a photo is in it.
+The monument stands in the centre of Gabrovo, with the town hall and its clock tower behind it. Blender builds the whole square, lights it and photographs it, and the game puts those pictures back together.
 
-`layout.ts` holds where everything stands, in metres as seen from one spot in front of the steps. The monument, the tower, its wing and the lamp are within about 5% of what a photo from there shows. These things are different, for the fight:
+`tooling/kostnitsa/square/` builds it. `layout.py` holds where everything stands, in metres as seen from one spot in front of the steps. The monument, the tower, its wing and the lamp are within about 5% of what a photo from there shows. These things are different, for the fight:
 
 - The platform runs 8.3 m further towards the camera, so that the men stand on it with the monument about 10 m behind them.
 - Its front edge runs along the stage. The monument keeps its real turn, 16.5° from that.
 - Four steps of 39 cm go down from it, instead of seven of 22. Together they are as high.
-- The sun stands over the camera's shoulder, 39° high, to light both faces. At the hour of the photo it was behind the man on the left.
+- The sun stands over the camera's right shoulder, 40° high, to light both faces. At the hour of the photo it was behind the man on the left.
 - The library is left out, and the houses on the other three sides of the square are made up.
 
-`memorial/` has the monument and its platform, `town/` the buildings and the street, and `nature/` the trees, grass, hills and sky. `solid/` has what the built parts are made with. The key light goes along with the men and only draws the shadows near them. `far-sun.ts` draws all the others once.
+The game gets it in these parts:
+
+| Part | What it is | Drawn by |
+|---|---|---|
+| Everything beyond the platform | Four layers behind one another, photographed from where the side camera stands, each with how far off things are in it. For every pixel the game works out where to look in each layer from where the camera is now, so that they move against each other as it glides. Leaves stir in the wind | `backdrop.ts` |
+| The monument and the steps | Real stones, with their own colour and the light on them baked into pictures, and a scan for the grain close up | `stones.ts` |
+| The floor | Its colour, its relief and the light of the sky on it. The key light adds the sun, so that the men throw their shadows there | `floor.ts` |
+| Grass in the joints, petals and small stones, lamps, poles, flags, pigeons | Real shapes. The flags stir and the pigeons circle | `undergrowth.ts`, `posts.ts`, `flags.ts`, `pigeons.ts` |
+| The light on the men | A photograph of everything round them without the sun. The key light is the sun, as strong as in Blender | `surroundings.ts` |
+
+To change it, change the scripts and make its files again. It needs [Blender](https://www.blender.org) 5.2 and a graphics card that Cycles can use, and takes about ten minutes. Pick a folder outside the repository for `$SCANS` and `$SHOTS`.
+
+```sh
+python3 tooling/kostnitsa/fetch.py $SCANS
+blender -b --factory-startup -P tooling/kostnitsa/build.py -- $SCANS $SHOTS/square.blend
+blender -b $SHOTS/square.blend -P tooling/kostnitsa/take.py -- $SHOTS layers ground probe floor stones plants posts
+blender -b --factory-startup -P tooling/kostnitsa/pack.py -- $SHOTS $SCANS src/stage/kostnitsa/taken
+```
+
+`take.py` and `pack.py` do only the parts that are named, or `pack.py` all of them if none is. `look.py` renders the square from anywhere, for a look before that. `taken/` has the files the game loads, and `taken.json` there tells it from where and how large each was taken.
 
 ### Loading
 
@@ -212,6 +230,8 @@ All shaders are built at once, off the page's thread, before the first picture. 
 ### Light
 
 A picture takes two passes. The first records what is where and how it moved. From that and the last picture comes the light that surfaces throw onto each other, and how little of it reaches the corners. The second pass lights the scene with both. Shadows widen with distance, skin lets some light through, and the frames before smooth the edges.
+
+Then it goes through a lens: what is far behind the men is a little soft, what moves fast smears as far as it goes while the shutter is open, and the brightest spots glow. `film.ts` turns the light into colours for the screen.
 
 The renderer is three.js's `WebGPURenderer`. We tried both in three.js 0.188, with this character at 1920×1080 on an Apple M4 Max:
 
@@ -241,10 +261,11 @@ They were made on one Mac by fitting a face model to the photos, projecting the 
 
 ## Licences
 
-Everything in the repository is made for it, with two exceptions, a body and four scans of cloth: no other downloaded models, textures or sounds.
+Everything in the repository is made for it, with three exceptions, a body, scans of cloth and scans for one of the places: no other downloaded models, textures or sounds.
 
 - `src/character/body/human/human.pack` comes from the base body of [MakeHuman](https://github.com/makehumancommunity/makehuman), whose assets are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/body/human/LICENSE.md) says which version and what was kept.
 - The cloth in `src/character/materials/fabrics` is made from scans by [Poly Haven](https://polyhaven.com), which are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/materials/fabrics/LICENSE.md) says which.
+- Костницата is built with scanned materials and plants from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), all [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [Each one and where it is](tooling/kostnitsa/SOURCES.md).
 - The sizes and places of what stands in Gabrovo were measured from a private photo, from [Gabrovo City Hall](https://commons.wikimedia.org/wiki/File:Gabrovo_City_Hall.jpg) on Wikimedia Commons ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and from footprints by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)). None of those pictures or files is in the repository or the build.
 - The type on the screen is [Sofia Sans Extra Condensed](https://github.com/lettersoup/Sofia-Sans) by Lettersoup, under the [SIL Open Font License 1.1](https://openfontlicense.org), from the package `@fontsource-variable/sofia-sans-extra-condensed`.
 - [three.js](https://github.com/mrdoob/three.js), MIT, is the only other runtime dependency. The light between surfaces, its denoiser, the smoothing over frames and the sharpening are its own add-ons, under the same licence.

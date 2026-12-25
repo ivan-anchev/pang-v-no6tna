@@ -22,6 +22,5 @@ export const STUDIO: Place = {
     },
     shadowReach: 2.6,
   },
-  build: async (renderer, key, reach) => ({ objects: createRoom(renderer, key, reach), suns: [], haze: null }),
-  surroundings: renderPanels,
+  build: async (renderer, key, reach) => ({ objects: createRoom(renderer, key, reach), surroundings: (facing) => renderPanels(renderer, facing) }),
 };
