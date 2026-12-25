@@ -1,13 +1,12 @@
 import { Group } from 'three';
 import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
-import { varying, vertexIndex } from 'three/tsl';
 import type { Parts } from '../parts';
 import type { Follower, Stance } from '../../../character/following';
 import { createNapMaterial, napHeight, type CashmereMaker } from './cashmere';
 import { PoseProximity } from '../../../character/rig/pose-proximity';
 import type { Rig } from '../../../character/rig/rig';
 import { LiveCloth } from '../../../character/cloth/live-cloth';
-import { showCloth } from '../../../character/cloth/wear';
+import { hangOf, showCloth } from '../../../character/cloth/wear';
 import { BODY } from '../body/build';
 import { wornGarments } from './worn';
 
@@ -30,7 +29,7 @@ export class Clothes implements Follower {
     this.closeness = worn.map(({ postures, movedBy }) => new PoseProximity(postures, movedBy, rig));
     const { surface, geometry, metal } = this.cloth;
     this.object.add(
-      showCloth(surface, geometry, createCashmere(varying(surface.facing.element(vertexIndex).w))),
+      showCloth(surface, geometry, createCashmere(hangOf(surface))),
       showCloth(surface, metal, new MeshStandardNodeMaterial(ZIP_METAL)),
       this.nap,
     );

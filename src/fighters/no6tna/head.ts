@@ -21,7 +21,7 @@ export const HEAD: HeadLook = {
   space: HEAD_SPACE,
   neck: NECK,
   // Dark brown all the way out.
-  eyes: { inner: [134, 82, 46], outer: [92, 56, 34], white: [206, 184, 172], lidLowered: 0.1, spark: 0.6 },
+  eyes: { inner: [104, 66, 40], outer: [70, 44, 28], white: [222, 206, 196], lids: { upper: 0.12, lower: -0.42 } },
   cheeks: { middle: [0, -6, 6], perSecond: 7, damping: 0.5, give: 0.0014 },
   createHair: (cheeks) => {
     const crown = new Swing(HEAD_SPACE, { middle: [0, 6, -4], perSecond: 3, damping: 0.25, give: 0.012 });

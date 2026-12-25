@@ -1,30 +1,35 @@
 import { Color, DoubleSide, type Texture } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
-  abs, clamp, color, cross, dFdx, dFdy, diffuseColor, dot, float, frontFacing, fwidth, length, materialColor, max, mix, normalView,
-  normalize, positionViewDirection, sin, smoothstep, step, vec2, vec3, vec4,
+  abs, clamp, color, diffuseColor, dot, float, frontFacing, fwidth, length, materialColor, max, mix, normalView,
+  positionViewDirection, sin, smoothstep, step, vec2, vec3, vec4,
 } from 'three/tsl';
 import { SLEEVE_LEAN } from '../outfit/patterns';
-import { pixelOf, readCut, ribbing, sewing, type Cut } from '../../../character/materials/cut';
+import { readCut, ribbing, sewing, type Cut } from '../../../character/materials/cut';
+import { creasing, type Hang } from '../../../character/materials/creases';
+import { threadsOf } from '../../../character/materials/fabric';
 import { reflected } from '../../../character/materials/lighting';
-import { reliefHeight, tiltBySlope, triplanar, valueNoise } from '../../../character/materials/surface';
-import { KNIT } from '../../../character/materials/textures';
+import { tiltBySlope, valueNoise } from '../../../character/materials/surface';
 
 /** A warm brown with purple in it. The key lamp is warm and the light round him cool, so the shadows bring the purple out. */
 const CASHMERE_COLOUR = new Color(0x5f4d4d);
 const FUZZ_COLOUR = new Color(0xbda69f);
 const NAP_COLOUR = new Color(0x8d7774);
 
+/** How sharp creases are in so thick a knit, against thin cloth's 1. */
+const PLUMP = 0.5;
+
 const ZIP_TEETH_PER_METRE = 3400;
 
-/** Makes the material for a surface that knows how deep in a fold each point lies. */
-export type CashmereMaker = (foldDepth: Node<'float'>) => MeshPhysicalNodeMaterial;
+/** Makes the material for cloth that hangs as `hang` says. */
+export type CashmereMaker = (hang: Hang) => MeshPhysicalNodeMaterial;
 
-/** Matte knit wool: no shine, light wrapping softly round folds, and a halo of fibre at grazing angles. `foldDepth` is how deep in a fold a point lies, in metres. */
-export function createCashmereMaterial(knit: Texture, foldDepth: Node<'float'>): MeshPhysicalNodeMaterial {
+/** Matte knit wool: no shine, light wrapping softly round folds, and a halo of fibre at grazing angles. */
+export function createCashmereMaterial(scan: Texture, hang: Hang): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ color: CASHMERE_COLOUR, roughness: 1, metalness: 0, specularIntensity: 0.25, side: DoubleSide });
   const cut = readCut(SLEEVE_LEAN);
-  const yarn = knitted(knit, cut);
+  const yarn = knitted(scan, cut);
+  const creases = creasing(hang, cut);
   const rib = ribbing(cut);
   const seams = sewing(cut);
   const zip = zipper(cut);
@@ -39,8 +44,8 @@ export function createCashmereMaterial(knit: Texture, foldDepth: Node<'float'>):
 
   // The nap stands over the stitches, so its halo follows the cloth and not each of them.
   const fuzz = zip.tape.oneMinus().mul(clamp(abs(dot(normalView, positionViewDirection)), 0, 1).oneMinus().pow(2.6));
-  material.normalNode = tiltBySlope(normalView, cut.flat, yarn.slope.add(rib.slope), seams.relief);
-  material.setupLightingModel = () => new WoolLighting(fuzz, foldDepth, cut);
+  material.normalNode = tiltBySlope(normalView, cut.flat, yarn.slope.add(rib.slope).add(creases.slope.mul(PLUMP)), seams.relief);
+  material.setupLightingModel = () => new WoolLighting(fuzz, hang.foldDepth.add(creases.depth.mul(0.008)), cut);
   return material;
 }
 
@@ -68,31 +73,14 @@ export function createNapMaterial(level: number): MeshPhysicalNodeMaterial {
 /** How far out that layer stands, in metres. */
 export const napHeight = (level: number): number => level * NAP;
 
-/** Pixels as small as the first show every stitch; from the second on only the nap is seen, smooth and matt. */
-const STITCHES = { distinct: 0.0002, gone: 0.0005 };
-/** What the relief map's height comes to over a whole tile. */
-const LEVEL = 0.5;
-
-/** Stitches from close by, under a nap that hides them from further off. */
-function knitted(knit: Texture, { flat, across, down }: Cut) {
-  // Which way the cloth faced before it was draped: a fold turns the cloth, but not the stitches in it.
-  const facing = normalize(cross(dFdx(flat), dFdy(flat)));
-  const onPanel = (v: Node<'vec3'>) => vec3(dot(v, across), dot(v, down), v.z);
-  const panel = onPanel(flat).div(KNIT.tile);
-  const relief = triplanar(knit, panel, onPanel(facing), 6);
-  const { x: side, y: top, z: front, weights } = relief;
-  const pixel = pixelOf(flat).toVar();
-  const [cloud, lumps] = [valueNoise(flat.mul(120)).toVar(), valueNoise(flat.mul(190)).toVar()];
-  const near = smoothstep(STITCHES.distinct, STITCHES.gone, pixel).oneMinus().toVar();
-  // The nap felts into tufts, the size of what is still seen of it across a room.
-  const tufts = valueNoise(flat.mul(vec3(520, 430, 520))).sub(0.5).mul(smoothstep(0.0006, 0.0016, pixel).oneMinus()).toVar();
+/** Stitches under a nap, which clumps into tufts and lies a little darker here and lighter there. */
+function knitted(scan: Texture, cut: Cut) {
+  const threads = threadsOf(scan, cut);
+  const [cloud, lumps] = [valueNoise(cut.flat.mul(26)).toVar(), valueNoise(cut.flat.mul(170)).toVar()];
   const clump = vec2(lumps, cloud).sub(0.5);
-  const slope = across.mul(top.r.sub(0.5).mul(weights.y).add(front.r.sub(0.5).mul(weights.z)))
-    .add(down.mul(side.g.sub(0.5).mul(weights.x).add(front.g.sub(0.5).mul(weights.z))))
-    .add(vec3(0, 0, 1).mul(side.r.sub(0.5).mul(weights.x).add(top.g.sub(0.5).mul(weights.y))));
   return {
-    shade: cloud.add(lumps).mul(0.06).add(0.94).mul(tufts.mul(0.13).add(1)).mul(mix(LEVEL, reliefHeight(relief), near).mul(0.56).add(0.71)),
-    slope: slope.mul(near).mul(1.5).sub(across.mul(clump.x).add(down.mul(clump.y)).mul(0.14)),
+    shade: threads.shade.mul(cloud.sub(0.5).mul(0.12).add(lumps.sub(0.5).mul(0.08)).add(1)),
+    slope: threads.slope.mul(0.75).sub(cut.across.mul(clump.x).add(cut.down.mul(clump.y)).mul(0.14)),
   };
 }
 

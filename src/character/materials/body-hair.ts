@@ -14,9 +14,9 @@ export interface BodyHair {
  * Hairs lie in cells, one to a cell: metres down the limb and how many go round it. Layers of them overlap. The cells of each
  * wind round the limb at a slant of their own, so that hairs can be long and lie along it, swept to one side.
  */
-const CELL = { long: 0.027, round: 84 };
+const CELL = { long: 0.024, round: 132 };
 const LAYERS = [{ seed: 3, slant: 0.3 }, { seed: 17, slant: 0.05 }, { seed: 41, slant: 0.42 }, { seed: 67, slant: 0.18 }, { seed: 89, slant: 0.55 }, { seed: 103, slant: -0.08 }];
-const THICK = 0.00026;
+const THICK = 0.00019;
 
 /** How thick a limb is about half-way, in metres. */
 const USUAL_RADIUS = 0.04;

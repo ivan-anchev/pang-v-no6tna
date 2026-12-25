@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry } from 'three';
 import type { ComputeNode, WebGPURenderer } from 'three/webgpu';
 import type { BodyPart } from '../body/body-part';
 import { toClothGeometry } from '../to-buffer-geometry';
+import type { Garment } from '../outfit/garment';
 import { ClothMemory } from './buffers';
 import { layOutCloth, layOutSurface } from './layout';
 import { ClothMotion, type Wearer } from './motion';
@@ -35,7 +36,7 @@ export class LiveCloth {
     const cloth = layOutCloth(garments);
     const skin = layOutSurface(garments, cloth.starts);
     this.motion = new ClothMotion(worn, cloth, body, this.memory);
-    this.surface = new ClothSurface(this.motion, cloth.count, skin, this.memory);
+    this.surface = new ClothSurface(this.motion, cloth.count, skin, flatOf(garments), this.memory);
     this.geometry = toClothGeometry(garments.map(({ surface }) => surface.extras), skin.indices);
     this.pieces = skin.pieces.map(({ from, count }) => partOf(this.geometry, from, count));
     this.metal = this.geometry.clone().setIndex(new BufferAttribute(skin.metal, 1));
@@ -61,6 +62,11 @@ export class LiveCloth {
   private run(motion: ComputeNode[]): void {
     this.renderer.compute([...motion, ...this.surface.passes]);
   }
+}
+
+/** Where each vertex of their surfaces was before they were worn. */
+function flatOf(garments: readonly Garment[]): Float32Array {
+  return Float32Array.from(garments.flatMap(({ surface }) => [...surface.extras['aCloth']!.array]));
 }
 
 /** Some of a geometry's triangles, on the same vertices. */
