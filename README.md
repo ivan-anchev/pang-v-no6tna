@@ -23,7 +23,7 @@ Baking the clothes and running the tests each keep at most 4 processor cores bus
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Serves the page with live reload |
-| `pnpm build` | Checks types, then writes `dist/` |
+| `pnpm build` | Checks types, then writes `dist/`, with its own copy of the private heads |
 | `pnpm preview` | Serves `dist/` on the same port |
 | `pnpm test` | Runs the unit tests |
 | `pnpm typecheck` | Checks types only |
@@ -257,7 +257,7 @@ The machine was busy with other work, so the times only compare with each other.
 
 ## The heads
 
-Each head is reconstructed from private photos of a real person, so its files stay on the machines of people who have them. Git ignores `local-assets/`. The dev and preview servers read it from there, and a build never copies it into `dist/`. Never commit, upload or attach these files.
+Each head is reconstructed from private photos of a real person, so its files stay on the machines of people who have them. Git ignores `local-assets/`, where the dev server reads them, and `dist/`, where `pnpm build` puts a copy, so that a finished build stays as it is when new files arrive. That makes `dist/` private too: never commit, upload or attach either.
 
 `local-assets/xiao-pang/` and `local-assets/no6tna/` hold the same five files, with units in centimetres, +z out of the face and +x to his left:
 

@@ -1,6 +1,6 @@
-import { createReadStream, existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { constants, createReadStream, existsSync } from 'node:fs';
+import { cp, readFile } from 'node:fs/promises';
+import { extname, join, normalize, resolve } from 'node:path';
 import type { Connect, Plugin } from 'vite';
 import { bakeParts } from './bake-parts.ts';
 
@@ -8,12 +8,31 @@ import { bakeParts } from './bake-parts.ts';
 const PRIVATE_FILE = /^\/local-assets\/[\w-]+\/[\w-]+\.\w+$/;
 const CONTENT_TYPES: Record<string, string> = { '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png' };
 
-/** Serves the private likeness from the working copy. It never enters `dist`, and a missing file is a real 404. */
+const PROJECT = join(import.meta.dirname, '..');
+
+/**
+ * Serves the private likeness: from the working copy while the page is worked on, and from the build's own copy afterwards, so that
+ * a finished build goes on as it is when new files arrive. Git ignores both folders. A missing file is a real 404.
+ */
 export function privateLikeness(): Plugin {
-  const serve: Connect.NextHandleFunction = (request, response, next) => {
+  let built = '';
+  return {
+    name: 'private-likeness',
+    configResolved: ({ root, build }) => void (built = resolve(root, build.outDir)),
+    configureServer: ({ middlewares }) => void middlewares.use(likenessIn(PROJECT)),
+    configurePreviewServer: ({ middlewares }) => void middlewares.use(likenessIn(built)),
+    async writeBundle() {
+      const mine = join(PROJECT, 'local-assets');
+      if (existsSync(mine)) await cp(mine, join(built, 'local-assets'), { recursive: true, mode: constants.COPYFILE_FICLONE });
+    },
+  };
+}
+
+function likenessIn(folder: string): Connect.NextHandleFunction {
+  return (request, response, next) => {
     const path = normalize((request.url ?? '').split('?')[0]!);
     if (!PRIVATE_FILE.test(path)) return next();
-    const file = join(import.meta.dirname, '..', path);
+    const file = join(folder, path);
     if (!existsSync(file)) {
       response.statusCode = 404;
       response.end();
@@ -22,11 +41,6 @@ export function privateLikeness(): Plugin {
     response.setHeader('Content-Type', CONTENT_TYPES[extname(file)] ?? 'application/octet-stream');
     response.setHeader('Cache-Control', 'no-cache');
     createReadStream(file).pipe(response);
-  };
-  return {
-    name: 'private-likeness',
-    configureServer: ({ middlewares }) => void middlewares.use(serve),
-    configurePreviewServer: ({ middlewares }) => void middlewares.use(serve),
   };
 }
 
