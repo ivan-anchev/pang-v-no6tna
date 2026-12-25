@@ -66,6 +66,7 @@ export const SHORTS: GarmentPattern = {
   rib: () => ({ amount: 0, angle: 0 }),
   strips: [],
   bind: (positions) => bindTrousers(positions, BODY, { from: 0.92, to: 0.99, distrust: { behind: 0.15, front: 0.1 } }),
+  pressed: 12,
   overHips: 0,
   grain: () => [0, -1, 0],
 };
