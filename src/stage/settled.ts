@@ -10,7 +10,7 @@ import { Reprojection } from 'three/addons/utils/Reprojection.js';
 /** How far apart in depth neighbours have to be to make an edge, as the graphics card keeps depth. */
 const EDGE = 0.001;
 /** How many pixels something has to move between two pictures to count as moving. */
-const MOVING = 0.5;
+const MOVING = 0.05;
 /** The share of the newest picture in the settled one. Much more, and hair frays. */
 const NEWEST = 0.09;
 /** Moving this many pixels between two pictures, something is taken from the newest one alone. */
@@ -21,6 +21,9 @@ const TOLERANCE = { still: 1, fast: 0.5 };
 const ROUND = [[0, 0], [-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const;
 /** What was there before is gone for good once it was nearer by this share of the distance. Less can be the edge of one leaf or the next. */
 const GONE = 0.15;
+/** How far round a spot has to be free of movement for it to be still, in pixels. A beard is see-through, so how it moves is known only from the skin next to it. */
+const REACH = 5;
+const ABOUT = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] as const;
 /** After how many pictures without movement a spot counts as still. Sooner, and the last trace of a fist would be held on to as if it were a leaf. */
 const STILL_AFTER = 12;
 /** Where within a pixel each picture looks, one after another. */
@@ -152,7 +155,8 @@ export class Settled extends Node<'vec4'> {
     const { closest, furthest, texel } = this.nearest(sharp);
     const before = this.reprojection.getHistoryUV(uv(), texel).toConst();
     const depthBefore = this.reprojection.getPreviousDepth(before, this.nearAndFar).toConst();
-    const pixels = movement.load(ivec2(texel)).xy.mul(0.5).mul(sharp).length().toConst();
+    const pixelsMoved = (at: Node<'vec2'>): Node<'float'> => movement.sample(at).xy.mul(0.5).mul(sharp).length();
+    const pixels = pixelsMoved(texel.add(0.5).div(sharp)).toConst();
     const isMoving = pixels.greaterThan(MOVING).toConst();
     const isEdge = furthest.sub(closest).greaterThan(EDGE);
     const isUncovered = closest.sub(depthBefore).greaterThan(this.uncovered);
@@ -169,7 +173,8 @@ export class Settled extends Node<'vec4'> {
     // Something thin comes and goes from one picture to the next, as each looks elsewhere. Where nothing has moved, its old colour still holds.
     const around = luminance(mean.rgb).toConst();
     const thin = smoothstep(0, 0.2, luminance(colour.rgb).sub(around).abs().div(around));
-    const isStill = wasSeen.and(isMoving.not()).and(closest.sub(depthBefore).abs().lessThanEqual(this.uncovered));
+    const fastestAbout = ABOUT.map(([x, y]) => pixelsMoved(uv().add(vec2(x, y).mul(REACH).div(sharp)))).reduce((fastest, each) => fastest.max(each), pixels);
+    const isStill = wasSeen.and(fastestAbout.lessThanEqual(MOVING)).and(closest.sub(depthBefore).abs().lessThanEqual(this.uncovered));
     // How long it has been still is kept where a picture has its opacity.
     const calm = select(isStill, past.a.add(1 / STILL_AFTER).min(1), 0).toConst();
     const kept = mix(likely, past, calm.greaterThanEqual(1).select(thin, 0));
