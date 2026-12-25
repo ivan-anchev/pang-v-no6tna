@@ -1,7 +1,7 @@
 import { DoubleSide } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
-  cameraProjectionMatrix, clamp, cross, diffuseColor, dot, float, fract, instanceIndex, length, mat3, max, min, mix, modelViewMatrix,
+  cameraProjectionMatrix, clamp, cross, diffuseColor, dot, exp, float, fract, instanceIndex, length, mat3, max, min, mix, modelViewMatrix, modelWorldMatrix,
   normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniform, varying, vec3, vec4, vertexIndex,
 } from 'three/tsl';
 import { Vector4 } from 'three';
@@ -61,6 +61,19 @@ export function shareDrawn({ cover, body }: HairLook, pixels: number): number {
   return Math.min(1, ((cover * pixels) / Math.max(pixels, THINNEST_PIXELS) + kept) / faintest);
 }
 
+/** Hair this close to the floor is pressed flat between it and his head, in metres. */
+const PRESSED = 0.012;
+
+/** Where hair goes that would be in the floor, or almost. What was lower stays lower, so that it keeps its layers. */
+function pressedByFloor(at: Node<'vec3'>): Node<'vec3'> {
+  const rises = (x: number, y: number, z: number) => modelWorldMatrix.mul(vec4(x, y, z, 0)).y;
+  const up = vec3(rises(1, 0, 0), rises(0, 1, 0), rises(0, 0, 1)).toVar();
+  const place = vec3(at).toVar();
+  const height = modelWorldMatrix.mul(vec4(place, 1)).y.toVar();
+  const pressed = exp(height.div(PRESSED).sub(1)).mul(PRESSED);
+  return place.add(up.mul(select(height.lessThan(PRESSED), pressed.sub(height), 0)).div(dot(up, up)));
+}
+
 /**
  * Ribbons turned to face the camera and lit as fibres: a sharp highlight off the surface, a wider
  * coloured one from light that crossed the hair, and a glow when lit from behind.
@@ -78,7 +91,7 @@ export function createHairMaterial(lines: Polylines, pointsPerStrand: number, lo
   const along = float(step).div(pointsPerStrand - 1);
   const placed = (at: Node<'uint'>, frame: 'now' | 'before') => {
     const resting = lines.position(at, face[frame]).toVar();
-    return look.carry ? look.carry(resting, float(at.sub(first)).div(pointsPerStrand - 1), frame) : resting;
+    return pressedByFloor(look.carry ? look.carry(resting, float(at.sub(first)).div(pointsPerStrand - 1), frame) : resting);
   };
   const now = (at: Node<'uint'>) => placed(at, 'now');
   const next = select(step.equal(uint(pointsPerStrand - 1)), point, point.add(uint(1)));

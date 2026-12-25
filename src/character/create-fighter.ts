@@ -54,7 +54,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   object.add(body);
   object.updateMatrixWorld(true);
   const skeleton = new Skeleton(BONE_NAMES.map((name) => rig.bones[name]));
-  // Only now: what is bound to the skeleton is measured before he grows, and has to grow with it.
+  // Only now, or his skin would be bound as big as he is and not grow with his clothes, his eyes and his hair.
   object.scale.setScalar(rig.stature);
   const details: Detail[] = [];
   const bind = (geometry: BufferGeometry, material: Material) => {
