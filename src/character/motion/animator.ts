@@ -4,12 +4,13 @@ import { HandsLayer, type Underway } from './hands';
 import { drawnIn } from './drawn-in';
 import { Heft } from './heft';
 import { Idling } from './idle';
-import { LegsLayer, type AskedLegs, type Held, type Leaving, type Legs, type Room } from './legs';
-import type { ActName, Hands, MoveSet } from './move-set';
+import { LegsLayer, type AskedLegs, type Held, type Legs, type Room } from './legs';
+import type { ActName, Ending, Hands, MoveSet } from './move-set';
+import type { Effect } from '../../fight/exchange';
 import { STRAIGHT_AT_HIM, reelFrom, reelNamed, type Blow, type ReelName } from './reel';
 
 /** What plays once when asked for. */
-export type Press = ActName | Leaving;
+export type Press = ActName | 'jump' | 'leap';
 
 /** What he is doing: his legs and his upper body each go their own way, in any pairing. */
 export interface Doing {
@@ -69,9 +70,24 @@ export class Animator {
     return this.legs.whereabouts;
   }
 
+  /** Where he comes down, in the same metres as `place`, while he is in the air over the other man. */
+  get landsAt(): number | null {
+    return this.legs.landsAt;
+  }
+
   /** Whether a blow has taken him off his feet and he isn't back on them. */
   get isDown(): boolean {
     return this.legs.isDown;
+  }
+
+  /** Whether he would do something else at once: his legs hold him up and his hands are in his guard. */
+  get isFree(): boolean {
+    return this.legs.isFree && this.hands.isFree;
+  }
+
+  /** Whether he is off the floor, or about to be. */
+  get isAloft(): boolean {
+    return this.legs.untilLanding > 0;
   }
 
   /** How far his hips are above where they are in his guard, in metres; below it is negative. */
@@ -85,10 +101,11 @@ export class Animator {
     else this.hands.start(press);
   }
 
-  /** Says how far he may go, and where the other man stands, if there is one. */
-  keepWithin(room: Room, other = Infinity): void {
+  /** Says how far he may go, where the other man stands, if there is one, and where a jump over him would land, if there is one to be had. */
+  keepWithin(room: Room, other = Infinity, beyond: number | null = null): void {
     this.legs.room = room;
     this.legs.other = other;
+    this.legs.beyond = beyond;
   }
 
   /** Says what is held. */
@@ -96,9 +113,26 @@ export class Animator {
     this.legs.steer(held);
   }
 
+  /** Has him shut his guard, or open it again. */
+  brace(braced: boolean): void {
+    this.legs.brace(braced);
+  }
+
   /** A blow breaks off whatever he is doing. */
-  take(blow: Blow): void {
-    this.hands.breakOff(this.legs.reel(reelFrom(this.moves.reels, blow, this.legs.stance), blow.way));
+  take(blow: Blow, effect: Effect): void {
+    const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect.kind);
+    this.hands.breakOff(this.legs.reel(how, blow.way, effect.kind === 'beaten' ? undefined : effect.stun));
+  }
+
+  /** Steps back so many metres to make room, if his legs are free to. */
+  giveGround(metres: number): void {
+    this.legs.giveGround(metres);
+  }
+
+  /** Drops whatever he is doing for how the round ends for him, and stays in that. */
+  end(how: Ending): void {
+    this.hands.drop();
+    this.legs.end(how);
   }
 
   /** His blow has landed and goes no further: he goes on from where it is on its way back, `time` seconds into it. */

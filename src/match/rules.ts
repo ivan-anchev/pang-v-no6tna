@@ -1,0 +1,49 @@
+import type { Force, Height, Zone } from '../fight/presence';
+
+/*
+ * Every number the game is played by. Times are in seconds, places in metres, and health out of 100.
+ */
+
+/** A match goes on in steps of this, however many pictures of it are drawn. */
+export const STEP = 1 / 240;
+
+export const FULL_HEALTH = 100;
+
+/** Whoever has won so many rounds has won the match. */
+export const WINS_NEEDED = 2;
+/** How long a round lasts at most. */
+export const ROUND_TIME = 60;
+/** How long both stand ready before each round, and when in that they are told to fight. */
+export const READY = { lasts: 1.9, saysFight: 1.3 };
+
+/** What a clean blow takes off, and how much of that where it lands. */
+export const DAMAGE: Record<Force, number> = { light: 5, heavy: 12 };
+export const DAMAGE_AT: Record<Zone, number> = { head: 1.25, chest: 1, belly: 1, legs: 0.85 };
+/** What a blow costs him who takes it on his guard. It never finishes him. */
+export const CHIPPED: Record<Force, number> = { light: 0, heavy: 2 };
+
+/** How long a clean blow keeps him from doing anything, and one on his guard. */
+export const STUN: Record<Force, number> = { light: 0.42, heavy: 0.6 };
+export const GUARD_STUN: Record<Force, number> = { light: 0.19, heavy: 0.27 };
+/** Each further blow before he can do something again takes off less and holds him shorter: this much of the last one, and no less than so much of the first. */
+export const FURTHER = { damage: { share: 0.88, least: 0.5 }, stun: { share: 0.82, least: 0.3 } };
+
+/** Which blows the guard of a man on his feet stops, and that of a crouching one. */
+export const STOPS: Record<'standing' | 'crouching', readonly Height[]> = { standing: ['high', 'flying'], crouching: ['low'] };
+/** Someone who holds back shuts his guard once a blow is on its way to him from no further off than this. */
+export const MINDS_FROM = 1.95;
+
+/** How far a blow parts the two. What he who took it has no room for behind him, the other gives. */
+export const PARTS: Record<Force, number> = { light: 0.16, heavy: 0.45 };
+
+/** Where they start, from the middle of the stage, and the furthest they may get from each other. */
+export const STARTS_AT = 0.95;
+export const FURTHEST_APART = 3.6;
+
+/** A jump towards the other man goes over him from no further off than this, and comes down so much further than it has to. */
+export const OVER = { from: 1.5, room: 0.12 };
+
+/** How time goes by from when the last blow lands. */
+export const KNOCKED_OUT = { pace: 0.24, lasts: 1.25 };
+/** How long the end of a round is shown before the next one starts, and the end of the last one before the match is over. */
+export const AFTERMATH = 5.6;

@@ -6,7 +6,7 @@ import type { MoveSet } from '../character/motion/move-set';
 import type { Rig } from '../character/rig/rig';
 import type { BodyBone } from '../character/rig/skeleton';
 import { keepApart, nearestApart } from '../character/standing-apart';
-import { Exchange } from '../fight/exchange';
+import { Exchange, REELS_FROM_IT, type Effect } from '../fight/exchange';
 import type { Zone } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import type { Capsule } from '../geometry/capsule';
@@ -62,6 +62,12 @@ export function faceOff(one: Man, other: Man, facing: Facing, apart: number): vo
   other.takePlace((TOWARDS[facing] * apart) / 2, opposite(facing));
 }
 
+/** Notes each hit down, and has him reel from it. */
+export const noting = (hits: Hit[]) => (hit: Hit): Effect => {
+  hits.push(hit);
+  return REELS_FROM_IT;
+};
+
 /** What passes between two looks at them, in seconds. */
 export const FRAME = 1 / 60;
 
@@ -70,7 +76,7 @@ export function standUp(one: Man, other: Man, facing: Facing, apart: number) {
   faceOff(one, other, facing, apart);
   for (const man of [one, other]) man.steer({ walk: null, crouch: false });
   const hits: Hit[] = [];
-  const exchange = new Exchange([one, other], (hit) => hits.push(hit));
+  const exchange = new Exchange([one, other], noting(hits));
   const pass = (seconds: number, watch: () => void = () => {}) => {
     for (let i = 0; i < Math.round(seconds / FRAME); i++) {
       keepApart([one, other], { least: NEAREST, most: 3.4, floor: 4 });

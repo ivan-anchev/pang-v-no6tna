@@ -4,20 +4,21 @@ import { movedForward } from '../rig/pose-space';
 import type { Footwork, Stance } from './act';
 import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
 import type { Step } from './box-step';
-import type { MoveSet } from './move-set';
+import type { Ending, MoveSet } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
-import type { Reel, Reeling } from './reel';
+import { drawnOut, type Reel, type Reeling } from './reel';
 import { Remembered } from './remembered';
+import { shuffleBack } from './shuffle';
 import type { Stride } from './stride';
 import type { Move } from './track';
 
 /** Everything that can be asked of his legs. */
-export const LEGS = ['stand', 'walk-forward', 'walk-back', 'crouch', 'jump', 'leap'] as const;
+export const LEGS = ['stand', 'walk-forward', 'walk-back', 'crouch', 'shut', 'shut-low', 'jump', 'over', 'leap', 'won', 'lost'] as const;
 export type AskedLegs = (typeof LEGS)[number];
-/** What takes him off the floor. It runs its course before his legs do anything else. */
-export type Leaving = Extract<AskedLegs, 'jump' | 'leap'>;
+/** What takes him off the floor. It runs its course before his legs do anything else. Over the other man is a jump too. */
+export type Leaving = Extract<AskedLegs, 'jump' | 'over' | 'leap'>;
 /** What his legs do otherwise, for as long as it is held. */
-type Grounded = Exclude<AskedLegs, Leaving>;
+type Grounded = Exclude<AskedLegs, Leaving | Ending>;
 /** They strike when an act needs them for itself, as a kick does, and reel with the rest of him from a blow. They see both through as well. */
 export type Legs = AskedLegs | 'strike' | 'reel';
 
@@ -28,12 +29,15 @@ export interface Held {
 }
 
 /** How long his legs take to pass into each from whatever they were doing. */
-const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, jump: 0.08, leap: 0.08, strike: 0.08, reel: 0.12 };
+const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.09, 'shut-low': 0.09, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3 };
 
 /** Too little of a step to be worth taking. */
 const LEAST_STEP = 0.004;
 
-const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'leap';
+const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'over' || legs === 'leap';
+const isEnding = (legs: Legs): legs is Ending => legs === 'won' || legs === 'lost';
+/** What he does in one place for as long as it lasts, with either foot where his guard has it. */
+const isInPlace = (legs: Legs) => legs === 'stand' || legs === 'crouch' || legs === 'shut' || legs === 'shut-low';
 
 /** How far the floor goes either way from its middle, in metres. */
 export const FLOOR_LIMIT = 4;
@@ -51,17 +55,23 @@ export class LegsLayer {
   private move: Move;
   private time = 0;
   private held: Held = { walk: null, crouch: false };
+  /** Whether he shuts his guard, as a blow is coming. */
+  private braced = false;
   private standsAt = 0;
   /** He takes no step that would end outside it. */
   room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT];
   /** Where the other man stands, forward of where he was put, in metres. */
   other = Infinity;
+  /** Where a jump over the other man would land him, forward of where he was put, if there is one to be had. */
+  beyond: number | null = null;
   private readonly transition = new Transition();
   private readonly early = new Remembered<Leaving>();
   /** How he was held when he last struck or was struck. */
   private struckFrom: Stance = 'standing';
   /** When he is back on his feet from the last blow that took him off them, in seconds from when it landed. */
   private downUntil = 0;
+  /** When he can do something else again after that blow, in the same seconds. */
+  private freeFrom = 0;
 
   constructor(private readonly moves: MoveSet, private readonly onTakeOff: (how: Leaving) => void) {
     this.standing = holding(moves.guard);
@@ -77,12 +87,22 @@ export class LegsLayer {
   get stance(): Stance {
     if (this.current === 'strike' || this.current === 'reel') return this.struckFrom;
     if (this.untilLanding > 0) return 'airborne';
-    return this.current === 'crouch' ? 'low' : 'standing';
+    return this.current === 'crouch' || this.current === 'shut-low' ? 'low' : 'standing';
+  }
+
+  /** Whether they would do something else at once if it were asked of them. */
+  get isFree(): boolean {
+    return !this.isBusy;
   }
 
   /** Seconds until he lands from a jump or leap: none once he has, or if he is in neither. */
   get untilLanding(): number {
     return isLeaving(this.current) ? Math.max(0, (this.moves[this.current]?.lands ?? 0) - this.time) : 0;
+  }
+
+  /** Where he comes down, forward of where he was put, while he is in the air over the other man. */
+  get landsAt(): number | null {
+    return this.current === 'over' && this.untilLanding > 0 ? this.standsAt + this.move.travel : null;
   }
 
   /** Whether a blow has taken him off his feet and he isn't back on them. */
@@ -108,15 +128,33 @@ export class LegsLayer {
 
   steer(held: Held): void {
     this.held = held;
-    const wanted = this.whatIsHeld();
-    if (!this.isBusy && !this.isOutOnAStep && wanted !== this.current) this.enter(wanted);
+    this.doWhatIsHeld();
+  }
+
+  /** Has him shut his guard, or open it again. */
+  brace(braced: boolean): void {
+    if (braced === this.braced) return;
+    this.braced = braced;
+    this.doWhatIsHeld();
   }
 
   /** Jumps or leaps, or remembers to if he has yet to recover from the last one or from a kick. Does nothing if it is no move of his. */
   takeOff(how: Leaving): void {
     if (!this.moves[how]) return;
     if (this.isBusy) this.early.keep(how);
-    else this.enter(how);
+    else this.leave(how);
+  }
+
+  /** Plays how a round ends for him, and stays in that. */
+  end(how: Ending): void {
+    this.enter(how);
+  }
+
+  /** Gives `metres` of ground in two quick steps, unless he is in the middle of something his legs see through. */
+  giveGround(metres: number): void {
+    if (this.isBusy) return;
+    const low = this.stance === 'low';
+    this.play(low ? 'crouch' : 'stand', () => shuffleBack(low ? this.moves.crouched : this.moves.guard, metres * this.shareOf(-metres, this.standsAt)));
   }
 
   /** Puts his feet through the steps that go with what his hands do. */
@@ -124,7 +162,7 @@ export class LegsLayer {
     if (footwork.seenThrough) {
       this.struckFrom = this.stance;
       this.play('strike', () => this.steppingInto(footwork));
-    } else if (this.current === 'stand' || this.current === 'crouch') this.play(this.current, () => this.steppingInto(footwork));
+    } else if (isInPlace(this.current) || this.current === 'reel') this.play(this.stance === 'low' ? 'crouch' : 'stand', () => this.steppingInto(footwork));
     // Held back, he stops for it, at whichever end of the step he is nearer to.
     else if (this.current === 'walk-back') this.play('stand', () => this.steppingInto(footwork), nearerEndOf(this.move.travel));
   }
@@ -137,13 +175,13 @@ export class LegsLayer {
     this.transition.start(atRest(pose), motionOf((ahead) => this.move.sample(time + ahead)), CUTS);
   }
 
-  /** All of him reels from a blow that goes `way`, out of whatever he was doing. Returns for how many seconds. */
-  reel(how: Reel, way: Vec3): number {
+  /** All of him reels from a blow that goes `way`, out of whatever he was doing. He can do something else `stun` seconds from now, or once he is through it. Returns when that is, and when he is through it. */
+  reel(how: Reel, way: Vec3, stun?: number): { free: number; over: number } {
     const [stance, rise] = [this.stance, this.rise];
     this.early.forget();
-    this.play('reel', () => this.reelingBack(how, way, rise));
+    this.play('reel', () => this.reelingBack(how, way, rise, stun));
     this.struckFrom = this.downUntil > 0 ? 'standing' : stance;
-    return this.move.duration;
+    return { free: this.freeFrom, over: this.move.duration };
   }
 
   /** Undoes the end of the last `advance`. */
@@ -156,7 +194,8 @@ export class LegsLayer {
     this.time += deltaSeconds;
     this.transition.advance(deltaSeconds);
     this.early.advance(deltaSeconds);
-    if (isLeaving(this.current) && this.untilLanding === 0 && this.held.crouch) this.enter(this.early.take() ?? 'crouch');
+    if (isLeaving(this.current) && this.untilLanding === 0 && (this.held.crouch || this.braced)) this.goOn(this.whatIsHeld());
+    if (this.current === 'reel' && !this.isBusy) this.leaveIfAsked();
     while (this.time >= this.move.duration) this.finish();
   }
 
@@ -201,7 +240,32 @@ export class LegsLayer {
 
   /** Whether he is in the middle of something his legs see through. */
   private get isBusy(): boolean {
-    return this.current === 'strike' || this.current === 'reel' || isLeaving(this.current);
+    if (this.current === 'reel') return this.time < this.freeFrom;
+    return this.current === 'strike' || isLeaving(this.current) || isEnding(this.current);
+  }
+
+  /** Turns to what is held, unless there is something to see through first. A blow he could shake off he gets over in his own time, if nothing is held. */
+  private doWhatIsHeld(): void {
+    const wanted = this.whatIsHeld();
+    if (this.isBusy || (this.isOutOnAStep && !this.braced) || wanted === this.current) return;
+    if (this.current !== 'reel' || wanted !== 'stand') this.enter(wanted);
+  }
+
+  /** Does what was asked for a little early, or else `otherwise`. */
+  private goOn(otherwise: Grounded): void {
+    if (!this.leaveIfAsked()) this.enter(otherwise);
+  }
+
+  /** Leaves the floor if that was asked for a little early. Returns whether he does. */
+  private leaveIfAsked(): boolean {
+    const how = this.early.take();
+    if (how) this.leave(how);
+    return how !== null;
+  }
+
+  /** Leaves the floor. A jump towards the other man goes over him if it can. */
+  private leave(how: Leaving): void {
+    this.enter(how === 'jump' && this.held.walk === 'forward' && this.beyond !== null ? 'over' : how);
   }
 
   /** Whether there is room to go on from the step he is on with another whole one. */
@@ -210,20 +274,27 @@ export class LegsLayer {
     return (this.move === forward || this.move === back) && this.shareOf(this.move.travel, this.standsAt + this.move.travel) === 1;
   }
 
-  /** Thrown back as far as there is room for. */
-  private reelingBack({ push, create }: Reel, way: Vec3, rise: number): Reeling {
-    const reeling = create(-push * this.shareOf(-push, this.standsAt), way, Math.max(0, rise));
+  /** Thrown the way the blow goes, as far as there is room for. From the floor he is free as soon as he is on his feet, and can be hit again. */
+  private reelingBack({ push, create }: Reel, way: Vec3, rise: number, stun?: number): Reeling {
+    const thrown = way[2] > 0 ? push : -push;
+    const reeling = create(thrown * this.shareOf(thrown, this.standsAt), way, Math.max(0, rise));
     this.downUntil = reeling.downUntil;
-    return reeling;
+    if (this.downUntil > 0) {
+      this.freeFrom = this.downUntil;
+      return reeling;
+    }
+    this.freeFrom = stun ?? reeling.duration;
+    return drawnOut(reeling, this.freeFrom);
   }
 
   /** Whether he is in the middle of the footwork of something quick. Only what takes him off the floor breaks that off. */
   private get isOutOnAStep(): boolean {
-    return (this.current === 'stand' || this.current === 'crouch') && this.move.duration < Infinity;
+    return isInPlace(this.current) && this.move.duration < Infinity;
   }
 
   /** What the held keys ask for, once he stands at `place`. */
   private whatIsHeld(place = this.standsAt): Grounded {
+    if (this.braced) return this.held.crouch ? 'shut-low' : 'shut';
     if (this.held.crouch) return 'crouch';
     const { walk } = this.held;
     return walk && this.shareOf(this.moves.walk[walk].travel, place) > LEAST_STEP ? `walk-${walk}` : 'stand';
@@ -233,10 +304,15 @@ export class LegsLayer {
     switch (legs) {
       case 'stand': return this.standing;
       case 'crouch': return this.crouching;
+      case 'shut': return holding(this.moves.shut.standing);
+      case 'shut-low': return holding(this.moves.shut.low);
       case 'walk-forward': return this.stepWithin(this.moves.walk.forward);
       case 'walk-back': return this.stepWithin(this.moves.walk.back);
       case 'jump':
       case 'leap': return this.asHeld(this.moves[legs] ?? this.moves.jump);
+      case 'over': return this.moves.over.create((this.beyond ?? this.standsAt) - this.standsAt);
+      case 'won':
+      case 'lost': return this.moves.endings[legs];
     }
   }
 
@@ -287,14 +363,14 @@ export class LegsLayer {
   /** Stands him where the move took him, then goes on with whatever is held. */
   private finish(): void {
     const beyond = this.time - this.move.duration;
-    const next = this.early.take() ?? this.whatIsHeld(this.standsAt + this.move.travel);
-    if (next === this.current && this.canRepeat) {
+    const next = this.whatIsHeld(this.standsAt + this.move.travel);
+    if (!this.early.has(() => true) && next === this.current && this.canRepeat) {
       this.standsAt += this.move.travel;
       this.time = beyond;
       return;
     }
     this.time = this.move.duration;
-    this.enter(next);
+    this.goOn(next);
     this.time = beyond;
     this.transition.advance(beyond);
   }

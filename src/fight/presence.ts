@@ -19,6 +19,9 @@ export type Zone = (typeof ZONES)[number];
 /** How hard. */
 export type Force = 'light' | 'heavy';
 
+/** How it comes, which decides the guard that stops it: a man on his feet stops a high one and one from the air, a crouching man a low one. */
+export type Height = 'high' | 'low' | 'flying';
+
 export interface Target {
   zone: Zone;
   shape: Capsule;
@@ -29,6 +32,7 @@ export interface Strike {
   /** Tells one attack of his from the next. */
   id: number;
   force: Force;
+  height: Height;
   /** Whether it is on its way out. Before and after, it hurts nobody. */
   live: boolean;
   shapes: readonly Capsule[];

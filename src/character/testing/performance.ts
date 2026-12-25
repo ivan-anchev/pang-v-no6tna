@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { REELS_FROM_IT } from '../../fight/exchange';
 import { LEADING_FOOT, postureFacing, type Facing } from '../facing';
 import { Animator, type Doing, type Press } from '../motion/animator';
 import { FLOOR_LIMIT, type Held, type Room } from '../motion/legs';
@@ -70,7 +71,7 @@ export class Performer {
         const input = waiting.shift()!;
         if ('press' in input) animator.press(input.press);
         else if ('blow' in input) {
-          if (!animator.isDown) animator.take(input.blow);
+          if (!animator.isDown) animator.take(input.blow, REELS_FROM_IT);
         }
         else animator.steer({ walk: null, crouch: false, ...input.hold });
       }

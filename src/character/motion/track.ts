@@ -66,6 +66,9 @@ export function createRecoil(base: Pose, duration: number, keys: readonly Key[],
   return playing(base, duration, travel, (channel) => courses[channel] ?? throughKeys(valuesOf(channel, framed)));
 }
 
+/** `move` up to a moment of it, and him as he is by then ever after. */
+export const stayingAt = <Kind extends Move>(move: Kind, moment: number): Kind => ({ ...move, duration: Infinity, sample: (time) => move.sample(Math.min(time, moment)) });
+
 const perSecond = (from: Vec3, to: Vec3, seconds: number): Vec3 => [(to[0] - from[0]) / seconds, (to[1] - from[1]) / seconds, (to[2] - from[2]) / seconds];
 
 /** A move made to be repeated: it runs into its own beginning, `travel` metres further on, without slowing down. */

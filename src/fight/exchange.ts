@@ -1,17 +1,31 @@
 import type { Pair, Presence } from './presence';
 import { Referee, type Hit } from './referee';
 
+/** What a blow does to the man it lands on. */
+export type Effect =
+  /** He reels from it. After `stun` seconds he can do something else, or once he is through it if that isn't said. */
+  | { kind: 'reels'; stun?: number }
+  /** He has his guard up, and takes it on his arms. */
+  | { kind: 'guards'; stun: number }
+  /** He goes down and stays there. */
+  | { kind: 'beaten' };
+
+/** Without any rules but those of a hit, he reels from it as it comes. */
+export const REELS_FROM_IT: Effect = { kind: 'reels' };
+
 /** A man in a fight. */
 export interface Combatant {
   /** Where he can be hit and what he strikes with, right now. */
   readonly presence: Presence;
+  /** Whether he is in the middle of a strike. Nothing can land while nobody is. */
+  readonly isStriking: boolean;
   advance: (seconds: number) => void;
   /** Undoes the end of the last `advance`: no more than all of it. */
   takeBack: (seconds: number) => void;
   /** A blow of his has landed. */
   land: () => void;
   /** He has been hit. */
-  take: (hit: Hit) => void;
+  take: (hit: Hit, effect: Effect) => void;
 }
 
 /** How often the men are looked at, in seconds: often enough that a limb goes straight in between. */
@@ -24,11 +38,11 @@ export class Exchange {
   private readonly referee = new Referee();
   /** Seconds left until they move again. */
   private frozen = 0;
-  private seen: Pair<Presence>;
+  /** Where they were at the last look, if anybody was striking. */
+  private seen: Pair<Presence> | null = null;
 
-  constructor(private readonly men: Pair<Combatant>, private readonly onHit: (hit: Hit) => void = () => {}) {
-    this.seen = this.look();
-  }
+  /** `judge` says what each hit does. */
+  constructor(private readonly men: Pair<Combatant>, private readonly judge: (hit: Hit) => Effect) {}
 
   /** Lets `seconds` pass. Returns for how many of them the men moved: none of the time they were frozen. */
   advance(seconds: number): number {
@@ -50,22 +64,23 @@ export class Exchange {
   private step(seconds: number): number {
     const were = this.seen;
     for (const man of this.men) man.advance(seconds);
-    this.seen = this.look();
-    const landing = this.referee.watch(were, this.seen);
+    this.seen = this.men.some(({ isStriking }) => isStriking) ? this.look() : null;
+    // No strike is on its way the moment it starts, so the first look at one misses nothing.
+    const landing = were && this.seen && this.referee.watch(were, this.seen);
     if (!landing) return seconds;
     const over = seconds * (1 - landing.share);
     for (const man of this.men) man.takeBack(over);
-    for (const hit of landing.hits) this.onHit(hit);
+    const effects = landing.hits.map(this.judge);
     // Those who strike land first: two at the same moment both do, before either is knocked out of it.
     for (const { by } of landing.hits) this.men[by].land();
-    for (const hit of landing.hits) this.strike(hit);
+    landing.hits.forEach((hit, i) => this.strike(hit, effects[i]!));
     this.seen = this.look();
     return seconds - over;
   }
 
-  private strike(hit: Hit): void {
+  private strike(hit: Hit, effect: Effect): void {
     this.frozen = Math.max(this.frozen, FREEZE[hit.force]);
-    this.men[hit.on].take(hit);
+    this.men[hit.on].take(hit, effect);
   }
 
   private look(): Pair<Presence> {
