@@ -33,8 +33,8 @@ export interface Lights {
   readonly rims: readonly DirectionalLight[];
   /** Keeps the shadows sharp around whoever is `x` metres along the stage. */
   follow: (x: number) => void;
-  /** Swaps them for a place's. `suns` shine like the key light. */
-  swap: (lamps: Lamps, suns: readonly DirectionalLight[]) => void;
+  /** Swaps them for a place's. */
+  swap: (lamps: Lamps) => void;
   /** Stands them in front of men who face these ways. */
   stand: (lamps: Lamps, facing: readonly Facing[]) => void;
 }
@@ -50,13 +50,13 @@ export function createLights(): Lights {
     key,
     rims,
     follow: (x) => (key.position.x = at.x + wholeTexels(x, at, reach.value)),
-    swap: ({ key: { width, ...sun }, rims: behind, shadowReach }, suns) => {
+    swap: ({ key: { width, ...sun }, rims: behind, shadowReach }) => {
       lampWidth.value = width;
       reach.value = shadowReach;
       const { camera } = key.shadow;
       [camera.left, camera.right, camera.top, camera.bottom] = [-shadowReach, shadowReach, shadowReach, -shadowReach];
       camera.updateProjectionMatrix();
-      for (const light of [key, ...suns]) shine(light, sun);
+      shine(key, sun);
       for (const [i, rim] of rims.entries()) shine(rim, behind[i]!);
     },
     stand: ({ at: places }, facing) => {
