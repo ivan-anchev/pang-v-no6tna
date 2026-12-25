@@ -11,8 +11,8 @@ import { letPageDraw } from '../let-page-draw';
 import { HairOnFace } from '../materials/hair';
 import { createSkinMaterial } from '../materials/skin';
 import { skinRelief } from '../materials/textures';
-import { createEyeball, type EyeLook } from '../props/eyes';
 import { cheekShare } from './cheeks';
+import { Eye } from './eye';
 import { Face } from './face';
 import { CENTIMETRE } from './head-space';
 import type { Likeness } from './load-likeness';
@@ -37,10 +37,10 @@ export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin
     face: { ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) },
   }));
   const detail = new Detail(skin.geometry, coarserSkin(skin.geometry));
-  const eyes: Mesh[] = [];
+  const eyes: Eye[] = [];
   for (const anchor of likeness.eyes) {
     await letPageDraw();
-    eyes.push(placeEyeball(anchor, look.eyes));
+    eyes.push(new Eye(anchor, look.eyes));
   }
   await letPageDraw();
   const insideMouth = new Group().add(
@@ -55,17 +55,11 @@ export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin
     return createHair(strands, hairLook, onFace);
   });
   return {
-    fittings: new Group().add(...eyes, insideMouth, ...hair, ...worn),
+    fittings: new Group().add(...eyes.map(({ object }) => object), insideMouth, ...hair, ...worn),
     insideMouth,
     detail,
     followers: [new Face({ skin, eyes }), cheeks, onFace, ...followers],
   };
-}
-
-function placeEyeball(anchor: Object3D, look: EyeLook): Mesh {
-  const eye = createEyeball(anchor.userData['radius'], look);
-  eye.position.copy(anchor.position);
-  return eye;
 }
 
 /** Moves the skin into character space and ties it to the bones. */

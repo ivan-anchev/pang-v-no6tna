@@ -50,11 +50,12 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const rig = definition.createRig(parts);
   const object = new Group();
   object.name = definition.name;
-  object.scale.setScalar(rig.stature);
   const body = new Group().add(rig.root);
   object.add(body);
   object.updateMatrixWorld(true);
   const skeleton = new Skeleton(BONE_NAMES.map((name) => rig.bones[name]));
+  // Only now: what is bound to the skeleton is measured before he grows, and has to grow with it.
+  object.scale.setScalar(rig.stature);
   const details: Detail[] = [];
   const bind = (geometry: BufferGeometry, material: Material) => {
     const mesh = new SkinnedMesh(geometry, material);

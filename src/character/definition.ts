@@ -8,7 +8,7 @@ import type { HeadSpace } from './head/head-space';
 import type { Swing, Swinging } from './head/swing';
 import type { HairLook } from './materials/hair';
 import type { MoveSet } from './motion/move-set';
-import type { EyeLook } from './props/eyes';
+import type { EyeLook } from './materials/eye';
 import type { Rig } from './rig/rig';
 import type { SkinnedPart } from './skinned-part';
 
