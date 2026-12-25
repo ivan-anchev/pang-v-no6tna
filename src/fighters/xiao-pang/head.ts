@@ -19,8 +19,8 @@ export const HEAD: HeadLook = {
     return {
       regions: {
         scalp: { shine: 0.85, cover: 2, body: 'mass' },
-        // Hairs that escape the comb or thin out along the hairline.
-        loose: { shine: 0.9, cover: 1, body: 'wisps', carry: bun.carrying(flyaway) },
+        // Hairs that escape the comb or thin out along the hairline. Most are short, but the few long ones have to bend smoothly.
+        loose: { shine: 0.9, cover: 1, body: 'wisps', curl: 6, carry: bun.carrying(flyaway) },
         // The length wound up at the back.
         bun: { shine: 0.85, cover: 2, body: 'mass', carry: bun.carrying(hanging) },
         beard: { shine: 0.35, cover: 1, body: 'wisps', carry: cheeks.carrying(cheekShare) },
