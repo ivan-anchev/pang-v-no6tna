@@ -1,5 +1,5 @@
 import type { MoveSet } from '../../../character/motion/move-set';
-import { GUARD } from './guard';
+import { DRAWN_IN, GUARD } from './guard';
 import { IDLE } from './idle';
 import { ATTACKS } from './moves/attacks';
 import { JUMP_BACK, JUMP_FORWARD, LANDED, createJump } from './moves/jump';
@@ -12,6 +12,7 @@ import { WALK_BACK, WALK_FORWARD } from './moves/walk';
 export const MOVES: MoveSet = {
   guard: GUARD,
   crouched: CROUCHED,
+  drawnIn: DRAWN_IN,
   idle: IDLE,
   walk: { forward: WALK_FORWARD, back: WALK_BACK },
   jump: { create: createJump, reach: { held: { forward: JUMP_FORWARD, back: JUMP_BACK }, free: 0 }, lands: LANDED },

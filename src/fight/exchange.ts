@@ -8,6 +8,8 @@ export interface Combatant {
   advance: (seconds: number) => void;
   /** Undoes the end of the last `advance`: no more than all of it. */
   takeBack: (seconds: number) => void;
+  /** A blow of his has landed. */
+  land: () => void;
   /** He has been hit. */
   take: (hit: Hit) => void;
 }
@@ -53,15 +55,17 @@ export class Exchange {
     if (!landing) return seconds;
     const over = seconds * (1 - landing.share);
     for (const man of this.men) man.takeBack(over);
-    for (const hit of landing.hits) this.land(hit);
+    for (const hit of landing.hits) this.onHit(hit);
+    // Those who strike land first: two at the same moment both do, before either is knocked out of it.
+    for (const { by } of landing.hits) this.men[by].land();
+    for (const hit of landing.hits) this.strike(hit);
     this.seen = this.look();
     return seconds - over;
   }
 
-  private land(hit: Hit): void {
+  private strike(hit: Hit): void {
     this.frozen = Math.max(this.frozen, FREEZE[hit.force]);
     this.men[hit.on].take(hit);
-    this.onHit(hit);
   }
 
   private look(): Pair<Presence> {

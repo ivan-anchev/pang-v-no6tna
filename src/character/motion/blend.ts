@@ -14,6 +14,12 @@ export function motionOf(poseIn: (ahead: number) => Pose): Motion {
   return { pose: now, speed: combinePoses([now, poseIn(step)], (a, b) => (b - a) / step) };
 }
 
+/** Not moving at all. */
+export const atRest = (pose: Pose): Motion => ({ pose, speed: mapPose(pose, () => [0, 0, 0]) });
+
+/** How long he takes to be on his way back from a strike that something stopped, in seconds. */
+export const CUTS = 0.07;
+
 /** How high a foot is lifted to get where it should be, and how far off it may be without needing that. */
 const STEP_HEIGHT = 0.035;
 const STEP_WORTH_TAKING = 0.004;

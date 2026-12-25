@@ -1,9 +1,10 @@
 import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
-import { FLOOR_LIMIT, nearestApart, type Facing, type Fighter, type Moment, type Press, type Steering } from './character';
+import { FLOOR_LIMIT, keepApart, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
 import type { Cast, Contender } from './fighters';
 import { Exchange } from './fight/exchange';
+import type { Pair } from './fight/presence';
 import { StageCamera, type View } from './stage/cameras';
 import type { Hud } from './stage/hud';
 import { Picture } from './stage/picture';
@@ -14,7 +15,7 @@ const MAX_PIXEL_RATIO = 2;
 /** Longest step the animation takes after a stall, so a hidden tab never skips through a punch. */
 const LONGEST_FRAME = 0.1;
 /** How far apart two men start, and the furthest they get, in metres. */
-const APART = { start: 1.8, most: 3.4 };
+const APART = { start: 1.6, most: 3.4 };
 
 const NOTHING_HELD: Steering = { walk: null, crouch: false };
 
@@ -22,6 +23,14 @@ const NOTHING_HELD: Steering = { walk: null, crouch: false };
 interface Entrant {
   contender: Contender;
   fighter: Fighter;
+}
+
+/** Two men who stand up to each other. */
+interface Bout {
+  men: Pair<Figure>;
+  exchange: Exchange;
+  /** How near they can get to each other, in metres. */
+  least: number;
 }
 
 /** The studio with one fighter in it or two, filmed for as long as they are there. The keys go to one of them. */
@@ -34,8 +43,8 @@ export class Ring {
   /** Everyone who is dressed, so that he is back at once the next time. */
   private readonly dressed = new Map<Contender, Fighter>();
   private on: readonly Entrant[] = [];
-  /** The blows between them, when they are two. */
-  private exchange: Exchange | null = null;
+  /** The two men and the blows between them, when they are two. */
+  private bout: Bout | null = null;
   /** Who the keys go to, out of those. */
   private played = 0;
   /** Whether they are held at one moment. */
@@ -161,29 +170,22 @@ export class Ring {
 
   /** One man stands in the middle, and two stand up to each other. `facing` turns a man who is alone. */
   private takePlaces(facing: Facing | null): void {
+    const [one, other] = this.on.map(({ fighter }) => fighter.figure);
+    const least = one && other ? nearestApart(one, other) : 0;
     const side = this.on.length > 1 ? APART.start / 2 : 0;
     for (const { contender, fighter } of this.on) {
       const faces = side > 0 ? contender.faces : (facing ?? contender.faces);
       fighter.takePlace(faces === 'right' ? -side : side, faces);
     }
-    this.keepApart();
-    const [one, other] = this.on.map(({ fighter }) => fighter.figure);
-    this.exchange = one && other ? new Exchange([one, other], ({ on, zone }) => this.zones.flash(on, zone)) : null;
+    this.bout = one && other ? { men: [one, other], least, exchange: new Exchange([one, other], ({ on, zone }) => this.zones.flash(on, zone)) } : null;
+    this.keepInPlace();
     this.stage.light(this.on.map(({ fighter }) => fighter.figure.facing));
   }
 
-  /** Neither may walk into the other's guard, nor so far off that one picture can't hold both. */
-  private keepApart(): void {
-    for (const [i, { fighter: { figure } }] of this.on.entries()) {
-      const opponent = this.on[1 - i]?.fighter.figure;
-      if (!opponent) {
-        figure.keepWithin(-FLOOR_LIMIT, FLOOR_LIMIT);
-        continue;
-      }
-      const [other, least] = [opponent.place, nearestApart(figure.guardReach, opponent.guardReach)];
-      if (figure.facing === 'right') figure.keepWithin(Math.max(-FLOOR_LIMIT, other - APART.most), other - least);
-      else figure.keepWithin(other + least, Math.min(FLOOR_LIMIT, other + APART.most));
-    }
+  /** Neither may walk into the other, nor so far off that one picture can't hold both, nor off the floor. */
+  private keepInPlace(): void {
+    if (this.bout) keepApart(this.bout.men, { least: this.bout.least, most: APART.most, floor: FLOOR_LIMIT });
+    else for (const { fighter } of this.on) fighter.figure.keepWithin(-FLOOR_LIMIT, FLOOR_LIMIT);
   }
 
   /** Holds whoever has the keys at one moment, and the other where he stands. */
@@ -218,9 +220,9 @@ export class Ring {
 
   /** Lets `seconds` go by. Two men stand still for some of it when a blow lands, and so does all that hangs on them. */
   private goOn(seconds: number): void {
-    this.keepApart();
-    if (!this.exchange) for (const { fighter } of this.on) fighter.figure.advance(seconds);
-    const moved = this.exchange?.advance(seconds) ?? seconds;
+    this.keepInPlace();
+    if (!this.bout) for (const { fighter } of this.on) fighter.figure.advance(seconds);
+    const moved = this.bout?.exchange.advance(seconds) ?? seconds;
     for (const { fighter } of this.on) fighter.show(moved);
   }
 

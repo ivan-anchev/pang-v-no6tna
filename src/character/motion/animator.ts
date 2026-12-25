@@ -1,6 +1,7 @@
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { addPose, type Pose } from '../rig/pose';
 import { HandsLayer, type Underway } from './hands';
+import { drawnIn } from './drawn-in';
 import { Heft } from './heft';
 import { Idling } from './idle';
 import { LegsLayer, type AskedLegs, type Held, type Leaving, type Legs, type Room } from './legs';
@@ -79,9 +80,10 @@ export class Animator {
     else this.hands.start(press);
   }
 
-  /** Says how far he may go. */
-  keepWithin(room: Room): void {
+  /** Says how far he may go, and where the other man stands, if there is one. */
+  keepWithin(room: Room, other = Infinity): void {
     this.legs.room = room;
+    this.legs.other = other;
   }
 
   /** Says what is held. */
@@ -92,6 +94,12 @@ export class Animator {
   /** A blow breaks off whatever he is doing. */
   take(blow: Blow): void {
     this.hands.breakOff(this.legs.reel(reelFrom(this.moves.reels, blow, this.legs.stance), blow.way));
+  }
+
+  /** His blow has landed and goes no further: he goes on from where it is on its way back, `time` seconds into it. */
+  pullBack(time: number): void {
+    this.legs.cutTo(time);
+    this.hands.cutTo(time);
   }
 
   /** Undoes the end of the last `advance`: no more than all of it. How his weight swings is left as it is, as that hardly shows. */
@@ -120,7 +128,7 @@ export class Animator {
   }
 
   pose(): Pose {
-    return this.idling.apply(this.heft.weighDown(this.bearing()));
+    return drawnIn(this.idling.apply(this.heft.weighDown(this.bearing())), this.moves.drawnIn, this.legs.other - this.whereabouts);
   }
 
   private get isStriking(): boolean {

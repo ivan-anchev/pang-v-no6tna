@@ -1,20 +1,21 @@
-import { additionTo, onTheSpot, type Act } from '../../../../character/motion/act';
+import { additionTo, leansInto, type Act } from '../../../../character/motion/act';
 import { createLunge } from '../../../../character/motion/lunge';
-import { createMove, throughTheChain } from '../../../../character/motion/track';
+import { strikesFrom } from '../../../../character/motion/range';
+import { createMove, throughTheChain, type Key } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
 import { CROUCHED, TUCKED } from './stances';
 
-/** A quick straight with his free hand: hips through, shoulder up by his chin, and the fist last. */
+/** A quick straight into the other man's face with his free hand: hips through, shoulder up by his chin, and the fist last. */
 export const LIGHT_REACH: Pose = {
   ...GUARD,
-  hips: [0.01, 0.958, 0.055],
+  hips: [0.01, 0.962, 0.055],
   hipsTurn: [0, -0.06, 0],
-  torsoTurn: [0.1, 0.6, -0.03],
+  torsoTurn: [0.12, 0.62, -0.03],
   neckTurn: [0.04, -0.22, 0],
   headTurn: [0, -0.28, 0.02],
   shoulderR: [0.13, 0.2, 0],
-  upperArmR: [1.22, 0.05, 0.75],
+  upperArmR: [0.99, 0.32, 0.75],
   forearmR: [0.2, -0.95, 0],
   handR: [0, 0, 0],
   shoulderL: [0.06, -0.04, 0],
@@ -59,20 +60,27 @@ export const AIRBORNE_LIGHT_REACH: Pose = {
 
 const COCKED = 0.03;
 /** When his hips are through, and how long each further link of the arm takes after the one before. */
-const [HIPS_THROUGH, LINK] = [0.076, 0.0075];
+const [HIPS_THROUGH, LINK] = [0.087, 0.004];
 const DURATION = 0.3;
 
-const punchFrom = (base: Pose, reach: Pose) => {
-  const cocked: PartialPose = { hipsTurn: [base.hipsTurn[0], base.hipsTurn[1] - 0.06, base.hipsTurn[2]], upperArmR: [base.upperArmR[0] - 0.05, base.upperArmR[1] - 0.05, base.upperArmR[2]] };
-  return additionTo(base, createMove(base, DURATION, [{ time: COCKED, pose: cocked }, ...throughTheChain(HIPS_THROUGH, LINK, reach)]));
+const punchFrom = (base: Pose, reach: Pose, onTheWay: readonly Key[] = []) => {
+  const cocked: PartialPose = { hipsTurn: [base.hipsTurn[0], base.hipsTurn[1] - 0.06, base.hipsTurn[2]] };
+  return additionTo(base, createMove(base, DURATION, [{ time: COCKED, pose: cocked }, ...throughTheChain(HIPS_THROUGH, LINK, reach), ...onTheWay].sort((a, b) => a.time - b.time)));
 };
 
-const LUNGE = { thrown: 0.088, lands: 0.1, leaves: 0.13, over: DURATION, hips: 0.21, foot: 0.27, heel: 0.22 };
-const LOW_LUNGE = { ...LUNGE, hips: 0.163, foot: 0.19, heel: 0 };
+/** From his cheek to the other man's face and back, his fist stays on its own side of the other's guard. */
+const ON_ITS_SIDE: readonly Key[] = [
+  { time: 0.043, pose: { upperArmR: [1.11, -0.195, 0.615], forearmR: [1.475, 0.275, 0] } },
+  { time: 0.066, pose: { upperArmR: [0.955, 0.11, 0.64], forearmR: [1.015, -0.525, 0] } },
+  { time: 0.152, pose: { upperArmR: [1.115, 0.505, 0.635], forearmR: [0.34, -0.77, 0] } },
+];
+
+const LUNGE = { thrown: 0.085, lands: 0.09, leaves: 0.13, over: DURATION, hips: 0.14, foot: 0.15, heel: 0.12 };
+const LOW_LUNGE = { ...LUNGE, thrown: 0.088, lands: 0.1, hips: 0.08, foot: 0.09, heel: 0 };
 
 export const LIGHT: Act = {
-  standing: punchFrom(GUARD, LIGHT_REACH),
+  standing: punchFrom(GUARD, LIGHT_REACH, ON_ITS_SIDE),
   low: punchFrom(CROUCHED, LOW_LIGHT_REACH),
   airborne: punchFrom(TUCKED, AIRBORNE_LIGHT_REACH),
-  footwork: { standing: onTheSpot(createLunge(GUARD, LUNGE)), low: onTheSpot(createLunge(CROUCHED, LOW_LUNGE)) },
+  footwork: { standing: leansInto(createLunge(GUARD, LUNGE), LUNGE.hips, strikesFrom('light', 'standing') - LUNGE.hips), low: leansInto(createLunge(CROUCHED, LOW_LUNGE), LOW_LUNGE.hips, strikesFrom('light', 'low') - LOW_LUNGE.hips) },
 };

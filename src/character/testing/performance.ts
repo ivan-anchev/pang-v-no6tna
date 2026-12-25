@@ -59,10 +59,10 @@ export class Performer {
     })) as Joints;
   }
 
-  /** Plays inputs from the idle, with samples close enough together to see any jolt. He goes no further than `room` lets him. */
-  perform(inputs: readonly Input[], seconds: number, facing = this.waysRound.straight, room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT]): Sample[] {
+  /** Plays inputs from the idle, with samples close enough together to see any jolt. He goes no further than `room` lets him, and the other man stands `other` metres in front of him. */
+  perform(inputs: readonly Input[], seconds: number, facing = this.waysRound.straight, room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT], other = Infinity): Sample[] {
     const animator = new Animator(this.moves);
-    animator.keepWithin(room);
+    animator.keepWithin(room, other);
     const waiting = [...inputs];
     return Array.from({ length: Math.round(seconds * SAMPLE_RATE) }, (_, i) => {
       const time = i / SAMPLE_RATE;

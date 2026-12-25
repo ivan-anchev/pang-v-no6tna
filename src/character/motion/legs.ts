@@ -2,7 +2,7 @@ import type { Vec3 } from '../../geometry/sdf';
 import type { Pose } from '../rig/pose';
 import { movedForward } from '../rig/pose-space';
 import type { Footwork, Stance } from './act';
-import { Transition, motionOf, type Motion } from './blend';
+import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
 import type { Step } from './box-step';
 import type { MoveSet } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
@@ -54,6 +54,8 @@ export class LegsLayer {
   private standsAt = 0;
   /** He takes no step that would end outside it. */
   room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT];
+  /** Where the other man stands, forward of where he was put, in metres. */
+  other = Infinity;
   private readonly transition = new Transition();
   private readonly early = new Remembered<Leaving>();
   /** How he was held when he last struck or was struck. */
@@ -103,10 +105,18 @@ export class LegsLayer {
   stepAlong(footwork: Footwork): void {
     if (footwork.seenThrough) {
       this.struckFrom = this.stance;
-      this.play('strike', () => this.asHeld(footwork));
-    } else if (this.current === 'stand' || this.current === 'crouch') this.play(this.current, () => this.asHeld(footwork));
+      this.play('strike', () => this.steppingInto(footwork));
+    } else if (this.current === 'stand' || this.current === 'crouch') this.play(this.current, () => this.steppingInto(footwork));
     // Held back, he stops for it, at whichever end of the step he is nearer to.
-    else if (this.current === 'walk-back') this.play('stand', () => this.asHeld(footwork), nearerEndOf(this.move.travel));
+    else if (this.current === 'walk-back') this.play('stand', () => this.steppingInto(footwork), nearerEndOf(this.move.travel));
+  }
+
+  /** Stops the steps of a strike where they are, and goes on with them from `time`. */
+  cutTo(time: number): void {
+    if (this.current !== 'strike' && !this.isOutOnAStep) return;
+    const { pose } = motionOf((ahead) => this.poseIn(ahead));
+    this.time = time;
+    this.transition.start(atRest(pose), motionOf((ahead) => this.move.sample(time + ahead)), CUTS);
   }
 
   /** All of him reels from a blow that goes `way`, out of whatever he was doing. Returns for how many seconds. */
@@ -147,7 +157,7 @@ export class LegsLayer {
       this.struckFrom = this.stance;
       this.current = 'strike';
     } else if (this.current !== 'stand' && this.current !== 'crouch') return;
-    this.move = this.asHeld(footwork);
+    this.move = this.steppingInto(footwork);
     this.time = time;
   }
 
@@ -215,8 +225,20 @@ export class LegsLayer {
   }
 
   private asHeld({ create, reach }: Stride): Move {
-    const { walk } = this.held;
-    const distance = walk === null ? reach.free : reach.held[walk];
+    return this.goingBy(this.distanceHeld(reach), create);
+  }
+
+  /** As far as it takes to have the other man where he can strike him best, or a little back from him. */
+  private steppingInto({ create, reach, strikesFrom, givesWay }: Footwork): Move {
+    const missing = Math.max(this.other - this.standsAt - strikesFrom, -givesWay);
+    return this.goingBy(Math.min(this.distanceHeld(reach), missing), create);
+  }
+
+  private distanceHeld({ held, free }: Stride['reach']): number {
+    return this.held.walk === null ? free : held[this.held.walk];
+  }
+
+  private goingBy(distance: number, create: Stride['create']): Move {
     return create(distance * this.shareOf(distance, this.standsAt));
   }
 

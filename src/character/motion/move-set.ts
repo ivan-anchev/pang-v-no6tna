@@ -29,6 +29,8 @@ export interface Leap extends Flight {
 export interface MoveSet {
   guard: Pose;
   crouched: Pose;
+  /** His guard when the other man is right in front of him. */
+  drawnIn: Pose;
   /** What goes on top of all of it, so that he is never quite still. */
   idle: Sway;
   walk: Record<'forward' | 'back', Step>;

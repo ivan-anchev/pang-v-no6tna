@@ -1,6 +1,6 @@
 import type { Pose } from '../rig/pose';
 import { nothingFor, type Act, type Footwork, type Stance } from './act';
-import { Transition, motionOf, type FromHisLips } from './blend';
+import { CUTS, Transition, atRest, motionOf, type FromHisLips } from './blend';
 import type { Leaving } from './legs';
 import type { ActName, Hands, MoveSet } from './move-set';
 import { Remembered } from './remembered';
@@ -24,7 +24,7 @@ const KNOCKED_AWAY: FromHisLips = { follows: 0.05, takes: 0.09 };
 
 /** When each lets the others in before it is over, in seconds from its start. */
 const GIVES_WAY: Record<Exclude<Hands, 'guard'>, Partial<Record<ActName, number>>> = {
-  light: { light: 0.15, heavy: 0.15 },
+  light: { light: 0.18, heavy: 0.18 },
   heavy: {},
   trick: { light: 0, heavy: 0 },
   'open-arms': { light: 0, heavy: 0, trick: 0 },
@@ -86,6 +86,13 @@ export class HandsLayer {
       this.take('reel', 0);
       this.addition = nothingFor(seconds);
     });
+  }
+
+  /** Stops what he does where it is, and goes on with it from `time`. */
+  cutTo(time: number): void {
+    const { pose } = motionOf((ahead) => this.additionIn(ahead));
+    this.time = time;
+    this.transition.start(atRest(pose), motionOf((ahead) => this.sample(time + ahead, ahead)), CUTS);
   }
 
   /** Undoes the end of the last `advance`. */

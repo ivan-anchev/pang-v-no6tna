@@ -3,7 +3,7 @@ import { combinePoses, type Pose } from '../../../../character/rig/pose';
 import { further } from '../../../../character/rig/pose-space';
 import { nothingFor, stepsInto, type Act, type Addition } from '../../../../character/motion/act';
 import { footsteps } from '../../../../character/motion/courses';
-import { RANGE } from '../../../../character/motion/range';
+import { RANGE, strikesFrom } from '../../../../character/motion/range';
 import { ThrownLeg, guardOnChest } from '../../../../character/motion/thrown-leg';
 import { courseThrough, createMove, type Key, type Move } from '../../../../character/motion/track';
 import { GUARD } from '../guard';
@@ -125,11 +125,14 @@ function flyingKick(): Addition {
   };
 }
 
+/** A kick needs room to unfold: with the other man right in front of him he hops back this far at the most for it, in metres. */
+const MAKES_ROOM = 0.32;
+
 /** Two quick steps with the front foot, and out of them the back leg goes up into a kick at head height. */
 export const KICK: Act = {
   standing: nothingFor(DURATION),
   low: nothingFor(DURATION),
   airborne: flyingKick(),
   airTime: FLYING_AIR_TIME,
-  footwork: { standing: stepsInto(createHighKick, RANGE.heavy.standing.steps), low: stepsInto(createSweep, RANGE.heavy.low.steps) },
+  footwork: { standing: stepsInto(createHighKick, RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing'), MAKES_ROOM), low: stepsInto(createSweep, RANGE.heavy.low.steps, strikesFrom('heavy', 'low'), MAKES_ROOM) },
 };

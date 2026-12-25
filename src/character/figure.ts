@@ -12,7 +12,6 @@ import type { MoveSet } from './motion/move-set';
 import type { Pose } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
-import { guardReach } from './standing-apart';
 import { blowsFacing, type Blows } from './striking';
 
 /** What is being held down right now, as the side camera sees it. */
@@ -23,8 +22,6 @@ export interface Steering {
 
 /** A man as he moves about the stage, without anything there is to see of him: his skeleton, what it does, and what can hit and be hit. */
 export class Figure implements Combatant {
-  /** How far in front of him his hands and what they hold come while he keeps his guard, on his feet or down, in metres. */
-  readonly guardReach: number;
   private readonly animator: Animator;
   private readonly targets: readonly TargetPart[];
   private readonly blows = new Map<Facing, Record<Force, Blows>>();
@@ -35,7 +32,6 @@ export class Figure implements Combatant {
   constructor(readonly rig: Rig, private readonly moves: MoveSet, private readonly body: readonly BodyPart[]) {
     this.animator = new Animator(moves);
     this.targets = targetsOn(body);
-    this.guardReach = guardReach(rig, moves);
     this.faces = LEADING_FOOT.right === rig.guards ? 'right' : 'left';
     this.takePlace(0, this.faces);
   }
@@ -50,15 +46,15 @@ export class Figure implements Combatant {
 
   /** Where along the stage he is, in metres. */
   get place(): number {
-    return this.stood + TOWARDS[this.faces] * this.animator.whereabouts;
+    return this.stood + TOWARDS[this.faces] * this.animator.whereabouts * this.rig.stature;
   }
 
   /** How far he is above where he stands in his guard, in metres; negative when he is down. */
   get rise(): number {
-    return this.animator.rise;
+    return this.animator.rise * this.rig.stature;
   }
 
-  /** How far forward his rig has to be put from where he was, in metres. */
+  /** How far forward his rig has to be put from where he was, before he is scaled to his stature, in metres. */
   get ahead(): number {
     return this.animator.place;
   }
@@ -71,6 +67,15 @@ export class Figure implements Combatant {
   get presence(): Presence {
     const placed = this.placing();
     return { targets: this.targets.map(({ zone, part }) => ({ zone, shape: placed(part) })), strike: this.strikeAs(placed) };
+  }
+
+  /** Where he can be hit as he stands ready in the middle of the stage, and as he crouches there. He is left like that. */
+  outlines(facing: Facing): readonly (readonly Capsule[])[] {
+    this.takePlace(0, facing);
+    return (['stand', 'crouch'] as const).map((legs) => {
+      this.seek({ ...AT_REST, legs });
+      return this.presence.targets.map(({ shape }) => shape);
+    });
   }
 
   /** Stands him ready somewhere along the stage. */
@@ -90,10 +95,11 @@ export class Figure implements Combatant {
     this.animator.steer({ walk: walk && (walk === this.faces ? 'forward' : 'back'), crouch });
   }
 
-  /** Says between which two places along the stage he has to stay. */
-  keepWithin(least: number, most: number): void {
-    const [a, b] = [least, most].map((place) => (place - this.stood) * TOWARDS[this.faces]) as [number, number];
-    this.animator.keepWithin([Math.min(a, b), Math.max(a, b)]);
+  /** Says between which two places along the stage he has to stay, and where the other man is, if he has one in front of him. */
+  keepWithin(least: number, most: number, other?: number): void {
+    const forward = (place: number) => ((place - this.stood) * TOWARDS[this.faces]) / this.rig.stature;
+    const [a, b] = [forward(least), forward(most)];
+    this.animator.keepWithin([Math.min(a, b), Math.max(a, b)], other === undefined ? Infinity : forward(other));
   }
 
   /** Puts him at an exact moment, where he was put. */
@@ -109,6 +115,13 @@ export class Figure implements Combatant {
 
   takeBack(seconds: number): void {
     this.animator.takeBack(seconds);
+    this.applyPose();
+  }
+
+  land(): void {
+    const { hands, stance, time } = this.animator.underway;
+    if (hands !== 'light' && hands !== 'heavy') return;
+    this.animator.pullBack(this.blows.get(this.faces)![hands].when[stance].backFrom(time));
     this.applyPose();
   }
 
@@ -132,14 +145,20 @@ export class Figure implements Combatant {
   /** Takes parts of him from the bind pose to where they are on the stage. */
   private placing(): (part: BodyPart) => Capsule {
     const towards = TOWARDS[this.faces];
+    const onStage = new Matrix4().makeBasis(new Vector3(0, 0, -towards), new Vector3(0, 1, 0), new Vector3(towards, 0, 0))
+      .scale(new Vector3().setScalar(this.rig.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(this.stood, 0, 0));
     const carried = new Map<BoneName, Matrix4>();
-    const onStage = (bone: BoneName, at: Vec3): Vec3 => {
-      const matrix = carried.get(bone) ?? this.rig.carriedBy(bone);
+    const carriedBy = (bone: BoneName): Matrix4 => {
+      const matrix = carried.get(bone) ?? this.rig.carriedBy(bone).premultiply(onStage);
       carried.set(bone, matrix);
-      const { x, y, z } = new Vector3(...at).applyMatrix4(matrix);
-      return [this.stood + towards * (z + this.ahead), y, -towards * x];
+      return matrix;
     };
-    return ({ bone, from, to, fromRadius, toRadius }) => ({ from: onStage(bone, from), to: onStage(bone, to), fromRadius, toRadius });
+    return ({ bone, from, to, fromRadius, toRadius }) => {
+      const matrix = carriedBy(bone);
+      const at = (point: Vec3): Vec3 => new Vector3(...point).applyMatrix4(matrix).toArray();
+      const scale = matrix.getMaxScaleOnAxis();
+      return { from: at(from), to: at(to), fromRadius: fromRadius * scale, toRadius: toRadius * scale };
+    };
   }
 
   /** Turns a way on the stage into one his poses are written in: the rig mirrors them for a man who guards with his right, and again when his feet are switched. */

@@ -1,4 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { blend } from '../../geometry/vec';
 import type { Channel, Pose } from '../rig/pose';
 import { chestPlace } from '../rig/trunk';
 
@@ -10,6 +11,13 @@ export const seenFromChest = (pose: Pose): Pose => withHandMoved(pose, chestPlac
 
 /** The other way round: puts the hand of a pose from `seenFromChest` back in front of his chest. */
 export const backOnChest = (pose: Pose): Pose => withHandMoved(pose, chestPlace(pose));
+
+/** `pose` with its guarding hand part of the way, from 0 to 1, to where `other` has it in front of his chest. */
+export function handTowards(pose: Pose, other: Pose, share: number): Pose {
+  const [from, to] = [seenFromChest(pose), seenFromChest(other)];
+  const moved = Object.fromEntries([HAND.place, ...HAND.ways].map((channel) => [channel, blend(from[channel], to[channel], share)]));
+  return backOnChest({ ...pose, ...moved });
+}
 
 function withHandMoved(pose: Pose, move: Matrix4): Pose {
   const turn = new Quaternion().setFromRotationMatrix(move);

@@ -85,9 +85,6 @@ interface Fixture {
   at: Vec3;
 }
 
-/** How thick his fingers are round the line through their joints, in metres. */
-const FINGER_THICKNESS = 0.012;
-
 /** What his arms hang from. */
 interface Shoulders {
   chest: Quaternion;
@@ -116,8 +113,8 @@ export class Rig {
   /** For a right hand, like his poses. */
   private readonly lettingGo: FingerTurns;
 
-  /** `lettingGo` is for the hand that is free. */
-  constructor(fingers: Record<Side, FingerPoints>, lettingGo: FingerTurns, private readonly holding: Holding) {
+  /** `lettingGo` is for the hand that is free. All of him is posed as if he were as tall as the skeleton: whoever puts him on the stage scales him by `stature`, and only his head is kept from growing with it. */
+  constructor(fingers: Record<Side, FingerPoints>, lettingGo: FingerTurns, private readonly holding: Holding, readonly stature: number) {
     this.lettingGo = holding.hand === 'L' ? lettingGo : inMirror(lettingGo);
     this.bones = createBones(fingers);
     this.arms = {
@@ -178,9 +175,9 @@ export class Rig {
     return this.placement(bone).multiply(this.bindInverses[bone]);
   }
 
-  /** How far in front of him his hands and what is in them come, as he is posed, in metres. */
-  handsReach(): number {
-    return FINGER_THICKNESS + Math.max(...this.handled.map(({ bone, at }) => new Vector3(...at).applyMatrix4(this.carriedBy(bone)).z));
+  /** Where the joints and tips of his fingers and the ends of what he holds are, as he is posed. */
+  handsAt(): Vector3[] {
+    return this.handled.map(({ bone, at }) => new Vector3(...at).applyMatrix4(this.carriedBy(bone)));
   }
 
   /** Where the middle of something soft would be if it never lagged behind him. */
@@ -225,6 +222,7 @@ export class Rig {
     for (const [bone, share] of BENDS) this.bones[bone].quaternion.setFromEuler(turnOf(bend, share));
     neck.quaternion.setFromEuler(turnOf(pose.neckTurn));
     head.quaternion.setFromEuler(turnOf(pose.headTurn));
+    head.scale.setScalar(1 / this.stature);
   }
 
   /** How much too high his hips are for the feet he stands on to be where they should. One in the air doesn't hold him down. */

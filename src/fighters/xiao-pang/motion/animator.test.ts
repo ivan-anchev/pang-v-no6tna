@@ -139,16 +139,18 @@ describe.each(['light', 'heavy'] as const)('the punching arm in the %s attack', 
     expect(Math.max(...jerks)).toBeLessThan(0.17);
   });
 
-  it('reaches out level from the shoulder, the fist no higher than it', () => {
+  it('reaches out from the shoulder: level into his body, or up at his face', () => {
     const { upperArmR: shoulder, forearmR: elbow, handR: fist } = frames[straightest]!;
-    expect(Math.abs(elbow.y - shoulder.y)).toBeLessThan(0.08);
-    expect(fist.y).toBeLessThan(shoulder.y);
-    expect(fist.y).toBeGreaterThan(shoulder.y - 0.15);
+    const [lowest, highest] = attack === 'light' ? [0.15, 0.25] : [-0.15, 0];
+    expect(fist.y - shoulder.y).toBeGreaterThan(lowest);
+    expect(fist.y - shoulder.y).toBeLessThan(highest);
+    // The elbow stays in line between the two.
+    expect(Math.abs(elbow.y - (shoulder.y + fist.y) / 2)).toBeLessThan(0.08);
   });
 });
 
-/** The most he may slow down and speed up again on the way back, in radians and in metres a second, and how suddenly a joint may be turned. A light throws his weight out and back in a third of a second, so his guarding arm is shaken a little. */
-const WAYS_BACK = [['light', { turning: 0.75, jolt: 180, moving: 0.28 }], ['heavy', { turning: 0.35, jolt: 60, moving: 0.2 }]] as const;
+/** The most he may slow down and speed up again on the way back, in radians and in metres a second, and how suddenly a joint may be turned. A light throws his weight out and back in a third of a second, so his guarding arm is shaken a little, and his fist comes back round the other man's guard, at up to 6 m a second. */
+const WAYS_BACK = [['light', { turning: 0.75, jolt: 180, moving: 0.4 }], ['heavy', { turning: 0.35, jolt: 60, moving: 0.2 }]] as const;
 
 describe.each(WAYS_BACK)('the way back from the %s attack', (attack, most) => {
   const { joints, points } = speedsAfterReach(attack);

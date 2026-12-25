@@ -50,6 +50,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const rig = definition.createRig(parts);
   const object = new Group();
   object.name = definition.name;
+  object.scale.setScalar(rig.stature);
   const body = new Group().add(rig.root);
   object.add(body);
   object.updateMatrixWorld(true);

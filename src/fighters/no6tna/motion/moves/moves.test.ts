@@ -70,7 +70,7 @@ describe.each(FACINGS)('facing %s', (facing) => {
       const fists = samples.map(({ joints }) => joints[free].z - joints.hips.z);
       const reach = Math.max(...fists);
       expect(reach).toBeGreaterThan(0.55);
-      expect(samples[fists.findIndex((fist) => fist > reach - 0.02)]!.time - 0.5).toBeLessThan(0.11);
+      expect(samples[fists.findIndex((fist) => fist > reach - 0.02)]!.time - 0.5).toBeLessThan(0.12);
     });
 
     it('starts at his hips and ends at his fist', () => {

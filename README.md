@@ -5,7 +5,7 @@ A browser prototype of two fighters for a side-camera fighting game, alone or fa
 - **Xiao Pang** stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, throws a quick straight right and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air.
 - **No6tna** stands across from him in a T-shirt with one sleeve pushed up, shorts and trainers, with a smouldering joint between the finger and thumb of his right hand. He is lighter on his feet, jabs with his free left hand, and for his heavy takes two quick steps and kicks at head height. The same kick is a sweep from a crouch and a flying kick in a jump. And he takes a hit from the joint whenever there is a moment for it.
 
-Xiao Pang has the left side of the stage and No6tna the right. Together, neither can walk through the other, and whoever has the keys can hit the one who stands in his guard. See [Hits](#hits).
+Xiao Pang has the left side of the stage and No6tna the right. Neither can walk through the other: they can stand right up to each other, until their bodies all but touch, and draw their front hands in as they get there. Whoever has the keys can hit the one who stands in his guard. See [Hits](#hits).
 
 ## Run it
 
@@ -41,8 +41,8 @@ The heads come from private files that are not in this repository. Without a fig
 | `W` or `↑` | Jump, or jump back or forward with a walk key held |
 | `I` | Xiao Pang's split leap: forward, or on the spot with back held. No6tna has none, so for him the key does nothing and has no button |
 | `S` or `↓` | Crouch while held |
-| `J` | Light: a quick punch, with a lunge out over the front foot and back when he is on the floor |
-| `K` | Heavy: Xiao Pang's overhand punch out of a quick step, No6tna's kick out of a double one. With back held he throws it on the spot |
+| `J` | Light: a quick punch into the other man's face, or at his belt from a crouch. He leans in only as far as it takes to reach him |
+| `K` | Heavy: Xiao Pang's overhand punch out of a quick step, No6tna's kick out of a double one. He only steps as far as he has to, and gives way a little when the other is right in front of him. With back held he throws it on the spot |
 | `L` | His own trick: a smoke for Xiao Pang, a hit from the joint for No6tna. A strike, a jump or a leap breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
 | `5` `6` `7` | Xiao Pang, No6tna, both together |
@@ -82,7 +82,7 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `figure.ts` is a man as he moves about the stage, with nothing there is to see of him: enough to play a fight in a test.
 - `src/fight/` holds the rules of a hit, for any two men. See [Hits](#hits).
 - `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them.
-- `src/ring.ts` puts one fighter or both on the page, keeps two of them apart by how far each one's guard reaches (`src/character/standing-apart.ts`), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
+- `src/ring.ts` puts one fighter or both on the page, keeps two of them from walking into each other (`src/character/standing-apart.ts` works out how near their bodies let them), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
 - `src/stage/` is the studio, its lights, the cameras and the on-screen controls. `stage/picture.ts` is how a picture is taken. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
 - `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair.
@@ -95,7 +95,7 @@ A fighter is a `FighterDefinition` in `src/fighters/<name>/index.ts`:
 |---|---|
 | `name`, `title`, `trick` | What the address and `local-assets/` call him, what the page calls him, and what the button calls his own trick |
 | `partsUrl` | Where to load the geometry baked from his `parts.ts`, which lists every part of him made in code |
-| `createRig` | The shared skeleton with his hands on it, and which of them holds something |
+| `createRig` | The shared skeleton with his hands on it, which of them holds something, and how tall he is. `HEIGHT` in his `stature.ts` is one number, upright and barefoot: his legs, trunk and arms follow it, and his head stays as big as it is. Clothes don't have to be draped again for it |
 | `moves` | His `MoveSet`: poses and timings for everything the legs and hands can do. A leap is optional: without one its key does nothing and its button isn't shown |
 | `body` | The round shapes he is built on, his head among them. They are also where he can be hit |
 | `flesh` | How freely his belly and chest give |
@@ -114,9 +114,9 @@ Poses are written once, for a man who guards with his left hand and has his left
 
 `src/fight/` decides who hit whom, where, how hard and from which side. It knows nothing of the page, a clock or chance: shown the same men in the same places, it always says the same.
 
-- Each man says where he can be hit (head, chest, belly and legs, as shapes on his bones) and what he strikes with (`Presence`). His arms stop nothing. A fist, or a foot with its shin, counts from when it sets out until it is as far out as it gets. `motion/strike-window.ts` finds that in the move itself, so a changed attack needs no numbers changed here.
+- Each man says where he can be hit (head, chest, belly and legs, as shapes on his bones) and what he strikes with (`Presence`). His forearms and hands stop nothing, and his upper arms count as his chest. A fist, or a foot with its shin, counts from when it sets out until it is as far out as it gets. `motion/strike-window.ts` finds that in the move itself, so a changed attack needs no numbers changed here.
 - `Referee` follows both men from one look to the next, along the whole way they went. Each attack lands once, on the zone it reaches first.
-- `Exchange` moves the men on in steps of 1/240 s, so a hit is the same at any frame rate. It stops them where a blow lands, freezes both for a moment, and tells the one who was hit. Health, blocking and rounds can be built on what it reports.
+- `Exchange` moves the men on in steps of 1/240 s, so a hit is the same at any frame rate. It stops them where a blow lands, freezes both for a moment, and tells the one who was hit. The one who struck starts back from there, so nothing goes on through the other man. Health, blocking and rounds can be built on what it reports.
 
 A blow breaks off whatever a man is doing. Which reaction he plays depends on the zone and the force, and which way his head and trunk go depends on where the blow came from. Hits on the legs use the reaction to a body blow for now, and hits in the air the one he has on his feet.
 

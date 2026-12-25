@@ -39,6 +39,7 @@ class Dummy implements Combatant {
 
   advance = (seconds: number) => void (this.time += seconds);
   takeBack = (seconds: number) => void (this.time -= seconds);
+  land = () => {};
   take = (hit: Hit) => {
     this.taken.push(hit);
     this.brokenOff = true;
@@ -104,7 +105,7 @@ it('counts the zone it reaches first when it goes through two', () => {
     get presence() {
       return { targets: man.presence.targets.map((target) => (target.zone === 'head' ? { ...target, shape: ball([0.8, 1.45, 0], 0.12) } : target)), strike: null };
     },
-    advance: man.advance, takeBack: man.takeBack, take: man.take,
+    advance: man.advance, takeBack: man.takeBack, land: man.land, take: man.take,
   };
   const hits: Hit[] = [];
   const exchange = new Exchange([new Dummy(0, 1, [punch()]), leaning], (hit) => hits.push(hit));

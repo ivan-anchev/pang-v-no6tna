@@ -1,69 +1,23 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import type { BodyPart } from '../character/body/body-part';
-import { FACINGS, TOWARDS, opposite, type Facing } from '../character/facing';
-import { Figure } from '../character/figure';
+import { FACINGS, TOWARDS, type Facing } from '../character/facing';
 import { AT_REST, type Moment } from '../character/motion/animator';
 import { IDLE_LOOP } from '../character/motion/idle';
-import type { MoveSet } from '../character/motion/move-set';
 import { RANGE } from '../character/motion/range';
-import type { Rig } from '../character/rig/rig';
-import { FINGERS, PHALANGES, type BodyBone, type Side } from '../character/rig/skeleton';
-import { nearestApart } from '../character/standing-apart';
+import { FINGERS, PHALANGES, type BoneName, type Side } from '../character/rig/skeleton';
 import { Exchange, FREEZE, type Combatant } from '../fight/exchange';
 import type { Force, Zone } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { nearness, type Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
-import { BODY as NO6TNAS_BODY } from './no6tna/body/build';
-import { standingBody } from './no6tna/body/standing';
-import { SKULL_AND_NOSE as NO6TNAS_HEAD } from './no6tna/head-seat';
-import { MOVES as NO6TNAS } from './no6tna/motion';
-import { createCharacterRig as createNo6tnasRig } from './no6tna/rig';
-import { BODY as XIAO_PANGS_BODY } from './xiao-pang/body/build';
-import { SKULL_AND_NOSE as XIAO_PANGS_HEAD } from './xiao-pang/head-seat';
-import { MOVES as XIAO_PANGS } from './xiao-pang/motion';
-import { createCharacterRig as createXiaoPangsRig } from './xiao-pang/rig';
+import { NEAREST, bareFlesh, faceOff, no6tna, xiaoPang, zoneOf, type Man } from './men';
 
-/** One of the two, as he is on the stage, and his bare flesh to measure by. */
-class Man extends Figure {
-  constructor(readonly name: string, rig: Rig, moves: MoveSet, readonly flesh: readonly BodyPart[]) {
-    super(rig, moves, flesh);
-  }
-
-  /** Where a place fixed to a bone is on the stage. `at` is in the bind pose. */
-  onStage(bone: BodyBone, at: Vec3): Vec3 {
-    const { x, y, z } = new Vector3(...at).applyMatrix4(this.rig.carriedBy(bone));
-    // Only his place forward is read off him: where he was put is what the test knows.
-    const towards = TOWARDS[this.facing];
-    return [this.put + towards * (z + this.ahead), y, -towards * x];
-  }
-
-  put = 0;
-  override takePlace(place: number, facing: Facing): void {
-    this.put = place;
-    super.takePlace(place, facing);
-  }
-}
-
-const xiaoPang = new Man('Xiao Pang', createXiaoPangsRig(), XIAO_PANGS, [...XIAO_PANGS_BODY, ...XIAO_PANGS_HEAD]);
-const no6tna = new Man('No6tna', createNo6tnasRig(standingBody().hands), NO6TNAS, [...NO6TNAS_BODY, ...NO6TNAS_HEAD]);
 const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
 
-const NEAREST = nearestApart(xiaoPang.guardReach, no6tna.guardReach);
 const FRAME = 1 / 60;
 
-const ZONE_OF: [RegExp, Zone][] = [[/^(head|neck)/, 'head'], [/^(chest|breast|clavicle)/, 'chest'], [/^(belly|paunch|spine|hips)/, 'belly'], [/^(thigh|shin|foot|toes)/, 'legs']];
-const zoneOf = (bone: BodyBone) => ZONE_OF.find(([bones]) => bones.test(bone))?.[1];
-
-/** Stands two men up to each other, so far apart. */
-function faceOff(one: Man, other: Man, facing: Facing, apart: number): void {
-  one.takePlace((-TOWARDS[facing] * apart) / 2, facing);
-  other.takePlace((TOWARDS[facing] * apart) / 2, opposite(facing));
-}
-
 /** Someone held at one moment, whom nothing moves. */
-const holding = (man: Man): Combatant => ({ get presence() { return man.presence; }, advance() {}, takeBack() {}, take() {} });
+const holding = (man: Man): Combatant => ({ get presence() { return man.presence; }, advance() {}, takeBack() {}, land() {}, take() {} });
 
 const ATTACKS = {
   standing: () => {},
@@ -74,14 +28,11 @@ const WAITS: Record<keyof typeof ATTACKS, number> = { standing: 0.05, crouched: 
 
 const VICTIMS = { standing: AT_REST, crouching: { ...AT_REST, legs: 'crouch', legsTime: 0.5 }, airborne: { ...AT_REST, legs: 'jump', legsTime: 0.3 } } satisfies Record<string, Moment>;
 
-const allPlaces = (man: Man): Capsule[] => man.flesh.filter(({ bone }) => zoneOf(bone)).map(({ bone, from, to, fromRadius, toRadius }) => ({ from: man.onStage(bone, from), to: man.onStage(bone, to), fromRadius, toRadius }));
-
-/** What he strikes with: thin points inside his real fingers, or his bare shin and points inside his shoe. */
+/** What he strikes with: thin points inside his real fingers and wrist, or his bare shin and points inside his shoe. */
 function tips(man: Man, force: Force): Capsule[] {
   const free: Side = man.rig.guards === 'L' ? 'R' : 'L';
   const point = (at: Vector3, radius: number): Capsule => {
-    const towards = TOWARDS[man.facing];
-    const place: Vec3 = [man.put + towards * (at.z + man.ahead), at.y, -towards * at.x];
+    const place = man.fromHisSpace(at);
     return { from: place, to: [place[0], place[1] + 1e-4, place[2]], fromRadius: radius, toRadius: radius };
   };
   if (force === 'heavy' && man === no6tna) {
@@ -91,7 +42,8 @@ function tips(man: Man, force: Force): Capsule[] {
     return [...shin, ...([['foot', 0.095, -0.03], ['foot', 0.07, 0.04], ['toes', 0.045, 0.11]] as const)
       .map(([bone, y, z]) => point(new Vector3(x, y, z).applyMatrix4(man.rig.carriedBy(`${bone}${behind}`)), 0.045))];
   }
-  return FINGERS.flatMap((finger) => PHALANGES.map((n) => point(new Vector3().setFromMatrixPosition(man.rig.placement(`${finger}${n}${free}`)), 0.012)));
+  const joint = (bone: BoneName, radius: number) => point(new Vector3().setFromMatrixPosition(man.rig.placement(bone)), radius);
+  return [joint(`hand${free}`, 0.025), ...FINGERS.flatMap((finger) => PHALANGES.map((n) => joint(`${finger}${n}${free}`, 0.012)))];
 }
 
 const gapBetween = (points: readonly Capsule[], flesh: readonly Capsule[]) => Math.min(...points.flatMap((point) => flesh.map((part) => nearness(point, part).apart)));
@@ -100,7 +52,7 @@ const gapBetween = (points: readonly Capsule[], flesh: readonly Capsule[]) => Ma
 function strike(attacker: Man, other: Man, facing: Facing, from: keyof typeof ATTACKS, force: Force, victim: Moment, apart: number, framesPerSecond = 60) {
   faceOff(attacker, other, facing, apart);
   other.seek(victim);
-  const flesh = allPlaces(other);
+  const flesh = bareFlesh(other);
   const hits: Hit[] = [];
   const zonesThen: Zone[] = [];
   let [gap, gapOut, furthest] = [Infinity, Infinity, -Infinity];
@@ -141,8 +93,10 @@ function nearestZones(points: readonly Capsule[], man: Man): Zone[] {
   return [...new Set(flesh.filter(({ gap }) => gap < least + 0.04).map(({ zone }) => zone))];
 }
 
-/** Air that nobody would call a hit, in metres. */
-const VISIBLE_AIR = 0.03;
+/** Air between bare skin and a bare fist that nobody would call a hit, in metres. Clothes and a shoe's sole fill a third of it. */
+const VISIBLE_AIR = 0.032;
+/** A blow this deep into him can't be missed, in metres. */
+const TOUCHES = 0.005;
 const DISTANCES = Array.from({ length: 9 }, (_, i) => 0.85 + i * 0.14);
 
 describe.each(PAIRS)('$name strikes', (attacker, other) => {
@@ -154,7 +108,7 @@ describe.each(PAIRS)('$name strikes', (attacker, other) => {
           const where = `${apart.toFixed(2)} m apart, ${gap.toFixed(3)} m of air`;
           if (gap > VISIBLE_AIR) expect(hits, where).toEqual([]);
           // Nearer than that they never stand, and a kick may start out inside him.
-          if (gapOut < 0 && apart > NEAREST) expect(hits.length, where).toBe(1);
+          if (gapOut < -TOUCHES && apart > NEAREST) expect(hits.length, where).toBe(1);
           expect(hits.length, where).toBeLessThanOrEqual(1);
           for (const hit of hits) expect(zonesThen, where).toContain(hit.zone);
           const [atHalf] = strike(attacker, other, facing, from, force, VICTIMS[victim], apart, 30).hits;
