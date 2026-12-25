@@ -1,5 +1,6 @@
 import type { Zone } from '../../fight/presence';
-import type { BodyBone } from '../rig/skeleton';
+import { add, scale } from '../../geometry/vec';
+import { BIND_JOINTS, SIDES, bindHandFrame, type BodyBone, type Side } from '../rig/skeleton';
 import type { BodyPart } from './body-part';
 
 /** What a blow on each bone counts as. His forearms and hands are missing: they only stop anything while he has them shut in front of him. */
@@ -24,8 +25,18 @@ export interface TargetPart {
 /** Where a man of that build can be hit. */
 export const targetsOn = (body: readonly BodyPart[]): TargetPart[] => onBones(body, ZONE_OF);
 
-/** What he shuts in front of him: a blow that goes for him lands there first, however far he leans away behind it. */
-export const shutGuardOf = (body: readonly BodyPart[]): TargetPart[] => onBones(body, { forearmL: 'chest', forearmR: 'chest' }, IN_FRONT);
+/** How far his closed hand goes on from his wrist, and how thick it is round that, in metres. */
+const FIST = { long: 0.09, thick: 0.045 };
+
+const fistOf = (side: Side): BodyPart => {
+  const wrist = BIND_JOINTS[`hand${side}`];
+  return { bone: `hand${side}`, from: wrist, to: add(wrist, scale(bindHandFrame(side).out.toArray(), FIST.long)), fromRadius: FIST.thick, toRadius: FIST.thick };
+};
+
+/** What he shuts in front of him, from his elbows to his knuckles: a blow that goes for him lands there first, however far he leans away behind it. */
+export const shutGuardOf = (body: readonly BodyPart[]): TargetPart[] => (
+  onBones([...body, ...SIDES.map(fistOf)], { forearmL: 'chest', forearmR: 'chest', wristTwistL: 'chest', wristTwistR: 'chest', handL: 'chest', handR: 'chest' }, IN_FRONT)
+);
 
 function onBones(body: readonly BodyPart[], zones: Partial<Record<BodyBone, Zone>>, clothed = CLOTHED): TargetPart[] {
   return body.flatMap((part) => {

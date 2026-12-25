@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { BIND_JOINTS } from '../../character/rig/skeleton';
 import { no6tna, xiaoPang } from '../../fighters/men';
 import { CORNERS } from '../../fight/presence';
 import type { Shot } from '../shot';
@@ -44,6 +45,13 @@ describe('the film before a match', () => {
       expect(man.isFree).toBe(true);
       expect(faceIn(film.shot, man).isInPicture).toBe(true);
     }
+  });
+
+  it('has both stand about with their hands down, as nobody is fighting yet', () => {
+    const { film, run } = open();
+    const isHandUp = (man: typeof xiaoPang) => (['handL', 'handR'] as const).every((hand) => man.onStage(hand, BIND_JOINTS[hand])[1] > 1.15);
+    film.play();
+    run(30, () => { for (const man of [xiaoPang, no6tna]) expect(isHandUp(man)).toBe(false); });
   });
 
   it('starts with nobody in the picture for however long it holds that shot, as the still it starts from is public and they are not', () => {

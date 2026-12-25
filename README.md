@@ -2,8 +2,8 @@
 
 A fighting game for the browser between two men on a town square: one player against the computer, or two at one keyboard. Built with TypeScript, three.js and Vite.
 
-- **Xiao Pang** stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, throws a quick straight right and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air.
-- **No6tna** stands across from him in a T-shirt with one sleeve pushed up, shorts and trainers, with a smouldering joint between the finger and thumb of his right hand. He is lighter on his feet, jabs with his free left hand, and for his heavy takes two quick steps and kicks at head height. The same kick is a sweep from a crouch and a flying kick in a jump. And he takes a hit from the joint whenever there is a moment for it.
+- **Xiao Pang** stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, throws quick rights (one to the head, one to the body, then a hook) and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air.
+- **No6tna** stands across from him in a T-shirt with one sleeve pushed up, shorts and trainers, with a smouldering joint between the finger and thumb of his right hand. He is lighter on his feet, throws the same three quick punches in his own way with his free left hand, and for his heavy takes two quick steps and kicks at head height. The same kick is a sweep from a crouch and a flying kick in a jump. And he takes a hit from the joint whenever there is a moment for it.
 
 Xiao Pang has the left side of the stage and No6tna the right. Together they fight on the stone platform of Костницата in the centre of Gabrovo, and alone each stands in a studio. See [Stages](#stages). Neither can walk through the other: they can stand right up to each other, until their bodies all but touch, and draw their front hands in as they get there. Whoever has the keys can hit the one who stands in his guard. See [Hits](#hits).
 
@@ -51,8 +51,8 @@ The page opens on a short film of the square and both men, and any key, click or
 Keys go by where they are on the keyboard, whatever is printed on them. A player who is alone has both halves of the keyboard. `Escape` pauses, and so does hiding the tab. `M` turns the sound off and on, and how loud the effects and the music are is set while paused. The browser keeps both for the next visit.
 
 - **Health.** Each starts a round with 100. A light takes 5 and a heavy 12, two fifths more on the head and a tenth less on the legs.
-- **Guarding.** Hold away from the other man and he shuts his guard when a blow is on its way. On his feet he stops high blows and those out of the air, crouching he stops low ones. A guarded light costs nothing and a guarded heavy 2, but a guarded blow never finishes anybody. With nothing coming, he just walks back.
-- **Strings.** A light that lands goes on into another light or a heavy, if it is pressed in time. Each further blow takes off less and holds him shorter, and the sixth in a row puts him on the floor, where nobody can hit him.
+- **Guarding.** Hold away from the other man and he shuts his guard when a blow is on its way. On his feet he stops high blows and those out of the air, crouching he stops low ones. A guarded light costs nothing and a guarded heavy 2, but a guarded blow never finishes anybody. With nothing coming, he just walks back. The guard is shut before the blow gets there, the blow lands on his forearms and fists, sounds duller, leaves no mark, and knocks him back a short step.
+- **Strings.** Lights pressed one after another are different punches: one to the head, one to the body, then a hook to the head. A light that lands goes on into another light or a heavy, if it is pressed in time. Each further blow takes off less and holds him shorter, and the sixth in a row puts him on the floor, where nobody can hit him.
 - **Getting tired.** With less than 45 health left a man begins to show it: he sinks into his knees, breathes hard and lets his hands drop, more so the less he has. It is only how he looks: he is no slower and hits no softer.
 - **Going over.** A jump towards a man who is near goes over him, and both turn round. It is also the way out from the end of the stage.
 - **Rounds.** Whoever first wins two has the match. A round lasts 60 seconds at most, and then whoever has more left wins it. When both go down at once, or both have as much left at the end, nobody gets the round and it is fought again.
@@ -70,7 +70,7 @@ Any address with something after a `#`, such as `#fighter=xiao-pang` or `#fighte
 | `W` or `↑` | Jump, or jump back or forward with a walk key held |
 | `I` | Xiao Pang's split leap: forward, or on the spot with back held. No6tna has none, so for him the key does nothing and has no button |
 | `S` or `↓` | Crouch while held |
-| `J` | Light: a quick punch into the other man's face, or at his belt from a crouch. He leans in only as far as it takes to reach him |
+| `J` | Light: a quick punch into the other man's face, or at his belt from a crouch. Pressed again within 0.6 s, the next one goes to his body, and the third is a hook. He leans in only as far as it takes to reach him |
 | `K` | Heavy: Xiao Pang's overhand punch out of a quick step, No6tna's kick out of a double one. He only steps as far as he has to, and gives way a little when the other is right in front of him. With back held he throws it on the spot |
 | `L` | His own trick: a smoke for Xiao Pang, a hit from the joint for No6tna. A strike, a jump or a leap breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
@@ -159,7 +159,7 @@ Poses are written once, for a man who guards with his left hand and has his left
 
 `src/fight/` decides who hit whom, where, how hard and from which side. It knows nothing of the page, a clock or chance: shown the same men in the same places, it always says the same.
 
-- Each man says where he can be hit (head, chest, belly and legs, as shapes on his bones) and what he strikes with (`Presence`). His forearms and hands stop nothing, and his upper arms count as his chest. A fist, or a foot with its shin, counts from when it sets out until it is as far out as it gets. `motion/strike-window.ts` finds that in the move itself, so a changed attack needs no numbers changed here.
+- Each man says where he can be hit (head, chest, belly and legs, as shapes on his bones) and what he strikes with (`Presence`). His forearms and hands stop nothing until he shuts them in front of him, and his upper arms count as his chest. A fist, or a foot with its shin, counts once it is half way there until it is as far out as it gets. `motion/strike-window.ts` finds that in the move itself, so a changed attack needs no numbers changed here.
 - `Referee` follows both men from one look to the next, along the whole way they went. Each attack lands once, on the zone it reaches first.
 - `Exchange` moves the men on in steps of 1/240 s, so a hit is the same at any frame rate. It stops them where a blow lands, freezes both for a moment, and tells the one who was hit. A quick punch and a crouched heavy start back from there; a heavy thrown on his feet or in the air goes on through where the other man was, who is on his way out of it. Health, blocking and rounds can be built on what it reports.
 

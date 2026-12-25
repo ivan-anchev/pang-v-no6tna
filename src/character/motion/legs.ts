@@ -28,11 +28,14 @@ export interface Held {
   crouch: boolean;
 }
 
-/** How long his legs take to pass into each from whatever they were doing. */
-const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.09, 'shut-low': 0.09, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3 };
+/** How long his legs take to pass into each from whatever they were doing. His guard is shut before the quickest blow gets there. */
+const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3 };
 
 /** How much further back a man's head is than the rest of him after a blow, in metres. */
 const HEAD_GOES_BACK = 0.12;
+
+/** How much of a blow has to go the way he faces to throw him that way. One that swings round at him from the side goes a little either way, and always throws him back. */
+const FROM_BEHIND = 0.3;
 
 /** Too little of a step to be worth taking. */
 const LEAST_STEP = 0.004;
@@ -282,7 +285,7 @@ export class LegsLayer {
 
   /** Thrown the way the blow goes, as far as there is room for. From the floor he is free just before he can be hit again. */
   private reelingBack({ push, create }: Reel, way: Vec3, rise: number, stun?: number): Reeling {
-    const thrown = way[2] > 0 ? push : -push;
+    const thrown = way[2] > FROM_BEHIND ? push : -push;
     const reeling = create(thrown * this.shareOf(thrown, this.standsAt), way, Math.max(0, rise));
     this.downUntil = reeling.downUntil;
     if (this.downUntil > 0) {

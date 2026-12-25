@@ -16,12 +16,14 @@ const LAST_BLOWS: Record<string, { apart: number; blow: (time: number) => Plays;
   'one from the air': { apart: 1.72, blow: (time) => ({ walk: 'towards', presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.2) ? ['heavy'] : [] }) },
   'one that finds him in the air': { apart: 1.1, blow: (time) => ({ presses: time > 0.1 && every(time, 0.2) ? ['light'] : [] }), answer: (time) => ({ presses: isAt(time, 0.05) ? ['jump'] : [] }), aloft: true },
 };
+/** Where along the stage they are, in metres from its middle. */
+const PLACES = [-3.2, 0, 3.2];
 const PICTURES = 60;
 /** How far his clothes and hair stand off him, in metres. */
 const DRESSED = 0.05;
 
-/** Films what comes after the last blow, from where a camera that had followed the fight stood. */
-function film(match: Match, watch: (seen: (man: Man) => { x: number; y: number }, time: number) => void) {
+/** Films what comes after the last blow, from where a camera that had followed the fight stood, for as long as `watch` wants to see more. */
+function film(match: Match, watch: (seen: (man: Man) => { x: number; y: number }, time: number) => boolean) {
   const camera = new MatchCamera();
   camera.resize(1920, 1080);
   camera.settle(match.men as readonly [Man, Man]);
@@ -35,15 +37,15 @@ function film(match: Match, watch: (seen: (man: Man) => { x: number; y: number }
   for (let time = 0; match.phase.name === 'over' && time < AFTERMATH - 0.1; time += 1 / PICTURES) {
     for (let step = 0; step < 1 / PICTURES / STEP; step++) match.step();
     camera.follow(match.men as readonly [Man, Man], match, 1 / PICTURES);
-    watch(seen, time);
+    if (!watch(seen, time)) return;
   }
 }
 
 describe.each(Object.entries(MEN))('%s knocks the other man out', (_, corner) => {
   describe.each(['left', 'right'] as const satisfies readonly Facing[])('from the %s', (side) => {
-    it.each(Object.keys(LAST_BLOWS))('with %s: both are in the picture from head to foot until he lies there, wherever on the stage it is', (name) => {
-      const { apart, blow, answer, aloft = false } = LAST_BLOWS[name]!;
-      for (const middle of [-3.2, 0, 3.2]) {
+    describe.each(Object.keys(LAST_BLOWS))('with %s', (name) => {
+      it.each(PLACES)('%d m along the stage: both are in the picture from head to foot until he lies there', (middle) => {
+        const { apart, blow, answer, aloft = false } = LAST_BLOWS[name]!;
         const match = matchOf(corner, playing(blow), answer && playing(answer));
         toRound(match, corner, { apart, side, middle });
         match.health = [FULL_HEALTH, FULL_HEALTH];
@@ -59,15 +61,15 @@ describe.each(Object.entries(MEN))('%s knocks the other man out', (_, corner) =>
         const isDown = () => ['chest', 'head', 'belly'].every((zone) => match.happenings.some((news) => news.what === 'hit-the-floor' && news.zone === zone));
         let [furthest, high, lies] = [0, 0, Infinity];
         film(match, (seen, time) => {
-          if (isDown()) lies = Math.min(lies, time);
-          if (time > lies) return;
           const all = match.men.map((man) => seen(man as Man));
           [furthest, high] = [Math.max(furthest, ...all.map(({ x }) => x)), Math.max(high, ...all.map(({ y }) => y))];
+          if (isDown()) lies = time;
+          return lies === Infinity;
         });
         expect(lies).toBeLessThan(3);
         expect(furthest).toBeLessThan(1);
         expect(high).toBeLessThan(1);
-      }
+      });
     });
   });
 });

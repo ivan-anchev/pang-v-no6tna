@@ -5,7 +5,7 @@ import { ENDINGS } from './moves/endings';
 import { HIT } from './moves/hit';
 import { JUMP } from './moves/jump';
 import { KICK } from './moves/kick';
-import { LIGHT } from './moves/light';
+import { LIGHTS } from './moves/light';
 import { OVER } from './moves/over';
 import { REELS } from './moves/reels';
 import { SHUT, SHUT_LOW } from './moves/shut';
@@ -21,7 +21,7 @@ export const MOVES: MoveSet = {
   walk: { forward: WALK_FORWARD, back: WALK_BACK },
   jump: JUMP,
   over: OVER,
-  acts: { light: LIGHT, heavy: KICK, trick: HIT },
+  acts: { light: LIGHTS, heavy: [KICK], trick: [HIT] },
   strikesWith: { light: 'fist', heavy: 'leg' },
   reels: REELS,
   endings: ENDINGS,

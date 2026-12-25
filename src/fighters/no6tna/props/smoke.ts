@@ -13,7 +13,7 @@ const WISP: VapourLook = {
 };
 
 /** What he breathes out after a pull. */
-export const createBreath = () => new Breath({ lasts: 2.6, thick: 0.42, colour: [0.86, 0.91, 0.97] }, HEAD_SPACE, LIPS);
+export const createBreath = () => new Breath({ lasts: 2.6, thick: 0.52, colour: [0.86, 0.91, 0.97] }, HEAD_SPACE, LIPS);
 
 /** The smoke that comes off the joint while it burns by itself. */
 export function createSmoke(): Vapour {
