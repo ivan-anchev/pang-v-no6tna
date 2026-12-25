@@ -49,6 +49,13 @@ export class Figure implements Combatant {
     return this.stood + TOWARDS[this.faces] * this.animator.whereabouts * this.rig.stature;
   }
 
+  /** Where along the stage the end of him is that is furthest from the other man, in metres: his feet's place, or his head's once he is taken off them. */
+  get farEnd(): number {
+    if (!this.animator.isDown) return this.place;
+    const { z } = new Vector3().setFromMatrixPosition(this.rig.placement('head'));
+    return this.stood + TOWARDS[this.faces] * (this.ahead + z) * this.rig.stature;
+  }
+
   /** How far he is above where he stands in his guard, in metres; negative when he is down. */
   get rise(): number {
     return this.animator.rise * this.rig.stature;

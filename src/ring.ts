@@ -109,11 +109,13 @@ export class Ring {
     this.showZones(!this.zones.visible);
   }
 
-  /** Hands the keys to the other man, if there is one. */
+  /** Hands the keys to the other man, if there is one. Who crouches as they leave him stays down until he has them back, so that he can be hit there. */
   switchPlayer(): void {
-    if (this.on.length < 2) return;
-    this.player?.figure.steer(NOTHING_HELD);
+    if (!this.player || this.on.length < 2) return;
+    const { figure } = this.player;
+    figure.steer({ ...NOTHING_HELD, crouch: figure.doing.legs === 'crouch' });
     this.play((this.played + 1) % this.on.length);
+    this.player.figure.steer(NOTHING_HELD);
     this.lookFrom(this.view.shown);
   }
 
@@ -176,6 +178,7 @@ export class Ring {
     for (const { contender, fighter } of this.on) {
       const faces = side > 0 ? contender.faces : (facing ?? contender.faces);
       fighter.takePlace(faces === 'right' ? -side : side, faces);
+      fighter.figure.steer(NOTHING_HELD);
     }
     this.bout = one && other ? { men: [one, other], least, exchange: new Exchange([one, other], ({ on, zone }) => this.zones.flash(on, zone)) } : null;
     this.keepInPlace();

@@ -63,6 +63,16 @@ describe.each(MEN)('$name goes down', (man) => {
     expect(Math.abs(fall(man, 'right', FALLS.swept).at(-1)!.time / 1.3 - 1)).toBeLessThan(0.15);
   });
 
+  it.each(FACINGS)('has the camera take in his head while he lies there, facing %s', (facing) => {
+    fall(man, facing, FALLS.swept);
+    expect(man.farEnd).toBe(man.place);
+    man.take({ by: 0, on: 1, zone: 'legs', force: 'heavy', way: [-TOWARDS[facing], 0, 0], at: [0, 0, 0] });
+    man.advance(0.55);
+    const [forehead] = man.onStage('head', [0, 1.7, 0.05]);
+    expect(Math.abs(man.farEnd - forehead)).toBeLessThan(0.25);
+    expect(Math.abs(man.farEnd - man.place)).toBeGreaterThan(0.8);
+  });
+
   it.each(Object.keys(FALLS) as (keyof typeof FALLS)[])('%s: can be hit again only once he is on his feet', (name) => {
     const moments = fall(man, 'left', FALLS[name]);
     const again = moments.findIndex(({ canBeHit }) => canBeHit);

@@ -25,7 +25,7 @@ export interface Address {
 const BOTH = 'both';
 
 /**
- * `#fighter=xiao-pang` picks who, `#fighter=both&played=no6tna` has both on with the keys going to one, `#facing=left` turns one who is alone, `#view=face` opens on another camera, and `#still=crouch:0.4+heavy:0.33` holds him that far into each. `#still=crouch+head-light:0.05` holds him that far into reeling from a blow.
+ * `#fighter=xiao-pang` picks who, `#fighter=both&played=no6tna` has both on with the keys going to one, `#facing=left` turns one who is alone, `#view=face` opens on another camera, and `#still=crouch:0.4+heavy:0.33` holds him that far into each. `#still=crouch+head-light:0.05` holds him that far into reeling from a blow, by the reaction's name: see `REELS`.
  * `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere else, `#sunglasses=off` takes them off, `#bounce=off` stops surfaces lighting each other, and `#hitboxes=on` shows where the men can be hit.
  */
 export function readAddress(): Address {

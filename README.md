@@ -46,7 +46,7 @@ The heads come from private files that are not in this repository. Without a fig
 | `L` | His own trick: a smoke for Xiao Pang, a hit from the joint for No6tna. A strike, a jump or a leap breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
 | `5` `6` `7` | Xiao Pang, No6tna, both together |
-| `C` | With both on: hands the keys to the other man |
+| `C` | With both on: hands the keys to the other man. Press it while holding `S` and the first one stays down until he has the keys back, to be hit in a crouch. Press it right after `W` to hit him in the air |
 | `G` | Sunglasses on or off |
 | `H` | Shows or hides where the men can be hit and what they strike with |
 | Drag, scroll | Orbit, zoom |
@@ -59,8 +59,8 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `#fighter=both&played=no6tna` says who the keys go to.
 - `#facing=right` turns a man who is alone to face `left` or `right`.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
-- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light` or `body-heavy`), and `#still=crouch+head-heavy:0.13` does so in a crouch.
-- `#hitboxes=on` shows where the men can be hit in blue and what they strike with in red. The zone that was just hit flashes yellow.
+- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, or `aloft` when he is hit in the air), and `#still=crouch+head-heavy:0.13` does so in a crouch.
+- `#hitboxes=on` shows where the men can be hit in blue and what they strike with in red. The zone that was just hit flashes yellow, and a man who can't be hit for now is grey.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
 - `#sunglasses=off` takes them off.
 - `#bounce=off` stops surfaces lighting and shading each other, to see what that adds.
@@ -76,7 +76,7 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `rig` and `motion` hold the skeleton and what plays the moves.
     - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a heavy does, and then the legs see that through first, or as a light does, whose lunge only a jump or a leap breaks off. One that needs time in the air (`airTime`), as his flying kick does, waits for the floor when it is asked for too late in a jump. `motion/thrown-leg.ts` throws a leg from the hip.
     - `motion/range.ts` says how far each blow reaches in each stance and how much of that he steps, once for everyone. Each fighter's moves are fitted to it, and `src/fighters/range.test.ts` measures them against each other. Change a range there, then fit both men's reaches until that test passes.
-    - `motion/reel.ts` says what a man's reactions to a blow are made of. The reactions themselves are his own, in `motion/moves/reels.ts` in his folder.
+    - `motion/reel.ts` says what a man's reactions to a blow are made of. The reactions themselves are his own, in `motion/moves` in his folder: `reels.ts`, `low-reels.ts` for those in a crouch, and `falls.ts` for those that take him off his feet, which share the legs and the drop in `motion/fall.ts`.
     - `motion/blend.ts` carries any moment of one move into the start of another, and `motion/heft.ts` lets his trunk lag behind his hips.
   - `materials` holds the skin, hair, trainer and device shaders.
   - `figure.ts` is a man as he moves about the stage, with nothing there is to see of him: enough to play a fight in a test.
@@ -118,11 +118,13 @@ Poses are written once, for a man who guards with his left hand and has his left
 - `Referee` follows both men from one look to the next, along the whole way they went. Each attack lands once, on the zone it reaches first.
 - `Exchange` moves the men on in steps of 1/240 s, so a hit is the same at any frame rate. It stops them where a blow lands, freezes both for a moment, and tells the one who was hit. The one who struck starts back from there, so nothing goes on through the other man. Health, blocking and rounds can be built on what it reports.
 
-A blow breaks off whatever a man is doing. Which reaction he plays depends on the zone and the force, and which way his head and trunk go depends on where the blow came from. Hits on the legs use the reaction to a body blow for now, and hits in the air the one he has on his feet.
+A blow breaks off whatever a man is doing. Which reaction he plays depends on the zone, the force and whether he is standing or crouching, and which way his head and trunk go depends on where the blow came from. Two take him to the floor: a heavy blow to the legs, and any blow in the air. From then until he is back on his feet he can't be hit (`canBeHit`), and nobody can stand where he is going to get up.
+
+`src/fighters/falls.test.ts` checks that nothing of a man on the floor goes through it. If you change how he lies, look at his back, his head and his free arm there: they should touch the floor and no more.
 
 ### Clothes
 
-Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in the fighter's `motion/drape-poses.ts`. He is draped facing each way, as his front foot, his arms and the camera's side of him change with it. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. If a move shows a sleeve passing into the jacket, or shorts coming through a shirt, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
+Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in the fighter's `motion/drape-poses.ts`. He is draped facing each way, as his front foot, his arms and the camera's side of him change with it. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. The floor holds cloth up as well, there and during play. If a move shows a sleeve passing into the jacket, or shorts coming through a shirt, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
 
 The simulation leaves more small ripples than real cloth has. `outfit/finishing.ts` presses them out of each drape, as often as the garment's `pressed` says, and leaves the broad folds. To make a garment calmer, press it more, or raise its `firmness` so that it folds less often and larger. Too much of either and it looks like plastic.
 

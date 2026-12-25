@@ -6,7 +6,7 @@ import type { Capsule } from '../geometry/capsule';
 import { distance } from '../geometry/vec';
 
 /** Where a man can be hit, what he strikes with, and the zone that was just hit, as the screen shows them. */
-const COLOURS = { target: 0x37a5ff, strike: 0xff3b1f, hit: 0xffef9a };
+const COLOURS = { target: 0x37a5ff, spared: 0x9aa3ab, strike: 0xff3b1f, hit: 0xffef9a };
 /** How solid a zone looks where it faces the camera, and how much more so at its outline. */
 const SOLID = { middle: 0.16, outline: 0.7 };
 /** Seconds the zone that was hit goes on flashing. */
@@ -28,6 +28,8 @@ export class ZonesOverlay {
   private readonly shapes = new Map<string, LatheGeometry>();
   private readonly materials = {
     target: glass(COLOURS.target),
+    /** Where a man would be hit if he weren't on the floor. */
+    spared: glass(COLOURS.spared),
     /** Over everything, as his own leg counts as a place to hit him too. */
     strike: glass(COLOURS.strike, 1.6, false),
     hit: glass(COLOURS.hit, 2.4),
@@ -67,12 +69,13 @@ export class ZonesOverlay {
       mesh.renderOrder = order;
       this.place(mesh, shape);
     };
-    const { hides, target, hit, strike: striking } = this.materials;
-    presences.forEach(({ targets, strike }, man) => {
+    const { hides, target, spared, hit, strike: striking } = this.materials;
+    presences.forEach(({ targets, canBeHit, strike }, man) => {
       const flash = this.flashes[man];
+      const calm = canBeHit ? target : spared;
       for (const { zone, shape } of targets) {
         put(shape, hides, 0);
-        put(shape, flash?.zone === zone ? hit : target, 1);
+        put(shape, flash?.zone === zone ? hit : calm, 1);
       }
       if (strike?.live) for (const shape of strike.shapes) put(shape, striking, 2);
     });
