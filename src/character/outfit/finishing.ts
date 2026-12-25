@@ -1,22 +1,8 @@
 import { Vector3 } from 'three';
-import { lerp, smoothstep } from '../../geometry/sdf';
+import { lerp } from '../../geometry/sdf';
 import { collectEdges, type Edge } from '../../geometry/topology';
 import type { Fabric } from './cloth-links';
 import type { GarmentPattern } from './pattern';
-
-const RELAX_PASSES = 40;
-
-/** Evens out cloth where the simulation left it crushed or overstretched next to a fold, as it does round the armholes. Sewn edges stay put. */
-export function relaxStrain(draped: Float32Array, fabric: Fabric, pattern: GarmentPattern): Float32Array {
-  const edges = edgesOf(fabric).filter((edge) => !isOpen(edge));
-  const strain = new Float32Array(draped.length / 3);
-  for (const { a, b } of edges) {
-    const strained = Math.abs(edgeLength(draped, a, b) / edgeLength(fabric.positions, a, b) - 1);
-    for (const v of [a, b]) strain[v] = Math.max(strain[v]!, strained);
-  }
-  const share = freedom(fabric, pattern).map((free, v) => 0.7 * smoothstep(0.12, 0.45, strain[v]!) * free);
-  return settleTowardsNeighbours(draped, edges, share, RELAX_PASSES);
-}
 
 const HEM_PASSES = 40;
 
@@ -79,12 +65,4 @@ function settleTowardsNeighbours(start: Float32Array, edges: readonly Edge[], sh
     });
   }
   return positions;
-}
-
-function edgeLength(positions: Float32Array, a: number, b: number): number {
-  return Math.hypot(
-    positions[a * 3]! - positions[b * 3]!,
-    positions[a * 3 + 1]! - positions[b * 3 + 1]!,
-    positions[a * 3 + 2]! - positions[b * 3 + 2]!,
-  );
 }

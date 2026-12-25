@@ -1,6 +1,6 @@
 import { LinearMipmapLinearFilter, Mesh, SRGBColorSpace, TextureLoader, type BufferGeometry, type Object3D, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { readPack } from '../pack-file';
+import { readSmallPack } from '../small-pack';
 import type { PackedStrands } from '../hair/packed';
 
 /** Made from private photos, so it stays out of the repository. The README says what belongs here. */
@@ -49,7 +49,7 @@ export async function loadLikeness(name: string): Promise<Likeness | null> {
 async function loadHair(folder: string): Promise<Record<string, PackedStrands>> {
   const response = await fetch(`${folder}hair.pack`);
   if (!response.ok) throw new Error('The likeness has no hair.pack; make it with `pnpm pack-hair`');
-  return readPack<Record<string, PackedStrands>>(await response.arrayBuffer());
+  return readSmallPack<Record<string, PackedStrands>>(new Uint8Array(await response.arrayBuffer()));
 }
 
 async function loadMap(url: string): Promise<Texture> {

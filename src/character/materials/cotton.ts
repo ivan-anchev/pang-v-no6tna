@@ -2,12 +2,12 @@ import { DoubleSide, type ColorRepresentation, type Texture } from 'three';
 import { MeshPhysicalNodeMaterial } from 'three/webgpu';
 import { frontFacing, materialColor, mix, normalView, smoothstep, vec3, vec4 } from 'three/tsl';
 import { readCut, ribbing, sewing } from './cut';
-import { creasing, type Hang } from './creases';
+import { creasing, lightBetweenFolds, type Hang } from './creases';
 import { threadsOf } from './fabric';
 import { tiltBySlope, valueNoise } from './surface';
 
 /** How steep creases stay in washed cotton, against cloth that would hold every one of them. */
-const CREASED = 0.55;
+const CREASED = 0.3;
 
 export interface CottonLook {
   colour: ColorRepresentation;
@@ -24,7 +24,7 @@ export interface CottonLook {
 
 /** Plain cotton cloth, matt and a little worn, sewn from the `scan` of a real one. */
 export function createCottonMaterial(scan: Texture, { colour, coarse, washed, sewn, sheer, sleeveLean }: CottonLook, hang: Hang): MeshPhysicalNodeMaterial {
-  const material = new MeshPhysicalNodeMaterial({ color: colour, roughness: 0.92, metalness: 0, specularIntensity: 0.35, side: DoubleSide });
+  const material = new MeshPhysicalNodeMaterial({ color: colour, roughness: 0.92, metalness: 0, specularIntensity: 0.12, side: DoubleSide });
   const cut = readCut(sleeveLean);
   const { foldDepth } = hang;
   const creases = creasing(hang, cut);
@@ -35,7 +35,7 @@ export function createCottonMaterial(scan: Texture, { colour, coarse, washed, se
   const dye = mix(materialColor.rgb, materialColor.rgb.mul(0.72).add(vec3(0.24)), rubbed.mul(washed).clamp(0, 1));
   const threadShade = threads.shade.sub(1).mul(coarse).add(1);
   const worn = rib.groove.mul(0.22).add(seams.groove.mul(0.36)).add(seams.hole.mul(0.22)).add(seams.stitching.mul(-0.12)).oneMinus();
-  const open = smoothstep(-0.001, 0.007, foldDepth).mul(0.4).oneMinus().mul(creases.depth.mul(0.9).oneMinus().clamp(0.4, 1)).mul(mix(1, 0.4, cut.inside));
+  const open = lightBetweenFolds(foldDepth).mul(creases.depth.mul(0.9).oneMinus().clamp(0.4, 1)).mul(mix(1, 0.4, cut.inside));
   material.colorNode = vec4(dye.mul(threadShade).mul(worn).mul(mix(1, open, 0.35)), 1);
   material.aoNode = open;
   material.emissiveNode = frontFacing.select(vec3(0), dye.mul(threadShade).mul(worn).mul(sheer));

@@ -47,11 +47,11 @@ export function bakedParts(fighters: readonly string[]): Plugin {
       const fighter = id.slice(RESOLVED.length);
       const { hash, file, sources } = await bakeParts(fighter);
       if (building) {
-        const asset = this.emitFile({ type: 'asset', name: `${fighter}.pack`, source: await readFile(file) });
+        const asset = this.emitFile({ type: 'asset', name: `${fighter}.parts`, source: await readFile(file) });
         return `export default import.meta.ROLLUP_FILE_URL_${asset};`;
       }
       for (const source of sources) this.addWatchFile(source);
-      const address = `${BAKED_ROUTE}${fighter}-${hash}.pack`;
+      const address = `${BAKED_ROUTE}${fighter}-${hash}.parts`;
       files.set(address, file);
       return `export default ${JSON.stringify(address)};`;
     },
