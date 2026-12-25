@@ -162,13 +162,20 @@ describe.each(PAIRS)('$name is struck by the other', (striker, man) => {
     expect(straight.up).toBeGreaterThan(nose(man).up + 0.3);
   });
 
-  it.each([['head', 'light', 0.3], ['head', 'heavy', 0.6], ['chest', 'light', 0.3], ['belly', 'heavy', 0.65]] as const)('reels from a blow to his %s, %s, for as long as it should', (zone, force, seconds) => {
-    man.takePlace(0, 'right');
-    man.take(blow(zone, force, [-1, 0, 0]));
-    let lasts = 0;
-    for (; man.doing.legs === 'reel'; lasts += 1 / 240) man.advance(1 / 240);
-    expect(Math.abs(lasts / seconds - 1)).toBeLessThan(0.15);
-    expect(man.doing).toEqual({ legs: 'stand', hands: 'guard' });
+  describe.each([['standing', false], ['crouching', true]] as const)('hit while he is %s', (_, crouch) => {
+    it.each([['head', 'light', 0.3], ['head', 'heavy', 0.6], ['chest', 'light', 0.3], ['belly', 'heavy', 0.65], ['legs', 'light', 0.35]] as const)('reels from a blow to his %s, %s, for as long as it should', (zone, force, seconds) => {
+      man.takePlace(0, 'right');
+      man.steer({ walk: null, crouch });
+      man.advance(0.4);
+      const before = man.doing;
+      man.take(blow(zone, force, [-1, 0, 0]));
+      let lasts = 0;
+      for (; man.doing.legs === 'reel'; lasts += 1 / 240) man.advance(1 / 240);
+      const after = man.doing;
+      man.steer({ walk: null, crouch: false });
+      expect(Math.abs(lasts / seconds - 1)).toBeLessThan(0.15);
+      expect(after).toEqual(before);
+    });
   });
 
   it.each(['light', 'heavy'] as const)('is thrown back, and no further than there is room, by a %s one', (force) => {
