@@ -1,5 +1,5 @@
 import type { Doing, Facing, Hands, Legs, Press, Steering } from '../character';
-import type { Cast, Contender } from '../fighters';
+import { sameCast, type Cast, type Contender } from '../fighters';
 import { VIEWS, type View } from './cameras';
 
 const VIEW_LABELS: Record<View, string> = { side: 'Side', front: 'Front', 'three-quarter': 'Three-quarter', face: 'Face' };
@@ -133,8 +133,6 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
     onSwitchPlayer: (listener) => bindPress(switchPlayer, ['KeyC'], listener),
   };
 }
-
-const sameCast = (one: Cast, other: Cast) => one.length === other.length && one.every((contender, i) => contender === other[i]);
 
 const explainNoHead = ({ title, name }: Contender) =>
   `${title}'s head is missing: it is made from private photos and is not part of the repository. Copy the likeness files into local-assets/${name} and reload.`;

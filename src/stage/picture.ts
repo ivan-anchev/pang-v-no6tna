@@ -10,6 +10,7 @@ import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import { grade } from './grade';
+import { smoothMovingEdges } from './moving-edges';
 import { widened } from './widened';
 
 /** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before. */
@@ -37,7 +38,7 @@ const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 18, d
 /**
  * Takes the picture. A first pass sees what is where and how it moved. From that and the last picture comes the light
  * that surfaces throw onto each other, and how little gets into the corners. The second pass lights the scene with
- * both, and the frames before smooth its edges.
+ * both, and the frames before smooth its edges, or for what moves too fast for them, the pixels round about.
  */
 export class Picture {
   private readonly pipeline: RenderPipeline;
@@ -80,7 +81,8 @@ export class Picture {
     });
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
-    const sharp = sharpen(renderOutput(smoothed as unknown as Node<'vec4'>), SHARPENING, true).getTextureNode();
+    const edged = smoothMovingEdges(renderOutput(smoothed as unknown as Node<'vec4'>), movement);
+    const sharp = sharpen(edged, SHARPENING, true).getTextureNode();
     this.pipeline.outputNode = Fn(() => grade(sharp.sample(uv().clamp(RIM, 1 - RIM))))();
   }
 
