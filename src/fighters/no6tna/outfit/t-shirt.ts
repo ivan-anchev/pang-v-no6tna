@@ -54,7 +54,7 @@ function neckline(x: number, y: number, z: number): number {
 }
 const nearNeck = (x: number, y: number, z: number) => smoothstep(0.05, 0.035, neckColumn(x, z)) * smoothstep(-0.05, -0.02, aboveCollar(x, y, z));
 
-/** Pushed up, the sleeve's hem is stretched over his shoulder and grips it: how much shorter it is than what it goes round. */
+/** Pushed up, the sleeve's hem is stretched round the top of his arm and grips it: how much shorter it is than what it goes round. */
 const ROLL_PULLS = 0.2;
 const nearRoll = (x: number, y: number, z: number) => (x < 0 ? smoothstep(-0.035, -0.012, pastSleeve(x, y, z)) : 0);
 
@@ -96,7 +96,7 @@ export const T_SHIRT: GarmentPattern = {
   tucked: () => 0,
   // Any wider, and the side turned in would come through such thin cloth where it ripples.
   hem: () => 0.35,
-  hemThickness: 0.28,
+  hemThickness: 0.5,
   evenEdges: 0.022,
   seam: (x, y, z) => nearestSeam(
     armhole(x, y),
@@ -118,7 +118,7 @@ export const T_SHIRT: GarmentPattern = {
     top: [ARM[1], ARM[0], 0],
     edge: (onTop) => ROLL_END - ROLL_SLANT * onTop,
     // The folds run together in his armpit.
-    reach: (onTop) => lerp(0.014, 0.055, smoothstep(-0.7, 0.2, onTop)),
+    reach: (onTop) => lerp(0.022, 0.06, smoothstep(-0.8, 0.1, onTop)),
   },
   bind: (positions) => mixWeights(bindToBody(positions, inCuttingStance(ABOVE_LEGS)), bindNeck(positions, NECK), (v) => (
     nearNeck(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!)

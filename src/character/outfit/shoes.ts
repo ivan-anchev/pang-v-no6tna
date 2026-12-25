@@ -1,4 +1,4 @@
-import { length, clamp, lerp, roundedBox, smax, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { length, clamp, lerp, roundedBox, smax, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
 import { ambientLight } from '../../geometry/occlusion';
 import { fbm3 } from '../../geometry/noise';
 import { meshSdf } from '../../geometry/surface-nets';
@@ -17,11 +17,15 @@ interface Extent {
   cell: number;
 }
 
-/** An upper comes with a sock in it, or open, for a sock and an ankle of its own. */
-type ShoePiece = 'upper' | 'openUpper' | 'midsole' | 'outsole' | 'laces';
-const SHAPES: Record<ShoePiece, Sdf> = { upper, openUpper, midsole, outsole, laces };
+/** The sock is for a man with no ankle of his own: it fills the shoe and goes on up his shin. */
+type ShoePiece = 'upper' | 'midsole' | 'outsole' | 'laces' | 'sock';
+const SHAPES: Record<ShoePiece, Sdf> = { upper, midsole, outsole, laces, sock };
 const WHOLE = { min: [-0.08, -0.012, -0.125], max: [0.08, 0.22, 0.24], cell: SHOE_CELL } satisfies Extent;
-const EXTENTS: Record<ShoePiece, Extent> = { upper: WHOLE, openUpper: WHOLE, midsole: WHOLE, outsole: WHOLE, laces: { min: [-0.05, 0.06, -0.01], max: [0.05, 0.17, 0.125], cell: LACE_CELL } };
+/** How far up the sock goes, in metres: further than the leg of his trousers ever slides up. */
+const SOCK_TOP = 0.4;
+const EXTENTS: Record<ShoePiece, Extent> = { upper: WHOLE, midsole: WHOLE, outsole: WHOLE, laces: { min: [-0.05, 0.06, -0.01], max: [0.05, 0.17, 0.125], cell: LACE_CELL }, sock: { min: [-0.1, 0.01, -0.09], max: [0.1, SOCK_TOP + 0.01, 0.09], cell: 0.004 } };
+/** Where each stops going along with the foot and goes with the shin, in metres from the ground. The sock bends at the ankle, inside the collar, which stays with the foot. */
+const BENDS = { shoe: { from: 0.125, to: 0.18 }, sock: { from: 0.085, to: 0.165 } };
 const wholeShoe: Sdf = (x, y, z) => Math.min(upper(x, y, z), midsole(x, y, z), outsole(x, y, z));
 
 /** How a shoe sits on a foot: how long it is against the one modelled here, and how much further forward, in metres. */
@@ -35,6 +39,7 @@ export function buildShoe(side: Side, piece: ShoePiece, { long, forward } = AS_M
   const ankle = BIND_JOINTS[`foot${side}`];
   const mirror = side === 'L' ? 1 : -1;
   const shape = SHAPES[piece];
+  const bend = piece === 'sock' ? BENDS.sock : BENDS.shoe;
   const sdf: Sdf = (x, y, z) => shape(x * mirror, y, z);
   const { min, max, cell } = EXTENTS[piece];
   const { positions, normals, indices } = meshSdf(sdf, { min, max }, cell);
@@ -51,11 +56,11 @@ export function buildShoe(side: Side, piece: ShoePiece, { long, forward } = AS_M
     colour.set(wornTint(piece, x, y, z).map((share) => share * ambient[v]!), v * 3);
     panel[v] = panels(x, y, z);
     const onToes = smoothstep(0.115, 0.165, z);
-    const onShin = smoothstep(0.125, 0.18, y);
+    const onShin = smoothstep(bend.from, bend.to, y);
     skinIndices.set([BONE_INDEX[`foot${side}`], BONE_INDEX[`toes${side}`], BONE_INDEX[`shin${side}`], 0], v * 4);
     skinWeights.set([(1 - onToes) * (1 - onShin), onToes * (1 - onShin), onShin, 0], v * 4);
   }
-  const extras: SkinnedPart['extras'] = { color: { array: colour, size: 3 }, ...(ofKnit(piece) && { aPanel: { array: panel, size: 1 } }) };
+  const extras: SkinnedPart['extras'] = { color: { array: colour, size: 3 }, ...(piece === 'upper' && { aPanel: { array: panel, size: 1 } }) };
   return { positions: placed, normals, indices, extras, skinIndices, skinWeights, morphs: [] };
 }
 
@@ -66,12 +71,9 @@ function wornTint(piece: ShoePiece, x: number, y: number, z: number): Vec3 {
   const atEnds = smoothstep(0.15, TOE, z) + 0.6 * smoothstep(-0.06, HEEL, z);
   if (piece === 'midsole') return mixed([1, 1, 1], [0.5, 0.42, 0.33], 0.12 + 0.5 * blotches * clamp(low + 0.5 * atEnds, 0, 1));
   if (piece === 'outsole') return mixed([1, 1, 1], [1.9, 1.75, 1.55], 0.6 * blotches);
-  if (piece === 'upper' && y > collarHeight(z) + 0.012 && sock(x, y, z) < shoeBody(x, y, z)) return SOCK_TINT;
-  if (ofKnit(piece)) return mixed([1, 1, 1], [1.45, 1.38, 1.26], 0.45 * blotches * smoothstep(0.085, 0.045, y));
+  if (piece === 'upper') return mixed([1, 1, 1], [1.45, 1.38, 1.26], 0.45 * blotches * smoothstep(0.085, 0.045, y));
   return [1, 1, 1];
 }
-
-const ofKnit = (piece: ShoePiece) => piece === 'upper' || piece === 'openUpper';
 
 function mixed(from: Vec3, to: Vec3, share: number): Vec3 {
   return [lerp(from[0], to[0], share), lerp(from[1], to[1], share), lerp(from[2], to[2], share)];
@@ -152,12 +154,8 @@ function panels(x: number, y: number, z: number): number {
   return Math.min(rand, counter, eyestay);
 }
 
+/** Hollow, wide enough at the heel for an ankle, and padded round the edge, which dips under the ankle bones. */
 function upper(x: number, y: number, z: number): number {
-  return Math.min(shoeBody(x, y, z), sock(x, y, z));
-}
-
-/** The upper of a shoe with an ankle of its own in it: hollow, wide enough at the heel, and padded round the edge, which dips under the ankle bones. */
-function openUpper(x: number, y: number, z: number): number {
   const last = lastShape(x, y, z - heelCurve(y, z), lerp(0.012, 0.02, smoothstep(-0.02, 0.01, z)));
   const top = collarLine(z) - y;
   const padded = last - 0.0035 * smoothstep(0.034, 0.012, top) * smoothstep(0.045, 0.02, z);
@@ -180,12 +178,6 @@ function wideTongue(x: number, y: number, z: number): number {
   return roundedBox(x, y - 0.121, lean, 0.026, 0.024, 0.0038, 0.0034);
 }
 
-function shoeBody(x: number, y: number, z: number): number {
-  const d = sewn(lastShape(x, y, z), x, y, z);
-  const opening = taperedCapsule(x, y, z, 0, 0.17, -0.03, 0, 0.1, -0.018, 0.043, 0.03);
-  return Math.min(smax(d, -opening, 0.008), tongue(x, y, z), collarRoll(x, y, z));
-}
-
 /** Panels sewn over a plain upper, which is `d` away, and the opening for the tongue cut into it. */
 function sewn(d: number, x: number, y: number, z: number): number {
   const layered = Math.min(d, smax(Math.abs(d) - 0.0018, panels(x, y, z), 0.0016));
@@ -193,28 +185,12 @@ function sewn(d: number, x: number, y: number, z: number): number {
   return smax(layered, -Math.max(throat, -layered - 0.004), 0.002);
 }
 
-/** His sock against the yarn of the shoe: grey wool, so that a trouser leg that rides up shows an ankle in it. */
-const SOCK_TINT: Vec3 = [3.2, 3.15, 3.05];
-
-/** A sock up his ankle, for when the trouser leg rides up. */
+/** A sock up his ankle and his shin, for when the trouser leg rides up. It fills the collar of the shoe back to his heel, and is thinner than the body his trousers are kept off. */
 function sock(x: number, y: number, z: number): number {
-  return smax(taperedCapsule(x, y, z, 0, 0.06, -0.014, 0, 0.27, 0.002, 0.025, 0.033), y - 0.205, 0.004);
-}
-
-/** Stands up in front of the ankle, out from under the laces. */
-function tongue(x: number, y: number, z: number): number {
-  const lean = z - 0.022 + (y - 0.115) * 0.55;
-  return smax(roundedBox(x, y - 0.122, lean, 0.02 + 0.1 * Math.max(0, y - 0.115), 0.026, 0.0052, 0.004), -0.004 - lean - 9 * x * x, 0.002);
-}
-
-function collarHeight(z: number): number {
-  return 0.106 + 0.012 * smoothstep(-0.03, -0.075, z);
-}
-
-/** The padded edge round the ankle. */
-function collarRoll(x: number, y: number, z: number): number {
-  const round = length((x) / 0.0375, (z + 0.028) / 0.043) - 1;
-  return z > 0.006 ? 1 : length(round * 0.038, y - collarHeight(z)) - 0.0062;
+  const onAnkle = taperedCapsule(x, y, z, 0, 0.06, -0.018, -0.0105, 0.2, 0.005, 0.034, 0.036);
+  const overHeel = taperedCapsule(x, y, z, 0, 0.05, -0.036, -0.0105, 0.22, -0.002, 0.032, 0.031);
+  const onShin = taperedCapsule(x, y, z, -0.0105, 0.2, 0.005, -0.033, 0.42, 0.024, 0.036, 0.052);
+  return smax(smin(smin(onAnkle, overHeel, 0.008), onShin, 0.006), y - SOCK_TOP, 0.004);
 }
 
 /** Half as wide and half as thick as a lace is. */

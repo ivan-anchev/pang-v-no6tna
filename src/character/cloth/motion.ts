@@ -1,4 +1,4 @@
-import { Matrix4 } from 'three';
+import { Matrix4, Vector2 } from 'three';
 import type { ComputeNode, Node, UniformArrayNode } from 'three/webgpu';
 import {
   Fn, If, Loop, abs, clamp, dot, exp, float, instanceIndex, length, log, max, min, mix, select, smoothstep, tanh, uint, uniform, uniformArray, vec3, vec4,
@@ -48,6 +48,12 @@ export interface Wearer {
   closeness: readonly (readonly number[])[];
 }
 
+/** The drapes a garment is blended from now: the first `count` of `each`, as which of them it is and its share. */
+interface Blend {
+  each: Vector2[];
+  count: ReturnType<typeof uniform<'uint', number>>;
+}
+
 /** The part of a frame one step covers, from 0 to 1. */
 interface Step {
   from: ReturnType<typeof share>;
@@ -77,8 +83,8 @@ export class ClothMotion {
   private readonly body: BodyShapes;
   private readonly bodyNow: UniformArrayNode<'vec4'>;
   private readonly bodyBefore: UniformArrayNode<'vec4'>;
-  /** Per garment, how close he is to each pose it was draped in. */
-  private readonly closeness: number[][];
+  /** One for each garment. */
+  private readonly blends: Blend[];
   private readonly frame = uniform(1 / 60);
   private readonly follow: ComputeNode[];
   private readonly drop: ComputeNode;
@@ -91,7 +97,7 @@ export class ClothMotion {
     [this.at, this.spare, this.started, this.velocity] = [memory.vectors(count), memory.vectors(count), memory.vectors(count), memory.vectors(count)];
     [this.hanging, this.hungBefore] = [memory.vectors(count), memory.vectors(count)];
     [this.traits, this.links, this.spans] = [memory.fours(cloth.traits), memory.fours(cloth.links), memory.wholeFours(cloth.spans)];
-    this.closeness = hanging.map(({ drapes }) => Array.from({ length: drapes }, () => 0));
+    this.blends = hanging.map(({ drapes }) => ({ each: Array.from({ length: drapes }, () => new Vector2()), count: uniform(0, 'uint') }));
     this.follow = hanging.map((garment, g) => this.followBody(garment, g, memory));
     this.drop = this.dropInPlace();
   }
@@ -127,7 +133,13 @@ export class ClothMotion {
 
   private lookAt({ matrices, closeness }: Wearer): void {
     matrices.forEach((matrix, i) => this.matrices[i]!.copy(matrix));
-    closeness.forEach((shares, g) => shares.forEach((value, i) => (this.closeness[g]![i] = value)));
+    closeness.forEach((shares, g) => {
+      const { each, count } = this.blends[g]!;
+      count.value = 0;
+      shares.forEach((value, drape) => {
+        if (value > 0) each[count.value++]!.set(drape, value);
+      });
+    });
     this.body.follow(matrices);
   }
 
@@ -138,13 +150,15 @@ export class ClothMotion {
   }
 
   /** Where a garment would hang if he had always stood like this: its drapes blended by how close he is to each pose, and carried by his bones. */
-  private followBody({ count, drapes, places, bones: carriers, shares }: HangingLayout, g: number, memory: ClothMemory): ComputeNode {
+  private followBody({ count, places, bones: carriers, shares }: HangingLayout, g: number, memory: ClothMemory): ComputeNode {
     const [drapeAt, weightOf, boneOf] = [memory.fours(places), memory.fours(shares), memory.wholeFours(carriers)];
-    const closeness = uniformArray<'float'>(this.closeness[g]!, 'float');
+    const blend = this.blends[g]!;
+    const drapes = uniformArray<'vec2'>(blend.each, 'vec2');
     return Fn(() => {
       const inBind = vec3(0).toVar();
-      Loop(drapes, ({ i }) => {
-        inBind.addAssign(drapeAt.element(uint(i).mul(uint(count)).add(instanceIndex)).xyz.mul(closeness.element(i)));
+      Loop({ start: uint(0), end: blend.count, type: 'uint' }, ({ i }) => {
+        const drape = drapes.element(i).toVar();
+        inBind.addAssign(drapeAt.element(uint(drape.x).mul(uint(count)).add(instanceIndex)).xyz.mul(drape.y));
       });
       const [bones, weights] = [boneOf.element(instanceIndex), weightOf.element(instanceIndex)];
       const carriedBy = (bone: Node<'uint'>, weight: Node<'float'>) => this.bones.element(bone).mul(vec4(inBind, 1)).xyz.mul(weight);
