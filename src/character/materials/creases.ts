@@ -1,5 +1,5 @@
 import type { Node } from 'three/webgpu';
-import { cross, dFdx, dFdy, dot, float, normalize, sign, texture, vec2, vec3, vec4 } from 'three/tsl';
+import { cross, dFdx, dFdy, dot, float, normalize, sign, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl';
 import type { Cut } from './cut';
 import { CREASES, creaseRelief } from './textures';
 
@@ -13,6 +13,13 @@ export interface Hang {
 
 /** For cloth that lies as it was modelled. */
 export const uncreased = (foldDepth: Node<'float'>): Hang => ({ foldDepth, squeezed: vec4(0) });
+
+/** How deep in a fold cloth is out in the open, and how deep it is before it sees no more sky than the far side of the fold leaves it, in metres. */
+const OPEN = -0.005;
+const SHUT_IN = 0.013;
+
+/** How much of the light from all round gets to cloth with folds: least at the bottom of one, all of it on top. */
+export const lightBetweenFolds = (foldDepth: Node<'float'>): Node<'float'> => smoothstep(OPEN, SHUT_IN, foldDepth).mul(0.62).oneMinus();
 
 const SLANT = Math.SQRT1_2;
 /** The ways of `squeezed`, as steps round him and down him, and where on the relief each starts, so that no two look alike. */

@@ -1,7 +1,7 @@
 import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
-import { FLOOR_LIMIT, keepApart, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
+import { FLOOR_LIMIT, keepApart, meetEyes, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
 import { sameCast, type Cast, type Contender } from './fighters';
 import { Exchange, REELS_FROM_IT, type Effect } from './fight/exchange';
 import type { Pair } from './fight/presence';
@@ -224,7 +224,10 @@ export class Ring {
   /** Holds whoever has the keys at one moment, and the other where he stands. */
   private hold(moment: Moment | null): void {
     this.still = moment !== null;
-    if (moment) this.player?.seek(moment);
+    if (!moment) return;
+    this.player?.seek(moment);
+    meetEyes(this.on.map(({ fighter }) => fighter));
+    for (const { fighter } of this.on) fighter.show(0);
   }
 
   private async warmUp(): Promise<void> {
@@ -256,6 +259,7 @@ export class Ring {
     this.keepInPlace();
     if (!this.bout) for (const { fighter } of this.on) fighter.figure.advance(seconds);
     const moved = this.bout?.exchange.advance(seconds) ?? seconds;
+    meetEyes(this.on.map(({ fighter }) => fighter));
     for (const { fighter } of this.on) fighter.show(moved);
   }
 

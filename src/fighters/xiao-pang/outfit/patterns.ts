@@ -8,8 +8,9 @@ import { slitPocket } from '../../../character/outfit/trims';
 import { BODY } from '../body/build';
 import { ZIP_TOP, aboveSeam, atNeckline, bindOuterwear, insideOpening, neckColumn } from './neckline';
 
-const KNIT_FIRMNESS = 0.45;
-const KNIT_MESH = 0.0135;
+/** A soft, heavy knit folds readily: this only keeps a fold from closing to a crease. */
+const KNIT_FIRMNESS = 0.045;
+const KNIT_MESH = 0.0116;
 const JACKET_HEM = 0.93;
 const HEM_RIB = 0.065;
 const CUFF_RIB = 0.062;
@@ -17,9 +18,6 @@ const CUFF_RIB = 0.062;
 const ZIP_STITCHING = 0.0195;
 /** Above his hip joints by more than a thigh is thick, so that a raised knee never rides over it. The jacket covers it. */
 const TROUSER_WAIST = 1.06;
-
-/** A trace of the cut shape keeps loose fabric from creeping while the drape settles. */
-const SHAPE_MEMORY = 0.012;
 
 const J = BIND_JOINTS;
 const SHOULDER = J.upperArmL;
@@ -81,11 +79,11 @@ export const JACKET: GarmentPattern = {
       across: 1 + spare * 0.02 - 0.13 * smoothstep(HEM_RIB + 0.01, HEM_RIB - 0.01, y - JACKET_HEM) * (1 - onSleeve),
     };
   },
-  firmness: (x, y, z) => KNIT_FIRMNESS + 0.4 * alongZip(x, y, z) + 0.2 * jacketRib(x, y, z).amount,
+  firmness: (x, y, z) => KNIT_FIRMNESS + 0.2 * alongZip(x, y, z) + 0.05 * jacketRib(x, y, z).amount,
   hold: (x, y, z) => {
     const cuff = smoothstep(CUFF_RIB, CUFF_RIB * 0.6, SLEEVE_LENGTH - downSleeve(x, y, z));
     const hem = smoothstep(HEM_RIB * 0.9, HEM_RIB * 0.4, y - JACKET_HEM);
-    return clamp(Math.max(cuff * 0.6, hem * 0.12, atNeckline(x, y, z), SHAPE_MEMORY), 0, 1);
+    return clamp(Math.max(cuff * 0.6, hem * 0.12, atNeckline(x, y, z)), 0, 1);
   },
   // Sleeves have the most room; over his shoulders the cloth lies on him.
   give: (x, y, z) => lerp(lerp(0.012, 0.034, smoothstep(1.44, 1.2, y)), 0.034, smoothstep(0.02, 0.2, downSleeve(x, y, z))),
@@ -111,7 +109,7 @@ export const JACKET: GarmentPattern = {
   ],
   teeth: { from: JACKET_HEM + 0.006, to: ZIP_TOP - 0.004 },
   bind: (positions) => bindToFlesh(positions, bindOuterwear(positions, inCuttingStance(BODY))),
-  pressed: 5,
+  pressed: 1,
   overHips: 0.018,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };
@@ -140,29 +138,11 @@ function aboveCuff(y: number, z: number): number {
   return y - 0.098 - 0.26 * (z - ANKLE[2]);
 }
 
-/** Cut straight and wide from the thigh down, and drawn in a little where the hem lies on the shoe. */
+/** Cut straight from the thigh to the knee and narrower below it, down to a hem that is drawn in over the shoe. */
 function trouserLeg(x: number, y: number, z: number): number {
   const ax = Math.abs(x);
-  const gather = 1 - smoothstep(0.0, 0.07, aboveCuff(y, z));
-  let d = taperedCapsule(ax, y, z, HIP[0] + 0.025, 0.86, -0.008, KNEE[0] + 0.005, KNEE[1], KNEE[2] - 0.005, 0.1195, 0.105);
-  d = smin(d, taperedCapsule(ax, y, z, KNEE[0] + 0.005, KNEE[1], KNEE[2] - 0.005, ANKLE[0], 0.04, ANKLE[2] + 0.004, 0.105, 0.1015), 0.03);
-  return d + gather * 0.006 - breaks(x, y, z);
-}
-
-/** The folds the fabric is cut in: how high over the hem, how tall and deep, how steeply each slants and where round the leg it is deepest. */
-const BREAKS = [
-  { height: 0.085, breadth: 0.03, depth: 0.012, slant: 0.35, deepest: 0.3 },
-  { height: 0.19, breadth: 0.042, depth: 0.008, slant: -0.5, deepest: 3.6 },
-] as const;
-
-/** How far his trousers stand out where they break over the shoe in front and sag behind it. Cut like this they fold there, and not all down his shin. */
-function breaks(x: number, y: number, z: number): number {
-  const across = Math.sign(x) * (Math.abs(x) - ANKLE[0]);
-  const around = Math.atan2(across, z - ANKLE[2]);
-  return BREAKS.reduce((sum, { height, breadth, depth, slant, deepest }) => {
-    const above = (aboveCuff(y, z) - height - slant * across) / breadth;
-    return sum + depth * Math.exp(-above * above) * (0.5 + 0.5 * Math.cos(around - deepest));
-  }, 0);
+  const d = taperedCapsule(ax, y, z, HIP[0] + 0.025, 0.86, -0.008, KNEE[0] + 0.005, KNEE[1], KNEE[2] - 0.005, 0.1195, 0.1);
+  return smin(d, taperedCapsule(ax, y, z, KNEE[0] + 0.005, KNEE[1], KNEE[2] - 0.005, ANKLE[0], 0.04, ANKLE[2] + 0.004, 0.1, 0.085), 0.03);
 }
 
 /** In front a raised thigh pushes the waistband up under his belly, so there it goes with the thigh. */
@@ -185,11 +165,11 @@ export const TROUSERS: GarmentPattern = {
   slack: (_x, y, z) => {
     const free = smoothstep(0.02, 0.05, aboveCuff(y, z)) * smoothstep(0.95, 0.88, y);
     const overShoe = smoothstep(0.24, 0.14, aboveCuff(y, z));
-    return { along: 1 + free * (0.004 + 0.03 * overShoe), across: (1 + free * 0.02) * (1 - DRAWN_IN * smoothstep(0.045, 0.005, aboveCuff(y, z))) };
+    const belowKnee = smoothstep(0.42, 0.3, aboveCuff(y, z));
+    return { along: 1 + free * (0.004 + 0.07 * belowKnee + 0.1 * overShoe), across: (1 + free * 0.02) * (1 - DRAWN_IN * smoothstep(0.045, 0.005, aboveCuff(y, z))) };
   },
-  // Loose where it hangs over the shoe, or the hem stands off stiffly and lets the heel of a pointed foot through.
-  firmness: (_x, y) => lerp(KNIT_FIRMNESS, 0.2, smoothstep(0.35, 0.18, y)),
-  hold: (_x, y, z) => Math.max(SHAPE_MEMORY * smoothstep(0, 0.16, aboveCuff(y, z)), grippedWaist(y, z)),
+  firmness: () => KNIT_FIRMNESS,
+  hold: (_x, y, z) => grippedWaist(y, z),
   // The seat has little room, the legs have plenty, and what is under the jacket and the drawn-in hem have next to none.
   give: (_x, y, z) => 0.004 + 0.012 * smoothstep(0.98, 0.93, y) + 0.016 * smoothstep(0.93, 0.8, y) + 0.013 * smoothstep(0.8, 0.55, y) - 0.033 * smoothstep(0.14, 0.02, aboveCuff(y, z)),
   tucked: (_x, y) => smoothstep(0.88, 0.95, y),
@@ -208,7 +188,7 @@ export const TROUSERS: GarmentPattern = {
   rib: () => ({ amount: 0, angle: 0 }),
   strips: slitPocket((t) => [lerp(0.219, 0.156, t), lerp(0.835, 0.975, t)], 28),
   bind: (positions) => bindTrousers(positions, BODY, WAISTBAND),
-  pressed: 6,
+  pressed: 1,
   overHips: 0,
   grain: () => [0, -1, 0],
 };

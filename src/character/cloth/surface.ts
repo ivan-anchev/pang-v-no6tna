@@ -5,6 +5,9 @@ import { OUT_FROM, type SurfaceLayout } from './layout';
 import type { ClothMotion } from './motion';
 import { findSqueeze } from './squeeze';
 
+/** How often cloth is evened out, after once, to see where it would lie without its folds. Even, and enough to take out one as broad as a hand. */
+const SOFTENINGS = 8;
+
 /** The fine surface that is seen, worked out from the coarse cloth: smooth, shaded by its folds, with its edges turned in and everything sewn on. */
 export class ClothSurface {
   /** Where each vertex is, and where it was in the last frame. */
@@ -22,7 +25,7 @@ export class ClothSurface {
     const [soft, softer, softSurface] = [memory.vectors(clothCount), memory.vectors(clothCount), memory.vectors(layout.count)];
     const [spans, corners, off] = [memory.wholeFours(layout.spans), memory.wholePairs(layout.corners), memory.wholeFours(layout.off)];
     this.passes = [
-      soften(cloth, cloth.at, soft, clothCount), soften(cloth, soft, softer, clothCount), soften(cloth, softer, soft, clothCount),
+      soften(cloth, cloth.at, soft, clothCount), ...Array.from({ length: SOFTENINGS / 2 }, () => [soften(cloth, soft, softer, clothCount), soften(cloth, softer, soft, clothCount)]).flat(),
       this.blend(cloth.at, soft, softSurface, spans, memory.pairs(layout.blends)), this.face(softSurface, spans, corners),
       findSqueeze({ at: this.at, flat: memory.fours(flat), spans, corners, count: layout.count }, this.squeezed), this.standOff(off), this.faceSewnOn(off, spans, corners),
     ];
