@@ -1,7 +1,7 @@
 import { HalfFloatType, UnsignedByteType, Vector2, type PerspectiveCamera, type Scene } from 'three';
 import { RenderPipeline, type Node, type WebGPURenderer } from 'three/webgpu';
 import {
-  Fn, builtinIndirectDiffuseContext, mix, mrt, normalView, packNormalToRGB, pass, rtt, sample, uniform, unpackRGBToNormal,
+  Fn, builtinIndirectDiffuseContext, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, uniform, unpackRGBToNormal,
   uv, vec3, vec4, velocity, velocityViewZ,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -10,9 +10,10 @@ import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNod
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
+import { AIR_SCALE, SPREADS, filmAir, softened } from './air';
 import { develop } from './film';
 import { grade } from './grade';
-import { focusOn, smear } from './lens';
+import { filmed, focusOn, smear, type Focus } from './lens';
 import { smoothMovingEdges } from './moving-edges';
 import { keepDetailInMotion } from './sharp-history';
 import { widened } from './widened';
@@ -52,10 +53,12 @@ export class Picture {
   private readonly pipeline: RenderPipeline;
   private readonly bounced = uniform(1);
   private readonly passes;
+  private readonly floating;
   private readonly gathered;
   private readonly noisy;
   private readonly uncovered = uniform(0);
   private readonly sharpUpTo = uniform(1);
+  private readonly focus = { distance: uniform(1), aperture: uniform(0), lens: uniform(1) };
   private readonly size = new Vector2();
 
   constructor(private readonly renderer: WebGPURenderer, scene: Scene, private readonly camera: PerspectiveCamera) {
@@ -67,7 +70,11 @@ export class Picture {
     const normal = sample((at) => unpackRGBToNormal(seen.getTextureNode().sample(at)));
 
     const lit = pass(scene, camera, { type: HalfFloatType });
-    this.passes = [seen, lit];
+    const floating = filmAir(scene, camera, depth);
+    const { distance, aperture, lens } = this.focus;
+    const air = softened(floating.getTextureNode(), lens.div(distance).mul(SPREADS)).toVar();
+    this.passes = [seen, lit, floating];
+    this.floating = floating;
     this.gathered = ssgi(rtt(reprojectedBeauty(lit, seen)), depth, normal, camera);
     this.gathered.sliceCount.value = BOUNCE.slices;
     this.gathered.stepCount.value = BOUNCE.steps;
@@ -91,7 +98,10 @@ export class Picture {
     });
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
-    const caught = smear(focusOn(smoothed as unknown as Node<'vec4'>, depth, this.sharpUpTo), movement);
+    const [near, far] = [uniform(camera.near), uniform(camera.far)];
+    const awayAt = (at: Node<'vec2'>) => perspectiveDepthToViewZ(depth.sample(at).r, near, far).negate();
+    const solid = smear(filmed(focusOn(smoothed as unknown as Node<'vec4'>, depth, this.sharpUpTo), awayAt, lens, distance, aperture), movement);
+    const caught = vec4(solid.rgb.mul(air.a.oneMinus()).add(air.rgb), 1);
     const glowing = caught.add(bloom(caught, GLOW.strength, GLOW.reach, GLOW.from));
     const edged = smoothMovingEdges(develop(glowing), movement);
     const sharp = sharpen(edged, SHARPENING, true).getTextureNode();
@@ -104,13 +114,13 @@ export class Picture {
   }
 
   /**
-   * Builds the shaders and takes a first picture, `distance` metres away. The shaders that light the scene are built all
+   * Builds the shaders and takes a first picture. The shaders that light the scene are built all
    * at once, off the page's own thread. Left to the first picture they are built one after another, and in a browser
    * that hasn't kept them from before the page stands still for eight seconds.
    */
-  async prepare(distance: number): Promise<void> {
+  async prepare(focus: Focus): Promise<void> {
     await Promise.all(this.passes.map((each) => each.compileAsync(this.renderer)));
-    this.take(distance);
+    this.take(focus);
     await drawn(this.renderer);
   }
 
@@ -119,15 +129,19 @@ export class Picture {
     const { width, height } = this.renderer.getDrawingBufferSize(this.size);
     const scale = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)));
     for (const each of this.passes) each.setResolutionScale(scale);
+    this.floating.setResolutionScale(scale * AIR_SCALE);
     this.gathered.resolutionScale = scale * BOUNCE_SCALE;
     this.noisy.setResolutionScale(scale * BOUNCE_SCALE);
   }
 
-  /** Takes a picture of something `distance` metres away. */
-  take(distance: number): void {
+  /** Takes a picture with the lens set like that. */
+  take({ distance, aperture }: Focus): void {
     // Depth is kept as the graphics card has it, which changes ever less the further off things are.
     this.uncovered.value = (UNCOVERED * this.camera.near) / distance;
-    this.sharpUpTo.value = distance + DEEP;
+    this.sharpUpTo.value = aperture > 0 ? this.camera.far : distance + DEEP;
+    this.focus.distance.value = distance;
+    this.focus.aperture.value = aperture;
+    this.focus.lens.value = 1 / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.pipeline.render();
   }
 }

@@ -54,7 +54,7 @@ describe('the camera of a match', () => {
   });
 
   it('goes nearer when they are near', () => {
-    const [near, far] = [1, 3.4].map((apart) => film([standing(-apart / 2), standing(apart / 2)]).camera.focus);
+    const [near, far] = [1, 3.4].map((apart) => film([standing(-apart / 2), standing(apart / 2)]).camera.focus.distance);
     expect(near).toBeLessThan(far! - 0.3);
   });
 
@@ -97,13 +97,40 @@ describe('the camera of a match', () => {
     }
   });
 
-  it('comes in over the square and ends where the fight is filmed from', () => {
-    const { camera } = film([standing(-0.95), standing(0.95)]);
+  it('goes from wherever it was to where the fight is filmed from', () => {
+    const men: [Man, Man] = [standing(-0.95), standing(0.95)];
+    const { camera } = film(men);
     const there = camera.camera.position.clone();
-    expect(camera.arrive(0)).toBe(false);
+    camera.film({ from: new Vector3(-9, 5, 14), at: new Vector3(3, 2, -9), lens: 20, aperture: 0.03 });
+    camera.leave();
+    expect(camera.arrive(men, 0)).toBe(false);
     expect(camera.camera.position.distanceTo(there)).toBeGreaterThan(8);
-    expect(camera.arrive(60)).toBe(true);
+    expect(camera.arrive(men, 60)).toBe(true);
     expect(camera.camera.position.distanceTo(there)).toBeLessThan(1e-6);
+    expect(camera.focus.aperture).toBe(0);
+  });
+
+  it('goes round two who stand still, and is back where it was before they go on', () => {
+    const men: [Man, Man] = [standing(-0.4), standing(1.1)];
+    const { camera, seen } = film(men);
+    camera.follow(men, FIGHTING, 1 / 60);
+    const there = camera.camera.matrixWorld.clone();
+    camera.linger(0);
+    expect(camera.camera.position.distanceTo(new Vector3().setFromMatrixPosition(there))).toBeLessThan(0.01);
+    for (const time of [4, 9, 14]) {
+      camera.linger(time);
+      // Both are on the right, where nothing is written.
+      for (const { place } of men) {
+        expect(seen(place, 1.2).x).toBeGreaterThan(-0.35);
+        expect(seen(place, 1.2).x).toBeLessThan(0.95);
+      }
+    }
+    camera.leave();
+    expect(camera.comeBack(0)).toBe(false);
+    expect(camera.comeBack(5)).toBe(true);
+    expect(camera.focus.aperture).toBe(0);
+    camera.camera.updateMatrixWorld();
+    expect(camera.camera.position.distanceTo(new Vector3().setFromMatrixPosition(there))).toBeLessThan(1e-6);
   });
 
   it('shakes the more the harder a blow is, and is still again soon after', () => {

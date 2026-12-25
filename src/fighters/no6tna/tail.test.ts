@@ -19,7 +19,7 @@ function stanceOf(animator: Animator): Stance {
   const pose = animator.pose();
   rig.apply(asWritten(pose));
   const forward = new Matrix4().makeTranslation(0, 0, animator.place);
-  return { pose, expression: { aroundStick: 0, pursed: 0, blink: 0, strain: 0 }, gaze: null, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
+  return { pose, smoke: 0, expression: { aroundStick: 0, pursed: 0, blink: 0, strain: 0 }, gaze: null, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
 }
 
 /** Plays a move from rest, and a blow if one lands `later` seconds into it, returning the middle line of his ponytail in every frame. */

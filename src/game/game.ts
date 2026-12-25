@@ -10,6 +10,7 @@ import { Steps } from '../match/steps';
 import { Sound } from '../sound';
 import { usualPlace } from '../stage/places';
 import { Arena } from './arena';
+import { Readiness } from './readiness';
 import { MatchCamera } from './match-camera';
 import { MenuPads, menuMoveOf, type MenuMove } from './menu-keys';
 import { Person } from './players/controls';
@@ -17,10 +18,12 @@ import { Pad } from './players/gamepad';
 import { Keyboard } from './players/keyboard';
 import { PLAYER_KEYS } from './players/keys';
 import { FightScreen, besideWinner } from './screen/fight-screen';
+import { element } from './screen/element';
 import { FirstScreen } from './screen/first-screen';
 import { pauseScreen, resultScreen, type Overlay } from './screen/overlays';
 import type { Screen } from './screen/screen';
 import type { Setup } from './setup';
+import { TitleFilm } from './title/title-film';
 
 /** Longest stretch of a match one picture shows after a stall, in seconds, so that nobody is hit while the page stood still. */
 const LONGEST_FRAME = 0.1;
@@ -31,15 +34,27 @@ const DARK = { before: 0.4, after: 0.45 };
 /** How far into showing how the last round ended the result comes up, in seconds. */
 const RESULT_AFTER = 3.6;
 
+/** How long nobody has to choose anything for the film to start again, in seconds. */
+const PLAYS_AGAIN_AFTER = 50;
+
 /** The key that turns the sound off and on. */
 const MUTES = 'KeyM';
 
+/** A match that stands still, and for how long by now. Once somebody has told it to go on, the camera first goes back to where it was. */
+interface Standstill {
+  overlay: Overlay;
+  time: number;
+  isOver: boolean;
+}
+
 /** What is going on. */
 type Going =
-  | { on: 'choosing' }
-  /** The camera is on its way in over the square. */
+  | { on: 'opening' }
+  /** `time` is how long nobody has asked for anything. */
+  | { on: 'choosing'; time: number }
+  /** The camera is on its way to the fight. */
   | { on: 'arriving'; time: number }
-  | { on: 'fighting'; paused: Overlay | null }
+  | { on: 'fighting'; standstill: Standstill | null }
   | { on: 'result'; overlay: Overlay };
 
 /** The whole game, from the first screen to the last: it takes players' keys, lets the match go by in its steps, and shows it. */
@@ -51,17 +66,17 @@ export class Game {
   private readonly setup: Setup = { players: 'one', strength: 'medium', plays: 0 };
   private readonly first: FirstScreen;
   private readonly fight = new FightScreen(ROSTER);
-  private going: Going = { on: 'choosing' };
+  private readonly film: TitleFilm;
+  private going: Going = { on: 'opening' };
   private match: Match;
   private steps = new Steps();
   /** The round that is on the screen, to notice the next one by. */
   private shownRound = 0;
-  private hasArrived = false;
-  private waited = 0;
 
   private constructor(private readonly arena: Arena, private readonly camera: MatchCamera, private readonly screen: Screen, private readonly sound: Sound) {
     this.match = this.newMatch();
-    this.first = new FirstScreen(this.setup, () => this.start());
+    this.film = new TitleFilm(this.figures, () => this.arena.settle());
+    this.first = new FirstScreen(this.setup, () => this.start(), (corner) => this.film.lookAt(corner));
     this.listen();
     this.fitToWindow();
   }
@@ -71,28 +86,40 @@ export class Game {
     const { filming } = await choice.load();
     const camera = new MatchCamera(filming);
     camera.resize(innerWidth, innerHeight);
-    const [arena, sound] = await Promise.all([Arena.open(renderer, camera.camera, choice, (step) => screen.showLoading(step)), Sound.load(camera.camera)]);
+    const ready = new Readiness((share, step) => screen.showLoading(share, step));
+    const [arena, sound] = await Promise.all([Arena.open(renderer, camera.camera, choice, ready), ready.once('sound', Sound.load(camera.camera))]);
     const game = new Game(arena, camera, screen, sound);
-    screen.showLoading('Setting up the light');
-    camera.wait(0);
-    await arena.warmUp();
-    game.toFirstScreen();
-    game.timer.connect(document);
-    renderer.setAnimationLoop((now) => game.film(now));
+    game.film.play();
+    camera.film(game.film.shot);
+    await ready.once('light', arena.warmUp());
     screen.explainHeadless(ROSTER.filter((_, i) => !arena.fighters[i as Corner].hasHead));
+    game.open();
+    game.timer.connect(document);
+    renderer.setAnimationLoop((now) => game.show(now));
+  }
+
+  /** Starts with the film, unless whoever is there would rather have things stand still. */
+  private open(): void {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return this.toFirstScreen();
+    this.going = { on: 'opening' };
+    this.film.play();
+    this.screen.show('opening', element('p', 'press', 'Press any key'));
   }
 
   /** The men stand ready, and nobody has started. */
   private toFirstScreen(): void {
     this.match = this.newMatch();
-    this.going = { on: 'choosing' };
+    this.arena.showFight(this.match, 0);
+    this.film.rest();
+    this.first.goToStart();
+    this.going = { on: 'choosing', time: 0 };
     this.screen.show('first', this.first.node);
   }
 
   private start(): void {
     this.match = this.newMatch();
-    if (this.hasArrived) return this.beginFight();
-    this.hasArrived = true;
+    this.arena.settle();
+    this.camera.leave();
     this.going = { on: 'arriving', time: 0 };
     this.screen.show('arriving');
   }
@@ -100,7 +127,7 @@ export class Game {
   private beginFight(): void {
     for (const keyboard of this.keyboards) keyboard.letGo();
     for (const pad of this.pads) pad.takePresses();
-    this.going = { on: 'fighting', paused: null };
+    this.going = { on: 'fighting', standstill: null };
     this.steps = new Steps();
     this.camera.settle(this.figures);
     this.screen.show('fight', this.fight.node);
@@ -124,31 +151,47 @@ export class Game {
     return [this.arena.fighters[0].figure, this.arena.fighters[1].figure] as const;
   }
 
-  private film(now: number): void {
+  private show(now: number): void {
     this.timer.update(now);
     const seconds = Math.min(this.timer.getDelta(), LONGEST_FRAME);
     for (const pad of this.pads) pad.look();
     for (const move of this.menuPads.look(navigator.getGamepads())) this.hearMenu(move);
     this.goOn(seconds);
     const { camera } = this.camera;
+    this.arena.take(camera, this.middle, this.camera.focus);
+  }
+
+  /** What the light is on, in metres along the stage. */
+  private get middle(): number {
     const [one, other] = this.figures;
-    this.arena.take(camera, (one.place + other.place) / 2, this.camera.focus);
+    return this.going.on === 'opening' || this.going.on === 'choosing' ? this.film.middle : (one.place + other.place) / 2;
   }
 
   private goOn(seconds: number): void {
-    switch (this.going.on) {
+    const { going } = this;
+    switch (going.on) {
+      case 'opening':
+        this.idle(seconds);
+        this.camera.film(this.film.shot);
+        if (!this.film.isPlaying) this.toFirstScreen();
+        break;
       case 'choosing':
         this.idle(seconds);
-        this.waited += seconds;
-        this.camera.wait(this.waited);
+        this.camera.film(this.film.shot);
+        going.time += seconds;
+        if (going.time > PLAYS_AGAIN_AFTER) this.open();
         break;
       case 'arriving':
         this.idle(seconds);
-        this.going.time += seconds;
-        if (this.camera.arrive(this.going.time)) this.beginFight();
+        going.time += seconds;
+        if (this.camera.arrive(this.figures, going.time)) this.beginFight();
         break;
       case 'fighting':
-        if (this.going.paused) break;
+        if (going.standstill) {
+          this.standStill(going.standstill, seconds);
+          if (going.standstill.isOver && this.camera.comeBack(going.standstill.time)) going.standstill = null;
+          break;
+        }
         this.play(seconds);
         if (this.match.phase.name === 'over' && this.isDecided && this.match.phase.time > RESULT_AFTER) this.showResult();
         break;
@@ -157,12 +200,17 @@ export class Game {
     }
   }
 
-  /** Both stand ready and breathe. */
+  /** Both stand there and breathe, or do what the film has them do. */
   private idle(seconds: number): void {
-    if (this.shownRound === 0) this.takePlaces();
-    for (const figure of this.figures) figure.advance(seconds);
+    this.film.advance(seconds);
     this.arena.show(seconds);
-    this.sound.pass(seconds);
+    this.sound.pass(this.film, seconds);
+  }
+
+  /** Nothing moves but the camera. */
+  private standStill(standstill: Standstill, seconds: number): void {
+    standstill.time += seconds;
+    if (!standstill.isOver) this.camera.linger(standstill.time);
   }
 
   /** Lets the match go on for so many seconds on the clock on the wall, in its own steps, and shows it. */
@@ -202,37 +250,52 @@ export class Game {
   private showResult(): void {
     const { phase, wins } = this.match;
     if (phase.name !== 'over' || phase.winner === null) return;
-    const overlay = resultScreen(ROSTER, phase.winner, wins, besideWinner(this.figures, phase.winner), () => this.rematch(), () => this.toFirstScreen());
+    const overlay = resultScreen(ROSTER, phase.winner, wins, besideWinner(this.figures, phase.winner), () => this.rematch(), () => this.leaveMatch());
     this.going = { on: 'result', overlay };
     this.screen.show('result', overlay.node);
   }
 
   private rematch(): void {
     this.match = this.newMatch();
+    this.screen.openFromDark();
     this.beginFight();
   }
 
   private pause(): void {
-    if (this.going.on !== 'fighting' || this.going.paused) return;
-    const overlay = pauseScreen(this.sound, () => this.unpause(), () => this.toFirstScreen());
-    this.going.paused = overlay;
+    if (this.going.on !== 'fighting' || this.going.standstill) return;
+    const overlay = pauseScreen(this.sound, () => this.unpause(), () => this.leaveMatch());
+    this.going.standstill = { overlay, time: 0, isOver: false };
     this.sound.hold();
-    this.screen.show('paused', this.fight.node, overlay.node);
+    this.screen.show('paused', overlay.node);
   }
 
   private unpause(): void {
-    if (this.going.on !== 'fighting') return;
-    this.going.paused = null;
+    if (this.going.on !== 'fighting' || !this.going.standstill) return;
+    Object.assign(this.going.standstill, { time: 0, isOver: true });
+    this.camera.leave();
     this.screen.show('fight', this.fight.node);
+  }
+
+  private leaveMatch(): void {
+    this.screen.openFromDark();
+    this.toFirstScreen();
   }
 
   private hearMenu(move: MenuMove): void {
     const { going } = this;
-    if (going.on === 'choosing') this.first.move(move);
-    else if (going.on === 'arriving') this.beginFight();
-    else if (going.on === 'result') going.overlay.move(move);
-    else if (going.paused) going.paused.move(move);
-    else if (move === 'back') this.pause();
+    if (going.on === 'opening') return this.toFirstScreen();
+    if (going.on === 'arriving') return this.beginFight();
+    if (going.on === 'choosing') {
+      going.time = 0;
+      this.first.move(move);
+    } else if (going.on === 'result') going.overlay.move(move);
+    else if (!going.standstill) {
+      if (move === 'back') this.pause();
+    } else if (!going.standstill.isOver) going.standstill.overlay.move(move);
+  }
+
+  private skipFilm(): void {
+    if (this.going.on === 'opening') this.toFirstScreen();
   }
 
   private turnSoundOffOrOn(): void {
@@ -249,11 +312,13 @@ export class Game {
       const move = menuMoveOf(event.code);
       if (isHis || move) event.preventDefault();
       if (type !== 'keydown' || event.repeat) return;
+      if (event.code === MUTES) return this.turnSoundOffOrOn();
       if (move) this.hearMenu(move);
-      if (event.code === MUTES) this.turnSoundOffOrOn();
+      else this.skipFilm();
     };
     addEventListener('keydown', hear);
     addEventListener('keyup', hear);
+    addEventListener('pointerdown', () => this.skipFilm());
     addEventListener('blur', () => this.keyboards.forEach((keyboard) => keyboard.letGo()));
     document.addEventListener('visibilitychange', () => document.hidden && this.pause());
     addEventListener('resize', () => this.fitToWindow());
