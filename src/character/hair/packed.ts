@@ -1,4 +1,4 @@
-import type { FaceMove } from '../head/face-moves';
+import { ACTING_MOVES, type ActingMove, type LikenessMove } from '../head/face-moves';
 
 /**
  * Hair as the graphics card reads it: thousands of hairs, each a polyline, in a few bytes a point. The hairs lie
@@ -19,7 +19,15 @@ export interface PackedStrands {
   /** Furthest his face moves a point along any axis, in centimetres. */
   reach: number;
   /** One word a point for each way his face can move this hair. See `packMove`. */
-  moves: Partial<Record<FaceMove, Uint32Array>>;
+  moves: Partial<Record<LikenessMove, Uint32Array>>;
+}
+
+/** How whole hairs go along with his face when he acts, each as far as the skin it grows from. */
+export interface SweptStrands {
+  /** Furthest a hair goes along any axis, in centimetres. */
+  reach: number;
+  /** One word for each of `ACTING_MOVES`, hair by hair in the order they are packed. See `packMove`. */
+  moves: Uint32Array;
 }
 
 /** The same hairs as they were modelled: polylines with `pointsPerStrand` points each. */
@@ -31,7 +39,7 @@ export interface LooseStrands {
   colours: Float32Array;
   /** Per point, though each hair has only one of each: its width in centimetres, a random shade, and how exposed it is. */
   looks: Float32Array;
-  moves: Partial<Record<FaceMove, Float32Array>>;
+  moves: Partial<Record<LikenessMove, Float32Array>>;
 }
 
 type Vec3 = [number, number, number];
@@ -64,10 +72,17 @@ export function packStrands(loose: LooseStrands, random: () => number): PackedSt
     for (let step = 0; step < pointsPerStrand; step++) {
       const [source, target] = [from * pointsPerStrand + step, to * pointsPerStrand + step];
       packed.points.set(packPoint(loose, source, { corner, size }, loose.colours[source * 3 + 1]! / loose.colours[brightest * 3 + 1]!), target * 2);
-      for (const [name, moves] of Object.entries(loose.moves)) packed.moves[name as FaceMove]![target] = packMove(vectorAt(moves, source), reach);
+      for (const [name, moves] of Object.entries(loose.moves)) packed.moves[name as LikenessMove]![target] = packMove(vectorAt(moves, source), reach);
     }
   });
   return packed;
+}
+
+/** Has each hair go wherever `at` says that its root does. */
+export function sweepStrands(packed: PackedStrands, at: (root: Vec3) => Record<ActingMove, Vec3>): SweptStrands {
+  const swept = Array.from({ length: packed.strandCount }, (_, strand) => at(unpackPosition(packed, strand * packed.pointsPerStrand)));
+  const reach = Math.max(1e-6, ...ACTING_MOVES.map((move) => swept.reduce((most, moves) => Math.max(most, ...moves[move].map(Math.abs)), 0)));
+  return { reach, moves: Uint32Array.from(swept.flatMap((moves) => ACTING_MOVES.map((move) => packMove(moves[move], reach)))) };
 }
 
 function typicalStrand({ positions, looks, pointsPerStrand }: LooseStrands, strandCount: number): PackedStrands['typical'] {
@@ -88,6 +103,12 @@ function packPoint({ positions, normals }: LooseStrands, point: number, { corner
   const [x, y, z] = vectorAt(positions, point).map((value, axis) => quantise((value - corner[axis]!) / size[axis]!, POSITION_BITS)) as Vec3;
   const [u, v] = foldOntoOctahedron(vectorAt(normals, point)).map((value) => quantise(value * 0.5 + 0.5, 8)) as [number, number];
   return [(x | (y << 14) | ((z & 0xf) << 28)) >>> 0, ((z >> 4) | (u << 10) | (v << 18) | (quantise(shade, SHADE_BITS) << 26)) >>> 0];
+}
+
+function unpackPosition({ points, corner, size }: PackedStrands, point: number): Vec3 {
+  const [first, second] = [points[point * 2]!, points[point * 2 + 1]!];
+  const steps = [first & 0x3fff, (first >>> 14) & 0x3fff, (first >>> 28) | ((second & 0x3ff) << 4)];
+  return steps.map((value, axis) => corner[axis]! + (value / (2 ** POSITION_BITS - 1)) * size[axis]!) as Vec3;
 }
 
 /** Square root of the colour in 10 bits a channel, then the width in 16 bits, and the shade and exposure in 8 each. */

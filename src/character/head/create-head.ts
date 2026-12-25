@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, Object3D, type BufferGeometry, type Material, type SkinnedMesh,
+  BufferAttribute, Group, Matrix4, Mesh, Object3D, type BufferGeometry, type Material, type SkinnedMesh,
 } from 'three';
 import { bindNeck } from '../body/neck';
 import type { HeadLook } from '../definition';
@@ -10,6 +10,7 @@ import { letPageDraw } from '../let-page-draw';
 import { HairOnFace } from '../materials/hair';
 import { paintEyes } from '../materials/eye-paint';
 import { createTearMaterial } from '../materials/tear';
+import { createMouthMaterials } from '../materials/mouth';
 import { createSkinMaterial } from '../materials/skin';
 import { skinRelief } from '../materials/textures';
 import { cheekShare } from './cheeks';
@@ -18,9 +19,6 @@ import { Face } from './face';
 import { CENTIMETRE } from './head-space';
 import type { Likeness } from './load-likeness';
 import { Swing } from './swing';
-
-/** Teeth as they look in the shade of a mouth that hardly opens. */
-const BEHIND_HIS_LIPS = 0x4a3a30;
 
 export interface Head {
   /** Everything on the head that isn't skin, in head space. */
@@ -41,24 +39,24 @@ export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin
   const detail = new Detail(skin.geometry, likeness.fromAfar);
   const eyes = likeness.eyes.map((anchor) => new Eye(anchor, look.eyes.lids, paint));
   await letPageDraw();
-  const insideMouth = new Group().add(
-    new Mesh(likeness.teeth, new MeshPhysicalMaterial({ color: BEHIND_HIS_LIPS, roughness: 0.5, envMapIntensity: 0.2 })),
-    new Mesh(likeness.gums, new MeshPhysicalMaterial({ color: 0x5a2522, roughness: 0.4 })),
-  );
+  const { enamel, gum } = createMouthMaterials(likeness.teeth);
+  const [teeth, gums] = [new Mesh(likeness.teeth, enamel), new Mesh(likeness.gums, gum)];
+  const tears = new Mesh(likeness.tears, createTearMaterial());
+  const insideMouth = new Group().add(teeth, gums);
   const { regions, worn, followers } = look.createHair(cheeks);
   const onFace = new HairOnFace();
   const hair: Mesh[] = [];
   for (const [region, hairLook] of Object.entries(regions)) {
     const strands = likeness.strands[region];
     if (!strands) throw new Error(`hair.pack has no "${region}"; run \`pnpm pack-hair\` again`);
-    hair.push(createHair(strands, hairLook, onFace));
+    hair.push(createHair(strands, likeness.swept[region], hairLook, onFace));
     await letPageDraw();
   }
   return {
-    fittings: new Group().add(...eyes.map(({ object }) => object), new Mesh(likeness.tears, createTearMaterial()), insideMouth, ...hair, ...worn),
+    fittings: new Group().add(...eyes.map(({ object }) => object), tears, insideMouth, ...hair, ...worn),
     insideMouth,
     detail,
-    followers: [new Face({ skin, eyes }), cheeks, onFace, ...followers],
+    followers: [new Face({ skin, behind: [teeth, gums, tears], eyes }), cheeks, onFace, ...followers],
   };
 }
 
@@ -69,9 +67,9 @@ async function bindSkin(geometry: BufferGeometry, { space, neck }: HeadLook): Pr
   geometry.translate(...space.origin);
   await letPageDraw();
   const { indices, weights } = bindNeck(geometry.getAttribute('position').array, neck);
-  for (const morph of Object.values(geometry.morphAttributes).flat()) {
+  for (const morph of geometry.morphAttributes.position!) {
     await letPageDraw();
-    (morph as BufferAttribute).applyMatrix4(new Matrix4().makeScale(CENTIMETRE, CENTIMETRE, CENTIMETRE));
+    morph.applyMatrix4(new Matrix4().makeScale(CENTIMETRE, CENTIMETRE, CENTIMETRE));
   }
   geometry.setAttribute('skinIndex', new BufferAttribute(indices, 4));
   geometry.setAttribute('skinWeight', new BufferAttribute(weights, 4));

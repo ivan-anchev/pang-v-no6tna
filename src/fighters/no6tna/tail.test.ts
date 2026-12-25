@@ -4,6 +4,7 @@ import type { Stance } from '../../character/following';
 import { Tail } from '../../character/hair/tail';
 import { AT_REST, Animator, type Press } from '../../character/motion/animator';
 import { BLOWS } from '../../character/testing/blows';
+import { CALM } from '../../character/head/face-moves';
 import { asWritten } from '../../character/rig/pose';
 import { BONE_INDEX } from '../../character/rig/skeleton';
 import { REELS_FROM_IT } from '../../fight/exchange';
@@ -19,7 +20,7 @@ function stanceOf(animator: Animator): Stance {
   const pose = animator.pose();
   rig.apply(asWritten(pose));
   const forward = new Matrix4().makeTranslation(0, 0, animator.place);
-  return { pose, smoke: 0, expression: { aroundStick: 0, pursed: 0, blink: 0, strain: 0 }, gaze: null, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
+  return { pose, smoke: 0, expression: CALM, gaze: null, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
 }
 
 interface During {

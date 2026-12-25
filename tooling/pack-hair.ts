@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { Mesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { runnerImport } from 'vite';
-import type { FaceMove } from '../src/character/head/face-moves';
+import type { LikenessMove } from '../src/character/head/face-moves';
 import type { LooseStrands } from '../src/character/hair/packed';
 
 const { module: { packStrands } } = await runnerImport<typeof import('../src/character/hair/packed')>('./src/character/hair/packed.ts');
@@ -31,6 +31,6 @@ function looseStrands({ geometry, morphTargetDictionary = {} }: Mesh): LooseStra
   return {
     pointsPerStrand: geometry.userData['pointsPerStrand'],
     positions: array('position'), normals: array('normal'), colours: array('color'), looks: array('_strand'),
-    moves: Object.fromEntries(Object.entries(morphTargetDictionary).map(([name, at]) => [name as FaceMove, Float32Array.from(geometry.morphAttributes.position![at]!.array)])),
+    moves: Object.fromEntries(Object.entries(morphTargetDictionary).map(([name, at]) => [name as LikenessMove, Float32Array.from(geometry.morphAttributes.position![at]!.array)])),
   };
 }

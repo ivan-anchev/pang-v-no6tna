@@ -32,6 +32,7 @@ Baking the clothes and running the tests each keep at most 4 processor cores bus
 | `pnpm capture <folder> name="view=face"` | Saves views of the running page as PNGs, using the installed Chrome |
 | `pnpm pack-human` | Makes the shared naked body from a copy of MakeHuman's files |
 | `pnpm pack-hair <fighter>` | Packs a fighter's private `hair.glb` into the `hair.pack` the page loads, as in `pnpm pack-hair no6tna`. Run it whenever `hair.glb` changes |
+| `pnpm pack-acting <fighter>` | Packs how a fighter's face moves when he acts, his private `acting.glb`, into `acting.pack`. Run it whenever that or `hair.pack` changes |
 
 The heads come from private files that are not in this repository. Without a fighter's files the page still runs: he has no head, a message says what is missing, and the other fighter is not affected. See [The heads](#the-heads).
 
@@ -264,13 +265,15 @@ The machine was busy with other work, so the times only compare with each other.
 
 Each head is reconstructed from private photos of a real person, so its files stay on the machines of people who have them. Git ignores `local-assets/`, where the dev server reads them, and `dist/`, where `pnpm build` puts a copy, so that a finished build stays as it is when new files arrive. That makes `dist/` private too: never commit, upload or attach either.
 
-`local-assets/xiao-pang/` and `local-assets/no6tna/` hold the same five files, with units in centimetres, +z out of the face and +x to his left:
+`local-assets/xiao-pang/` and `local-assets/no6tna/` hold the same files, with units in centimetres, +z out of the face and +x to his left:
 
 | File | Contents |
 |---|---|
 | `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and the morphs `aroundStick`, `pursed`, `blink` and `strain`), `teeth`, `gums` and `tear` (the wet line along the lids), and nodes `eyeL` and `eyeR` with a `radius` |
 | `hair.glb` | Hairs as polylines in `scalp`, `loose`, `beard`, `brows` and either `bun` or `tail` and `frizz`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the baby hair along the hairline and round the ears; `beard` and `brows` have the skin's morphs that move them |
 | `hair.pack` | The same hairs, packed for the graphics card by `pnpm pack-hair`. The page loads this one |
+| `acting.glb` | How each part of his head goes when he acts, as the morphs `clench`, `wince`, `gasp`, `slack`, `hollow` and `aside` of `skin`, `teeth`, `gums` and `tear`. The page never loads it |
+| `acting.pack` | The same with the hair on his face, packed by `pnpm pack-acting`. The page loads this one |
 | `albedo.jpg` | Skin colour |
 | `relief.png` | Fine skin relief: red and green say how it rises across and down the map, blue how open its pores and lines are, 0.5 where it is level |
 
@@ -288,5 +291,5 @@ Everything in the repository is made for it, with five exceptions, a body, scans
 - The sizes and places of what stands in Gabrovo were measured from a private photo, from [Gabrovo City Hall](https://commons.wikimedia.org/wiki/File:Gabrovo_City_Hall.jpg) on Wikimedia Commons ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and from footprints by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)). None of those pictures or files is in the repository or the build.
 - The type on the screen is [Sofia Sans Extra Condensed](https://github.com/lettersoup/Sofia-Sans) by Lettersoup, under the [SIL Open Font License 1.1](https://openfontlicense.org), from the package `@fontsource-variable/sofia-sans-extra-condensed`.
 - [three.js](https://github.com/mrdoob/three.js), MIT, is the only other runtime dependency. The light between surfaces, its denoiser, the smoothing over frames and the sharpening are its own add-ons, under the same licence.
-- The private `head.glb` files are fits of [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) Light, MIT, © 2020 USC Institute for Creative Technologies.
+- The private `head.glb` files are fits of, and `acting.glb` moves them with the muscles of, [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) Light, MIT, © 2020 USC Institute for Creative Technologies.
 - [MediaPipe](https://github.com/google-ai-edge/mediapipe), Apache-2.0, measured the photos during that fit. Nothing of it ships.

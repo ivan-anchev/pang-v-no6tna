@@ -4,7 +4,7 @@ import { createRandom } from '../../geometry/noise';
 import type { Follower, Stance } from '../following';
 import { BONE_INDEX } from '../rig/skeleton';
 import type { Eye } from './eye';
-import { FACE_MOVES } from './face-moves';
+import { ACTING_MOVES, FACE_MOVES } from './face-moves';
 
 /** What he looks at where nobody has said: straight ahead at the height of another man's eyes, in metres. */
 const AHEAD = new Vector3(0, 1.66, 2.2);
@@ -13,13 +13,13 @@ const [SIDEWAYS, UPWARDS] = [0.5, 0.32];
 /** Eyes are never still: every so often they jump this far to another part of what they look at. */
 const GLANCE = { every: [0.5, 1.9], strays: 0.022 } as const;
 
-/** What his face does by itself: the skin makes the expression he is in, and his eyes stay on what he looks at. */
+/** What his face does by itself: the skin and what is `behind` his lips and lids make the expression he is in, and his eyes stay on what he looks at. */
 export class Face implements Follower {
   private readonly random = createRandom(77);
   private stray: readonly [number, number] = [0, 0];
   private nextGlance = 1;
 
-  constructor(private readonly shown: { skin: Mesh; eyes: readonly Eye[] }) {}
+  constructor(private readonly shown: { skin: Mesh; behind: readonly Mesh[]; eyes: readonly Eye[] }) {}
 
   settle(stance: Stance): void {
     this.stray = [0, 0];
@@ -37,6 +37,7 @@ export class Face implements Follower {
 
   private show({ expression, matrices, gaze }: Stance): void {
     this.shown.skin.morphTargetInfluences = FACE_MOVES.map((name) => expression[name]);
+    for (const mesh of this.shown.behind) mesh.morphTargetInfluences = ACTING_MOVES.map((name) => expression[name]);
     const [yaw, pitch] = turnTowards(gaze ?? AHEAD, matrices[BONE_INDEX.head]!);
     for (const eye of this.shown.eyes) eye.look(turnedEye(yaw + this.stray[0], pitch + this.stray[1]));
   }

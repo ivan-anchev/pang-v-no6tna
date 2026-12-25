@@ -1,13 +1,12 @@
 import { StorageBufferAttribute, type Node } from 'three/webgpu';
-import { float, normalize, select, storage, uint, vec2, vec3, type uniform } from 'three/tsl';
-import { FACE_MOVES, type FaceMove } from '../head/face-moves';
-import { MOST_EXPOSED, MOVE_BITS, POSITION_BITS, SHADE_BITS, WIDEST, type PackedStrands } from './packed';
+import { float, normalize, select, storage, uint, vec2, vec3, type uniformArray } from 'three/tsl';
+import { ACTING_MOVES, FACE_MOVES, type FaceMove } from '../head/face-moves';
+import { MOST_EXPOSED, MOVE_BITS, POSITION_BITS, SHADE_BITS, WIDEST, type PackedStrands, type SweptStrands } from './packed';
 
 /** How much of each of `FACE_MOVES` he is making. */
-export type FaceUniform = ReturnType<typeof uniform<'vec4'>>;
+export type FaceUniform = ReturnType<typeof uniformArray<'float'>>;
 
-/** Where in a `FaceUniform` each way his face can move is kept. */
-const IN_VECTOR = Object.fromEntries(FACE_MOVES.map((name, i) => [name, 'xyzw'[i]])) as Record<FaceMove, 'x' | 'y' | 'z' | 'w'>;
+const howMuch = (face: FaceUniform, move: FaceMove) => face.element(FACE_MOVES.indexOf(move));
 
 /** A hair's looks, the same all along it. */
 export interface StrandLook {
@@ -23,13 +22,15 @@ export class Polylines {
   private readonly points;
   private readonly strands;
   private readonly moves;
+  private readonly swept;
 
-  constructor(private readonly packed: PackedStrands) {
+  constructor(private readonly packed: PackedStrands, swept: SweptStrands | undefined) {
     this.points = storage(new StorageBufferAttribute(packed.points, 2), 'uvec2').toReadOnly();
     this.strands = storage(new StorageBufferAttribute(packed.strands, 2), 'uvec2').toReadOnly();
     this.moves = Object.entries(packed.moves).map(([name, moves]) => (
-      { component: IN_VECTOR[name as FaceMove], stored: storage(new StorageBufferAttribute(moves, 1), 'uint').toReadOnly() }
+      { name: name as FaceMove, stored: storage(new StorageBufferAttribute(moves, 1), 'uint').toReadOnly() }
     ));
+    this.swept = swept && { reach: swept.reach, stored: storage(new StorageBufferAttribute(swept.moves, 1), 'uint').toReadOnly() };
   }
 
   look(strand: Node<'uint'>): StrandLook {
@@ -43,14 +44,22 @@ export class Polylines {
     };
   }
 
-  /** Where a point is, moved with his `face`. */
+  /** How far a whole hair goes along when he acts with his `face`. */
+  sweep(strand: Node<'uint'>, face: FaceUniform): Node<'vec3'> {
+    const { swept } = this;
+    if (!swept) return vec3(0);
+    const first = strand.mul(uint(ACTING_MOVES.length));
+    return ACTING_MOVES.reduce<Node<'vec3'>>((sum, name, i) => sum.add(unpackMove(swept.stored.element(first.add(uint(i)))).mul(howMuch(face, name))), vec3(0)).mul(swept.reach);
+  }
+
+  /** Where a point is, moved with his `face` but for what `sweep` says. */
   position(point: Node<'uint'>, face: FaceUniform): Node<'vec3'> {
     const words = this.points.element(point).toVar();
     const most = 2 ** POSITION_BITS - 1;
     const z = words.x.shiftRight(uint(28)).bitOr(words.y.bitAnd(uint(0x3ff)).shiftLeft(uint(4)));
     const share = vec3(bits(words.x, 0, POSITION_BITS), bits(words.x, 14, POSITION_BITS), float(z).div(most));
     const resting = share.mul(vec3(...this.packed.size)).add(vec3(...this.packed.corner));
-    return this.moves.reduce<Node<'vec3'>>((at, { component, stored }) => at.add(this.move(stored.element(point)).mul(face[component])), resting);
+    return this.moves.reduce<Node<'vec3'>>((at, { name, stored }) => at.add(unpackMove(stored.element(point)).mul(howMuch(face, name)).mul(this.packed.reach)), resting);
   }
 
   normal(point: Node<'uint'>): Node<'vec3'> {
@@ -69,11 +78,12 @@ export class Polylines {
   brightness(point: Node<'uint'>): Node<'float'> {
     return bits(this.points.element(point).y, 26, SHADE_BITS);
   }
+}
 
-  private move(word: Node<'uint'>): Node<'vec3'> {
-    const packed = word.toVar();
-    return vec3(bits(packed, 0, MOVE_BITS), bits(packed, 10, MOVE_BITS), bits(packed, 20, MOVE_BITS)).mul(2).sub(1).mul(this.packed.reach);
-  }
+/** Which way a point goes, against the furthest that any goes along an axis. */
+function unpackMove(word: Node<'uint'>): Node<'vec3'> {
+  const packed = word.toVar();
+  return vec3(bits(packed, 0, MOVE_BITS), bits(packed, 10, MOVE_BITS), bits(packed, 20, MOVE_BITS)).mul(2).sub(1);
 }
 
 /** Reads `count` bits of a word, as a share of the most they can hold. */

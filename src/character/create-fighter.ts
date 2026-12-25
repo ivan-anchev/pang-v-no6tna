@@ -7,7 +7,7 @@ import { Detail } from './detail';
 import type { Facing } from './facing';
 import { Figure } from './figure';
 import type { Follower, Stance } from './following';
-import { Blinking } from './head/blinking';
+import { Countenance } from './head/countenance';
 import { createHead } from './head/create-head';
 import { eyesOf } from './head/face';
 import type { HeadSpace } from './head/head-space';
@@ -98,17 +98,15 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const figure = new Figure(rig, definition.moves, definition.body);
   await figure.learnBlows(letPageDraw);
   const flesh = new Flesh(() => figure.rig, definition.flesh);
-  const blinking = new Blinking();
+  const countenance = new Countenance();
   const eyes = new Vector3();
   let gaze: Vector3 | null = null;
   const stance = (): Stance => {
     const { pose } = figure;
     const forward = new Matrix4().makeTranslation(body.position);
-    const { mouth: [aroundStick, pursed], face: [strain, lids] } = pose;
-    const expression = { aroundStick, pursed, blink: lids + (1 - lids) * blinking.closed, strain };
     const matrices = figure.rig.skinMatrices().map((matrix) => matrix.premultiply(forward));
     eyes.copy(eyesOf(matrices[BONE_INDEX.head]!));
-    return { pose, smoke: figure.breathesOut, expression, matrices, gaze };
+    return { pose, smoke: figure.breathesOut, expression: countenance.expression, matrices, gaze };
   };
   const goWhereHeIs = () => {
     const { along, near, heading } = figure.ground;
@@ -118,7 +116,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   };
   /** Shows him where he has been put in one jump. */
   const settle = () => {
-    blinking.settle();
+    countenance.settle(figure);
     goWhereHeIs();
     flesh.settle(figure.ahead);
     const now = stance();
@@ -156,7 +154,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
       for (const detail of details) detail.show(close);
     },
     show: (seconds) => {
-      blinking.advance(seconds);
+      countenance.advance(seconds, figure);
       goWhereHeIs();
       flesh.advance(seconds, figure.ahead);
       const now = stance();
