@@ -1,7 +1,7 @@
 import { DoubleSide } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
-  cameraProjectionMatrix, clamp, cross, diffuseColor, dot, exp, float, fract, instanceIndex, length, mat3, max, min, mix, modelViewMatrix, modelWorldMatrix,
+  cameraProjectionMatrix, clamp, cross, diffuseColor, dot, exp, float, fract, length, mat3, max, min, mix, modelViewMatrix, modelWorldMatrix,
   normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniform, varying, vec3, vec4, vertexIndex,
 } from 'three/tsl';
 import { Vector4 } from 'three';
@@ -27,6 +27,8 @@ export interface HairLook {
   curl?: number;
   /** What moves it when his head does. Left out for hair that lies still. */
   carry?: Carry;
+  /** Whether it turns another way than his head, like a ponytail, so that nobody can tell from where he looks what shows of it. */
+  hangsFree?: boolean;
 }
 
 /** Says where a point of hair that rests `at`, that far `along` its strand from 0 to 1, is in this frame or was in the last. All in head space. */
@@ -83,15 +85,16 @@ function pressedByFloor(at: Node<'vec3'>): Node<'vec3'> {
  * Ribbons turned to face the camera and lit as fibres: a sharp highlight off the surface, a wider
  * coloured one from light that crossed the hair, and a glow when lit from behind.
  */
-export function createHairMaterial(lines: Polylines, pointsPerStrand: number, look: HairLook, face: HairOnFace): MeshPhysicalNodeMaterial {
+export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, pointsPerStrand: number, look: HairLook, face: HairOnFace): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ roughness: 0.5, metalness: 0, side: DoubleSide });
   if (look.body === 'wisps') Object.assign(material, { transparent: true, depthWrite: false });
   const { faintest, kept } = BODIES[look.body];
 
-  const strand = lines.look(instanceIndex);
+  const hair = drawn.toVar();
+  const strand = lines.look(hair);
   const step = vertexIndex.shiftRight(uint(1));
   const edge = float(vertexIndex.bitAnd(uint(1))).mul(2).sub(1);
-  const first = instanceIndex.mul(uint(pointsPerStrand));
+  const first = hair.mul(uint(pointsPerStrand));
   const point = first.add(step);
   const along = float(step).div(pointsPerStrand - 1);
   const placed = (at: Node<'uint'>, frame: 'now' | 'before') => {
@@ -110,13 +113,13 @@ export function createHairMaterial(lines: Polylines, pointsPerStrand: number, lo
   const thickness = width.mul(smoothstep(0.55, 1, along).mul(-0.75).add(1)).mul(mix(0.45, 1, smoothstep(0, 0.12, along)));
   const verticalZoom = cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y;
   const pixel = centre.z.mul(-2).div(verticalZoom.mul(screenSize.y)).toVar();
-  const drawn = max(thickness, pixel.mul(THINNEST_PIXELS)).toVar();
+  const shown = max(thickness, pixel.mul(THINNEST_PIXELS)).toVar();
   const across = normalize(cross(tangent, normalize(centre.negate())));
-  material.vertexNode = cameraProjectionMatrix.mul(vec4(centre.add(across.mul(edge).mul(drawn).mul(0.5)), 1));
+  material.vertexNode = cameraProjectionMatrix.mul(vec4(centre.add(across.mul(edge).mul(shown).mul(0.5)), 1));
 
   // A strand far thinner than a pixel stands in for its neighbours, so it takes on their average look.
   const merged = varying(smoothstep(0.15, 0.7, width.div(pixel)).oneMinus());
-  const opacity = varying(max(min(1, width.mul(look.cover).div(drawn).add(kept)), faintest));
+  const opacity = varying(max(min(1, width.mul(look.cover).div(shown).add(kept)), faintest));
   const fibre: Fibre = {
     tangent: normalize(varying(tangent)),
     massNormal: normalize(varying(mat3(modelViewMatrix).mul(lines.normal(point)))),
