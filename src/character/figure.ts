@@ -30,6 +30,13 @@ export interface Ground {
   heading: number;
 }
 
+/** From where to where along the stage something is, and how high up it goes, in metres. */
+export interface Bounds {
+  left: number;
+  right: number;
+  top: number;
+}
+
 /** A blow he is throwing. */
 export interface Thrown {
   /** Tells it from the next. */
@@ -144,6 +151,17 @@ export class Figure implements Combatant {
     if (!this.animator.isDown) return this.place;
     const { z } = new Vector3().setFromMatrixPosition(this.rig.placement('head'));
     return this.stood + TOWARDS[this.faces] * (this.ahead + z) * this.rig.stature;
+  }
+
+  /** What of the picture he takes up as the side camera sees him, all of him, in metres. */
+  get bounds(): Bounds {
+    const shapes = this.body.map(this.placing());
+    const ends = (axis: 0 | 1) => shapes.flatMap(({ from, to, fromRadius, toRadius }) => [[from[axis], fromRadius], [to[axis], toRadius]] as const);
+    return {
+      left: Math.min(...ends(0).map(([at, radius]) => at - radius)),
+      right: Math.max(...ends(0).map(([at, radius]) => at + radius)),
+      top: Math.max(...ends(1).map(([at, radius]) => at + radius)),
+    };
   }
 
   /** How far he is above where he stands in his guard, in metres; negative when he is down. */
@@ -277,6 +295,11 @@ export class Figure implements Combatant {
     this.animator.giveGround(metres / this.skeleton.stature);
   }
 
+  /** Says how weary he is, from 0 to 1. */
+  tire(weariness: number): void {
+    this.animator.tire(weariness);
+  }
+
   /** Does what he does once a round is won or lost, and stays in that. */
   end(how: Ending): void {
     this.animator.end(how);
@@ -329,9 +352,10 @@ export class Figure implements Combatant {
     this.hasMoved();
   }
 
+  /** A blow snaps back off the other man, except a heavy one thrown on his feet or in the air: that goes on through where he was. */
   land(): void {
     const { hands, stance, time } = this.animator.underway;
-    if (hands !== 'light' && hands !== 'heavy') return;
+    if (hands !== 'light' && (hands !== 'heavy' || stance !== 'low')) return;
     this.animator.pullBack(this.blowsNow[hands].when[stance].backFrom(time));
     this.hasMoved();
   }

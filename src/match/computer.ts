@@ -27,8 +27,8 @@ interface Skill {
 
 const SKILLS: Record<Strength, Skill> = {
   easy: { sees: 0.42, guards: 0.3, readsHeight: 0.55, punishes: 0.2, strings: 0.3, hesitates: 0.75 },
-  medium: { sees: 0.3, guards: 0.62, readsHeight: 0.75, punishes: 0.5, strings: 0.55, hesitates: 0.36 },
-  hard: { sees: 0.22, guards: 0.85, readsHeight: 0.9, punishes: 0.8, strings: 0.75, hesitates: 0.14 },
+  medium: { sees: 0.25, guards: 0.62, readsHeight: 0.75, punishes: 0.5, strings: 0.55, hesitates: 0.36 },
+  hard: { sees: 0.22, guards: 0.9, readsHeight: 0.9, punishes: 0.8, strings: 0.75, hesitates: 0.14 },
 };
 
 /** What sort of a fighter he is: how much he likes each idea next to the others. */
@@ -47,7 +47,7 @@ export interface Temper {
 /** Waits for his moment and puts all his weight into it. */
 export const PATIENT: Temper = { heavy: 1.5, quick: 0.9, sweep: 0.5, jumpIn: 0.4, jumpOver: 0.15, leap: 0.7, backOff: 0.7, wait: 1.3, smoke: 0.5 };
 /** In and out, over and under, and a smoke in the other's face. */
-export const CHEEKY: Temper = { heavy: 0.9, quick: 1.6, sweep: 1, jumpIn: 0.8, jumpOver: 0.6, leap: 0, backOff: 1.1, wait: 0.5, smoke: 0.9 };
+export const CHEEKY: Temper = { heavy: 1.15, quick: 1.2, sweep: 1, jumpIn: 0.8, jumpOver: 0.6, leap: 0, backOff: 1.1, wait: 0.5, smoke: 0.9 };
 
 /** Part of an idea: what it holds and for how long, and what it presses first. */
 interface Beat {

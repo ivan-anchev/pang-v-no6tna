@@ -6,7 +6,7 @@ import type { BodyPart } from '../body/body-part';
 import type { Follower, Stance } from '../following';
 import { CENTIMETRE, type HeadSpace } from '../head/head-space';
 import type { Carry } from '../materials/hair';
-import { BONE_INDEX } from '../rig/skeleton';
+import { BIND_JOINTS, BONE_INDEX } from '../rig/skeleton';
 
 /** Long hair tied together that hangs free from there. */
 export interface TailShape {
@@ -33,8 +33,13 @@ const GOES_ALONG = 0.7;
 const HANGS = 0.85;
 /** How strongly its middle line keeps the curve it has at rest, from 0 to 1, so that it lies over his back instead of folding up. */
 const STIFFNESS = 0.25;
+/** So much hair never folds in two: how much nearer than along it two points either side of a bend are as it starts to spring open, and as it does so at once. */
+const FOLDED = { from: 0.1, to: 0.3 };
 /** The share of its speed along him that hair loses each step it lies on him. */
 const RUBS = 0.06;
+
+/** What has swung round to the front of his neck slips back over his shoulder this fast, in metres a second. */
+const SLIPS_BACK = 0.8;
 
 /** A ponytail: a chain that swings from the back of his head, and takes every hair in it along. */
 export class Tail implements Follower {
@@ -93,11 +98,12 @@ export class Tail implements Follower {
       const steps = Math.ceil(seconds / LONGEST_STEP - 1e-6);
       const [start, end] = [this.goals(from), this.goals(to)];
       const taken = end[0]!.clone().sub(start[0]!).setY(0).multiplyScalar(GOES_ALONG / steps);
+      const front = frontOf(stance);
       for (let step = 1; step <= steps; step++) {
         for (const { at } of this.points) at.add(taken);
         const by = step / steps;
         // His body goes along step by step too: jumping ahead of the hair, it would fling it.
-        this.step(seconds / steps, start.map((goal, i) => goal.clone().lerp(end[i]!, by)), bodyFrom.map((solid, i) => between(solid, bodyTo[i]!, by)));
+        this.step(seconds / steps, start.map((goal, i) => goal.clone().lerp(end[i]!, by)), bodyFrom.map((solid, i) => between(solid, bodyTo[i]!, by)), front);
       }
     }
     this.show();
@@ -127,13 +133,14 @@ export class Tail implements Follower {
     return laid;
   }
 
-  private step(seconds: number, goals: readonly Vector3[], solids: readonly Solid[]): void {
+  private step(seconds: number, goals: readonly Vector3[], solids: readonly Solid[], front: Front): void {
     const from = this.points.map(({ at }) => at.clone());
     this.points.forEach(({ at, velocity }, i) => {
       const pace = 2 * Math.PI * lerp(SWINGS.tied, SWINGS.free, smoothstep(0, 0.6, this.share(i)));
       const pull = goals[i]!.clone().sub(at).multiplyScalar(pace ** 2);
       velocity.addScaledVector(pull, seconds).multiplyScalar(Math.exp(-2 * SWINGS.damping * pace * seconds));
       at.addScaledVector(velocity, seconds);
+      at.addScaledVector(front.way, -Math.min(Math.max(at.clone().sub(front.from).dot(front.way), 0), SLIPS_BACK * seconds));
     });
     this.points[0]!.at.copy(goals[0]!);
     const touching = this.keepTogether(goals, solids);
@@ -163,12 +170,15 @@ export class Tail implements Follower {
     return touching;
   }
 
-  /** Draws each point between two others to where it belongs from the middle of them. */
+  /** Draws each point between two others to where it belongs from the middle of them, and straightens what is about to fold. */
   private keepCurve(goals: readonly Vector3[]): void {
     const middleOf = (a: Vector3, b: Vector3) => a.clone().add(b).multiplyScalar(0.5);
     for (let i = 1; i < this.points.length - 1; i++) {
       const bulge = goals[i]!.clone().sub(middleOf(goals[i - 1]!, goals[i + 1]!));
-      this.points[i]!.at.lerp(middleOf(this.points[i - 1]!.at, this.points[i + 1]!.at).add(bulge), STIFFNESS);
+      const [above, { at }, below] = [this.points[i - 1]!.at, this.points[i]!, this.points[i + 1]!.at];
+      at.lerp(middleOf(above, below).add(bulge), STIFFNESS);
+      const folded = 1 - above.distanceTo(below) / (this.lengths[i - 1]! + this.lengths[i]!);
+      at.lerp(middleOf(above, below), smoothstep(FOLDED.from, FOLDED.to, folded));
     }
   }
 
@@ -234,6 +244,17 @@ interface Solid {
 }
 
 const between = (a: Solid, b: Solid, by: number): Solid => ({ ...b, from: a.from.clone().lerp(b.from, by), to: a.to.clone().lerp(b.to, by) });
+
+/** Where the front of him starts: at the middle of his neck, and which way it is from there. */
+interface Front {
+  from: Vector3;
+  way: Vector3;
+}
+
+function frontOf({ matrices }: Stance): Front {
+  const chest = matrices[BONE_INDEX.chest]!;
+  return { from: new Vector3(...BIND_JOINTS.neck).applyMatrix4(chest), way: new Vector3(0, 0, 1).transformDirection(chest) };
+}
 
 const headIn = ({ matrices }: Stance): Matrix4 => matrices[BONE_INDEX.head]!;
 
