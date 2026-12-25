@@ -6,7 +6,7 @@ import { hold } from '../character/testing/performance';
 import { NO6TNA, XIAO_PANG } from './opponents';
 
 /** Closer than this to where he may go, a step more would hardly show, in metres. */
-const CLOSE = 0.06;
+const CLOSE = 0.012;
 
 describe.each([['Xiao Pang', XIAO_PANG], ['No6tna', NO6TNA]] as const)('%s', (_, { performer }) => {
   describe.each(FACINGS)('facing %s', (facing) => {

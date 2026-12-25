@@ -31,7 +31,7 @@ export interface Held {
 const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, jump: 0.08, leap: 0.08, strike: 0.08, reel: 0.12 };
 
 /** Too little of a step to be worth taking. */
-const LEAST_STEP = 0.1;
+const LEAST_STEP = 0.02;
 
 const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'leap';
 

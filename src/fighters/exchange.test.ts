@@ -17,11 +17,11 @@ import { nearness, type Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
 import { BODY as NO6TNAS_BODY } from './no6tna/body/build';
 import { standingBody } from './no6tna/body/standing';
-import { SKULL as NO6TNAS_SKULL } from './no6tna/head-seat';
+import { SKULL_AND_NOSE as NO6TNAS_HEAD } from './no6tna/head-seat';
 import { MOVES as NO6TNAS } from './no6tna/motion';
 import { createCharacterRig as createNo6tnasRig } from './no6tna/rig';
 import { BODY as XIAO_PANGS_BODY } from './xiao-pang/body/build';
-import { SKULL as XIAO_PANGS_SKULL } from './xiao-pang/head-seat';
+import { SKULL_AND_NOSE as XIAO_PANGS_HEAD } from './xiao-pang/head-seat';
 import { MOVES as XIAO_PANGS } from './xiao-pang/motion';
 import { createCharacterRig as createXiaoPangsRig } from './xiao-pang/rig';
 
@@ -46,8 +46,8 @@ class Man extends Figure {
   }
 }
 
-const xiaoPang = new Man('Xiao Pang', createXiaoPangsRig(), XIAO_PANGS, [...XIAO_PANGS_BODY, XIAO_PANGS_SKULL]);
-const no6tna = new Man('No6tna', createNo6tnasRig(standingBody().hands), NO6TNAS, [...NO6TNAS_BODY, NO6TNAS_SKULL]);
+const xiaoPang = new Man('Xiao Pang', createXiaoPangsRig(), XIAO_PANGS, [...XIAO_PANGS_BODY, ...XIAO_PANGS_HEAD]);
+const no6tna = new Man('No6tna', createNo6tnasRig(standingBody().hands), NO6TNAS, [...NO6TNAS_BODY, ...NO6TNAS_HEAD]);
 const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
 
 const NEAREST = nearestApart(xiaoPang.guardReach, no6tna.guardReach);

@@ -20,10 +20,10 @@ export interface Blows {
   when: Record<Stance, StrikeWindow>;
 }
 
-/** How thick a fist is round the line from the wrist to its front and round its knuckles, and a shoe round its sole, in metres. A fist is given a finger's breadth more than it has, as a blow that all but touches should land. */
+/** How thick a fist is round the line from the wrist to its front and round its knuckles, and a shoe round its sole, in metres. Both are given a finger's breadth more than they have, as a blow that all but touches should land. */
 const FIST = 0.032;
 const KNUCKLES = 0.028;
-const SHOE = 0.045;
+const SHOE = 0.05;
 /** Where the tip of a shoe is, in the bind pose. */
 const TIP = { y: 0.045, z: 0.125 };
 

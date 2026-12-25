@@ -3,7 +3,7 @@ import type { FighterDefinition } from '../../character/definition';
 import { BODY } from './body/build';
 import { dress } from './dress';
 import { HEAD } from './head';
-import { SKULL } from './head-seat';
+import { SKULL_AND_NOSE } from './head-seat';
 import { MOVES } from './motion';
 import type { Parts } from './parts';
 import { createCharacterRig } from './rig';
@@ -15,7 +15,7 @@ export const NO6TNA: FighterDefinition<Parts> = {
   partsUrl,
   createRig: ({ hands }) => createCharacterRig(hands),
   moves: MOVES,
-  body: [...BODY, SKULL],
+  body: [...BODY, ...SKULL_AND_NOSE],
   // His belly gives a little. Next to nothing else on him does.
   flesh: {
     paunch: { perSecond: 3.4, damping: 0.5, give: 0.007 },
