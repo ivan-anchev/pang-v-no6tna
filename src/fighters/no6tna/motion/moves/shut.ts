@@ -25,8 +25,8 @@ export const SHUT: Pose = {
   forearmR: [1.75, 0.35, 0],
   handR: [0.15, 0, 0],
   openR: [0.35, 0, 0],
-  footTurnL: [0.22, -0.16, 0.05],
-  footTurnR: [0.2, -0.74, 0.04],
+  footTurnL: [0, -0.16, 0.05],
+  footTurnR: [0.13, -0.74, 0.04],
   face: [0.4, 0.4, 0],
 };
 

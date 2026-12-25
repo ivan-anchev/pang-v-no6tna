@@ -25,8 +25,8 @@ const fresh: Sway = (time) => {
     upperArmR: [0.035 * bounce, 0.03 * breath + 0.025 * settle, 0],
     forearmR: [0.05 * shift + 0.03 * wave(time, 3), 0, 0],
     knucklesL: [0, 0.06 * settle, 0],
-    footTurnL: [0.02 * Math.max(0, -shift), 0, 0.03 * wave(time, 1, 1.2)],
-    footTurnR: [0.05 * Math.max(0, shift), 0, 0.03 * wave(time, 1, 1.2)],
+    footTurnL: [0, 0, 0.03 * wave(time, 1, 1.2)],
+    footTurnR: [0.04 * shift, 0, 0.03 * wave(time, 1, 1.2)],
   };
 };
 
@@ -48,7 +48,7 @@ const weary: Sway = (time) => {
     forearmR: [-0.48 + 0.05 * late, 0, 0],
     knucklesL: [0, -0.12, 0],
     footTurnL: [0, 0, 0.06 * roll],
-    footTurnR: [-0.05, 0, 0.06 * roll],
+    footTurnR: [-0.06, 0, 0.06 * roll],
     mouth: [0, 0.34 + 0.18 * late, 0],
     face: [0.3, 0.2, 0],
   };
