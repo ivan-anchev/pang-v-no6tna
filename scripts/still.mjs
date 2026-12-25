@@ -13,7 +13,13 @@ const MOST_BYTES = 400_000;
 /** How long the picture takes to smooth its edges, in milliseconds. */
 const SETTLES = 2500;
 
-const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error' });
+/** The birds are somewhere else each time the film starts, so they would be seen to vanish. */
+const withoutBirds = {
+  name: 'without-birds', enforce: 'pre',
+  load: (id) => (id.endsWith('/pigeons.ts') ? `import { Object3D } from 'three'; export const createPigeons = () => new Object3D();` : undefined),
+};
+
+const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error', plugins: [withoutBirds] });
 await server.listen();
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
