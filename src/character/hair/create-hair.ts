@@ -1,5 +1,7 @@
 import { BufferAttribute, Frustum, InstancedBufferGeometry, Matrix4, Mesh, PerspectiveCamera, Sphere, Vector2, Vector3, type Camera } from 'three';
+import type { Vec3 } from '../../geometry/sdf';
 import { createHairMaterial, shareDrawn, type HairLook, type HairOnFace } from '../materials/hair';
+import { InView } from './in-view';
 import type { PackedStrands } from './packed';
 import { Polylines } from './polyline';
 
@@ -14,7 +16,8 @@ export function createHair(packed: PackedStrands, look: HairLook, face: HairOnFa
   geometry.setIndex(new BufferAttribute(Uint16Array.from(strips.flatMap(({ indices }) => indices)), 1));
   // Three.js wants positions, though these are worked out from the packed hairs.
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(pointsPerStrand * 6), 3));
-  const mesh = new Mesh(geometry, createHairMaterial(new Polylines(packed), pointsPerStrand, look, face));
+  const inView = new InView(packed);
+  const mesh = new Mesh(geometry, createHairMaterial(new Polylines(packed), inView.strand(), pointsPerStrand, look, face));
   mesh.receiveShadow = true;
   // It leaves its hairs out itself when nobody sees them, so that its shaders are built with the rest even while he is out of the picture.
   mesh.frustumCulled = false;
@@ -29,7 +32,8 @@ export function createHair(packed: PackedStrands, look: HairLook, face: HairOnFa
       return;
     }
     const zoom = pixelsPerCentimetre(mesh, camera, renderer.getDrawingBufferSize(pixels).y);
-    geometry.instanceCount = Math.ceil(strandCount * shareDrawn(look, typical.width * zoom));
+    inView.lookFrom(wayTo(camera, mesh, reaches));
+    geometry.instanceCount = inView.among(strandCount * shareDrawn(look, typical.width * zoom));
     const bends = ((look.curl ?? 1) * typical.length * zoom) / PIXELS_PER_BEND;
     const strip = strips.findLast(({ indices }) => indices.length / 6 >= bends) ?? strips[0]!;
     geometry.setDrawRange(strip.start, strip.indices.length);
@@ -43,14 +47,21 @@ function reachOf({ corner, size, reach, typical }: PackedStrands): Sphere {
   return new Sphere(new Vector3(...corner).add(half), half.length() + reach + typical.length);
 }
 
+const at = new Vector3();
 const frustum = new Frustum();
 const projected = new Matrix4();
+const intoHead = new Matrix4();
 const room = new Sphere();
 
 function isInView(mesh: Mesh, reaches: Sphere, camera: Camera): boolean {
   projected.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(projected, camera.coordinateSystem, camera.reversedDepth);
   return frustum.intersectsSphere(room.copy(reaches).applyMatrix4(mesh.matrixWorld));
+}
+
+/** Which way the camera is from the middle of the hair, in the head's space. */
+function wayTo(camera: Camera, mesh: Mesh, { center }: Sphere): Vec3 {
+  return at.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(intoHead.copy(mesh.matrixWorld).invert()).sub(center).normalize().toArray();
 }
 
 /** The strip in several versions, from one that bends at every point to one that bends at every sixth. */
@@ -72,7 +83,6 @@ function stripIndices(points: number, stride: number): number[] {
   });
 }
 
-const at = new Vector3();
 const scale = new Vector3();
 
 function pixelsPerCentimetre(mesh: Mesh, camera: Camera, height: number): number {
