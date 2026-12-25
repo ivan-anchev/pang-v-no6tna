@@ -28,7 +28,7 @@ interface Skill {
 const SKILLS: Record<Strength, Skill> = {
   easy: { sees: 0.42, guards: 0.3, readsHeight: 0.55, punishes: 0.2, strings: 0.3, hesitates: 0.75 },
   medium: { sees: 0.25, guards: 0.62, readsHeight: 0.75, punishes: 0.5, strings: 0.55, hesitates: 0.36 },
-  hard: { sees: 0.22, guards: 0.85, readsHeight: 0.9, punishes: 0.8, strings: 0.75, hesitates: 0.14 },
+  hard: { sees: 0.22, guards: 0.9, readsHeight: 0.9, punishes: 0.8, strings: 0.75, hesitates: 0.14 },
 };
 
 /** What sort of a fighter he is: how much he likes each idea next to the others. */

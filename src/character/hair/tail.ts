@@ -6,7 +6,7 @@ import type { BodyPart } from '../body/body-part';
 import type { Follower, Stance } from '../following';
 import { CENTIMETRE, type HeadSpace } from '../head/head-space';
 import type { Carry } from '../materials/hair';
-import { BONE_INDEX } from '../rig/skeleton';
+import { BIND_JOINTS, BONE_INDEX } from '../rig/skeleton';
 
 /** Long hair tied together that hangs free from there. */
 export interface TailShape {
@@ -35,6 +35,9 @@ const STIFFNESS = 0.25;
 const FOLDED = { from: 0.1, to: 0.3 };
 /** The share of its speed along him that hair loses each step it lies on him. */
 const RUBS = 0.06;
+
+/** What has swung round to the front of his neck slips back over his shoulder this fast, in metres a second. */
+const SLIPS_BACK = 0.8;
 
 /** A ponytail: a chain that swings from the back of his head, and takes every hair in it along. */
 export class Tail implements Follower {
@@ -92,7 +95,7 @@ export class Tail implements Follower {
       const [start, end] = [this.goals(from), this.goals(to)];
       const solids = this.solids(stance);
       for (let step = 1; step <= steps; step++)
-        this.step(seconds / steps, start.map((goal, i) => goal.clone().lerp(end[i]!, step / steps)), solids);
+        this.step(seconds / steps, start.map((goal, i) => goal.clone().lerp(end[i]!, step / steps)), solids, frontOf(stance));
     }
     this.show();
   }
@@ -121,13 +124,14 @@ export class Tail implements Follower {
     return laid;
   }
 
-  private step(seconds: number, goals: readonly Vector3[], solids: readonly Solid[]): void {
+  private step(seconds: number, goals: readonly Vector3[], solids: readonly Solid[], front: Front): void {
     const from = this.points.map(({ at }) => at.clone());
     this.points.forEach(({ at, velocity }, i) => {
       const pace = 2 * Math.PI * lerp(SWINGS.tied, SWINGS.free, smoothstep(0, 0.6, this.share(i)));
       const pull = goals[i]!.clone().sub(at).multiplyScalar(pace ** 2);
       velocity.addScaledVector(pull, seconds).multiplyScalar(Math.exp(-2 * SWINGS.damping * pace * seconds));
       at.addScaledVector(velocity, seconds);
+      at.addScaledVector(front.way, -Math.min(Math.max(at.clone().sub(front.from).dot(front.way), 0), SLIPS_BACK * seconds));
     });
     this.points[0]!.at.copy(goals[0]!);
     const touching = this.keepTogether(goals, solids);
@@ -228,6 +232,17 @@ interface Solid {
   to: Vector3;
   fromRadius: number;
   toRadius: number;
+}
+
+/** Where the front of him starts: at the middle of his neck, and which way it is from there. */
+interface Front {
+  from: Vector3;
+  way: Vector3;
+}
+
+function frontOf({ matrices }: Stance): Front {
+  const chest = matrices[BONE_INDEX.chest]!;
+  return { from: new Vector3(...BIND_JOINTS.neck).applyMatrix4(chest), way: new Vector3(0, 0, 1).transformDirection(chest) };
 }
 
 const headIn = ({ matrices }: Stance): Matrix4 => matrices[BONE_INDEX.head]!;
