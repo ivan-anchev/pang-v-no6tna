@@ -90,7 +90,7 @@ def granite(name: str, colour: int, trodden=0.0):
         stone = n.mix(n.math("MULTIPLY", stains, 0.25), stone, n.times(stone, (0.55, 0.52, 0.46)))
     worn = n.math("MULTIPLY", edge, n.between(n.noise(place, 7, 4), 0.4, 0.65))
     stone = n.mix(n.math("MULTIPLY", worn, 0.3), stone, linear(0xBDB9AE))
-    stone = n.mix(n.between(tone, 1.4, 1.6), stone, n.times(linear(0xCFCABD), n.between(n.noise(place, 9, 5), 0.3, 0.7, 0.55, 1.05)))
+    stone = n.mix(n.between(tone, 1.4, 1.6), stone, n.times(linear(0xCFC9BB), n.between(n.noise(place, 9, 7, 0.7), 0.3, 0.7, 0.5, 1.1)))
     relief = n.add("ShaderNodeBump", {"Height": n.flat_scan(GRAIN, "height", metres, GRAIN_METRES / 2), "Distance": 0.005}).outputs[0]
     return n.shade(n.add("ShaderNodeBsdfPrincipled", {"Base Color": stone, "Roughness": 0.92, "Normal": relief, "Specular IOR Level": 0.3}).outputs[0])
 
@@ -144,6 +144,9 @@ def build_steps(m: Masonry) -> None:
     for course in range(STEPS):
         top = -course * RISE
         inwards = COPING if course == 0 else TREAD + 0.06
+        # Behind the topmost lies the floor, with a joint between them like any other.
+        if course == 0:
+            m.fill(before, (left, right), (top - RISE, top - 0.002), (-COPING - 0.03, -COPING + 0.03), sides=("top",))
         row(m, before, (left, right), (top - RISE, top), ((course - 1) * TREAD + TREAD - inwards, course * TREAD), ("front", "top", "left", "right"))
     sides = ((Matrix.Translation((left, back, 0)) @ Matrix.Rotation(-1.5708, 4, "Z"), back - front), (Matrix.Translation((right, front, 0)) @ Matrix.Rotation(1.5708, 4, "Z"), back - front), (Matrix.Translation((right, back, 0)) @ Matrix.Rotation(3.14159, 4, "Z"), right - left))
     for frame, long in sides:
@@ -164,7 +167,7 @@ def row(m: Masonry, frame: Matrix, x, up, out, sides) -> None:
         settled = m.random.uniform(-0.001 if up[1] == 0 else -0.004, 0.0)
         m.block(frame, (at + JOINT / 2, to - JOINT / 2), (up[0], up[1] + settled), (out[0], out[1] + m.random.uniform(-0.004, 0.004)), worn=0.016, sides=sides, dirt=0.7)
         if to < end:
-            m.fill(frame, (to - JOINT, to + JOINT), (up[0], up[1] - 0.006), (out[0], out[1] - 0.007), sides=[side for side in sides if side in ("front", "top")])
+            m.fill(frame, (to - JOINT, to + JOINT), (up[0], up[1] - 0.003), (out[0], out[1] - 0.004), sides=[side for side in sides if side in ("front", "top")])
         at = to
 
 

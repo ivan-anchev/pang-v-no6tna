@@ -11,8 +11,10 @@ import { Reprojection } from 'three/addons/utils/Reprojection.js';
 const EDGE = 0.001;
 /** How many pixels something has to move between two pictures to count as moving. */
 const MOVING = 0.05;
-/** The share of the newest picture in the settled one. Much more, and hair frays. */
-const NEWEST = 0.09;
+/** How many looks at a spot are averaged at most. Each new one takes the place of an older one from there. Far fewer, and hair frays. */
+const LOOKS = 11;
+/** What a first guess at a spot counts for beside a true look: it is only what lies round about. */
+const GUESS = 0.35;
 /** Moving this many pixels between two pictures, something is taken from the newest one alone. */
 const TOO_FAST = 128;
 /** How far from what the newest picture has round about an older colour may lie, in standard deviations: for what is still, and for what is too fast. */
@@ -21,6 +23,8 @@ const TOLERANCE = { still: 1, fast: 0.5 };
 const ROUND = [[0, 0], [-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const;
 /** What was there before is gone for good once it was nearer by this share of the distance. Less can be the edge of one leaf or the next. */
 const GONE = 0.15;
+/** Two pixels this near each other in distance, as a share of it, show the same thing. */
+const ALIKE = 0.08;
 /** How far round a spot has to be free of movement for it to be still, in pixels. A beard is see-through, so how it moves is known only from the skin next to it. */
 const REACH = 5;
 const ABOUT = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] as const;
@@ -161,7 +165,6 @@ export class Settled extends Node<'vec4'> {
     const isEdge = furthest.sub(closest).greaterThan(EDGE);
     const isUncovered = closest.sub(depthBefore).greaterThan(this.uncovered);
     const wasSeen = before.greaterThanEqual(0).all().and(before.lessThanEqual(1).all()).toConst();
-    // One less its depth is as good as one over how far off something is.
     const isGone = depthBefore.oneMinus().greaterThan(closest.oneMinus().mul(1 + GONE));
     const hasPast = wasSeen.and(isGone.not()).and(isMoving.or(isEdge).or(isUncovered.not())).toConst();
 
@@ -175,11 +178,13 @@ export class Settled extends Node<'vec4'> {
     const thin = smoothstep(0, 0.2, luminance(colour.rgb).sub(around).abs().div(around));
     const fastestAbout = ABOUT.map(([x, y]) => pixelsMoved(uv().add(vec2(x, y).mul(REACH).div(sharp)))).reduce((fastest, each) => fastest.max(each), pixels);
     const isStill = wasSeen.and(fastestAbout.lessThanEqual(MOVING)).and(closest.sub(depthBefore).abs().lessThanEqual(this.uncovered));
-    // How long it has been still is kept where a picture has its opacity.
-    const calm = select(isStill, past.a.add(1 / STILL_AFTER).min(1), 0).toConst();
-    const kept = mix(likely, past, calm.greaterThanEqual(1).select(thin, 0));
-    const share = select(hasPast, weight.mul(NEWEST).add(speed).saturate(), 1);
-    return vec4(flickerReduction(colour, kept, share).rgb, calm);
+    const known = recall(this.old, before);
+    const calm = select(isStill, known.calm.add(1).min(STILL_AFTER), 0).toConst();
+    const kept = mix(likely, past, calm.greaterThanEqual(STILL_AFTER).select(thin, 0));
+    // All looks count alike, however many there have been, so what has just come into view is sharp in a few pictures.
+    const looks = select(hasPast, known.looks.add(weight).min(LOOKS), GUESS).toConst();
+    const share = select(hasPast, weight.div(looks).add(speed).saturate(), 1);
+    return vec4(flickerReduction(colour, kept, share).rgb, remember(looks, calm));
   }
 
   /** The nearest of the nine pixels round about, whose movement counts for this one too, so that edges move with what they belong to. */
@@ -190,8 +195,11 @@ export class Settled extends Node<'vec4'> {
 
   /** What the newest picture has at this spot, and how colours vary round about. Its pixels count by how near they looked. */
   private newest(hasPast: Node<'bool'>) {
-    const { picture } = this.taken;
+    const { picture, depth } = this.taken;
     const size = vec2(textureSize(picture, 0)).toConst();
+    // One less its depth is as good as one over how far off something is.
+    const nearness = (place: Node<'vec2'>): Node<'float'> => depth.sample(place).r.oneMinus();
+    const own = nearness(uv()).toConst();
     const at = uv().mul(size).toConst();
     const closest = at.sub(this.jitter.add(0.5)).round().toConst();
     // Its pixels may be larger than the screen's. With a past to fill the gaps, each speaks only for as much as a pixel of the screen.
@@ -201,7 +209,9 @@ export class Settled extends Node<'vec4'> {
     for (const [x, y] of ROUND) {
       const tap = closest.add(vec2(x, y));
       const away = at.sub(tap.add(this.jitter).add(0.5)).mul(finer);
-      const weight = lanczos(away.dot(away)).toConst();
+      // A pixel without a past would take on the colour of whatever just moved off it, so then only those as far off as it is count.
+      const isAlike = nearness(tap.add(0.5).div(size)).sub(own).abs().lessThan(own.mul(ALIKE));
+      const weight = lanczos(away.dot(away)).mul(select(hasPast.or(isAlike), 1, 0)).toConst();
       const seen = safeHalfFloat(picture.load(ivec2(tap.clamp(vec2(0), size.sub(1))))).toConst();
       sum.addAssign(seen.mul(weight));
       weights.addAssign(weight);
@@ -219,6 +229,18 @@ export class Settled extends Node<'vec4'> {
       weight: select(isCovered, weights.mul(finer.x).mul(finer.y), 0),
     };
   }
+}
+
+/** Keeps two numbers where a picture has its opacity: how many looks its colour is made of, to an eighth, and for how many pictures it has been calm there. */
+const EIGHTHS = 8;
+const APART = 16;
+const remember = (looks: Node<'float'>, calm: Node<'float'>): Node<'float'> => looks.mul(EIGHTHS).round().div(EIGHTHS).add(calm.mul(APART));
+
+function recall(picture: TextureNode<'vec4'>, at: Node<'vec2'>): { looks: Node<'float'>; calm: Node<'float'> } {
+  const size = vec2(textureSize(picture, 0)).toConst();
+  // Between two pixels the numbers would mean nothing.
+  const both = picture.load(ivec2(at.mul(size).clamp(vec2(0), size.sub(1)))).a.toConst();
+  return { looks: both.mod(APART), calm: floor(both.div(APART)) };
 }
 
 /** A Lanczos filter two pixels wide, by the square of the distance, as FSR 2 comes near it. */

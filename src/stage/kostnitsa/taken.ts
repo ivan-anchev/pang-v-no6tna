@@ -11,6 +11,8 @@ export interface Region {
   name: string;
   towards: number;
   eitherSide: number;
+  /** How much further than that it was photographed, on either side. */
+  spare: number;
   lowest: number;
   highest: number;
   /** How many patches across and down the distances of its layers are kept for, and that of whatever is in front. */
@@ -37,10 +39,12 @@ export const CENTRE = new Vector3(x, z, -y);
 export const GROUND = written.ground;
 /** What the brightest colour in a picture stands for. */
 export const WHITE = written.white;
-export const REGIONS: readonly Region[] = written.regions.map(({ name, towards, either_side, lowest, highest }) => ({ name, towards, eitherSide: either_side, lowest, highest, patches: pair(patchesOf[name]!), fronts: pair(frontsOf[name]!) }));
+export const REGIONS: readonly Region[] = written.regions.map(({ name, towards, either_side, spare, lowest, highest }) => ({ name, towards, eitherSide: either_side, spare, lowest, highest, patches: pair(patchesOf[name]!), fronts: pair(frontsOf[name]!) }));
 export const PROBE = pair(written.probe);
 export const SKY = pair(written.sky);
 
+/** How wide the tile of slabs is that the square is paved with, and what the average of it was kept as. */
+export const PAVING = written.paving;
 export const GRAIN_METRES = written.grain;
 /** The edges of the platform, along x and z, and how wide the stones along them are. */
 export const PLATFORM = { left: written.platform.left, right: written.platform.right, back: -written.platform.back, front: -written.platform.front, coping: written.coping };

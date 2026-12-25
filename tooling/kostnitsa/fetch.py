@@ -16,7 +16,7 @@ POLY_HAVEN_TEXTURES = [
 ]
 POLY_HAVEN_MODELS = ["grass_medium_01", "dandelion_01"]
 # Scans from ambientcg.com, by name.
-AMBIENT_CG = ["Granite002B", "Granite005B", "Travertine009"]
+AMBIENT_CG = ["Granite002B", "Granite005B", "Travertine009", "LeafSet009"]
 SIZE = "2k"
 MAPS = {"Diffuse": "colour", "nor_gl": "normal", "Rough": "rough", "Displacement": "height", "AO": "ao"}
 

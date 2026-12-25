@@ -159,6 +159,9 @@ def stone(name: str, scan: str, colour: int, metres: float, *, contrast=1.0, bum
         patches = n.noise(place, 0.23, 3)
         soot = n.math("MULTIPLY", n.between(runs, 0.48, 0.72), n.between(patches, 0.38, 0.62))
         tone = n.mix(n.math("MULTIPLY", soot, streaks), tone, n.times(tone, (0.33, 0.31, 0.27)))
+        # Thin drips, which come in bands.
+        drips = n.math("MULTIPLY", n.between(n.noise(n.moved(place, (9, 9, 0.22)), 1.0, 5, 0.6), 0.55, 0.7), n.between(n.noise(n.moved(place, (0.35, 0.35, 0.5)), 1.0, 4), 0.42, 0.6))
+        tone = n.mix(n.math("MULTIPLY", drips, streaks * 0.8), tone, n.times(tone, (0.5, 0.47, 0.42)))
     if dirt:
         shut_in = n.add("ShaderNodeAmbientOcclusion", {"Distance": 0.6}, samples=6)
         grime = n.between(n.math("ADD", shut_in.outputs["AO"], n.math("MULTIPLY", n.math("SUBTRACT", n.noise(place, 1.7, 5), 0.5), 0.5)), 0.35, 0.95, 1, 0)
@@ -166,6 +169,25 @@ def stone(name: str, scan: str, colour: int, metres: float, *, contrast=1.0, bum
     relief = n.add("ShaderNodeBump", {"Height": n.scan(scan, "height", shifted, metres), "Distance": bump, "Strength": 1.0}).outputs[0]
     surface = n.add("ShaderNodeBsdfPrincipled", {"Base Color": tone, "Roughness": rough, "Normal": relief, "Specular IOR Level": 0.35})
     return n.shade(surface.outputs[0])
+
+
+def plaster(name: str, colour: int, worn=1.0) -> bpy.types.Material:
+    """The painted plaster of a town house: bleached unevenly, dirty where rain runs and splashes, and here and there fallen off. `worn` is how much of all that it has seen."""
+    n = Nodes(name)
+    place = n.place()
+    up = n.add("ShaderNodeSeparateXYZ", {0: place}).outputs[2]
+    tone = n.times(n.times(n.scan("plastered_wall", "colour", place, 2.2), tuple(1 / a for a in mean("plastered_wall"))), linear(colour))
+    tone = n.times(tone, n.between(n.noise(place, 0.28, 6, 0.6), 0.3, 0.7, 1 - 0.22 * worn, 1.08))
+    runs = n.math("MULTIPLY", n.between(n.noise(n.moved(place, (3.1, 3.1, 0.12)), 1.0, 7, 0.65), 0.5, 0.7), n.between(n.noise(place, 0.31, 3), 0.38, 0.6))
+    tone = n.mix(n.math("MULTIPLY", runs, 0.6 * worn), tone, n.times(tone, (0.42, 0.39, 0.34)))
+    splash = n.math("MULTIPLY", n.between(up, 0.4, -1.4), n.between(n.noise(place, 1.1, 7, 0.65), 0.3, 0.6))
+    tone = n.mix(n.math("MULTIPLY", splash, 0.6 * worn), tone, n.times(tone, (0.45, 0.42, 0.37)))
+    fallen = n.math("MULTIPLY", n.between(n.noise(place, 0.9, 9, 0.68), 0.635, 0.65), n.between(n.noise(place, 0.13, 2), 0.5, 0.56))
+    tone = n.mix(n.math("MULTIPLY", fallen, worn, clamp=True), tone, n.times(linear(0x8B8375), n.between(n.noise(place, 3, 6), 0.3, 0.7, 0.75, 1.1)))
+    grime = n.between(n.math("ADD", n.add("ShaderNodeAmbientOcclusion", {"Distance": 0.5}, samples=6).outputs["AO"], n.math("MULTIPLY", n.math("SUBTRACT", n.noise(place, 1.7, 5), 0.5), 0.5)), 0.35, 0.95, 1, 0)
+    tone = n.mix(n.math("MULTIPLY", grime, 0.55), tone, n.times(tone, (0.4, 0.36, 0.3)))
+    relief = n.add("ShaderNodeBump", {"Height": n.scan("plastered_wall", "height", place, 2.2), "Distance": 0.004}).outputs[0]
+    return n.shade(n.add("ShaderNodeBsdfPrincipled", {"Base Color": tone, "Roughness": 0.92, "Normal": relief, "Specular IOR Level": 0.25}).outputs[0])
 
 
 def plain(name: str, colour: int, rough=0.6, metal=0.0, varied=0.0) -> bpy.types.Material:

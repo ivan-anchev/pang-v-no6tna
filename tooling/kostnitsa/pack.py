@@ -11,8 +11,10 @@ import numpy
 import OpenImageIO as oiio
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from square.layout import SUN_COLOUR, SUNLIGHT  # noqa: E402
-from square.views import FLOOR_LIGHT, FLOOR_SHEETS, CRYSTALS, CRYSTALS_SHOW, GRAIN, GROUND_SHEET, LAYERS, LITTER, PLANTS, POSTS, REGIONS, SKY, SKY_ROWS, STONES, WHITE_STONE, manifest  # noqa: E402
+from square.ground import PAVED  # noqa: E402
+from square.lawns import BEDS  # noqa: E402
+from square.layout import HE_STOOD, SUN_COLOUR, SUNLIGHT  # noqa: E402
+from square.views import FLOOR_LIGHT, FLOOR_SHEETS, CRYSTALS, CRYSTALS_SHOW, GRAIN, GROUND_SHEET, LAYERS, LITTER, PAVING_MEAN, PAVING_TILE, PLANTS, POSTS, REGIONS, SKY, SKY_ROWS, STONES, WHITE_STONE, manifest  # noqa: E402
 
 given = sys.argv[sys.argv.index("--") + 1:]
 took, scans, into = (pathlib.Path(each) for each in given[:3])
@@ -159,6 +161,27 @@ def pack_sky() -> list[int]:
     return [2, SKY_ROWS]
 
 
+def pack_ground() -> None:
+    """The light and the stains of all of it, more opaque where it is paved, and the slabs that lie there."""
+    ground = for_screen(read(GROUND_SHEET.name, "Combined")[:, :, :3])
+    write(GROUND_SHEET.name, numpy.concatenate([ground, 0.5 + 0.5 * is_paved(*ground.shape[:2])], 2), 94)
+    slabs = read(PAVING_TILE.name, "Combined")[:, :, :3]
+    write(PAVING_TILE.name, for_screen(slabs / slabs.mean((0, 1)) * PAVING_MEAN), 90)
+
+
+def is_paved(high: int, wide: int) -> numpy.ndarray:
+    """1 for every pixel of the ground where there are slabs."""
+    x = GROUND_SHEET.left + (numpy.arange(wide) + 0.5) / wide * (GROUND_SHEET.right - GROUND_SHEET.left)
+    # From the photographer, as everything on the square is measured, and the far side is on top.
+    ahead = GROUND_SHEET.back - (numpy.arange(high) + 0.5) / high * (GROUND_SHEET.back - GROUND_SHEET.front) - HE_STOOD
+    within = lambda left, right, near, far: numpy.outer((ahead > near) & (ahead < far), (x > left) & (x < right))
+    (left, right), (near, far) = PAVED
+    paved = within(left, right, near, far)
+    for (left, near), (right, far) in BEDS:
+        paved &= ~within(left, right, near, far)
+    return paved[:, :, None].astype(float)
+
+
 def pack_floor(name: str) -> None:
     write(f"{name}-colour", numpy.clip(for_screen(read(name, "Diffuse Color")[:, :, :3] * WHITE), 0, 1), 86)
     write(f"{name}-facing", read(name, "Normal")[:, :, :3] * 0.5 + 0.5, 88)
@@ -206,12 +229,28 @@ def pack_coloured(name: str, colours: str) -> dict:
 
 
 def pack_plants(name: str, scan: str) -> dict:
-    pictures = scans / scan / "textures"
-    smaller = lambda file: oiio.ImageBufAlgo.resize(oiio.ImageBuf(str(pictures / file)), roi=oiio.ROI(0, 1024, 0, 1024)).get_pixels(oiio.FLOAT)
-    leaf = smaller(f"{scan}_alpha_2k.png")[:, :, :1]
-    write(f"{name}-leaves", numpy.concatenate([smaller(f"{scan}_diff_2k.jpg")[:, :, :3], leaf], 2), 90)
+    smaller = lambda path: oiio.ImageBufAlgo.resize(oiio.ImageBuf(str(path)), roi=oiio.ROI(0, 1024, 0, 1024)).get_pixels(oiio.FLOAT)
+    textures = scans / scan / "textures"
+    if textures.exists():
+        colour, leaf = smaller(textures / f"{scan}_diff_2k.jpg")[:, :, :3], smaller(textures / f"{scan}_alpha_2k.png")[:, :, :1]
+    else:
+        colour, leaf = dried(smaller(scans / scan / "colour.jpg")[:, :, :3]), smaller(scans / scan / "opacity.jpg")[:, :, :1]
+    write(f"{name}-leaves", numpy.concatenate([colour, leaf], 2), 90)
     shape = numpy.load(took / f"{name}-shape.npz")
     return pack_shape(name, shape, shape["leaf"].astype("<f4"))
+
+
+# What the six leaves of the scan look like when they are dry, row by row.
+DRY = ((0x6B, 0x4A, 0x2C), (0x8A, 0x74, 0x40), (0x4D, 0x3A, 0x26), (0x7E, 0x5C, 0x34), (0x5F, 0x5C, 0x32), (0x86, 0x62, 0x3A))
+
+
+def dried(leaves: numpy.ndarray) -> numpy.ndarray:
+    """Green leaves gone brown: the same veins and holes in other colours, with a little of the green left."""
+    high, wide, _ = leaves.shape
+    grey = leaves @ numpy.array([0.2126, 0.7152, 0.0722])
+    tones = numpy.array(DRY).reshape(2, 3, 3) / 255
+    tone = tones.repeat(high // 2, 0).repeat(math.ceil(wide / 3), 1)[:, :wide]
+    return numpy.clip(tone * (grey / 0.52)[:, :, None] * 0.88 + leaves * 0.12, 0, 1)
 
 
 def pack_grain() -> None:
@@ -232,7 +271,7 @@ def pack_floors() -> None:
 # What each part writes about its files for the game to read.
 PARTS = {
     "layers": pack_layers,
-    "ground": lambda: write(GROUND_SHEET.name, for_screen(read(GROUND_SHEET.name, "Combined")[:, :, :3]), 94),
+    "ground": pack_ground,
     "probe": lambda: {"probe": pack_round("probe"), "sky": pack_sky()},
     "floor": pack_floors,
     "stones": lambda: {"stones": [pack_stones(name) for name in STONES]} | (pack_grain() or {}),

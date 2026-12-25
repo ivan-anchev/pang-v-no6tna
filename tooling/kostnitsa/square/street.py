@@ -18,13 +18,10 @@ POLE_TOP = 9.2
 BENCHES = ((-37, 30, 1.45), (-36.5, 16, 1.5), (-35.5, 2, 1.55), (40, 8, -1.5), (40, -6, -1.55), (-10, -27, 0.05), (9, -28, -0.05))
 
 
-def build_benches(collection) -> None:
+def build(collection) -> None:
+    """All of it is so thin that the game draws it itself. In a picture of it, it would bend as the camera goes by."""
     for x, ahead, turn in BENCHES:
         build_bench(collection, (x, ahead), turn)
-
-
-def build_posts(collection) -> None:
-    """What is so thin that the game draws it itself. In a picture of it, it would bend as the camera goes by."""
     build_tall_lamp(collection)
     for at in LAMPS:
         build_lamp(collection, at)

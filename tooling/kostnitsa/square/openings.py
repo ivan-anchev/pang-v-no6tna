@@ -5,6 +5,7 @@ from .blocks import Blocks
 from .palette import of
 
 FRAME = 0.075
+BLINDS = ("blind", "blind", "blind", "grey blind", "yellow blind")
 
 
 def window(blocks: Blocks, x, up, out: float, *, panes=2, bar: float | None = None, frame="frame", pane="glass", blinds=0.45) -> None:
@@ -31,7 +32,7 @@ def dressing(blocks: Blocks, x, up, out: float, share: float) -> None:
     chance = blocks.random.random()
     (left, right), (low, high) = x, up
     if chance < share * 0.6:
-        blocks.box(x, (high - (high - low) * blocks.random.choice((0.3, 0.45, 0.6, 1.0)), high), (out - 0.02, out), of("blind"))
+        blocks.box(x, (high - (high - low) * blocks.random.choice((0.3, 0.45, 0.6, 1.0)), high), (out - 0.02, out), of(blocks.random.choice(BLINDS)))
     elif chance < share:
         wide = (right - left) * blocks.random.uniform(0.18, 0.4)
         folds = 5

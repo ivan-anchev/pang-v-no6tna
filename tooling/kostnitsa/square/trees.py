@@ -114,7 +114,8 @@ def leafy_twigs(leaves, long: float, many: int) -> Shoots:
 class Crown:
     """Where the leaves of a tree are: lumps of them round the ends of its branches, on the outside of a shape."""
 
-    def __init__(self, seed: int, middle: Vector, size: Vector, lumps: int, lump: float):
+    def __init__(self, seed: int, middle: Vector, size: Vector, lumps: int, lump: float, uneven=0.28):
+        """`uneven` is how much further it reaches on one side than on another."""
         self.random = random.Random(seed)
         self.middle, self.size = middle, size
         self.lumps = []
@@ -123,7 +124,7 @@ class Crown:
             z = 1 - 2 * (i + 0.5) / lumps
             flat = math.sqrt(1 - z * z)
             way = Vector((math.cos(i * GOLDEN) * flat, math.sin(i * GOLDEN) * flat, z))
-            bulge = 1 + 0.28 * noise(way * 1.9 + Vector((seed * 3.1, 0, 0)))
+            bulge = 1 + uneven * (noise(way * 1.9 + Vector((seed * 3.1, 0, 0))) + 0.6 * noise(way * 4.3 + Vector((0, seed * 1.7, 0))))
             deep = self.random.uniform(0.62, 0.92) if i % 4 else self.random.uniform(0.3, 0.6)
             boxy = Vector([math.copysign(abs(c) ** 0.8, c) for c in way])
             self.lumps.append((middle + Vector([a * b for a, b in zip(boxy, size)]) * bulge * deep, lump * self.random.uniform(0.7, 1.25)))
@@ -196,10 +197,12 @@ def build_branches(collection, name: str, foot: Vector, crown: Crown, trunk: flo
 def round_tree(collection, seed: int, seen, high: float, wide: float, shoots: Shoots, bark) -> None:
     """A broad tree of the park, `high` metres tall and `wide` to either side."""
     foot = spot(seen)
-    clear = min(2.6, high * 0.22)
+    chance = random.Random(seed)
+    clear = min(2.6, high * 0.22) * chance.uniform(0.8, 1.3)
     half = (high - clear) / 2
-    crown = Crown(seed, foot + Vector((0, 0, clear + half)), Vector((wide, wide, half)) * 0.93, int(26 + wide * 6), wide * 0.27)
-    grow(collection, "park tree", foot, crown, shoots, 60, 0.22, bark, scale=1.7)
+    leaning = Vector((chance.uniform(-0.18, 0.18) * wide, chance.uniform(-0.18, 0.18) * wide, clear + half))
+    crown = Crown(seed, foot + leaning, Vector((wide * chance.uniform(0.82, 1.05), wide * chance.uniform(0.82, 1.05), half)), int(50 + wide * 12), wide * 0.25, uneven=0.42)
+    grow(collection, "park tree", foot, crown, shoots, 95, 0.2, bark, scale=1.1)
 
 
 def spruce_sprays(needles) -> list[bpy.types.Mesh]:
@@ -229,7 +232,7 @@ def build_spruce(collection, seen, high: float, wide: float, sprays, bark) -> No
     b = Blocks("spruce branches", Matrix(), collection)
     b.tube([foot, foot + Vector((0, 0, high))], [0.13, 0.015], bark, 8)
     stands = []
-    up = 0.25
+    up = 0.45
     while up < high - 0.05:
         share = 1 - up / high
         for i in range(11):
@@ -255,8 +258,9 @@ def build(collection) -> None:
     """Every tree on the square: a big horse chestnut in blossom behind the monument, spruces, and the rest."""
     bark = stone("bark", "bark_brown_02", 0x5B4F42, 1.6, bump=0.03, varied=0.02, dirt=0.3)
     chestnut = chestnut_shoots(leaf_material("chestnut leaves", 0x465C2C, 0x7D934C, 0xA6BC4C), petal_material())
-    fresh = leafy_twigs(leaf_material("fresh leaves", 0x576C38, 0x869A58, 0xA9BC5A), 0.13, 26)
-    dark = leafy_twigs(leaf_material("dark leaves", 0x374A28, 0x5F7444, 0x8AA04C), 0.13, 26)
+    fresh = leafy_twigs(leaf_material("fresh leaves", 0x55663A, 0x7D8B55, 0x98A657), 0.13, 26)
+    dark = leafy_twigs(leaf_material("dark leaves", 0x3A4A2C, 0x5F7046, 0x7F9150), 0.13, 26)
+    olive = leafy_twigs(leaf_material("olive leaves", 0x5A5A3A, 0x86845C, 0x9C9A5E), 0.08, 34)
     grow(collection, "chestnut", spot((8.4, 46)), Crown(4, spot((8.4, 46), 8.7), Vector((7.2, 6.4, 7.6)), 210, 1.5), chestnut, 78, 0.42, bark, flowering=0.85, scale=1.2)
     grow(collection, "second chestnut", spot((22.3, 61.5)), Crown(9, spot((22.3, 61.5), 5.6), Vector((4.6, 4.6, 4.6)), 90, 1.3), chestnut, 50, 0.36, bark, flowering=0.45, scale=1.25)
 
@@ -269,6 +273,8 @@ def build(collection) -> None:
         # Between the tower and the house of culture, and in front of the white hall.
         ((-43, 92), 9, 4.6, dark), ((-49, 97), 12, 5.6, dark), ((-56, 90), 11, 5.6, dark), ((-62, 84), 13, 6, fresh), ((69, 58), 12, 5.6, fresh), ((70, 50), 14, 6.4, dark),
         ((60, 36), 13, 6.2, fresh), ((52, 12), 9, 4.2, dark), ((52, -4), 8, 3.8, fresh), ((52, -18), 9, 4.2, dark),
+        # Bushes that have grown up between the spruces.
+        ((-27.6, 53.5), 4.6, 2.3, olive), ((-41, 52), 5.6, 2.6, olive), ((-32, 54.5), 6.2, 2.4, dark), ((2.8, 44), 3.4, 1.6, olive),
         # An avenue in front of the houses on the left.
         ((-52, 44), 10, 4.6, dark), ((-50, 32), 9, 4.2, fresh), ((-49, 18), 9, 4.2, dark), ((-48, 5), 8.5, 4.0, dark), ((-47, -9), 9, 4.2, fresh), ((-46, -23), 9, 4.2, dark),
         # The park behind the camera.
