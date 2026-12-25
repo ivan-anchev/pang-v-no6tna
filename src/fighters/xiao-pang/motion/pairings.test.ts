@@ -4,7 +4,8 @@ import type { ActName } from '../../../character/motion/move-set';
 import { LEGS as LEGS_NAMES, type AskedLegs } from '../../../character/motion/legs';
 import { deviceClearance, stickEndTo } from './testing/clearance';
 import { expectToBeClean } from '../../../character/testing/clean';
-import { furthestApart, hold, press, type Input, type Sample } from '../../../character/testing/performance';
+import { BLOWS, afterBlows } from '../../../character/testing/blows';
+import { furthestApart, hold, press, struck, type Input, type Sample } from '../../../character/testing/performance';
 import { perform } from './testing/performance';
 
 const SLEEVE_THICKNESS = 0.03;
@@ -92,6 +93,15 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
       const changed = perform([LEGS[legs](0), LEGS[next](later)], later + 0.9);
       expectToBeClean(changed);
       expectRoomForTheIqos(changed);
+    }
+  });
+
+  it.each(Object.entries(BLOWS))('reels from a blow %s in the middle of anything, and then from another', (_, blow) => {
+    for (const act of ACT_NAMES) for (const later of [0.1, 0.4]) {
+      const [first, second] = [START + later, START + later + 0.13];
+      const samples = perform([LEGS[legs](0), press(START, act), struck(first, blow), struck(second, blow)], second + 1);
+      for (const part of afterBlows(samples, [first, second])) expectToBeClean(part);
+      expectRoomForTheIqos(samples);
     }
   });
 });

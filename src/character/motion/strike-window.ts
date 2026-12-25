@@ -1,0 +1,22 @@
+/** When a strike is on its way out, in seconds from the start of the act. */
+export interface StrikeWindow {
+  from: number;
+  until: number;
+}
+
+/** How often a strike is looked at, in seconds. */
+const LOOK = 1 / 240;
+/** It is on its way once it is past him and goes at this share of its top speed. */
+const UNDER_WAY = 0.3;
+/** Until it is this near to as far as it gets, in metres, and on its way back. */
+const ALL_THE_WAY = 0.01;
+
+/** Finds it in the move itself: `reachAt` says how far ahead of him his fist or foot is at each moment of an act that lasts `duration`. */
+export function strikeWindow(reachAt: (time: number) => number, duration: number): StrikeWindow {
+  const reach = Array.from({ length: Math.floor(duration / LOOK) }, (_, i) => reachAt(i * LOOK));
+  const speed = reach.map((ahead, i) => ahead - (reach[i - 1] ?? ahead));
+  const until = reach.findLastIndex((ahead) => ahead > Math.max(...reach) - ALL_THE_WAY);
+  const fastest = Math.max(...speed.slice(0, until));
+  const slowBefore = speed.slice(0, speed.indexOf(fastest)).findLastIndex((each, i) => each < fastest * UNDER_WAY || reach[i]! < 0);
+  return { from: (slowBefore + 1) * LOOK, until: until * LOOK };
+}

@@ -7,8 +7,20 @@ import { Remembered } from './remembered';
 
 export const HANDS = ['guard', 'light', 'heavy', 'trick', 'open-arms'] as const satisfies readonly Hands[];
 
+/** What he is in the middle of, and which one it is of all he has started. */
+export interface Underway {
+  hands: Hands;
+  /** How his legs held him as he started it. */
+  stance: Stance;
+  /** Seconds since then. */
+  time: number;
+  id: number;
+}
+
 /** How long his upper body takes to pass into each from whatever it was doing. */
-const EASE_IN: Record<Hands, number> = { guard: 0.08, light: 0.05, heavy: 0.06, trick: 0.06, 'open-arms': 0.06 };
+const EASE_IN: Record<Hands, number> = { guard: 0.08, light: 0.05, heavy: 0.06, trick: 0.06, 'open-arms': 0.06, reel: 0.12 };
+/** A blow knocks what he holds off his lips: his hand doesn't follow his head, in seconds. */
+const KNOCKED_OFF_HIS_LIPS = 0.09;
 
 /** When each lets the others in before it is over, in seconds from its start. */
 const GIVES_WAY: Record<Exclude<Hands, 'guard'>, Partial<Record<ActName, number>>> = {
@@ -16,6 +28,7 @@ const GIVES_WAY: Record<Exclude<Hands, 'guard'>, Partial<Record<ActName, number>
   heavy: {},
   trick: { light: 0, heavy: 0 },
   'open-arms': { light: 0, heavy: 0, trick: 0 },
+  reel: {},
 };
 
 const GUARDING = nothingFor(Infinity);
@@ -38,6 +51,8 @@ export class HandsLayer {
   /** The steps that go with what he does, from where he does it. */
   footwork: Footwork | undefined;
   private time = 0;
+  private stance: Stance = 'standing';
+  private started = 0;
   private readonly transition = new Transition();
   private readonly early = new Remembered<ActName>();
 
@@ -45,6 +60,10 @@ export class HandsLayer {
 
   get doing(): Hands {
     return this.current;
+  }
+
+  get underway(): Underway {
+    return { hands: this.current, stance: this.stance, time: this.time, id: this.started };
   }
 
   /** Starts an act, or remembers to when he can't yet: he is in the middle of another one, or about to land. */
@@ -58,6 +77,21 @@ export class HandsLayer {
     const free = this.current === 'guard' || this.current === 'trick';
     if (free && how === 'leap') this.enter('open-arms');
     else if (this.current === 'trick') this.enter('guard');
+  }
+
+  /** Lets go of whatever he is doing, and starts nothing else for `seconds`. */
+  breakOff(seconds: number): void {
+    this.early.forget();
+    this.pass('reel', () => {
+      this.take('reel', 0);
+      this.addition = nothingFor(seconds);
+    });
+  }
+
+  /** Undoes the end of the last `advance`. */
+  takeBack(seconds: number): void {
+    this.time -= seconds;
+    this.transition.advance(-seconds);
   }
 
   advance(deltaSeconds: number): void {
@@ -104,21 +138,28 @@ export class HandsLayer {
   private take(hands: Hands, time: number): void {
     const stance = this.around.stance();
     const act = this.actOf(hands);
-    this.current = act ? hands : 'guard';
+    this.current = act || hands === 'reel' ? hands : 'guard';
+    this.stance = stance;
     this.addition = act?.[stance] ?? GUARDING;
     this.footwork = stance === 'airborne' ? undefined : act?.footwork?.[stance];
     this.time = time;
   }
 
   private actOf(hands: Hands): Act | undefined {
-    if (hands === 'guard') return undefined;
+    if (hands === 'guard' || hands === 'reel') return undefined;
     return hands === 'open-arms' ? this.moves.leap?.arms : this.moves.acts[hands];
   }
 
   private enter(hands: Hands): void {
-    const from = motionOf((ahead) => this.additionIn(ahead));
-    this.take(hands, 0);
-    this.transition.start(from, motionOf((ahead) => this.sample(ahead, ahead)), EASE_IN[hands]);
+    this.pass(hands, () => this.take(hands, 0));
     if (this.footwork) this.around.onFootwork(this.footwork);
+  }
+
+  /** Passes smoothly from whatever he was doing into what `change` has him do. */
+  private pass(hands: Hands, change: () => void): void {
+    const from = motionOf((ahead) => this.additionIn(ahead));
+    change();
+    this.started++;
+    this.transition.start(from, motionOf((ahead) => this.sample(ahead, ahead)), EASE_IN[hands], hands === 'reel' ? KNOCKED_OFF_HIS_LIPS : undefined);
   }
 }

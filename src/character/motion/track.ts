@@ -52,6 +52,22 @@ export function createMove(base: Pose, duration: number, keys: readonly Key[], t
   return playing(base, duration, travel, (channel) => courses[channel] ?? throughKeys(valuesOf(channel, framed)));
 }
 
+/** How far each channel would get by its first key at the speed a blow gives it: more than all the way, so it slows down from the start. */
+const KNOCKED = 2.2;
+
+/** A move a blow starts: he doesn't ease into it, everything sets off at full speed. It ends like any other, `travel` metres further on. */
+export function createRecoil(base: Pose, duration: number, keys: readonly Key[], travel = 0, courses: Courses = {}): Move {
+  const speed = mapPose(base, (value, channel) => {
+    const first = keys.find(({ pose }) => pose[channel]);
+    const aim = first?.pose[channel];
+    return first && aim ? perSecond(value, aim, first.time / KNOCKED) : [0, 0, 0];
+  });
+  const framed: Key[] = [{ time: 0, pose: base, speed }, ...keys, { time: duration, pose: movedForward(base, travel) }];
+  return playing(base, duration, travel, (channel) => courses[channel] ?? throughKeys(valuesOf(channel, framed)));
+}
+
+const perSecond = (from: Vec3, to: Vec3, seconds: number): Vec3 => [(to[0] - from[0]) / seconds, (to[1] - from[1]) / seconds, (to[2] - from[2]) / seconds];
+
 /** A move made to be repeated: it runs into its own beginning, `travel` metres further on, without slowing down. */
 export function createCycle(base: Pose, duration: number, keys: readonly Key[], travel: number, courses: Courses): Move {
   const laps = [-1, 0, 1, 2].flatMap((lap) =>

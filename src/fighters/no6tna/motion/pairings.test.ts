@@ -3,7 +3,8 @@ import { FACINGS } from '../../../character/facing';
 import type { ActName } from '../../../character/motion/move-set';
 import type { AskedLegs } from '../../../character/motion/legs';
 import { expectToBeClean } from '../../../character/testing/clean';
-import { hold, press, type Input, type Sample } from '../../../character/testing/performance';
+import { hold, press, struck, type Input, type Sample } from '../../../character/testing/performance';
+import { BLOWS, afterBlows } from '../../../character/testing/blows';
 import { jointClearance, limbClearance, lowestSole } from './testing/clearance';
 import { performer } from './testing/performer';
 
@@ -28,8 +29,8 @@ const ACT_NAMES = Object.keys(ACTS) as ActName[];
 const LATER = [0.03, 0.12, 0.24, 0.42, 0.6];
 
 /** Nothing he does is thrown about, and neither his limbs nor the joint run into the rest of him or the floor. */
-function expectToHoldTogether(samples: readonly Sample[]): void {
-  expectToBeClean(samples);
+function expectToHoldTogether(samples: readonly Sample[], struckAt: readonly number[] = []): void {
+  for (const part of afterBlows(samples, struckAt)) expectToBeClean(part);
   samples.filter((_, i) => i % 6 === 0).forEach(({ posture, pose, time }) => {
     performer.rig.apply(posture);
     const { joint, ember } = jointClearance(performer.rig, { withHead: pose.stickToLips[0] === 0 });
@@ -60,6 +61,13 @@ describe.each(FACINGS)('facing %s', (facing) => {
     it.each(ACT_NAMES.flatMap((first) => ACT_NAMES.map((second) => [first, second] as const)))('passes from a %s into a %s', (first, second) => {
       for (const later of [0.06, 0.2, 0.5, 0.75].filter((time) => time < ACTS[first].over)) {
         expectToHoldTogether(perform([LEGS[legs](0), press(starts[0]!, first), press(starts[0]! + later, second)], starts[0]! + later + ACTS[second].over + 0.3));
+      }
+    });
+
+    it.each(Object.entries(BLOWS))('reels from a blow %s in the middle of anything, and then from another', (_, blow) => {
+      for (const act of ACT_NAMES) for (const later of [0.1, 0.4]) {
+        const [first, second] = [starts[0]! + later, starts[0]! + later + 0.13];
+        expectToHoldTogether(perform([LEGS[legs](0), press(starts[0]!, act), struck(first, blow), struck(second, blow)], second + 1), [first, second]);
       }
     });
   });

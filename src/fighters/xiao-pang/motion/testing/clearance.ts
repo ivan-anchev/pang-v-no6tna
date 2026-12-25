@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import type { Vec3 } from '../../../../geometry/sdf';
 import { leastDistance, placed } from '../../../../character/testing/clearance';
 import { BODY } from '../../body/build';
+import { SKULL } from '../../head-seat';
 import { createCharacterRig } from '../../rig';
 import { handToCharacter } from '../../../../character/hands/placement';
 import { GRIPPED_BOX } from '../../../../character/hands/sculpt';
@@ -11,7 +12,6 @@ import { BIND_JOINTS, type BodyBone } from '../../../../character/rig/skeleton';
 
 /** Distances between him and what he holds, for tests. */
 const rig = createCharacterRig();
-const HEAD = { bone: 'head' as const, from: [0, 1.7, 0.03] as Vec3, to: [0, 1.79, 0.01] as Vec3, fromRadius: 0.09, toRadius: 0.095 };
 
 /** Least distance between the device with its stick and his bare body, leaving out the arm that holds it. */
 export function deviceClearance(pose: Pose, { withHead = true } = {}): number {
@@ -21,7 +21,7 @@ export function deviceClearance(pose: Pose, { withHead = true } = {}): number {
     return at('handL', handToCharacter('L', [a + c * Math.sin(GRIPPED_BOX.tilt), b, centre + c * Math.cos(GRIPPED_BOX.tilt)]));
   });
   const obstacles = BODY.filter(({ bone }) => /^(spine|belly|chest|upperArmR|forearmR|wristTwistR|thigh)/.test(bone));
-  return leastDistance(rig, alongDevice, withHead ? [...obstacles, HEAD] : obstacles);
+  return leastDistance(rig, alongDevice, withHead ? [...obstacles, SKULL] : obstacles);
 }
 
 /** Least distance from the middle of either thigh and shin to the front of his belly; negative when they are inside it. */

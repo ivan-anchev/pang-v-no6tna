@@ -1,5 +1,6 @@
 import type { Object3D, Material, SkinnedMesh } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
+import type { BodyPart } from './body/body-part';
 import type { FleshLook } from './body/flesh';
 import type { NeckBend } from './body/neck';
 import type { Follower } from './following';
@@ -22,6 +23,8 @@ export interface FighterDefinition<Parts> {
   partsUrl: string;
   createRig: (parts: Parts) => Rig;
   moves: MoveSet;
+  /** All of him in round shapes, head included. It says where he can be hit. */
+  body: readonly BodyPart[];
   flesh: FleshLook;
   head: HeadLook;
   dress: (parts: Parts, fitting: Fitting) => Outfit;

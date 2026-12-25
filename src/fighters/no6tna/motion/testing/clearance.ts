@@ -2,14 +2,13 @@ import type { BodyPart } from '../../../../character/body/body-part';
 import { handToCharacter } from '../../../../character/hands/placement';
 import type { Rig } from '../../../../character/rig/rig';
 import { BIND_JOINTS, SIDES } from '../../../../character/rig/skeleton';
-import { leastDistance, placed, type Part } from '../../../../character/testing/clearance';
+import { leastDistance, placed } from '../../../../character/testing/clearance';
 import { BODY } from '../../body/build';
-import { HEAD_SPACE } from '../../head-seat';
+import { SKULL } from '../../head-seat';
 import { EMBER, alongJoint } from '../../props/joint';
 
 /** Distances between him and what he holds, and between parts of him, for tests. All are of the rig as it was last posed. */
 
-const HEAD: Part = { bone: 'head', from: HEAD_SPACE.toCharacter([0, -3, 1]), to: HEAD_SPACE.toCharacter([0, 5, -1]), fromRadius: 0.085, toRadius: 0.095 };
 const partsOn = (bones: RegExp): readonly BodyPart[] => BODY.filter(({ bone }) => bones.test(bone));
 
 /** All of him but the arm that holds it. */
@@ -19,10 +18,10 @@ const inHand = (rig: Rig, along: number) => placed(rig, 'handR', handToCharacter
 
 /** From the joint, and from its ember, to the nearest of him. At his lips it is meant to touch his head. */
 export function jointClearance(rig: Rig, { withHead }: { withHead: boolean }) {
-  const obstacles = withHead ? [...TRUNK_AND_REST, HEAD] : TRUNK_AND_REST;
+  const obstacles = withHead ? [...TRUNK_AND_REST, SKULL] : TRUNK_AND_REST;
   return {
     joint: leastDistance(rig, [-2.4, -1, 1, 3].map((along) => inHand(rig, along)), obstacles),
-    ember: leastDistance(rig, [placed(rig, 'handR', handToCharacter('R', EMBER))], [...TRUNK_AND_REST, HEAD]),
+    ember: leastDistance(rig, [placed(rig, 'handR', handToCharacter('R', EMBER))], [...TRUNK_AND_REST, SKULL]),
   };
 }
 

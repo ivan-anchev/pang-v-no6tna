@@ -22,9 +22,12 @@ const STEP_TAKES = { least: 0.07, perMetre: 0.16 };
 
 /** The hand with the IQOS may have to come all the way from his mouth, so it never gets back quicker than this. */
 const HAND_FROM_HIS_LIPS_TAKES = 0.17;
-const GUARDING_HAND: ReadonlySet<Channel> = new Set(['shoulderL', 'wristL', 'elbowL', 'knucklesL', 'backL', 'stickToLips']);
+const GUARDING_HAND: ReadonlySet<Channel> = new Set(['shoulderL', 'wristL', 'elbowL', 'knucklesL', 'backL']);
 
-const isFoot = (channel: Channel) => channel === 'footL' || channel === 'footR';
+/** A foot this high, in metres, as in a kick, comes down first and then goes to its place: straight there it would pass through his hip. It takes this share of the time to. */
+const HIGH_FOOT = { from: 0.2, to: 0.8, falls: 0.6 };
+
+const isFoot = (channel: Channel): channel is 'footL' | 'footR' => channel === 'footL' || channel === 'footR';
 
 /**
  * Carries whatever he was doing into something new. The difference between the two, with the speed he had, dies away
@@ -34,13 +37,18 @@ export class Blend {
   private readonly offset: Motion;
   private readonly takes: Record<Channel, number>;
 
-  constructor(from: Motion, to: Motion, duration: number) {
+  /** For the first `atHisLips` seconds what he holds goes on following his lips, less and less, if that is where it was. */
+  constructor(from: Motion, to: Motion, duration: number, atHisLips: number) {
     const difference = (a: Pose, b: Pose) => combinePoses([a, b], (x, y) => x - y);
     const pose = difference(from.pose, to.pose);
     const fromHisLips = Math.abs(pose.stickToLips[0]) > 0.01;
     const channels = Object.keys(pose) as Channel[];
+    const footTakes = (foot: 'footL' | 'footR') => Math.max(duration, STEP_TAKES.least + STEP_TAKES.perMetre * strideOf(pose[foot]));
     this.takes = Object.fromEntries(channels.map((channel) => {
-      if (isFoot(channel)) return [channel, Math.max(duration, STEP_TAKES.least + STEP_TAKES.perMetre * strideOf(pose[channel]))];
+      if (isFoot(channel)) return [channel, footTakes(channel)];
+      // A leg is out of its kick when its foot is back on the floor, and no sooner.
+      if (channel === 'kick') return [channel, Math.max(pose.kick[0] === 0 ? duration : footTakes('footL'), pose.kick[1] === 0 ? duration : footTakes('footR'))];
+      if (channel === 'stickToLips') return [channel, atHisLips];
       return [channel, fromHisLips && GUARDING_HAND.has(channel) ? Math.max(duration, HAND_FROM_HIS_LIPS_TAKES) : duration];
     })) as Record<Channel, number>;
     this.offset = { pose, speed: mapPose(difference(from.speed, to.speed), (speed, channel) =>
@@ -52,9 +60,10 @@ export class Blend {
     return mapPose(target, (value, channel) => {
       const duration = this.takes[channel];
       if (time >= duration) return value;
-      const left = (axis: 0 | 1 | 2) => settle(this.offset.pose[channel][axis], this.offset.speed[channel][axis], time, duration);
+      const left = (axis: 0 | 1 | 2, takes = duration) => (time >= takes ? 0 : settle(this.offset.pose[channel][axis], this.offset.speed[channel][axis], time, takes));
+      const falls = isFoot(channel) ? duration * lerp(1, HIGH_FOOT.falls, smoothstep(HIGH_FOOT.from, HIGH_FOOT.to, this.offset.pose[channel][1])) : duration;
       const lift = isFoot(channel) ? stepUp(strideOf(this.offset.pose[channel]), time / duration) : 0;
-      return [value[0] + left(0), value[1] + left(1) + lift, value[2] + left(2)];
+      return [value[0] + left(0), value[1] + left(1, falls) + lift, value[2] + left(2)];
     });
   }
 }
@@ -64,8 +73,8 @@ export class Transition {
   private blend: Blend | null = null;
   private since = 0;
 
-  start(from: Motion, to: Motion, duration: number): void {
-    this.blend = new Blend(from, to, duration);
+  start(from: Motion, to: Motion, duration: number, atHisLips = Math.max(duration, HAND_FROM_HIS_LIPS_TAKES)): void {
+    this.blend = new Blend(from, to, duration, atHisLips);
     this.since = 0;
   }
 

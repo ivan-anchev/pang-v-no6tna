@@ -1,9 +1,10 @@
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { addPose, type Pose } from '../rig/pose';
-import { HandsLayer } from './hands';
+import { HandsLayer, type Underway } from './hands';
 import { Heft } from './heft';
 import { LegsLayer, type AskedLegs, type Held, type Leaving, type Legs, type Room } from './legs';
 import type { ActName, Hands, MoveSet } from './move-set';
+import { STRAIGHT_AT_HIM, reelFrom, type Blow, type ReelName } from './reel';
 
 /** What plays once when asked for. */
 export type Press = ActName | Leaving;
@@ -20,6 +21,8 @@ export interface Moment {
   hands: Hands;
   legsTime: number;
   handsTime: number;
+  /** Reeling from a blow instead, on his feet or down as `legs` has him. */
+  reel?: { name: ReelName; time: number };
 }
 
 /**
@@ -46,6 +49,11 @@ export class Animator {
 
   get doing(): Doing {
     return { legs: this.legs.doing, hands: this.hands.doing };
+  }
+
+  /** What his upper body is in the middle of. */
+  get underway(): Underway {
+    return this.hands.underway;
   }
 
   /** Metres forward of where he was put. `pose` is relative to this, so it changes a step at a time. */
@@ -79,6 +87,18 @@ export class Animator {
     this.legs.steer(held);
   }
 
+  /** A blow breaks off whatever he is doing. */
+  take(blow: Blow): void {
+    this.hands.breakOff(this.legs.reel(reelFrom(this.moves.reels, blow, this.legs.stance), blow.way));
+  }
+
+  /** Undoes the end of the last `advance`: no more than all of it. How his weight swings is left as it is, as that hardly shows. */
+  takeBack(seconds: number): void {
+    this.idleTime -= seconds;
+    this.legs.takeBack(seconds);
+    this.hands.takeBack(seconds);
+  }
+
   advance(deltaSeconds: number): void {
     this.idleTime += deltaSeconds;
     this.legs.advance(deltaSeconds);
@@ -87,11 +107,12 @@ export class Animator {
   }
 
   /** Puts him at one moment of a pairing, where he was put and with nothing left of what came before. */
-  seek({ legs, legsTime, hands, handsTime }: Moment): void {
+  seek({ legs, legsTime, hands, handsTime, reel }: Moment): void {
     this.legs.seek(legs, legsTime);
     this.hands.seek(hands, handsTime);
     const { footwork } = this.hands;
     if (footwork?.seenThrough) this.legs.seekStrike(footwork, handsTime);
+    if (reel) this.legs.seekReel(this.moves.reels[reel.name][legs === 'crouch' ? 'low' : 'standing'], STRAIGHT_AT_HIM, reel.time);
     this.idleTime = legs === 'stand' || legs === 'crouch' ? legsTime : 0;
     this.heft.settle(this.bearing(), this.place);
   }

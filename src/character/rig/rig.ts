@@ -157,7 +157,7 @@ export class Rig {
 
   /** Bind-to-pose matrices in character space, in bone index order. */
   skinMatrices(): Matrix4[] {
-    return BONE_NAMES.map((name) => this.placement(name).multiply(this.bindInverses[name]));
+    return BONE_NAMES.map((name) => this.carriedBy(name));
   }
 
   /** Where a bone sits in character space, wherever the character itself has been put. */
@@ -170,9 +170,14 @@ export class Rig {
     }
   }
 
+  /** From the bind pose to where a bone has taken what is fixed to it, in character space. */
+  carriedBy(bone: BoneName): Matrix4 {
+    return this.placement(bone).multiply(this.bindInverses[bone]);
+  }
+
   /** How far in front of him his hands and what is in them come, as he is posed, in metres. */
   handsReach(): number {
-    return FINGER_THICKNESS + Math.max(...this.handled.map(({ bone, at }) => new Vector3(...at).applyMatrix4(this.placement(bone).multiply(this.bindInverses[bone])).z));
+    return FINGER_THICKNESS + Math.max(...this.handled.map(({ bone, at }) => new Vector3(...at).applyMatrix4(this.carriedBy(bone)).z));
   }
 
   /** Where the middle of something soft would be if it never lagged behind him. */
@@ -251,7 +256,7 @@ export class Rig {
     const knuckles = new Vector3(...knucklesL).normalize().applyQuaternion(turn);
     const back = new Vector3(...backL).normalize().applyQuaternion(turn);
     if (sip && share > 0) {
-      const head = this.placement('head').multiply(this.bindInverses.head);
+      const head = this.carriedBy('head');
       knuckles.lerp(new Vector3(...sip.knuckles).transformDirection(head), share).normalize();
       back.lerp(new Vector3(...sip.back).transformDirection(head), share).normalize();
       const tipFromWrist = new Vector3(...sip.tip).sub(new Vector3(...BIND_JOINTS.handL)).applyQuaternion(this.handTurn('L', knuckles, back));
@@ -321,7 +326,7 @@ export class Rig {
   /** How high over the floor the lower end of his sole is: the heel or the tip. */
   private lowestSole(side: Side): number {
     const heightOf = (bone: BodyBone, z: number) => (
-      new Vector3(BIND_JOINTS[bone][0], 0, z).applyMatrix4(this.placement(bone).multiply(this.bindInverses[bone])).y
+      new Vector3(BIND_JOINTS[bone][0], 0, z).applyMatrix4(this.carriedBy(bone)).y
     );
     return Math.min(heightOf(`foot${side}`, SOLE.heel), heightOf(`toes${side}`, SOLE.tip));
   }

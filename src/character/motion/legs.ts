@@ -1,8 +1,11 @@
+import type { Vec3 } from '../../geometry/sdf';
 import type { Pose } from '../rig/pose';
 import { movedForward } from '../rig/pose-space';
 import type { Footwork, Stance } from './act';
 import { Transition, motionOf, type Motion } from './blend';
 import type { MoveSet } from './move-set';
+import { backOnChest, seenFromChest } from './on-chest';
+import type { Reel } from './reel';
 import { Remembered } from './remembered';
 import type { Stride } from './stride';
 import type { Move } from './track';
@@ -14,8 +17,8 @@ export type AskedLegs = (typeof LEGS)[number];
 export type Leaving = Extract<AskedLegs, 'jump' | 'leap'>;
 /** What his legs do otherwise, for as long as it is held. */
 type Grounded = Exclude<AskedLegs, Leaving>;
-/** They strike when an act needs them for itself, as a kick does, and see that through as well. */
-export type Legs = AskedLegs | 'strike';
+/** They strike when an act needs them for itself, as a kick does, and reel with the rest of him from a blow. They see both through as well. */
+export type Legs = AskedLegs | 'strike' | 'reel';
 
 /** What is being held down right now. */
 export interface Held {
@@ -24,7 +27,7 @@ export interface Held {
 }
 
 /** How long his legs take to pass into each from whatever they were doing. */
-const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, jump: 0.08, leap: 0.08, strike: 0.08 };
+const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, jump: 0.08, leap: 0.08, strike: 0.08, reel: 0.12 };
 
 const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'leap';
 
@@ -49,7 +52,7 @@ export class LegsLayer {
   room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT];
   private readonly transition = new Transition();
   private readonly early = new Remembered<Leaving>();
-  /** How he was held when he last struck. */
+  /** How he was held when he last struck or was struck. */
   private struckFrom: Stance = 'standing';
 
   constructor(private readonly moves: MoveSet, private readonly onTakeOff: (how: Leaving) => void) {
@@ -64,7 +67,7 @@ export class LegsLayer {
 
   /** How his legs hold him, or are about to: a jump or leap counts from the press until he has landed. */
   get stance(): Stance {
-    if (this.current === 'strike') return this.struckFrom;
+    if (this.current === 'strike' || this.current === 'reel') return this.struckFrom;
     if (this.untilLanding > 0) return 'airborne';
     return this.current === 'crouch' ? 'low' : 'standing';
   }
@@ -100,6 +103,20 @@ export class LegsLayer {
     } else if (this.current === 'stand') this.play('stand', () => this.asHeld(footwork));
   }
 
+  /** All of him reels from a blow that goes `way`, out of whatever he was doing. Returns for how many seconds. */
+  reel(how: Reel, way: Vec3): number {
+    this.struckFrom = this.stance;
+    this.early.forget();
+    this.play('reel', () => this.reelingBack(how, way));
+    return this.move.duration;
+  }
+
+  /** Undoes the end of the last `advance`. */
+  takeBack(seconds: number): void {
+    this.time -= seconds;
+    this.transition.advance(-seconds);
+  }
+
   advance(deltaSeconds: number): void {
     this.time += deltaSeconds;
     this.transition.advance(deltaSeconds);
@@ -126,13 +143,32 @@ export class LegsLayer {
     this.time = time;
   }
 
+  /** Puts him at one moment of reeling from a blow, out of the way `seek` has left him. */
+  seekReel(how: Reel, way: Vec3, time: number): void {
+    this.struckFrom = this.stance;
+    this.current = 'reel';
+    this.move = this.reelingBack(how, way);
+    this.time = time;
+  }
+
   poseIn(ahead: number): Pose {
-    return this.transition.apply(this.move.sample(this.time + ahead), ahead);
+    const blended = this.transition.apply(this.asBlended(this.move.sample(this.time + ahead)), ahead);
+    return this.current === 'reel' ? backOnChest(blended) : blended;
+  }
+
+  /** A blow throws his trunk about, and wherever he had his guard, it goes along. */
+  private asBlended(pose: Pose): Pose {
+    return this.current === 'reel' ? seenFromChest(pose) : pose;
   }
 
   /** Whether he is in the middle of something his legs see through. */
   private get isBusy(): boolean {
-    return this.current === 'strike' || isLeaving(this.current);
+    return this.current === 'strike' || this.current === 'reel' || isLeaving(this.current);
+  }
+
+  /** Thrown back as far as there is room for. */
+  private reelingBack({ push, create }: Reel, way: Vec3): Move {
+    return create(-push * this.shareOf(-push, this.standsAt), way);
   }
 
   /** What the held keys ask for, once he stands at `place`. */
@@ -172,7 +208,10 @@ export class LegsLayer {
     this.current = legs;
     this.move = moveFrom();
     this.time = 0;
-    this.transition.start({ ...from, pose: movedForward(from.pose, -shift) }, motionOf(this.move.sample), EASE_IN[legs]);
+    const to = motionOf((ahead) => this.asBlended(this.move.sample(ahead)));
+    // A blow decides how fast he goes, whatever he was doing.
+    const speed = legs === 'reel' ? to.speed : from.speed;
+    this.transition.start({ pose: this.asBlended(movedForward(from.pose, -shift)), speed }, to, EASE_IN[legs]);
   }
 
   /** Stands him where the move took him, then goes on with whatever is held. */

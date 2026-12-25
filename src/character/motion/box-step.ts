@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../geometry/sdf';
+import { add } from '../../geometry/vec';
 import type { PartialPose, Pose } from '../rig/pose';
 import { footsteps, type Course } from './courses';
 import { createCycle, type Move } from './track';
@@ -26,8 +27,6 @@ export interface BoxStep {
   turns: readonly (readonly [share: number, turns: Turns])[];
 }
 
-const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-
 /**
  * A boxer's step-and-drag: one foot reaches out, his weight goes onto it, and the other is drawn up behind, so he
  * is back in his guard after every step and his feet never cross. A cycle is one step of each foot.
@@ -35,17 +34,17 @@ const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 export function createBoxStep(guard: Pose, how: BoxStep): Move {
   const { seconds, step, turns } = how;
   const shift = weightShift(how);
-  const turnedBy = (by: Turns): PartialPose => Object.fromEntries(Object.entries(by).map(([channel, turn]) => [channel, plus(guard[channel as Turning], turn)]));
+  const turnedBy = (by: Turns): PartialPose => Object.fromEntries(Object.entries(by).map(([channel, turn]) => [channel, add(guard[channel as Turning], turn)]));
   const stepping = (foot: 'footL' | 'footR'): Course => {
     const { from, to, lift } = how.feet[foot];
-    return footsteps(guard[foot], [{ from: from * seconds, to: to * seconds, at: plus(guard[foot], [0, 0, step]), lift }]);
+    return footsteps(guard[foot], [{ from: from * seconds, to: to * seconds, at: add(guard[foot], [0, 0, step]), lift }]);
   };
   return createCycle(guard, seconds, turns.map(([share, by]) => ({ time: share * seconds, pose: turnedBy(by) })), step, {
-    hips: (time) => plus(guard.hips, shift(time)),
+    hips: (time) => add(guard.hips, shift(time)),
     // The hand he guards with is carried along.
     wristL: (time) => {
       const [sideways, height, along] = shift(time);
-      return plus(guard.wristL, [sideways * 0.6, height * 0.5, along + how.lean]);
+      return add(guard.wristL, [sideways * 0.6, height * 0.5, along + how.lean]);
     },
     footL: stepping('footL'),
     footR: stepping('footR'),
