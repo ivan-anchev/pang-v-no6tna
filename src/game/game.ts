@@ -1,6 +1,7 @@
 import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { ROSTER } from '../fighters';
+import { LONGEST_FRAME } from '../frame';
 import { across, type Corner, type Pair } from '../fight/presence';
 import { CHEEKY, Computer, PATIENT, type Temper } from '../match/computer';
 import type { Driver } from '../match/driver';
@@ -23,10 +24,11 @@ import { FirstScreen } from './screen/first-screen';
 import { pauseScreen, resultScreen, type Overlay } from './screen/overlays';
 import type { Screen } from './screen/screen';
 import type { Setup } from './setup';
+import { towerAt } from './title/cuts';
+import { Overture } from './title/overture';
 import { TitleFilm } from './title/title-film';
+import { Venue } from './venue';
 
-/** Longest stretch of a match one picture shows after a stall, in seconds, so that nobody is hit while the page stood still. */
-const LONGEST_FRAME = 0.1;
 /** How each of them plays when the computer has him. */
 const TEMPERS: Pair<Temper> = [PATIENT, CHEEKY];
 /** How long the picture is dark at either end of a round, in seconds. */
@@ -78,31 +80,33 @@ export class Game {
     this.film = new TitleFilm(this.figures, () => this.arena.settle());
     this.first = new FirstScreen(this.setup, () => this.start(), (corner) => this.film.lookAt(corner));
     this.listen();
-    this.fitToWindow();
   }
 
+  /** Films the square as soon as that is there, and goes on from it once both men are as well. */
   static async open(renderer: WebGPURenderer, screen: Screen): Promise<void> {
-    const choice = usualPlace(ROSTER.length);
-    const { filming } = await choice.load();
-    const camera = new MatchCamera(filming);
-    camera.resize(innerWidth, innerHeight);
     const ready = new Readiness((share, step) => screen.showLoading(share, step));
-    const [arena, sound] = await Promise.all([Arena.open(renderer, camera.camera, choice, ready), ready.once('sound', Sound.load(camera.camera))]);
-    const game = new Game(arena, camera, screen, sound);
-    game.film.play();
-    camera.film(game.film.shot);
-    await ready.once('light', arena.warmUp());
+    const place = await usualPlace(ROSTER.length).load();
+    const camera = new MatchCamera(place.filming);
+    camera.film(towerAt(0));
+    const venue = await Venue.open(renderer, camera, place, ready);
+    const standsStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const overture = new Overture(venue, camera, standsStill);
+    renderer.setAnimationLoop((now) => overture.show(now));
+    screen.liftStill();
+    const [arena, sound] = await Promise.all([Arena.open(renderer, venue, ready), ready.once('sound', Sound.load(camera.camera))]);
+    overture.end();
     screen.explainHeadless(ROSTER.filter((_, i) => !arena.fighters[i as Corner].hasHead));
-    game.open();
+    const game = new Game(arena, camera, screen, sound);
+    if (standsStill || overture.isWaitedFor) game.toFirstScreen();
+    else game.openWithFilm(overture.time);
     game.timer.connect(document);
     renderer.setAnimationLoop((now) => game.show(now));
   }
 
-  /** Starts with the film, unless whoever is there would rather have things stand still. */
-  private open(): void {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return this.toFirstScreen();
+  /** `from` is how many seconds of it have been seen already. */
+  private openWithFilm(from = 0): void {
     this.going = { on: 'opening' };
-    this.film.play();
+    this.film.play(from);
     this.screen.show('opening', element('p', 'press', 'Press any key'));
   }
 
@@ -158,7 +162,7 @@ export class Game {
     for (const move of this.menuPads.look(navigator.getGamepads())) this.hearMenu(move);
     this.goOn(seconds);
     const { camera } = this.camera;
-    this.arena.take(camera, this.middle, this.camera.focus);
+    this.arena.take(camera, this.middle);
   }
 
   /** What the light is on, in metres along the stage. */
@@ -179,7 +183,7 @@ export class Game {
         this.idle(seconds);
         this.camera.film(this.film.shot);
         going.time += seconds;
-        if (going.time > PLAYS_AGAIN_AFTER) this.open();
+        if (going.time > PLAYS_AGAIN_AFTER) this.openWithFilm();
         break;
       case 'arriving':
         this.idle(seconds);
@@ -321,11 +325,5 @@ export class Game {
     addEventListener('pointerdown', () => this.skipFilm());
     addEventListener('blur', () => this.keyboards.forEach((keyboard) => keyboard.letGo()));
     document.addEventListener('visibilitychange', () => document.hidden && this.pause());
-    addEventListener('resize', () => this.fitToWindow());
-  }
-
-  private fitToWindow(): void {
-    this.arena.resize(innerWidth, innerHeight);
-    this.camera.resize(innerWidth, innerHeight);
   }
 }

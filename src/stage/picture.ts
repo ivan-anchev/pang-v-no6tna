@@ -1,5 +1,5 @@
-import { HalfFloatType, UnsignedByteType, Vector2, type PerspectiveCamera, type Scene } from 'three';
-import { RenderPipeline, type Node, type WebGPURenderer } from 'three/webgpu';
+import { HalfFloatType, Mesh, UnsignedByteType, Vector2, type Object3D, type PerspectiveCamera, type Scene } from 'three';
+import { RenderPipeline, type Node, type PassNode, type WebGPURenderer } from 'three/webgpu';
 import {
   Fn, builtinIndirectDiffuseContext, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, uniform, unpackRGBToNormal,
   uv, vec3, vec4, velocity, velocityViewZ,
@@ -114,14 +114,50 @@ export class Picture {
   }
 
   /**
-   * Builds the shaders and takes a first picture. The shaders that light the scene are built all
-   * at once, off the page's own thread. Left to the first picture they are built one after another, and in a browser
-   * that hasn't kept them from before the page stands still for eight seconds.
+   * Builds the shaders and takes a first picture. Left to that picture, the page stands still for eight seconds in a
+   * browser that hasn't kept them from before. Lighting the scene takes what the pass before has seen, so that one's
+   * have to be there first, or it is drawn and they are built all in one go.
    */
   async prepare(focus: Focus): Promise<void> {
-    await Promise.all(this.passes.map((each) => each.compileAsync(this.renderer)));
+    for (const each of this.passes) await this.build(each);
     this.take(focus);
     await drawn(this.renderer);
+  }
+
+  /**
+   * Gets others in the scene ready to be seen, while pictures of it go on being taken. All they are lit with is built
+   * before any of them is there. Their shadows can't be, so they come in one part at a time, each with the next picture.
+   * Wherever the camera looks meanwhile, everything counts as in front of it.
+   */
+  async getReadyFor(newcomers: readonly Object3D[]): Promise<void> {
+    const parts = newcomers.flatMap(drawnPartsOf);
+    const show = (visible: boolean) => parts.forEach((part) => (part.visible = visible));
+    const leftOut = parts.filter(({ frustumCulled }) => frustumCulled);
+    for (const part of leftOut) part.frustumCulled = false;
+    for (const each of this.passes) {
+      show(true);
+      // It looks through the scene at once, and only what comes of that takes a while.
+      const built = this.build(each);
+      show(false);
+      await built;
+    }
+    for (const part of parts.filter(({ castShadow }) => castShadow)) {
+      part.visible = true;
+      await nextPicture();
+    }
+    show(true);
+    await nextPicture();
+    for (const part of leftOut) part.frustumCulled = true;
+  }
+
+  /** Builds the shaders of all that is seen in one pass. Three.js forgets that a pass can have layers of its own. */
+  private build(each: PassNode): Promise<void> {
+    const { layers } = this.camera;
+    const { mask } = layers;
+    layers.mask = each.getLayers()?.mask ?? mask;
+    const built = each.compileAsync(this.renderer);
+    layers.mask = mask;
+    return built;
   }
 
   /** Call when the canvas has changed size. */
@@ -145,6 +181,14 @@ export class Picture {
     this.pipeline.render();
   }
 }
+
+function drawnPartsOf(object: Object3D): Object3D[] {
+  const parts: Object3D[] = [];
+  object.traverseVisible((part) => part instanceof Mesh && parts.push(part));
+  return parts;
+}
+
+const nextPicture = () => new Promise((goOn) => requestAnimationFrame(goOn));
 
 /** Waits until the graphics card has drawn everything asked of it. Three.js keeps the card, but leaves it out of its types. */
 async function drawn({ backend }: WebGPURenderer): Promise<void> {

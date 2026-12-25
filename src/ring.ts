@@ -2,6 +2,7 @@ import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
 import { FLOOR_LIMIT, keepApart, meetEyes, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
+import { LONGEST_FRAME } from './frame';
 import { sameCast, type Cast, type Contender } from './fighters';
 import { Exchange, REELS_FROM_IT, type Effect } from './fight/exchange';
 import type { Pair } from './fight/presence';
@@ -14,8 +15,6 @@ import { createStage } from './stage/stage';
 import { ZonesOverlay } from './stage/zones-overlay';
 
 const MAX_PIXEL_RATIO = 2;
-/** Longest step the animation takes after a stall, so a hidden tab never skips through a punch. */
-const LONGEST_FRAME = 0.1;
 /** How far apart two men start, and the furthest they get, in metres. */
 const APART = { start: 1.6, most: 3.4 };
 

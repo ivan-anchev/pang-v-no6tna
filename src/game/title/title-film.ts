@@ -23,11 +23,12 @@ export class TitleFilm {
     this.witnesses = this.watched();
   }
 
-  /** From the top. */
-  play(): void {
+  /** From the top, or from so many seconds into it. */
+  play(from = 0): void {
     const [first, ...others] = OPENING;
     this.next = [...others, BOTH];
     this.turnTo(first!);
+    this.time = from;
   }
 
   /** Whether it is still on, with nothing to choose from yet. */

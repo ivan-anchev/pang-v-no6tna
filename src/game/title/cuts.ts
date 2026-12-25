@@ -38,12 +38,11 @@ function onHisFace(corner: Corner, rails: (time: number) => Shot): Cut['shot'] {
   return (time, lips) => ({ ...rails(time), sharpAt: new Vector3(...lips[corner]) });
 }
 
-/** The clock over the square, with both men behind the camera. The page shows a still of its first moment while everything else is got ready, so neither of them may ever be in it: what they look like is private. */
-const TOWER: Cut = {
-  lasts: 4.6,
-  places: [AWAY - 0.8, AWAY],
-  shot: onRails(4.6, { from: [-3.4, 1.35, 1.6], at: [-21.5, 17, -60] }, { from: [-3.4, 1.35, 1.6], at: [-19.4, 18.6, -60] }, { lens: [24, 19.5], aperture: 0 }),
-};
+const towardsTheClock = onRails(1, { from: [-3.4, 1.35, 1.6], at: [-21.5, 17, -60] }, { from: [-3.4, 1.35, 1.6], at: [-19.4, 18.6, -60] }, { lens: [24, 19.5], aperture: 0 });
+/** The clock over the square, with both men behind the camera, nearer and nearer but ever slower. The page shows a still of its first moment, and then this, while they are still being got ready, so it can go on for as long as it has to, and neither of them may ever be in it: what they look like is private. */
+export const towerAt = (time: number): Shot => towardsTheClock(1 - Math.exp(-time / 6));
+
+const TOWER: Cut = { lasts: 4.6, places: [AWAY - 0.8, AWAY], shot: towerAt };
 
 /** Down over the square to the two who stand there. */
 const SQUARE: Cut = {

@@ -11,6 +11,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "capture": "node scripts/capture.mjs",
+    "still": "node scripts/still.mjs",
     "pack-hair": "node tooling/pack-hair.ts",
     "pack-human": "node tooling/pack-human.ts"
   },
