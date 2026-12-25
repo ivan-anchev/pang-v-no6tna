@@ -32,6 +32,8 @@ export interface SurfaceLayout {
   corners: Uint32Array;
   /** The triangles made of metal. */
   metal: Uint32Array;
+  /** Per vertex: the one on the cloth that it stands off, or itself. */
+  liesOn: Uint32Array;
   /** Vertices that stand off the cloth: which, whose facing they go by, the vertex above them if they are on the rim, and how far out they stand in micrometres, plus `OUT_FROM`. */
   off: Uint32Array;
 }
@@ -98,6 +100,7 @@ export function layOutSurface(garments: readonly Garment[], clothStarts: readonl
   const starts = runningTotal(counts);
   const count = counts.reduce((sum, n) => sum + n, 0);
   const spans = new Uint32Array(count * 4);
+  const liesOn = Uint32Array.from({ length: count }, (_, v) => v);
   const [indices, metal, blends, corners, off]: number[][] = [[], [], [], [], []];
   surfaces.forEach(({ indices: cloth, metal: teeth, stencil, outerCount, off: standing }, g) => {
     const from = starts[g]!;
@@ -112,11 +115,12 @@ export function layOutSurface(garments: readonly Garment[], clothStarts: readonl
     for (const index of teeth) metal!.push(from + index);
     standing.nearest.forEach((nearest, i) => {
       const above = standing.rimBelow[i]!;
+      liesOn[from + outerCount + i] = from + nearest;
       off!.push(from + outerCount + i, from + nearest, above === NOT_ON_RIM ? NOT_ON_RIM : from + above, OUT_FROM + Math.round(standing.out[i]! * 1e6));
     });
   });
   return {
-    count, starts, spans,
+    count, starts, spans, liesOn,
     pieces: runningTotal(surfaces.map(({ indices: cloth }) => cloth.length)).map((from, g) => ({ from, count: surfaces[g]!.indices.length })),
     indices: Uint32Array.from(indices!), metal: Uint32Array.from(metal!), blends: Float32Array.from(blends!), corners: Uint32Array.from(corners!), off: Uint32Array.from(off!),
   };

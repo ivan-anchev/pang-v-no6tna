@@ -24,7 +24,7 @@ export const GUARD: Pose = {
   kick: [0, 0, 0],
   stickToLips: [0, 0, 0],
   mouth: [0, 0, 0],
-  face: [-0.4, -0.15, 0],
+  face: [0, 0, 0],
 };
 
 /** The same with the other man right in front of him: the elbow of his guarding hand by his ribs, and the hand up in front of his shoulder. */

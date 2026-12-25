@@ -46,6 +46,7 @@ The heads come from private files that are not in this repository. Without a fig
 | `L` | His own trick: a smoke for Xiao Pang, a hit from the joint for No6tna. A strike, a jump or a leap breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
 | `5` `6` `7` | Xiao Pang, No6tna, both together |
+| `8` | The next look: animated film, realistic, painted, comic |
 | `C` | With both on: hands the keys to the other man. Press it while holding `S` and the first one stays down until he has the keys back, to be hit in a crouch. Press it right after `W` to hit him in the air |
 | `G` | Sunglasses on or off |
 | `H` | Shows or hides where the men can be hit and what they strike with |
@@ -59,6 +60,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `#fighter=both&played=no6tna` says who the keys go to.
 - `#facing=right` turns a man who is alone to face `left` or `right`.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
+- `#look=comic` draws everything another way: `film`, `realistic`, `painted` or `comic`. The controls keep it up to date too.
 - `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, or `aloft` when he is hit in the air), and `#still=crouch+head-heavy:0.13` does so in a crouch.
 - `#hitboxes=on` shows where the men can be hit in blue and what they strike with in red. The zone that was just hit flashes yellow, and a man who can't be hit for now is grey.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
@@ -72,7 +74,7 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `body`, `hands`, `outfit`, `props` and `build` help make geometry in code, and `tooling/` makes it ahead of time. `body/human` is a whole naked body for a fighter whose skin shows: it is mixed and stretched to his measurements, stood on the skeleton, given hands that grip, and bent on the graphics card without joints going thin.
   - `facing.ts` says which foot goes in front when he faces left or right. See [Facing](#facing).
   - `cloth` moves clothes on the graphics card, every frame. `body/flesh.ts`, `head/swing.ts` and `hair/tail.ts` do the same for belly and chest, for cheeks and loose hair, and for a ponytail.
-  - `head` loads the private likeness and moves the face: `face-moves.ts` names what it can do, `face.ts` keeps the eyes on whoever is in front of him, and `blinking.ts` blinks. `hair` turns strands into ribbons on the graphics card.
+  - `head` loads the private likeness and moves the face: `face-moves.ts` names what it can do, `face.ts` keeps the eyes on whoever is in front of him, `blinking.ts` blinks, and `smiling.ts` lets a smile he has earned linger. `hair` turns strands into ribbons on the graphics card.
   - `rig` and `motion` hold the skeleton and what plays the moves.
     - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a heavy does, and then the legs see that through first, or as a light does, whose lunge only a jump or a leap breaks off. One that needs time in the air (`airTime`), as his flying kick does, waits for the floor when it is asked for too late in a jump. `motion/thrown-leg.ts` throws a leg from the hip.
     - `motion/range.ts` says how far each blow reaches in each stance and how much of that he steps, once for everyone. Each fighter's moves are fitted to it, and `src/fighters/range.test.ts` measures them against each other. Change a range there, then fit both men's reaches until that test passes.
@@ -83,7 +85,9 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/fight/` holds the rules of a hit, for any two men. See [Hits](#hits).
 - `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them.
 - `src/ring.ts` puts one fighter or both on the page, keeps two of them from walking into each other (`src/character/standing-apart.ts` works out how near their bodies let them), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
-- `src/stage/` is the studio, its lights, the cameras and the on-screen controls. `stage/picture.ts` is how a picture is taken. None of it knows how a fighter is made.
+- `src/looks/` is how everything is drawn: one folder or file for each look, and `index.ts` lists them. `src/showing.ts` puts one on. See [Looks](#looks).
+- `src/substance.ts` is how anything says what it is made of, such as cloth of this colour with seams there, so that a look can draw it its own way.
+- `src/stage/` is the studio, its lights, the cameras and the on-screen controls. `stage/picture.ts` is what takes a picture, and `stage/photograph.ts` the one that takes them like a camera, for the film and realistic looks. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
 - `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair.
 
@@ -140,13 +144,40 @@ No6tna's ponytail is a chain of ten points hanging from the tie. Each is pulled 
 
 From further than 2.4 m, which every whole-body view is, his head, hands, shoes and collar are drawn with coarser triangles, his hair with fewer, straighter strands, and his loose fibres, teeth and gums not at all: they would be smaller than a pixel. `Fighter.seenFrom()` decides.
 
+### Looks
+
+The game looks like a 3D animated film. Three other looks stay in it, so that the art direction can still change: the realistic one the men were first made in, and a painted and a comic one that were only tried out.
+
+A look is a `Look`, and it is all a look can change:
+
+| Field | What it says |
+|---|---|
+| `draw` | What to draw each thing with, given the material it was made with and its substance |
+| `shape` | How much bigger his head and hands are, how far his clothes are smoothed until only the large folds are left, and, with `remodel`, another head altogether |
+| `men` | A `draw` and a `shape` of their own for some of the men, by the name of their folder |
+| `lighting` | The colour, strength and width of the lamps |
+| `takePictures` | What happens to a picture after that, such as ink lines or brush strokes |
+
+The clothes and moves are the same in all of them, so a new move needs nothing extra. Nothing outside `src/looks/`, `src/showing.ts` and the page's controls knows which look is on. Whatever a look needs beyond that, such as hair of its own, lives in its own folder. A head of a look's own is made the first time that look wants it, so the first change between a look with its own heads and one without takes up to a second. Hair comes in a few regions, which `HairRegion` in `character/materials/hair.ts` lists: a look that draws them differently says so for every one of them, or it doesn't compile.
+
+To add a look, write its folder in `src/looks/` and give it a line in `src/looks/index.ts`. To drop one, delete both. The page opens in the first one on that list, and key `8` goes down it. `looks/drawing/` holds what several of them share. Its `face-plan.ts` takes a face apart into one skin colour and clean shapes for beard, brows, lips and lines, so nothing of a photo is left in them.
+
+#### Animated film
+
+`film/men/` has one file per man, and it holds everything there is to say about how he is designed: his proportions and colours and, if the look is to model his head, where his face is pressed a little more into shape, his eyes, and what his hair, beard and brows are modelled in. Leave the hair out and he keeps his own, strand by strand, as Xiao Pang does. The rest of `film/` does the modelling, while the page loads:
+
+- `head/` keeps the shape of his own face, because that is what makes him himself. It takes out the pores and small bumps, paints it with his own colours evened out by a broad brush, and presses in the smile he has on his photos. Nothing moves further than a centimetre, and his eyes are at most 8% bigger than his own.
+- `hair/` models locks along his own hairs, in up to three sizes: they grow where his do, run the way his do and take their colour. Beard, moustache and brows are the same thing, only finer. Short hair starts in the colour of the skin it grows from and thins out at the edges, so that no edge is hard. Hair that is drawn back can be combed flatter onto his skull, in darker and lighter strands that run to where it is tied: that is what tells it from a cap at the size the game shows it. What grows on his face moves with his expressions.
+- `smoke.ts` draws a few of the smoke's puffs, bigger, round and soft.
+- `swell.ts` thickens clothes and small things, and gives him bigger shoes that stay on the floor.
+
 ### Loading
 
 All shaders are built at once, off the page's thread, before the first picture. In a browser that has never drawn a fighter that takes about 4 seconds, and about 1 after that.
 
 ### Light
 
-A picture takes two passes. The first records what is where and how it moved. From that and the last picture comes the light that surfaces throw onto each other, and how little of it reaches the corners. The second pass lights the scene with both. Shadows widen with distance, skin lets some light through, and the frames before smooth the edges.
+A picture takes two passes. The first records what is where and how it moved. From that and the last picture comes the light that surfaces throw onto each other, and how little of it reaches the corners. The second pass lights the scene with both. Shadows widen with distance, skin lets some light through, and the frames before smooth the edges. What moves too fast for that has its edges smoothed within the one picture, by `stage/moving-edges.ts`.
 
 The renderer is three.js's `WebGPURenderer`. We tried both in three.js 0.188, with this character at 1920×1080 on an Apple M4 Max:
 
@@ -166,8 +197,8 @@ Each head is reconstructed from private photos of a real person, so its files st
 
 | File | Contents |
 |---|---|
-| `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and the morphs `aroundStick`, `pursed`, `blink` and `strain`), `teeth` and `gums`, and nodes `eyeL` and `eyeR` with a `radius` |
-| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `beard`, `brows` and either `bun` or `tail` and `frizz`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the hairline and round the ears; `beard` and `brows` have the skin's morphs that move them |
+| `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and the morphs `aroundStick`, `pursed`, `blink`, `strain` and `grin`), `teeth` (shaded towards the corners by vertex colours) and `gums`, and nodes `eyeL` and `eyeR` with a `radius` |
+| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `beard`, `brows` and either `bun` and `ends` or `tail` and `frizz`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the hairline and round the ears; `ends` are those too short to be tied; `beard` and `brows` have the skin's morphs that move them |
 | `hair.pack` | The same hairs, packed for the graphics card by `pnpm pack-hair`. The page loads this one |
 | `albedo.jpg` | Skin colour |
 | `relief.png` | Fine skin height, mid-grey where level |

@@ -4,6 +4,7 @@ import { createRandom } from '../../geometry/noise';
 import type { Follower, Stance } from '../following';
 import { BONE_INDEX } from '../rig/skeleton';
 import { FACE_MOVES } from './face-moves';
+import { turnOfHead } from './head-space';
 
 /** What he looks at: another man's eyes, this far in front of him and at this height, in metres. */
 const OPPONENT = { away: 2.2, height: 1.66 };
@@ -18,7 +19,13 @@ export class Face implements Follower {
   private stray: readonly [number, number] = [0, 0];
   private nextGlance = 1;
 
-  constructor(private readonly shown: { skin: Mesh; eyes: readonly Object3D[] }) {}
+  /** Its skin, with whatever grows on it, and its eyes. */
+  constructor(private shown: { skins: readonly Mesh[]; eyes: readonly Object3D[] }) {}
+
+  /** Makes the same faces with another skin and other eyes. */
+  showOn(shown: Face['shown']): void {
+    this.shown = shown;
+  }
 
   settle(stance: Stance): void {
     this.stray = [0, 0];
@@ -35,7 +42,7 @@ export class Face implements Follower {
   }
 
   private show({ expression, matrices }: Stance): void {
-    this.shown.skin.morphTargetInfluences = FACE_MOVES.map((name) => expression[name]);
+    for (const skin of this.shown.skins) skin.morphTargetInfluences = FACE_MOVES.map((name) => expression[name]);
     const [yaw, pitch] = lookingAhead(matrices[BONE_INDEX.head]!);
     for (const eye of this.shown.eyes) eye.quaternion.copy(turnedEye(yaw + this.stray[0], pitch + this.stray[1]));
   }
@@ -44,7 +51,7 @@ export class Face implements Follower {
 /** How far his eyes turn in his head, to his left and up, to stay on whoever is in front of him. */
 export function lookingAhead(head: Matrix4): [yaw: number, pitch: number] {
   const from = new Vector3(0, 1.742, 0.095).applyMatrix4(head);
-  const towards = new Vector3(0, OPPONENT.height - from.y, OPPONENT.away).applyQuaternion(new Quaternion().setFromRotationMatrix(head).invert());
+  const towards = new Vector3(0, OPPONENT.height - from.y, OPPONENT.away).applyQuaternion(turnOfHead(head).invert());
   const flat = Math.hypot(towards.x, towards.z);
   return [clamp(Math.atan2(towards.x, towards.z), -SIDEWAYS, SIDEWAYS), clamp(Math.atan2(towards.y, flat), -UPWARDS, UPWARDS)];
 }

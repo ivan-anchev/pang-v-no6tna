@@ -6,7 +6,7 @@ import type { NeckBend } from './body/neck';
 import type { Follower } from './following';
 import type { HeadSpace } from './head/head-space';
 import type { Swing, Swinging } from './head/swing';
-import type { HairLook } from './materials/hair';
+import type { HairLook, HairRegion } from './materials/hair';
 import type { MoveSet } from './motion/move-set';
 import type { EyeLook } from './props/eyes';
 import type { Rig } from './rig/rig';
@@ -42,7 +42,7 @@ export interface HeadLook {
 }
 
 export interface HairStyle {
-  regions: Record<string, HairLook>;
+  regions: Partial<Record<HairRegion, HairLook>>;
   /** What hangs loose, and carries some of the hair with it. */
   followers: readonly Follower[];
   /** What is worn in the hair, in head space. */
@@ -65,5 +65,7 @@ export interface Outfit {
   sunglasses: Object3D;
   /** Hears whether he is looked at from near enough to see the finest detail. */
   seenClose: (close: boolean) => void;
+  /** Hears how far to smooth the small folds in his clothes away, from 0 to 1. */
+  calmFolds: (share: number) => void;
 }
 

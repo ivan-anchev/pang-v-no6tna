@@ -1,4 +1,4 @@
-import { Quaternion, Vector3, type Matrix4 } from 'three';
+import { Vector3, type Matrix4 } from 'three';
 import type { Node } from 'three/webgpu';
 import type { Vec3 } from '../../geometry/sdf';
 import { Soft, type Softness } from '../body/soft';
@@ -6,7 +6,7 @@ import type { Follower, Stance } from '../following';
 import type { Carry } from '../materials/hair';
 import { Moving } from '../materials/moved-from';
 import { BONE_INDEX } from '../rig/skeleton';
-import { CENTIMETRE, type HeadSpace } from './head-space';
+import { CENTIMETRE, turnOfHead, type HeadSpace } from './head-space';
 
 export interface Swinging extends Softness {
   /** Its middle, in head space. */
@@ -49,7 +49,7 @@ export class Swing implements Follower {
 
   private show(stance: Stance): void {
     const { swing } = this.soft;
-    const upright = new Quaternion().setFromRotationMatrix(headIn(stance)).invert();
+    const upright = turnOfHead(headIn(stance)).invert();
     this.offset.move(swing);
     this.inHeadSpace.move(swing.clone().applyQuaternion(upright).divideScalar(CENTIMETRE));
   }

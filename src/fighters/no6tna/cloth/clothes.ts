@@ -45,6 +45,10 @@ export class Clothes implements Follower {
     this.cloth.settle(this.wearer(stance));
   }
 
+  calmFolds(share: number): void {
+    this.cloth.calm(share);
+  }
+
   dispose(): void {
     this.cloth.dispose();
   }

@@ -1,13 +1,14 @@
 import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
-import { FLOOR_LIMIT, keepApart, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
-import type { Cast, Contender } from './fighters';
+import { AT_REST, FLOOR_LIMIT, keepApart, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
+import { sameCast, type Cast, type Contender } from './fighters';
 import { Exchange } from './fight/exchange';
 import type { Pair } from './fight/presence';
 import { StageCamera, type View } from './stage/cameras';
 import type { Hud } from './stage/hud';
-import { Picture } from './stage/picture';
+import type { LookChoice } from './looks';
+import { Showing } from './showing';
 import { createStage } from './stage/stage';
 import { ZonesOverlay } from './stage/zones-overlay';
 
@@ -25,6 +26,12 @@ interface Entrant {
   fighter: Fighter;
 }
 
+/** What is being shown. */
+interface Bill {
+  cast: Cast;
+  look: LookChoice;
+}
+
 /** Two men who stand up to each other. */
 interface Bout {
   men: Pair<Figure>;
@@ -37,8 +44,10 @@ interface Bout {
 export class Ring {
   private readonly stage;
   private readonly view: StageCamera;
-  private readonly picture: Picture;
+  private readonly showing: Showing;
   private readonly zones: ZonesOverlay;
+  /** Who is on and in which look, once somebody is. */
+  private bill: Bill | null = null;
   private readonly timer = new Timer();
   /** Everyone who is dressed, so that he is back at once the next time. */
   private readonly dressed = new Map<Contender, Fighter>();
@@ -47,13 +56,13 @@ export class Ring {
   private bout: Bout | null = null;
   /** Who the keys go to, out of those. */
   private played = 0;
-  /** Whether they are held at one moment. */
-  private still = false;
+  /** The moment whoever has the keys is held in, if he is. */
+  private still: Moment | null = null;
 
   constructor(private readonly renderer: WebGPURenderer, private readonly hud: Hud) {
     this.stage = createStage(renderer, FLOOR_LIMIT);
     this.view = new StageCamera(renderer.domElement);
-    this.picture = new Picture(renderer, this.stage.scene, this.view.camera);
+    this.showing = new Showing(renderer, this.stage, this.view.camera);
     this.zones = new ZonesOverlay(renderer, this.view.camera);
     this.timer.connect(document);
     this.fitToWindow();
@@ -61,8 +70,8 @@ export class Ring {
   }
 
   /** Shows exactly what the address asks for. */
-  async show({ cast, played, facing, view, camera, sunglasses, bounce, hitboxes, still }: Address): Promise<void> {
-    await this.bring(cast, () => {
+  async show({ cast, played, facing, view, camera, sunglasses, bounce, hitboxes, still, look }: Address): Promise<void> {
+    await this.bring({ cast, look }, () => {
       this.takePlaces(facing);
       this.play(Math.max(0, cast.indexOf(played)));
       this.hold(still);
@@ -70,19 +79,26 @@ export class Ring {
       if (camera) this.view.look(camera.from, camera.at);
       for (const { fighter } of this.on) fighter.wearsSunglasses = sunglasses;
       this.hud.showSunglasses(sunglasses);
-      this.picture.bounce = bounce;
+      this.showing.picture.bounce = bounce;
       this.showZones(hitboxes);
     });
   }
 
   /** Brings others on in place of whoever is there, seen from the same side. */
   async bringOn(cast: Cast): Promise<void> {
-    await this.bring(cast, () => {
+    if (!this.bill) return;
+    await this.bring({ ...this.bill, cast }, () => {
       this.takePlaces(null);
       this.play(0);
       this.lookFrom(this.view.shown);
-      this.still = false;
+      this.still = null;
     });
+  }
+
+  /** Draws everything another way, right where it is. */
+  async wear(look: LookChoice): Promise<void> {
+    if (!this.bill) return;
+    await this.bring({ ...this.bill, look }, () => this.still && this.holdStill(this.still));
   }
 
   lookFrom(view: View): void {
@@ -141,8 +157,11 @@ export class Ring {
   }
 
   /** `arrange` puts everything in place before they are filmed. Whoever is on already stays on screen until the others are dressed. */
-  private async bring(cast: Cast, arrange: () => void): Promise<void> {
-    if (cast.length === this.on.length && cast.every((contender, i) => this.on[i]!.contender === contender)) return arrange();
+  private async bring(bill: Bill, arrange: () => void): Promise<void> {
+    const { cast, look } = bill;
+    if (look === this.bill?.look && sameCast(cast, this.bill.cast)) return arrange();
+    this.hud.busy();
+    const how = await look.load();
     const newcomers = cast.filter((contender) => !this.dressed.has(contender));
     for (const contender of newcomers) {
       this.hud.showLoading(`Dressing ${contender.title}…`);
@@ -151,10 +170,14 @@ export class Ring {
     this.renderer.setAnimationLoop(null);
     this.clear(cast);
     this.on = cast.map((contender) => ({ contender, fighter: this.dressed.get(contender)! }));
+    this.bill = bill;
     for (const { fighter } of this.on) this.stage.scene.add(fighter.object);
+    this.showing.putOn(how, this.on.map(({ fighter }) => fighter));
+    this.hud.showLook(look);
     this.hud.showCast(cast, this.on.filter(({ fighter }) => !fighter.hasHead).map(({ contender }) => contender));
     arrange();
-    if (newcomers.length > 0) await this.warmUp();
+    if (newcomers.length > 0) this.hud.showLoading('Setting up the light…');
+    await this.warmUp();
     this.renderer.setAnimationLoop((now) => this.film(now));
     this.hud.ready();
   }
@@ -165,6 +188,7 @@ export class Ring {
     for (const { contender, fighter } of this.on) {
       fighter.object.removeFromParent();
       if (!wasPair || next.includes(contender)) continue;
+      this.showing.forget(fighter);
       fighter.dispose();
       this.dressed.delete(contender);
     }
@@ -193,19 +217,23 @@ export class Ring {
 
   /** Holds whoever has the keys at one moment, and the other where he stands. */
   private hold(moment: Moment | null): void {
-    this.still = moment !== null;
-    if (moment) this.player?.seek(moment);
+    this.still = moment;
+    if (moment) this.holdStill(moment);
+  }
+
+  private holdStill(moment: Moment): void {
+    this.opponent?.seek(AT_REST);
+    this.player?.seek(moment);
   }
 
   private async warmUp(): Promise<void> {
-    this.hud.showLoading('Setting up the light…');
     this.view.update();
     for (const { fighter } of this.on) {
       fighter.show(0);
       // With all his detail out, so the first look close up doesn't wait for its shaders.
       fighter.seenFrom(0);
     }
-    await this.picture.prepare(this.view.distance);
+    await this.showing.picture.prepare(this.view.distance);
   }
 
   private film(now: number): void {
@@ -217,7 +245,7 @@ export class Ring {
     if (this.player) this.hud.showDoing(this.player.figure.doing, this.player.figure.facing);
     this.view.update();
     for (const { fighter } of this.on) fighter.seenFrom(this.view.distanceTo(fighter.figure.place));
-    this.picture.take(this.view.distance);
+    this.showing.picture.take(this.view.distance);
     this.zones.draw(this.on.map(({ fighter }) => fighter.figure.presence), elapsed);
   }
 
@@ -232,7 +260,7 @@ export class Ring {
   private fitToWindow(): void {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.setSize(innerWidth, innerHeight);
-    this.picture.resize();
+    this.showing.resize();
     this.view.resize(innerWidth, innerHeight, this.hud.coveredHeight());
   }
 }

@@ -37,6 +37,7 @@ export class LiveCloth {
     this.motion = new ClothMotion(worn, cloth, body, this.memory);
     this.surface = new ClothSurface(this.motion, cloth.count, skin, this.memory);
     this.geometry = toClothGeometry(garments.map(({ surface }) => surface.extras), skin.indices);
+    this.geometry.setAttribute('aLiesOn', new BufferAttribute(skin.liesOn, 1));
     this.pieces = skin.pieces.map(({ from, count }) => partOf(this.geometry, from, count));
     this.metal = this.geometry.clone().setIndex(new BufferAttribute(skin.metal, 1));
   }
@@ -52,6 +53,11 @@ export class LiveCloth {
     this.run(this.motion.settle(wearer, SETTLING_STEPS * LONGEST_STEP, SETTLING_STEPS));
     // Once more, so that the frame before this one also shows him here, and nothing trails behind the jump.
     this.renderer.compute(this.surface.passes);
+  }
+
+  /** Shows the clothes smoothed until only their large folds are left, from 0 to 1. The cloth itself moves as it did. */
+  calm(share: number): void {
+    this.surface.calm(share);
   }
 
   dispose(): void {

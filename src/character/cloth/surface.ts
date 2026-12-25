@@ -1,5 +1,5 @@
 import type { ComputeNode, Node, StorageBufferNode } from 'three/webgpu';
-import { Fn, If, Loop, cross, dot, float, instanceIndex, length, max, normalize, select, uint, vec3, vec4 } from 'three/tsl';
+import { Fn, If, Loop, cross, dot, float, instanceIndex, length, max, mix, normalize, select, uint, uniform, vec3, vec4 } from 'three/tsl';
 import type { ClothMemory, Vectors, WholeFours, WholePairs } from './buffers';
 import { OUT_FROM, type SurfaceLayout } from './layout';
 import type { ClothMotion } from './motion';
@@ -11,17 +11,38 @@ export class ClothSurface {
   readonly before: Vectors;
   /** Which way each vertex faces, and how deep in a fold it lies, in metres. */
   readonly facing: Vectors;
-  /** Run these in order once the cloth has moved. */
-  readonly passes: ComputeNode[];
+  /** How far its small folds are smoothed away, and the passes that show it with them and without. */
+  private readonly calmed = uniform(0);
+  private readonly asItHangs: ComputeNode[];
+  private readonly withoutRipples: ComputeNode[];
 
   constructor(cloth: ClothMotion, clothCount: number, private readonly layout: SurfaceLayout, memory: ClothMemory) {
     [this.at, this.before, this.facing] = [memory.vectors(layout.count), memory.vectors(layout.count), memory.vectors(layout.count)];
     const [soft, softer, softSurface] = [memory.vectors(clothCount), memory.vectors(clothCount), memory.vectors(layout.count)];
     const [spans, corners, off] = [memory.wholeFours(layout.spans), memory.wholePairs(layout.corners), memory.wholeFours(layout.off)];
-    this.passes = [
-      soften(cloth, cloth.at, soft, clothCount), soften(cloth, soft, softer, clothCount), soften(cloth, softer, soft, clothCount),
-      this.blend(cloth.at, soft, softSurface, spans, memory.pairs(layout.blends)), this.face(softSurface, spans, corners), this.standOff(off), this.faceSewnOn(off, spans, corners),
+    const blends = memory.pairs(layout.blends);
+    const finish = [this.face(softSurface, spans, corners), this.standOff(off), this.faceSewnOn(off, spans, corners)];
+    const shownFrom = (source: Vectors) => [
+      soften(cloth, source, soft, clothCount), soften(cloth, soft, softer, clothCount), soften(cloth, softer, soft, clothCount),
+      this.blend(source, soft, softSurface, spans, blends), ...finish,
     ];
+    this.asItHangs = shownFrom(cloth.at);
+    const [ironed, half] = [memory.vectors(clothCount), memory.vectors(clothCount)];
+    const start = drawTogether(cloth, cloth.at, half, clothCount, this.calmed.mul(IRONED.in));
+    const strokes = Array.from({ length: IRONED.strokes }, () => [
+      drawTogether(cloth, half, ironed, clothCount, this.calmed.mul(IRONED.out)), drawTogether(cloth, ironed, half, clothCount, this.calmed.mul(IRONED.in)),
+    ]);
+    this.withoutRipples = [start, ...strokes.flat(), ...shownFrom(half)];
+  }
+
+  /** Run these in order once the cloth has moved. */
+  get passes(): ComputeNode[] {
+    return this.calmed.value > 0 ? this.withoutRipples : this.asItHangs;
+  }
+
+  /** Says how far to smooth its small folds away, from 0 to 1. */
+  calm(share: number): void {
+    this.calmed.value = share;
   }
 
   /** Blends the cloth into a finer mesh, and the same cloth without its folds into another. */
@@ -85,14 +106,21 @@ export class ClothSurface {
   }
 }
 
-/** Moves every vertex to the middle of those it shares a thread with. */
-function soften({ spans, links }: ClothMotion, source: Vectors, result: Vectors, count: number): ComputeNode {
+/** Smooths ripples away without shrinking the garment: every stroke draws each vertex in towards its neighbours, then a little further out again. */
+const IRONED = { strokes: 9, in: 0.62, out: -0.64 };
+
+/** Moves every vertex that share of the way to the middle of its neighbours. */
+function drawTogether({ spans, links }: ClothMotion, source: Vectors, result: Vectors, count: number, share: Node<'float'>): ComputeNode {
   return Fn(() => {
     const span = spans.element(instanceIndex);
     const sum = vec3(0).toVar();
     Loop({ start: span.x, end: span.y, type: 'uint' }, ({ i }) => {
       sum.addAssign(source.element(uint(links.element(i).x)).xyz);
     });
-    result.element(instanceIndex).assign(vec4(sum.div(float(span.y.sub(span.x))), 1));
+    const here = source.element(instanceIndex).xyz;
+    result.element(instanceIndex).assign(vec4(mix(here, sum.div(float(span.y.sub(span.x))), share), 1));
   })().compute(count);
 }
+
+/** Moves every vertex to the middle of those it shares a thread with. */
+const soften = (cloth: ClothMotion, source: Vectors, result: Vectors, count: number): ComputeNode => drawTogether(cloth, source, result, count, float(1));

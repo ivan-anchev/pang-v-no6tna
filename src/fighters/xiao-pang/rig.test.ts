@@ -2,11 +2,15 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { bindToBody } from '../../character/body/body-part';
 import { BODY } from './body/build';
+import { handToCharacter } from '../../character/hands/placement';
+import type { Vec3 } from '../../geometry/sdf';
+import { BETWEEN_HIS_LIPS, HEAD_SPACE } from './head-seat';
+import { STICK_END } from './props/iqos';
 import { createCharacterRig } from './rig';
 import { GUARD } from './motion/guard';
 import { asWritten, type Pose } from '../../character/rig/pose';
 import type { Rig } from '../../character/rig/rig';
-import { BIND_JOINTS, type BodyBone } from '../../character/rig/skeleton';
+import { BIND_JOINTS, BONE_NAMES, type BodyBone } from '../../character/rig/skeleton';
 import { skinPositions, unskin } from '../../character/rig/skinning';
 
 const MILLIMETRE = 0.001;
@@ -71,6 +75,25 @@ describe('Rig', () => {
     const first = at(rig, 'handL');
     for (let i = 0; i < 20_000; i++) rig.apply(asWritten(GUARD));
     expect(at(rig, 'handL').distanceTo(first)).toBeLessThan(1e-9);
+  });
+});
+
+describe('Rig with a bigger head and hands', () => {
+  const BIGGER = { head: 1.13, hands: 1.12 };
+
+  it('stands and guards exactly as before', () => {
+    const [before, after] = [posed(), createCharacterRig()];
+    after.resize(BIGGER);
+    after.apply(asWritten(GUARD));
+    for (const bone of ['footL', 'footR', 'hips', 'handL', 'handR', 'head'] as const) expect(at(after, bone).distanceTo(at(before, bone))).toBeLessThan(MILLIMETRE);
+  });
+
+  it('still brings the IQOS to his lips', () => {
+    const rig = createCharacterRig();
+    rig.resize(BIGGER);
+    rig.apply(asWritten({ ...GUARD, stickToLips: [1, 0, 0] }));
+    const carried = (point: Vec3, bone: BodyBone) => new Vector3(...point).applyMatrix4(rig.skinMatrices()[BONE_NAMES.indexOf(bone)]!);
+    expect(carried(handToCharacter('L', STICK_END), 'handL').distanceTo(carried(HEAD_SPACE.toCharacter(BETWEEN_HIS_LIPS), 'head'))).toBeLessThan(MILLIMETRE);
   });
 });
 

@@ -1,6 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { bladeFollowing, pointArm } from './arm';
+import type { Shape } from '../shape';
 import { outOfStance, type Pose, type Posture } from './pose';
 import { BENDS, softExcess, trunkBend, turnOf } from './trunk';
 import {
@@ -21,6 +22,9 @@ const TAKES_OVER = 4;
 
 /** Up to one height off the floor a foot holds his hips down that way, and from the other on it swings freely, in metres. */
 const HOLDS_HIM_DOWN = { full: 0.05, none: 0.9 };
+
+/** Up to one height of the joint under his skull he lies on his head, and from the other on he doesn't touch the floor with it, in metres. */
+const LYING = { full: 0.16, none: 0.4 };
 
 /** Up to one heel lift his toes stay flat on the floor, and from the other on they are in line with the foot, in radians. */
 const TOES = { flatUpTo: 0.9, pointFrom: 1.7 };
@@ -113,6 +117,9 @@ export class Rig {
   /** For a right hand, like his poses. */
   private readonly lettingGo: FingerTurns;
 
+  /** How many times its own size his head is. */
+  private headSize = 1;
+
   /** `lettingGo` is for the hand that is free. All of him is posed as if he were as tall as the skeleton: whoever puts him on the stage scales him by `stature`, and only his head is kept from growing with it. */
   constructor(fingers: Record<Side, FingerPoints>, lettingGo: FingerTurns, private readonly holding: Holding, readonly stature: number) {
     this.lettingGo = holding.hand === 'L' ? lettingGo : inMirror(lettingGo);
@@ -155,6 +162,12 @@ export class Rig {
     if (this.holding.hand === 'R') this.turnRound();
   }
 
+  /** Makes his head and hands so many times their own size, from the next pose on. */
+  resize({ head, hands }: Pick<Shape, 'head' | 'hands'>): void {
+    this.headSize = head;
+    for (const side of SIDES) this.bones[`hand${side}`].scale.setScalar(hands);
+  }
+
   /** Bind-to-pose matrices in character space, in bone index order. */
   skinMatrices(): Matrix4[] {
     return BONE_NAMES.map((name) => this.carriedBy(name));
@@ -194,6 +207,7 @@ export class Rig {
   /** Swaps his left for his right. The bind pose is the same on both sides. */
   private turnRound(): void {
     this.bones.hips.position.x *= -1;
+    this.bones.head.position.x *= -1;
     for (const name of BONE_NAMES) {
       const opposite = acrossFrom(name);
       if (opposite < name) continue;
@@ -208,6 +222,7 @@ export class Rig {
     this.poseTrunk(pose);
     const sunk = this.beyondHisLegs(pose);
     this.bones.hips.position.y -= sunk;
+    this.keepBigHeadOffFloor();
     this.poseShoulder('L', pose.shoulderL);
     const guarding = new Vector3().setFromMatrixPosition(this.placement('upperArmL'));
     const place = this.placement('chest');
@@ -222,7 +237,16 @@ export class Rig {
     for (const [bone, share] of BENDS) this.bones[bone].quaternion.setFromEuler(turnOf(bend, share));
     neck.quaternion.setFromEuler(turnOf(pose.neckTurn));
     head.quaternion.setFromEuler(turnOf(pose.headTurn));
-    head.scale.setScalar(1 / this.stature);
+    head.scale.setScalar(this.headSize / this.stature);
+  }
+
+  /** A head drawn bigger than his own grows all round, so when he lies on it, it has to come up by that much to rest on the floor and not in it. */
+  private keepBigHeadOffFloor(): void {
+    const { neck, head } = this.bones;
+    head.position.copy(offsetFrom('neck', 'head'));
+    const joint = new Vector3().setFromMatrixPosition(this.placement('head')).y;
+    const up = new Vector3(0, (this.headSize - 1) * joint * smoothstep(LYING.none, LYING.full, joint), 0);
+    head.position.add(up.applyQuaternion(new Quaternion().setFromRotationMatrix(this.placement(neck.name as BoneName)).invert()));
   }
 
   /** How much too high his hips are for the feet he stands on to be where they should. One in the air doesn't hold him down. */
@@ -261,7 +285,7 @@ export class Rig {
       const head = this.carriedBy('head');
       knuckles.lerp(new Vector3(...sip.knuckles).transformDirection(head), share).normalize();
       back.lerp(new Vector3(...sip.back).transformDirection(head), share).normalize();
-      const tipFromWrist = new Vector3(...sip.tip).sub(new Vector3(...BIND_JOINTS.handL)).applyQuaternion(this.handTurn('L', knuckles, back));
+      const tipFromWrist = new Vector3(...sip.tip).sub(new Vector3(...BIND_JOINTS.handL)).applyQuaternion(this.handTurn('L', knuckles, back)).multiply(this.bones.handL.scale);
       wrist.lerp(new Vector3(...sip.lips).applyMatrix4(head).sub(tipFromWrist), share);
     }
     return { wrist, knuckles, back };

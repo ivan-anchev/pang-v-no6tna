@@ -1,13 +1,10 @@
 import { StorageBufferAttribute, type Node } from 'three/webgpu';
-import { float, normalize, select, storage, uint, vec2, vec3, type uniform } from 'three/tsl';
+import { float, normalize, select, storage, uint, vec2, vec3, type uniformArray } from 'three/tsl';
 import { FACE_MOVES, type FaceMove } from '../head/face-moves';
 import { MOST_EXPOSED, MOVE_BITS, POSITION_BITS, SHADE_BITS, WIDEST, type PackedStrands } from './packed';
 
-/** How much of each of `FACE_MOVES` he is making. */
-export type FaceUniform = ReturnType<typeof uniform<'vec4'>>;
-
-/** Where in a `FaceUniform` each way his face can move is kept. */
-const IN_VECTOR = Object.fromEntries(FACE_MOVES.map((name, i) => [name, 'xyzw'[i]])) as Record<FaceMove, 'x' | 'y' | 'z' | 'w'>;
+/** How much of each of `FACE_MOVES` he is making, in their order. */
+export type FaceUniform = ReturnType<typeof uniformArray<'float'>>;
 
 /** A hair's looks, the same all along it. */
 export interface StrandLook {
@@ -28,7 +25,7 @@ export class Polylines {
     this.points = storage(new StorageBufferAttribute(packed.points, 2), 'uvec2').toReadOnly();
     this.strands = storage(new StorageBufferAttribute(packed.strands, 2), 'uvec2').toReadOnly();
     this.moves = Object.entries(packed.moves).map(([name, moves]) => (
-      { component: IN_VECTOR[name as FaceMove], stored: storage(new StorageBufferAttribute(moves, 1), 'uint').toReadOnly() }
+      { place: FACE_MOVES.indexOf(name as FaceMove), stored: storage(new StorageBufferAttribute(moves, 1), 'uint').toReadOnly() }
     ));
   }
 
@@ -50,7 +47,7 @@ export class Polylines {
     const z = words.x.shiftRight(uint(28)).bitOr(words.y.bitAnd(uint(0x3ff)).shiftLeft(uint(4)));
     const share = vec3(bits(words.x, 0, POSITION_BITS), bits(words.x, 14, POSITION_BITS), float(z).div(most));
     const resting = share.mul(vec3(...this.packed.size)).add(vec3(...this.packed.corner));
-    return this.moves.reduce<Node<'vec3'>>((at, { component, stored }) => at.add(this.move(stored.element(point)).mul(face[component])), resting);
+    return this.moves.reduce<Node<'vec3'>>((at, { place, stored }) => at.add(this.move(stored.element(point)).mul(face.element(place))), resting);
   }
 
   normal(point: Node<'uint'>): Node<'vec3'> {

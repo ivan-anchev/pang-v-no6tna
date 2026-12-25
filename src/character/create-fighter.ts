@@ -1,17 +1,20 @@
-import { Group, Matrix4, Mesh, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
+import { Group, Matrix4, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { Flesh } from './body/flesh';
 import { loadParts } from './build/load-parts';
 import type { FighterDefinition } from './definition';
 import { Detail } from './detail';
+import { disposeOf } from './dispose-of';
 import { TOWARDS, type Facing } from './facing';
 import { Figure } from './figure';
 import type { Stance } from './following';
 import { Blinking } from './head/blinking';
+import { Smiling } from './head/smiling';
 import { createHead } from './head/create-head';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import type { Moment } from './motion/animator';
 import { BONE_NAMES } from './rig/skeleton';
+import type { Shape } from './shape';
 import type { SkinnedPart } from './skinned-part';
 import { letPageDraw } from './let-page-draw';
 import { toSkinnedGeometry } from './to-buffer-geometry';
@@ -33,6 +36,8 @@ export interface Fighter {
   seenFrom: (distance: number) => void;
   /** Puts him at an exact moment, for stills and frame-by-frame checks. */
   seek: (moment: Moment) => void;
+  /** Gives him his proportions, his head and the way his clothes lie. He has no head before that. It shows from the next `show` or `seek`. */
+  takeShape: (shape: Shape) => void;
   /** Gives back what he takes up on the graphics card. He can't be shown again. */
   dispose: () => void;
 }
@@ -50,15 +55,17 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const rig = definition.createRig(parts);
   const object = new Group();
   object.name = definition.name;
-  object.scale.setScalar(rig.stature);
   const body = new Group().add(rig.root);
   object.add(body);
   object.updateMatrixWorld(true);
   const skeleton = new Skeleton(BONE_NAMES.map((name) => rig.bones[name]));
+  // Only now, or his skin would be bound as big as he is and not grow with his clothes, his eyes and his hair.
+  object.scale.setScalar(rig.stature);
   const details: Detail[] = [];
   const bind = (geometry: BufferGeometry, material: Material) => {
     const mesh = new SkinnedMesh(geometry, material);
-    mesh.bind(skeleton);
+    // Whatever pose he is in by now, it was made for the one his bones were made in.
+    mesh.bind(skeleton, new Matrix4());
     mesh.frustumCulled = false;
     mesh.castShadow = mesh.receiveShadow = true;
     body.add(mesh);
@@ -70,30 +77,33 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     return mesh;
   };
 
-  const { loose, followers: worn, sunglasses, seenClose } = definition.dress(parts, { renderer, rig, wear });
+  const { loose, followers: worn, sunglasses, seenClose, calmFolds } = definition.dress(parts, { renderer, rig, wear });
   for (const each of loose) object.add(each);
   await letPageDraw();
-  const head = likeness && await createHead(likeness, definition.head, bind);
+  const head = likeness && createHead(likeness, definition.head, bind);
   if (head) {
-    rig.bones.head.add(definition.head.space.groupOn('head').add(head.fittings, sunglasses));
-    details.push(head.detail);
+    rig.bones.head.add(head.object);
+    head.object.add(sunglasses);
   }
   const followers = [...worn, ...(head?.followers ?? [])];
 
   const flesh = new Flesh(rig, definition.flesh);
   const figure = new Figure(rig, definition.moves, definition.body);
   const blinking = new Blinking();
+  const smiling = new Smiling();
   const stance = (): Stance => {
     const { pose } = figure;
     const forward = new Matrix4().makeTranslation(body.position);
     const { mouth: [aroundStick, pursed], face: [strain, lids] } = pose;
-    const expression = { aroundStick, pursed, blink: lids + (1 - lids) * blinking.closed, strain };
+    const grin = smiling.shown * (1 - Math.max(aroundStick, pursed));
+    const expression = { aroundStick, pursed, blink: lids + (1 - lids) * blinking.closed, strain, grin };
     return { pose, expression, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
   };
   /** Shows him where he has been put in one jump. */
   const settle = () => {
     blinking.settle();
     body.position.z = figure.ahead;
+    smiling.settle(figure.pose.face[2]);
     flesh.settle(figure.ahead);
     const now = stance();
     for (const follower of followers) follower.settle(now);
@@ -120,11 +130,12 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     seenFrom: (distance) => {
       const close = distance < CLOSE;
       seenClose(close);
-      if (head) head.insideMouth.visible = close;
+      head?.seenClose(close);
       for (const detail of details) detail.show(close);
     },
     show: (seconds) => {
       blinking.advance(seconds);
+      smiling.advance(seconds, figure.pose.face[2]);
       body.position.z = figure.ahead;
       flesh.advance(seconds, figure.ahead);
       const now = stance();
@@ -134,14 +145,15 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
       figure.seek(moment);
       settle();
     },
+    takeShape: (shape) => {
+      rig.resize(shape);
+      head?.model(shape.remodel ?? null);
+      calmFolds(shape.calmFolds);
+    },
     dispose: () => {
       for (const follower of followers) follower.dispose?.();
-      object.traverse((part) => {
-        if (!(part instanceof Mesh)) return;
-        // Whatever else hangs on to memory there goes with these, once nothing refers to it any more.
-        part.geometry.dispose();
-        for (const material of [part.material].flat()) material.dispose();
-      });
+      head?.dispose();
+      disposeOf(object);
     },
   };
 }

@@ -2,6 +2,7 @@ import type { ColorRepresentation } from 'three';
 import { MeshPhysicalNodeMaterial } from 'three/webgpu';
 import { abs, atan, cos, length, materialColor, normalView, positionGeometry, sin, smoothstep, vec2, vec3, vec4, vertexColor, fwidth } from 'three/tsl';
 import { BIND_JOINTS } from '../rig/skeleton';
+import { describe } from '../../substance';
 import { tiltBySlope, valueNoise } from './surface';
 
 /** Ribs to the whole way round an ankle, and rows of stitches to a metre up it. */
@@ -25,5 +26,5 @@ export function createSockKnitMaterial(colour: ColorRepresentation): MeshPhysica
   material.colorNode = vec4(materialColor.rgb.mul(vertexColor().rgb).mul(tone), 1);
   const round = vec3(vec2(z.negate(), x).div(length(vec2(x, z)).max(1e-4)), 0).xzy;
   material.normalNode = tiltBySlope(normalView, at, round.mul(sin(turn)).mul(-0.5).mul(near).add(vec3(0, stitches.mul(0.15), 0)));
-  return material;
+  return describe(material, { kind: 'thing', colour: materialColor.rgb.mul(vertexColor().rgb) });
 }

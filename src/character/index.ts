@@ -3,6 +3,8 @@ export type { Figure, Steering } from './figure';
 export { TOWARDS, type Facing } from './facing';
 export { keepApart, nearestApart } from './standing-apart';
 export type { FighterDefinition } from './definition';
+export { AS_HE_IS, type Shape } from './shape';
+export type { ModelledHead, OwnHead } from './head/remodel';
 export { AT_REST, type Doing, type Moment, type Press } from './motion/animator';
 export { HANDS } from './motion/hands';
 export { REELS } from './motion/reel';

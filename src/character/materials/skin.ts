@@ -7,6 +7,7 @@ import {
 import { reliefHeight, reliefSlope, tiltBySlope, triplanar } from './surface';
 import type { BodyHair } from './body-hair';
 import type { HandMarks } from './hands';
+import { describe } from '../../substance';
 import { litShare, reflected } from './lighting';
 import { movedFrom, type Moving } from './moved-from';
 
@@ -15,15 +16,21 @@ const PORE_SCALE = 34;
 
 const NAIL_ROUGHNESS = 0.36;
 
+/** How much skin mirrors where it is seen edge-on, for the lamps behind him: fine down and pores break up what a bare surface would. */
+const AT_THE_EDGE = 0.3;
+
 /** Metres between the lowest and highest point the relief map can hold. */
 const RELIEF_DEPTH = 0.0008;
 
-/** Photographed skin, looked up by `uv`, on cheeks that lag behind his head. */
-interface Face {
+/** Skin on cheeks that lag behind his head. */
+export interface Sagging {
   cheeks: Moving;
   /** How freely the skin gives at a point of the bind pose, from 0 to 1. */
   gives: (at: Node<'vec3'>) => Node<'float'>;
+}
 
+/** Photographed skin, looked up by `uv`. */
+interface Face extends Sagging {
   albedo: Texture;
   /** Fine height, 0.5 where the skin is level. */
   relief: Texture;
@@ -57,11 +64,11 @@ export function createSkinMaterial(relief: Texture, { face, hair, hands }: { fac
   material.roughnessNode = clamp(hands ? mix(rough, float(NAIL_ROUGHNESS), hands.nail) : rough, 0.2, 1);
   if (face) material.positionNode = lagging(face);
   material.setupLightingModel = () => new SkinLighting(traits, pitted);
-  return material;
+  return describe(material, face ? { kind: 'face', albedo: face.albedo, open: traits.open } : { kind: 'skin', colour: traits.tone });
 }
 
 /** The bones have already placed the skin; the cheeks trail behind that. */
-function lagging({ cheeks, gives }: Face): Node<'vec3'> {
+export function lagging({ cheeks, gives }: Sagging): Node<'vec3'> {
   const share = gives(positionGeometry).toVar();
   return movedFrom(positionPrevious.add(cheeks.before.mul(share)), positionLocal.add(cheeks.now.mul(share)));
 }
@@ -97,13 +104,13 @@ class SkinLighting extends PhysicalLightingModel {
     const [grain, broad] = [dot(this.pitted, toLight), dot(normalView, toLight)];
     // Blue stops at the surface; red spreads under it and softens both relief and shadow edges.
     const facing = vec3(mix(grain, broad, 0.85), mix(grain, broad, 0.5), mix(grain, broad, 0.3));
-    const wrap = vec3(0.24, 0.11, 0.07);
+    const wrap = vec3(0.17, 0.12, 0.1);
     const lit = clamp(facing.add(wrap).div(wrap.add(1)), 0, 1);
     directDiffuse.addAssign(light.mul(lit).mul(lit).mul(wrap.add(1)).mul(diffuseColor.rgb).mul(1 / Math.PI));
 
     const straightThrough = pow(clamp(dot(positionViewDirection, normalize(toLight.add(normalView.mul(0.35))).negate()), 0, 1), 2.5);
     const through = straightThrough.add(clamp(broad.negate(), 0, 1).mul(0.25));
-    directDiffuse.addAssign(light.mul(through).mul(this.traits.translucency).mul(vec3(0.5, 0.09, 0.045)));
+    directDiffuse.addAssign(light.mul(through).mul(this.traits.translucency).mul(vec3(0.34, 0.1, 0.06)));
 
     const highlight = (rough: Node<'float'>) => shineOff(this.pitted, toLight, rough);
     const oily = max(roughness.mul(0.6), 0.27);
@@ -115,8 +122,8 @@ class SkinLighting extends PhysicalLightingModel {
     super.indirect(builder);
     const { directDiffuse, directSpecular, indirectDiffuse, indirectSpecular } = reflected(builder.context);
     const { open } = this.traits;
-    // What little light finds its way into a crease has been through skin, and comes out red.
-    const bounce = mix(vec3(open), vec3(1), vec3(0.25, 0.14, 0.115).mul(open.oneMinus()));
+    // What little light finds its way into a crease has been through skin, and comes out a little warmer.
+    const bounce = mix(vec3(open), vec3(1), vec3(0.14, 0.14, 0.14).mul(open.oneMinus()));
     indirectDiffuse.mulAssign(bounce);
     directDiffuse.mulAssign(mix(vec3(1), bounce, 0.45));
     indirectSpecular.mulAssign(open.mul(open));
@@ -127,11 +134,11 @@ class SkinLighting extends PhysicalLightingModel {
 /** The light that reaches skin, with a warm edge to every shadow: under the skin, red light carries on past it. */
 function scattered(input: LightingModelDirectInput): Node<'vec3'> {
   const share = litShare(input);
-  return (input.lightColor as Node<'vec3'>).mul(vec3(pow(share, -0.22), 1, pow(share, 0.08)));
+  return (input.lightColor as Node<'vec3'>).mul(vec3(pow(share, -0.07), 1, pow(share, 0.03)));
 }
 
 /** Three.js takes the normal to shine off, but its types leave it out. */
 function shineOff(normal: Node<'vec3'>, lightDirection: Node<'vec3'>, rough: Node<'float'>): Node<'vec3'> {
-  const input: Parameters<typeof BRDF_GGX>[0] & { normalView: Node<'vec3'> } = { lightDirection, f0: specularColor, f90: specularF90, roughness: rough, normalView: normal };
+  const input: Parameters<typeof BRDF_GGX>[0] & { normalView: Node<'vec3'> } = { lightDirection, f0: specularColor, f90: specularF90.mul(AT_THE_EDGE), roughness: rough, normalView: normal };
   return BRDF_GGX(input) as unknown as Node<'vec3'>;
 }
