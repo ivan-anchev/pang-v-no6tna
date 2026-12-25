@@ -51,6 +51,8 @@ const VELOCITY_KEPT_PER_SUBSTEP = VELOCITY_KEPT ** (1 / SUBSTEPS);
 const FRICTION = 0.03;
 const CLEARANCE = 0.005;
 const OTHER_LIMB_CLEARANCE = 0.014;
+/** How far cloth gets from where the body carries it, in metres. Beyond that it isn't loose, but has come off over the end of a limb. */
+const STRAYS = 0.18;
 /** Further than cloth ever moves against the body in one step, clearances included, in metres. */
 const STEP_REACH = 0.06;
 
@@ -119,7 +121,8 @@ export class ClothSim {
       resistFolding(this.positions, body, firmness);
       keepApart(this.positions, meetings);
       this.holdSeams(anchors);
-      this.collide(contacts);
+      this.keepOn(anchors);
+      this.collide(contacts, anchors);
       this.updateVelocities();
     }
   }
@@ -137,6 +140,19 @@ export class ClothSim {
       const hold = setup.hold[v]!;
       if (hold === 0) continue;
       for (let i = v * 3; i < v * 3 + 3; i++) positions[i]! += (anchors[i]! - positions[i]!) * hold;
+    }
+  }
+
+  /** Threads don't stretch, so a shirt hitched up by a raised arm would go on over the shoulder. */
+  private keepOn(anchors: Float32Array): void {
+    const { positions } = this;
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y, z] = [positions[i]! - anchors[i]!, positions[i + 1]! - anchors[i + 1]!, positions[i + 2]! - anchors[i + 2]!];
+      const strayed = Math.hypot(x, y, z);
+      if (strayed <= STRAYS) continue;
+      positions[i] = anchors[i]! + (x * STRAYS) / strayed;
+      positions[i + 1] = anchors[i + 1]! + (y * STRAYS) / strayed;
+      positions[i + 2] = anchors[i + 2]! + (z * STRAYS) / strayed;
     }
   }
 
@@ -182,8 +198,11 @@ export class ClothSim {
     return across;
   }
 
-  private collide(contacts: readonly Contact[]): void {
-    for (const contact of contacts) this.pushOutOf(contact);
+  private collide(contacts: readonly Contact[], anchors: Float32Array): void {
+    for (const contact of contacts) {
+      this.keepOnItsSide(contact, anchors);
+      this.pushOutOf(contact);
+    }
     keepOffFloor(this.positions);
   }
 
@@ -202,6 +221,27 @@ export class ClothSim {
       if (nx * nx + ny * ny + nz * nz < reach * reach && pushes(this.setup.limb[v]!)) near.push(v);
     }
     return Uint32Array.from(near);
+  }
+
+  /**
+   * Brings cloth back that is on the far side of its own limb from where it is worn. Squeezed between his belly and a thigh
+   * folded up against it, the front of his trousers would be pressed through the thigh and come out behind.
+   */
+  private keepOnItsSide({ collider: c, near }: Contact, anchors: Float32Array): void {
+    if (c.limb === 0) return;
+    const { positions, setup: { limb } } = this;
+    const across = acrossFrom(c);
+    for (const v of near) {
+      if (limb[v] !== c.limb) continue;
+      const here = across(positions, v), worn = across(anchors, v);
+      const along = here.x * worn.x + here.y * worn.y + here.z * worn.z;
+      if (along >= 0) continue;
+      // Only as far as the middle of the limb: from there it is pushed out the right way.
+      const back = 1e-3 - along / worn.length;
+      positions[v * 3]! += (worn.x / worn.length) * back;
+      positions[v * 3 + 1]! += (worn.y / worn.length) * back;
+      positions[v * 3 + 2]! += (worn.z / worn.length) * back;
+    }
   }
 
   private pushOutOf({ collider: c, near }: Contact): void {
@@ -233,6 +273,19 @@ export class ClothSim {
     for (let i = 0; i < positions.length; i++)
       velocities[i] = ((positions[i]! - previous[i]!) / SUBSTEP) * VELOCITY_KEPT_PER_SUBSTEP;
   }
+}
+
+/** Finds how far from the axis of a limb a vertex is, and which way. */
+function acrossFrom({ from, to }: Collider) {
+  const [ax, ay, az] = [from[0]!, from[1]!, from[2]!];
+  const [dx, dy, dz] = [to[0]! - ax, to[1]! - ay, to[2]! - az];
+  const lengthSquared = dx * dx + dy * dy + dz * dz;
+  return (positions: Float32Array, v: number) => {
+    const [px, py, pz] = [positions[v * 3]! - ax, positions[v * 3 + 1]! - ay, positions[v * 3 + 2]! - az];
+    const t = clamp((px * dx + py * dy + pz * dz) / lengthSquared, 0, 1);
+    const [x, y, z] = [px - dx * t, py - dy * t, pz - dz * t];
+    return { x, y, z, length: Math.hypot(x, y, z) };
+  };
 }
 
 function distance(positions: Float32Array, a: number, b: number): number {
