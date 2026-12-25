@@ -4,25 +4,21 @@ import { collectEdges, type Edge } from '../../geometry/topology';
 import type { Fabric } from './cloth-links';
 import type { GarmentPattern } from './pattern';
 
-const RELAX_PASSES = 40;
+/** Divided by the square of how far apart its vertices are, how many times an open edge is evened out: that smooths over the same length on any mesh. */
+const EVENING = 0.0043;
+/** How broad the doubled cloth of a hem is, in metres, and how often it is pressed. */
+const HEM = { breadth: 0.03, presses: 10 };
 
-/** Evens out cloth where the simulation left it crushed or overstretched next to a fold, as it does round the armholes. Sewn edges stay put. */
-export function relaxStrain(draped: Float32Array, fabric: Fabric, pattern: GarmentPattern): Float32Array {
-  const edges = edgesOf(fabric).filter((edge) => !isOpen(edge));
-  const strain = new Float32Array(draped.length / 3);
-  for (const { a, b } of edges) {
-    const strained = Math.abs(edgeLength(draped, a, b) / edgeLength(fabric.positions, a, b) - 1);
-    for (const v of [a, b]) strain[v] = Math.max(strain[v]!, strained);
-  }
-  const share = freedom(fabric, pattern).map((free, v) => 0.7 * smoothstep(0.12, 0.45, strain[v]!) * free);
-  return settleTowardsNeighbours(draped, edges, share, RELAX_PASSES);
-}
-
-const HEM_PASSES = 40;
-
-/** Straightens the zigzag the simulation leaves along open edges, which would push the turned-in side of a hem out through the cloth. It draws them in a little, so that they close round him. */
-export function evenHems(draped: Float32Array, fabric: Fabric, pattern: GarmentPattern): Float32Array {
-  return settleTowardsNeighbours(draped, edgesOf(fabric).filter(isOpen), freedom(fabric, pattern).map((free) => 0.5 * free), HEM_PASSES);
+/**
+ * Straightens the zigzag the simulation leaves along open edges, which would push the turned-in side of a hem out through the
+ * cloth. It draws them in a little, so that they close round him. A hem is doubled and sewn down, so it lies flat up to its seam.
+ */
+export function evenHems(draped: Float32Array, fabric: Fabric, pattern: Pick<GarmentPattern, 'hold' | 'mesh'>): Float32Array {
+  const edges = edgesOf(fabric);
+  const free = freedom(fabric, pattern);
+  const evened = settleTowardsNeighbours(draped, edges.filter(isOpen), free.map((each) => 0.5 * each), Math.round(EVENING / pattern.mesh ** 2));
+  const inHem = fromOpenEdges(fabric, edges).map((away) => (away === 0 ? 0 : 1 - smoothstep(0.5 * HEM.breadth, HEM.breadth, away)));
+  return settleTowardsNeighbours(evened, edges, free.map((each, v) => 0.4 * each * inHem[v]!), HEM.presses, balancedPull(fabric));
 }
 
 /**
@@ -50,6 +46,14 @@ function balancedPull({ positions }: Fabric): (edge: Edge) => number {
 
 const edgesOf = ({ indices }: Fabric) => [...collectEdges(indices).values()];
 const isOpen = ({ opposite }: Edge) => opposite.length === 1;
+
+/** How far each vertex lies from the nearest open edge on the cloth as it was cut, in metres. */
+function fromOpenEdges({ positions }: Fabric, edges: readonly Edge[]): Float32Array {
+  const onEdge = [...new Set(edges.filter(isOpen).flatMap(({ a, b }) => [a, b]))];
+  return Float32Array.from({ length: positions.length / 3 }, (_, v) => onEdge.reduce((nearest, e) => (
+    Math.min(nearest, Math.hypot(positions[v * 3]! - positions[e * 3]!, positions[v * 3 + 1]! - positions[e * 3 + 1]!, positions[v * 3 + 2]! - positions[e * 3 + 2]!))
+  ), Infinity));
+}
 
 /** How far each vertex may be moved after the simulation: 0 where the cloth is sewn in place, 1 where it hangs. */
 function freedom({ positions }: Fabric, { hold }: Pick<GarmentPattern, 'hold'>): Float32Array {
@@ -79,12 +83,4 @@ function settleTowardsNeighbours(start: Float32Array, edges: readonly Edge[], sh
     });
   }
   return positions;
-}
-
-function edgeLength(positions: Float32Array, a: number, b: number): number {
-  return Math.hypot(
-    positions[a * 3]! - positions[b * 3]!,
-    positions[a * 3 + 1]! - positions[b * 3 + 1]!,
-    positions[a * 3 + 2]! - positions[b * 3 + 2]!,
-  );
 }

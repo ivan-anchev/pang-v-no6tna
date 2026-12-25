@@ -4,6 +4,8 @@ import type { Fitting, Outfit } from '../../character/definition';
 import { Fist } from '../../character/hands/fist';
 import { uncreased } from '../../character/materials/creases';
 import { loadFabric } from '../../character/materials/fabric';
+import { growBodyHair } from '../../character/materials/body-hair';
+import { drawHands } from '../../character/materials/hands';
 import { createSkinMaterial } from '../../character/materials/skin';
 import { skinRelief } from '../../character/materials/textures';
 import { createTrainerKnitMaterial } from '../../character/materials/trainer-knit';
@@ -43,7 +45,7 @@ type Materials = ReturnType<typeof createMaterials>;
 
 function createMaterials() {
   return {
-    skin: createSkinMaterial(skinRelief('hands')),
+    skin: createSkinMaterial(skinRelief('hands'), { hair: growBodyHair([0.05, 0.03, 0.02]), hands: drawHands({ nails: false, veins: 0.4 }) }),
     zip: new MeshStandardMaterial(ZIP_METAL),
     cotton: new MeshStandardMaterial({ color: 0xd8d4cb, roughness: 0.95, vertexColors: true, side: DoubleSide }),
     trainerKnit: createTrainerKnitMaterial(0x484a4f),

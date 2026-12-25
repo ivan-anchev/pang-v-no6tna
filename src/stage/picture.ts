@@ -15,6 +15,7 @@ import { develop } from './film';
 import { grade } from './grade';
 import { filmed, focusOn, smear, type Focus } from './lens';
 import { smoothMovingEdges } from './moving-edges';
+import { keepDetailInMotion } from './sharp-history';
 import { widened } from './widened';
 
 /** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before. */
@@ -87,6 +88,7 @@ export class Picture {
     lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced));
 
     const smoothed = taau(lit.getTextureNode(), depth, movement, camera);
+    keepDetailInMotion(smoothed);
     // Three.js holds on to the old colour of anything thin whose depth hasn't changed. On moving cloth that is every
     // other rib of the knit, which speckles as a fold darkens. So what moves counts as changed, and as fit to blend.
     const moving = movement.sample(uv()).xy.length().greaterThan(MOVING);

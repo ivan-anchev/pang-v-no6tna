@@ -16,9 +16,6 @@ const ABOVE_LEGS = BODY.filter(({ bone }) => !/^(thigh|shin|foot)/.test(bone));
 const NECKBAND = 0.019;
 /** Over 2, the outline of his neck is fuller than an ellipse: it makes room for the ends of his collarbones in front, and behind for the muscles that run down to his shoulders. */
 const NECK_FULLNESS = { front: 2.5, behind: 2.35 };
-/** A trace of the cut shape keeps loose fabric from creeping while the drape settles. */
-const SHAPE_MEMORY = 0.02;
-
 const SHOULDER = BIND_JOINTS.upperArmL;
 const ELBOW = withArmRaised(BIND_JOINTS.forearmL, 'L');
 const UPPER_ARM = length(ELBOW[0] - SHOULDER[0], ELBOW[1] - SHOULDER[1], ELBOW[2] - SHOULDER[2]);
@@ -63,9 +60,9 @@ const nearRoll = (x: number, y: number, z: number) => (x < 0 ? smoothstep(-0.035
 
 function torso(x: number, y: number, z: number): number {
   let d = taperedCapsule(x, y, z, 0, 1.375, -0.002, 0.075, 1.37, -0.006, 0.127, 0.119);
-  d = smin(d, taperedCapsule(x, y, z, 0, 1.17, 0.02, 0.08, 1.17, 0.014, 0.121, 0.117), 0.09);
-  d = smin(d, taperedCapsule(x, y, z, 0, 1.03, 0.026, 0.07, 1.03, 0.014, 0.126, 0.122), 0.08);
-  d = smin(d, taperedCapsule(x, y, z, 0, 0.88, 0.018, 0.056, 0.88, 0.01, 0.119, 0.118), 0.06);
+  d = smin(d, taperedCapsule(x, y, z, 0, 1.17, 0.02, 0.085, 1.17, 0.014, 0.126, 0.122), 0.09);
+  d = smin(d, taperedCapsule(x, y, z, 0, 1.03, 0.022, 0.088, 1.03, 0.012, 0.133, 0.128), 0.08);
+  d = smin(d, taperedCapsule(x, y, z, 0, 0.88, 0.016, 0.092, 0.88, 0.01, 0.134, 0.13), 0.06);
   return smin(d, taperedCapsule(x, y, z, 0.045, 1.492, -0.034, 0.17, 1.448, -0.015, 0.051, 0.067), 0.05);
 }
 
@@ -81,7 +78,7 @@ const armhole = (x: number, y: number) => Math.abs(x) - 0.205 - 0.05 * smoothste
 export const T_SHIRT: GarmentPattern = {
   body: BODY,
   shape: (x, y, z) => smin(smin(torso(Math.abs(x), y, z), sleeve(Math.abs(x), y, z, x > 0), 0.045), neckline(x, y, z) + Math.max(0, 1.45 - y), 0.012),
-  mesh: 0.0104,
+  mesh: 0.0084,
   bounds: { min: [-0.5, 0.8, -0.22], max: [0.62, 1.63, 0.22] },
   cut: (x, y, z) => Math.max(HEM - y, pastSleeve(x, y, z), Math.min(aboveCollar(x, y, z), 0.02 - neckColumn(x, z))),
   slack: (x, y, z) => {
@@ -89,9 +86,8 @@ export const T_SHIRT: GarmentPattern = {
     const onSleeve = smoothstep(0, 0.08, downSleeve(x, y, z));
     return { along: 1 + spare * (0.03 + 0.02 * onSleeve), across: 1 + spare * 0.03 - ROLL_PULLS * nearRoll(x, y, z) };
   },
-  // Any softer, and it gathers into many small folds instead of a few long ones.
-  firmness: (x, y, z) => lerp(0.45, 0.4, nearNeck(x, y, z)),
-  hold: (x, y, z) => Math.max(nearNeck(x, y, z), 0.12 * nearRoll(x, y, z), SHAPE_MEMORY),
+  firmness: () => 0.03,
+  hold: (x, y, z) => Math.max(nearNeck(x, y, z), 0.12 * nearRoll(x, y, z)),
   give: (x, y, z) => {
     const onShoulders = smoothstep(1.42, 1.48, y) * smoothstep(0.1, 0, downSleeve(x, y, z));
     return lerp(lerp(0.018, 0.04, smoothstep(1.4, 1.0, y)), 0.008, onShoulders);
@@ -126,7 +122,7 @@ export const T_SHIRT: GarmentPattern = {
   bind: (positions) => mixWeights(bindToBody(positions, inCuttingStance(ABOVE_LEGS)), bindNeck(positions, NECK), (v) => (
     nearNeck(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!)
   )),
-  pressed: 8,
+  pressed: 0,
   overHips: 0.02,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };

@@ -1,6 +1,6 @@
 import type { PerspectiveCamera } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import { FLOOR_LIMIT, nearestApart, type Fighter } from '../character';
+import { FLOOR_LIMIT, meetEyes, nearestApart, type Fighter } from '../character';
 import { ROSTER } from '../fighters';
 import { Effects } from '../effects';
 import type { Pair } from '../fight/presence';
@@ -49,6 +49,7 @@ export class Arena {
 
   /** Has clothes and hair follow for so many seconds. */
   show(seconds: number): void {
+    meetEyes(this.fighters);
     for (const fighter of this.fighters) fighter.show(seconds);
   }
 
