@@ -1,6 +1,6 @@
 import type { BufferGeometry, Material } from 'three';
 import { NodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu';
-import { abs, dot, float, length, mix, normalView, positionGeometry, positionViewDirection, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
+import { abs, diffuseColor, dot, float, length, mix, normalView, positionGeometry, positionViewDirection, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
 import { drawFewer } from '../../character/materials/hair';
 import { valueNoise } from '../../character/materials/surface';
 import { substanceOf } from '../../substance';
@@ -65,7 +65,8 @@ function paint(material: NodeMaterial, { colour, at, shine, loose = 1 }: Subject
   const [broad, fine] = [strokes(at, 26).toVar(), strokes(at.add(3.1), 85).toVar()];
   const uneven = broad.mul(0.65).add(fine.mul(0.35)).sub(0.5).mul(loose).toVar();
   // No two strokes come off the palette quite alike.
-  const mixed = colour.mul(uneven.mul(0.26).add(1)).mul(mix(vec3(1.06, 1, 0.92), vec3(0.93, 0.98, 1.08), broad.sub(0.5).mul(loose).add(0.5))).toVar();
+  material.colorNode = colour.mul(uneven.mul(0.26).add(1)).mul(mix(vec3(1.06, 1, 0.92), vec3(0.93, 0.98, 1.08), broad.sub(0.5).mul(loose).add(0.5)));
+  const mixed = diffuseColor.rgb;
   material.lights = true;
   material.setupLightingModel = () => new DrawnLight({
     key: (facing, reaches) => {
@@ -77,7 +78,7 @@ function paint(material: NodeMaterial, { colour, at, shine, loose = 1 }: Subject
     },
     rim: (facing) => {
       const edge = abs(dot(normalView, positionViewDirection)).oneMinus();
-      return EDGE_LIGHT.mul(smoothstep(0.52, 0.66, edge.add(uneven.mul(0.16)))).mul(smoothstep(0.05, 0.3, facing)).mul(colour.sqrt().mul(0.8).add(0.12));
+      return EDGE_LIGHT.mul(smoothstep(0.52, 0.66, edge.add(uneven.mul(0.16)))).mul(smoothstep(0.05, 0.3, facing)).mul(mixed.sqrt().mul(0.8).add(0.12));
     },
   });
   return material;
