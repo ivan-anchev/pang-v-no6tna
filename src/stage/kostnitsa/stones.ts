@@ -62,7 +62,7 @@ export async function createStones(stones: Stones, grain: Grain): Promise<Mesh> 
 
 /** The colour of the stone with its crystals as sharp as a camera sees them. */
 function crisp(colour: Texture, place: Node<'vec2'>): Node<'vec3'> {
-  const own = texture(colour, place).bias(-CRISP.finer).rgb.toVar();
-  const round = texture(colour, place).bias(CRISP.round).rgb;
+  const own = texture(colour, place).bias(float(-CRISP.finer)).rgb.toVar();
+  const round = texture(colour, place).bias(float(CRISP.round)).rgb;
   return own.mul(luminance(own).div(luminance(round).max(0.01)).pow(CRISP.contrast));
 }
