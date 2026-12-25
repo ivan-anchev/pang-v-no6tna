@@ -1,6 +1,6 @@
 import { share } from '../desk';
 import type { Loops } from './loops';
-import { AT_REST, type LoopName, type Mood } from './score';
+import { AT_REST, isSameMood, type LoopName, type Mood } from './score';
 
 /** How long one loop takes to give way to another, and how soon it is as loud, as bright and as fast as it is told to be, in seconds. */
 const GIVES_WAY = 0.7;
@@ -37,7 +37,7 @@ export class Band {
 
   /** From now on it goes like this. */
   play(mood: Mood): void {
-    if (mood === this.mood && this.playing) return;
+    if (this.playing && isSameMood(mood, this.mood)) return;
     const { context } = this;
     if (mood.loop && mood.loop !== this.playing?.name) this.turnTo(mood.loop, mood);
     this.mood = mood;

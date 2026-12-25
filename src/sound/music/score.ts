@@ -21,7 +21,8 @@ export interface Mood {
 const OPEN = 20000;
 /** Before the first blow the beat lies further back, and it is all a little dull. */
 const HELD_BACK = { beat: -11, tune: -4, below: 1500 };
-/** How far back the beat is as a fight begins. By its end it is all there. */
+/** How far back the beat is as a fight begins. By its end it is all there, in so many steps. */
+const STEPS = 20;
 const BEGINS = { beat: -6.5, tune: -2, below: 5200 };
 /** From how many seconds before the end of a round it is played faster, by how much, and how much more beat there is. */
 const LAST = { seconds: 10, pitch: 1.05, beat: 2.5 };
@@ -34,14 +35,16 @@ export const AT_REST: Mood = { loop: 'title', beat: 0, tune: 0, below: OPEN, pit
 /** Behind the pause screen it goes on, as if from the next room. */
 export const fromNextDoor = (mood: Mood): Mood => ({ ...mood, beat: mood.beat - 9, tune: mood.tune - 7, below: 480 });
 
+export const isSameMood = (one: Mood, other: Mood): boolean => one.loop === other.loop && one.beat === other.beat && one.tune === other.tune && one.below === other.below && one.pitch === other.pitch;
+
 /** It builds as a round gets on, by the clock or by how badly one of them is doing, and is another one when somebody can win the match. */
 export function moodOf({ phase, clock, health, wins }: Pick<MatchView, 'phase' | 'clock' | 'health' | 'wins'>): Mood {
   if (phase.name === 'finished') return AT_REST;
   if (phase.name === 'over') return { loop: null, pitch: 1, ...OVER };
   const loop = Math.max(...wins) === WINS_NEEDED - 1 ? 'match-point' : 'fight';
   if (phase.name === 'ready') return { loop, pitch: 1, ...HELD_BACK };
-  const heat = clamp(Math.max(1.25 * (1 - clock / ROUND_TIME), 1 - Math.min(...health) / FULL_HEALTH), 0, 1);
-  const last = smoothstep(LAST.seconds, LAST.seconds - 1.5, clock);
+  const heat = inSteps(clamp(Math.max(1.25 * (1 - clock / ROUND_TIME), 1 - Math.min(...health) / FULL_HEALTH), 0, 1));
+  const last = inSteps(smoothstep(LAST.seconds, LAST.seconds - 1.5, clock));
   return {
     loop,
     beat: lerp(BEGINS.beat, 0, heat) + LAST.beat * last,
@@ -50,3 +53,5 @@ export function moodOf({ phase, clock, health, wins }: Pick<MatchView, 'phase' |
     pitch: lerp(1, LAST.pitch, last),
   };
 }
+
+const inSteps = (share: number): number => Math.round(share * STEPS) / STEPS;
