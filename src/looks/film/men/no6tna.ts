@@ -62,7 +62,7 @@ const HEAD: HeadDesign = {
     // Lips that are drawn wide are thin.
     { at: [0, -7.5, 10.8], reach: [2, 0.5, 1.6], by: [0, 0.2, -0.18] },
   ],
-  eyes: { size: 1.04, open: 0, iris: 0x4a2f20, rim: 0x180e0a, irisSize: 0.42, pupilSize: 0.17 },
+  eyes: { size: 1.04, open: 0, iris: 0x4a2f20, rim: 0x180e0a, white: 0xbcb6b4, irisSize: 0.42, pupilSize: 0.17 },
   hair: [
     { from: 'scalp', on: 'skull', cover: (root) => besideParting(root) * smoothstep(-0.5, 0.1, behindHairline(root)), fuller: overEars, flat: combedFlat, tone: strandsOf, mixed: 0.1, faded: 0.6, sway: 0.12, astray: 0.9, rows: 17, even: 0.85, soft: 0.92, fade: 0.65, paint: DARK, sizes: [
       { apart: 0.36, width: 0.8, thickness: 0.07, lift: 0.01, long: 1 },

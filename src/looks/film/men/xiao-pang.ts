@@ -1,27 +1,13 @@
 import { exp, max, smoothstep as fade } from 'three/tsl';
-import { smoothstep, type Vec3 } from '../../../geometry/sdf';
 import type { HeadDesign } from '../head/design';
 import type { Part } from '../part';
 
-/** Under his brows, which would shade the skin twice. */
-const underBrows = ([x, y, z]: Vec3): number => 0.9 * smoothstep(5.6, 4.6, Math.abs(x)) * smoothstep(0.2, 0.6, y) * smoothstep(2.9, 2.2, y) * smoothstep(5, 6.5, z);
-
-/** Softly on the tip of his nose and the apples of his cheeks. */
-const blush = ([x, y, z]: Vec3): number =>
-  0.15 * Math.exp(-((x / 1.5) ** 2 + ((y + 3.4) / 1.3) ** 2 + ((z - 11.6) / 1.8) ** 2)) + 0.35 * Math.exp(-(((Math.abs(x) - 4.6) / 1.8) ** 2 + ((y + 3) / 1.5) ** 2)) * smoothstep(3, 6, z);
-
 /** Long and oval, with a straight nose, grey-green eyes, hair combed back from high corners, and a full dark brown beard that greys at the chin. */
 const HEAD: HeadDesign = {
-  skin: {
-    skin: 0x9f7161, richer: 0.95, lips: 0x98605a, shade: 0.05, strokes: 90, blush, bare: underBrows,
-    creases: [
-      { from: [-3.2, 5.3, 8.9], to: [3.2, 5.3, 8.9], bend: 0.25, width: 0.17, deep: 0.45 },
-      { from: [-2.6, 6.4, 8.6], to: [2.6, 6.4, 8.6], bend: 0.25, width: 0.17, deep: 0.35 },
-    ],
-  },
+  skin: { skin: 0xa66f63, richer: 0.85, lips: 0x92605a, shade: 1, strokes: 30 },
   smoothed: 6,
   pushes: [],
-  eyes: { size: 1.03, open: 0, iris: 0x5a5f58, rim: 0x232624, irisSize: 0.45, pupilSize: 0.19 },
+  eyes: { size: 1.03, open: 0, iris: 0x484b47, rim: 0x232624, white: 0x7c6d68, irisSize: 0.45, pupilSize: 0.19 },
 };
 
 /** Round and heavy, low to the ground, in a thick purple-brown tracksuit. */

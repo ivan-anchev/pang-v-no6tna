@@ -1,9 +1,6 @@
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import { atan, attribute, clamp, diffuseColor, dot, float, length, mix, normalView, positionGeometry, positionViewDirection, pow, sin, smoothstep, vec2, vec3 } from 'three/tsl';
 import { reflected } from '../../../character/materials/lighting';
-import { scored } from '../scored';
-import { depthOf, type Crease } from './creases';
-import type { HeadLook } from '../../../character/definition';
 import type { Vec3 } from '../../../geometry/sdf';
 import { paintOf, vivid } from '../../drawing/colours';
 
@@ -21,18 +18,12 @@ export interface SkinPaint {
   bare?: (at: Vec3) => number;
   /** How broadly the patches of his skin are brushed into each other: 40 leaves only what is big. */
   strokes?: number;
-  /** How rosy he is at a place, from 0 to 1. */
-  blush?: (at: Vec3) => number;
-  /** The few lines his face is drawn with. */
-  creases?: readonly Crease[];
 }
 
 /** What a face is painted with is kept in `aPaint`, and in `aTone` whether it is lips, how much light from all round reaches it, which is none inside his nose and mouth, and how much comes through. */
-export function faceMaterial({ richer, creases = [] }: SkinPaint, { space }: HeadLook): MeshPhysicalNodeMaterial {
+export function faceMaterial({ richer }: SkinPaint): MeshPhysicalNodeMaterial {
   const [paint, tone] = [attribute<'vec3'>('aPaint', 'vec3'), attribute<'vec3'>('aTone', 'vec3')];
-  const deep = depthOf(creases, space.fromCharacter(positionGeometry)).toVar();
-  const material = softSkin(vivid(paint, mix(float(IN_THE_SHADE), float(1), smoothstep(0.2, 0.9, tone.y)).mul(richer)).mul(mix(vec3(1), IN_A_CREASE, deep)), tone.z, smoothstep(0, 0.2, tone.y));
-  if (creases.length > 0) material.normalNode = scored(normalView, deep.mul(-CREASE_DEPTH));
+  const material = softSkin(vivid(paint, mix(float(IN_THE_SHADE), float(1), smoothstep(0.2, 0.9, tone.y)).mul(richer)), tone.z, smoothstep(0, 0.2, tone.y));
   material.roughnessNode = mix(0.66, 0.56, tone.x);
   // Dark skin is the ground his hair grows on, and hair hides its shine.
   material.specularIntensityNode = smoothstep(0.02, 0.12, paint.g);
@@ -42,10 +33,6 @@ export function faceMaterial({ richer, creases = [] }: SkinPaint, { space }: Hea
 
 /** How much of its colour skin keeps where little light reaches it. With all of it, shade would glow orange. */
 const IN_THE_SHADE = 0.72;
-
-/** What the colour of skin is multiplied with at the bottom of a crease, and how deep one is, in centimetres. */
-const IN_A_CREASE = vec3(0.8, 0.7, 0.68);
-const CREASE_DEPTH = 0.05;
 
 /** Skin that light sinks into. `thin` is how much of it comes through from behind, and `reached` how much of the lamps' light gets there, from 0 to 1. */
 export function softSkin(colour: Node<'vec3'>, thin: Node<'float'>, reached: Node<'float'> = float(1), material = new MeshPhysicalNodeMaterial()): MeshPhysicalNodeMaterial {
@@ -88,6 +75,8 @@ export interface EyePaint {
   /** The iris at its brightest, below, and round its rim. */
   iris: number;
   rim: number;
+  /** The white of it, in the light. */
+  white: number;
   /** How much of an eyeball the iris and the pupil take up, as shares of its radius. */
   irisSize: number;
   pupilSize: number;
@@ -98,15 +87,15 @@ class WithoutTheRoom extends PhysicalLightingModel {
 }
 
 /** An eye with a big clear iris that is dark at the rim and under the lid and glows at the bottom. */
-export function eyeMaterial(radius: number, { iris, rim, irisSize, pupilSize }: EyePaint): MeshPhysicalNodeMaterial {
+export function eyeMaterial(radius: number, { iris, rim, white, irisSize, pupilSize }: EyePaint): MeshPhysicalNodeMaterial {
   const at = positionGeometry.xy.div(radius);
   const from = length(at);
   const round = atan(at.y, at.x);
   const spokes = sin(round.mul(23)).mul(0.6).add(sin(round.mul(41).add(from.mul(9))).mul(0.4)).mul(0.1).add(0.95);
   const glow = smoothstep(irisSize * 0.7, -irisSize * 0.8, at.y);
   const inIris = mix(paintOf(rim), paintOf(iris).mul(glow.mul(1.1).add(0.45)).mul(spokes), smoothstep(irisSize * 0.98, irisSize * 0.72, from));
-  const white = mix(vec3(0.5, 0.47, 0.45), vec3(0.42, 0.27, 0.23), smoothstep(0.5, 0.9, from));
-  const ball = mix(mix(white, inIris, smoothstep(irisSize * 1.04, irisSize * 0.97, from)), vec3(0.003), smoothstep(pupilSize * 1.06, pupilSize * 0.94, from));
+  const around = paintOf(white).mul(mix(vec3(1), vec3(0.84, 0.57, 0.51), smoothstep(0.5, 0.9, from)));
+  const ball = mix(mix(around, inIris, smoothstep(irisSize * 1.04, irisSize * 0.97, from)), vec3(0.003), smoothstep(pupilSize * 1.06, pupilSize * 0.94, from));
   // The lid keeps the light off the top of it.
   const shaded = ball.mul(mix(1, 0.35, smoothstep(-0.05, 0.4, at.y)));
   const glint = (x: number, y: number, size: number) => smoothstep(size, size * 0.75, length(at.sub(vec2(x, y))));

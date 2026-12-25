@@ -31,7 +31,7 @@ export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
   press(clay, design.pushes);
 
   const paint = paintedOn(clay, his, design, features);
-  const face = faceMaterial(design.skin, his.look);
+  const face = faceMaterial(design.skin);
   const skins: ModelledSkin[] = [{ geometry: toGeometry(clay, { aPaint: [paint, 3], aTone: [toneOf(clay, his, features.lips), 3] }), material: face }];
   const locks = design.hair && inLocks(his, design.hair, { before, clay, paint });
   if (locks) skins.push(...locks.onFace);
@@ -99,7 +99,7 @@ function openLids(clay: Clay, share: number): void {
 const isForehead = ([x, y, z]: Vec3) => Math.abs(x) < 3 && y > 4 && y < 6 && z > 6;
 
 /** His own colours, brought to what his skin is to be on the whole. */
-function paintedOn(clay: Clay, { likeness }: OwnHead, { skin: { skin, shade, lips: mouthHue, bare = () => 0, blush = () => 0, strokes = 0 } }: HeadDesign, { sockets, lips }: ReturnType<typeof featuresOf>): Float32Array {
+function paintedOn(clay: Clay, { likeness }: OwnHead, { skin: { skin, shade, lips: mouthHue, bare = () => 0, strokes = 0 } }: HeadDesign, { sockets, lips }: ReturnType<typeof featuresOf>): Float32Array {
   const photographed = coloursOf(clay, likeness.skin, likeness.albedo, 3);
   const [usual, wanted] = [middleOf(photographed, clay, isForehead), linearOf(skin)];
   const own = brushedOut(clay, photographed, strokes, luminance(usual));
@@ -112,11 +112,10 @@ function paintedOn(clay: Clay, { likeness }: OwnHead, { skin: { skin, shade, lip
     const lifted = lit * Math.max(1, usualLight / lit) ** share;
     // As light as they are, so that they keep their edge.
     const [lip, hue] = [0.7 * lips(at), scale(mouth, lit / luminance(mouth))];
-    const rosy = blush(at);
     for (let axis = 0; axis < 3; axis++) {
       const [own, usual] = [paint[place * 3 + axis]! / lit, wanted[axis]! / usualLight];
       // Dark skin is redder than light skin. Lifted as it is, it would look sore.
-      paint[place * 3 + axis] = lerp(lerp(own, usual, share) * lifted * lerp(1, ROSY[axis]!, rosy), hue[axis]!, lip);
+      paint[place * 3 + axis] = lerp(lerp(own, usual, share) * lifted, hue[axis]!, lip);
     }
   }
   return paint;
@@ -126,17 +125,14 @@ function paintedOn(clay: Clay, { likeness }: OwnHead, { skin: { skin, shade, lip
 function brushedOut(clay: Clay, colours: Float32Array, strokes: number, usual: number): Float32Array {
   if (strokes === 0) return colours;
   const light = Float32Array.from({ length: clay.count }, (_, place) => luminance([colours[place * 3]!, colours[place * 3 + 1]!, colours[place * 3 + 2]!]) / usual);
-  const clean = light.map((lit) => 0.001 + smoothstep(0.4, 0.75, lit));
+  const clean = light.map((lit) => 0.001 + smoothstep(0.12, 0.3, lit));
   const brush = (values: Float32Array) => clay.smooth(values, strokes, () => 0.6);
   const [skin, counted] = [brush(colours.map((value, i) => value * clean[Math.floor(i / 3)]!)), brush(clean)];
   return colours.map((value, i) => {
     const place = Math.floor(i / 3);
-    return lerp(skin[i]! / counted[place]!, value, smoothstep(0.65, 0.15, light[place]!));
+    return lerp(skin[i]! / counted[place]!, value, smoothstep(0.3, 0.12, light[place]!));
   });
 }
-
-/** What the colour of skin is multiplied with where blood shows through it. */
-const ROSY: Vec3 = [1.04, 0.8, 0.8];
 
 const luminance = (colour: Vec3) => dot(colour, [0.2126, 0.7152, 0.0722]);
 
