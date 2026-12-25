@@ -321,9 +321,10 @@ export class Figure implements Combatant {
     this.hasMoved();
   }
 
+  /** A blow snaps back off the other man, except a heavy one thrown on his feet or in the air: that goes on through where he was. */
   land(): void {
     const { hands, stance, time } = this.animator.underway;
-    if (hands !== 'light' && hands !== 'heavy') return;
+    if (hands !== 'light' && (hands !== 'heavy' || stance !== 'low')) return;
     this.animator.pullBack(this.blows.get(this.faces)![hands].when[stance].backFrom(time));
     this.hasMoved();
   }
