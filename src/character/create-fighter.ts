@@ -80,7 +80,8 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const details: Detail[] = [];
   const bind = (geometry: BufferGeometry, material: Material) => {
     const mesh = new SkinnedMesh(geometry, material);
-    mesh.bind(skeleton);
+    // Whatever pose he is in by now, it was made for the one his bones were made in.
+    mesh.bind(skeleton, new Matrix4());
     mesh.frustumCulled = false;
     mesh.castShadow = mesh.receiveShadow = true;
     body.add(mesh);

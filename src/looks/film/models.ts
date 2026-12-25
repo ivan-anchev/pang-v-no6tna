@@ -1,5 +1,5 @@
 import { MeshPhysicalNodeMaterial, type Node } from 'three/webgpu';
-import { dot, exp, float, length, materialColor, mix, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
+import { attribute, dot, exp, float, length, mix, positionWorld, sin, smoothstep, vec2, vec3 } from 'three/tsl';
 import { valueNoise } from '../../character/materials/surface';
 import { substanceOf } from '../../substance';
 import { paintOf, vivid } from '../drawing/colours';
@@ -33,12 +33,16 @@ export const drawMan = (man: ManPaint): Drawing => (made, geometry) => {
   switch (what?.kind) {
     case 'skin': return softSkin(paintOf(man.skin).mul(mix(vec3(1), what.colour.div(dot(what.colour, vec3(1 / 3)).max(0.01)).mul(0.9), 0.15)), float(0.1), material);
     case 'cloth': return modelCloth(material, what, man);
-    case 'glass': return Object.assign(material, { roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.4, colorNode: vec3(0.008, 0.009, 0.014) });
+    case 'glass': return Object.assign(material, { roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.3, colorNode: vec3(0.008, 0.009, 0.014) });
     case 'smoke': return Object.assign(material, { lights: false, transparent: true, depthWrite: false, fog: false, colorNode: vec3(0.8, 0.84, 0.9), opacityNode: smoothstep(0, 0.4, what.cover).mul(0.4) });
     // His own head, which he has another for.
     case 'face': case 'hair': case 'eye': case 'fuzz': case 'set': return null;
     case 'thing':
-    case undefined: return chunky(Object.assign(material, { roughness: 0.6, colorNode: vivid(what?.colour ?? plainColour(made), 1.25, 1.1) }), geometry);
+    case undefined: {
+      Object.assign(material, { roughness: 0.6, colorNode: vivid(what?.colour ?? plainColour(made), 1.25, 1.1) });
+      // What is sewn into his clothes goes where they go.
+      return geometry.hasAttribute('aCloth') ? swell(material, man.roomy(attribute<'vec4'>('aCloth', 'vec4').xyz)) : chunky(material, geometry);
+    }
   }
 };
 
@@ -46,13 +50,16 @@ type Cloth = Extract<ReturnType<typeof substanceOf>, { kind: 'cloth' }>;
 
 /** Thick, soft knit whose seams are piped and whose ribs are a few rounded ridges. */
 function modelCloth(material: MeshPhysicalNodeMaterial, { colour, sewn: { flat, seam, groove } }: Cloth, { cloth, roomy }: ManPaint): MeshPhysicalNodeMaterial {
-  // A zip keeps its own colour.
-  const zip = smoothstep(0.02, 0.09, length(colour.sub(materialColor.rgb)));
-  const dyed = cloth === undefined ? vivid(colour, 1.45, 1.2) : mix(paintOf(cloth), vivid(colour, 1, 1.5), zip);
+  // A few big teeth instead of many small ones.
+  const [across, parted] = [attribute<'vec2'>('aZip', 'vec2').x.abs(), attribute<'vec2'>('aZip', 'vec2').y];
+  const zip = smoothstep(0.0046, 0.0036, across);
+  const teeth = mix(paintOf(0x54444c), paintOf(0x85757a), smoothstep(-0.6, 0.6, sin(flat.y.mul(1150))));
+  const dyed = cloth === undefined ? vivid(colour, 1.45, 1.2) : mix(paintOf(cloth), teeth, zip);
   const sunk = smoothstep(0.007, 0.001, seam).mul(0.22).max(groove.mul(0.28));
   const soft = valueNoise(flat.mul(vec3(420, 260, 420))).mul(0.08).add(0.96);
-  Object.assign(material, { roughness: 0.95, specularIntensity: 0.3, sheen: 0.6, sheenRoughness: 0.55, sheenColorNode: vivid(dyed, 0.8, 1.6).add(0.03), colorNode: dyed.mul(sunk.oneMinus()).mul(soft) });
-  return swell(material, roomy(flat));
+  Object.assign(material, { roughness: 0.95, specularIntensity: 0.3, sheen: 0.6, sheenRoughness: 0.55, sheenColorNode: vivid(dyed, 0.8, 1.2).add(0.03), colorNode: dyed.mul(sunk.oneMinus()).mul(soft) });
+  // A closed zip stays in front of the thick edges on either side of it.
+  return swell(material, roomy(flat).add(smoothstep(0.016, 0.004, across).mul(smoothstep(-0.9, -0.6, parted)).mul(0.003)));
 }
 
 /** A smooth studio: warm where the light falls on the floor and along the horizon, cool above and further off. */

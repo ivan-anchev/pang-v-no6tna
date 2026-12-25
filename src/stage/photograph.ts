@@ -37,8 +37,8 @@ export class Photograph implements Picture {
   private readonly noisy;
   private readonly steady: Steady;
 
-  /** `develop` takes and returns colours ready for the screen. */
-  constructor(private readonly renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, develop: (picture: Node<'vec4'>) => Node<'vec4'>) {
+  /** `develop` takes and returns colours ready for the screen. `bounce` is how much of the light that surfaces throw onto each other is let in. */
+  constructor(private readonly renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, develop: (picture: Node<'vec4'>) => Node<'vec4'>, bounce = 1) {
     const seen = pass(scene, camera, { type: UnsignedByteType });
     seen.setMRT(mrt({ output: packNormalToRGB(normalView), velocity: vec3(velocity, velocityViewZ) }));
     seen.getTexture('velocity').type = HalfFloatType;
@@ -53,7 +53,7 @@ export class Photograph implements Picture {
     this.gathered.stepCount.value = BOUNCE.steps;
     this.gathered.radius.value = BOUNCE.radius;
     this.gathered.thickness.value = BOUNCE.thickness;
-    this.gathered.giIntensity.value = BOUNCE.strength;
+    this.gathered.giIntensity.value = BOUNCE.strength * bounce;
     this.noisy = rtt(vec4(this.gathered.getGINode().rgb, this.gathered.getAONode().r), null, null, { resolutionScale: BOUNCE_SCALE });
     const smooth = widened(temporalDenoise(this.noisy, { depth, normal, camera, velocity: movement, alpha: true }).getTextureNode(), depth);
     // Deepened only once smooth: before, it would deepen the noise too.

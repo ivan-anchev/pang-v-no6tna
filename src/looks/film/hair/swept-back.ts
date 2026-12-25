@@ -62,7 +62,7 @@ export function modelSweptBack(style: SweptBack, skull: Skull): BufferGeometry {
     const back = 0.5 + 0.5 * Math.cos(aside * Math.PI);
     const sub = 0.5 + 0.5 * Math.cos(middle * 6 * Math.PI);
     const shape = 1 - style.furrows * (1 - back) * smoothstep(0, 2.5, from) - 0.05 * sub + 0.22 * chance(2) * back;
-    const height = from < 0 ? Math.max(-0.35, from * 0.5) : style.loft(clamp(along, 0, 1), top) * shape * edge(from / 3.2);
+    const height = from < 0 ? Math.max(-1.2, from * 0.5) : style.loft(clamp(along, 0, 1), top) * shape * edge(from / 3.2);
     const parted = style.parting ? partingDip(turn, along, style.parting) : 1;
     return {
       at: globe.place(turn, down, surface + height * (height > 0 ? parted : 1)),

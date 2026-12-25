@@ -23,7 +23,7 @@ const HEAD: HeadDesign = {
   ],
   smoothed: 26,
   pushes: [
-    { at: [3.08, 0, 7.35], reach: 2.3, grow: 0.3 },
+    { at: [3.08, 0, 7.35], reach: 2.6, firm: true, grow: 0.32 },
     { at: [3.08, -0.75, 9], reach: [1.6, 0.5, 1.2], by: [0, 0.2, 0] },
     // His cheeks are full and his jaw is wide.
     { at: [5.2, -4.4, 6.6], reach: [2.6, 2.6, 3.4], by: [0.45, 0, 0.35] },
@@ -52,7 +52,7 @@ const HEAD: HeadDesign = {
   hair: {
     middle: [0, 1.6, -1.2],
     paint: BROWN,
-    swept: { tie: TIE, locks: 30, loft: (along, top) => 0.55 + 0.2 * top + 0.5 * top * smoothstep(0, 0.35, along) * smoothstep(1, 0.6, along), scallop: 0.9, forward: (turn) => 0.5 - 2.2 * atNape(turn), reaches: [{ at: [7.2, 1.8, 3.4], within: 0.07 }], furrows: 0.4, sway: 0.8 },
+    swept: { tie: TIE, locks: 30, loft: (along, top) => 0.55 + 0.2 * top + 0.5 * top * smoothstep(0, 0.35, along) * smoothstep(1, 0.6, along), scallop: 0.9, forward: (turn) => 0.5 - 3.4 * atNape(turn), reaches: [{ at: [7.2, 1.8, 3.4], within: 0.07 }], furrows: 0.4, sway: 0.8 },
     tied: ({ carries }, paint) => [
       modelBand(TIE, new Vector3(...BACKWARDS), [1.25, 0.34], 0x17120f),
       modelBun({ middle: [0, 0.35, -11.6], way: BACKWARDS, size: [2.5, 2.3], locks: 5, turns: 0.75 }, paint, carries['bun']),
@@ -65,7 +65,7 @@ export const XIAO_PANG: Part = {
   shape: { tall: 0.975, head: 1.32, hands: 1.22, calmFolds: 1 },
   head: HEAD,
   skin: HEAD.skin.skin,
-  cloth: 0x684b5d,
+  cloth: 0x685060,
   roomy: (flat) => {
     const belly = exp(flat.y.sub(1.12).div(0.16).pow(2).negate()).mul(fade(0.34, 0.24, flat.x.abs()));
     return belly.mul(max(normalLocal.z, 0).mul(0.034).add(0.006)).add(0.008);

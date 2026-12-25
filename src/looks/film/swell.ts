@@ -20,16 +20,20 @@ const CHUNKY = 0.035;
 
 /** Rounder and a little bigger, whatever its size. His shoes stay on the floor. */
 export function chunky<Drawn extends NodeMaterial>(material: Drawn, geometry: BufferGeometry): Drawn {
-  if (geometry.hasAttribute('skinIndex')) return asBigShoe(material);
   if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  if (geometry.hasAttribute('skinIndex')) return isShoe(geometry) ? asBigShoe(material) : swell(material, float(0.002));
   return swell(material, float(geometry.boundingSphere!.radius * CHUNKY));
 }
 
-/** The middle of his left sole in the bind pose, in metres, and how many times its size a shoe is. */
-const SOLE = vec3(0.185, 0, 0.045);
+/** Nothing else his bones carry lies this near the floor in the bind pose, in metres. */
+const ANKLE = 0.3;
+const isShoe = ({ boundingSphere }: BufferGeometry) => boundingSphere!.center.y < ANKLE;
+
+/** Under his left ankle in the bind pose, in metres, and how many times its size a shoe is. */
+const SOLE = vec3(0.185, 0, -0.05);
 const BIG_SHOE = vec3(1.16, 1.12, 1.12);
 
-/** A shoe and all that is on it, bigger from the middle of its sole. */
+/** A shoe and all that is on it, bigger from under his ankle, so that it stays closed round it. */
 function asBigShoe<Drawn extends NodeMaterial>(material: Drawn): Drawn {
   const place = material.setupPosition.bind(material);
   // Before his bones carry it.

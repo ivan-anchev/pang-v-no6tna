@@ -14,6 +14,9 @@ export interface Part extends ManPaint {
   head: HeadDesign;
 }
 
+/** Skin throws red light onto skin. All of it would make his sockets look sore. */
+const SKIN_BOUNCE = 0.4;
+
 const cast = (part: Part): Figure => ({ draw: drawMan(part), shape: { ...part.shape, remodel: (his) => modelHead(his, part.head) } });
 
 /** A 3D animated film: men modelled from big simple forms, with hair in heavy locks, thick soft clothes, and warm light against cool. */
@@ -27,5 +30,5 @@ export const FILM: Look = {
     rims: [{ colour: 0x9fc4ff, intensity: 2.6 }, { colour: 0xffc890, intensity: 1.7 }],
     allRound: 0.9,
   },
-  takePictures: (renderer, scene, camera) => new Photograph(renderer, scene, camera, print),
+  takePictures: (renderer, scene, camera) => new Photograph(renderer, scene, camera, print, SKIN_BOUNCE),
 };

@@ -6,6 +6,8 @@ export interface Push {
   at: Vec3;
   /** How far it is felt, all round or along each axis. */
   reach: number | Vec3;
+  /** Felt just as much almost all the way out, instead of less and less. */
+  firm?: boolean;
   /** Which way it moves what is there. */
   by?: Vec3;
   /** How much bigger it makes what is there, along each axis: 0 leaves it as it is. */
@@ -20,8 +22,9 @@ export function press(clay: Clay, pushes: readonly Push[]): void {
   for (let i = 0; i < clay.count; i++) {
     const place = clay.place(i);
     const [moved, grown] = [[0, 0, 0], [0, 0, 0]];
-    for (const { at, reach, by, grow } of all) {
-      const share = Math.exp(-place.reduce((sum, value, axis) => sum + ((value - at[axis]!) / reach[axis]!) ** 2, 0));
+    for (const { at, reach, firm, by, grow } of all) {
+      const away = place.reduce((sum, value, axis) => sum + ((value - at[axis]!) / reach[axis]!) ** 2, 0);
+      const share = Math.exp(-(firm ? away * away : away));
       if (share < 1e-3) continue;
       for (let axis = 0; axis < 3; axis++) {
         moved[axis]! += share * (by[axis]! + grow[axis]! * (place[axis]! - at[axis]!));
@@ -35,8 +38,8 @@ export function press(clay: Clay, pushes: readonly Push[]): void {
   }
 }
 
-function mirrored({ at, reach, by = [0, 0, 0], grow = 0 }: Push): { at: Vec3; reach: Vec3; by: Vec3; grow: Vec3 }[] {
-  const push = { at, reach: each(reach), by, grow: each(grow) };
+function mirrored({ at, reach, by = [0, 0, 0], grow = 0, firm = false }: Push): { at: Vec3; reach: Vec3; firm: boolean; by: Vec3; grow: Vec3 }[] {
+  const push = { at, reach: each(reach), firm, by, grow: each(grow) };
   if (at[0] === 0) return [push];
   return [push, { ...push, at: [-at[0], at[1], at[2]], by: [-by[0], by[1], by[2]] }];
 }

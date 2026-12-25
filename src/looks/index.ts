@@ -10,12 +10,12 @@ export interface LookChoice {
   load: () => Promise<Look>;
 }
 
-/** In the order they come round. The first one is there when none has been picked. */
+/** In the order they come round. The game opens in the first one. */
 export const LOOKS: readonly [LookChoice, ...LookChoice[]] = [
+  { name: 'film', title: 'Animated film', load: async () => (await import('./film')).FILM },
   { name: 'realistic', title: 'Realistic', load: async () => (await import('./realistic')).REALISTIC },
   { name: 'painted', title: 'Painted', load: async () => (await import('./painted')).PAINTED },
   { name: 'comic', title: 'Comic', load: async () => (await import('./comic')).COMIC },
-  { name: 'film', title: 'Animated film', load: async () => (await import('./film')).FILM },
 ];
 
 /** The one that comes round next. */

@@ -23,15 +23,16 @@ const HEAD: HeadDesign = {
   ],
   smoothed: 24,
   pushes: [
-    { at: [3.08, 0, 7.35], reach: 2.3, grow: 0.28 },
-    { at: [3.08, -0.75, 9], reach: [1.6, 0.5, 1.2], by: [0, 0.18, 0] },
+    { at: [3.08, 0, 7.35], reach: 2.6, firm: true, grow: 0.3 },
+    { at: [3.08, -0.75, 9], reach: [1.6, 0.5, 1.2], by: [0, 0.27, 0] },
     // Lean cheeks under high cheekbones, and a narrow jaw.
     { at: [5.6, -1.9, 7], reach: [1.9, 1.3, 2.6], by: [0.22, 0.1, 0.22] },
     { at: [5.8, -5.6, 6], reach: [2, 2, 3], by: [-0.45, 0, -0.1] },
     { at: [6, -9.5, 3], reach: [3, 2.6, 4], by: [-0.6, 0, 0] },
     { at: [0, -10.6, 9.5], reach: [2.2, 1.8, 2.4], by: [0, -0.35, 0.25] },
     // The corners of his grin.
-    { at: [2.7, -6.5, 9.6], reach: [1.1, 1, 1.4], by: [0.18, 0.34, 0] },
+    { at: [2.7, -6.5, 9.6], reach: [1.2, 1, 1.6], by: [0.42, 0.62, -0.05] },
+    { at: [4, -3.7, 9], reach: [1.7, 1.3, 2.2], by: [0.1, 0.25, 0.32] },
   ],
   eyes: { size: 1.28, open: 0.5, iris: 0x7a4c28, rim: 0x24140c, irisSize: 0.52, pupilSize: 0.23, lashes: { out: 0.36, thickness: 0.2 }, lash: 0x120c0b },
   furs: [
@@ -40,7 +41,7 @@ const HEAD: HeadDesign = {
       depth: ([, y]) => 0.1 + 0.1 * smoothstep(-8, -10.5, y), hang: () => [0, -0.3, 0], tuft: hangingTufts(10),
     },
     {
-      grows: alongStroke({ from: 0.1, to: 3, height: (x) => -5.2 - 0.11 * x ** 1.9, half: (x) => 0.62 - 0.08 * x }), edge: [0, 0.7], furrows: 0.2, shade: 0.85, paint: { ...STUBBLE, deep: 0x33221a, colour: 0x3a2820 },
+      grows: alongStroke({ from: 0.1, to: 3, height: (x) => -5.2 - 0.075 * x ** 1.9, half: (x) => 0.62 - 0.08 * x }), edge: [0, 0.7], furrows: 0.2, shade: 0.85, paint: { ...STUBBLE, deep: 0x33221a, colour: 0x3a2820 },
       depth: () => 0.32, hang: ([x]) => [0.35 * Math.sign(x) * smoothstep(0.2, 1, Math.abs(x)), -0.35, 0.1], tuft: moustacheTufts,
     },
     {
