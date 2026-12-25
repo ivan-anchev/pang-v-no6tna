@@ -1,4 +1,4 @@
-import type { BufferGeometry } from 'three';
+import { BufferAttribute, BufferGeometry } from 'three';
 import type { Vec3 } from '../../../geometry/sdf';
 
 /** A surface as something to be modelled: every place on it once, however many vertices share it, and which places are next to it. */
@@ -13,6 +13,8 @@ export class Clay {
     readonly moves: readonly Float32Array[],
     /** Its triangles, as places. */
     readonly corners: Uint32Array,
+    /** Which place each vertex of the model it was made of is. */
+    readonly placeOf: Uint32Array,
   ) {
     [this.start, this.next] = neighbours(corners, at.length / 3);
   }
@@ -22,32 +24,7 @@ export class Clay {
     const { placeOf, vertices } = firstInEachPlace(positions);
     const gather = (values: ArrayLike<number>) => Float32Array.from({ length: vertices.length * 3 }, (_, i) => values[vertices[Math.floor(i / 3)]! * 3 + (i % 3)]!);
     const moves = (geometry.morphAttributes['position'] ?? []).map(({ array }) => gather(array));
-    return new Clay(gather(positions), moves, Uint32Array.from(geometry.index!.array, (vertex) => placeOf[vertex]!));
-  }
-
-  /** The triangles that `keep` a place, each cut into four. `spread` brings values along that every place of this one has. */
-  finer(keep: (place: number) => boolean): { clay: Clay; spread: (values: Float32Array) => Float32Array } {
-    const [known, parents]: [Map<number, number>, [number, number][]] = [new Map(), []];
-    const between = (a: number, b: number) => {
-      const key = Math.min(a, b) * this.count + Math.max(a, b);
-      if (!known.has(key)) known.set(key, parents.push([a, b]) - 1);
-      return known.get(key)!;
-    };
-    const corners: number[] = [];
-    for (let t = 0; t < this.corners.length; t += 3) {
-      const [a, b, c] = [this.corners[t]!, this.corners[t + 1]!, this.corners[t + 2]!];
-      if (!keep(a) && !keep(b) && !keep(c)) continue;
-      const [p, q, r, ab, bc, ca] = [between(a, a), between(b, b), between(c, c), between(a, b), between(b, c), between(c, a)];
-      corners.push(p, ab, ca, ab, q, bc, ca, bc, r, ab, bc, ca);
-    }
-    const spread = (values: Float32Array) => {
-      const size = values.length / this.count;
-      return Float32Array.from({ length: parents.length * size }, (_, i) => {
-        const [[a, b], axis] = [parents[Math.floor(i / size)]!, i % size];
-        return (values[a * size + axis]! + values[b * size + axis]!) / 2;
-      });
-    };
-    return { clay: new Clay(spread(this.at), this.moves.map(spread), Uint32Array.from(corners)), spread };
+    return new Clay(gather(positions), moves, Uint32Array.from(geometry.index!.array, (vertex) => placeOf[vertex]!), placeOf);
   }
 
   get count(): number {
@@ -124,4 +101,22 @@ function neighbours(corners: Uint32Array, count: number): [start: Uint32Array, n
   for (let t = 0; t < corners.length; t += 3)
     for (let c = 0; c < 3; c++) next[filled[corners[t + c]!]!++] = corners[t + ((c + 1) % 3)]!;
   return [start, next];
+}
+
+/** `clay` as a geometry with the ways his face can move, and with `extras` for each place. */
+export function toGeometry(clay: Clay, extras: Record<string, readonly [Float32Array, number]>): BufferGeometry {
+  const attribute = (values: Float32Array, size: number) => new BufferAttribute(Float32Array.from(values), size);
+  const normals = clay.normals(clay.at);
+  const geometry = new BufferGeometry();
+  geometry.setIndex(new BufferAttribute(clay.corners, 1));
+  geometry.setAttribute('position', attribute(clay.at, 3));
+  geometry.setAttribute('normal', attribute(normals, 3));
+  for (const [name, [values, size]] of Object.entries(extras)) geometry.setAttribute(name, attribute(values, size));
+  geometry.morphTargetsRelative = true;
+  geometry.morphAttributes['position'] = clay.moves.map((move) => attribute(move, 3));
+  geometry.morphAttributes['normal'] = clay.moves.map((move) => {
+    const moved = clay.normals(clay.at.map((value, i) => value + move[i]!));
+    return attribute(moved.map((value, i) => value - normals[i]!), 3);
+  });
+  return geometry;
 }

@@ -1,48 +1,42 @@
-import { DoubleSide, Mesh, MeshStandardMaterial, SphereGeometry, type BufferGeometry, type Material, type Object3D } from 'three';
+import { Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
 import type { ModelledHead, OwnHead } from '../../../character';
-import { rootsOf } from '../../../character/hair/packed';
+import { Strands } from '../../../character/hair/unpacked';
 import { FACE_MOVES } from '../../../character/head/face-moves';
 import { clamp, smoothstep, type Vec3 } from '../../../geometry/sdf';
-import { paintOf } from '../../drawing/colours';
+import { dot } from '../../../geometry/vec';
+import { linearOf, paintOf } from '../../drawing/colours';
 import { finish } from '../finished';
-import type { FinishedMesh } from '../hair/design';
+import type { FinishedMesh, HairDesign, Tie } from '../hair/design';
+import { grow } from '../hair/growth';
+import { modelLocks, type Hairs } from '../hair/locks';
 import { hairMaterial } from '../hair/material';
-import { modelSweptBack } from '../hair/swept-back';
-import { Clay } from './clay';
+import { Clay, toGeometry } from './clay';
+import { coloursOf, middleOf } from './colours';
 import type { HeadDesign } from './design';
-import { growFur, toGeometry } from './fur';
-import { modelLashes } from './lids';
+import { onto } from './face-hair';
 import { eyeMaterial, faceMaterial, softSkin } from './materials';
-import { Nearest } from './nearest';
 import { press } from './push';
 
-/** Models a head out of his own: the same face, smoothed until only its forms are left, pressed into shape, with new eyes and hair. */
+/** Models his own head as a film would: the same face without its pores, in soft paint, and his own hair in locks. */
 export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
   const { likeness } = his;
   const clay = Clay.of(likeness.skin);
-  const nearest = new Nearest(clay.at);
-  const roots = Object.fromEntries(Object.entries(likeness.strands).map(([region, strands]) => [region, rootsOf(strands)]));
-  const lashes = placesOf(roots['brows']!, nearest).filter((_, i) => isUpperLash(roots['brows']!, i));
-  const beard = coverOf(clay, roots['beard']!, nearest);
+  const before = clay.at.slice();
+  const growing = design.hair.map(({ from }) => hairsOf(his, from, clay));
   const features = featuresOf(likeness.eyes);
-
-  clay.at.set(clay.smooth(clay.at, design.smoothed, (i) => 0.55 * features.plain(clay.place(i))));
+  clay.at.set(clay.smooth(clay.at, design.smoothed, (i) => 0.5 * features.plain(clay.place(i))));
   openLids(clay, design.eyes.open);
   press(clay, design.pushes);
 
-  const covers = design.furs.map(({ grows }) => (typeof grows === 'function' ? Float32Array.from({ length: clay.count }, (_, i) => grows(clay.place(i))) : clay.smooth(beard, grows.asHisBeard, () => 0.9)));
-  const tone = paintedOn(clay, design, covers, features.lips);
-  const face = toGeometry(clay, clay.at, { aTone: [tone, 4] });
-  const furs = design.furs.map((fur, i) => ({ geometry: growFur(clay, { ...fur, cover: covers[i]! }), material: hairMaterial(fur.paint) }));
-  const lash = new MeshStandardMaterial({ color: design.eyes.lash, roughness: 0.7, side: DoubleSide });
-  const skins: { geometry: BufferGeometry; material: Material }[] = [
-    { geometry: face, material: faceMaterial(design.skin) },
-    ...furs,
-    ...likeness.eyes.map(({ position }) => ({ geometry: modelLashes(clay, lashes, position.toArray(), design.eyes.lashes), material: lash })),
-  ];
-  const { middle, swept, paint, tied } = design.hair;
-  const hair = new Mesh(modelSweptBack(swept, { middle, points: clay.at, roots: roots['scalp']! }), hairMaterial(paint));
-  const head = { skins, eyes: likeness.eyes.map((eye) => modelEye(eye, design)), fittings: [hair, ...tied(his, paint), ...insideMouth(his)] };
+  const paint = paintedOn(clay, his, design, features.sockets);
+  const skins = [{ geometry: toGeometry(clay, { aPaint: [paint, 3], aTone: [toneOf(clay, his, features.lips), 3] }), material: faceMaterial(design.skin) }];
+  const hair: FinishedMesh[] = [];
+  const putOn = onto({ before, clay, paint });
+  design.hair.forEach((each, i) => {
+    if (each.onFace !== undefined) skins.push({ geometry: modelLocks(putOn(growing[i]!, each.onFace), each), material: hairMaterial(each.paint) });
+    else hair.push(new Mesh(modelLocks(growing[i]!, each), hairMaterial(each.paint, typeof each.from === 'string' ? his.carries[each.from] : undefined)));
+  });
+  const head = { skins, eyes: likeness.eyes.map((eye) => modelEye(eye, design)), fittings: [...hair, ...insideMouth(his), ...(design.tie ? [modelTie(design.tie)] : [])] };
   for (const { material } of skins) finish(material);
   for (const part of [...head.eyes, ...head.fittings]) {
     finish(part.material);
@@ -52,26 +46,26 @@ export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
   return head;
 }
 
-const placesOf = (points: Float32Array, nearest: Nearest) => (
-  Array.from({ length: points.length / 3 }, (_, i) => nearest.to([points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!]) ?? 0)
-);
-
-/** Lashes and brows come in one bundle. The roots of the upper lashes lie in a bow above the lower ones. */
-function isUpperLash(roots: Float32Array, i: number): boolean {
-  const [x, y] = [Math.abs(roots[i * 3]!) - 3.08, roots[i * 3 + 1]!];
-  return y < 0.5 && y > -0.2 - 0.06 * x * x;
+function hairsOf({ likeness }: OwnHead, from: HairDesign['from'], clay: Clay): Hairs {
+  if (typeof from !== 'string') return grow(clay, from);
+  const strands = likeness.strands[from];
+  if (!strands) throw new Error(`hair.pack has no "${from}"`);
+  return new Strands(strands);
 }
 
 function featuresOf(eyes: readonly Object3D[]) {
   const middles = eyes.map(({ position }) => position);
-  const lips = ([x, y, z]: Vec3) => smoothstep(1.12, 0.9, Math.hypot(x / 2.75, (y + 6.65 - 0.03 * x * x) / 0.95)) * smoothstep(7.5, 8.5, z);
   return {
-    lips,
-    /** Where nothing would be lost if it were level: not round his eyes and lips. */
-    plain: (at: Vec3) => {
-      const eye = Math.min(...middles.map(({ x, y, z }) => Math.hypot(at[0] - x, (at[1] - y) * 1.3, at[2] - z)));
-      const mouth = Math.hypot(at[0] / 3, (at[1] + 6.6) / 1.4, (at[2] - 10) / 3);
-      return Math.min(0.12 + 0.88 * smoothstep(1.9, 3, eye), 0.2 + 0.8 * smoothstep(0.8, 1.5, mouth));
+    lips: ([x, y, z]: Vec3) => smoothstep(1.12, 0.9, Math.hypot(x / 2.75, (y + 6.65 - 0.03 * x * x) / 0.95)) * smoothstep(7.5, 8.5, z),
+    /** Under and beside his eyes, clear of his brows. */
+    sockets: ([x, y, z]: Vec3) => smoothstep(1, 0.6, Math.min(...middles.map((middle) => Math.hypot((x - middle.x) / 3.4, (y - middle.y + 0.9) / 2.2)))) * smoothstep(5, 7, z) * smoothstep(0.7, 0.3, y),
+    /** Where nothing would be lost if it were level: not round his eyes, nose, lips and ears. */
+    plain: ([x, y, z]: Vec3) => {
+      const eye = Math.min(...middles.map((middle) => Math.hypot(x - middle.x, (y - middle.y) * 1.3, z - middle.z)));
+      const nose = Math.hypot(x / 2.4, (y + 1.5) / 3.6, (z - 11) / 3.4);
+      const mouth = Math.hypot(x / 3.2, (y + 6.6) / 1.6, (z - 10) / 3);
+      const ear = smoothstep(7.4, 6.8, Math.abs(x));
+      return ear * Math.min(0.1 + 0.9 * smoothstep(1.9, 3, eye), 0.12 + 0.88 * smoothstep(0.8, 1.4, nose), 0.2 + 0.8 * smoothstep(0.8, 1.5, mouth));
     },
   };
 }
@@ -85,27 +79,29 @@ function openLids(clay: Clay, share: number): void {
   }
 }
 
-/** How thickly his own hair grows at every place, from 0 to 1. */
-function coverOf(clay: Clay, roots: Float32Array, nearest: Nearest): Float32Array {
-  const counts = new Float32Array(clay.count);
-  for (const place of placesOf(roots, nearest)) counts[place]!++;
-  const even = clay.smooth(counts, 8, () => 0.9);
-  const usual = Float32Array.from(even).filter((count) => count > 0.05).sort();
-  const thick = usual[Math.floor(usual.length * 0.6)]!;
-  return even.map((count) => clamp(count / thick, 0, 1));
+const isForehead = ([x, y, z]: Vec3) => Math.abs(x) < 3 && y > 4 && y < 6 && z > 6;
+
+/** His own colours, brought to what his skin is to be on the whole. */
+function paintedOn(clay: Clay, { likeness }: OwnHead, { skin }: HeadDesign, sockets: (at: Vec3) => number): Float32Array {
+  const own = coloursOf(clay, likeness.skin, likeness.albedo, 3);
+  const [usual, wanted] = [middleOf(own, clay, isForehead), linearOf(skin.skin)];
+  const paint = own.map((value, i) => (value * wanted[i % 3]!) / usual[i % 3]!);
+  const bare = luminance(wanted);
+  for (let place = 0; place < clay.count; place++) {
+    const lit = luminance([paint[place * 3]!, paint[place * 3 + 1]!, paint[place * 3 + 2]!]);
+    const lifted = Math.max(1, bare / lit) ** ((1 - skin.shade) * sockets(clay.place(place)));
+    for (let axis = 0; axis < 3; axis++) paint[place * 3 + axis]! *= lifted;
+  }
+  return paint;
 }
 
-function paintedOn(clay: Clay, { flush, furs }: HeadDesign, covers: readonly Float32Array[], lips: (at: Vec3) => number): Float32Array {
-  const tone = new Float32Array(clay.count * 4);
-  for (let i = 0; i < clay.count; i++) {
-    const at = clay.place(i);
-    const flushed = flush.reduce((most, spot) => {
-      const away = at.reduce((sum, value, axis) => sum + (((axis === 0 ? Math.abs(value) : value) - spot.at[axis]!) / spot.reach[axis]!) ** 2, 0);
-      return most + (1 - most) * spot.share * Math.exp(-away);
-    }, 0);
-    const shaded = furs.reduce((most, fur, f) => Math.max(most, fur.shade * smoothstep(fur.edge[0] - 0.1, fur.edge[1], covers[f]![i]!)), 0);
-    tone.set([flushed, lips(at), shaded, 1], i * 4);
-  }
+const luminance = (colour: Vec3) => dot(colour, [0.2126, 0.7152, 0.0722]);
+
+/** What `faceMaterial` reads besides the paint. */
+function toneOf(clay: Clay, { likeness }: OwnHead, lips: (at: Vec3) => number): Float32Array {
+  const surface = likeness.skin.getAttribute('_surface');
+  const tone = new Float32Array(clay.count * 3);
+  clay.placeOf.forEach((place, vertex) => tone.set([lips(clay.place(place)), surface.getY(vertex), clamp(surface.getZ(vertex) * 8, 0, 1)], place * 3));
   return tone;
 }
 
@@ -120,4 +116,11 @@ function modelEye({ position, userData }: Object3D, { eyes }: HeadDesign): Finis
 function insideMouth({ likeness }: OwnHead): FinishedMesh[] {
   const gums = softSkin(paintOf(0x7a2f2c), paintOf(0).x);
   return [new Mesh(likeness.teeth.clone(), new MeshStandardMaterial({ color: 0xcfc4b4, roughness: 0.4 })), new Mesh(likeness.gums.clone(), gums)];
+}
+
+function modelTie({ at, way, radius, thickness, colour }: Tie): FinishedMesh {
+  const tie = new Mesh(new TorusGeometry(radius, thickness, 12, 40), new MeshStandardMaterial({ color: colour, roughness: 0.8 }));
+  tie.position.set(...at);
+  tie.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...way).normalize());
+  return tie;
 }

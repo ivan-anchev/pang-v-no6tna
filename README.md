@@ -145,10 +145,10 @@ To add a look, write its folder in `src/looks/` and give it a line in `src/looks
 
 #### Animated film
 
-`film/men/` has one file per man, and it holds everything there is to say about how he is designed: his proportions and colours, where his face is pressed into shape, his eyes, and how his hair, beard and brows run. The rest of `film/` does the modelling, while the page loads:
+`film/men/` has one file per man, and it holds everything there is to say about how he is designed: his proportions and colours, where his face is pressed a little more into shape, his eyes, and what his hair, beard and brows are modelled in. The rest of `film/` does the modelling, while the page loads:
 
-- `head/` starts from the shape of his own face and uses none of the photo on it. It smooths that until only the large forms are left, then presses it into shape as if with a thumb. Beard, moustache and brows grow out of the same surface as soft masses with a clean edge, so they move with his expressions.
-- `hair/` combs one modelled sheet of heavy locks from his hairline back to where it is tied, and adds a bun or a ponytail.
+- `head/` keeps the shape of his own face, because that is what makes him himself. It takes out the pores and small bumps, paints it with his own colours evened out by a broad brush, and presses in a smile. No press moves anything further than about 3% of the height of his head, and his eyes are at most 8% bigger than his own.
+- `hair/` models locks along his own hairs, in up to three sizes: they grow where his do, run the way his do and take their colour. Beard, moustache and brows are the same thing, only finer. They take on some of the colour of the skin under them, so that they thin out at the edge, and they move with his expressions.
 - `swell.ts` thickens clothes and small things, and gives him bigger shoes that stay on the floor.
 
 ### Loading

@@ -143,16 +143,3 @@ function shuffled(count: number, random: () => number): number[] {
   }
   return order;
 }
-
-/** Where every hair grows out of him, in centimetres: a fair sample of where he has hair and where not. */
-export function rootsOf({ points, corner, size, strandCount, pointsPerStrand }: PackedStrands): Float32Array {
-  const most = 2 ** POSITION_BITS - 1;
-  const roots = new Float32Array(strandCount * 3);
-  for (let strand = 0; strand < strandCount; strand++) {
-    const [low, high] = [points[strand * pointsPerStrand * 2]!, points[strand * pointsPerStrand * 2 + 1]!];
-    [low & most, (low >>> 14) & most, (low >>> 28) | ((high & 0x3ff) << 4)].forEach((share, axis) => {
-      roots[strand * 3 + axis] = corner[axis]! + (share / most) * size[axis]!;
-    });
-  }
-  return roots;
-}

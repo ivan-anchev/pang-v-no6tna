@@ -12,7 +12,7 @@ const SKIN_BOUNCE = 0.4;
 
 const cast = (part: Part): Figure => ({ draw: drawMan(part), shape: { ...part.shape, remodel: (his) => modelHead(his, part.head) } });
 
-/** A 3D animated film: men modelled from big simple forms, with hair in heavy locks, thick soft clothes, and warm light against cool. */
+/** A 3D animated film: men who still look like themselves, with clean painted skin, hair in locks, thick soft clothes, and warm light against cool. */
 export const FILM: Look = {
   draw: drawModelled,
   // For anybody who has no part in it yet.

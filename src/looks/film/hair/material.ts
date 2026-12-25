@@ -8,11 +8,13 @@ import { reflected } from '../../../character/materials/lighting';
 import type { Carry } from '../../../character/materials/hair';
 import { movedFrom } from '../../../character/materials/moved-from';
 import { valueNoise } from '../../../character/materials/surface';
-import { paintOf } from '../../drawing/colours';
+import { paintOf, vivid } from '../../drawing/colours';
 
 export interface HairPaint {
-  /** Where the light finds it, and deep between the locks. */
-  colour: number;
+  /** How many times lighter and richer than on his photos it is. */
+  lighter: number;
+  richer: number;
+  /** How dark it is deep between the locks, against their backs. */
   deep: number;
   /** Of the band of light across it. */
   sheen: number;
@@ -21,10 +23,12 @@ export interface HairPaint {
   /** Fine lines along a lock, and how deep they are cut, in centimetres. */
   strands: number;
   cut: number;
+  /** How much of the light from all round reaches in between the locks. */
+  shade: number;
 }
 
 /** Hair as a sculptor makes it: solid locks with fine lines combed into them, and one soft band of light. */
-export function hairMaterial({ colour, deep, sheen, shine, strands, cut }: HairPaint, carry?: Carry): MeshPhysicalNodeMaterial {
+export function hairMaterial({ lighter, richer, deep, sheen, shine, strands, cut, shade }: HairPaint, carry?: Carry): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.72, ior: 1.3, side: DoubleSide });
   const lock = attribute<'vec3'>('aLock', 'vec3');
   const [across, along, raised] = [lock.x, lock.y, lock.z];
@@ -34,8 +38,8 @@ export function hairMaterial({ colour, deep, sheen, shine, strands, cut }: HairP
   const height = lines.mul(cut).mul(smoothstep(0, 0.25, raised));
   const facing = scored(normalView, height);
   material.normalNode = facing;
-  material.colorNode = mix(paintOf(deep), paintOf(colour), smoothstep(0.02, 0.6, raised)).mul(mix(0.78, 1.16, lines));
-  material.aoNode = mix(0.6, 1, smoothstep(0, 0.55, raised));
+  material.colorNode = vivid(attribute<'vec3'>('aTint', 'vec3'), richer, lighter).mul(mix(deep, 1, smoothstep(0, 0.7, raised))).mul(mix(0.75, 1.2, lines));
+  material.aoNode = mix(shade, 1, smoothstep(0, 0.55, raised));
   if (carry) material.positionNode = carriedBy(carry);
   material.setupLightingModel = () => new CombedLight({ facing, lines, raised, sheen: paintOf(sheen).mul(shine) });
   return material;
