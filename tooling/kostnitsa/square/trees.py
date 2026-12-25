@@ -274,7 +274,7 @@ def build(collection) -> None:
         ((-43, 92), 9, 4.6, dark), ((-49, 97), 12, 5.6, dark), ((-56, 90), 11, 5.6, dark), ((-62, 84), 13, 6, fresh), ((69, 58), 12, 5.6, fresh), ((70, 50), 14, 6.4, dark),
         ((60, 36), 13, 6.2, fresh), ((52, 12), 9, 4.2, dark), ((52, -4), 8, 3.8, fresh), ((52, -18), 9, 4.2, dark),
         # Bushes that have grown up between the spruces.
-        ((-27.6, 53.5), 4.6, 2.3, olive), ((-41, 52), 5.6, 2.6, olive), ((2.8, 44), 3.4, 1.6, olive),
+        ((-27.6, 53.5), 4.6, 2.3, olive), ((-39.8, 48.4), 5.2, 2.5, olive), ((2.8, 44), 3.4, 1.6, olive),
         # An avenue in front of the houses on the left.
         ((-52, 44), 10, 4.6, dark), ((-50, 32), 9, 4.2, fresh), ((-49, 18), 9, 4.2, dark), ((-48, 5), 8.5, 4.0, dark), ((-47, -9), 9, 4.2, fresh), ((-46, -23), 9, 4.2, dark),
         # The park behind the camera.
