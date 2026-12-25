@@ -1,7 +1,7 @@
-import { Matrix4 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Blinking } from './blinking';
-import { lookingAhead } from './face';
+import { turnTowards } from './face';
 
 const FRAME = 1 / 60;
 
@@ -32,19 +32,26 @@ describe('blinking', () => {
 });
 
 describe('his eyes', () => {
-  it('stay on whoever is in front of him while his head turns', () => {
-    const [yaw, pitch] = lookingAhead(new Matrix4().makeRotationY(0.25));
+  const OTHER = new Vector3(0, 1.72, 1.6);
+
+  it('stay on the other man while his head turns', () => {
+    const [yaw, pitch] = turnTowards(OTHER, new Matrix4().makeRotationY(0.25));
     expect(yaw).toBeCloseTo(-0.25, 1);
     expect(Math.abs(pitch)).toBeLessThan(0.1);
   });
 
   it('look up from under his brow when he ducks his chin', () => {
-    const [, pitch] = lookingAhead(new Matrix4().makeRotationX(0.2));
+    const [, pitch] = turnTowards(OTHER, new Matrix4().makeRotationX(0.2));
     expect(pitch).toBeGreaterThan(0.1);
   });
 
+  it('go down to a man on the floor', () => {
+    const [, pitch] = turnTowards(new Vector3(0, 0.3, 1.6), new Matrix4());
+    expect(pitch).toBeLessThan(-0.25);
+  });
+
   it('turn no further than eyes can', () => {
-    const [yaw] = lookingAhead(new Matrix4().makeRotationY(-1.4));
+    const [yaw] = turnTowards(OTHER, new Matrix4().makeRotationY(-1.4));
     expect(yaw).toBeLessThan(0.6);
   });
 });

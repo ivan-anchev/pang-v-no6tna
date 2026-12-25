@@ -7,7 +7,7 @@ import {
 import { reliefHeight, reliefSlope, tiltBySlope, triplanar, valueNoise } from './surface';
 import type { BodyHair } from './body-hair';
 import type { HandMarks } from './hands';
-import { litShare, reflected, shineOff } from './lighting';
+import { litShare, reflected, shineOff, untinted } from './lighting';
 import { movedFrom, type Moving } from './moved-from';
 
 /** What every material of his skin is called, for whoever marks it. */
@@ -102,8 +102,10 @@ function modelled(): SkinTraits {
 /** How modelled skin differs from place to place, more finely than its vertices can say: blood nearer the surface here than there, and a few freckles. */
 function blotches(): Node<'vec3'> {
   const blood = valueNoise(positionGeometry.mul(95)).mul(0.6).add(valueNoise(positionGeometry.mul(270)).mul(0.4)).sub(0.5);
+  const [broad, along] = [valueNoise(positionGeometry.mul(vec3(34, 22, 34)).add(11)), valueNoise(positionGeometry.mul(14).add(3))];
+  const flushed = broad.mul(0.6).add(along.mul(0.4)).sub(0.5);
   const freckles = smoothstep(0.8, 1, valueNoise(positionGeometry.mul(850).add(31))).mul(smoothstep(0.5, 0.8, valueNoise(positionGeometry.mul(24).add(7))));
-  return vec3(1).sub(vec3(0.05, 0.26, 0.24).mul(blood)).sub(vec3(0.12, 0.18, 0.2).mul(freckles));
+  return vec3(1).sub(vec3(0.05, 0.26, 0.24).mul(blood)).sub(vec3(0.07, 0.22, 0.2).mul(flushed)).sub(vec3(0.12, 0.18, 0.2).mul(freckles));
 }
 
 function photographed({ albedo }: Face): SkinTraits {
@@ -134,13 +136,13 @@ class SkinLighting extends PhysicalLightingModel {
     const [grain, broad] = [dot(normalView, toLight), dot(normalViewGeometry, toLight)];
     // Blue stops at the surface; red spreads under it and softens both relief and shadow edges.
     const facing = vec3(mix(grain, broad, 0.85), mix(grain, broad, 0.5), mix(grain, broad, 0.3));
-    const wrap = vec3(0.24, 0.11, 0.07);
+    const wrap = vec3(0.2, 0.12, 0.09);
     const lit = clamp(facing.add(wrap).div(wrap.add(1)), 0, 1);
     directDiffuse.addAssign(light.mul(lit).mul(lit).mul(wrap.add(1)).mul(diffuseColor.rgb).mul(1 / Math.PI));
 
     const straightThrough = pow(clamp(dot(positionViewDirection, normalize(toLight.add(normalViewGeometry.mul(0.35))).negate()), 0, 1), 2.5);
     const through = straightThrough.add(clamp(broad.negate(), 0, 1).mul(0.25));
-    directDiffuse.addAssign(light.mul(through).mul(this.traits.translucency).mul(vec3(0.5, 0.09, 0.045)));
+    directDiffuse.addAssign(light.mul(through).mul(this.traits.translucency).mul(this.traits.open).mul(vec3(0.5, 0.09, 0.045)));
 
     const highlight = (rough: Node<'float'>) => shineOff(normalView, toLight, rough);
     const oily = max(roughness.mul(0.6), 0.27);
@@ -161,13 +163,8 @@ class SkinLighting extends PhysicalLightingModel {
   }
 }
 
-/** The same amount of light in the colour of the skin. What skin throws onto skin grows redder at every turn, far past what shows on a real face. */
-function untinted(light: Node<'vec3'>): Node<'vec3'> {
-  return diffuseColor.rgb.mul(luminance(light).div(max(luminance(diffuseColor.rgb), 1e-3)));
-}
-
 /** The light that reaches skin, with a warm edge to every shadow: under the skin, red light carries on past it. */
 function scattered(input: LightingModelDirectInput): Node<'vec3'> {
   const share = litShare(input);
-  return (input.lightColor as Node<'vec3'>).mul(vec3(pow(share, -0.12), 1, pow(share, 0.05)));
+  return (input.lightColor as Node<'vec3'>).mul(vec3(pow(share, -0.055), 1, pow(share, 0.03)));
 }

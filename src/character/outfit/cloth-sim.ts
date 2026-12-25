@@ -3,12 +3,10 @@ import { vertexNormals } from '../../geometry/topology';
 import type { ClothLinks, Links } from './cloth-links';
 import { keepOffFloor } from './contact';
 
-/** A tapered capsule the cloth must stay outside of, with last step's ends so contacts can drag cloth along. */
+/** A tapered capsule the cloth must stay outside of. */
 export interface Collider {
   from: Float64Array;
   to: Float64Array;
-  previousFrom: Float64Array;
-  previousTo: Float64Array;
   fromRadius: number;
   toRadius: number;
   /** Which limb this is; cloth of another limb keeps extra clearance for that limb's own sleeve. */
@@ -29,16 +27,32 @@ interface ClothSetup {
   limb: Uint8Array;
 }
 
+/** How cloth lay and moved at a moment, to go on from later. */
+export interface ClothState {
+  positions: Float32Array;
+  velocities: Float32Array;
+  metInOrder: ReadonlyMap<number, boolean>;
+}
+
 const TIME_STEP = 1 / 60;
-/** Softer than real: a few hundred steps can't settle stiff fabric under its full weight. */
-const GRAVITY = 3;
-const ITERATIONS = 10;
-const BEND_STIFFNESS = 0.22;
-const COMPRESSION_STIFFNESS = 0.85;
-const VELOCITY_KEPT = 0.88;
-const FRICTION = 0.55;
+/**
+ * Each step is cut into this many, and every link is satisfied once in each. Threads settle at their own length that way, and
+ * the cloth hangs with its full weight. Over one long step the same work leaves it stretchy, and round like something blown up.
+ */
+const SUBSTEPS = 14;
+const SUBSTEP = TIME_STEP / SUBSTEPS;
+const GRAVITY = 9.81;
+const BEND_STIFFNESS = 0.05;
+const COMPRESSION_STIFFNESS = 0.9;
+/** How much of its speed cloth keeps from one step to the next. */
+const VELOCITY_KEPT = 0.9;
+const VELOCITY_KEPT_PER_SUBSTEP = VELOCITY_KEPT ** (1 / SUBSTEPS);
+/** The share of its way along his body that cloth pressed against it is held back, each substep. */
+const FRICTION = 0.03;
 const CLEARANCE = 0.005;
 const OTHER_LIMB_CLEARANCE = 0.014;
+/** How far cloth gets from where the body carries it, in metres. Beyond that it isn't loose, but has come off over the end of a limb. */
+const STRAYS = 0.18;
 /** Further than cloth ever moves against the body in one step, clearances included, in metres. */
 const STEP_REACH = 0.06;
 
@@ -73,12 +87,22 @@ export class ClothSim {
   private readonly previous: Float32Array;
   private readonly velocities: Float32Array;
   /** Which way round the vertices of each facing pair were when they met. Cloth that has slipped through itself is put back by it. */
-  private metInOrder = new Map<number, boolean>();
+  private metInOrder: ReadonlyMap<number, boolean> = new Map();
 
   constructor(private readonly setup: ClothSetup) {
     this.positions = setup.positions.slice();
     this.previous = setup.positions.slice();
     this.velocities = new Float32Array(setup.positions.length);
+  }
+
+  get state(): ClothState {
+    return { positions: this.positions.slice(), velocities: this.velocities.slice(), metInOrder: this.metInOrder };
+  }
+
+  set state({ positions, velocities, metInOrder }: ClothState) {
+    this.positions.set(positions);
+    this.velocities.set(velocities);
+    this.metInOrder = metInOrder;
   }
 
   /** Moves the cloth with the skinned shape it is worn on; `anchors` is where that shape is now. */
@@ -89,25 +113,25 @@ export class ClothSim {
   step(anchors: Float32Array, colliders: readonly Collider[]): void {
     const { stretch, bend, body, firmness } = this.setup.links;
     const contacts = colliders.map((collider): Contact => ({ collider, near: this.nearTo(collider) }));
-    this.predict();
     const meetings = this.meeting();
-    for (let i = 0; i < ITERATIONS; i++) {
+    for (let i = 0; i < SUBSTEPS; i++) {
+      this.predict();
       satisfy(this.positions, stretch, 1, COMPRESSION_STIFFNESS);
       satisfy(this.positions, bend, BEND_STIFFNESS, BEND_STIFFNESS);
       resistFolding(this.positions, body, firmness);
       keepApart(this.positions, meetings);
       this.holdSeams(anchors);
-      if (i % 3 === 0) this.collide(contacts);
+      this.keepOn(anchors);
+      this.collide(contacts, anchors);
+      this.updateVelocities();
     }
-    this.collide(contacts);
-    this.updateVelocities();
   }
 
   private predict(): void {
     const { positions, previous, velocities } = this;
     previous.set(positions);
-    for (let i = 0; i < positions.length; i++) positions[i]! += velocities[i]! * TIME_STEP;
-    for (let i = 1; i < positions.length; i += 3) positions[i]! -= GRAVITY * TIME_STEP * TIME_STEP;
+    for (let i = 0; i < positions.length; i++) positions[i]! += velocities[i]! * SUBSTEP;
+    for (let i = 1; i < positions.length; i += 3) positions[i]! -= GRAVITY * SUBSTEP * SUBSTEP;
   }
 
   private holdSeams(anchors: Float32Array): void {
@@ -116,6 +140,19 @@ export class ClothSim {
       const hold = setup.hold[v]!;
       if (hold === 0) continue;
       for (let i = v * 3; i < v * 3 + 3; i++) positions[i]! += (anchors[i]! - positions[i]!) * hold;
+    }
+  }
+
+  /** Threads don't stretch, so a shirt hitched up by a raised arm would go on over the shoulder. */
+  private keepOn(anchors: Float32Array): void {
+    const { positions } = this;
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y, z] = [positions[i]! - anchors[i]!, positions[i + 1]! - anchors[i + 1]!, positions[i + 2]! - anchors[i + 2]!];
+      const strayed = Math.hypot(x, y, z);
+      if (strayed <= STRAYS) continue;
+      positions[i] = anchors[i]! + (x * STRAYS) / strayed;
+      positions[i + 1] = anchors[i + 1]! + (y * STRAYS) / strayed;
+      positions[i + 2] = anchors[i + 2]! + (z * STRAYS) / strayed;
     }
   }
 
@@ -161,8 +198,11 @@ export class ClothSim {
     return across;
   }
 
-  private collide(contacts: readonly Contact[]): void {
-    for (const contact of contacts) this.pushOutOf(contact);
+  private collide(contacts: readonly Contact[], anchors: Float32Array): void {
+    for (const contact of contacts) {
+      this.keepOnItsSide(contact, anchors);
+      this.pushOutOf(contact);
+    }
     keepOffFloor(this.positions);
   }
 
@@ -183,6 +223,27 @@ export class ClothSim {
     return Uint32Array.from(near);
   }
 
+  /**
+   * Brings cloth back that is on the far side of its own limb from where it is worn. Squeezed between his belly and a thigh
+   * folded up against it, the front of his trousers would be pressed through the thigh and come out behind.
+   */
+  private keepOnItsSide({ collider: c, near }: Contact, anchors: Float32Array): void {
+    if (c.limb === 0) return;
+    const { positions, setup: { limb } } = this;
+    const across = acrossFrom(c);
+    for (const v of near) {
+      if (limb[v] !== c.limb) continue;
+      const here = across(positions, v), worn = across(anchors, v);
+      const along = here.x * worn.x + here.y * worn.y + here.z * worn.z;
+      if (along >= 0) continue;
+      // Only as far as the middle of the limb: from there it is pushed out the right way.
+      const back = 1e-3 - along / worn.length;
+      positions[v * 3]! += (worn.x / worn.length) * back;
+      positions[v * 3 + 1]! += (worn.y / worn.length) * back;
+      positions[v * 3 + 2]! += (worn.z / worn.length) * back;
+    }
+  }
+
   private pushOutOf({ collider: c, near }: Contact): void {
     const { positions, previous, setup } = this;
     const ax = c.from[0]!, ay = c.from[1]!, az = c.from[2]!;
@@ -200,11 +261,9 @@ export class ClothSim {
       if (distanceSquared >= radius * radius || distanceSquared === 0) continue;
       const push = radius / Math.sqrt(distanceSquared) - 1;
       for (let axis = 0; axis < 3; axis++) {
-        const fromMove = c.from[axis]! - c.previousFrom[axis]!;
-        const surfaceMove = fromMove + (c.to[axis]! - c.previousTo[axis]! - fromMove) * t;
         const normal = axis === 0 ? nx : axis === 1 ? ny : nz;
         const pushed = positions[i + axis]! + normal * push;
-        positions[i + axis] = pushed - (pushed - previous[i + axis]! - surfaceMove) * FRICTION * 0.2;
+        positions[i + axis] = pushed - (pushed - previous[i + axis]!) * FRICTION;
       }
     }
   }
@@ -212,8 +271,21 @@ export class ClothSim {
   private updateVelocities(): void {
     const { positions, previous, velocities } = this;
     for (let i = 0; i < positions.length; i++)
-      velocities[i] = ((positions[i]! - previous[i]!) / TIME_STEP) * VELOCITY_KEPT;
+      velocities[i] = ((positions[i]! - previous[i]!) / SUBSTEP) * VELOCITY_KEPT_PER_SUBSTEP;
   }
+}
+
+/** Finds how far from the axis of a limb a vertex is, and which way. */
+function acrossFrom({ from, to }: Collider) {
+  const [ax, ay, az] = [from[0]!, from[1]!, from[2]!];
+  const [dx, dy, dz] = [to[0]! - ax, to[1]! - ay, to[2]! - az];
+  const lengthSquared = dx * dx + dy * dy + dz * dz;
+  return (positions: Float32Array, v: number) => {
+    const [px, py, pz] = [positions[v * 3]! - ax, positions[v * 3 + 1]! - ay, positions[v * 3 + 2]! - az];
+    const t = clamp((px * dx + py * dy + pz * dz) / lengthSquared, 0, 1);
+    const [x, y, z] = [px - dx * t, py - dy * t, pz - dz * t];
+    return { x, y, z, length: Math.hypot(x, y, z) };
+  };
 }
 
 function distance(positions: Float32Array, a: number, b: number): number {

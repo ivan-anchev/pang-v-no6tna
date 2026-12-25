@@ -11,7 +11,7 @@ import type { FaceMove } from '../src/character/head/face-moves';
 import type { LooseStrands } from '../src/character/hair/packed';
 
 const { module: { packStrands } } = await runnerImport<typeof import('../src/character/hair/packed')>('./src/character/hair/packed.ts');
-const { module: { writePack } } = await runnerImport<typeof import('../src/character/pack-file')>('./src/character/pack-file.ts');
+const { module: { writeSmallPack } } = await runnerImport<typeof import('../src/character/small-pack')>('./src/character/small-pack.ts');
 const { module: { createRandom } } = await runnerImport<typeof import('../src/geometry/noise')>('./src/geometry/noise.ts');
 
 const [fighter] = process.argv.slice(2);
@@ -22,7 +22,7 @@ const glb = await readFile(join(folder, 'hair.glb'));
 const { scene } = await new GLTFLoader().parseAsync(new Uint8Array(glb).buffer, '');
 const random = createRandom(5);
 const regions = scene.children.filter((child) => child instanceof Mesh);
-const pack = writePack(Object.fromEntries(regions.map((mesh) => [mesh.name, packStrands(looseStrands(mesh), random)])));
+const pack = await writeSmallPack(Object.fromEntries(regions.map((mesh) => [mesh.name, packStrands(looseStrands(mesh), random)])));
 await writeFile(join(folder, 'hair.pack'), pack);
 console.log(`hair.pack: ${(pack.byteLength / 1e6).toFixed(1)} MB, from ${(glb.byteLength / 1e6).toFixed(1)} MB`);
 

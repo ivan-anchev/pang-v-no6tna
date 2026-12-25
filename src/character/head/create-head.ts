@@ -9,6 +9,7 @@ import { coarserTriangles } from '../../geometry/coarser';
 import { createHair } from '../hair/create-hair';
 import { letPageDraw } from '../let-page-draw';
 import { HairOnFace } from '../materials/hair';
+import { createTearMaterial } from '../materials/tear';
 import { createSkinMaterial } from '../materials/skin';
 import { skinRelief } from '../materials/textures';
 import { cheekShare } from './cheeks';
@@ -55,7 +56,7 @@ export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin
     return createHair(strands, hairLook, onFace);
   });
   return {
-    fittings: new Group().add(...eyes.map(({ object }) => object), insideMouth, ...hair, ...worn),
+    fittings: new Group().add(...eyes.map(({ object }) => object), new Mesh(likeness.tears, createTearMaterial()), insideMouth, ...hair, ...worn),
     insideMouth,
     detail,
     followers: [new Face({ skin, eyes }), cheeks, onFace, ...followers],

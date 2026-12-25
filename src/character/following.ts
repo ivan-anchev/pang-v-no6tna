@@ -1,4 +1,4 @@
-import type { Matrix4 } from 'three';
+import type { Matrix4, Vector3 } from 'three';
 import type { Expression } from './head/face-moves';
 import type { Pose } from './rig/pose';
 
@@ -9,6 +9,8 @@ export interface Stance {
   pose: Pose;
   /** The face his pose asks for, and his blinking on top. */
   expression: Expression;
+  /** What he looks at, in the space he walks about in, or straight ahead. */
+  gaze: Vector3 | null;
 }
 
 /** Something on or round him that takes its time to go where his body goes. */

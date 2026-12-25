@@ -10,10 +10,10 @@ import { BONE_INDEX, BONE_NAMES } from '../rig/skeleton';
 import { skinPositions, unskinPositions, type SkinWeights } from '../rig/skinning';
 import type { PartGeometry } from '../skinned-part';
 import { linkCloth, type ClothLinks, type Fabric } from './cloth-links';
-import { ClothSim, type Collider } from './cloth-sim';
+import { ClothSim, type ClothState, type Collider } from './cloth-sim';
 import { isUnderTrousers, keepOffFloor, limbOf, pushes } from './contact';
 import { evenEdges } from './even-edges';
-import { evenHems, pressFlat, relaxStrain } from './finishing';
+import { evenHems, pressFlat } from './finishing';
 import { keepOutside } from './keep-outside';
 import { foldOpenings, type Lip } from './openings';
 import type { GarmentPattern } from './pattern';
@@ -85,8 +85,8 @@ export function drapeGarment(pattern: GarmentPattern, rig: Rig, base: Pose, post
   const skin = pattern.bind(fabric.positions);
   const at = placeOf(fabric);
   const tucked = Float32Array.from({ length: fabric.positions.length / 3 }, (_, v) => pattern.tucked(...at(v)));
-  return drapeOverPoses(pattern, fabric, skin, rig, [asWritten(base), ...postures]).slice(postures.length === 0 ? 0 : 1).map(({ positions, matrices }) => {
-    const laid = tuckIn(relaxStrain(positions, fabric, pattern), tucked, pattern.body, matrices);
+  return drapeOverPoses(pattern, fabric, skin, rig, asWritten(base), postures).slice(postures.length === 0 ? 0 : 1).map(({ positions, matrices }) => {
+    const laid = tuckIn(positions, tucked, pattern.body, matrices);
     const pressed = pressFlat(evenHems(laid, fabric, pattern), fabric, pattern);
     const kept = keepOutside(pressed, laid, limbsOf(skin), pattern.body, matrices);
     keepOffFloor(kept);
@@ -136,7 +136,11 @@ interface Drape {
   matrices: Matrix4[];
 }
 
-function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeights, rig: Rig, postures: readonly Posture[]): Drape[] {
+/** How each garment came to hang in the pose all its other drapes start from. Settling takes as long as a drape does, and whoever makes one makes more. */
+const SETTLED = new WeakMap<GarmentPattern, ClothState>();
+
+/** How it hangs in `base`, and then in each of `postures`. */
+function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeights, rig: Rig, base: Posture, postures: readonly Posture[]): Drape[] {
   const at = placeOf(fabric);
   const sim = new ClothSim({
     positions: fabric.positions,
@@ -149,23 +153,25 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
   const bind = unskinPositions(fabric.positions, skin, rig.skinMatrices());
   const colliders = inCuttingStance(pattern.body).map((part): Collider => ({
     from: Float64Array.from(part.from), to: Float64Array.from(part.to),
-    previousFrom: Float64Array.from(part.from), previousTo: Float64Array.from(part.to),
     fromRadius: part.fromRadius, toRadius: part.toRadius, limb: limbOf(part.bone), pushes: (limb) => pushes(part.bone, limb),
     padding: isUnderTrousers(part.bone) ? pattern.overHips : 0,
   }));
 
   let anchors = fabric.positions.slice();
-  const moveTo = (matrices: readonly Matrix4[]) => {
-    const next = new Float32Array(anchors.length);
-    skinPositions(bind, skin, matrices, next);
-    sim.carry(next, anchors);
-    anchors = next;
+  const wearAt = (matrices: readonly Matrix4[]) => {
+    anchors = new Float32Array(anchors.length);
+    skinPositions(bind, skin, matrices, anchors);
     colliders.forEach((collider, i) => moveCollider(collider, pattern.body[i]!, matrices[BONE_INDEX[pattern.body[i]!.bone]]!));
+  };
+  const moveTo = (matrices: readonly Matrix4[]) => {
+    const before = anchors;
+    wearAt(matrices);
+    sim.carry(anchors, before);
   };
 
   let from = BONE_NAMES.map((name) => rig.bones[name].quaternion.clone());
   let fromHips = rig.root.position.clone();
-  return postures.map((posture) => {
+  const moveInto = (posture: Posture) => {
     rig.apply(posture);
     const to = BONE_NAMES.map((name) => rig.bones[name].quaternion.clone());
     const toHips = rig.root.position.clone();
@@ -176,10 +182,24 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
       moveTo(rig.skinMatrices());
       sim.step(anchors, colliders);
     }
-    from = to;
-    fromHips = toHips;
-    return { positions: sim.positions.slice(), matrices: rig.skinMatrices() };
-  });
+    [from, fromHips] = [to, toHips];
+  };
+  const standIn = (posture: Posture, cloth: ClothState) => {
+    rig.apply(posture);
+    [from, fromHips] = [BONE_NAMES.map((name) => rig.bones[name].quaternion.clone()), rig.root.position.clone()];
+    wearAt(rig.skinMatrices());
+    sim.state = cloth;
+  };
+  const asDraped = (): Drape => ({ positions: sim.positions.slice(), matrices: rig.skinMatrices() });
+
+  const settled = SETTLED.get(pattern);
+  if (settled) standIn(base, settled);
+  else moveInto(base);
+  SETTLED.set(pattern, sim.state);
+  return [asDraped(), ...postures.map((posture) => {
+    moveInto(posture);
+    return asDraped();
+  })];
 }
 
 function middle(a: Vec3, b: Vec3): Vec3 {
@@ -196,8 +216,6 @@ function edgeSlack(pattern: GarmentPattern, a: Vec3, b: Vec3): number {
 }
 
 function moveCollider(collider: Collider, part: BodyPart, matrix: Matrix4): void {
-  collider.previousFrom.set(collider.from);
-  collider.previousTo.set(collider.to);
   new Vector3(...part.from).applyMatrix4(matrix).toArray(collider.from);
   new Vector3(...part.to).applyMatrix4(matrix).toArray(collider.to);
 }

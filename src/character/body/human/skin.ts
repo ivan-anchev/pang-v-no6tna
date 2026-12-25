@@ -76,7 +76,7 @@ function describeSkin(positions: Float32Array, open: readonly number[], blood: S
 function bloodNear({ fingers }: Hands): Sdf {
   const spots = SIDES.flatMap((side) => [
     { at: BIND_JOINTS[`forearm${side}`], reach: 0.055, redness: 0.55 },
-    { at: BIND_JOINTS[`shin${side}`], reach: 0.075, redness: 0.8 },
+    { at: BIND_JOINTS[`shin${side}`], reach: 0.085, redness: 1.1 },
     ...FINGERS.flatMap((finger) => fingers[side][finger].map((at, joint) => ({ at, reach: 0.02, redness: joint === 3 ? 0.9 : 0.6 }))),
   ]);
   return (x, y, z) => spots.reduce((most, { at, reach, redness }) => (

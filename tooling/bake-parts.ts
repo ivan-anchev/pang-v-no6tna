@@ -4,7 +4,8 @@ import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { build, type Rolldown } from 'vite';
-import { readPack, writePack } from '../src/character/pack-file.ts';
+import { readPack } from '../src/character/pack-file.ts';
+import { writeSmallPack } from '../src/character/small-pack.ts';
 import { WORKERS } from './workers.ts';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -33,7 +34,7 @@ export function bakeParts(fighter: string): Promise<BakedParts> {
 async function bakeNow(fighter: string): Promise<BakedParts> {
   const { code, sources } = await bundleBuilders(fighter);
   const hash = (process.env['PANG_V_KEEP_PARTS'] && (await lastMade(fighter))) || createHash('sha256').update(code).digest('hex').slice(0, 16);
-  const file = join(CACHE, `${fighter}-${hash}.pack`);
+  const file = join(CACHE, `${fighter}-${hash}.parts`);
   if (!existsSync(file)) await makeAll(code, fighter, hash, file);
   return { hash, file, sources };
 }
@@ -41,7 +42,7 @@ async function bakeNow(fighter: string): Promise<BakedParts> {
 /** Names the parts that were made for him last, whatever code made them: good enough while his moves are being worked on. */
 async function lastMade(fighter: string): Promise<string | undefined> {
   if (!existsSync(CACHE)) return undefined;
-  return (await readdir(CACHE)).find((name) => name.startsWith(`${fighter}-`) && name.endsWith('.pack'))?.slice(fighter.length + 1, -'.pack'.length);
+  return (await readdir(CACHE)).find((name) => name.startsWith(`${fighter}-`) && name.endsWith('.parts'))?.slice(fighter.length + 1, -'.parts'.length);
 }
 
 /** The builders and everything they need as one script for Node. */
@@ -64,13 +65,13 @@ async function makeAll(code: string, fighter: string, hash: string, file: string
   const parts = await makeInWorkers(script);
   // Another server may be baking the same parts: whoever finishes last just puts the same file there again.
   const unfinished = `${file}.${process.pid}`;
-  await writeFile(unfinished, writePack(parts));
+  await writeFile(unfinished, await writeSmallPack(parts));
   await rename(unfinished, file);
   await forgetOthers(fighter, hash);
   console.log(`Tailored the clothes of ${fighter} in ${((performance.now() - started) / 1000).toFixed(1)} s; they are kept in node_modules/.cache/pang-v`);
 }
 
-/** Clears out what earlier code made for him: nothing asks for it again, and it takes 50 MB each time. */
+/** Clears out what earlier code made for him: nothing asks for it again, and it would only pile up. */
 async function forgetOthers(fighter: string, hash: string): Promise<void> {
   const old = (await readdir(CACHE)).filter((name) => name.startsWith(`${fighter}-`) && !name.includes(hash));
   await Promise.all(old.map((name) => rm(join(CACHE, name), { force: true })));
