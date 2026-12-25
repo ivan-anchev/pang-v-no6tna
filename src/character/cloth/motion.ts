@@ -191,8 +191,9 @@ export class ClothMotion {
         const there = source.element(uint(link.x)).toVar();
         const across = there.xyz.sub(here.xyz).toVar();
         const apart = max(length(across), 1e-6).toVar();
-        const excess = apart.sub(link.y).toVar();
-        const hangsApart = length(this.hanging.element(uint(link.x)).xyz.sub(hangs));
+        const hangsApart = length(this.hanging.element(uint(link.x)).xyz.sub(hangs)).toVar();
+        // Drawn back to the lengths it was cut to instead, it would ripple wherever it was draped smoother than that.
+        const excess = apart.sub(hangsApart).toVar();
         const roomToPush = smoothstep(CRUSHED.wholly, CRUSHED.notAtAll, hangsApart.div(link.y));
         const stiffness = select(excess.greaterThan(0), link.z, link.w.mul(roomToPush)).toVar();
         // Whatever is sewn on stays put, so its neighbour goes the whole way.

@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
-import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
+import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { meshSdf } from '../../geometry/surface-nets';
-import { applyStencil, blendAt, blendOfBlends, collectEdges, compact, createStencil, subdivide, type Edge, type Stencil } from '../../geometry/topology';
+import { applyStencil, blendAt, blendOfBlends, compact, createStencil, subdivide, type Stencil } from '../../geometry/topology';
 import type { BodyPart } from '../body/body-part';
 import { inCuttingStance, standForCutting } from '../body/cutting-stance';
 import { asWritten, type Pose, type Posture } from '../rig/pose';
@@ -11,7 +11,10 @@ import { skinPositions, unskinPositions, type SkinWeights } from '../rig/skinnin
 import type { PartGeometry } from '../skinned-part';
 import { linkCloth, type ClothLinks, type Fabric } from './cloth-links';
 import { ClothSim, type Collider } from './cloth-sim';
+import { isUnderTrousers, limbOf, pushes } from './contact';
 import { evenEdges } from './even-edges';
+import { evenHems, pressFlat, relaxStrain } from './finishing';
+import { keepOutside } from './keep-outside';
 import { foldOpenings, type Lip } from './openings';
 import type { GarmentPattern } from './pattern';
 import { buildTrims, type Trims } from './trims';
@@ -83,8 +86,9 @@ export function drapeGarment(pattern: GarmentPattern, rig: Rig, base: Pose, post
   const at = placeOf(fabric);
   const tucked = Float32Array.from({ length: fabric.positions.length / 3 }, (_, v) => pattern.tucked(...at(v)));
   return drapeOverPoses(pattern, fabric, skin, rig, [asWritten(base), ...postures]).slice(postures.length === 0 ? 0 : 1).map(({ positions, matrices }) => {
-    const finished = evenHems(pressFlat(relaxStrain(positions, fabric, pattern), fabric, pattern), fabric, pattern);
-    return unskinPositions(tuckIn(finished, tucked, pattern.body, matrices), skin, matrices);
+    const laid = tuckIn(relaxStrain(positions, fabric, pattern), tucked, pattern.body, matrices);
+    const pressed = pressFlat(evenHems(laid, fabric, pattern), fabric, pattern);
+    return unskinPositions(keepOutside(pressed, laid, limbsOf(skin), pattern.body, matrices), skin, matrices);
   });
 }
 
@@ -176,72 +180,6 @@ function drapeOverPoses(pattern: GarmentPattern, fabric: Fabric, skin: SkinWeigh
   });
 }
 
-const RELAX_PASSES = 40;
-
-/** Evens out cloth where the simulation left it crushed or overstretched next to a fold, as it does round the armholes. Sewn edges stay put. */
-function relaxStrain(draped: Float32Array, fabric: Fabric, pattern: GarmentPattern): Float32Array {
-  const edges = [...collectEdges(fabric.indices).values()].filter(({ opposite }) => opposite.length === 2);
-  const strain = new Float32Array(draped.length / 3);
-  for (const { a, b } of edges) {
-    const strained = Math.abs(edgeLength(draped, a, b) / edgeLength(fabric.positions, a, b) - 1);
-    for (const v of [a, b]) strain[v] = Math.max(strain[v]!, strained);
-  }
-  const share = freedom(fabric, pattern).map((free, v) => 0.7 * smoothstep(0.12, 0.45, strain[v]!) * free);
-  return settleTowardsNeighbours(draped, edges, share, RELAX_PASSES);
-}
-
-const PRESS_PASSES = 3;
-
-/** Takes out the crinkles between neighbouring vertices, which are the simulation's and not the cloth's. Folds are far wider. */
-function pressFlat(draped: Float32Array, fabric: Fabric, pattern: GarmentPattern): Float32Array {
-  const edges = [...collectEdges(fabric.indices).values()].filter(({ opposite }) => opposite.length === 2);
-  return settleTowardsNeighbours(draped, edges, freedom(fabric, pattern).map((free) => 0.4 * free), PRESS_PASSES);
-}
-
-const HEM_PASSES = 40;
-
-/** Straightens the zigzag the simulation leaves along open edges, which would push the turned-in side of a hem out through the cloth. */
-function evenHems(draped: Float32Array, fabric: Fabric, pattern: GarmentPattern): Float32Array {
-  const rim = [...collectEdges(fabric.indices).values()].filter(({ opposite }) => opposite.length === 1);
-  return settleTowardsNeighbours(draped, rim, freedom(fabric, pattern).map((free) => 0.5 * free), HEM_PASSES);
-}
-
-/** How far each vertex may be moved after the simulation: 0 where the cloth is sewn in place, 1 where it hangs. */
-function freedom({ positions }: Fabric, pattern: GarmentPattern): Float32Array {
-  return Float32Array.from({ length: positions.length / 3 }, (_, v) => 1 - pattern.hold(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!));
-}
-
-/** Moves every vertex its `share` of the way to the average of those it has an edge to, again and again. */
-function settleTowardsNeighbours(start: Float32Array, edges: readonly Edge[], share: Float32Array, passes: number): Float32Array {
-  const degree = new Uint8Array(share.length);
-  for (const { a, b } of edges) {
-    degree[a]!++;
-    degree[b]!++;
-  }
-  let positions = start;
-  for (let pass = 0; pass < passes; pass++) {
-    const sum = new Float32Array(positions.length);
-    for (const { a, b } of edges)
-      for (let axis = 0; axis < 3; axis++) {
-        sum[a * 3 + axis]! += positions[b * 3 + axis]!;
-        sum[b * 3 + axis]! += positions[a * 3 + axis]!;
-      }
-    positions = positions.map((value, i) => {
-      const v = (i / 3) | 0;
-      return degree[v] === 0 ? value : lerp(value, sum[i]! / degree[v]!, share[v]!);
-    });
-  }
-  return positions;
-}
-
-function edgeLength(positions: Float32Array, a: number, b: number): number {
-  return Math.hypot(
-    positions[a * 3]! - positions[b * 3]!,
-    positions[a * 3 + 1]! - positions[b * 3 + 1]!,
-    positions[a * 3 + 2]! - positions[b * 3 + 2]!,
-  );
-}
-
 function middle(a: Vec3, b: Vec3): Vec3 {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 }
@@ -253,22 +191,6 @@ function edgeSlack(pattern: GarmentPattern, a: Vec3, b: Vec3): number {
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
   const cos = (d[0] * grain[0] + d[1] * grain[1] + d[2] * grain[2]) / Math.hypot(...d);
   return Math.sqrt((along * cos) ** 2 + across * across * (1 - cos * cos));
-}
-
-/** 0 for the trunk, then one number for each arm and leg. */
-export function limbOf(bone: string): number {
-  if (/^(upperArm|forearm|wrist|hand)/.test(bone)) return bone.endsWith('L') ? 1 : 2;
-  if (/^(thigh|shin|foot|toes)/.test(bone)) return bone.endsWith('L') ? 3 : 4;
-  return 0;
-}
-
-/** Whether cloth on `limb` minds this part of him. His belly rests on a raised thigh with the trousers squeezed flat in between, so it never pushes them out. */
-export function pushes(bone: string, limb: number): boolean {
-  return limb < 3 || !/^(spine|belly|paunch)/.test(bone);
-}
-
-export function isUnderTrousers(bone: string): boolean {
-  return /^(hips|spine|paunch|thigh)/.test(bone);
 }
 
 function moveCollider(collider: Collider, part: BodyPart, matrix: Matrix4): void {
