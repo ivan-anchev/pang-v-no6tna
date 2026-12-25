@@ -8,7 +8,7 @@ import { slitPocket } from '../../../character/outfit/trims';
 import { BODY } from '../body/build';
 import { ZIP_TOP, aboveSeam, atNeckline, bindOuterwear, insideOpening, neckColumn } from './neckline';
 
-const KNIT_FIRMNESS = 0.2;
+const KNIT_FIRMNESS = 0.45;
 const KNIT_MESH = 0.0135;
 const JACKET_HEM = 0.93;
 const HEM_RIB = 0.065;
@@ -187,7 +187,8 @@ export const TROUSERS: GarmentPattern = {
     const overShoe = smoothstep(0.24, 0.14, aboveCuff(y, z));
     return { along: 1 + free * (0.004 + 0.03 * overShoe), across: (1 + free * 0.02) * (1 - DRAWN_IN * smoothstep(0.045, 0.005, aboveCuff(y, z))) };
   },
-  firmness: (_x, y) => KNIT_FIRMNESS + 0.3 * smoothstep(0.6, 0.45, y),
+  // Loose where it hangs over the shoe, or the hem stands off stiffly and lets the heel of a pointed foot through.
+  firmness: (_x, y) => lerp(KNIT_FIRMNESS, 0.2, smoothstep(0.35, 0.18, y)),
   hold: (_x, y, z) => Math.max(SHAPE_MEMORY * smoothstep(0, 0.16, aboveCuff(y, z)), grippedWaist(y, z)),
   // The seat has little room, the legs have plenty, and what is under the jacket and the drawn-in hem have next to none.
   give: (_x, y, z) => 0.004 + 0.012 * smoothstep(0.98, 0.93, y) + 0.016 * smoothstep(0.93, 0.8, y) + 0.013 * smoothstep(0.8, 0.55, y) - 0.033 * smoothstep(0.14, 0.02, aboveCuff(y, z)),
