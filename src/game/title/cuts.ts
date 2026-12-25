@@ -38,18 +38,24 @@ function onHisFace(corner: Corner, rails: (time: number) => Shot): Cut['shot'] {
   return (time, lips) => ({ ...rails(time), sharpAt: new Vector3(...lips[corner]) });
 }
 
-/** The clock over the square, with both men behind the camera. The page shows a still of its first moment while everything else is got ready, so neither of them may ever be in it: what they look like is private. */
-const TOWER: Cut = {
-  lasts: 4.6,
-  places: [AWAY - 0.8, AWAY],
-  shot: onRails(4.6, { from: [-3.4, 1.35, 1.6], at: [-21.5, 17, -60] }, { from: [-3.4, 1.35, 1.6], at: [-19.4, 18.6, -60] }, { lens: [24, 19.5], aperture: 0 }),
-};
+const towardsTheClock = onRails(1, { from: [-3.4, 1.35, 1.6], at: [-21.5, 17, -60] }, { from: [-3.4, 1.35, 1.6], at: [-19.4, 18.6, -60] }, { lens: [24, 19.5], aperture: 0 });
+/** How long it takes to get going, in seconds. */
+const SETS_OFF = 3.5;
+/**
+ * The clock over the square, nearer and nearer but ever slower. The page shows a still of its first moment, and then
+ * this, while the men are still being got ready. So it sets off from a stand, or the two would be seen apart as one
+ * gives way to the other. It can go on for as long as it has to, and neither of them may ever be in it: what they look
+ * like is private.
+ */
+export const towerAt = (time: number): Shot => towardsTheClock(1 - (1 + time / SETS_OFF) * Math.exp(-time / SETS_OFF));
 
-/** Down over the square to the two who stand there. */
+const TOWER: Cut = { lasts: 4.6, places: [AWAY - 0.8, AWAY], shot: towerAt };
+
+/** Down to the two who stand about in the square, near enough from the start to see who they are. */
 const SQUARE: Cut = {
   lasts: 5.4,
   places: FACING,
-  shot: onRails(5.4, { from: [9.6, 5.8, 15.2], at: [-6, 4.6, -14] }, { from: [6.6, 2.3, 10], at: [-4.6, 4.3, -12] }, { lens: [36, 35], aperture: 0 }),
+  shot: onRails(5.4, { from: [4.3, 2, 6.1], at: [-0.85, 2, -2.47] }, { from: [3.2, 1.3, 4.6], at: [-1.95, 1.56, -3.97] }, { lens: [35, 34], aperture: 0 }),
 };
 
 /** Along the paving, from the one's trainers to the other man. */
@@ -59,7 +65,7 @@ const PAVING: Cut = {
   shot: (time) => {
     const share = Math.min(1, Math.max(0, (time - 1.1) / 1.1));
     const sharpAt = new Vector3(-STARTS_AT, 0.1, 0.1).lerp(new Vector3(STARTS_AT, 1, 0), share * share * (3 - 2 * share));
-    return { ...onRails(4, { from: [-2.35, 0.13, 1.75], at: [0.4, 0.55, 0] }, { from: [-2.05, 0.13, 1.95], at: [0.5, 0.93, 0] }, { lens: [29, 29], aperture: 0.03 })(time), sharpAt };
+    return { ...onRails(4, { from: [-2.35, 0.13, 1.75], at: [0.4, 0.74, 0] }, { from: [-2.05, 0.13, 1.95], at: [0.5, 0.87, 0] }, { lens: [32, 31], aperture: 0.03 })(time), sharpAt };
   },
 };
 

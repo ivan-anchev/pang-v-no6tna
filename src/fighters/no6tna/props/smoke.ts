@@ -9,11 +9,11 @@ import { EMBER } from './joint';
 /** A thread that goes straight up, then curls and thins out over his head. */
 const WISP: VapourLook = {
   most: 340, perSecond: 170, drag: 1.1, rises: 0.24, wanders: 0.075, lasts: [1.2, 2],
-  size: { from: 0.0036, grows: 0.024, perSecond: 0.7 }, colour: [0.47, 0.6, 0.8], opacity: 0.3,
+  size: { from: 0.0036, grows: 0.024, perSecond: 0.7 }, high: 1, colour: [0.47, 0.6, 0.8], opacity: 0.3,
 };
 
 /** What he breathes out after a pull. */
-export const createBreath = () => new Breath({ lasts: 2.6, thick: 0.42, colour: [0.86, 0.91, 0.97] }, HEAD_SPACE, LIPS);
+export const createBreath = () => new Breath({ lasts: 2.6, thick: 0.52, colour: [0.86, 0.91, 0.97] }, HEAD_SPACE, LIPS);
 
 /** The smoke that comes off the joint while it burns by itself. */
 export function createSmoke(): Vapour {

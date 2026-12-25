@@ -13,6 +13,7 @@
     "bake": "node tooling/bake.ts",
     "capture": "node scripts/capture.mjs",
     "pack-acting": "node tooling/pack-acting.ts",
+    "still": "node scripts/still.mjs",
     "pack-hair": "node tooling/pack-hair.ts",
     "pack-human": "node tooling/pack-human.ts"
   },

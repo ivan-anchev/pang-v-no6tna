@@ -37,6 +37,20 @@ describe('smoke that is breathed out', () => {
     expect(widest(late)).toBeGreaterThan(widest(early) * 1.3);
   });
 
+  it('goes another way and opens up differently with every breath', () => {
+    const plume = new Plume(LOOK);
+    const shapes = Array.from({ length: 4 }, () => {
+      plume.clear();
+      blown(plume, 0.3, 0.3);
+      const smoke = smokeOf(plume);
+      return { reach: Math.max(...smoke.map(({ x }) => x)), spread: Math.max(...smoke.map(({ spread }) => spread)) };
+    });
+    for (const measure of ['reach', 'spread'] as const) {
+      const sizes = shapes.map((shape) => shape[measure]);
+      expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(1.1);
+    }
+  });
+
   it('is gone once it has lasted as long as it does', () => {
     const plume = new Plume(LOOK);
     blown(plume, 0.3, LOOK.lasts + 0.1);

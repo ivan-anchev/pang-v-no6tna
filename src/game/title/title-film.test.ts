@@ -1,8 +1,10 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { BIND_JOINTS } from '../../character/rig/skeleton';
 import { no6tna, xiaoPang } from '../../fighters/men';
 import { CORNERS } from '../../fight/presence';
 import type { Shot } from '../shot';
+import { towerAt } from './cuts';
 import { TitleFilm } from './title-film';
 
 const FRAME = 1 / 30;
@@ -45,10 +47,33 @@ describe('the film before a match', () => {
     }
   });
 
-  it('starts with nobody in the picture, as the still it starts from is public and they are not', () => {
+  it('has both stand about with their hands down, as nobody is fighting yet', () => {
+    const { film, run } = open();
+    const isHandUp = (man: typeof xiaoPang) => (['handL', 'handR'] as const).every((hand) => man.onStage(hand, BIND_JOINTS[hand])[1] > 1.15);
+    film.play();
+    run(30, () => { for (const man of [xiaoPang, no6tna]) expect(isHandUp(man)).toBe(false); });
+  });
+
+  it('starts with nobody in the picture for however long it holds that shot, as the still it starts from is public and they are not', () => {
     const { film } = open();
     film.play();
-    for (const man of [xiaoPang, no6tna]) expect(faceIn(film.shot, man).isInPicture).toBe(false);
+    for (const time of [0, 1, 4, 20, 300]) for (const man of [xiaoPang, no6tna]) expect(faceIn(towerAt(time), man).isInPicture).toBe(false);
+  });
+
+  it('sets off from a stand, so that the still it starts from can give way to it unseen', () => {
+    const goneBetween = (from: number, to: number) => towerAt(to).at.distanceTo(towerAt(from).at);
+    expect(goneBetween(0, 0.5)).toBeLessThan(goneBetween(3, 3.5) / 5);
+  });
+
+  it('goes on from where the picture has got to while they were being got ready', () => {
+    const { film, run } = open();
+    film.play(3);
+    expect(film.shot).toEqual(towerAt(3));
+    run(1);
+    expect(film.shot.from).toEqual(towerAt(0).from);
+    film.play(30);
+    run(FRAME);
+    expect(film.shot.from).not.toEqual(towerAt(0).from);
   });
 
   it('shows whoever is looked at up close, on his own and off to the right, while he has a smoke', () => {

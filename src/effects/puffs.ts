@@ -20,6 +20,8 @@ export interface PuffLook {
   lasts: readonly [number, number];
   /** Size of a puff when it is let go, how much bigger it gets, and how soon, per second. */
   size: { from: number; grows: number; perSecond: number };
+  /** How high it is for its width: less than 1 for what rolls along the floor. */
+  high: number;
   /** How much of the light that falls on it comes off again. */
   colour: readonly [number, number, number];
   opacity: number;
@@ -111,7 +113,7 @@ const EVEN = 0.4;
 const MEETS_FLOOR = 0.07;
 
 /** Quads that face the camera, each with a cloud that opens up and thins out as it ages. */
-function createPuffMaterial({ colour, opacity }: PuffLook): NodeMaterial {
+function createPuffMaterial({ colour, opacity, high }: PuffLook): NodeMaterial {
   const material = new MeshLambertNodeMaterial({ transparent: true, depthWrite: false });
   const [puff, fade] = [attribute('aPuff', 'vec4'), attribute('aFade', 'vec3')];
   const [age, seed, thick] = [varying(fade.x), fade.y, varying(fade.z)];
@@ -121,9 +123,10 @@ function createPuffMaterial({ colour, opacity }: PuffLook): NodeMaterial {
   const radius = puff.w.max(pixelsPerMetre.reciprocal().mul(LEAST_PIXELS));
   const pixels = varying(radius.mul(pixelsPerMetre));
   const fainter = varying(puff.w.div(radius).pow(2));
-  const height = varying(puff.y.add(cameraViewMatrix.transpose().mul(vec4(corner.mul(radius), 0, 0)).y));
+  const reach = corner.mul(vec2(1, high)).mul(radius);
+  const height = varying(puff.y.add(cameraViewMatrix.transpose().mul(vec4(reach, 0, 0)).y));
   material.positionNode = puff.xyz;
-  material.vertexNode = cameraProjectionMatrix.mul(vec4(centre.xy.add(corner.mul(radius)), centre.zw));
+  material.vertexNode = cameraProjectionMatrix.mul(vec4(centre.xy.add(reach), centre.zw));
 
   // Each is one of four clouds, turned its own way, and goes on turning.
   const turn = varying(seed.mul(2.4).add(fade.x.mul(sin(seed.mul(7.1))).mul(0.9)));

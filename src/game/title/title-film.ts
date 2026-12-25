@@ -6,6 +6,10 @@ import { Witness } from '../../match/witness';
 import type { Shot } from '../shot';
 import { ALONE, BOTH, OPENING, type Cut } from './cuts';
 
+/** How long goes by between two cuts that nobody sees, in seconds: enough for whoever had his guard up to let his hands sink. */
+const UNSEEN = 1;
+const STEP = 1 / 30;
+
 /** Everything that is seen before a match: the film the game opens with, both men behind the choices, and the one who is being picked up close. */
 export class TitleFilm {
   /** What the men do in it that can be heard, for whoever listens. */
@@ -23,11 +27,12 @@ export class TitleFilm {
     this.witnesses = this.watched();
   }
 
-  /** From the top. */
-  play(): void {
+  /** From the top, or from so many seconds into it. */
+  play(from = 0): void {
     const [first, ...others] = OPENING;
     this.next = [...others, BOTH];
     this.turnTo(first!);
+    this.time = from;
   }
 
   /** Whether it is still on, with nothing to choose from yet. */
@@ -73,8 +78,14 @@ export class TitleFilm {
 
   private turnTo(cut: Cut): void {
     [this.cut, this.time] = [cut, 0];
-    for (const corner of CORNERS) this.men[corner].takePlace(cut.places[corner], corner === 0 ? 'right' : 'left');
-    if (cut.smokes !== undefined) this.men[cut.smokes].end('won');
+    for (const corner of CORNERS) {
+      const man = this.men[corner];
+      // With one of them having his smoke, the other is out of the picture, and would be heard having one of his own.
+      man.standEasy(cut.smokes === undefined);
+      man.takePlace(cut.places[corner], corner === 0 ? 'right' : 'left');
+      for (let time = 0; time < UNSEEN; time += STEP) man.advance(STEP);
+      if (cut.smokes === corner) man.end('won');
+    }
     this.witnesses = this.watched();
     this.settle();
   }
