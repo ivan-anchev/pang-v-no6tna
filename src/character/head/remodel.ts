@@ -12,8 +12,8 @@ export interface OwnHead {
   carries: Readonly<Record<string, Carry | undefined>>;
   /** What his skin does when his head moves. His own beard goes along with that. */
   cheeks: Sagging;
-  /** Makes his own hair, brows and lashes, strand by strand, to go with whatever his face does. */
-  makeHair: () => readonly Object3D[];
+  /** Makes his own hair, brows and lashes, strand by strand, to go with whatever his face does. `faintest` is as in `HairLook`. */
+  makeHair: (faintest?: number) => readonly Object3D[];
 }
 
 /** Another head for the same man. All of it is in head space, and none of it is shared with his own. */

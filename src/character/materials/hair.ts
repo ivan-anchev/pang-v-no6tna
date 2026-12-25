@@ -27,6 +27,8 @@ export interface HairLook {
    * whose own photographed hair shows between them.
    */
   body: 'mass' | 'wisps';
+  /** How much of what is behind them wisps hide at the least, from 0 to 1. The more, the fewer have to be drawn from far off. */
+  faintest?: number;
   /** How many times more often than straight hair it has to bend to look round. */
   curl?: number;
   /** What moves it when his head does. Left out for hair that lies still. */
@@ -44,6 +46,7 @@ const THINNEST_PIXELS = 0.9;
  * out instead, always the same ones, so hair doesn't crawl. A mass always keeps the share `kept`.
  */
 const BODIES = { mass: { faintest: 1, kept: 0.12 }, wisps: { faintest: 0.07, kept: 0 } };
+const bodyOf = ({ body, faintest }: HairLook) => (body === 'wisps' && faintest ? { ...BODIES.wisps, faintest } : BODIES[body]);
 
 /** The face he is making and the one he made in the last frame, for the hair that grows on it. */
 export class HairOnFace implements Follower {
@@ -62,9 +65,9 @@ export class HairOnFace implements Follower {
 }
 
 /** The share of hairs worth drawing when one of them is `pixels` wide on the screen. */
-export function shareDrawn({ cover, body }: HairLook, pixels: number): number {
-  const { faintest, kept } = BODIES[body];
-  return Math.min(1, ((cover * pixels) / Math.max(pixels, THINNEST_PIXELS) + kept) / faintest);
+export function shareDrawn(look: HairLook, pixels: number): number {
+  const { faintest, kept } = bodyOf(look);
+  return Math.min(1, ((look.cover * pixels) / Math.max(pixels, THINNEST_PIXELS) + kept) / faintest);
 }
 
 /** Hairs laid out as ribbons that face the camera: what the vertex shader needs, and what is known of the hair a pixel falls on. */
@@ -96,7 +99,7 @@ function pressedByFloor(at: Node<'vec3'>): Node<'vec3'> {
 
 /** Draws every hair `wider` times as wide as it is. */
 function layOut(lines: Polylines, pointsPerStrand: number, look: HairLook, face: HairOnFace, wider: number): Ribbon {
-  const { faintest, kept } = BODIES[look.body];
+  const { faintest, kept } = bodyOf(look);
   const strand = lines.look(instanceIndex);
   const step = vertexIndex.shiftRight(uint(1));
   const edge = float(vertexIndex.bitAnd(uint(1))).mul(2).sub(1);

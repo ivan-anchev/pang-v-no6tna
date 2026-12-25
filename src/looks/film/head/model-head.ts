@@ -18,6 +18,9 @@ import { flattenOnto, onto, type ModelledFace } from './face-hair';
 import { eyeMaterial, faceMaterial, softSkin } from './materials';
 import { press } from './push';
 
+/** On a head this big, hairs as faint as his own would lie in so many layers that they took longer to draw than all the rest of him. */
+const FAINTEST = 0.22;
+
 type ModelledSkin = ModelledHead['skins'][number];
 
 /** Models his own head as a film would: the same face without its pores, in soft paint, and his own hair, in locks where the design has them. */
@@ -46,7 +49,7 @@ export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
   }
   // It lies so close to his skull that that throws the same shadow, with far less to draw.
   for (const lock of locks?.lying ?? []) lock.castShadow = false;
-  return { skins, eyes, fittings: locks ? modelled : [...modelled, ...his.makeHair()] };
+  return { skins, eyes, fittings: locks ? modelled : [...modelled, ...his.makeHair(FAINTEST)] };
 }
 
 /** His hair in locks: what grows on his face goes along with that, and the rest keeps still on his skull or hangs. */

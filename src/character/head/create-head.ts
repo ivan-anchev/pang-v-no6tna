@@ -42,10 +42,10 @@ export function createHead(likeness: Likeness, look: HeadLook, wear: Wear): Head
   const { regions, worn, followers } = look.createHair(cheeks);
   const onFace = new HairOnFace();
   const sagging: Sagging = { cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) };
-  const makeHair = () => (Object.keys(regions) as HairRegion[]).map((region) => {
+  const makeHair = (faintest?: number) => (Object.keys(regions) as HairRegion[]).map((region) => {
     const strands = likeness.strands[region];
     if (!strands) throw new Error(`hair.pack has no "${region}"; run \`pnpm pack-hair\` again`);
-    return createHair(region, strands, regions[region]!, onFace);
+    return createHair(region, strands, { faintest, ...regions[region]! }, onFace);
   });
   const makeOwn = (): HeadParts => {
     const skin = wear(bindSkin(likeness.skin, look), createSkinMaterial(skinRelief('face'), {
