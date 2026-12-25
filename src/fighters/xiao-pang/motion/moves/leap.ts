@@ -109,5 +109,7 @@ function onTheSpotAt(time: number): Pose {
 }
 /** On his way up, front knee high and the back leg just off the floor. */
 export const LEAPING_UP = onTheSpotAt(0.16);
+/** His back foot halfway from pointing down to pointing away behind him. */
+export const OPENING_OUT = onTheSpotAt(0.22);
 /** The split at the top of a leap. */
 export const SPLIT = onTheSpotAt(TOP);
