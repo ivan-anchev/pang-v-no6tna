@@ -9,7 +9,7 @@ import { hold, press, type Input, type Performer } from '../character/testing/pe
 import { across } from '../character/testing/range';
 import { EMBER, LIP_END } from './no6tna/props/joint';
 import { BODY as XIAO_PANGS_BODY } from './xiao-pang/body/build';
-import { NEAREST, NO6TNA, XIAO_PANG } from './testing/opponents';
+import { NEAREST, NO6TNA, XIAO_PANG } from './opponents';
 import { STICK_END } from './xiao-pang/props/iqos';
 
 const [no6tna, xiaoPang] = [NO6TNA.performer, XIAO_PANG.performer];
