@@ -4,6 +4,7 @@ import { createRandom } from '../../geometry/noise';
 import type { Follower, Stance } from '../following';
 import { BONE_INDEX } from '../rig/skeleton';
 import { FACE_MOVES } from './face-moves';
+import { turnOfHead } from './head-space';
 
 /** What he looks at: another man's eyes, this far in front of him and at this height, in metres. */
 const OPPONENT = { away: 2.2, height: 1.66 };
@@ -44,7 +45,7 @@ export class Face implements Follower {
 /** How far his eyes turn in his head, to his left and up, to stay on whoever is in front of him. */
 export function lookingAhead(head: Matrix4): [yaw: number, pitch: number] {
   const from = new Vector3(0, 1.742, 0.095).applyMatrix4(head);
-  const towards = new Vector3(0, OPPONENT.height - from.y, OPPONENT.away).applyQuaternion(new Quaternion().setFromRotationMatrix(head).invert());
+  const towards = new Vector3(0, OPPONENT.height - from.y, OPPONENT.away).applyQuaternion(turnOfHead(head).invert());
   const flat = Math.hypot(towards.x, towards.z);
   return [clamp(Math.atan2(towards.x, towards.z), -SIDEWAYS, SIDEWAYS), clamp(Math.atan2(towards.y, flat), -UPWARDS, UPWARDS)];
 }

@@ -4,6 +4,7 @@ import { attribute, cameraProjectionMatrix, float, length, mix, modelViewMatrix,
 import { createRandom } from '../../geometry/noise';
 import type { Follower, Stance } from '../following';
 import { valueNoise } from '../materials/surface';
+import { describe } from '../../substance';
 import { Wind } from './wind';
 
 /** What it is like. Distances are in metres. */
@@ -158,6 +159,7 @@ function createVapourMaterial({ colour, opacity }: VapourLook): NodeMaterial {
   const wisp = valueNoise(vec3(curl.mul(1.4), 0)).mul(0.65).add(valueNoise(vec3(curl.mul(3.4).add(age.mul(1.5)), 7)).mul(0.35));
   const cover = mix(float(EVEN), smoothstep(0.18, 0.85, wisp), smoothstep(WISPS_SHOW.from, WISPS_SHOW.to, pixels));
   const thinning = smoothstep(0, 0.06, age).mul(age.oneMinus().pow(1.6));
-  material.colorNode = vec4(vec3(...colour), edge.mul(edge).mul(cover).mul(thinning).mul(fainter).mul(opacity));
-  return material;
+  const thick = edge.mul(edge).mul(cover).mul(thinning).mul(fainter);
+  material.colorNode = vec4(vec3(...colour), thick.mul(opacity));
+  return describe(material, { kind: 'smoke', cover: thick });
 }

@@ -4,6 +4,7 @@ import {
   abs, clamp, color, cross, dFdx, dFdy, diffuseColor, dot, float, frontFacing, fwidth, length, materialColor, max, mix, normalView,
   normalize, positionViewDirection, sin, smoothstep, step, vec2, vec3, vec4,
 } from 'three/tsl';
+import { describe } from '../../../substance';
 import { SLEEVE_LEAN } from '../outfit/patterns';
 import { pixelOf, readCut, ribbing, sewing, type Cut } from '../../../character/materials/cut';
 import { reflected } from '../../../character/materials/lighting';
@@ -41,7 +42,8 @@ export function createCashmereMaterial(knit: Texture, foldDepth: Node<'float'>):
   const fuzz = zip.tape.oneMinus().mul(clamp(abs(dot(normalView, positionViewDirection)), 0, 1).oneMinus().pow(2.6));
   material.normalNode = tiltBySlope(normalView, cut.flat, yarn.slope.add(rib.slope), seams.relief);
   material.setupLightingModel = () => new WoolLighting(fuzz, foldDepth, cut);
-  return material;
+  const plain = mix(mix(materialColor.rgb, vec3(0.1, 0.075, 0.082), zip.tape), vec3(0.4), zip.tooth);
+  return describe(material, { kind: 'cloth', colour: plain, sewn: { flat: cut.flat, seam: seams.away, groove: rib.groove } });
 }
 
 /** Height the nap stands over the knit, in metres. */
@@ -62,7 +64,7 @@ export function createNapMaterial(level: number): MeshPhysicalNodeMaterial {
   const edgeOn = smoothstep(0.62, 0.12, abs(dot(normalView, positionViewDirection)));
   material.opacityNode = clamp(strands.mul(tufts).mul(edgeOn).mul(mix(0.42, 0.13, level)), 0, 1);
   material.maskNode = edgeOn.greaterThan(0.02).and(inside.lessThan(0.1)).and(parted.lessThan(0)).and(frontFacing);
-  return material;
+  return describe(material, { kind: 'fuzz' });
 }
 
 /** How far out that layer stands, in metres. */

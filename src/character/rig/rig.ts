@@ -1,6 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { bladeFollowing, pointArm } from './arm';
+import type { Shape } from '../shape';
 import type { Pose, Posture } from './pose';
 import { BENDS, softExcess, trunkBend, turnOf } from './trunk';
 import {
@@ -155,6 +156,12 @@ export class Rig {
     if (this.holding.hand === 'R') this.turnRound();
   }
 
+  /** Makes his head and hands so many times their own size. */
+  resize({ head, hands }: Pick<Shape, 'head' | 'hands'>): void {
+    this.bones.head.scale.setScalar(head);
+    for (const side of SIDES) this.bones[`hand${side}`].scale.setScalar(hands);
+  }
+
   /** Bind-to-pose matrices in character space, in bone index order. */
   skinMatrices(): Matrix4[] {
     return BONE_NAMES.map((name) => this.placement(name).multiply(this.bindInverses[name]));
@@ -254,7 +261,7 @@ export class Rig {
       const head = this.placement('head').multiply(this.bindInverses.head);
       knuckles.lerp(new Vector3(...sip.knuckles).transformDirection(head), share).normalize();
       back.lerp(new Vector3(...sip.back).transformDirection(head), share).normalize();
-      const tipFromWrist = new Vector3(...sip.tip).sub(new Vector3(...BIND_JOINTS.handL)).applyQuaternion(this.handTurn('L', knuckles, back));
+      const tipFromWrist = new Vector3(...sip.tip).sub(new Vector3(...BIND_JOINTS.handL)).applyQuaternion(this.handTurn('L', knuckles, back)).multiply(this.bones.handL.scale);
       wrist.lerp(new Vector3(...sip.lips).applyMatrix4(head).sub(tipFromWrist), share);
     }
     return { wrist, knuckles, back };

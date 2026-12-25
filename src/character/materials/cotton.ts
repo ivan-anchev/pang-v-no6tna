@@ -1,6 +1,7 @@
 import { DoubleSide, type ColorRepresentation } from 'three';
 import { MeshPhysicalNodeMaterial, type Node } from 'three/webgpu';
 import { frontFacing, materialColor, mix, normalView, sin, smoothstep, vec3, vec4 } from 'three/tsl';
+import { describe } from '../../substance';
 import { pixelOf, readCut, ribbing, sewing, type Cut } from './cut';
 import { tiltBySlope, valueNoise } from './surface';
 
@@ -37,7 +38,7 @@ export function createCottonMaterial({ colour, weave, washed, sewn, sheer, sleev
   material.aoNode = open;
   material.emissiveNode = frontFacing.select(vec3(0), dye.mul(threads.shade).mul(worn).mul(sheer));
   material.normalNode = tiltBySlope(normalView, cut.flat, threads.slope.add(rib.slope.mul(0.8)), seams.relief);
-  return material;
+  return describe(material, { kind: 'cloth', colour: materialColor.rgb, sewn: { flat: cut.flat, seam: seams.away, groove: rib.groove } });
 }
 
 function woven({ flat, across, down }: Cut, { across: columns, down: rows, steep }: (typeof WEAVES)['jersey'], weave: CottonLook['weave']) {

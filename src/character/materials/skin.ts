@@ -7,6 +7,7 @@ import {
 import { reliefHeight, reliefSlope, tiltBySlope, triplanar } from './surface';
 import type { BodyHair } from './body-hair';
 import type { HandMarks } from './hands';
+import { describe } from '../../substance';
 import { litShare, reflected } from './lighting';
 import { movedFrom, type Moving } from './moved-from';
 
@@ -57,7 +58,7 @@ export function createSkinMaterial(relief: Texture, { face, hair, hands }: { fac
   material.roughnessNode = clamp(hands ? mix(rough, float(NAIL_ROUGHNESS), hands.nail) : rough, 0.2, 1);
   if (face) material.positionNode = lagging(face);
   material.setupLightingModel = () => new SkinLighting(traits, pitted);
-  return material;
+  return describe(material, face ? { kind: 'face', albedo: face.albedo, open: traits.open } : { kind: 'skin', colour: traits.tone });
 }
 
 /** The bones have already placed the skin; the cheeks trail behind that. */

@@ -1,6 +1,7 @@
-import { BufferAttribute, DataTexture, LinearMipmapLinearFilter, Mesh, RGBAFormat, SphereGeometry, SRGBColorSpace } from 'three';
+import { BufferAttribute, Color, DataTexture, LinearMipmapLinearFilter, Mesh, RGBAFormat, SphereGeometry, SRGBColorSpace } from 'three';
 import { dot, length, max, normalize, normalView, positionGeometry, positionViewDirection, pow, smoothstep as fade, vec3 } from 'three/tsl';
 import { MeshPhysicalNodeMaterial, type Node } from 'three/webgpu';
+import { describe } from '../../substance';
 import { clamp, lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import { noise3 } from '../../geometry/noise';
 
@@ -26,8 +27,11 @@ export function createEyeball(radius: number, look: EyeLook): Mesh {
     map: eyeTexture(IRIS_RADIUS / radius, PUPIL_RADIUS / radius, look), roughness: 0.22, ior: MIRRORING, envMapIntensity: 0.12,
   });
   material.emissiveNode = spark().mul(look.spark);
-  return new Mesh(geometry, material);
+  const iris = vec3(...new Color().setRGB(...asShares(look.inner), SRGBColorSpace).toArray());
+  return new Mesh(geometry, describe(material, { kind: 'eye', iris, irisRadius: IRIS_RADIUS, pupilRadius: PUPIL_RADIUS }));
 }
+
+const asShares = ([r, g, b]: Vec3): Vec3 => [r / 255, g / 255, b / 255];
 
 /** A small lamp beside the camera, mirrored in the wet cornea. */
 function spark(): Node<'vec3'> {

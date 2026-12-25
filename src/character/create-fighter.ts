@@ -12,6 +12,7 @@ import { loadLikeness, type Likeness } from './head/load-likeness';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
 import type { Pose } from './rig/pose';
 import { BONE_NAMES } from './rig/skeleton';
+import type { Shape } from './shape';
 import type { SkinnedPart } from './skinned-part';
 import { letPageDraw } from './let-page-draw';
 import { guardReach } from './standing-apart';
@@ -46,6 +47,8 @@ export interface Fighter {
   seenFrom: (distance: number) => void;
   /** Puts him at an exact moment, for stills and frame-by-frame checks. */
   seek: (moment: Moment) => void;
+  /** Changes his proportions and how his clothes lie. It shows from the next `update` or `seek`. */
+  takeShape: (shape: Shape) => void;
   /** Gives back what he takes up on the graphics card. He can't be shown again. */
   dispose: () => void;
 }
@@ -88,7 +91,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     return mesh;
   };
 
-  const { loose, followers: worn, sunglasses, seenClose } = definition.dress(parts, { renderer, rig, wear });
+  const { loose, followers: worn, sunglasses, seenClose, calmFolds } = definition.dress(parts, { renderer, rig, wear });
   for (const each of loose) object.add(each);
   await letPageDraw();
   const head = likeness && await createHead(likeness, definition.head, bind);
@@ -179,6 +182,11 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
       for (const follower of followers) follower.advance(deltaSeconds, now);
     },
     seek,
+    takeShape: (shape) => {
+      rig.resize(shape);
+      head?.eyes.resize(shape.eyes);
+      calmFolds(shape.calmFolds);
+    },
     dispose: () => {
       for (const follower of followers) follower.dispose?.();
       object.traverse((part) => {

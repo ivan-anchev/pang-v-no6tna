@@ -1,10 +1,13 @@
-import { Group } from 'three';
+import { Group, Matrix4, Quaternion } from 'three';
 import type { Node } from 'three/webgpu';
 import { vec3 } from 'three/tsl';
 import type { Vec3 } from '../../geometry/sdf';
 import { BIND_JOINTS, type BodyBone } from '../rig/skeleton';
 
 export const CENTIMETRE = 0.01;
+
+/** How a head is turned, whatever its size. */
+export const turnOfHead = (head: Matrix4): Quaternion => new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(head));
 
 /** Head space is in centimetres, facing +z, with its origin between the ears at eye level. This says where one man's is in the bind pose. */
 export class HeadSpace {

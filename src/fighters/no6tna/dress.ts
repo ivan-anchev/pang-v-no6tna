@@ -1,5 +1,6 @@
 import { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from 'three';
 import { MeshPhysicalNodeMaterial } from 'three/webgpu';
+import { materialColor } from 'three/tsl';
 import { BendingSkin } from '../../character/body/bending-skin';
 import type { Fitting, Outfit } from '../../character/definition';
 import { growBodyHair } from '../../character/materials/body-hair';
@@ -8,6 +9,7 @@ import { createSkinMaterial } from '../../character/materials/skin';
 import { createSockKnitMaterial } from '../../character/materials/sock-knit';
 import { skinRelief } from '../../character/materials/textures';
 import { createTrainerKnitMaterial } from '../../character/materials/trainer-knit';
+import { describe } from '../../substance';
 import { toBufferGeometry } from '../../character/to-buffer-geometry';
 import { Clothes } from './cloth/clothes';
 import type { Parts } from './parts';
@@ -31,6 +33,7 @@ export function dress(parts: Parts, { renderer, rig, wear }: Fitting): Outfit {
     followers: [...onSkin, clothes, joint, smoke, breath],
     sunglasses: createSunglasses(parts, materials),
     seenClose: (close) => skin.seenClose(close),
+    calmFolds: (share) => clothes.calmFolds(share),
   };
 }
 
@@ -46,7 +49,7 @@ function createMaterials() {
     foam: new MeshStandardMaterial({ color: 0xe6e4df, roughness: 0.78, vertexColors: true }),
     rubber: new MeshStandardMaterial({ color: 0x9a9b9c, roughness: 0.85, vertexColors: true }),
     frame: new MeshPhysicalMaterial({ color: 0x4d5450, roughness: 0.6 }),
-    lens: new MeshPhysicalMaterial({ color: 0x0a0a0c, roughness: 0.34, ior: 1.5, envMapIntensity: 0.3 }),
+    lens: describe(new MeshPhysicalMaterial({ color: 0x0a0a0c, roughness: 0.34, ior: 1.5, envMapIntensity: 0.3 }), { kind: 'glass', colour: materialColor.rgb }),
   };
 }
 

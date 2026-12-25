@@ -1,5 +1,6 @@
 import { MeshPhysicalNodeMaterial, type Node } from 'three/webgpu';
 import { abs, attribute, clamp, dFdx, dFdy, dot, floor, fract, fwidth, length, materialColor, mix, mod, normalGeometry, normalView, positionGeometry, sin, smoothstep, step, vec2, vec3, vec4, vertexColor } from 'three/tsl';
+import { describe } from '../../substance';
 import { tiltBySlope, valueNoise } from './surface';
 
 /** Threads per metre. */
@@ -32,7 +33,7 @@ export function createTrainerKnitMaterial(colour: number): MeshPhysicalNodeMater
   material.colorNode = vec4(materialColor.rgb.mul(vertexColor().rgb).mul(tone), 1);
   const rise = stitched.mul(0.0004).sub(row.mul(0.0003));
   material.normalNode = tiltBySlope(normalView, at, vec3(0, stitch.y, stitch.x).mul(-0.5).mul(share).mul(suede.oneMinus()), { screen: vec2(dFdx(rise), dFdy(rise)), steepness: clamp(row, 0, 1).mul(0.6) });
-  return material;
+  return describe(material, { kind: 'thing', colour: materialColor.rgb.mul(vertexColor().rgb).mul(mix(1, 0.42, suede)) });
 }
 
 function random(cell: Node<'vec2'>): Node<'float'> {

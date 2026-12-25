@@ -15,6 +15,8 @@ export interface Contender extends Pick<FighterDefinition<never>, 'name' | 'titl
 /** Who is on together: one man, or two facing each other. */
 export type Cast = readonly [Contender] | readonly [Contender, Contender];
 
+export const sameCast = (one: readonly Contender[], other: readonly Contender[]): boolean => one.length === other.length && one.every((each, i) => each === other[i]);
+
 function contender<Parts>(definition: FighterDefinition<Parts>, faces: Facing): Contender {
   const { name, title, trick, moves } = definition;
   return { name, title, trick, leap: moves.leap?.called, faces, create: (renderer) => createFighter(renderer, definition) };

@@ -62,5 +62,7 @@ export interface Outfit {
   sunglasses: Object3D;
   /** Hears whether he is looked at from near enough to see the finest detail. */
   seenClose: (close: boolean) => void;
+  /** Hears how far to smooth the small folds in his clothes away, from 0 to 1. */
+  calmFolds: (share: number) => void;
 }
 

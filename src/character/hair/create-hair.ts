@@ -1,29 +1,29 @@
 import { BufferAttribute, InstancedBufferGeometry, Mesh, PerspectiveCamera, Vector2, Vector3, type Camera } from 'three';
-import { createHairMaterial, shareDrawn, type HairLook, type HairOnFace } from '../materials/hair';
+import { createHairMaterial, shareDrawn, shareKept, type HairLook, type HairOnFace } from '../materials/hair';
 import type { PackedStrands } from './packed';
 import { Polylines } from './polyline';
 
 /** Hairs bend no more often than every so many pixels, because nobody can see that they do. For straight hair. */
 const PIXELS_PER_BEND = 8;
 
-/** Draws one region of hair: every hair an instance of the same strip, bent into shape on the graphics card. */
-export function createHair(packed: PackedStrands, look: HairLook, face: HairOnFace): Mesh {
+/** Draws the `region` of hair that a pack calls that: every hair an instance of the same strip, bent into shape on the graphics card. */
+export function createHair(region: string, packed: PackedStrands, look: HairLook, face: HairOnFace): Mesh {
   const { strandCount, pointsPerStrand, typical } = packed;
   const geometry = new InstancedBufferGeometry();
   const strips = createStrips(pointsPerStrand);
   geometry.setIndex(new BufferAttribute(Uint16Array.from(strips.flatMap(({ indices }) => indices)), 1));
   // Three.js wants positions, though these are worked out from the packed hairs.
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(pointsPerStrand * 6), 3));
-  const mesh = new Mesh(geometry, createHairMaterial(new Polylines(packed), pointsPerStrand, look, face));
+  const mesh = new Mesh(geometry, createHairMaterial(new Polylines(packed), pointsPerStrand, look, face, region));
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   // See-through hair goes before the lenses in front of it.
   if (look.body === 'wisps') mesh.renderOrder = -1;
 
   const pixels = new Vector2();
-  mesh.onBeforeRender = (renderer, _scene, camera) => {
+  mesh.onBeforeRender = (renderer, _scene, camera, _geometry, material) => {
     const zoom = pixelsPerCentimetre(mesh, camera, renderer.getDrawingBufferSize(pixels).y);
-    geometry.instanceCount = Math.ceil(strandCount * shareDrawn(look, typical.width * zoom));
+    geometry.instanceCount = Math.ceil(strandCount * shareDrawn(look, typical.width * zoom) * shareKept(material));
     const bends = ((look.curl ?? 1) * typical.length * zoom) / PIXELS_PER_BEND;
     const strip = strips.findLast(({ indices }) => indices.length / 6 >= bends) ?? strips[0]!;
     geometry.setDrawRange(strip.start, strip.indices.length);

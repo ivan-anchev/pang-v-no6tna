@@ -54,6 +54,11 @@ export class LiveCloth {
     this.renderer.compute(this.surface.passes);
   }
 
+  /** Shows the clothes smoothed until only their large folds are left, from 0 to 1. The cloth itself moves as it did. */
+  calm(share: number): void {
+    this.surface.calm(share);
+  }
+
   dispose(): void {
     this.memory.release();
   }

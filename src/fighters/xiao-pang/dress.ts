@@ -1,10 +1,11 @@
 import { DoubleSide, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from 'three';
-import { vertexColor } from 'three/tsl';
+import { materialColor, vertexColor } from 'three/tsl';
 import type { Fitting, Outfit } from '../../character/definition';
 import { Fist } from '../../character/hands/fist';
 import { createSkinMaterial } from '../../character/materials/skin';
 import { knitRelief, skinRelief } from '../../character/materials/textures';
 import { createTrainerKnitMaterial } from '../../character/materials/trainer-knit';
+import { describe } from '../../substance';
 import { toBufferGeometry } from '../../character/to-buffer-geometry';
 import { createCashmereMaterial, type CashmereMaker } from './cloth/cashmere';
 import { Clothes, ZIP_METAL } from './cloth/clothes';
@@ -34,6 +35,7 @@ export function dress(parts: Parts, { renderer, rig, wear }: Fitting): Outfit {
     followers: [fist, clothes, zip, vapour],
     sunglasses: createSunglasses(parts, materials),
     seenClose: (close) => clothes.seenClose(close),
+    calmFolds: (share) => clothes.calmFolds(share),
   };
 }
 
@@ -49,7 +51,7 @@ function createMaterials() {
     foam: new MeshStandardMaterial({ color: 0xe0dace, roughness: 0.78, vertexColors: true }),
     rubber: new MeshStandardMaterial({ color: 0x232223, roughness: 0.85, vertexColors: true }),
     frame: new MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
-    lens: new MeshPhysicalMaterial({ color: 0x06070a, roughness: 0.03, ior: 2.2, envMapIntensity: 2.2, transparent: true, opacity: 0.97 }),
+    lens: describe(new MeshPhysicalMaterial({ color: 0x06070a, roughness: 0.03, ior: 2.2, envMapIntensity: 2.2, transparent: true, opacity: 0.97 }), { kind: 'glass', colour: materialColor.rgb }),
   };
 }
 

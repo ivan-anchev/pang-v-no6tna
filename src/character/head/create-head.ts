@@ -17,6 +17,7 @@ import { Face } from './face';
 import { CENTIMETRE } from './head-space';
 import type { Likeness } from './load-likeness';
 import { Swing } from './swing';
+import { WideEyes } from './wide-eyes';
 
 /** Teeth as they look in the shade of a mouth that hardly opens. */
 const BEHIND_HIS_LIPS = 0x4a3a30;
@@ -27,6 +28,7 @@ export interface Head {
   /** Teeth, gums and tongue, which only show from close by. */
   insideMouth: Object3D;
   detail: Detail;
+  eyes: WideEyes;
   followers: readonly Follower[];
 }
 
@@ -49,15 +51,19 @@ export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin
   );
   const { regions, worn, followers } = look.createHair(cheeks);
   const onFace = new HairOnFace();
+  const wideEyes = new WideEyes(skin.geometry, eyes, look.space);
   const hair = Object.entries(regions).map(([region, hairLook]) => {
     const strands = likeness.strands[region];
     if (!strands) throw new Error(`hair.pack has no "${region}"; run \`pnpm pack-hair\` again`);
-    return createHair(strands, hairLook, onFace);
+    // Whatever moves when he blinks is round his eyes, unless something else already carries it.
+    const carry = hairLook.carry ?? (strands.moves.blink && wideEyes.carry);
+    return createHair(region, strands, carry ? { ...hairLook, carry } : hairLook, onFace);
   });
   return {
     fittings: new Group().add(...eyes, insideMouth, ...hair, ...worn),
     insideMouth,
     detail,
+    eyes: wideEyes,
     followers: [new Face({ skin, eyes }), cheeks, onFace, ...followers],
   };
 }
