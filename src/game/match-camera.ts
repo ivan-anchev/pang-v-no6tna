@@ -48,17 +48,17 @@ const THUD = { perSpeed: 0.0011, most: 0.0042 };
 const GOES_IN = { height: 0.5, takes: 0.5, beside: 0.3, above: 0.14, nearer: 0.35, least: 3.8 };
 /** How long it takes to give them more room, and to close in on what they leave, in seconds. */
 const ROOM = { more: 0.035, less: 0.5 };
-/** The winner on his own from the middle of his thighs up, with room on the side he looks to: how near, how far round to his front, in radians, how long it takes to get there, and how open its lens is then. */
-const WINNER = { distance: 2.45, round: 0.42, from: 1.5, at: 1.3, aside: 0.5, takes: 1.3, aperture: 0.026 };
-/** How long after a round has ended on the clock it goes to him, and how long after the other man has hit the floor, in seconds. */
-export const GOES_TO_HIM = { time: 1.7, lies: 0.6 };
+/** The winner on his own from the middle of his thighs up, with room on the side he looks to: how near, how far round to his front, in radians, and how open its lens is then. It is `further` off at first, in metres, and `takes` so many seconds to come up to him. */
+const WINNER = { distance: 2.25, further: 0.3, takes: 2.4, round: 0.42, from: 1.5, at: 1.3, aside: 0.68, aperture: 0.026 };
+/** How long after a round has ended on the clock it cuts to him, and how long after the other man has hit the floor, in seconds. */
+const CUTS_TO_HIM = { time: 1.7, lies: 0.95 };
 /** When the clock has run out it steps back so far, in metres, to leave room above their heads for what is called out, and takes so long, in seconds. */
 const TIME_IS_UP = { distance: 6.4, takes: 0.5 };
 
 /** How long it takes to get from wherever it was to where the fight is filmed from, in seconds. */
 const ARRIVES = 1;
-/** Round two who stand still in the middle of a fight: how far, in radians, how near, how low and with how open a lens, how far to the right of the picture they are, in metres, how long it takes to get there, how long back, and how it drifts on from there. */
-const LINGERS = { round: 0.62, near: 0.78, height: 0.85, aperture: 0.03, aside: 0.8, takes: 3.2, back: 0.4, drifts: 0.16, every: 19 };
+/** Round two who stand still in the middle of a fight: how far, in radians, how near, how low, what height it looks at and with how open a lens, how far to the right of the picture they are, in metres, how long it takes to get there, how long back, and how it drifts on from there. */
+const LINGERS = { round: 0.62, near: 0.78, height: 0.85, at: 1.02, aperture: 0.03, aside: 0.8, takes: 3.2, back: 0.4, drifts: 0.16, every: 19 };
 
 /** Films a match from the side like a broadcast does: it keeps both in the picture, near when they are near, and takes its time. */
 export class MatchCamera {
@@ -169,22 +169,25 @@ export class MatchCamera {
     const { middle, distance } = this.framed;
     const round = LINGERS.round + LINGERS.drifts * Math.sin((2 * Math.PI * time) / LINGERS.every);
     const beside = new Vector3(-Math.cos(round), 0, Math.sin(round)).multiplyScalar(LINGERS.aside);
-    const at = new Vector3(middle, 1.15, 0).add(beside);
+    const at = new Vector3(middle, LINGERS.at, 0).add(beside);
     const from = new Vector3(middle + Math.sin(round) * distance * LINGERS.near, LINGERS.height, Math.cos(round) * distance * LINGERS.near).add(beside);
     return { from, at, sharpAt: new Vector3(middle, 1.15, 0), lens: this.base.lens, aperture: LINGERS.aperture };
   }
 
-  /** Goes in as the last blow lands with both of them in the picture until one lies there, and then round to whoever has won. */
+  /**
+   * Goes in as the last blow lands, with all of both men in the picture until one lies there, and then cuts to whoever has won.
+   * Going over to him instead, the edge of the picture would pass through the other man.
+   */
   private ending(men: Pair<Filmed>, match: MatchView): Shot {
     const { phase } = match;
     const side = this.sideShot(this.framed);
-    if (phase.name !== 'over' || !this.both) return phase.name === 'finished' ? this.ofWinner(men, phase.winner) : side;
-    const shot = phase.how === 'knockout'
+    if (phase.name === 'finished') return this.ofWinner(men, phase.winner, WINNER.takes);
+    if (phase.name !== 'over' || !this.both) return side;
+    const cutsToHim = phase.how === 'knockout' ? this.laidOut.in(match) + CUTS_TO_HIM.lies : CUTS_TO_HIM.time;
+    if (phase.winner !== null && phase.time >= cutsToHim) return this.ofWinner(men, phase.winner, phase.time - cutsToHim);
+    return phase.how === 'knockout'
       ? towards(side, this.ofBoth(this.both), eased(phase.time, GOES_IN.takes))
       : towards(side, this.sideShot({ ...this.framed, distance: Math.max(TIME_IS_UP.distance, this.framed.distance) }), eased(phase.time, TIME_IS_UP.takes));
-    if (phase.winner === null) return shot;
-    const goesToHim = phase.how === 'knockout' ? this.laidOut.in(match) + GOES_TO_HIM.lies : GOES_TO_HIM.time;
-    return towards(shot, this.ofWinner(men, phase.winner), eased(phase.time - goesToHim, WINNER.takes));
   }
 
   /** From low down and as near as it gets with all of them in it. */
@@ -203,12 +206,13 @@ export class MatchCamera {
     return { left: follow(was.left, now.left, now.left < was.left), right: follow(was.right, now.right, now.right > was.right), top: follow(was.top, now.top, now.top > was.top) };
   }
 
-  /** From the side he looks to, which is where the other man is. */
-  private ofWinner(men: Pair<Filmed>, corner: Corner): Shot {
+  /** From the side he looks to, which is where the other man is, `time` seconds after it cut to him. */
+  private ofWinner(men: Pair<Filmed>, corner: Corner, time: number): Shot {
     const { place } = men[corner];
     const way = Math.sign(men[across(corner)].place - place) || 1;
     const at = new Vector3(place + way * WINNER.aside, WINNER.at, 0);
-    const from = new Vector3(at.x + Math.sin(WINNER.round * way) * WINNER.distance, WINNER.from, Math.cos(WINNER.round) * WINNER.distance);
+    const distance = WINNER.distance + WINNER.further * (1 - eased(time, WINNER.takes));
+    const from = new Vector3(at.x + Math.sin(WINNER.round * way) * distance, WINNER.from, Math.cos(WINNER.round) * distance);
     return { at, from, lens: this.base.lens, aperture: WINNER.aperture, sharpAt: new Vector3(place, 1.6, 0) };
   }
 

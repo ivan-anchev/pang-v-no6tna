@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FLOOR_LIMIT } from '../character';
+import { across } from '../fight/presence';
 import type { MatchView, Phase } from '../match/match';
 import { FURTHEST_APART } from '../match/rules';
 import { MatchCamera } from './match-camera';
@@ -94,6 +95,27 @@ describe('the camera of a match', () => {
       expect(Math.sign(head.x)).toBe(Math.sign(place));
       expect(Math.abs(head.x)).toBeLessThan(0.75);
       expect(head.y).toBeLessThan(0.7);
+    }
+  });
+
+  it('shows whoever has been knocked out whole or not at all, never cut off by the edge of the picture', () => {
+    for (const [winner, way] of [[0, 1], [1, -1]] as const) {
+      const [stands, lies] = [standing(-0.5 * way), { ...standing(0.6 * way), farEnd: 2.6 * way, bounds: { left: Math.min(0.75 * way, 2.6 * way), right: Math.max(0.75 * way, 2.6 * way), top: TALL } }];
+      const men: [Man, Man] = winner === 0 ? [stands, lies] : [lies, stands];
+      const { camera, seen } = film(men);
+      const happenings: MatchView['happenings'] = [
+        { time: 0, what: 'round-over', round: 1, how: 'knockout', winner },
+        { time: 0.8, what: 'hit-the-floor', by: across(winner), at: [way, 0, 0], zone: 'chest', speed: 4 },
+      ];
+      const parts = [0.75, 1.4, 2, 2.6].flatMap((along) => [0.02, 0.4].map((height) => [along * way, height] as const));
+      const showsHim = new Set<boolean>();
+      for (let time = 0; time < 5; time += 1 / 60) {
+        camera.follow(men, { ...during({ name: 'over', time, how: 'knockout', winner }), happenings: happenings.filter((news) => news.time <= time) }, 1 / 60);
+        const inPicture = parts.filter(([x, y]) => { const at = seen(x, y); return Math.abs(at.x) < 1 && Math.abs(at.y) < 1; }).length;
+        expect([0, parts.length], `${time} s after the blow`).toContain(inPicture);
+        showsHim.add(inPicture > 0);
+      }
+      expect(showsHim.size).toBe(2);
     }
   });
 
