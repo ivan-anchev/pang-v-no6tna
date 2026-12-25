@@ -3,7 +3,7 @@ import { across, type Corner, type Pair } from '../fight/presence';
 import { NOTHING, type Held, type Orders, type Press } from '../match/contestant';
 import type { Driver } from '../match/driver';
 import { Match } from '../match/match';
-import { STEP } from '../match/rules';
+import { ROUND_TIME, STEP } from '../match/rules';
 import { sideOf } from '../match/spacing';
 import { NEAREST, no6tna, xiaoPang } from './men';
 
@@ -48,6 +48,12 @@ export function toRound(match: Match, corner: Corner, { apart, side = 'left', mi
   const at = side === 'left' ? -1 : 1;
   match.men[corner].takePlace(middle + (at * apart) / 2, side === 'left' ? 'right' : 'left');
   match.men[across(corner)].takePlace(middle - (at * apart) / 2, side);
+}
+
+/** Has a round that is being fought go on from where only so many seconds of it are left. */
+export function skipTo(match: Match, left: number): void {
+  if (match.phase.name !== 'fighting') throw new Error(`No round is being fought: ${JSON.stringify(match.phase)}`);
+  match.phase.time = ROUND_TIME - left;
 }
 
 /** Lets a match go on for so many seconds, watched step by step. */

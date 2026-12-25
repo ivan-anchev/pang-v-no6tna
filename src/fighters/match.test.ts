@@ -3,7 +3,7 @@ import { across, type Corner } from '../fight/presence';
 import type { Match } from '../match/match';
 import { AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, FULL_HEALTH, READY, ROUND_TIME, STEP } from '../match/rules';
 import { Steps } from '../match/steps';
-import { MEN, every, isAt, letPass, matchOf, nobody, playing, toRound, until, type Plays } from './matches';
+import { MEN, every, isAt, letPass, matchOf, nobody, playing, skipTo, toRound, until, type Plays } from './matches';
 
 const CORNERS = Object.entries(MEN);
 const SIDES = ['left', 'right'] as const;
@@ -158,7 +158,9 @@ describe.each(CORNERS)('%s', (_, corner) => {
   it('takes a round on the clock when he has more left', () => {
     const match = matchOf(corner, playing((time) => ({ presses: isAt(time, 0.3) ? ['light'] : [] })));
     toRound(match, corner, { apart: 1.02 });
-    until(match, () => match.phase.name === 'over', ROUND_TIME + READY.lasts + 1);
+    until(match, () => match.blows.length > 0, 1);
+    skipTo(match, 1);
+    until(match, () => match.phase.name === 'over', 2);
     expect(match.clock).toBe(0);
     expect(match.phase).toMatchObject({ how: 'time', winner: corner });
     expect(match.wins[corner]).toBe(1);
@@ -170,7 +172,8 @@ describe('a blow that lands after the time is up', () => {
     const match = matchOf(0, playing((time) => ({ presses: isAt(time, ROUND_TIME - 0.05) ? ['light'] : [] })));
     toRound(match, 0, { apart: 1.02 });
     match.health = [1, 2];
-    until(match, () => match.blows.length > 0, ROUND_TIME + 1);
+    skipTo(match, 1);
+    until(match, () => match.blows.length > 0, 2);
     expect(match.phase).toMatchObject({ name: 'over', how: 'time', winner: 1 });
     expect(match.health).toEqual([1, 2]);
     until(match, () => match.round === 2, AFTERMATH + 1);
@@ -183,7 +186,8 @@ describe('two men who are on top of each other as the time runs out', () => {
     const match = matchOf(0, nobody);
     toRound(match, 0, { apart: 0.98, middle });
     match.health = [50, 60];
-    until(match, () => match.men.some(({ doing }) => doing.legs === 'won'), ROUND_TIME + 2);
+    skipTo(match, 1);
+    until(match, () => match.men.some(({ doing }) => doing.legs === 'won'), 3);
     letPass(match, 1);
     expect(match.men.map(({ doing }) => doing.legs)).toEqual(['lost', 'won']);
     expect(Math.abs(match.men[0].place - match.men[1].place)).toBeGreaterThan(1.5);
@@ -198,6 +202,7 @@ describe('a round nobody wins', () => {
     expect(match).toMatchObject({ wins: [0, 0], health: [FULL_HEALTH, FULL_HEALTH], phase: { name: 'ready' } });
   };
 
+  // This one plays a round from its first second to its last.
   it('is fought again when both have as much left at the end of it', () => expectDrawn(matchOf(0, nobody)));
 
   it('is fought again when both go down at once', () => {
