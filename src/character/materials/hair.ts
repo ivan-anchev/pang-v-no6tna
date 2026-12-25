@@ -117,7 +117,7 @@ export function createHairMaterial(lines: Polylines, pointsPerStrand: number, lo
     massNormal: normalize(varying(mat3(modelViewMatrix).mul(lines.normal(point)))),
     side: varying(edge),
     along: varying(along),
-    shade: varying(mix(strand.shade, 0.6, merged)),
+    shade: varying(mix(strand.shade, 0.6, merged.mul(0.6))),
     exposure: varying(mix(strand.exposure, 0.85, merged)),
     merged,
   };

@@ -144,14 +144,14 @@ function overKnuckles([a, b]: Vec3): number {
 }
 
 /** Linear colours, measured on his face and neck so the hands belong to the same man: where little blood shows, and where much does. */
-const [PALE, FLUSHED, SALLOW]: readonly Vec3[] = [[0.62, 0.345, 0.283], [0.56, 0.228, 0.18], [0.55, 0.34, 0.25]];
+const [PALE, FLUSHED, SALLOW]: readonly Vec3[] = [[0.62, 0.345, 0.283], [0.55, 0.262, 0.208], [0.55, 0.34, 0.25]];
 
 /** Blotched all over, redder at the knuckles, finger joints and fingertips. */
 function skinTone(point: Vec3): Vec3 {
   const [a, b, c] = point;
   const blotches = fbm3(a * 0.7, b * 0.7, c * 0.7, 3);
   const flecks = fbm3(a * 2.6 + 9, b * 2.6, c * 2.6, 2);
-  const flush = clamp(0.22 + 0.34 * overKnuckles(point) + 0.22 * smoothstep(-3, -5.5, b) + 0.75 * blotches + 0.35 * flecks, 0, 1);
+  const flush = clamp(0.22 + 0.24 * overKnuckles(point) + 0.22 * smoothstep(-3, -5.5, b) + 0.75 * blotches + 0.35 * flecks, 0, 1);
   return mix3(mix3(PALE, FLUSHED, flush), SALLOW, clamp(0.25 - blotches, 0, 0.6));
 }
 

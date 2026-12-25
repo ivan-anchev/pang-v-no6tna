@@ -1,8 +1,9 @@
-import { Matrix4, Quaternion, Vector3, type Mesh, type Object3D } from 'three';
+import { Matrix4, Quaternion, Vector3, type Mesh } from 'three';
 import { clamp, lerp } from '../../geometry/sdf';
 import { createRandom } from '../../geometry/noise';
 import type { Follower, Stance } from '../following';
 import { BONE_INDEX } from '../rig/skeleton';
+import type { Eye } from './eye';
 import { FACE_MOVES } from './face-moves';
 
 /** What he looks at: another man's eyes, this far in front of him and at this height, in metres. */
@@ -18,7 +19,7 @@ export class Face implements Follower {
   private stray: readonly [number, number] = [0, 0];
   private nextGlance = 1;
 
-  constructor(private readonly shown: { skin: Mesh; eyes: readonly Object3D[] }) {}
+  constructor(private readonly shown: { skin: Mesh; eyes: readonly Eye[] }) {}
 
   settle(stance: Stance): void {
     this.stray = [0, 0];
@@ -37,7 +38,7 @@ export class Face implements Follower {
   private show({ expression, matrices }: Stance): void {
     this.shown.skin.morphTargetInfluences = FACE_MOVES.map((name) => expression[name]);
     const [yaw, pitch] = lookingAhead(matrices[BONE_INDEX.head]!);
-    for (const eye of this.shown.eyes) eye.quaternion.copy(turnedEye(yaw + this.stray[0], pitch + this.stray[1]));
+    for (const eye of this.shown.eyes) eye.look(turnedEye(yaw + this.stray[0], pitch + this.stray[1]));
   }
 }
 

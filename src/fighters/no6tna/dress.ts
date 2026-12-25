@@ -3,6 +3,7 @@ import { MeshPhysicalNodeMaterial } from 'three/webgpu';
 import { BendingSkin } from '../../character/body/bending-skin';
 import type { Fitting, Outfit } from '../../character/definition';
 import { growBodyHair } from '../../character/materials/body-hair';
+import { loadFabric } from '../../character/materials/fabric';
 import { drawHands } from '../../character/materials/hands';
 import { createSkinMaterial } from '../../character/materials/skin';
 import { createSockKnitMaterial } from '../../character/materials/sock-knit';
@@ -15,9 +16,9 @@ import { Joint } from './props/joint';
 import { createBreath, createSmoke } from './props/smoke';
 
 /** A washed light-blue T-shirt, olive shorts and light trainers, with a joint in his right hand. */
-export function dress(parts: Parts, { renderer, rig, wear }: Fitting): Outfit {
+export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Promise<Outfit> {
   const materials = createMaterials();
-  const clothes = new Clothes(renderer, parts, rig);
+  const clothes = new Clothes(renderer, parts, rig, await Promise.all([loadFabric('jersey'), loadFabric('twill')]));
   const skin = new BendingSkin(parts.skin, materials.skin);
   const onSkin = [skin, new BendingSkin(parts.socks, materials.sockKnit), new BendingSkin(parts.bracelet, materials.string)];
   for (const upper of [parts.shoeUpperL, parts.shoeUpperR]) wear(upper, materials.trainerKnit);

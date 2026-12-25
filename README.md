@@ -103,7 +103,7 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `body`, `hands`, `outfit`, `props` and `build` help make geometry in code, and `tooling/` makes it ahead of time. `body/human` is a whole naked body for a fighter whose skin shows: it is mixed and stretched to his measurements, stood on the skeleton, given hands that grip, and bent on the graphics card without joints going thin.
   - `facing.ts` says which foot goes in front when he faces left or right. See [Facing](#facing).
   - `cloth` moves clothes on the graphics card, every frame. `body/flesh.ts`, `head/swing.ts` and `hair/tail.ts` do the same for belly and chest, for cheeks and loose hair, and for a ponytail.
-  - `head` loads the private likeness and moves the face: `face-moves.ts` names what it can do, `face.ts` keeps the eyes on whoever is in front of him, and `blinking.ts` blinks. `hair` turns strands into ribbons on the graphics card.
+  - `head` loads the private likeness and moves the face: `face-moves.ts` names what it can do, `face.ts` keeps the eyes on whoever is in front of him, and `blinking.ts` blinks. `eye.ts` makes an eyeball, and `materials/eye.ts` lets it look wet and clear. `hair` turns strands into ribbons on the graphics card.
   - `rig` and `motion` hold the skeleton and what plays the moves.
     - `motion/animator.ts` puts two layers together, and `press()` and `steer()` are all a fight needs to drive him. `motion/legs.ts` stands, walks, crouches and jumps, and keeps his place on the floor. `motion/hands.ts` guards, punches and does his trick; its table says what may interrupt what. What the hands do is added to the pose the legs hold him in. An act can bring footwork of its own, as a heavy does, and then the legs see that through first, or as a light does, whose lunge only a jump or a leap breaks off. One that needs time in the air (`airTime`), as his flying kick does, waits for the floor when it is asked for too late in a jump. `motion/thrown-leg.ts` throws a leg from the hip.
     - `motion/range.ts` says how far each blow reaches in each stance and how much of that he steps, once for everyone. Each fighter's moves are fitted to it, and `src/fighters/range.test.ts` measures them against each other. Change a range there, then fit both men's reaches until that test passes.
@@ -160,6 +160,10 @@ Clothes are cut round the body, with the arms half raised so that there is cloth
 The simulation leaves more small ripples than real cloth has. `outfit/finishing.ts` presses them out of each drape, as often as the garment's `pressed` says, and leaves the broad folds. To make a garment calmer, press it more, or raise its `firmness` so that it folds less often and larger. Too much of either and it looks like plastic.
 
 During play those drapes, blended and carried by his bones, say where the cloth would hang if he stood still. Every vertex is drawn there like a weight on a spring, so cloth lags, swings past and settles. Threads keep the length they were draped to, his body and the garment underneath keep it out, and it strays at most a few centimetres, so it can't tear or blow up. The round shapes of his trunk keep it off as one surface with the valleys between them filled in (`VALLEYS` in `cloth/motion.ts`), or cloth thrown against his back would show each of them. A tab that was hidden goes on from where it was. Cloth squeezed between his arm and his side stays as close to both as it was draped, and slow movement rubs itself to a stop, so nothing quivers while he only breathes.
+
+That cloth is too coarse for creases, so they are worked out from it. `cloth/squeeze.ts` measures, for every point of the surface in every frame, how much shorter the cloth is than it was cut and which way it was pushed. `materials/creases.ts` draws creases across that way, as steep as it takes to use up the length. Elbows and armpits crease as they bend, and a calm chest stays calm. How strongly each cloth shows them is `CREASED` in `materials/cotton.ts` and `PLUMP` in `cloth/cashmere.ts`.
+
+The threads come from scans of real cloth, one per fabric, in `materials/fabrics`. `materials/fabric.ts` lays them on the flat garment at their true size, so they never stretch or slide. `python3 tooling/pack-fabrics.py <folder>` makes them from Poly Haven's files; it needs numpy and OpenCV.
 
 Seams, topstitching, pocket edges and zip teeth are strips of their own, sewn onto the cloth by `outfit/trims.ts`, and go wherever it goes. Xiao Pang's knit and its loose fibres are in his `cloth/cashmere.ts`.
 
@@ -227,18 +231,19 @@ Each head is reconstructed from private photos of a real person, so its files st
 | File | Contents |
 |---|---|
 | `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and the morphs `aroundStick`, `pursed`, `blink` and `strain`), `teeth` and `gums`, and nodes `eyeL` and `eyeR` with a `radius` |
-| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `beard`, `brows` and either `bun` or `tail` and `frizz`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the hairline and round the ears; `beard` and `brows` have the skin's morphs that move them |
+| `hair.glb` | Hairs as polylines in `scalp`, `loose`, `beard`, `brows` and either `bun` or `tail` and `frizz`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the baby hair along the hairline and round the ears; `beard` and `brows` have the skin's morphs that move them |
 | `hair.pack` | The same hairs, packed for the graphics card by `pnpm pack-hair`. The page loads this one |
 | `albedo.jpg` | Skin colour |
-| `relief.png` | Fine skin height, mid-grey where level |
+| `relief.png` | Fine skin relief: red and green say how it rises across and down the map, blue how open its pores and lines are, 0.5 where it is level |
 
 They were made on one Mac by fitting a face model to the photos, projecting the photos onto it and growing the hair along what they show. The scripts for that name the private photos, so they are not in the repository either.
 
 ## Licences
 
-Everything in the repository is made for it, with one exception: no other downloaded models, textures or sounds.
+Everything in the repository is made for it, with two exceptions, a body and four scans of cloth: no other downloaded models, textures or sounds.
 
 - `src/character/body/human/human.pack` comes from the base body of [MakeHuman](https://github.com/makehumancommunity/makehuman), whose assets are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/body/human/LICENSE.md) says which version and what was kept.
+- The cloth in `src/character/materials/fabrics` is made from scans by [Poly Haven](https://polyhaven.com), which are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/materials/fabrics/LICENSE.md) says which.
 - The sizes and places of what stands in Gabrovo were measured from a private photo, from [Gabrovo City Hall](https://commons.wikimedia.org/wiki/File:Gabrovo_City_Hall.jpg) on Wikimedia Commons ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and from footprints by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)). None of those pictures or files is in the repository or the build.
 - The type on the screen is [Sofia Sans Extra Condensed](https://github.com/lettersoup/Sofia-Sans) by Lettersoup, under the [SIL Open Font License 1.1](https://openfontlicense.org), from the package `@fontsource-variable/sofia-sans-extra-condensed`.
 - [three.js](https://github.com/mrdoob/three.js), MIT, is the only other runtime dependency. The light between surfaces, its denoiser, the smoothing over frames and the sharpening are its own add-ons, under the same licence.

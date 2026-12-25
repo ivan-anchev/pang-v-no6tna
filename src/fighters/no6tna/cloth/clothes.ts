@@ -1,8 +1,8 @@
-import { Group } from 'three';
+import { Group, type Texture } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import { attribute, smoothstep, varying, vertexIndex } from 'three/tsl';
+import { attribute, smoothstep } from 'three/tsl';
 import { LiveCloth } from '../../../character/cloth/live-cloth';
-import { showCloth } from '../../../character/cloth/wear';
+import { hangOf, showCloth } from '../../../character/cloth/wear';
 import type { Follower, Stance } from '../../../character/following';
 import { createCottonMaterial, type CottonLook } from '../../../character/materials/cotton';
 import { PoseProximity } from '../../../character/rig/pose-proximity';
@@ -13,8 +13,8 @@ import type { Parts } from '../parts';
 import { wornGarments } from './worn';
 
 /** Washed and light blue. */
-const JERSEY: CottonLook = { colour: 0x849ab3, weave: 'jersey', washed: 0.4, sewn: 0.18, sheer: 0.22, sleeveLean: SLEEVE_LEAN };
-const TWILL: CottonLook = { colour: 0x7b765f, weave: 'twill', washed: 0.16, sewn: 1, sheer: 0.05, sleeveLean: 1 };
+const JERSEY: CottonLook = { colour: 0x849ab3, coarse: 1, washed: 0.4, sewn: 0.18, sheer: 0.22, sleeveLean: SLEEVE_LEAN };
+const TWILL: CottonLook = { colour: 0x7b765f, coarse: 2, washed: 0.22, sewn: 0.6, sheer: 0.05, sleeveLean: 1 };
 
 /** How far his shorts are set back where the shirt can hang over them, in metres: less than his skin is, which is under both. */
 const underShirt = smoothstep(0.7, 0.78, attribute<'vec4'>('aCloth', 'vec4').y).mul(0.03);
@@ -28,13 +28,14 @@ export class Clothes implements Follower {
   private readonly cloth: LiveCloth;
   private readonly closeness: PoseProximity[];
 
-  constructor(renderer: WebGPURenderer, parts: Parts, rig: Rig) {
+  /** The scans are of what the shirt and the shorts are made of. */
+  constructor(renderer: WebGPURenderer, parts: Parts, rig: Rig, scans: readonly [Texture, Texture]) {
     const worn = wornGarments(parts);
     this.cloth = new LiveCloth(renderer, worn, BODY);
     this.closeness = worn.map(({ postures, movedBy }) => new PoseProximity(postures, movedBy, rig));
     const { surface, pieces } = this.cloth;
-    const foldDepth = varying(surface.facing.element(vertexIndex).w);
-    this.object.add(...COTTONS.map(({ look, under }, garment) => showCloth(surface, pieces[garment]!, createCottonMaterial(look, foldDepth), { under })));
+    const hang = hangOf(surface);
+    this.object.add(...COTTONS.map(({ look, under }, garment) => showCloth(surface, pieces[garment]!, createCottonMaterial(scans[garment]!, look, hang), { under })));
   }
 
   advance(seconds: number, stance: Stance): void {
