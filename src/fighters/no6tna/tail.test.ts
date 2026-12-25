@@ -22,17 +22,26 @@ function stanceOf(animator: Animator): Stance {
   return { pose, smoke: 0, expression: { aroundStick: 0, pursed: 0, blink: 0, strain: 0 }, gaze: null, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
 }
 
-/** Plays a move from rest, and a blow if one lands `later` seconds into it, returning the middle line of his ponytail in every frame. */
-function play(press: Press | null, seconds: number, struck?: { blow: keyof typeof BLOWS; later: number }) {
+interface During {
+  /** A blow that lands `later` seconds into it. */
+  struck?: { blow: keyof typeof BLOWS; later: number };
+  walk?: 'forward' | 'back';
+  /** How long each frame takes, in seconds. */
+  frame?: number;
+}
+
+/** Plays a move from rest and returns the middle line of his ponytail in every frame. */
+function play(press: Press | null, seconds: number, { struck, walk, frame = FRAME }: During = {}) {
   const [animator, tail] = [new Animator(MOVES), new Tail(PONYTAIL)];
   animator.seek(AT_REST);
   tail.settle(stanceOf(animator));
   if (press) animator.press(press);
-  return Array.from({ length: Math.round(seconds / FRAME) }, (_, i) => {
-    if (struck && i === Math.round(struck.later / FRAME)) animator.take(BLOWS[struck.blow], REELS_FROM_IT);
-    animator.advance(FRAME);
+  if (walk) animator.steer({ walk, crouch: false });
+  return Array.from({ length: Math.round(seconds / frame) }, (_, i) => {
+    if (struck && i === Math.round(struck.later / frame)) animator.take(BLOWS[struck.blow], REELS_FROM_IT);
+    animator.advance(frame);
     const stance = stanceOf(animator);
-    tail.advance(FRAME, stance);
+    tail.advance(frame, stance);
     return { line: tail.middle, head: stance.matrices[BONE_INDEX.head]!, matrices: stance.matrices };
   });
 }
@@ -78,11 +87,21 @@ describe('his ponytail', () => {
     ['swept', null, { blow: 'at his legs from his right, heavy', later: 0 }],
     ['hit in a jump', 'jump', { blow: 'straight at his head, heavy', later: 0.25 }],
   ] as const)('lies along the floor when he is %s, and never goes through it or folds up', (_, press, struck) => {
-    const frames = play(press, 1.9, struck);
+    const frames = play(press, 1.9, { struck });
     expect(Math.min(...frames.flatMap(({ line }) => line.slice(2).map(({ y }) => y)))).toBeGreaterThan(0);
     expect(deepest(frames)).toBeLessThan(0);
     // It leaves the tie towards his neck, so on his back it turns round right there, under his head.
     for (const { line } of frames) expect(sharpestBend(line.slice(2))).toBeLessThan(90);
+  });
+
+  it.each([
+    ['forward', 1 / 60], ['back', 1 / 60], ['forward', 1 / 30], ['back', 1 / 30],
+  ] as const)('swings behind him when he walks %s in frames of %f s, and never up to his head or round to his face', (walk, frame) => {
+    const tips = play(null, 2, { walk, frame }).map(tipIn);
+    const [tieHeight, neck] = [PONYTAIL.space.toCharacter(PONYTAIL.middle[0]!)[1], PONYTAIL.space.origin[2]];
+    expect(Math.max(...tips.map(({ y }) => y))).toBeLessThan(tieHeight);
+    expect(Math.max(...tips.map(({ z }) => z))).toBeLessThan(neck);
+    expect(Math.max(...tips.map((tip) => tip.distanceTo(tips[0]!)))).toBeGreaterThan(0.02);
   });
 
   it('swings when he jumps, and two seconds after landing moves no more than when he never jumped', () => {
