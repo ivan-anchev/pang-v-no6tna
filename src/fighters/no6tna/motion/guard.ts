@@ -30,9 +30,11 @@ export const GUARD: Pose = {
   face: [0, 0, 0],
 };
 
-/** The same with the other man right in front of him: the elbow of his guarding hand by his ribs, and the hand up in front of his shoulder. */
+/** The same with the other man right in front of him: the elbow of his guarding hand by his ribs, and the hand up in front of his shoulder, and his free fist back by his ear. */
 export const DRAWN_IN: Pose = {
   ...GUARD,
   wristL: [0.1, 1.38, 0.27],
   elbowL: [0.35, -1, -0.45],
+  upperArmR: [1.42, -0.86, 0.5],
+  forearmR: [2.16, 0.72, 0],
 };

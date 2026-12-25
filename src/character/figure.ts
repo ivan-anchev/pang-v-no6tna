@@ -42,6 +42,9 @@ export interface Thrown {
 /** How a blow thrown in each stance has to be guarded against. */
 const HEIGHT_FROM: Record<Stance, Height> = { standing: 'high', low: 'low', airborne: 'flying' };
 
+/** How long he remembers what was pressed too early, in seconds. */
+const REMEMBERS = 0.3;
+
 /** A man as he moves about the stage, without anything there is to see of him: his skeleton, what it does, and what can hit and be hit. */
 export class Figure implements Combatant {
   private readonly animator: Animator;
@@ -53,8 +56,10 @@ export class Figure implements Combatant {
   private stood = 0;
   /** Seconds left until he has turned round to face the way he does. */
   private turnsFor = 0;
-  /** What was pressed while he turned: he does it once he has. */
-  private pressed: Press | null = null;
+  /** Whether the other man is behind him, as when he has jumped over him. */
+  private isPast = false;
+  /** What was last pressed while he couldn't go for the other man, and how long ago: he does it once he faces him, unless that takes too long. */
+  private pressed: { press: Press; ago: number } | null = null;
   /** Whether his skeleton is as he is now. It is only put there for whoever looks. */
   private posed = false;
   /** Where along the stage he is, once somebody has asked, for as long as he hasn't moved. */
@@ -180,15 +185,15 @@ export class Figure implements Combatant {
 
   /** Stands him ready somewhere along the stage. */
   takePlace(place: number, facing: Facing): void {
-    [this.stood, this.faces, this.turnsFor, this.pressed] = [place, facing, 0, null];
+    [this.stood, this.faces, this.turnsFor, this.isPast, this.pressed] = [place, facing, 0, false, null];
     if (!this.blows.has(facing)) this.blows.set(facing, blowsFacing(facing, this.skeleton, this.moves, this.body));
     this.seek(AT_REST);
   }
 
   /** Starts a move that plays once, or remembers it for a moment when it comes a little too early. */
   press(press: Press): void {
-    if (this.turnsFor > 0) this.pressed = press;
-    else this.animator.press(press);
+    if (this.facesHim) this.animator.press(press);
+    else this.pressed = { press, ago: 0 };
   }
 
   /** Turns round to face the other way. */
@@ -197,6 +202,7 @@ export class Figure implements Combatant {
     this.stood += 2 * TOWARDS[this.faces] * this.ahead * this.skeleton.stature;
     this.faces = opposite(this.faces);
     this.turnsFor = TURN_TAKES;
+    this.isPast = false;
     this.hasMoved();
   }
 
@@ -225,6 +231,7 @@ export class Figure implements Combatant {
   keepWithin(least: number, most: number, other?: number, beyond?: number): void {
     const forward = (place: number) => ((place - this.stood) * TOWARDS[this.faces]) / this.skeleton.stature;
     const [a, b] = [forward(least), forward(most)];
+    this.isPast = other !== undefined && forward(other) < this.animator.whereabouts;
     this.animator.keepWithin([Math.min(a, b), Math.max(a, b)], other === undefined ? Infinity : forward(other), beyond === undefined ? null : forward(beyond));
   }
 
@@ -237,9 +244,21 @@ export class Figure implements Combatant {
   advance(seconds: number): void {
     this.animator.advance(seconds);
     this.turnsFor = Math.max(0, this.turnsFor - seconds);
-    if (this.turnsFor === 0 && this.pressed) this.animator.press(this.pressed);
-    if (this.turnsFor === 0) this.pressed = null;
+    this.doWhatWasPressed(seconds);
     this.hasMoved();
+  }
+
+  /** Whether the other man is in front of him, and he isn't on his way over him or still turning round. */
+  private get facesHim(): boolean {
+    return this.turnsFor === 0 && !this.isPast && this.animator.landsAt === null;
+  }
+
+  private doWhatWasPressed(seconds: number): void {
+    if (!this.pressed) return;
+    const { press, ago } = this.pressed;
+    if (this.facesHim) this.animator.press(press);
+    // It doesn't get any older while he turns.
+    this.pressed = this.facesHim || ago > REMEMBERS ? null : { press, ago: this.turnsFor > 0 ? ago : ago + seconds };
   }
 
   takeBack(seconds: number): void {

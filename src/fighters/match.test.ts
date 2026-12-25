@@ -82,12 +82,14 @@ describe.each(CORNERS)('%s', (_, corner) => {
         until(match, () => match.blows.length > 0, 1);
         const [from, since] = [match.men[other].place, match.phase.time];
         until(match, () => match.men[other].isFree, 2);
-        return { seconds: match.phase.time - since, metres: Math.abs(match.men[other].place - from) };
+        const seconds = match.phase.time - since;
+        letPass(match, 0.5);
+        return { seconds, metres: Math.abs(match.men[other].place - from) };
       };
       const [clean, guarded] = [suffers({}), suffers(GUARDS.standing)];
       expect(guarded.seconds).toBeLessThan(clean.seconds - 0.1);
       expect(guarded.metres).toBeLessThan(clean.metres);
-      expect(guarded.metres).toBeGreaterThan(0.02);
+      expect(guarded.metres).toBeGreaterThan(0.05);
     });
 
     it('jumps over the other man, and both turn round', () => {
@@ -98,6 +100,21 @@ describe.each(CORNERS)('%s', (_, corner) => {
       const [mine, others] = [match.men[corner].place, match.men[other].place];
       expect(mine > others ? 'right' : 'left').not.toBe(side);
       expect(match.men.map(({ facing }) => facing)).toEqual([...before].reverse());
+    });
+
+    it('throws nothing the wrong way on his way over, and what was pressed just before he landed once he has turned', () => {
+      const thrown = (at: number) => {
+        const match = matchOf(corner, playing((time) => ({ walk: time < 0.5 ? 'towards' : undefined, presses: isAt(time, 0.1) ? ['jump'] : isAt(time, at) ? ['light'] : [] })));
+        toRound(match, corner, { apart: 1.1, side });
+        const [man, start] = [match.men[corner], match.men[corner].facing];
+        let struck = false;
+        letPass(match, 2, () => {
+          if (man.thrown) expect(man.facing).not.toBe(start);
+          struck ||= man.thrown !== null;
+        });
+        return struck;
+      };
+      expect([0.4, 0.7, 1.05].map(thrown)).toEqual([false, false, true]);
     });
   });
 

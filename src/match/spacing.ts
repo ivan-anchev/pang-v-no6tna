@@ -1,12 +1,12 @@
 import { across, type Corner, type Pair } from '../fight/presence';
 import type { Contestant } from './contestant';
-import { FURTHEST_APART, OVER } from './rules';
+import { FISTS_PASS, FURTHEST_APART, OVER } from './rules';
 
 /** What the stage gives two men to stand on. */
 export interface Floor {
   /** How far either way from its middle they may go, in metres. */
   limit: number;
-  /** How near the two can get to each other, in metres. */
+  /** How near the two can get to each other before they touch, in metres. */
   nearest: number;
 }
 
@@ -31,7 +31,7 @@ export function keepPlaces(men: Pair<Contestant>, floor: Floor): void {
     const corner = i as Corner;
     const other = men[across(corner)];
     const [side, at] = [sideOf(corner, men), standing(other)];
-    const [near, far] = [at + side * floor.nearest, side * Math.min(floor.limit, side * at + FURTHEST_APART)];
+    const [near, far] = [at + side * (floor.nearest + FISTS_PASS), side * Math.min(floor.limit, side * at + FURTHEST_APART)];
     man.keepWithin(Math.min(near, far), Math.max(near, far), at, landingBeyond(man, other, side, floor));
   });
 }
@@ -39,6 +39,6 @@ export function keepPlaces(men: Pair<Contestant>, floor: Floor): void {
 /** Where a jump would take him over the other man, who has to be near and on the floor, with room behind him. */
 function landingBeyond(man: Contestant, other: Contestant, side: 1 | -1, { nearest, limit }: Floor): number | undefined {
   if (other.isAloft || other.isDown || Math.abs(man.place - other.place) > OVER.from) return undefined;
-  const lands = other.place - side * (nearest + OVER.room);
+  const lands = other.place - side * (nearest + FISTS_PASS + OVER.room);
   return Math.abs(lands) <= limit ? lands : undefined;
 }

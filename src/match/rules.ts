@@ -43,6 +43,9 @@ export const PARTS: Record<Force, number> = { light: 0.16, heavy: 0.45 };
 export const STARTS_AT = 0.95;
 export const FURTHEST_APART = 3.6;
 
+/** What two men keep between them on top of what keeps their bodies apart, so that their fists pass each other whichever way round they stand. */
+export const FISTS_PASS = 0.02;
+
 /** A jump towards the other man goes over him from no further off than this, and comes down so much further than it has to. */
 export const OVER = { from: 1.5, room: 0.12 };
 
