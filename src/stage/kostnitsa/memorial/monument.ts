@@ -18,9 +18,9 @@ const CROWN = { from: 6.18, to: 7.72, in: 0.23 };
 const BEAM = { from: 5.86, in: 0.27, deep: 0.24 };
 
 const GRANITE: Paint = {
-  colour: 0x929490, grain: 1, varied: 0.06, worn: 0.012,
+  colour: 0x757a7a, grain: 1, varied: 0.07, worn: 0.012,
   // Rain has run down from the top.
-  stain: (height) => Math.max(0, (height - 3.4) / 4.4) ** 1.3 * 0.85,
+  stain: (height) => 0.25 + Math.max(0, (height - 3) / 4.6) ** 1.6 * 0.75,
 };
 /** No rain or sun gets to it. */
 const UNDERSIDE: Paint = { colour: 0x37322e };

@@ -1,15 +1,15 @@
 import { Mesh, PlaneGeometry, Vector3, type BufferGeometry, type Object3D } from 'three';
-import { fog, rangeFogFactor, vec3 } from 'three/tsl';
+import { fog, positionView, vec3 } from 'three/tsl';
 import type { Place, Scenery } from '../place';
 import { buildMonument } from './memorial/monument';
-import { buildEdge, buildPlatform, EDGE } from './memorial/platform';
+import { buildPlatform } from './memorial/platform';
 import { buildHills } from './nature/hills';
 import { createLeaves, Foliage } from './nature/foliage';
 import { createSky } from './nature/sky';
 import { plantTrees } from './nature/trees';
 import { createStone } from './solid/materials';
 import { Solids } from './solid/solids';
-import { SUN } from './layout';
+import { GROUND, PLATFORM, SUN } from './layout';
 import { renderSquare } from './surroundings';
 import { createFlags } from './town/flags';
 import { buildNeighbours } from './town/neighbours';
@@ -17,9 +17,11 @@ import { buildStreet } from './town/street';
 import { buildTownHall } from './town/town-hall';
 import { CASTERS, createFarSun } from './far-sun';
 
-/** The men fight on this much of the paving: on either side of the middle beyond where they can get to, and from behind them to the edge in front. */
-const FLOOR = { beyond: 5, back: -5, front: 1.35 };
+/** The part of the platform that the men's own shadows can fall on: this far to either side of where they can get to, and behind them. */
+const FLOOR = { beyond: 4, back: -6 };
 const SQUARE = 90;
+/** Light that the air adds from this far off, in metres: most of it after three times as much. */
+const HAZE = 1900;
 
 /** Костницата on the main square of Gabrovo, on a clear day in May. */
 export const KOSTNITSA: Place = {
@@ -36,25 +38,27 @@ export const KOSTNITSA: Place = {
     const foliage = new Foliage();
     buildMonument(solids);
     buildPlatform(solids);
-    buildEdge(solids, FLOOR.front, SQUARE);
     buildTownHall(solids);
     buildNeighbours(solids);
     buildStreet(solids);
     plantTrees(foliage, solids);
     const far = new Solids();
     buildHills(far, foliage);
-    const side = reach + FLOOR.beyond;
-    const floor = slab([-side, side], [FLOOR.back, FLOOR.front]);
+    const { left, right, back, front } = PLATFORM;
+    const [from, to] = [-reach - FLOOR.beyond, reach + FLOOR.beyond];
+    const floor = new Mesh(slab([from, to], [FLOOR.back, front]), paved(key));
     const beyond = paved(sun);
-    const around = [slab([-SQUARE, -side], [FLOOR.back, FLOOR.front]), slab([side, SQUARE], [FLOOR.back, FLOOR.front]), slab([-SQUARE, SQUARE], [-150, FLOOR.back])].map((each) => new Mesh(each, beyond));
-    const lower = new Mesh(slab([-SQUARE, SQUARE], [FLOOR.front + EDGE.tread, SQUARE]).translate(0, -2 * EDGE.rise, 0), beyond);
-    const things = [new Mesh(solids.toGeometry(), built), new Mesh(foliage.toGeometry(), createLeaves(sun))];
-    const objects: Object3D[] = [createSky(), new Mesh(floor, paved(key)), ...around, lower, ...things, new Mesh(far.toGeometry(), built), ...createFlags(sun), ...things.map(({ geometry }) => castFrom(geometry))];
+    const around = [slab([left, from], [FLOOR.back, front]), slab([to, right], [FLOOR.back, front]), slab([left, right], [back, FLOOR.back]), slab([-SQUARE, SQUARE], [-150, SQUARE]).translate(0, GROUND, 0)].map((each) => new Mesh(each, beyond));
+    const leaves = new Mesh(foliage.toGeometry(), createLeaves(sun));
+    const things = [new Mesh(solids.toGeometry(), built), leaves];
+    const objects: Object3D[] = [createSky(), floor, ...around, ...things, new Mesh(far.toGeometry(), built), ...createFlags(sun), ...things.map(({ geometry }) => castFrom(geometry))];
     for (const object of objects) object.receiveShadow = true;
-    return { objects, suns: [sun], haze: fog(vec3(0.36, 0.52, 0.74), rangeFogFactor(40, 2300)) };
+    // Leaves that shaded each other would be the busiest thing in the picture. Their colours have the shade in them.
+    leaves.receiveShadow = false;
+    return { objects, suns: [sun], haze: fog(vec3(0.4, 0.53, 0.7), positionView.z.div(HAZE).exp().oneMinus()) };
   },
   surroundings: renderSquare,
-  filming: { views: { side: { from: new Vector3(0, 0.68, 5.8), at: new Vector3(0, 1.2, 0), lens: 30 } }, furthest: 12 },
+  filming: { views: { side: { from: new Vector3(0, 0.55, 5.6), at: new Vector3(0, 1.34, 0), lens: 34.5 } }, furthest: 12 },
 };
 
 /** Level ground at the height of the floor. */

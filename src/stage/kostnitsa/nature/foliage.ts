@@ -41,12 +41,12 @@ export class Foliage {
     return this;
   }
 
-  /** The upright candles of a chestnut in blossom, all over a crown of that size. */
-  candles(middle: Vector3, size: Vector3, many: number, high: number, colour: number, lobes = 0.32): this {
+  /** The upright candles of a chestnut in blossom, all over a crown of that size, but none lower than `lowest`: -1 for its foot, 1 for its top. */
+  candles(middle: Vector3, size: Vector3, many: number, high: number, colour: number, lowest: number, lobes = 0.32): this {
     const white = new Color(colour);
     for (let i = 0; i < many; i++) {
       const way = this.anyWay();
-      if (way.y < -0.45) continue;
+      if (way.y < lowest) continue;
       const bulge = 1 + lobes * fbm3(way.x * 2.4 + middle.x, way.y * 2.4, way.z * 2.4 + middle.z, 3) * 2;
       const at = way.clone().multiply(size).multiplyScalar(bulge * 1.03).add(middle);
       const tall = high * (0.75 + this.random() * 0.5);
@@ -75,14 +75,14 @@ export class Foliage {
     const side = new Vector3(0, 1, 0).cross(facing).normalize();
     const up = facing.clone().cross(side);
     const turn = this.random() * 6.3;
-    const colour = new Color(dark).lerp(new Color(light), Math.max(0, Math.min(1, open + (this.random() - 0.5) * 0.35)));
+    const colour = new Color(dark).lerp(new Color(light), Math.max(0, Math.min(1, open + (this.random() - 0.5) * 0.14)));
     const corner = (k: number) => {
       const angle = turn + (k / 5) * 2 * Math.PI;
       const far = long * 0.5 * (k % 2 === 0 ? 1.15 : 0.8);
       return at.clone().addScaledVector(side, Math.cos(angle) * far).addScaledVector(up, Math.sin(angle) * far).addScaledVector(facing, -0.14 * far);
     };
     const corners = [0, 1, 2, 3, 4].map(corner);
-    const out = way.clone().multiplyScalar(1.6).add(facing).normalize();
+    const out = way.clone().multiplyScalar(3.5).add(facing).normalize();
     for (const [a, b, c] of [[0, 1, 2], [0, 2, 3], [0, 3, 4]] as const) this.triangle([corners[a]!, corners[b]!, corners[c]!], out, colour, 0.03 * long + 0.012);
   }
 

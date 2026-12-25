@@ -1,22 +1,27 @@
 import { along, PAVING, type Seen } from '../layout';
 import type { Paint, Solids } from '../solid/solids';
+import { buildHouse, type House } from './houses';
 
-const WHITE: Paint = { colour: 0xded9cf, varied: 0.03 };
-const ROOF: Paint = { colour: 0xc9c5bd };
+const WHITE: Paint = { colour: 0xb9b4aa, varied: 0.03 };
+const ROOF: Paint = { colour: 0xa8a49d };
 const GREY: Paint = { colour: 0xa8a49b, varied: 0.03 };
-const GLASS: Paint = { colour: 0x27313a, varied: 0.2, roughness: 0.2 };
-const PALE: Paint = { colour: 0xd6cfc2, varied: 0.03 };
+const GLASS: Paint = { colour: 0x39434b, varied: 0.2, roughness: 0.2 };
+const PALE: Paint = { colour: 0xaeaba3, varied: 0.03 };
+
+/** Round the other three sides of the square, to the left, behind and to the right of whoever looks at the monument. */
+const HOUSES: readonly House[] = [
+  { from: [-62, -34], to: [-63, -13], floors: 2, deep: 14, wall: 0xb39f78 }, { from: [-63.5, -11.5], to: [-64.5, 9], floors: 3, deep: 14, wall: 0xb5a999 },
+  { from: [-65, 11], to: [-66, 29], floors: 2, deep: 13, wall: 0xa9907a }, { from: [-67, 33], to: [-69, 56], floors: 3, deep: 14, wall: 0xafa58a },
+  { from: [40, -46], to: [14, -44], floors: 3, deep: 14, wall: 0xb5a999 }, { from: [11, -44], to: [-14, -44], floors: 2, deep: 14, wall: 0xb39f78 }, { from: [-17, -44], to: [-44, -42], floors: 3, deep: 14, wall: 0xafa58a },
+  { from: [62, 24], to: [63, 2], floors: 2, deep: 14, wall: 0xb39f78 }, { from: [63, 0], to: [62, -24], floors: 3, deep: 14, wall: 0xb5a999 },
+];
 
 /** Whatever stands round the square besides the town hall. */
 export function buildNeighbours(solids: Solids): void {
   buildHall(solids);
   buildHouseOfCulture(solids);
   buildBlock(solids, [-52, 118], [-38.5, 110], 16, 14);
-  // Behind whoever looks at the monument. No picture shows how these look from the square, so they are plain.
-  buildBlock(solids, [34, -44], [6, -40], 13, 26);
-  buildBlock(solids, [-10, -46], [-38, -44], 11, 20);
-  buildBlock(solids, [62, 20], [66, -14], 12, 18);
-  buildBlock(solids, [-70, -20], [-72, 24], 12, 18);
+  for (const house of HOUSES) buildHouse(solids, house);
 }
 
 /** The low white hall to the right of the monument: a blank wall, then dark windows over a covered way in. */

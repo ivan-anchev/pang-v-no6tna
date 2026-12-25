@@ -3,13 +3,18 @@ import { PAVING, spot, type Seen } from '../layout';
 import type { Paint, Solids } from '../solid/solids';
 
 const STEEL: Paint = { colour: 0xb4b7bb, roughness: 0.45 };
+const DARK: Paint = { colour: 0x33373a, roughness: 0.6 };
 const POLE: Paint = { colour: 0xe3e3e0, roughness: 0.5 };
 
 /** The tall lamp with its ring of discs, and the flagpoles. */
 export function buildStreet(solids: Solids): void {
   buildLamp(solids, [18.7, 54]);
+  for (const lamp of LAMPS) buildSmallLamp(solids, lamp);
   for (const pole of POLES) buildPole(solids, pole);
 }
+
+/** Smaller ones along the avenue on the left, and on the right. */
+const LAMPS: readonly Seen[] = [[-42, 38], [-41, 24], [-40, 11], [-39, -2], [-38, -16], [44, 18], [44, 2], [44, -14]];
 
 /** Bare ones in front of the white hall, and three with flags by the tower. */
 export const FLAGGED: readonly Seen[] = [[-36.5, 82], [-34.9, 81], [-33.3, 80]];
@@ -22,6 +27,13 @@ const lying = (at: Seen, up: number): Matrix4 => new Matrix4().makeRotationX(-Ma
 
 function buildPole(solids: Solids, at: Seen): void {
   solids.box(upright(at), [-0.045, 0.045], [PAVING, POLE_TOP], [-0.045, 0.045], POLE);
+}
+
+/** A post with a white globe on either side. */
+function buildSmallLamp(solids: Solids, at: Seen): void {
+  const top = PAVING + 4.6;
+  solids.box(upright(at), [-0.07, 0.07], [PAVING, top], [-0.07, 0.07], DARK).box(upright(at), [-0.05, 0.05], [top - 0.1, top], [-0.6, 0.6], DARK);
+  for (const side of [-0.6, 0.6]) solids.ring(lying([at[0], at[1] - side], top), [0, 0], [0, 0.22], [0, 0.4], { colour: 0xe4e0d4 }, 14);
 }
 
 function buildLamp(solids: Solids, at: Seen): void {

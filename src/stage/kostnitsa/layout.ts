@@ -7,15 +7,23 @@ import { Matrix4, Vector3 } from 'three';
  */
 export type Seen = readonly [right: number, ahead: number];
 
-/** Where he stood on the stage. The men fight nearer to us, so that what towers over him fits into the picture behind them. */
-const HE_STOOD = { x: 1.8, z: -11.5 };
-/** His eyes above the paving, which is the floor of the fight. */
-const EYES = 1.52;
+/** Where he would stand on the stage: the monument and all behind it are as far from there as they were from him. */
+const HE_STOOD = { x: 0, z: -2.5 };
+/** The top of the platform, which is the floor of the fight, up from his eyes. */
+const PLATFORM_TOP = 0.03;
 
-export const spot = ([right, ahead]: Seen, up: number): Vector3 => new Vector3(HE_STOOD.x + right, up + EYES, HE_STOOD.z - ahead);
+export const spot = ([right, ahead]: Seen, up: number): Vector3 => new Vector3(HE_STOOD.x + right, up - PLATFORM_TOP, HE_STOOD.z - ahead);
 
-/** How high the paving is, from his eyes. */
-export const PAVING = -EYES;
+/** How high the square round the platform is, from his eyes. */
+export const PAVING = -1.52;
+/** The same, from the floor of the fight. */
+export const GROUND = PAVING - PLATFORM_TOP;
+
+/**
+ * The edges of the platform on the stage, in metres. It really ends 2.8 metres in front of the monument. Here it runs 8.3 metres further
+ * towards us, so that the men stand on it and all of the monument fits into the picture behind them.
+ */
+export const PLATFORM = { left: -9.6, right: 24, back: -14.7, front: 1.15 };
 
 /** Stands something against the line from one spot to another: x runs along it to the right, y up from his eyes, and z out towards us. */
 export function along(from: Seen, to: Seen): Matrix4 {
@@ -25,14 +33,14 @@ export function along(from: Seen, to: Seen): Matrix4 {
   return new Matrix4().makeBasis(x, y, x.clone().cross(y)).setPosition(origin);
 }
 
-/** The platform and the monument on it are turned this far from square to where he looked. */
+/** The monument is turned this far from square to where he looked. */
 const TURNED = (16.5 * Math.PI) / 180;
 
-/** Stands something square to the platform. */
+/** Stands something square to the monument. */
 export const squareTo = (from: Seen): Matrix4 => along(from, [from[0] + Math.cos(TURNED), from[1] - Math.sin(TURNED)]);
 
 /**
- * Where the sun stands: high in the south-southeast at the hour of the photo, 12:27 on 9 May. It has come round some 40 degrees
- * towards us and down some 10, so that it lights the men's faces and not only the tops of their heads.
+ * Where the sun stands. At the hour of the photo, 12:27 on 9 May, it was high and behind the man on the left. Here it is over our
+ * shoulder and at 39 degrees, so that it lights both men's faces, and still leaves the sides of the monument darker than its front.
  */
-export const SUN = new Vector3(-0.44, 1, 0.68).normalize();
+export const SUN = new Vector3(0.24, 0.8, 0.95).normalize();

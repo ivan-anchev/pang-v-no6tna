@@ -60,7 +60,7 @@ function* trees(): Generator<Tree> {
         yield {
           at: new Vector3(Math.sin(way) * near, PAVING + up, -Math.cos(way) * near),
           size, tall: 0.8 + random() * 0.4, turn: random() * 6,
-          shade: new Color(0x2f4422).lerp(new Color(0x6a7d3e), random() ** 1.5),
+          shade: new Color(0x28391d).lerp(new Color(0x586a34), random() ** 1.5),
           isLeafy: Math.cos(way) > Math.cos(LEAFY),
         };
       }

@@ -7,14 +7,14 @@ import { buildClock } from './clock';
 const TOWER: readonly [Seen, Seen, Seen] = [[-38.2, 99.8], [-27.7, 93.5], [-18.3, 109.2]];
 const WING: readonly [Seen, Seen, Seen] = [[-24.9, 98.2], [-3.1, 85.5], [19.4, 71.5]];
 
-const PLASTER: Paint = { colour: 0xd8d1c3, varied: 0.03, grain: 0.15, stain: 0.05 };
-const PANEL: Paint = { colour: 0xcfc6b6, varied: 0.03 };
-const FRIEZE: Paint = { colour: 0xd9ccb8, varied: 0.02 };
+const PLASTER: Paint = { colour: 0xb4b2ab, varied: 0.03, grain: 0.15, stain: 0.05 };
+const PANEL: Paint = { colour: 0xa8a69f, varied: 0.03 };
+const FRIEZE: Paint = { colour: 0xb0aca2, varied: 0.02 };
 const CONCRETE: Paint = { colour: 0x928b7f, varied: 0.05, grain: 0.4 };
 const DEEP_SHADE: Paint = { colour: 0x5d5a55 };
-const GLASS: Paint = { colour: 0x485765, varied: 0.4, roughness: 0.22 };
-const RUBBLE: Paint = { colour: 0xb39a76, varied: 0.08, grain: 0.7 };
-const GREEN: Paint = { colour: 0x2f6a2c, varied: 0.06 };
+const GLASS: Paint = { colour: 0x505c66, varied: 0.25, roughness: 0.22 };
+const RUBBLE: Paint = { colour: 0x93866f, varied: 0.08, grain: 0.7 };
+const GREEN: Paint = { colour: 0x234c22, varied: 0.06 };
 
 /** Heights up from the photographer's eyes. */
 const TOWER_AT = { band: 28.2, louvres: 29.8, beam: 38.7, wall: 39.5, fins: 42.2 };
