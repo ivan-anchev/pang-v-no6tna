@@ -12,8 +12,8 @@ export interface HairDesign extends Cutting {
   /** The region of his own hair in his `hair.pack`, or hair that is only a shade on his skin there. */
   from: string | Growth;
   paint: HairPaint;
-  /** It grows on his face and moves with that. Says how much of the colour of the skin under it it takes on, from 0 to 1. */
-  onFace?: number;
+  /** It grows on his face and moves with that, on his skull, or hangs off both, as a ponytail does. */
+  on: 'face' | 'skull' | 'nothing';
 }
 
 /** An elastic round his hair, square to `way`. */

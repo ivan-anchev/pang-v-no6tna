@@ -1,5 +1,5 @@
 import type { Vec3 } from '../../../geometry/sdf';
-import { add, blend } from '../../../geometry/vec';
+import { add } from '../../../geometry/vec';
 import type { Hairs } from '../hair/locks';
 import type { Clay } from './clay';
 import { Nearest } from './nearest';
@@ -11,19 +11,20 @@ export interface ModelledFace {
   paint: Float32Array;
 }
 
-/** Puts hairs that grew on his face as it was onto the modelled one. Each goes where its root goes, and takes on a `share` of the colour of the skin there. */
-export function onto({ before, clay, paint }: ModelledFace): (hairs: Hairs, share: number) => Hairs {
+/** Puts hairs that grew on his head as it was onto the modelled one: each goes where its root goes. */
+export function onto({ before, clay, paint }: ModelledFace): (hairs: Hairs) => Hairs {
   const nearest = new Nearest(before);
   const read = (values: Float32Array, place: number): Vec3 => [values[place * 3]!, values[place * 3 + 1]!, values[place * 3 + 2]!];
   const shifts = clay.at.map((value, i) => value - before[i]!);
-  return (hairs, share) => {
+  return (hairs) => {
     const places = Uint32Array.from({ length: hairs.count }, (_, hair) => nearest.to(hairs.at(hair, 0)));
     return {
       count: hairs.count,
       steps: hairs.steps,
       at: (hair, step) => add(hairs.at(hair, step), read(shifts, places[hair]!)),
       outwards: (hair, step) => hairs.outwards(hair, step),
-      colour: (hair) => blend(hairs.colour(hair), read(paint, places[hair]!), share),
+      colour: (hair) => hairs.colour(hair),
+      under: (hair) => read(paint, places[hair]!),
       moves: (hair) => clay.moves.map((move) => read(move, places[hair]!)),
     };
   };

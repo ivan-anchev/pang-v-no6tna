@@ -1,6 +1,7 @@
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
-import { atan, attribute, clamp, diffuseColor, dot, length, mix, normalView, positionGeometry, positionViewDirection, pow, sin, smoothstep, vec2, vec3 } from 'three/tsl';
+import { atan, attribute, clamp, diffuseColor, dot, float, length, mix, normalView, positionGeometry, positionViewDirection, pow, sin, smoothstep, vec2, vec3 } from 'three/tsl';
 import { reflected } from '../../../character/materials/lighting';
+import type { Vec3 } from '../../../geometry/sdf';
 import { paintOf, vivid } from '../../drawing/colours';
 
 /** His own skin as somebody paints it. */
@@ -9,48 +10,57 @@ export interface SkinPaint {
   skin: number;
   /** How much richer than on his photos its colours are. */
   richer: number;
+  /** The hue of his lips. */
+  lips: number;
   /** How much of the shade in his photos is left in his sockets, from 0 to 1. */
   shade: number;
+  /** Where skin shows between his hairs, from 0 to 1. */
+  bare?: (at: Vec3) => number;
 }
 
-/** What a face is painted with is kept in `aPaint`, and in `aTone` whether it is lips, how much light from all round reaches it and how much comes through. */
+/** What a face is painted with is kept in `aPaint`, and in `aTone` whether it is lips, how much light from all round reaches it, which is none inside his nose and mouth, and how much comes through. */
 export function faceMaterial({ richer }: SkinPaint): MeshPhysicalNodeMaterial {
   const [paint, tone] = [attribute<'vec3'>('aPaint', 'vec3'), attribute<'vec3'>('aTone', 'vec3')];
-  const material = softSkin(vivid(paint, richer), tone.z);
-  material.roughnessNode = mix(0.54, 0.4, tone.x);
+  const material = softSkin(vivid(paint, richer), tone.z, smoothstep(0, 0.2, tone.y));
+  material.roughnessNode = mix(0.6, 0.56, tone.x);
   material.aoNode = tone.y;
-  // No lamp shines up his nose.
-  material.specularIntensityNode = smoothstep(0.2, 0.55, tone.y);
   return material;
 }
 
-/** Skin that light sinks into. `thin` is how much of it comes through from behind, from 0 to 1. */
-export function softSkin(colour: Node<'vec3'>, thin: Node<'float'>, material = new MeshPhysicalNodeMaterial()): MeshPhysicalNodeMaterial {
+/** Skin that light sinks into. `thin` is how much of it comes through from behind, and `reached` how much of the lamps' light gets there, from 0 to 1. */
+export function softSkin(colour: Node<'vec3'>, thin: Node<'float'>, reached: Node<'float'> = float(1), material = new MeshPhysicalNodeMaterial()): MeshPhysicalNodeMaterial {
   Object.assign(material, { metalness: 0, roughness: 0.56, ior: 1.36, colorNode: colour });
-  material.setupLightingModel = () => new SunkLight(thin);
+  material.setupLightingModel = () => new SunkLight(thin, reached);
   return material;
 }
+
+/** What the light from all round is multiplied with on skin. */
+const OPEN_SHADE = vec3(1.1, 1.42, 1.56);
 
 /** Light runs on past the edge of the shade, reddest last, and a little of it comes through from behind. */
 class SunkLight extends PhysicalLightingModel {
-  constructor(private readonly thin: Node<'float'>) {
+  constructor(private readonly thin: Node<'float'>, private readonly reached: Node<'float'>) {
     super();
   }
 
   override direct(...[input, builder]: Parameters<PhysicalLightingModel['direct']>): void {
-    super.direct(input, builder);
-    const { lightDirection, lightColor } = input as LightingModelDirectInput & { lightDirection: Node<'vec3'>; lightColor: Node<'vec3'> };
+    const { lightDirection, lightColor: whole } = input as LightingModelDirectInput & { lightDirection: Node<'vec3'>; lightColor: Node<'vec3'> };
+    const lightColor = whole.mul(this.reached);
+    super.direct({ ...input, lightColor }, builder);
     const facing = dot(normalView, lightDirection);
-    const wrap = vec3(0.26, 0.21, 0.185);
+    const wrap = vec3(0.21, 0.2, 0.195);
     const wrapped = clamp(facing.add(wrap).div(wrap.add(1)), 0, 1).sub(clamp(facing, 0, 1)).max(0);
     const through = pow(clamp(dot(positionViewDirection, lightDirection).negate(), 0, 1), 2).add(0.25).mul(clamp(facing.negate(), 0, 1)).mul(this.thin);
     const { directDiffuse } = reflected(input);
-    directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(wrapped.add(vec3(1.1, 0.26, 0.14).mul(through))).mul(1 / Math.PI));
+    directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(wrapped.add(vec3(0.9, 0.3, 0.19).mul(through))).mul(1 / Math.PI));
   }
 
   override indirect(builder: NodeBuilder): void {
     super.indirect(builder);
-    reflected(builder.context).indirectSpecular.mulAssign(0.45);
+    const { indirectDiffuse, indirectSpecular } = reflected(builder.context);
+    // Rich colours would turn all skin in the shade orange.
+    indirectDiffuse.mulAssign(OPEN_SHADE);
+    indirectSpecular.mulAssign(0.45);
   }
 }
 

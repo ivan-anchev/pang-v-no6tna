@@ -2,8 +2,8 @@ import { Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector3, typ
 import type { ModelledHead, OwnHead } from '../../../character';
 import { Strands } from '../../../character/hair/unpacked';
 import { FACE_MOVES } from '../../../character/head/face-moves';
-import { clamp, smoothstep, type Vec3 } from '../../../geometry/sdf';
-import { dot } from '../../../geometry/vec';
+import { clamp, lerp, smoothstep, type Vec3 } from '../../../geometry/sdf';
+import { dot, scale } from '../../../geometry/vec';
 import { linearOf, paintOf } from '../../drawing/colours';
 import { finish } from '../finished';
 import type { FinishedMesh, HairDesign, Tie } from '../hair/design';
@@ -28,13 +28,15 @@ export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
   openLids(clay, design.eyes.open);
   press(clay, design.pushes);
 
-  const paint = paintedOn(clay, his, design, features.sockets);
+  const paint = paintedOn(clay, his, design, features);
   const skins = [{ geometry: toGeometry(clay, { aPaint: [paint, 3], aTone: [toneOf(clay, his, features.lips), 3] }), material: faceMaterial(design.skin) }];
   const hair: FinishedMesh[] = [];
   const putOn = onto({ before, clay, paint });
   design.hair.forEach((each, i) => {
-    if (each.onFace !== undefined) skins.push({ geometry: modelLocks(putOn(growing[i]!, each.onFace), each), material: hairMaterial(each.paint) });
-    else hair.push(new Mesh(modelLocks(growing[i]!, each), hairMaterial(each.paint, typeof each.from === 'string' ? his.carries[each.from] : undefined)));
+    const { on, from, paint: hairPaint } = each;
+    if (on === 'face') skins.push({ geometry: modelLocks(putOn(growing[i]!), each), material: hairMaterial(hairPaint) });
+    // His skull keeps still, whatever his face does.
+    else hair.push(new Mesh(modelLocks(on === 'skull' ? { ...putOn(growing[i]!), moves: undefined } : growing[i]!, each), hairMaterial(hairPaint, typeof from === 'string' ? his.carries[from] : undefined)));
   });
   const head = { skins, eyes: likeness.eyes.map((eye) => modelEye(eye, design)), fittings: [...hair, ...insideMouth(his), ...(design.tie ? [modelTie(design.tie)] : [])] };
   for (const { material } of skins) finish(material);
@@ -82,26 +84,38 @@ function openLids(clay: Clay, share: number): void {
 const isForehead = ([x, y, z]: Vec3) => Math.abs(x) < 3 && y > 4 && y < 6 && z > 6;
 
 /** His own colours, brought to what his skin is to be on the whole. */
-function paintedOn(clay: Clay, { likeness }: OwnHead, { skin }: HeadDesign, sockets: (at: Vec3) => number): Float32Array {
+function paintedOn(clay: Clay, { likeness }: OwnHead, { skin: { skin, shade, lips: mouthHue, bare = () => 0 } }: HeadDesign, { sockets, lips }: ReturnType<typeof featuresOf>): Float32Array {
   const own = coloursOf(clay, likeness.skin, likeness.albedo, 3);
-  const [usual, wanted] = [middleOf(own, clay, isForehead), linearOf(skin.skin)];
+  const [usual, wanted] = [middleOf(own, clay, isForehead), linearOf(skin)];
   const paint = own.map((value, i) => (value * wanted[i % 3]!) / usual[i % 3]!);
-  const bare = luminance(wanted);
+  const [usualLight, mouth] = [luminance(wanted), linearOf(mouthHue)];
   for (let place = 0; place < clay.count; place++) {
+    const at = clay.place(place);
     const lit = luminance([paint[place * 3]!, paint[place * 3 + 1]!, paint[place * 3 + 2]!]);
-    const lifted = Math.max(1, bare / lit) ** ((1 - skin.shade) * sockets(clay.place(place)));
-    for (let axis = 0; axis < 3; axis++) paint[place * 3 + axis]! *= lifted;
+    const lifted = Math.max(1, usualLight / lit) ** ((1 - shade) * sockets(at) + bare(at));
+    // As light as they are, so that they keep their edge.
+    const [lip, hue] = [0.7 * lips(at), scale(mouth, lit / luminance(mouth))];
+    for (let axis = 0; axis < 3; axis++) paint[place * 3 + axis] = lerp(paint[place * 3 + axis]! * lifted, hue[axis]!, lip);
   }
   return paint;
 }
 
 const luminance = (colour: Vec3) => dot(colour, [0.2126, 0.7152, 0.0722]);
 
+/** Under his nose and round his mouth, only skin in his nostrils and between his lips faces back or up. */
+function isInside([x, y, z]: Vec3, up: number, forwards: number): boolean {
+  if (z < 7) return false;
+  const [nostrils, mouth] = [Math.abs(x) < 1.6 && y > -4.6 && y < -3.4, Math.abs(x) < 3.6 && y > -8.2 && y < -5.4];
+  return (nostrils && (forwards < 0.05 || (up > 0.3 && y > -4.2))) || (mouth && (forwards < 0.05 || up > 0.75));
+}
+
 /** What `faceMaterial` reads besides the paint. */
 function toneOf(clay: Clay, { likeness }: OwnHead, lips: (at: Vec3) => number): Float32Array {
   const surface = likeness.skin.getAttribute('_surface');
-  const tone = new Float32Array(clay.count * 3);
-  clay.placeOf.forEach((place, vertex) => tone.set([lips(clay.place(place)), surface.getY(vertex), clamp(surface.getZ(vertex) * 8, 0, 1)], place * 3));
+  const [tone, normals] = [new Float32Array(clay.count * 3), clay.normals(clay.at)];
+  const outside = Float32Array.from({ length: clay.count }, (_, i) => (isInside(clay.place(i), normals[i * 3 + 1]!, normals[i * 3 + 2]!) ? 0 : 1));
+  const open = clay.smooth(outside, 2, () => 0.5);
+  clay.placeOf.forEach((place, vertex) => tone.set([lips(clay.place(place)), surface.getY(vertex) * open[place]!, clamp(surface.getZ(vertex) * 5, 0, 1)], place * 3));
   return tone;
 }
 

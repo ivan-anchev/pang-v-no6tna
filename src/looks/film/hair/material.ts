@@ -29,7 +29,7 @@ export interface HairPaint {
 
 /** Hair as a sculptor makes it: solid locks with fine lines combed into them, and one soft band of light. */
 export function hairMaterial({ lighter, richer, deep, sheen, shine, strands, cut, shade }: HairPaint, carry?: Carry): MeshPhysicalNodeMaterial {
-  const material = new MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.72, ior: 1.3, side: DoubleSide });
+  const material = new MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.85, ior: 1.25, specularIntensity: 0.4, side: DoubleSide });
   const lock = attribute<'vec3'>('aLock', 'vec3');
   const [across, along, raised] = [lock.x, lock.y, lock.z];
   const combed = (often: number, length: number) => valueNoise(vec3(across.mul(strands * often), along.mul(length), across.mul(0.7)));

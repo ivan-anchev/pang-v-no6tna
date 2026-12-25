@@ -3,7 +3,7 @@ import type { Vec3 } from '../../../geometry/sdf';
 import { modelLocks, type Hairs, type LockSize } from './locks';
 
 const SIZE: LockSize = { apart: 1, width: 0.4, thickness: 0.1, lift: 0, long: 1 };
-const CUTTING = { sizes: [SIZE], rows: 6, even: 0 };
+const CUTTING = { sizes: [SIZE], rows: 6, even: 0, soft: 0 };
 
 /** Straight hairs that lie along z on a level floor, 3 long, from each of the `roots`. */
 const lying = (roots: readonly Vec3[]): Hairs => ({
@@ -38,7 +38,19 @@ describe('modelLocks', () => {
     const standing: Hairs = { ...lying([[0, 0, 0]]), at: (_, step) => [0, step, 0], outwards: () => [0, 1, 0] };
     expect(locksOf(standing, { ...CUTTING, astray: 0.5 })).toHaveLength(0);
     expect(locksOf(lying([[0, 0, 0]]), { ...CUTTING, longest: 2 })).toHaveLength(0);
-    expect(locksOf(lying([[0, 0, 0], [4, 0, 0]]), { ...CUTTING, where: ([x]) => x > 1 })).toHaveLength(1);
+    expect(locksOf(lying([[0, 0, 0], [4, 0, 0]]), { ...CUTTING, cover: ([x]) => (x > 1 ? 1 : 0) })).toHaveLength(1);
+  });
+
+  it('starts in the colour of the skin and ends in its own', () => {
+    const tints = modelLocks({ ...lying([[0, 0, 0]]), colour: () => [0, 0, 0], under: () => [1, 1, 1] }, { ...CUTTING, fade: 1 }).getAttribute('aTint');
+    expect(tints.getX(0)).toBeCloseTo(1);
+    expect(tints.getX(tints.count - 1)).toBeLessThan(0.01);
+  });
+
+  it('stands off further where hair is to be fuller, but not at its root', () => {
+    const [lock] = locksOf(lying([[0, 0, 0]]), { ...CUTTING, fuller: () => 2 });
+    expect(lock![0]![1]).toBeLessThan(0.1);
+    expect(lock!.at(-1)![1]).toBeGreaterThan(1.9);
   });
 
   it('moves a whole lock with the skin it grows on', () => {

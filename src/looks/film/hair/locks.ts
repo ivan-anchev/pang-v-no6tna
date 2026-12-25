@@ -12,6 +12,8 @@ export interface Hairs {
   outwards: (hair: number, step: number) => Vec3;
   /** Linear. */
   colour: (hair: number) => Vec3;
+  /** The colour of the skin it grows from. Left out where it grows from none. */
+  under?: (hair: number) => Vec3;
   /** How far each way his face can move carries it. Left out where it grows on nothing that moves. */
   moves?: (hair: number) => readonly Vec3[];
 }
@@ -34,62 +36,79 @@ export interface Cutting {
   rows: number;
   /** How far every lock's colour is from its own towards that of all of them, from 0 to 1. */
   even: number;
-  /** Says where they grow. */
-  where?: (root: Vec3) => boolean;
+  /** How much of the light it takes as the mass of hair it lies in does, not as a lock by itself, from 0 to 1. */
+  soft: number;
+  /** How much it has of the colour of the skin where it leaves that, from 0 to 1. */
+  fade?: number;
+  /** How thickly locks grow at a root, from 0 to 1. */
+  cover?: (root: Vec3) => number;
+  /** How many of the locks at a root are grey, from 0 to 1. */
+  grey?: (root: Vec3) => number;
+  /** How far it stands off further than his own hair there, in centimetres. */
+  fuller?: (at: Vec3) => number;
+  /** How far a lock sways to either side on its way, in centimetres. */
+  sway?: number;
   /** Hairs that anywhere stand off where they grow further than that are left out, in centimetres. */
   astray?: number;
   /** Hairs that reach further than that from their roots are left out, in centimetres. */
   longest?: number;
 }
 
-/** Points across a lock, which is a low arch that lies on what is under it. */
-const COLUMNS = 5;
+const GREY: Vec3 = [0.25, 0.235, 0.22];
+/** How far from its root a lock has lost most of the colour of his skin, in centimetres. */
+const FADED = 0.5;
+/** A lock sways once to and fro in about that many centimetres. */
+const SWAY = 6;
+
+/** Points across a lock, which is a low arch that lies on what is under it. A fine one needs fewer. */
+const columnsOf = ({ width }: LockSize) => (width < 0.12 ? 3 : 5);
 
 /**
  * Models hair as tapering locks, each along one of his own hairs: they grow where his does, run where his does and have its colour.
  * Says of every point in `aLock` which lock it is on and how far across, how far along in centimetres, and how high on its back.
  */
-export function modelLocks(hairs: Hairs, { sizes, rows, even, where = () => true, astray = Infinity, longest = Infinity }: Cutting): BufferGeometry {
-  const kept = (hair: number) => {
-    const root = hairs.at(hair, 0);
-    if (!where(root) || Math.hypot(...sub(hairs.at(hair, hairs.steps - 1), root)) > longest) return false;
-    const out = hairs.outwards(hair, 0);
-    for (let step = 1; step < hairs.steps; step++) if (dot(sub(hairs.at(hair, step), root), out) > astray) return false;
-    return true;
-  };
-  const locks = sizes.flatMap((size, i) => pickApart(hairs, size.apart, i, kept).map((hair) => ({ hair, size })));
+export function modelLocks(hairs: Hairs, cutting: Cutting): BufferGeometry {
+  const { sizes, rows, even, fade = 0, grey = () => 0, fuller = () => 0, sway = 0, soft } = cutting;
+  const kept = keptOf(hairs, cutting);
+  const locks = sizes.flatMap((size, i) => pickApart(hairs, size.apart, i, kept).map((hair) => ({ hair, size, columns: columnsOf(size) })));
   const usual = scale(locks.reduce<Vec3>((sum, { hair }) => add(sum, hairs.colour(hair)), [0, 0, 0]), 1 / Math.max(1, locks.length));
-  const count = locks.length * rows * COLUMNS;
+  const count = locks.reduce((sum, { columns }) => sum + rows * columns, 0);
   const attributes = {
     position: new BufferAttribute(new Float32Array(count * 3), 3), tangent: new BufferAttribute(new Float32Array(count * 4), 4),
     aLock: new BufferAttribute(new Float32Array(count * 3), 3), aTint: new BufferAttribute(new Float32Array(count * 3), 3),
     aShare: new BufferAttribute(new Float32Array(count), 1),
   };
+  const outwards = new Float32Array(count * 3);
   const moved: Float32Array[] = [];
   const random = createRandom(23);
-  const indices = new Uint32Array(locks.length * (rows - 1) * (COLUMNS - 1) * 6);
+  const indices = new Uint32Array(locks.reduce((sum, { columns }) => sum + (rows - 1) * (columns - 1) * 6, 0));
   let [point, corner] = [0, 0];
-  locks.forEach(({ hair, size }, number) => {
+  locks.forEach(({ hair, size, columns }, number) => {
     const line = drawLine(hairs, hair, rows, size);
-    const [wide, tint] = [size.width * lerp(0.75, 1.25, random()), blend(hairs.colour(hair), usual, even)];
-    const moving = hairs.moves?.(hair);
+    const [wide, lift, phase] = [size.width * lerp(0.75, 1.25, random()), size.lift * lerp(0.4, 1.6, random()), random() * Math.PI * 2];
+    const own = random() < grey(line[0]!.at) ? GREY : blend(hairs.colour(hair), usual, even);
+    const [under, moving] = [hairs.under?.(hair) ?? own, hairs.moves?.(hair)];
     for (let row = 0; row < rows; row++) {
       const { at, way, out, along } = line[row]!;
       const share = row / (rows - 1);
       const side = cross(way, out);
-      const full = lerp(0.3, 1, smoothstep(0, 0.25, share)) * Math.sqrt(clamp(1 - share ** 2.4, 0, 1)) + 0.04;
-      for (let column = 0; column < COLUMNS; column++) {
-        const across = (2 * column) / (COLUMNS - 1) - 1;
+      const full = lerp(0.08, 1, smoothstep(0, 0.25, share)) * Math.sqrt(clamp(1 - share ** 2.4, 0, 1)) + 0.04;
+      const tint = blend(own, under, fade * Math.exp(-along / FADED));
+      const swayed = sway * smoothstep(0, SWAY, along) * Math.sin(phase + (along / SWAY) * Math.PI * 2);
+      const off = lift * smoothstep(0, 0.3, share) + fuller(at) * smoothstep(0, 1.5, along);
+      for (let column = 0; column < columns; column++) {
+        const across = (2 * column) / (columns - 1) - 1;
         const back = 1 - across * across;
-        const place = add(at, add(scale(side, (across * wide * full) / 2), scale(out, size.lift * smoothstep(0, 0.3, share) + (back - 0.35) * size.thickness * full)));
+        const place = add(at, add(scale(side, (across * wide * full) / 2 + swayed), scale(out, off + (back - 0.35) * size.thickness * full)));
         attributes.position.setXYZ(point, ...place);
         attributes.tangent.setXYZW(point, ...way, 1);
         attributes.aLock.setXYZ(point, number + (across + 1) / 2, along, back);
         attributes.aTint.setXYZ(point, ...tint);
         attributes.aShare.setX(point, share);
+        outwards.set(out, point * 3);
         moving?.forEach((move, i) => (moved[i] ??= new Float32Array(count * 3)).set(move, point * 3));
         if (row > 0 && column > 0) {
-          const [here, before] = [point, point - COLUMNS];
+          const [here, before] = [point, point - columns];
           indices.set([before - 1, before, here - 1, before, here, here - 1], corner);
           corner += 6;
         }
@@ -101,9 +120,30 @@ export function modelLocks(hairs: Hairs, { sizes, rows, even, where = () => true
   geometry.setIndex(new BufferAttribute(indices, 1));
   for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
   geometry.computeVertexNormals();
+  soften(geometry.getAttribute('normal') as BufferAttribute, outwards, soft);
   geometry.morphTargetsRelative = true;
   if (hairs.moves) geometry.morphAttributes['position'] = moved.map((move) => new BufferAttribute(move, 3));
   return geometry;
+}
+
+/** Says which hairs may have a lock. */
+function keptOf(hairs: Hairs, { cover = () => 1, astray = Infinity, longest = Infinity }: Cutting): (hair: number) => boolean {
+  const random = createRandom(5);
+  const luck = Float32Array.from({ length: hairs.count }, random);
+  return (hair) => {
+    const [root, out] = [hairs.at(hair, 0), hairs.outwards(hair, 0)];
+    if (luck[hair]! >= cover(root) || Math.hypot(...sub(hairs.at(hair, hairs.steps - 1), root)) > longest) return false;
+    for (let step = 1; step < hairs.steps; step++) if (dot(sub(hairs.at(hair, step), root), out) > astray) return false;
+    return true;
+  };
+}
+
+/** Turns every normal a `share` of the way outwards. */
+function soften(normals: BufferAttribute, outwards: Float32Array, share: number): void {
+  for (let i = 0; i < normals.count; i++) {
+    const own: Vec3 = [normals.getX(i), normals.getY(i), normals.getZ(i)];
+    normals.setXYZ(i, ...normalize(blend(own, [outwards[i * 3]!, outwards[i * 3 + 1]!, outwards[i * 3 + 2]!], share)));
+  }
 }
 
 interface LinePoint {
