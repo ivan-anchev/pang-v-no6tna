@@ -9,7 +9,7 @@ const LOOK = 1 / 240;
 /** It is on its way once it is past him and goes at this share of its top speed. */
 const UNDER_WAY = 0.3;
 /** Until it is this near to as far as it gets, in metres, and on its way back. */
-const ALL_THE_WAY = 0.01;
+const ALL_THE_WAY = 0.03;
 
 /** Finds it in the move itself: `reachAt` says how far out from him his fist or foot is, less than 0 when it is behind him, at each moment of an act that lasts `duration`. */
 export function strikeWindow(reachAt: (time: number) => number, duration: number): StrikeWindow {

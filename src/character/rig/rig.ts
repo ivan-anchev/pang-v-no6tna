@@ -16,6 +16,9 @@ const STRETCH = { from: 0.97, to: 0.997 };
 /** How far short of that his legs are kept, by letting his hips down, and over how many metres that sets in. */
 const LEG_REACH = { share: 0.975, softness: 0.03 };
 
+/** How soon one of his legs decides that alone: the higher, the more abruptly it takes over from the other. */
+const TAKES_OVER = 4;
+
 /** Up to one height off the floor a foot holds his hips down that way, and from the other on it swings freely, in metres. */
 const HOLDS_HIM_DOWN = { full: 0.05, none: 0.9 };
 
@@ -235,7 +238,8 @@ export class Rig {
       const holds = smoothstep(HOLDS_HIM_DOWN.none, HOLDS_HIM_DOWN.full, pose[`foot${side}`][1]);
       return (1 - kicking(pose, side)) * holds * softExcess(hip.y - ankle.y - Math.sqrt(reach ** 2 - sideways ** 2), LEG_REACH.softness);
     });
-    return Math.max(...over);
+    // Whichever leg needs it more decides, and gives over to the other without a jerk.
+    return over.reduce((sum, each) => sum + each ** TAKES_OVER, 0) ** (1 / TAKES_OVER);
   }
 
   /** `meant` is where the pose has his shoulders, and `now` where they are. `withChest` says how far the arm goes along with all his chest does. */

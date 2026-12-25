@@ -2,6 +2,7 @@ import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { addPose, type Pose } from '../rig/pose';
 import { HandsLayer, type Underway } from './hands';
 import { Heft } from './heft';
+import { Idling } from './idle';
 import { LegsLayer, type AskedLegs, type Held, type Leaving, type Legs, type Room } from './legs';
 import type { ActName, Hands, MoveSet } from './move-set';
 import { STRAIGHT_AT_HIM, reelFrom, type Blow, type ReelName } from './reel';
@@ -34,9 +35,10 @@ export class Animator {
   private readonly legs: LegsLayer;
   private readonly hands: HandsLayer;
   private readonly heft = new Heft();
-  private idleTime = 0;
+  private readonly idling: Idling;
 
   constructor(private readonly moves: MoveSet) {
+    this.idling = new Idling(moves.idle);
     this.legs = new LegsLayer(moves, (how) => this.hands.onTakeOff(how));
     this.hands = new HandsLayer(moves, {
       stance: () => this.legs.stance,
@@ -94,15 +96,15 @@ export class Animator {
 
   /** Undoes the end of the last `advance`: no more than all of it. How his weight swings is left as it is, as that hardly shows. */
   takeBack(seconds: number): void {
-    this.idleTime -= seconds;
+    this.idling.takeBack(seconds);
     this.legs.takeBack(seconds);
     this.hands.takeBack(seconds);
   }
 
   advance(deltaSeconds: number): void {
-    this.idleTime += deltaSeconds;
     this.legs.advance(deltaSeconds);
     this.hands.advance(deltaSeconds);
+    this.idling.advance(deltaSeconds, this.isStriking);
     this.heft.advance(deltaSeconds, this.bearing(), this.place);
   }
 
@@ -111,14 +113,19 @@ export class Animator {
     this.legs.seek(legs, legsTime);
     this.hands.seek(hands, handsTime);
     const { footwork } = this.hands;
-    if (footwork?.seenThrough) this.legs.seekStrike(footwork, handsTime);
+    if (footwork) this.legs.seekAlong(footwork, handsTime);
     if (reel) this.legs.seekReel(this.moves.reels[reel.name][legs === 'crouch' ? 'low' : 'standing'], STRAIGHT_AT_HIM, reel.time);
-    this.idleTime = legs === 'stand' || legs === 'crouch' ? legsTime : 0;
+    this.idling.seek(legs === 'stand' || legs === 'crouch' ? legsTime : 0, this.isStriking);
     this.heft.settle(this.bearing(), this.place);
   }
 
   pose(): Pose {
-    return addPose(this.heft.weighDown(this.bearing()), this.moves.idle(this.idleTime));
+    return this.idling.apply(this.heft.weighDown(this.bearing()));
+  }
+
+  private get isStriking(): boolean {
+    const { hands } = this.hands.underway;
+    return hands === 'light' || hands === 'heavy';
   }
 
   /** How he carries himself, before the idle and his weight have their say. */

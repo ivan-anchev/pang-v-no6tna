@@ -62,7 +62,7 @@ export function bladeFollowing({ upperArmR: [sweep, lift] }: ArmJoints): [raise:
 }
 
 /** Over how much an elbow comes to a stop before it is straight, in radians: moves on top of each other may ask for more than that. */
-const STRAIGHTENS = 0.03;
+const STRAIGHTENS = 0.06;
 
 function withinLimits(joints: ArmJoints, joint: keyof ArmJoints): Vec3 {
   const [a, b, c] = joints[joint];

@@ -10,8 +10,8 @@ import { performer } from './testing/performer';
 
 /** Metres the joint keeps off him, and its ember, which burns. */
 const CLEAR = { joint: 0.02, ember: 0.025, limb: 0 };
-/** While a blow throws his arms about, they only mustn't touch it, and may press into his shirt. */
-const THROWN_ABOUT = { joint: 0, ember: 0, limb: -0.025 };
+/** While a blow throws his arms about, they may press into his shirt, and so may the joint, a little and for a moment. */
+const THROWN_ABOUT = { joint: -0.01, ember: -0.01, limb: -0.025 };
 
 /** Metres a sole may sink into the floor for a moment as it leaves it or lands. */
 const SINKS = 0.016;

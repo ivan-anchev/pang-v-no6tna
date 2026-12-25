@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Doing } from '../../../character/motion/animator';
+import { RANGE } from '../../../character/motion/range';
 import { hold, press, type Input } from '../../../character/testing/performance';
 import { perform } from './testing/performance';
 
@@ -32,7 +33,7 @@ describe('a leap', () => {
   });
 
   it('leaves a punch alone', () => {
-    expect(doingAt([press(0, 'heavy'), press(0.1, 'leap')], 0.2)).toEqual({ legs: 'leap', hands: 'heavy' });
+    expect(doingAt([press(0, 'light'), press(0.1, 'leap')], 0.2)).toEqual({ legs: 'leap', hands: 'light' });
   });
 
   it('can be asked for a little before a jump is over, and passes into a held crouch as he lands', () => {
@@ -75,9 +76,17 @@ describe('a press that comes a little early', () => {
 });
 
 describe('what is held', () => {
-  it('goes on through a punch and after it', () => {
-    const samples = perform([hold(0, { walk: 'forward' }), press(0.2, 'heavy')], 1.4);
+  it('goes on through a light and after it', () => {
+    const samples = perform([hold(0, { walk: 'forward' }), press(0.2, 'light')], 1.4);
     expect(samples.slice(1).every(({ doing }) => doing.legs === 'walk-forward')).toBe(true);
+  });
+
+  it('waits for the step into a heavy, which goes nowhere when he is held back', () => {
+    for (const [walk, metres] of [['forward', RANGE.heavy.standing.steps], ['back', 0]] as const) {
+      const strike = perform([hold(0, { walk }), press(0.002, 'heavy')], 1).filter(({ doing }) => doing.legs === 'strike');
+      expect(strike.at(-1)!.time).toBeCloseTo(0.75, 1);
+      expect(strike.at(-1)!.joints.footR.z - perform([], 0.01)[0]!.joints.footR.z).toBeCloseTo(metres, 2);
+    }
   });
 
   it('takes him straight from landing into a crouch', () => {

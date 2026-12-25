@@ -1,10 +1,12 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { BodyPart } from '../character/body/body-part';
-import { FACINGS, TOWARDS, type Facing } from '../character/facing';
+import { FACINGS, TOWARDS, opposite, type Facing } from '../character/facing';
 import { Figure } from '../character/figure';
 import { AT_REST, type Moment } from '../character/motion/animator';
+import { IDLE_LOOP } from '../character/motion/idle';
 import type { MoveSet } from '../character/motion/move-set';
+import { RANGE } from '../character/motion/range';
 import type { Rig } from '../character/rig/rig';
 import { FINGERS, PHALANGES, type BodyBone, type Side } from '../character/rig/skeleton';
 import { nearestApart } from '../character/standing-apart';
@@ -50,7 +52,6 @@ const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
 
 const NEAREST = nearestApart(xiaoPang.guardReach, no6tna.guardReach);
 const FRAME = 1 / 60;
-const opposite = (facing: Facing): Facing => (facing === 'left' ? 'right' : 'left');
 
 const ZONE_OF: [RegExp, Zone][] = [[/^(head|neck)/, 'head'], [/^(chest|breast|clavicle)/, 'chest'], [/^(belly|paunch|spine|hips)/, 'belly'], [/^(thigh|shin|foot|toes)/, 'legs']];
 const zoneOf = (bone: BodyBone) => ZONE_OF.find(([bones]) => bones.test(bone))?.[1];
@@ -164,6 +165,24 @@ describe.each(PAIRS)('$name strikes', (attacker, other) => {
   });
 });
 
+describe.each(PAIRS)('$name, up close', (attacker, other) => {
+  it.each(FACINGS.flatMap((facing) => (['standing', 'crouched'] as const).map((from) => [facing, from] as const)))('lands a quick punch whenever he throws it, however the two of them sway: facing %s, %s', (facing, from) => {
+    for (let waits = 0; waits < IDLE_LOOP; waits += 0.6) {
+      faceOff(attacker, other, facing, NEAREST);
+      const hits: Hit[] = [];
+      const exchange = new Exchange([attacker, other], (hit) => hits.push(hit));
+      const pass = (seconds: number) => { for (let t = 0; t < seconds; t += FRAME) exchange.advance(FRAME); };
+      pass(waits);
+      ATTACKS[from](attacker);
+      pass(0.3);
+      attacker.press('light');
+      pass(0.3);
+      attacker.steer({ walk: null, crouch: false });
+      expect(hits, `after ${waits.toFixed(1)} s`).toMatchObject([{ by: 0, on: 1, force: 'light' }]);
+    }
+  });
+});
+
 describe.each(PAIRS)('$name is struck by the other', (striker, man) => {
   void striker;
   const blow = (zone: Zone, force: Force, way: Vec3): Hit => ({ by: 0, on: 1, zone, force, way, at: [0, 0, 0] });
@@ -233,7 +252,8 @@ it('throws No6tna, who is lighter, further than Xiao Pang', () => {
 
 describe.each(FACINGS)('a kick to the other man, going %s', (facing) => {
   it('freezes both as it lands, and leaves them no nearer than they may stand', () => {
-    faceOff(no6tna, xiaoPang, facing, 1.8);
+    const { onTheSpot, steps } = RANGE.heavy.standing;
+    faceOff(no6tna, xiaoPang, facing, onTheSpot + steps - 0.05);
     const hits: Hit[] = [];
     const exchange = new Exchange([no6tna, xiaoPang], (hit) => hits.push(hit));
     no6tna.press('heavy');

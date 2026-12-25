@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import type { Force } from '../fight/presence';
+import type { Vec3 } from '../geometry/sdf';
 import type { BodyPart } from './body/body-part';
 import { LEADING_FOOT, postureFacing, type Facing } from './facing';
 import { AT_REST, Animator, type Moment } from './motion/animator';
@@ -7,7 +8,7 @@ import type { Stance } from './motion/act';
 import type { MoveSet } from './motion/move-set';
 import { strikeWindow, type StrikeWindow } from './motion/strike-window';
 import type { Rig } from './rig/rig';
-import { BIND_JOINTS, type BoneName, type Side } from './rig/skeleton';
+import { BIND_JOINTS, type BoneName, type Finger, type Side } from './rig/skeleton';
 
 const FORCES = ['light', 'heavy'] as const satisfies readonly Force[];
 const STANCES = ['standing', 'low', 'airborne'] as const satisfies readonly Stance[];
@@ -19,17 +20,21 @@ export interface Blows {
   when: Record<Stance, StrikeWindow>;
 }
 
-/** How thick a fist is round the line from the wrist to its front, and a shoe round its sole, in metres. */
-const FIST = 0.03;
+/** How thick a fist is round the line from the wrist to its front and round its knuckles, and a shoe round its sole, in metres. A fist is given a finger's breadth more than it has, as a blow that all but touches should land. */
+const FIST = 0.032;
+const KNUCKLES = 0.028;
 const SHOE = 0.045;
 /** Where the tip of a shoe is, in the bind pose. */
 const TIP = { y: 0.045, z: 0.125 };
 
-/** How his legs hold him as he throws it, `time` seconds after he does. In the air he does it on his way up. */
+/** How long he has been in the air when he strikes from there, in seconds: he is on his way up. */
+const ALOFT_FOR = 0.1;
+
+/** How his legs hold him as he throws it, `time` seconds after he does. */
 const HELD: Record<Stance, (time: number) => Partial<Moment>> = {
   standing: () => ({ legs: 'stand' }),
   low: () => ({ legs: 'crouch' }),
-  airborne: (time) => ({ legs: 'jump', legsTime: 0.1 + time }),
+  airborne: (time) => ({ legs: 'jump', legsTime: ALOFT_FOR + time }),
 };
 
 /** Works out from his moves what each of his blows lands with and when it is on its way, when he faces one way. The rig is left in one of them. */
@@ -43,7 +48,9 @@ export function blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: read
       rig.apply(postureFacing(facing, rig.guards, animator.pose(), moves.guard));
       return stretch(new Vector3(...to).applyMatrix4(rig.carriedBy(bone)), new Vector3().setFromMatrixPosition(rig.placement('hips')));
     };
-    return { parts, when: Object.fromEntries(STANCES.map((stance) => [stance, strikeWindow(reachIn(stance), moves.acts[force][stance].duration)])) as Record<Stance, StrikeWindow> };
+    // Once he has landed, a strike from the air is over.
+    const lasts = (stance: Stance) => Math.min(moves.acts[force][stance].duration, stance === 'airborne' ? moves.jump.lands - ALOFT_FOR : Infinity);
+    return { parts, when: Object.fromEntries(STANCES.map((stance) => [stance, strikeWindow(reachIn(stance), lasts(stance))])) as Record<Stance, StrikeWindow> };
   };
   return Object.fromEntries(FORCES.map((force) => [force, blows(force)])) as Record<Force, Blows>;
 }
@@ -54,11 +61,17 @@ function stretch(at: Vector3, hips: Vector3): number {
   return ahead < 0 ? ahead : hips.z + Math.hypot(at.x - hips.x, ahead);
 }
 
-/** From his wrist to the front of his fingers. */
+/** Along his knuckles, and from his wrist to the front of his fingers. */
 function fist(rig: Rig, side: Side): BodyPart[] {
-  const front: BoneName = `middle2${side}`;
-  const knuckles = new Vector3().setFromMatrixPosition(rig.placement(front)).applyMatrix4(rig.carriedBy(front).invert());
-  return [{ bone: `hand${side}`, from: BIND_JOINTS[`hand${side}`], to: knuckles.toArray(), fromRadius: FIST, toRadius: FIST }];
+  const hand = `hand${side}` as const;
+  const knuckle = (finger: Finger): Vec3 => {
+    const bone: BoneName = `${finger}2${side}`;
+    return new Vector3().setFromMatrixPosition(rig.placement(bone)).applyMatrix4(rig.carriedBy(hand).invert()).toArray();
+  };
+  return [
+    { bone: hand, from: knuckle('index'), to: knuckle('little'), fromRadius: KNUCKLES, toRadius: KNUCKLES },
+    { bone: hand, from: BIND_JOINTS[hand], to: knuckle('middle'), fromRadius: FIST, toRadius: FIST },
+  ];
 }
 
 /** His shin, and his shoe down to its tip. */
