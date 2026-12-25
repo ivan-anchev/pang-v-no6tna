@@ -50,11 +50,12 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const rig = definition.createRig(parts);
   const object = new Group();
   object.name = definition.name;
-  object.scale.setScalar(rig.stature);
   const body = new Group().add(rig.root);
   object.add(body);
   object.updateMatrixWorld(true);
   const skeleton = new Skeleton(BONE_NAMES.map((name) => rig.bones[name]));
+  // Only now, or his skin would be bound as big as he is and not grow with his clothes, his eyes and his hair.
+  object.scale.setScalar(rig.stature);
   const details: Detail[] = [];
   const bind = (geometry: BufferGeometry, material: Material) => {
     const mesh = new SkinnedMesh(geometry, material);

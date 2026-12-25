@@ -2,12 +2,13 @@ import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
 import { FLOOR_LIMIT, keepApart, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
-import type { Cast, Contender } from './fighters';
+import { sameCast, type Cast, type Contender } from './fighters';
 import { Exchange } from './fight/exchange';
 import type { Pair } from './fight/presence';
 import { StageCamera, type View } from './stage/cameras';
 import type { Hud } from './stage/hud';
 import { Picture } from './stage/picture';
+import { usualPlace, type PlaceChoice } from './stage/places';
 import { createStage } from './stage/stage';
 import { ZonesOverlay } from './stage/zones-overlay';
 
@@ -25,6 +26,15 @@ interface Entrant {
   fighter: Fighter;
 }
 
+/** What is being shown. */
+interface Bill {
+  cast: Cast;
+  /** Nothing where nobody has picked one: then they are where that many men usually are. */
+  place: PlaceChoice | null;
+}
+
+const placeOf = ({ place, cast }: Bill): PlaceChoice => place ?? usualPlace(cast.length);
+
 /** Two men who stand up to each other. */
 interface Bout {
   men: Pair<Figure>;
@@ -33,12 +43,14 @@ interface Bout {
   least: number;
 }
 
-/** The studio with one fighter in it or two, filmed for as long as they are there. The keys go to one of them. */
+/** A place with one fighter in it or two, filmed for as long as they are there. The keys go to one of them. */
 export class Ring {
   private readonly stage;
   private readonly view: StageCamera;
   private readonly picture: Picture;
   private readonly zones: ZonesOverlay;
+  /** Who is on and where, once somebody is. */
+  private bill: Bill | null = null;
   private readonly timer = new Timer();
   /** Everyone who is dressed, so that he is back at once the next time. */
   private readonly dressed = new Map<Contender, Fighter>();
@@ -61,13 +73,13 @@ export class Ring {
   }
 
   /** Shows exactly what the address asks for. */
-  async show({ cast, played, facing, view, camera, sunglasses, bounce, hitboxes, still }: Address): Promise<void> {
-    await this.bring(cast, () => {
+  async show({ cast, played, facing, view, camera, sunglasses, bounce, hitboxes, still, place }: Address): Promise<void> {
+    await this.bring({ cast, place }, () => {
       this.takePlaces(facing);
       this.play(Math.max(0, cast.indexOf(played)));
       this.hold(still);
       this.lookFrom(view);
-      if (camera) this.view.look(camera.from, camera.at);
+      if (camera) this.view.look(camera.from, camera.at, camera.lens);
       for (const { fighter } of this.on) fighter.wearsSunglasses = sunglasses;
       this.hud.showSunglasses(sunglasses);
       this.picture.bounce = bounce;
@@ -77,7 +89,7 @@ export class Ring {
 
   /** Brings others on in place of whoever is there, seen from the same side. */
   async bringOn(cast: Cast): Promise<void> {
-    await this.bring(cast, () => {
+    await this.bring({ cast, place: this.bill?.place ?? null }, () => {
       this.takePlaces(null);
       this.play(0);
       this.lookFrom(this.view.shown);
@@ -141,20 +153,31 @@ export class Ring {
   }
 
   /** `arrange` puts everything in place before they are filmed. Whoever is on already stays on screen until the others are dressed. */
-  private async bring(cast: Cast, arrange: () => void): Promise<void> {
-    if (cast.length === this.on.length && cast.every((contender, i) => this.on[i]!.contender === contender)) return arrange();
+  private async bring(bill: Bill, arrange: () => void): Promise<void> {
+    const { cast } = bill;
+    const [before, choice] = [this.bill, placeOf(bill)];
+    const isMoving = !before || placeOf(before) !== choice;
+    if (!isMoving && sameCast(cast, before.cast)) {
+      this.bill = bill;
+      return arrange();
+    }
     const newcomers = cast.filter((contender) => !this.dressed.has(contender));
     for (const contender of newcomers) {
       this.hud.showLoading(`Dressing ${contender.title}…`);
       this.dressed.set(contender, await contender.create(this.renderer));
     }
+    if (isMoving) this.hud.showLoading('Setting the stage…');
+    const place = await choice.load();
     this.renderer.setAnimationLoop(null);
+    await this.stage.moveTo(place);
+    this.view.filmAs(place.filming);
     this.clear(cast);
     this.on = cast.map((contender) => ({ contender, fighter: this.dressed.get(contender)! }));
+    this.bill = bill;
     for (const { fighter } of this.on) this.stage.scene.add(fighter.object);
     this.hud.showCast(cast, this.on.filter(({ fighter }) => !fighter.hasHead).map(({ contender }) => contender));
     arrange();
-    if (newcomers.length > 0) await this.warmUp();
+    if (newcomers.length > 0 || isMoving) await this.warmUp();
     this.renderer.setAnimationLoop((now) => this.film(now));
     this.hud.ready();
   }

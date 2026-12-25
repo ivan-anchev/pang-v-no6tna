@@ -6,9 +6,11 @@ export const VIEWS = ['side', 'front', 'three-quarter', 'face'] as const;
 export type View = (typeof VIEWS)[number];
 
 /** Where a camera stands and what it looks at, from a spot on the floor. */
-interface Placement {
+export interface Placement {
   from: Vector3;
   at: Vector3;
+  /** How much it takes in from the top of the picture to the bottom, in degrees, where that isn't the usual. */
+  lens?: number;
 }
 
 /** For a man who faces +x: the game's side camera looks along -z. The whole-body views leave room for a jump above him and the controls below. */
@@ -30,6 +32,22 @@ const SHOWS_BOTH: ReadonlySet<View> = new Set(['side', 'three-quarter']);
 /** Share of the picture the whole-body views leave empty below his feet. */
 const FLOOR_BELOW = 0.09;
 
+/** What a camera takes in from top to bottom unless told otherwise, in degrees. */
+const LENS = 26;
+/** How a place is filmed. */
+export interface Filming {
+  /** Where the camera stands for two men, where that isn't where it usually does. */
+  views: Partial<Record<View, Placement>>;
+  /** How far off it can be moved, in metres. */
+  furthest: number;
+}
+const USUAL: Filming = { views: {}, furthest: 6.4 };
+/** How low it can be turned, as an angle from straight above. */
+const LOWEST = Math.PI * 0.52;
+const DOWN = new Vector3(0, -1, 0);
+/** How far it sees, in metres. */
+const FURTHEST = 1200;
+
 /** Seconds the camera takes to close most of the distance to him, along the stage and upwards. */
 const FOLLOW_DELAY = { along: 0.2, up: 0.06 };
 /** How high he can go before the camera goes up with him, in metres. */
@@ -46,19 +64,19 @@ interface Filmed {
 }
 
 export class StageCamera {
-  readonly camera = new PerspectiveCamera(26, 1, 0.05, 60);
+  readonly camera = new PerspectiveCamera(LENS, 1, 0.05, FURTHEST);
   private readonly controls: OrbitControls;
   private readonly followed = { along: 0, up: 0 };
   private man: Filmed = { facing: 'right', place: 0, rise: 0, farEnd: 0 };
   private opponent: Filmed | null = null;
   private view: View = 'side';
+  private filming: Filming = USUAL;
 
   constructor(canvas: HTMLCanvasElement) {
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.minDistance = 0.35;
-    this.controls.maxDistance = 6.4;
-    this.controls.maxPolarAngle = Math.PI * 0.52;
+    this.controls.maxDistance = USUAL.furthest;
     this.show('side');
   }
 
@@ -83,6 +101,12 @@ export class StageCamera {
     return this.opponent ? Math.max(this.distance, Math.hypot(x - place, z)) : this.distance;
   }
 
+  /** Films the way a place wants it, from the next `show` on. */
+  filmAs(filming: Filming = USUAL): void {
+    this.filming = filming;
+    this.controls.maxDistance = filming.furthest;
+  }
+
   /** Follows `man` from now on, with or without someone in front of him. */
   film(man: Filmed, opponent: Filmed | null): void {
     [this.man, this.opponent] = [man, opponent];
@@ -90,15 +114,19 @@ export class StageCamera {
 
   show(view: View): void {
     this.view = view;
-    const { from, at } = (this.opponent && FACING_SOMEONE[view]) || PLACEMENTS[view];
+    const { from, at, lens } = (this.opponent && (this.filming.views[view] ?? FACING_SOMEONE[view])) || PLACEMENTS[view];
     const turned = new Vector3(TOWARDS[this.man.facing], 1, 1);
     this.followed.along = this.focus;
     this.followed.up = this.height;
     const moved = new Vector3(this.followed.along, this.followed.up, 0);
-    this.look(from.clone().multiply(turned).add(moved), at.clone().multiply(turned).add(moved));
+    this.look(from.clone().multiply(turned).add(moved), at.clone().multiply(turned).add(moved), lens);
   }
 
-  look(from: Vector3, at: Vector3): void {
+  look(from: Vector3, at: Vector3, lens = LENS): void {
+    // No lower than it stands, or it could be turned to see from under the floor.
+    this.controls.maxPolarAngle = Math.max(LOWEST, at.clone().sub(from).normalize().angleTo(DOWN));
+    this.camera.fov = lens;
+    this.camera.updateProjectionMatrix();
     this.camera.position.copy(from);
     this.controls.target.copy(at);
     this.controls.update();
