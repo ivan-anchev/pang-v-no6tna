@@ -33,6 +33,34 @@ export function pickOne<Value extends string>(label: string, options: readonly {
   return { node, isOpen, move, choose: () => pick((at + 1) % options.length) };
 }
 
+/** How many steps there are from nothing to all of it. */
+const STEPS = 10;
+
+/** How much of something there is, from 0 to 1. */
+export function level(label: string, from: number, changed: (share: number) => void): Line {
+  let at = Math.round(from * STEPS);
+  const ticks = Array.from({ length: STEPS }, (_, i) => {
+    const tick = element('i', 'tick');
+    tick.addEventListener('click', () => set(i + 1));
+    return tick;
+  });
+  const gauge = element('div', 'level', ...ticks);
+  gauge.setAttribute('role', 'slider');
+  gauge.setAttribute('aria-label', label);
+  gauge.setAttribute('aria-valuemax', String(STEPS));
+  const show = () => {
+    gauge.setAttribute('aria-valuenow', String(at));
+    ticks.forEach((tick, i) => tick.classList.toggle('on', i < at));
+  };
+  const set = (to: number) => {
+    at = Math.min(STEPS, Math.max(0, to));
+    show();
+    changed(at / STEPS);
+  };
+  show();
+  return { node: element('div', 'line', element('span', 'label', label), gauge), isOpen: () => true, move: (by) => set(at + by), choose: () => {} };
+}
+
 /** Something to do. */
 export function action(label: string, run: () => void, className = 'action'): Line {
   const node = element('button', className, label);

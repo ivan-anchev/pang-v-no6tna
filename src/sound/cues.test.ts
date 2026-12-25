@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { ROSTER } from '../fighters';
+import { CORNERS, ZONES, type Corner, type Force } from '../fight/presence';
+import type { Vec3 } from '../geometry/sdf';
+import type { Happening, News } from '../match/happenings';
+import { MEN, breathOf, cuesOf, lightsUp, type Cue } from './cues';
+import { BEDS } from './square';
+import sources from './takes/sources.json';
+import { filesOf } from './takes';
+
+const FORCES = ['light', 'heavy'] as const satisfies readonly Force[];
+const HERE: Vec3 = [0.4, 1.2, 0];
+const lips = (corner: Corner): Vec3 => [corner, 1.6, 0];
+
+const deeds = CORNERS.map((by) => ({ by, at: HERE }));
+const blows = deeds.flatMap(({ by, at }) => FORCES.flatMap((force) => ZONES.map((zone) => ({ by, at, on: by === 0 ? 1 : 0, zone, force, height: 'high', way: [1, 0, 0], damage: 5, inARow: 1 } as const))));
+
+/** One of each kind of thing that can happen, for each man, each force and each part of him. A new kind has to be added before this compiles. */
+const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
+  thrown: deeds.flatMap((deed) => FORCES.flatMap((force) => (['fist', 'leg'] as const).map((limb) => ({ what: 'thrown', ...deed, force, height: 'high', with: limb } as const)))),
+  landed: blows.map((blow) => ({ what: 'landed', ...blow, guarded: false })),
+  guarded: blows.map((blow) => ({ what: 'guarded', ...blow, guarded: true })),
+  'knocked-out': blows.map((blow) => ({ what: 'knocked-out', ...blow, guarded: false })),
+  stepped: deeds.map((deed) => ({ what: 'stepped', ...deed, foot: 'front', speed: 0.3 })),
+  jumped: deeds.flatMap((deed) => (['jump', 'over', 'leap'] as const).map((how) => ({ what: 'jumped', ...deed, how } as const))),
+  'came-down': deeds.map((deed) => ({ what: 'came-down', ...deed, speed: 4 })),
+  'hit-the-floor': deeds.flatMap((deed) => ZONES.map((zone) => ({ what: 'hit-the-floor', ...deed, zone, speed: 1 } as const))),
+  smoked: deeds.map((deed) => ({ what: 'smoked', ...deed })),
+  'round-called': [1, 2, 3, 4, 5, 6, 7].map((round) => ({ what: 'round-called', round })),
+  'fight-called': [{ what: 'fight-called', round: 1 }],
+  'round-over': [0, 1, null].flatMap((winner) => (['knockout', 'time'] as const).map((how) => ({ what: 'round-over', round: 1, how, winner: winner as Corner | null } as const))),
+  'match-over': CORNERS.map((winner) => ({ what: 'match-over', winner })),
+};
+const every = Object.entries(ALL).flatMap(([what, all]) => all.map((news) => [what, news] as const));
+/** With as little to say as they ever have, and with everything. */
+const [quiet, talkative] = [() => 0.999, () => 0];
+const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance);
+
+/** These come so often that the same one again would be noticed. */
+const OFTEN = /^(face|body|legs|guard|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth)/;
+
+describe('what is heard of a match', () => {
+  it.each(every)('%s is never silent', (_, news) => {
+    const cues = heard(news);
+    expect(cues.length).toBeGreaterThan(0);
+    expect(Math.max(...cues.map(({ level }) => level))).toBeGreaterThan(-20);
+  });
+
+  it('everything that is asked for is there, and often in several takes', () => {
+    const all = [...every.flatMap(([, news]) => heard(news, talkative)), ...CORNERS.flatMap((corner) => [...lightsUp(corner, HERE), breathOf(corner, HERE, 1)])].map(({ sound }) => sound);
+    for (const sound of new Set([...all, ...BEDS.map((bed) => bed.sound), 'bird' as const])) {
+      expect(filesOf(sound).length, sound).toBeGreaterThanOrEqual(OFTEN.test(sound) ? 3 : 1);
+    }
+  });
+
+  it('a blow is heard where it lands, and he who takes it from his own mouth', () => {
+    const [blow, cry] = heard({ ...ALL.landed[0]!, force: 'heavy' });
+    expect(blow).toMatchObject({ from: 'stage', at: HERE });
+    expect(cry).toMatchObject({ from: 'stage', mouth: ALL.landed[0]!.on, at: lips(ALL.landed[0]!.on) });
+  });
+
+  it('something fast is louder than something slow', () => {
+    const [slow] = heard({ ...ALL.stepped[0]!, speed: 0.5 });
+    const [fast] = heard({ ...ALL.stepped[0]!, speed: 1.5 });
+    expect(fast!.level).toBeGreaterThan(slow!.level + 5);
+  });
+
+  it('each man has his own voice', () => {
+    expect(ROSTER.map(({ name }) => name)).toEqual(MEN);
+    const voices = CORNERS.map((on) => heard({ ...ALL['knocked-out'][0]!, on }).find((cue) => cue.from === 'stage' && cue.mouth === on)!.sound);
+    expect(new Set(voices).size).toBe(2);
+  });
+});
+
+describe('where sounds are from', () => {
+  const listed: Record<string, { title: string; author: string; source: string; licence: string }[]> = sources;
+  const files = Object.keys(import.meta.glob('./takes/*.flac')).map((path) => path.replace(/^.*\/|\.flac$/g, ''));
+
+  it('every take says whose recordings it is made of, and that they are in the public domain', () => {
+    expect(Object.keys(listed).toSorted()).toEqual(files.toSorted());
+    for (const [take, from] of Object.entries(listed)) {
+      expect(from.length, take).toBeGreaterThan(0);
+      for (const { title, author, source, licence } of from) expect({ title: !!title, author: !!author, source: source.startsWith('https://'), licence }, take).toEqual({ title: true, author: true, source: true, licence: 'CC0 1.0' });
+    }
+  });
+});

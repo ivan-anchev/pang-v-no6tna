@@ -1,0 +1,110 @@
+import { Vector3, type Camera } from 'three';
+import type { Corner, Pair } from '../fight/presence';
+import type { Vec3 } from '../geometry/sdf';
+import type { MatchView } from '../match/match';
+import type { Cue } from './cues';
+import { Desk, share, type Playing } from './desk';
+import { Ear } from './ear';
+import { BEDS, Square } from './square';
+import { Takes } from './takes';
+import { keepVolume, keptVolume, type Volume } from './volume';
+
+/** How far to one side something at the edge of the picture is heard: not all the way, or it would sit in one ear. */
+const EDGE = 0.7;
+/** How much higher or lower than it was cut a sound comes, at most. */
+const VARIES = 0.045;
+/** How much slower sounds get in slow motion: as slow as the picture, they would be nothing but a rumble. */
+const SLOWS_BY = 0.55;
+/** How quickly a man stops what he was saying when he is hit, in seconds. */
+const CUT_SHORT = 0.05;
+
+/** All that can be heard. It can only start once somebody has pressed something, as browsers want it, and until then says nothing. */
+export class Sound {
+  private loud = keptVolume();
+  private playing: { context: AudioContext; desk: Desk } | null = null;
+  private readonly ear = new Ear(Math.random);
+  private readonly square = new Square();
+  private readonly mouths: [Playing | null, Playing | null] = [null, null];
+  private pace = 1;
+
+  private constructor(private readonly takes: Takes, private readonly camera: Camera) {
+    for (const press of ['keydown', 'pointerdown', 'touchend'] as const) addEventListener(press, () => this.wake());
+    document.addEventListener('visibilitychange', () => document.hidden ? this.playing?.context.suspend() : this.playing?.context.resume());
+  }
+
+  /** Gets every sound ready, to be heard as from where `camera` is. */
+  static async load(camera: Camera): Promise<Sound> {
+    return new Sound(await Takes.load(), camera);
+  }
+
+  get volume(): Volume {
+    return this.loud;
+  }
+
+  /** Changes how loud it is, for the next visit as well. */
+  setVolume(change: Partial<Volume>): void {
+    this.loud = { ...this.loud, ...change };
+    keepVolume(this.loud);
+    this.playing?.desk.setVolume(this.loud);
+  }
+
+  /** Lets the square be heard for so many seconds. */
+  pass(seconds: number): void {
+    this.runAt(1);
+    this.visit(seconds);
+  }
+
+  /** Lets what happens in a match be heard. `seconds` are those on the clock on the wall, and `tired` is how tired each of them is, from 0 to 1. */
+  follow(match: MatchView & { readonly pace: number }, seconds: number, tired: Pair<number>): void {
+    this.visit(seconds);
+    this.runAt(match.pace ** SLOWS_BY);
+    for (const cue of this.ear.hear(match, seconds, tired)) this.play(cue);
+  }
+
+  /** Everything stops where it is, until time goes by again. */
+  hold(): void {
+    this.runAt(0);
+  }
+
+  private visit(seconds: number): void {
+    for (const { sound, level, side } of this.square.visits(seconds)) this.playing?.desk.play(this.takes.pick(sound), 'square', { gain: share(level), pitch: this.anyPitch(), side });
+  }
+
+  private play(cue: Cue): void {
+    const { desk } = this.playing ?? {};
+    if (!desk) return;
+    const side = cue.from === 'speakers' ? 0 : this.sideOf(cue.at);
+    const playing = desk.play(this.takes.pick(cue.sound), cue.from, { gain: share(cue.level), pitch: cue.from === 'speakers' ? 1 : cue.pitch * this.anyPitch(), side });
+    if (cue.from === 'stage' && cue.mouth !== undefined) this.says(cue.mouth, playing);
+  }
+
+  /** A man has one mouth. */
+  private says(corner: Corner, playing: Playing): void {
+    this.mouths[corner]?.end(CUT_SHORT);
+    this.mouths[corner] = playing;
+  }
+
+  private anyPitch(): number {
+    return 1 + VARIES * (Math.random() * 2 - 1);
+  }
+
+  private sideOf(at: Vec3): number {
+    const across = new Vector3(...at).project(this.camera).x;
+    return EDGE * Math.min(1, Math.max(-1, across));
+  }
+
+  private runAt(pace: number): void {
+    if (pace === this.pace) return;
+    this.pace = pace;
+    this.playing?.desk.runAt(pace);
+  }
+
+  private wake(): void {
+    if (this.playing) return void this.playing.context.resume();
+    const context = new AudioContext({ latencyHint: 'interactive' });
+    const desk = new Desk(context, this.loud);
+    desk.runAt(this.pace);
+    this.playing = { context, desk };
+    for (const { sound, level, side, from } of BEDS) desk.play(this.takes.pick(sound), 'square', { gain: share(level), pitch: 1, side, loopsFrom: from });
+  }
+}

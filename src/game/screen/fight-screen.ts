@@ -1,15 +1,13 @@
 import type { Contender } from '../../fighters';
 import { CORNERS, across, type Corner, type Pair } from '../../fight/presence';
 import type { MatchView } from '../../match/match';
-import { FULL_HEALTH, KNOCKED_OUT, READY, WINS_NEEDED } from '../../match/rules';
+import { CALLED_AFTER, FULL_HEALTH, KNOCKED_OUT, READY, WINS_NEEDED } from '../../match/rules';
 import { element, say } from './element';
 
 /** How long what a blow took off stays to be seen after the last one, and how fast it goes then, in health a second. */
 const TAKEN = { stays: 0.55, goes: 60 };
 /** How long the number of hits in a row stays after the last one, in seconds. */
 const HITS_STAY = 1.1;
-/** How long after the last blow of a round the referee calls it, in seconds: over his face just as he is hit, the words would hide the best of it. */
-const CALLS_AFTER = 0.5;
 /** From how much health down his bar warns. */
 const LOW = 25;
 
@@ -95,7 +93,7 @@ export class FightScreen {
       case 'ready': return phase.time < READY.saysFight ? `Round ${round}` : 'Fight';
       case 'fighting': return phase.time < 0.35 ? 'Fight' : '';
       case 'over': {
-        if (phase.how === 'knockout' && phase.time < CALLS_AFTER) return '';
+        if (phase.how === 'knockout' && phase.time < CALLED_AFTER) return '';
         const calledFor = phase.how === 'knockout' ? KNOCKED_OUT.lasts + 1.75 : 1.7;
         if (phase.time < calledFor) return phase.how === 'knockout' ? 'K.O.' : 'Time';
         return phase.winner === null ? 'Draw' : `${this.men[phase.winner].title} wins`;
