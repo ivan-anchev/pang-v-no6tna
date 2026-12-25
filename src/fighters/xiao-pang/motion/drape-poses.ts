@@ -2,8 +2,9 @@ import type { Drapes } from '../../../character/cloth/worn-garment';
 import { postureFacing, type Facing } from '../../../character/facing';
 import { asWritten, type Pose, type Posture } from '../../../character/rig/pose';
 import {
-  AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LIGHT_REACH, LOW_HEAVY_REACH, LOW_HEAVY_WINDUP, LOW_LIGHT_REACH,
-} from './moves/attacks';
+  AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LOW_HEAVY_REACH, LOW_HEAVY_WINDUP,
+} from './moves/heavy';
+import { BODY_REACH, HOOK_REACH, LIGHT_REACH, LOW_LIGHT_REACH } from './moves/light';
 import { MOVES } from '.';
 import { GUARD } from './guard';
 import { LEAPING_UP, OPENING_OUT, SPLIT } from './moves/leap';
@@ -45,6 +46,7 @@ const TO_THE_FLOOR = {
  */
 export const JACKET_DRAPES = {
   reaching: written(LIGHT_REACH, HEAVY_REACH),
+  followingUp: written(BODY_REACH, HOOK_REACH),
   swinging: written(HEAVY_WINDUP, HEAVY_OVER),
   low: written(CROUCHED),
   walking: written(during({ legs: 'walk-forward', legsTime: 0.14 })),

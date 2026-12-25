@@ -4,7 +4,8 @@ import type { Vec3 } from '../geometry/sdf';
 import type { BodyPart } from './body/body-part';
 import { LEADING_FOOT, postureFacing, type Facing } from './facing';
 import { AT_REST, Animator, type Moment } from './motion/animator';
-import type { Stance } from './motion/act';
+import type { Act, Stance } from './motion/act';
+import type { Underway } from './motion/hands';
 import type { MoveSet } from './motion/move-set';
 import { strikeWindow, type StrikeCourse } from './motion/strike-window';
 import type { Rig } from './rig/rig';
@@ -16,8 +17,12 @@ const STANCES = ['standing', 'low', 'airborne'] as const satisfies readonly Stan
 export interface Blows {
   /** In the bind pose. The last one ends in what goes ahead of the rest. */
   parts: readonly BodyPart[];
-  when: Record<Stance, StrikeCourse>;
+  /** One after another in his combination. */
+  when: readonly Record<Stance, StrikeCourse>[];
 }
+
+/** When a blow that far into his combination is on its way. */
+export const courseOf = ({ when }: Blows, { turn, stance }: Pick<Underway, 'turn' | 'stance'>): StrikeCourse => when[turn % when.length]![stance];
 
 /** How thick a fist is round the line from the wrist to its front and round its knuckles, and a shoe round its sole, in metres. Both are given a finger's breadth more than they have, as a blow that all but touches should land. */
 const FIST = 0.028;
@@ -51,18 +56,22 @@ export function* blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: rea
   function* blows(force: Force): Generator<void, Blows> {
     const parts = moves.strikesWith[force] === 'fist' ? fist(rig, rig.guards === 'L' ? 'R' : 'L') : leg(body, LEADING_FOOT[facing] === 'L' ? 'R' : 'L');
     const { bone, to } = parts.at(-1)!;
-    const reachIn = (stance: Stance) => (time: number) => {
-      take({ ...AT_REST, ...HELD[stance](time), hands: force, handsTime: time });
+    const reachIn = (turn: number, stance: Stance) => (time: number) => {
+      take({ ...AT_REST, ...HELD[stance](time), hands: force, handsTime: time, turn });
       return stretch(new Vector3(...to).applyMatrix4(rig.carriedBy(bone)), new Vector3().setFromMatrixPosition(rig.placement('hips')));
     };
     // Once he has landed, a strike from the air is over.
-    const lasts = (stance: Stance) => Math.min(moves.acts[force][stance].duration, stance === 'airborne' ? moves.jump.lands - ALOFT_FOR : Infinity);
-    const when: Partial<Blows['when']> = {};
-    for (const stance of STANCES) {
-      when[stance] = strikeWindow(reachIn(stance), lasts(stance));
-      yield;
+    const lasts = (act: Act, stance: Stance) => Math.min(act[stance].duration, stance === 'airborne' ? moves.jump.lands - ALOFT_FOR : Infinity);
+    const when: Blows['when'][number][] = [];
+    for (const [turn, act] of moves.acts[force].entries()) {
+      const courses: Partial<Record<Stance, StrikeCourse>> = {};
+      for (const stance of STANCES) {
+        courses[stance] = strikeWindow(reachIn(turn, stance), lasts(act, stance));
+        yield;
+      }
+      when.push(courses as Record<Stance, StrikeCourse>);
     }
-    return { parts, when: when as Blows['when'] };
+    return { parts, when };
   }
   return { light: yield* blows('light'), heavy: yield* blows('heavy') };
 }
