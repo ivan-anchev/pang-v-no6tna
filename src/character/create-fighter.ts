@@ -71,7 +71,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     return mesh;
   };
 
-  const { loose, followers: worn, sunglasses, seenClose } = definition.dress(parts, { renderer, rig, wear });
+  const { loose, followers: worn, sunglasses, seenClose } = await definition.dress(parts, { renderer, rig, wear });
   for (const each of loose) object.add(each);
   await letPageDraw();
   const head = likeness && await createHead(likeness, definition.head, bind);

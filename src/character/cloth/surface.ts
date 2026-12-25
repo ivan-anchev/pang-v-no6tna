@@ -3,6 +3,7 @@ import { Fn, If, Loop, cross, dot, float, instanceIndex, length, max, normalize,
 import type { ClothMemory, Vectors, WholeFours, WholePairs } from './buffers';
 import { OUT_FROM, type SurfaceLayout } from './layout';
 import type { ClothMotion } from './motion';
+import { findSqueeze } from './squeeze';
 
 /** The fine surface that is seen, worked out from the coarse cloth: smooth, shaded by its folds, with its edges turned in and everything sewn on. */
 export class ClothSurface {
@@ -11,16 +12,19 @@ export class ClothSurface {
   readonly before: Vectors;
   /** Which way each vertex faces, and how deep in a fold it lies, in metres. */
   readonly facing: Vectors;
+  /** How steep the creases are that it is too coarse to show: see `findSqueeze`. */
+  readonly squeezed: Vectors;
   /** Run these in order once the cloth has moved. */
   readonly passes: ComputeNode[];
 
-  constructor(cloth: ClothMotion, clothCount: number, private readonly layout: SurfaceLayout, memory: ClothMemory) {
-    [this.at, this.before, this.facing] = [memory.vectors(layout.count), memory.vectors(layout.count), memory.vectors(layout.count)];
+  constructor(cloth: ClothMotion, clothCount: number, private readonly layout: SurfaceLayout, flat: Float32Array, memory: ClothMemory) {
+    [this.at, this.before, this.facing, this.squeezed] = [memory.vectors(layout.count), memory.vectors(layout.count), memory.vectors(layout.count), memory.vectors(layout.count)];
     const [soft, softer, softSurface] = [memory.vectors(clothCount), memory.vectors(clothCount), memory.vectors(layout.count)];
     const [spans, corners, off] = [memory.wholeFours(layout.spans), memory.wholePairs(layout.corners), memory.wholeFours(layout.off)];
     this.passes = [
       soften(cloth, cloth.at, soft, clothCount), soften(cloth, soft, softer, clothCount), soften(cloth, softer, soft, clothCount),
-      this.blend(cloth.at, soft, softSurface, spans, memory.pairs(layout.blends)), this.face(softSurface, spans, corners), this.standOff(off), this.faceSewnOn(off, spans, corners),
+      this.blend(cloth.at, soft, softSurface, spans, memory.pairs(layout.blends)), this.face(softSurface, spans, corners),
+      findSqueeze({ at: this.at, flat: memory.fours(flat), spans, corners, count: layout.count }, this.squeezed), this.standOff(off), this.faceSewnOn(off, spans, corners),
     ];
   }
 

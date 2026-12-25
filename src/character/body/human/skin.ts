@@ -66,7 +66,7 @@ function describeSkin(positions: Float32Array, open: readonly number[], blood: S
     const flush = clamp(0.3 + 0.6 * mottled + 0.6 * blood(x, y, z), 0, 1);
     const shade = 1 + 0.1 * fbm3(x * 9 + 40, y * 9, z * 9, 2) + 0.07 * fbm3(x * 45, y * 45 + 7, z * 45, 2);
     colour.set([...pale.map((share, i) => shade * lerp(share, flushed[i]!, flush)), light], v * 4);
-    surface.set([0.68, 1, 0.05, 0.62], v * 4);
+    surface.set([0.78, 1, 0.05, 0.62], v * 4);
     hair[v] = hairy(x, y, z);
   });
   return { color: { array: colour, size: 4 }, aSurface: { array: surface, size: 4 }, aHair: { array: hair, size: 1 } };

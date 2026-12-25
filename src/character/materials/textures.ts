@@ -1,6 +1,6 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat } from 'three';
 import { createRandom } from '../../geometry/noise';
-import { clamp, smoothstep } from '../../geometry/sdf';
+import { clamp, lerp, smoothstep } from '../../geometry/sdf';
 
 /** A tileable height field; coordinates run from 0 to 1 and wrap. */
 type HeightField = (u: number, v: number) => number;
@@ -76,36 +76,36 @@ function createSkinRelief(of: keyof typeof GRAIN): DataTexture {
   });
 }
 
-/** Stitches across and down the knit tile, and the tile's real size, set the gauge of the cashmere. */
-export const KNIT = { wales: 9, courses: 13, tile: 0.0315 };
+/** Edge to edge of the relief of creases, in metres, and the steepest slope it holds: over the whole of it slopes come to about 1. */
+export const CREASES = { tile: 0.26, steepest: 3 };
 
-/** Plain cashmere: columns of interlocking V stitches of two-ply yarn, with loose fibre over them. */
-export function knitRelief(): DataTexture {
-  const random = createRandom(97);
-  const fibres = Array.from({ length: 900 }, () => ({
-    x: random(), y: random(), angle: random() * Math.PI, length: 0.03 + 0.07 * random(), bend: (random() - 0.5) * 8,
-  }));
-  const size = 512;
-  const fuzz = new Float32Array(size * size);
-  for (const { x, y, angle, length, bend } of fibres)
-    for (let s = 0; s < 1; s += 0.01) {
-      const a = angle + bend * (s - 0.5) * 0.3;
-      const px = Math.floor((x + Math.cos(a) * length * (s - 0.5) + 2) * size) % size;
-      const py = Math.floor((y + Math.sin(a) * length * (s - 0.5) + 2) * size) % size;
-      fuzz[py * size + px] = 1;
-    }
-  return reliefTexture(size, 0.05, (u, v) => {
-    const wale = u * KNIT.wales;
-    const column = Math.floor(wale);
-    const across = wale - column - 0.5;
-    // Each half of a stitch leans in towards the middle of its column, making the V.
-    const course = v * KNIT.courses + Math.abs(across) * 1.7;
-    const along = course - Math.floor(course) - 0.5;
-    const leg = (Math.abs(across) - 0.25) / 0.25;
-    const loop = Math.sqrt(Math.max(0, 1 - leg * leg)) * (1 - 0.6 * (2 * along) ** 4);
-    // Two plies, twisted round each other along each leg.
-    const twist = 0.5 + 0.5 * Math.sin(2 * Math.PI * (course * 2 + leg * 0.9));
-    const fibre = fuzz[Math.floor(v * size) * size + Math.floor(u * size)]!;
-    return clamp(0.1 + loop * (0.5 + 0.1 * twist) + 0.14 * fibre, 0, 1);
+let creases: DataTexture | undefined;
+
+/** Creases in cloth pushed together from left and right: rounded folds with sharp valleys between them, which wander, run together and end. */
+export function creaseRelief(): DataTexture {
+  creases ??= createCreaseRelief();
+  return creases;
+}
+
+function createCreaseRelief(): DataTexture {
+  const random = createRandom(53);
+  const [bend, broad, narrow, uneven] = [wrappedNoise(4, 5, random), wrappedNoise(10, 3, random), wrappedNoise(21, 6, random), wrappedNoise(5, 4, random)];
+  // From one valley to the next cloth is round: only there does it turn sharply.
+  const folds = (n: number) => Math.sqrt(n * n + 0.004);
+  return reliefTexture(512, 0.05, (u, v) => {
+    const across = u + 0.045 * bend(u, v);
+    return clamp(0.12 + 0.95 * folds(broad(across, v)) + 0.3 * (0.6 + 0.7 * uneven(u, v)) * folds(narrow(across, v)), 0, 1);
   });
+}
+
+/** Smooth noise from -1 to 1 with `across` by `down` cells to a tile, which it repeats without a seam. */
+function wrappedNoise(across: number, down: number, random: () => number): HeightField {
+  const corners = Float32Array.from({ length: across * down }, () => random() * 2 - 1);
+  const corner = (x: number, y: number) => corners[(((y % down) + down) % down) * across + (((x % across) + across) % across)]!;
+  return (u, v) => {
+    const [x, y] = [u * across, v * down];
+    const [left, top] = [Math.floor(x), Math.floor(y)];
+    const [fx, fy] = [smoothstep(0, 1, x - left), smoothstep(0, 1, y - top)];
+    return lerp(lerp(corner(left, top), corner(left + 1, top), fx), lerp(corner(left, top + 1), corner(left + 1, top + 1), fx), fy);
+  };
 }
