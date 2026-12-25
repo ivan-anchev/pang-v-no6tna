@@ -5,7 +5,7 @@ import type { Hit } from '../fight/referee';
 import { NOTHING, type Contestant, type Orders } from './contestant';
 import type { Driver } from './driver';
 import {
-  AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, FULL_HEALTH, FURTHER, GUARD_STUN, KNOCKED_OUT, MINDS_FROM, PARTS, READY, ROUND_TIME, STARTS_AT, STEP, STOPS, STUN, WINS_NEEDED,
+  AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, FALLS_AFTER, FULL_HEALTH, FURTHER, GUARD_STUN, KNOCKED_OUT, MINDS_FROM, PARTS, READY, ROUND_TIME, STARTS_AT, STEP, STOPS, STUN, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 
@@ -123,11 +123,11 @@ export class Match implements MatchView {
   private judge(hit: Hit): Effect {
     const { on, force, zone } = hit;
     const guarded = this.stops(hit);
-    const further = this.inARow[on];
+    const further = this.men[on].isReeling ? this.inARow[on] : 0;
     const lessBy = ({ share, least }: { share: number; least: number }) => Math.max(least, share ** further);
     const damage = guarded ? Math.min(CHIPPED[force], this.health[on] - 1) : Math.min(this.health[on], DAMAGE[force] * DAMAGE_AT[zone] * lessBy(FURTHER.damage));
     this.health[on] -= damage;
-    if (!guarded) this.inARow[on]++;
+    this.inARow[on] = guarded ? 0 : further + 1;
     this.blows.push({ ...hit, damage, guarded, inARow: this.inARow[on] });
     this.part(hit);
     if (guarded) {
@@ -135,6 +135,7 @@ export class Match implements MatchView {
       return { kind: 'guards', stun: GUARD_STUN[force] };
     }
     if (this.health[on] <= 0) return { kind: 'beaten' };
+    if (further + 1 >= FALLS_AFTER) return { kind: 'falls' };
     return { kind: 'reels', stun: STUN[force] * lessBy(FURTHER.stun) };
   }
 
@@ -197,8 +198,13 @@ export class Match implements MatchView {
     });
   }
 
+  /** Whether he has taken all the rounds it takes. */
+  hasWon(corner: Corner): boolean {
+    return this.wins[corner] >= WINS_NEEDED;
+  }
+
   private leaveRound(): void {
-    const winner = CORNERS.find((corner) => this.wins[corner] >= WINS_NEEDED);
+    const winner = CORNERS.find((corner) => this.hasWon(corner));
     if (winner !== undefined) {
       this.phase = { name: 'finished', time: 0, winner };
       return;

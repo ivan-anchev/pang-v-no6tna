@@ -53,6 +53,9 @@ export function readAddress(): Address {
   };
 }
 
+/** Whether the address asks to look at anything. Without that, the page is the game. */
+export const asksForSomething = (): boolean => new URLSearchParams(location.hash.slice(1)).size > 0;
+
 /** Keeps the address on whoever is shown, so that a reload brings them back. */
 export function noteCast(cast: Cast): void {
   const query = new URLSearchParams(location.hash.slice(1));

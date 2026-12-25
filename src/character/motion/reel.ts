@@ -42,6 +42,7 @@ export type Reels = Record<Exclude<ReelName, FallName>, Record<Exclude<Stance, '
 
 export function reelFrom(reels: Reels, { zone, force }: Blow, stance: Stance, effect: Effect['kind']): Reel {
   if (effect === 'beaten') return stance === 'airborne' ? reels['knockout-aloft'] : reels.knockout;
+  if (effect === 'falls') return zone === 'legs' ? reels.sweep : reels.aloft;
   if (stance === 'airborne') return reels.aloft;
   if (effect === 'guards') return reelNamed(reels, `shut-${force}`, stance);
   if (zone === 'legs') return reelNamed(reels, force === 'light' ? 'legs-light' : 'sweep', stance);

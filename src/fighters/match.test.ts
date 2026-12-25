@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import { across, type Corner } from '../fight/presence';
+import type { Match } from '../match/match';
+import { AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, FULL_HEALTH, READY, ROUND_TIME, STEP } from '../match/rules';
+import { Steps } from '../match/steps';
+import { MEN, every, isAt, letPass, matchOf, nobody, playing, toRound, until, type Plays } from './matches';
+
+const CORNERS = Object.entries(MEN);
+const SIDES = ['left', 'right'] as const;
+
+/** Hits as often as it takes to win, from wherever the other man goes. */
+const relentless = playing((time) => ({ walk: 'towards', presses: every(time, 0.2) ? ['heavy'] : [] }));
+/** Wins a round for whoever sits in a corner, and stays in it. */
+const winRound = (match: Match, corner: Corner) => {
+  const { round } = match;
+  until(match, () => match.phase.name === 'over', 90);
+  expect(match.phase).toMatchObject({ winner: corner });
+  return () => until(match, () => match.phase.name === 'finished' || match.round > round, AFTERMATH + 1);
+};
+
+describe('the start of a round', () => {
+  it('lets nobody act until they are told to fight', () => {
+    const eager = playing((time) => ({ walk: 'towards', presses: every(time, 0.1) ? ['light', 'jump'] : [] }));
+    const match = matchOf(0, eager, eager);
+    const places = match.men.map(({ place }) => place);
+    letPass(match, READY.lasts - 2 * STEP, () => {
+      expect(match.men.map(({ place }) => place)).toEqual(places);
+      expect(match.men.some(({ thrown, isAloft }) => thrown || isAloft)).toBe(false);
+    });
+    expect(match.phase.name).toBe('ready');
+    expect(match.clock).toBe(ROUND_TIME);
+    letPass(match, 0.5);
+    expect(match.blows.length + Number(match.men.some(({ isAloft, thrown }) => isAloft || thrown))).toBeGreaterThan(0);
+  });
+});
+
+describe.each(CORNERS)('%s', (_, corner) => {
+  const other = across(corner);
+
+  describe.each(SIDES)('from the %s of the other man', (side) => {
+    /** What a blow of his does to the other man, who does `answer` meanwhile. */
+    const strike = (blow: (time: number) => Plays, answer?: (time: number) => Plays, apart = 1.02) => {
+      const match = matchOf(corner, playing(blow), answer ? playing(answer) : nobody);
+      toRound(match, corner, { apart, side });
+      letPass(match, 1.2);
+      return match;
+    };
+    const high = (press: 'light' | 'heavy') => (time: number): Plays => ({ presses: isAt(time, 0.3) ? [press] : [] });
+    const low = (press: 'light' | 'heavy') => (time: number): Plays => ({ crouch: time < 0.7, presses: isAt(time, 0.3) ? [press] : [] });
+    /** From far enough off to come down on him and not over him. */
+    const flying = (time: number): Plays => ({ walk: time < 1 ? 'towards' : undefined, presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.2) ? ['heavy'] : [] });
+
+    it.each([['light', high('light')], ['heavy', high('heavy')], ['light', low('light')], ['heavy', low('heavy')]] as const)('a clean %s costs what it does there, once', (force, blow) => {
+      const { blows, health } = strike(blow);
+      expect(blows).toHaveLength(1);
+      expect(blows[0]).toMatchObject({ on: other, force, guarded: false });
+      expect(FULL_HEALTH - health[other]).toBeCloseTo(DAMAGE[force] * DAMAGE_AT[blows[0]!.zone], 6);
+      expect(health[corner]).toBe(FULL_HEALTH);
+    });
+
+    const GUARDS = { standing: { walk: 'away' }, crouching: { walk: 'away', crouch: true } } as const satisfies Record<string, Plays>;
+    it.each([
+      { blow: high('light'), name: 'a high light', guard: 'standing', stops: true }, { blow: high('heavy'), name: 'a high heavy', guard: 'standing', stops: true },
+      { blow: low('light'), name: 'a low light', guard: 'standing', stops: false }, { blow: low('heavy'), name: 'a low heavy', guard: 'standing', stops: false },
+      { blow: low('light'), name: 'a low light', guard: 'crouching', stops: true }, { blow: low('heavy'), name: 'a low heavy', guard: 'crouching', stops: true },
+      { blow: flying, name: 'a flying heavy', guard: 'standing', stops: true, apart: 1.72 }, { blow: flying, name: 'a flying heavy', guard: 'crouching', stops: false, apart: 1.72 },
+    ] as const)('$name against a $guard guard is stopped: $stops', ({ blow, guard, stops, ...from }) => {
+      // On his feet he starts to hold back only once it comes, or he would have walked out of its reach.
+      const { blows, health } = strike(blow, (time) => (time > 0.31 || guard === 'crouching' ? GUARDS[guard] : {}), 'apart' in from ? from.apart : undefined);
+      expect(blows).toHaveLength(1);
+      expect(blows[0]!.guarded).toBe(stops);
+      const lost = FULL_HEALTH - health[other];
+      if (stops) expect(lost).toBe(CHIPPED[blows[0]!.force]);
+      else expect(lost).toBeGreaterThan(CHIPPED.heavy);
+    });
+
+    it('is let go of sooner by a man who guards, who is pushed back less', () => {
+      /** How long the other man can do nothing, and how far he is moved. */
+      const suffers = (answer: Plays) => {
+        const match = matchOf(corner, playing(high('heavy')), playing((time) => (time > 0.31 && match.blows.length === 0 ? answer : {})));
+        toRound(match, corner, { apart: 1.02, side });
+        until(match, () => match.blows.length > 0, 1);
+        const [from, since] = [match.men[other].place, match.phase.time];
+        until(match, () => match.men[other].isFree, 2);
+        return { seconds: match.phase.time - since, metres: Math.abs(match.men[other].place - from) };
+      };
+      const [clean, guarded] = [suffers({}), suffers(GUARDS.standing)];
+      expect(guarded.seconds).toBeLessThan(clean.seconds - 0.1);
+      expect(guarded.metres).toBeLessThan(clean.metres);
+      expect(guarded.metres).toBeGreaterThan(0.02);
+    });
+
+    it('jumps over the other man, and both turn round', () => {
+      const match = matchOf(corner, playing((time) => ({ walk: time < 0.5 ? 'towards' : undefined, presses: isAt(time, 0.1) ? ['jump'] : [] })));
+      toRound(match, corner, { apart: 1.1, side });
+      const before = match.men.map(({ facing }) => facing);
+      letPass(match, 2.2);
+      const [mine, others] = [match.men[corner].place, match.men[other].place];
+      expect(mine > others ? 'right' : 'left').not.toBe(side);
+      expect(match.men.map(({ facing }) => facing)).toEqual([...before].reverse());
+    });
+  });
+
+  it('walks back when he holds back and nothing is coming', () => {
+    const match = matchOf(corner, playing(() => ({ walk: 'away' })));
+    toRound(match, corner, { apart: 1.2 });
+    letPass(match, 0.8);
+    expect(Math.abs(match.men[0].place - match.men[1].place)).toBeGreaterThan(1.7);
+  });
+
+  it('is never finished by a blow on his guard', () => {
+    const match = matchOf(corner, relentless, playing(() => ({ walk: 'away' })));
+    toRound(match, corner, { apart: 1, middle: corner === 0 ? 3.4 : -3.4, side: corner === 0 ? 'left' : 'right' });
+    match.health[other] = 3;
+    letPass(match, 5);
+    expect(match.blows.filter(({ guarded }) => guarded).length).toBeGreaterThan(3);
+    expect(match.blows.every(({ guarded }) => guarded)).toBe(true);
+    expect(match.health[other]).toBe(1);
+  });
+
+  it('wins a match by knocking the other man out twice, and starts the next one afresh', () => {
+    const match = matchOf(corner, relentless);
+    winRound(match, corner)();
+    expect(match.health).toEqual([FULL_HEALTH, FULL_HEALTH]);
+    expect(match).toMatchObject({ round: 2, clock: ROUND_TIME, blows: [] });
+    winRound(match, corner)();
+    expect(match.phase).toMatchObject({ name: 'finished', winner: corner });
+    expect(match.wins[corner]).toBe(2);
+    const rematch = matchOf(corner, nobody);
+    expect(rematch).toMatchObject({ health: [FULL_HEALTH, FULL_HEALTH], wins: [0, 0], round: 1, phase: { name: 'ready' } });
+    expect(rematch.men.map(({ isDown }) => isDown)).toEqual([false, false]);
+  }, 20_000);
+
+  it('stays down once he is knocked out', () => {
+    const match = matchOf(other, relentless);
+    winRound(match, other);
+    until(match, () => match.men[corner].isDown, 3);
+    letPass(match, AFTERMATH - 2.5, () => expect(match.men[corner]).toMatchObject({ isDown: true, isFree: false }));
+  });
+
+  it('takes a round on the clock when he has more left', () => {
+    const match = matchOf(corner, playing((time) => ({ presses: isAt(time, 0.3) ? ['light'] : [] })));
+    toRound(match, corner, { apart: 1.02 });
+    until(match, () => match.phase.name === 'over', ROUND_TIME + READY.lasts + 1);
+    expect(match.clock).toBe(0);
+    expect(match.phase).toMatchObject({ how: 'time', winner: corner });
+    expect(match.wins[corner]).toBe(1);
+  });
+});
+
+describe('a round nobody wins', () => {
+  const expectDrawn = (match: Match) => {
+    until(match, () => match.phase.name === 'over', ROUND_TIME + READY.lasts + 1);
+    expect(match.phase).toMatchObject({ winner: null });
+    until(match, () => match.round === 2, AFTERMATH + 1);
+    expect(match).toMatchObject({ wins: [0, 0], health: [FULL_HEALTH, FULL_HEALTH], phase: { name: 'ready' } });
+  };
+
+  it('is fought again when both have as much left at the end of it', () => expectDrawn(matchOf(0, nobody)));
+
+  it('is fought again when both go down at once', () => {
+    const match = matchOf(0, nobody);
+    until(match, () => match.phase.name === 'fighting', 3);
+    match.health = [0, 0];
+    expectDrawn(match);
+  });
+});
+
+describe('time', () => {
+  /** What there is to see of a match that is shown in so many pictures a second. */
+  const shown = (pictures: number) => {
+    const busy = (beat: number, presses: readonly ('light' | 'heavy' | 'jump')[]) => playing((time) => ({
+      walk: Math.floor(time / 0.7) % 3 === 0 ? 'away' : 'towards', crouch: Math.floor(time / 0.9) % 4 === 1,
+      presses: every(time, beat) ? [presses[Math.round(time / beat) % presses.length]!] : [],
+    }));
+    const match = matchOf(0, busy(0.31, ['light', 'light', 'heavy', 'jump']), busy(0.37, ['heavy', 'light', 'jump']));
+    const steps = new Steps();
+    for (let i = 0; i < 8 * pictures; i++) for (let left = steps.take(1 / pictures); left > 0; left--) match.step();
+    return { blows: match.blows, health: match.health, clock: match.clock, places: match.men.map(({ place }) => place) };
+  };
+
+  it('goes by alike however many pictures are drawn of it', () => {
+    const [often, usual, seldom] = [240, 60, 30].map(shown);
+    expect(often!.blows.length).toBeGreaterThan(2);
+    expect(usual).toEqual(often);
+    expect(seldom).toEqual(often);
+  }, 20_000);
+});

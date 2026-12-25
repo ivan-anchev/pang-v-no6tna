@@ -31,11 +31,17 @@ export interface Held {
 /** How long his legs take to pass into each from whatever they were doing. */
 const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.09, 'shut-low': 0.09, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3 };
 
+/** How much further back a man's head is than the rest of him after a blow, in metres. */
+const HEAD_GOES_BACK = 0.12;
+
 /** Too little of a step to be worth taking. */
 const LEAST_STEP = 0.004;
 
 const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'over' || legs === 'leap';
 const isEnding = (legs: Legs): legs is Ending => legs === 'won' || legs === 'lost';
+/** How long before he can be hit again a man who gets up can do something about it, in seconds. */
+const GUARDS_FIRST = 0.05;
+
 /** What he does in one place for as long as it lasts, with either foot where his guard has it. */
 const isInPlace = (legs: Legs) => legs === 'stand' || legs === 'crouch' || legs === 'shut' || legs === 'shut-low';
 
@@ -158,11 +164,11 @@ export class LegsLayer {
   }
 
   /** Puts his feet through the steps that go with what his hands do. */
-  stepAlong(footwork: Footwork): void {
+  stepAlong(footwork: Footwork, followsUp = false): void {
     if (footwork.seenThrough) {
       this.struckFrom = this.stance;
-      this.play('strike', () => this.steppingInto(footwork));
-    } else if (isInPlace(this.current) || this.current === 'reel') this.play(this.stance === 'low' ? 'crouch' : 'stand', () => this.steppingInto(footwork));
+      this.play('strike', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)));
+    } else if (isInPlace(this.current) || this.current === 'reel') this.play(this.stance === 'low' ? 'crouch' : 'stand', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)));
     // Held back, he stops for it, at whichever end of the step he is nearer to.
     else if (this.current === 'walk-back') this.play('stand', () => this.steppingInto(footwork), nearerEndOf(this.move.travel));
   }
@@ -274,13 +280,13 @@ export class LegsLayer {
     return (this.move === forward || this.move === back) && this.shareOf(this.move.travel, this.standsAt + this.move.travel) === 1;
   }
 
-  /** Thrown the way the blow goes, as far as there is room for. From the floor he is free as soon as he is on his feet, and can be hit again. */
+  /** Thrown the way the blow goes, as far as there is room for. From the floor he is free just before he can be hit again. */
   private reelingBack({ push, create }: Reel, way: Vec3, rise: number, stun?: number): Reeling {
     const thrown = way[2] > 0 ? push : -push;
     const reeling = create(thrown * this.shareOf(thrown, this.standsAt), way, Math.max(0, rise));
     this.downUntil = reeling.downUntil;
     if (this.downUntil > 0) {
-      this.freeFrom = this.downUntil;
+      this.freeFrom = this.downUntil - GUARDS_FIRST;
       return reeling;
     }
     this.freeFrom = stun ?? reeling.duration;
@@ -330,6 +336,15 @@ export class LegsLayer {
   private steppingInto({ create, reach, strikesFrom, givesWay }: Footwork): Move {
     const missing = Math.max(this.other - this.standsAt - strikesFrom, -givesWay);
     return this.goingBy(Math.min(this.distanceHeld(reach), missing), create);
+  }
+
+  /** The other man has just been knocked back, his head furthest of all, so he goes on nearer than he would have to otherwise. */
+  private goingAfter(footwork: Footwork): Move {
+    const { followsUp, strikesFrom, reach, create } = footwork;
+    const missing = this.other - this.standsAt - strikesFrom + HEAD_GOES_BACK;
+    if (!followsUp) return this.goingBy(Math.min(reach.free, Math.max(0, missing)), create);
+    const stays = Math.min(followsUp.metres, Math.max(0, missing - reach.free));
+    return followsUp.create(reach.free, stays * this.shareOf(stays, this.standsAt));
   }
 
   private distanceHeld({ held, free }: Stride['reach']): number {

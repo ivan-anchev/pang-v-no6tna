@@ -46,7 +46,7 @@ export class Animator {
       stance: () => this.legs.stance,
       untilLanding: () => this.legs.untilLanding,
       carried: (ahead) => this.legs.poseIn(ahead),
-      onFootwork: (footwork) => this.legs.stepAlong(footwork),
+      onFootwork: (footwork, followsUp) => this.legs.stepAlong(footwork, followsUp),
     });
     this.heft.settle(this.bearing(), this.place);
   }
@@ -113,6 +113,11 @@ export class Animator {
     this.legs.steer(held);
   }
 
+  /** Whether his guard is shut. */
+  get isShut(): boolean {
+    return this.legs.doing === 'shut' || this.legs.doing === 'shut-low';
+  }
+
   /** Has him shut his guard, or open it again. */
   brace(braced: boolean): void {
     this.legs.brace(braced);
@@ -121,7 +126,7 @@ export class Animator {
   /** A blow breaks off whatever he is doing. */
   take(blow: Blow, effect: Effect): void {
     const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect.kind);
-    this.hands.breakOff(this.legs.reel(how, blow.way, effect.kind === 'beaten' ? undefined : effect.stun));
+    this.hands.breakOff(this.legs.reel(how, blow.way, 'stun' in effect ? effect.stun : undefined));
   }
 
   /** Steps back so many metres to make room, if his legs are free to. */

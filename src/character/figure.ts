@@ -5,7 +5,7 @@ import type { Hit } from '../fight/referee';
 import type { Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
 import type { BodyPart } from './body/body-part';
-import { targetsOn, type TargetPart } from './body/targets';
+import { shutGuardOf, targetsOn, type TargetPart } from './body/targets';
 import { LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing } from './facing';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
@@ -46,6 +46,7 @@ const HEIGHT_FROM: Record<Stance, Height> = { standing: 'high', low: 'low', airb
 export class Figure implements Combatant {
   private readonly animator: Animator;
   private readonly targets: readonly TargetPart[];
+  private readonly shutGuard: readonly TargetPart[];
   private readonly blows = new Map<Facing, Record<Force, Blows>>();
   private faces: Facing;
   /** Where along the stage he would be if he hadn't gone forward or back, in metres. */
@@ -62,6 +63,7 @@ export class Figure implements Combatant {
   constructor(private readonly skeleton: Rig, private readonly moves: MoveSet, private readonly body: readonly BodyPart[]) {
     this.animator = new Animator(moves);
     this.targets = targetsOn(body);
+    this.shutGuard = shutGuardOf(body);
     this.faces = LEADING_FOOT.right === skeleton.guards ? 'right' : 'left';
     this.takePlace(0, this.faces);
   }
@@ -163,7 +165,8 @@ export class Figure implements Combatant {
   /** Where he can be hit and what he strikes with, as he is posed. */
   get presence(): Presence {
     const placed = this.placing();
-    return { targets: this.targets.map(({ zone, part }) => ({ zone, shape: placed(part) })), canBeHit: !this.animator.isDown, strike: this.strikeAs(placed) };
+    const targets = this.animator.isShut ? [...this.targets, ...this.shutGuard] : this.targets;
+    return { targets: targets.map(({ zone, part }) => ({ zone, shape: placed(part) })), canBeHit: !this.animator.isDown, strike: this.strikeAs(placed) };
   }
 
   /** Where he can be hit as he stands ready in the middle of the stage, and as he crouches there. He is left like that. */

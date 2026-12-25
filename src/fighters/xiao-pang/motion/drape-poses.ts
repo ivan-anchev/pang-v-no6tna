@@ -27,11 +27,15 @@ const written = (...poses: Pose[]) => poses.map(asWritten);
 const swept = (facing: Facing): Posture[] => [0.2, 0.63, 0.91, 1.03].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'sweep', time } }), GUARD));
 /** As low as he goes when he is hit in a crouch: on his seat, and on one knee. */
 const knockedLow = (facing: Facing): Posture[] => (['head-heavy', 'body-heavy'] as const).map((name) => postureFacing(facing, 'L', during({ legs: 'crouch', reel: { name, time: 0.28 } }), GUARD));
+/** Knocked out: on his way down, and lying there. */
+const outCold = (facing: Facing): Posture[] => [0.34, 2].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'knockout', time } }), GUARD));
 const TO_THE_FLOOR = {
   sweptFacingRight: swept('right'),
   sweptFacingLeft: swept('left'),
   knockedLowFacingRight: knockedLow('right'),
   knockedLowFacingLeft: knockedLow('left'),
+  outColdFacingRight: outCold('right'),
+  outColdFacingLeft: outCold('left'),
 };
 
 /**
@@ -54,6 +58,10 @@ export const JACKET_DRAPES = {
   lowPunches: written(LOW_LIGHT_REACH, LOW_HEAVY_REACH),
   fromAbove: written(AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH),
   openArms: written(SPLIT),
+  shut: written(during({ legs: 'shut' }), during({ legs: 'shut-low' })),
+  curled: written(during({ legs: 'over', legsTime: 0.55 })),
+  atEase: written(during({ legs: 'won', legsTime: 0.6 }), during({ legs: 'won', legsTime: 1.6 })),
+  outOfBreath: written(during({ legs: 'lost', legsTime: 1.1 })),
   thrownBack: written(during({ reel: { name: 'head-heavy', time: 0.13 } })),
   foldedOver: written(during({ reel: { name: 'body-heavy', time: 0.2 } })),
   ...TO_THE_FLOOR,
@@ -62,6 +70,7 @@ export const JACKET_DRAPES = {
 export const TROUSER_DRAPES = {
   lunging: written(HEAVY_WINDUP, HEAVY_REACH),
   low: written(CROUCHED, TUCKED),
+  curled: written(during({ legs: 'over', legsTime: 0.55 })),
   leaping: written(LEAPING_UP, OPENING_OUT, SPLIT),
   staggering: written(during({ reel: { name: 'head-heavy', time: 0.2 } }), during({ reel: { name: 'body-heavy', time: 0.2 } })),
   ...TO_THE_FLOOR,

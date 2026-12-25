@@ -42,8 +42,8 @@ interface Surroundings {
   untilLanding: () => number;
   /** The pose they hold him in, `ahead` seconds from now. */
   carried: (ahead: number) => Pose;
-  /** Hears of the steps that go with an act. */
-  onFootwork: (footwork: Footwork) => void;
+  /** Hears of the steps that go with an act, and whether it follows up on a blow that has just landed. */
+  onFootwork: (footwork: Footwork, followsUp: boolean) => void;
 }
 
 /** His trunk, arms and head, as what they add to the pose his legs hold him in. */
@@ -180,8 +180,9 @@ export class HandsLayer {
   }
 
   private enter(hands: Hands): void {
+    const followsUp = this.landed;
     this.pass(hands, () => this.take(hands, 0));
-    if (this.footwork) this.around.onFootwork(this.footwork);
+    if (this.footwork) this.around.onFootwork(this.footwork, followsUp);
   }
 
   /** Passes smoothly from whatever he was doing into what `change` has him do. */

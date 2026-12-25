@@ -7,6 +7,8 @@ export type Effect =
   | { kind: 'reels'; stun?: number }
   /** He has his guard up, and takes it on his arms. */
   | { kind: 'guards'; stun: number }
+  /** He goes down, whatever it was, and gets up again. */
+  | { kind: 'falls' }
   /** He goes down and stays there. */
   | { kind: 'beaten' };
 

@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import { Person } from './controls';
+import { Pad, type PadState } from './gamepad';
+import { Keyboard } from './keyboard';
+import { PLAYER_KEYS } from './keys';
+
+const [ONE, TWO] = PLAYER_KEYS;
+
+describe('two people at one keyboard', () => {
+  /** Both listen to every key, as they do on the page. */
+  const sitDown = () => {
+    const keyboards = [new Keyboard(ONE), new Keyboard(TWO)] as const;
+    const hear = (type: 'keydown' | 'keyup', ...codes: string[]) => codes.map((code) => keyboards.map((keyboard) => keyboard.hear(type, code)).includes(true));
+    return { hear, people: keyboards.map((keyboard) => new Person([keyboard])) as [Person, Person], keyboards };
+  };
+
+  it('each move their own man at the same time', () => {
+    const { hear, people } = sitDown();
+    hear('keydown', ONE.walk.right, TWO.walk.left, ONE.press.light, TWO.press.heavy);
+    expect(people.map((person) => person.next())).toEqual([
+      { held: { walk: 'right', crouch: false }, presses: ['light'] },
+      { held: { walk: 'left', crouch: false }, presses: ['heavy'] },
+    ]);
+    hear('keydown', ONE.crouch, TWO.press.jump);
+    expect(people.map((person) => person.next())).toEqual([
+      { held: { walk: 'right', crouch: true }, presses: [] },
+      { held: { walk: 'left', crouch: false }, presses: ['jump'] },
+    ]);
+  });
+
+  it('share no key, nor one that pauses or chooses', () => {
+    const codes = PLAYER_KEYS.flatMap(({ walk, crouch, press }) => [...Object.values(walk), crouch, ...Object.values(press)]);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(codes).not.toContain('Escape');
+    expect(codes).not.toContain('Enter');
+  });
+
+  it('press something once for as long as the key is down', () => {
+    const { hear, people: [one] } = sitDown();
+    hear('keydown', ONE.press.light, ONE.press.light, ONE.press.light);
+    expect(one.next().presses).toEqual(['light']);
+    expect(one.next().presses).toEqual([]);
+    hear('keyup', ONE.press.light);
+    hear('keydown', ONE.press.light);
+    expect(one.next().presses).toEqual(['light']);
+  });
+
+  it('go the way pressed last, and back to the first when that is let go of', () => {
+    const { hear, people: [one] } = sitDown();
+    hear('keydown', ONE.walk.left, ONE.walk.right);
+    expect(one.next().held.walk).toBe('right');
+    hear('keyup', ONE.walk.right);
+    expect(one.next().held.walk).toBe('left');
+  });
+
+  it('leave every other key to the page, and hold nothing once they look away', () => {
+    const { hear, people: [one], keyboards } = sitDown();
+    expect(hear('keydown', 'KeyZ', 'F5')).toEqual([false, false]);
+    hear('keydown', ONE.walk.left, ONE.press.heavy);
+    keyboards[0].letGo();
+    expect(one.next()).toEqual({ held: { walk: null, crouch: false }, presses: [] });
+  });
+});
+
+describe('a gamepad', () => {
+  /** A pad laid out like most of them, with nothing touched. */
+  const plugIn = () => {
+    const state = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+    const pad = new Pad(() => state satisfies PadState);
+    const person = new Person([pad]);
+    const next = () => {
+      pad.look();
+      return person.next();
+    };
+    return { state, next };
+  };
+
+  it.each([[2, 'light'], [3, 'heavy'], [1, 'trick'], [0, 'jump'], [12, 'jump'], [5, 'leap']] as const)('presses once with button %i: %s', (button, press) => {
+    const { state, next } = plugIn();
+    expect(next().presses).toEqual([]);
+    state.buttons[button]!.pressed = true;
+    expect(next().presses).toEqual([press]);
+    expect(next().presses).toEqual([]);
+    state.buttons[button]!.pressed = false;
+    next();
+    state.buttons[button]!.pressed = true;
+    expect(next().presses).toEqual([press]);
+  });
+
+  it('walks, crouches and jumps with the stick, and lets a thumb rest on it', () => {
+    const { state, next } = plugIn();
+    state.axes = [0.9, 0.1, 0, 0];
+    expect(next()).toEqual({ held: { walk: 'right', crouch: false }, presses: [] });
+    state.axes = [-0.7, 0.8, 0, 0];
+    expect(next()).toEqual({ held: { walk: 'left', crouch: true }, presses: [] });
+    state.axes = [0.7, -0.8, 0, 0];
+    expect(next()).toEqual({ held: { walk: 'right', crouch: false }, presses: ['jump'] });
+    state.axes = [0.2, -0.2, 0, 0];
+    expect(next()).toEqual({ held: { walk: null, crouch: false }, presses: [] });
+  });
+
+  it('walks and crouches with the cross', () => {
+    const { state, next } = plugIn();
+    state.buttons[14]!.pressed = true;
+    state.buttons[13]!.pressed = true;
+    expect(next().held).toEqual({ walk: 'left', crouch: true });
+  });
+
+  it('does nothing while none is plugged in', () => {
+    const pad = new Pad(() => null);
+    pad.look();
+    expect(new Person([pad]).next()).toEqual({ held: { walk: null, crouch: false }, presses: [] });
+  });
+});
+
+it('someone alone can use whatever is in front of him', () => {
+  const keyboards = [new Keyboard(ONE), new Keyboard(TWO)] as const;
+  const alone = new Person(keyboards);
+  keyboards[0].hear('keydown', ONE.press.light);
+  keyboards[1].hear('keydown', TWO.walk.left);
+  expect(alone.next()).toEqual({ held: { walk: 'left', crouch: false }, presses: ['light'] });
+});

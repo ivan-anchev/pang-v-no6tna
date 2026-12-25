@@ -60,6 +60,8 @@ interface Beat {
 /** What it knows of the two at one moment. */
 interface Sight {
   apart: number;
+  /** Which way along the stage is away from the other man. */
+  away: Facing;
   /** The blow the other man has on its way, or is pulling back. */
   thrown: { height: Height; coming: boolean } | null;
   smokes: boolean;
@@ -83,7 +85,9 @@ export class Computer implements Driver {
   private plan: Beat[] = [];
   /** Seconds left of the first beat of the plan. */
   private left = 0;
-  private held: Beat = { lasts: 0 };
+  private beat: Beat = { lasts: 0 };
+  /** What it holds down for that. */
+  private holds: Held = NOTHING.held;
   /** What it has seen of the other man and already made up its mind about. */
   private sawBlow = false;
   private sawOpening = false;
@@ -94,19 +98,20 @@ export class Computer implements Driver {
   }
 
   next(match: MatchView, corner: Corner): Orders {
-    if (this.steps++ % LOOKS_EVERY !== 0) return { held: this.heldFor(match, corner), presses: [] };
+    if (this.steps++ % LOOKS_EVERY !== 0) return { held: this.holds, presses: [] };
     const seen = this.look(match, corner);
     if (!seen) return NOTHING;
     this.react(seen);
     const press = this.follow(seen, match, corner);
-    return { held: this.heldFor(match, corner), presses: press ? [press] : [] };
+    this.holds = heldFor(this.beat, seen.away);
+    return { held: this.holds, presses: press ? [press] : [] };
   }
 
   /** Takes in how things are now, and returns how they were as long ago as it takes to see them. */
   private look(match: MatchView, corner: Corner): Sight | undefined {
     const other = match.men[across(corner)];
     this.sights.push({
-      apart: Math.abs(match.men[corner].place - other.place),
+      apart: Math.abs(match.men[corner].place - other.place), away: sideOf(corner, match.men) === 1 ? 'right' : 'left',
       thrown: other.thrown && { height: other.thrown.height, coming: other.thrown.coming },
       smokes: other.doing.hands === 'trick', isDown: other.isDown, isAloft: other.isAloft,
     });
@@ -138,9 +143,9 @@ export class Computer implements Driver {
       if (!match.men[corner].isFree) return undefined;
       this.plan = this.think(seen);
     }
-    this.held = this.plan.shift()!;
-    this.left = this.held.lasts;
-    return this.held.press;
+    this.beat = this.plan.shift()!;
+    this.left = this.beat.lasts;
+    return this.beat.press;
   }
 
   private start(plan: Beat[]): void {
@@ -218,10 +223,6 @@ export class Computer implements Driver {
   private chance(of: number): boolean {
     return this.random() < of;
   }
-
-  private heldFor({ men }: MatchView, corner: Corner): Held {
-    const away: Facing = sideOf(corner, men) === 1 ? 'right' : 'left';
-    const { walk, crouch = false } = this.held;
-    return { walk: walk ? (walk === 'out' ? away : opposite(away)) : null, crouch };
-  }
 }
+
+const heldFor = ({ walk, crouch = false }: Beat, away: Facing): Held => ({ walk: walk ? (walk === 'out' ? away : opposite(away)) : null, crouch });

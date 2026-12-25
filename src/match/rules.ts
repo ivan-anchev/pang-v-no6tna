@@ -23,10 +23,13 @@ export const DAMAGE_AT: Record<Zone, number> = { head: 1.25, chest: 1, belly: 1,
 export const CHIPPED: Record<Force, number> = { light: 0, heavy: 2 };
 
 /** How long a clean blow keeps him from doing anything, and one on his guard. */
-export const STUN: Record<Force, number> = { light: 0.42, heavy: 0.6 };
+export const STUN: Record<Force, number> = { light: 0.5, heavy: 0.62 };
 export const GUARD_STUN: Record<Force, number> = { light: 0.19, heavy: 0.27 };
 /** Each further blow before he can do something again takes off less and holds him shorter: this much of the last one, and no less than so much of the first. */
 export const FURTHER = { damage: { share: 0.88, least: 0.5 }, stun: { share: 0.82, least: 0.3 } };
+
+/** So many blows in a row put him on the floor, where nobody can hit him, and he gets up free: no string goes on for ever. */
+export const FALLS_AFTER = 6;
 
 /** Which blows the guard of a man on his feet stops, and that of a crouching one. */
 export const STOPS: Record<'standing' | 'crouching', readonly Height[]> = { standing: ['high', 'flying'], crouching: ['low'] };
