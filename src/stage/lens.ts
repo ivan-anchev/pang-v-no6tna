@@ -1,5 +1,5 @@
 import type { Node, TextureNode } from 'three/webgpu';
-import { Fn, If, Loop, cameraFar, cameraNear, convertToTexture, float, max, min, perspectiveDepthToViewZ, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
+import { Fn, If, Loop, cameraFar, cameraNear, convertToTexture, deltaTime, float, max, min, perspectiveDepthToViewZ, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
 
 /** How wide a point far behind the men is on the picture, for each metre and over the difference in one over the distance: the lens is this open. A share of the picture's height. */
 const OPENING = 0.02;
@@ -38,8 +38,8 @@ export function focusOn(picture: Node<'vec4'>, depth: TextureNode, distance: Nod
   })();
 }
 
-/** How long the shutter is open, as a share of the time between two pictures. */
-const SHUTTER = 0.5;
+/** How long the shutter is open in seconds, and at most as a share of the time between two pictures. */
+const SHUTTER = { open: 1 / 125, most: 0.5 };
 const STEPS = 11;
 /** What moves less than this many pixels while it is open is as good as still. */
 const STILL = 1.2;
@@ -52,8 +52,10 @@ export function smear(picture: Node<'vec4'>, movement: TextureNode<'vec4'>): Nod
   const still = convertToTexture(picture);
   return Fn(() => {
     const size = vec2(textureSize(still, 0));
+    // Slow pictures lie further apart, but none is exposed for longer.
+    const open = min(float(SHUTTER.open).div(deltaTime.max(1e-3)), SHUTTER.most).toVar();
     /** How many pixels whatever is there moves while the shutter is open. */
-    const pathAt = (at: Node<'vec2'>): Node<'vec2'> => movement.sample(at).xy.mul(vec2(0.5, -0.5)).mul(SHUTTER).mul(size);
+    const pathAt = (at: Node<'vec2'>): Node<'vec2'> => movement.sample(at).xy.mul(vec2(0.5, -0.5)).mul(open).mul(size);
     const own = pathAt(uv()).toVar();
     const path = own.toVar();
     for (const [x, y] of LOOKED_FOR) {
