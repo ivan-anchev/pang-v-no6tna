@@ -56,7 +56,7 @@ export const GOES_TO_HIM = { time: 1.7, lies: 0.6 };
 const TIME_IS_UP = { distance: 6.4, takes: 0.5 };
 
 /** How long it takes to get from wherever it was to where the fight is filmed from, in seconds. */
-const ARRIVES = 1.5;
+const ARRIVES = 1;
 /** Round two who stand still in the middle of a fight: how far, in radians, how near, how low and with how open a lens, how far to the right of the picture they are, in metres, how long it takes to get there, how long back, and how it drifts on from there. */
 const LINGERS = { round: 0.62, near: 0.78, height: 0.85, aperture: 0.03, aside: 0.8, takes: 3.2, back: 0.4, drifts: 0.16, every: 19 };
 

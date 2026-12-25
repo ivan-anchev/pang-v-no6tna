@@ -30,6 +30,7 @@ Baking the clothes and running the tests each keep at most 4 processor cores bus
 | `pnpm test` | Runs the unit tests |
 | `pnpm typecheck` | Checks types only |
 | `pnpm capture <folder> name="view=face"` | Saves views of the running page as PNGs, using the installed Chrome |
+| `pnpm still` | Takes the picture the page shows while it loads, using the installed Chrome. Run it as the last step whenever the square, its light or the first shot of the title changes |
 | `pnpm pack-human` | Makes the shared naked body from a copy of MakeHuman's files |
 | `pnpm pack-hair <fighter>` | Packs a fighter's private `hair.glb` into the `hair.pack` the page loads, as in `pnpm pack-hair no6tna`. Run it whenever `hair.glb` changes |
 
@@ -102,14 +103,14 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `driver.ts` is all it knows of a player: something that says what is held and what was pressed, once for each step. `computer.ts` is one that plays by the same presses as anybody else, sees the fight with a person's delay, and decides by a seed.
 - `src/game/` is the game around it: `game.ts` goes from the first screen to the result, `match-camera.ts` films, `players/` reads keyboard and gamepads, and `screen/` is what is written over the picture. They read the match and never change it.
   - `title/` is the film the title screen is. `cuts.ts` has its cuts, each a plain account of where the camera is at every moment, how far open its lens is, where both men stand and who is smoking: the opening, both men, and each man for when he is chosen. `title-film.ts` plays them. `shot.ts` says what a shot is, for these and for the match.
-  - `readiness.ts` says how much of the game is ready, from how long each step takes. Until it all is, the page shows `screen/still.webp`, a render of the square from where the first cut starts, so the film sets off from it. Render it again with `tooling/kostnitsa/still.py` when the square changes.
+  - `venue.ts` is the square and the picture taken of it, and `arena.ts` puts both men in it. `readiness.ts` says how much of all that is ready, from how long each step usually takes. See [Loading](#loading).
 - `src/sound/` is all that can be heard.
   - `cues.ts` is one table from what happens in a match to what is heard of it: which sound, how loud, and from where. Its test fails when something new happens in silence. `ear.ts` follows a match and says what is due now, and `square.ts` does the same for the birds, the wind and the clock.
   - `desk.ts` mixes it: from the side it happens on, with what the houses round the square give back, and never louder than a decibel below full. One source says how fast time goes by on the stage and drives every sound there, so slow motion slows them all and a pause stops them where they are.
   - `takes/` has a few takes of every sound, never the same twice in a row, and `sources.json` says whose recordings each is made of. `tooling/sounds/cut.py` cuts them all from those recordings by the recipes in `takes.py`.
   - `music/` is the music. `score.ts` says how it goes at each moment of a match: which loop, how much of its beat, how open and how fast. `band.ts` plays the loops that way, `loops.json` says where each goes round and whose it is, and `tooling/music` cuts them.
   - `calls/` is empty until somebody records an announcer. Its README names the seven files that give the game one.
-- `src/effects/` is what a fight leaves in the air and on the men. `air.ts` throws up sweat, dust and lint, `puffs.ts` draws the dust, `plume.ts` the smoke they breathe out, as one thin sheet that the eddies of `eddies.ts` fold and tear, `skin-marks.ts` brings blood up in blotches where he was hit and wets his skin with sweat, and `condition.ts` keeps how tired and how wet each man is.
+- `src/effects/` is what a fight leaves in the air and on the men. `air.ts` throws up sweat, dust and lint, `puffs.ts` draws the dust, `plume.ts` the smoke they breathe out, as one thin sheet that the eddies of `eddies.ts` fold and tear, `skin-marks.ts` brings blood up in blotches where he was hit and wets his skin with sweat, `scuffs.ts` leaves the dust of the paving on the clothes that touched it, and `condition.ts` keeps how tired and how wet each man is.
 - `src/workshop.ts` is the page to look at the men on.
 - `src/character/` is what every fighter shares. It knows none of them by name, and offers the rest of the page `createFighter(renderer, definition)` and the `Fighter` it returns.
   - `definition.ts` says what makes a man himself. See [A fighter](#a-fighter).
@@ -238,7 +239,13 @@ blender -b --factory-startup -P tooling/kostnitsa/pack.py -- $SHOTS $SCANS src/s
 
 ### Loading
 
-All shaders are built at once, off the page's thread, before the first picture. In a browser that has never drawn a fighter that takes about 4 seconds, and about 1 after that.
+The title film starts before the men are there:
+
+1. `screen/still.webp` is on the page at once. It is the page's own picture of the first moment of the film, and the film sets off from a stand, so one gives way to the other unseen. `pnpm still` takes it again, which it needs whenever the square changes. The men are kept out of it, as they are private and it is in the repository, and so are the birds, which are never in the same place twice.
+2. The square's files, its light and its shaders. Then `title/overture.ts` films the first shot of the title, which has nobody in it, and goes on for as long as it has to.
+3. Behind that both men, the sounds and the music. The shaders the men are lit with are built off the page's thread, and their shadows' one part at a time, so the picture hardly stops when they come in. Then the film cuts to them.
+
+Each pass of the picture has its shaders built after the one before it. The second needs what the first has seen, and would otherwise draw it and build everything for it in one go.
 
 ### Light
 

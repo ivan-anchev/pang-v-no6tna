@@ -6,40 +6,24 @@ import { Effects } from '../effects';
 import type { Pair } from '../fight/presence';
 import type { MatchView } from '../match/match';
 import type { Floor } from '../match/spacing';
-import type { Filming } from '../stage/cameras';
-import type { Focus } from '../stage/lens';
-import { Picture } from '../stage/picture';
-import type { PlaceChoice } from '../stage/places';
-import { createStage } from '../stage/stage';
 import type { Readiness } from './readiness';
+import type { Venue } from './venue';
 
-const MAX_PIXEL_RATIO = 2;
-
-/** Both men in the place they fight in, made ready before anybody sees them, and the picture that is taken of them. */
+/** Both men in the place they fight in, and the picture that is taken of them. */
 export class Arena {
-  private constructor(private readonly renderer: WebGPURenderer, private readonly stage: ReturnType<typeof createStage>, private readonly picture: Picture, readonly fighters: Pair<Fighter>, private readonly effects: Effects, readonly floor: Floor, readonly filming: Filming | undefined) {}
+  private constructor(private readonly venue: Venue, readonly fighters: Pair<Fighter>, private readonly effects: Effects, readonly floor: Floor) {}
 
-  static async open(renderer: WebGPURenderer, camera: PerspectiveCamera, choice: PlaceChoice, ready: Readiness): Promise<Arena> {
+  /** Gets both men ready to be seen there. Whatever is there already can be filmed meanwhile. */
+  static async open(renderer: WebGPURenderer, venue: Venue, ready: Readiness): Promise<Arena> {
     const fighters = [await ready.once('first man', ROSTER[0].create(renderer)), await ready.once('second man', ROSTER[1].create(renderer))] as const;
     const effects = new Effects(fighters);
-    const stage = createStage(renderer, FLOOR_LIMIT);
-    const place = await choice.load();
-    await ready.once('stage', stage.moveTo(place));
-    const [one, other] = fighters.map(({ figure }) => figure) as [Fighter['figure'], Fighter['figure']];
-    const floor = { limit: FLOOR_LIMIT, nearest: nearestApart(one, other) };
-    for (const { object } of fighters) stage.scene.add(object);
-    stage.scene.add(effects.object);
-    stage.light(ROSTER.map(({ faces }) => faces));
-    return new Arena(renderer, stage, new Picture(renderer, stage, camera), fighters, effects, floor, place.filming);
-  }
-
-  /** Takes a first picture with everything in it that there will ever be, so that nothing has to be made while they fight. */
-  async warmUp(): Promise<void> {
-    for (const fighter of this.fighters) {
+    const floor = { limit: FLOOR_LIMIT, nearest: nearestApart(fighters[0].figure, fighters[1].figure) };
+    for (const fighter of fighters) {
       fighter.settle();
       fighter.seenFrom(0);
     }
-    await this.picture.prepare({ distance: 1, aperture: 0 });
+    await ready.once('both', venue.letIn([...fighters.map(({ object }) => object), effects.object]));
+    return new Arena(venue, fighters, effects, floor);
   }
 
   /** Puts both where they have been placed in one jump. */
@@ -63,16 +47,9 @@ export class Arena {
     this.effects.follow(match, seconds);
   }
 
-  /** Takes the picture from where the camera is, with its lens set like that and the light on what is `middle` metres along the stage. */
-  take(camera: PerspectiveCamera, middle: number, focus: Focus): void {
-    this.stage.follow(middle);
+  /** Takes the picture from where the camera is, with the light on what is `middle` metres along the stage. */
+  take(camera: PerspectiveCamera, middle: number): void {
     for (const { figure, seenFrom } of this.fighters) seenFrom(Math.max(0, camera.position.distanceTo({ x: figure.place, y: 1.2, z: 0 }) - 0.3));
-    this.picture.take(focus);
-  }
-
-  resize(width: number, height: number): void {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
-    this.renderer.setSize(width, height);
-    this.picture.resize();
+    this.venue.take(middle);
   }
 }

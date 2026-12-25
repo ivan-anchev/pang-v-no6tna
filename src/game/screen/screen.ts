@@ -39,7 +39,6 @@ export class Screen {
   }
 
   show(name: ScreenName, ...nodes: HTMLElement[]): void {
-    if (name !== 'loading') this.liftStill();
     this.shown.replaceChildren(...nodes);
     document.body.dataset['screen'] = name;
     if (name === 'first') {
@@ -54,8 +53,8 @@ export class Screen {
     this.dark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: OPENS, easing: 'ease-in-out' });
   }
 
-  private liftStill(): void {
-    if (!this.still.isConnected || this.still.getAnimations().length > 0) return;
+  /** Lets the picture be seen, as there is one now. */
+  liftStill(): void {
     this.still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: GIVES_WAY, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => this.still.remove());
   }
 
