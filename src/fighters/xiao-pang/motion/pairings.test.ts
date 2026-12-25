@@ -3,8 +3,8 @@ import { BETWEEN_HIS_LIPS, HEAD_SPACE } from '../head-seat';
 import type { ActName } from '../../../character/motion/move-set';
 import { LEGS as LEGS_NAMES, type AskedLegs } from '../../../character/motion/legs';
 import { deviceClearance, stickEndTo } from './testing/clearance';
-import { expectToBeClean } from '../../../character/testing/clean';
-import { BLOWS, afterBlows } from '../../../character/testing/blows';
+import { expectToBeClean, expectToReelCleanly } from '../../../character/testing/clean';
+import { BLOWS } from '../../../character/testing/blows';
 import { furthestApart, hold, press, struck, type Input, type Sample } from '../../../character/testing/performance';
 import { perform } from './testing/performance';
 
@@ -100,7 +100,7 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
     for (const act of ACT_NAMES) for (const later of [0.1, 0.4]) {
       const [first, second] = [START + later, START + later + 0.13];
       const samples = perform([LEGS[legs](0), press(START, act), struck(first, blow), struck(second, blow)], second + 1);
-      for (const part of afterBlows(samples, [first, second])) expectToBeClean(part);
+      expectToReelCleanly(samples, [first, second]);
       expectRoomForTheIqos(samples);
     }
   });

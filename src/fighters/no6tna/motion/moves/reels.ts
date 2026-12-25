@@ -76,20 +76,20 @@ const bodyLight = (base: Pose): Reel => ({
     { time: 0.17, pose: { face: [0.5, 0.2, 0], mouth: [0, 0.2, 0] } },
   ], travel, staggering(base, travel, [
     { foot: 'footR', from: 0.02, to: 0.12, share: 1, lift: 0.03 }, { foot: 'footL', from: 0.09, to: 0.21, share: 1, lift: 0.03 },
-  ])), courseThrough([[0, [0, 0, 0]], [0.07, [0, -0.08, -0.02]], [0.3, [0, 0, 0]]])),
+  ])), courseThrough([[0, [0, 0, 0]], [0.06, [0.075, -0.02, 0.05]], [0.3, [0, 0, 0]]])),
 });
 
 /** How far a body blow folds him and lets him down. Down already, there is less of both left. */
-const FOLDS = { standing: { hips: -0.07, turn: 0.36, bend: 0.68 }, low: { hips: 0.01, turn: 0.14, bend: 0.34 } };
+const FOLDS = { standing: { hips: -0.07, turn: 0.36, bend: 0.68, elbow: -0.25 }, low: { hips: 0.01, turn: 0.14, bend: 0.3, elbow: 0.34 } };
 
 /** The blow lifts his heels and shuts him like a knife, and he goes back bent double, his free arm round his belly. */
-const bodyHeavy = (base: Pose, { hips, turn, bend }: (typeof FOLDS)['standing']): Reel => ({
+const bodyHeavy = (base: Pose, { hips, turn, bend, elbow }: (typeof FOLDS)['standing']): Reel => ({
   push: 0.58,
   create: (travel, way) => {
     const folded: Knock = {
       straight: {
         hipsTurn: [turn, 0, 0], torsoTurn: [bend, 0, 0], neckTurn: [0.18, 0, 0], headTurn: [0.2, 0, 0], shoulderL: [0.05, 0.25, 0], shoulderR: [0.05, 0.28, 0],
-        upperArmR: [-0.25, -0.25, -0.1], forearmR: [-0.35, 0, 0], face: [1.4, 1, 0], mouth: [0, 1, 0.3],
+        upperArmR: [-0.25, elbow, -0.1], forearmR: [-0.35, 0, 0], face: [1.4, 1, 0], mouth: [0, 1, 0.3],
         footTurnL: [0.35, 0, 0], footTurnR: [0.3, 0, 0],
       },
       across: { torsoTurn: [0, 0.2, -0.18], hipsTurn: [0, 0.14, 0] },
@@ -97,12 +97,12 @@ const bodyHeavy = (base: Pose, { hips, turn, bend }: (typeof FOLDS)['standing'])
     return withHandOnChest(base, createRecoil(base, 0.65, [
       { time: 0.085, pose: { ...knocked(base, folded, way), hips: add(base.hips, [0, 0.012, -0.14 + travel * 0.12]) } },
       { time: 0.2, pose: { hips: add(base.hips, [0, hips, travel * 0.62 - 0.05]), mouth: [0, 0.8, 0], footTurnL: base.footTurnL, footTurnR: base.footTurnR } },
-      { time: 0.3, pose: { hipsTurn: add(base.hipsTurn, [turn * 0.6, 0, 0]), torsoTurn: add(base.torsoTurn, [bend * 0.8, 0, 0]), headTurn: add(base.headTurn, [-0.12, 0, 0]), upperArmR: add(base.upperArmR, [-0.25, -0.2, -0.1]), face: [1, 0.5, 0] } },
+      { time: 0.3, pose: { hipsTurn: add(base.hipsTurn, [turn * 0.6, 0, 0]), torsoTurn: add(base.torsoTurn, [bend * 0.8, 0, 0]), headTurn: add(base.headTurn, [-0.12, 0, 0]), upperArmR: add(base.upperArmR, [-0.25, elbow * 0.8, -0.1]), face: [1, 0.5, 0] } },
       { time: 0.38, pose: { hips: add(base.hips, [0, hips * 0.6, travel]) } },
     ], travel, staggering(base, travel, [
       { foot: 'footR', from: 0.05, to: 0.18, share: 0.85, lift: 0.045 }, { foot: 'footL', from: 0.15, to: 0.31, share: 1, lift: 0.045 },
       { foot: 'footR', from: 0.3, to: 0.42, share: 1, lift: 0.025 },
-    ])), courseThrough([[0, [0, 0, 0]], [0.09, [0, -0.15, -0.05]], [0.3, [0, -0.16, -0.06]], [0.65, [0, 0, 0]]]));
+    ])), courseThrough([[0, [0, 0, 0]], [0.09, [0.06, -0.09, 0.06]], [0.3, [0.05, -0.12, 0.03]], [0.65, [0, 0, 0]]]));
   },
 });
 

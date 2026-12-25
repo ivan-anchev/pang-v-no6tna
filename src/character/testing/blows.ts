@@ -1,5 +1,4 @@
 import type { Blow } from '../motion/reel';
-import type { Sample } from './performance';
 
 /** Blows to throw at a man, for tests: each zone, each force, and from every side. */
 
@@ -15,9 +14,3 @@ export const BLOWS = {
   'at his belly from his right, heavy': { zone: 'belly', force: 'heavy', way: [HALF, 0, -HALF] },
   'straight at his belly, heavy': { zone: 'belly', force: 'heavy', way: [0, 0, -1] },
 } satisfies Record<string, Blow>;
-
-/** What he does before, between and after blows, without the moment each lands: that one is meant to be a jolt. */
-export function afterBlows(samples: readonly Sample[], struckAt: readonly number[]): Sample[][] {
-  const cuts = [-Infinity, ...struckAt, Infinity];
-  return cuts.slice(1).map((until, i) => samples.filter(({ time }) => time > cuts[i]! + 1e-6 && time <= until + 1e-6)).filter((part) => part.length > 4);
-}

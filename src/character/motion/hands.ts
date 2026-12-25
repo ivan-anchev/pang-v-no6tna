@@ -1,6 +1,6 @@
 import type { Pose } from '../rig/pose';
 import { nothingFor, type Act, type Footwork, type Stance } from './act';
-import { Transition, motionOf } from './blend';
+import { Transition, motionOf, type FromHisLips } from './blend';
 import type { Leaving } from './legs';
 import type { ActName, Hands, MoveSet } from './move-set';
 import { Remembered } from './remembered';
@@ -19,8 +19,8 @@ export interface Underway {
 
 /** How long his upper body takes to pass into each from whatever it was doing. */
 const EASE_IN: Record<Hands, number> = { guard: 0.08, light: 0.05, heavy: 0.06, trick: 0.06, 'open-arms': 0.06, reel: 0.12 };
-/** A blow knocks what he holds off his lips: his hand doesn't follow his head, in seconds. */
-const KNOCKED_OFF_HIS_LIPS = 0.09;
+/** A blow does it for him: his hand doesn't follow his head as it flies back. */
+const KNOCKED_AWAY: FromHisLips = { follows: 0.05, takes: 0.09 };
 
 /** When each lets the others in before it is over, in seconds from its start. */
 const GIVES_WAY: Record<Exclude<Hands, 'guard'>, Partial<Record<ActName, number>>> = {
@@ -160,6 +160,6 @@ export class HandsLayer {
     const from = motionOf((ahead) => this.additionIn(ahead));
     change();
     this.started++;
-    this.transition.start(from, motionOf((ahead) => this.sample(ahead, ahead)), EASE_IN[hands], hands === 'reel' ? KNOCKED_OFF_HIS_LIPS : undefined);
+    this.transition.start(from, motionOf((ahead) => this.sample(ahead, ahead)), EASE_IN[hands], hands === 'reel' ? KNOCKED_AWAY : undefined);
   }
 }

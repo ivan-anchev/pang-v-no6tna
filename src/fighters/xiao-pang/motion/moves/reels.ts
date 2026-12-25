@@ -80,27 +80,27 @@ const bodyLight = (base: Pose): Reel => ({
 });
 
 /** How far a body blow folds him and lets him down. Down already, there is less of both left. */
-const FOLDS = { standing: { hips: -0.1, turn: 0.26, bend: 0.62 }, low: { hips: -0.02, turn: 0.06, bend: 0.2 } };
+const FOLDS = { standing: { hips: -0.1, turn: 0.26, bend: 0.62, elbow: -0.3 }, low: { hips: -0.02, turn: 0.06, bend: 0.2, elbow: 0.05 } };
 
 /** He folds over the fist, the wind goes out of him, and he totters back with his arms round his belly before he straightens up. */
-const bodyHeavy = (base: Pose, { hips, turn, bend }: (typeof FOLDS)['standing']): Reel => ({
+const bodyHeavy = (base: Pose, { hips, turn, bend, elbow }: (typeof FOLDS)['standing']): Reel => ({
   push: 0.4,
   create: (travel, way) => {
     const folded: Knock = {
       straight: {
         hipsTurn: [turn, 0, 0], torsoTurn: [bend, 0, 0], neckTurn: [0.12, 0, 0], headTurn: [0.12, 0, 0], shoulderL: [0.06, 0.2, 0], shoulderR: [0.06, 0.2, 0],
-        upperArmR: [-0.12, -0.3, -0.1], forearmR: [-0.3, 0, 0], face: [1.4, 1, 0], mouth: [0, 1, 0.35],
+        upperArmR: [-0.12, elbow, -0.1], forearmR: [-0.3, 0, 0], face: [1.4, 1, 0], mouth: [0, 1, 0.35],
       },
       across: { torsoTurn: [0, 0.12, -0.14], hipsTurn: [0, 0.08, 0] },
     };
     return withHandOnChest(base, createRecoil(base, 0.65, [
       { time: 0.085, pose: { ...knocked(base, folded, way), hips: add(base.hips, [0, hips * 0.5, -0.1 + travel * 0.12]) } },
       { time: 0.2, pose: { hips: add(base.hips, [0, hips, travel * 0.55 - 0.05]), mouth: [0, 0.8, 0] } },
-      { time: 0.29, pose: { torsoTurn: [base.torsoTurn[0] + bend * 0.85, base.torsoTurn[1], base.torsoTurn[2]], headTurn: [base.headTurn[0] - 0.1, base.headTurn[1], 0], upperArmR: [base.upperArmR[0] - 0.12, base.upperArmR[1] - 0.26, base.upperArmR[2]], face: [1.1, 0.5, 0], hipsTurn: [base.hipsTurn[0] + turn * 0.7, base.hipsTurn[1], 0] } },
+      { time: 0.29, pose: { torsoTurn: [base.torsoTurn[0] + bend * 0.85, base.torsoTurn[1], base.torsoTurn[2]], headTurn: [base.headTurn[0] - 0.1, base.headTurn[1], 0], upperArmR: [base.upperArmR[0] - 0.12, base.upperArmR[1] + elbow * 0.87, base.upperArmR[2]], face: [1.1, 0.5, 0], hipsTurn: [base.hipsTurn[0] + turn * 0.7, base.hipsTurn[1], 0] } },
       { time: 0.38, pose: { hips: add(base.hips, [0, hips * 0.6, travel]) } },
     ], travel, staggering(base, travel, [
       { foot: 'footR', from: 0.07, to: 0.21, share: 1.05, lift: 0.03 }, { foot: 'footL', from: 0.2, to: 0.36, share: 1, lift: 0.03 },
-    ])), courseThrough([[0, [0, 0, 0]], [0.1, [-0.03, -0.17, -0.12]], [0.3, [-0.03, -0.17, -0.12]], [0.65, [0, 0, 0]]]));
+    ])), courseThrough([[0, [0, 0, 0]], [0.1, [0.02, -0.11, 0.02]], [0.3, [0.01, -0.12, -0.01]], [0.65, [0, 0, 0]]]));
   },
 });
 

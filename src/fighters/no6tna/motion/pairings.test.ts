@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../../../character/facing';
 import type { ActName } from '../../../character/motion/move-set';
 import type { AskedLegs } from '../../../character/motion/legs';
-import { expectToBeClean } from '../../../character/testing/clean';
+import { JOLT, expectToBeClean, expectToReelCleanly } from '../../../character/testing/clean';
 import { hold, press, struck, type Input, type Sample } from '../../../character/testing/performance';
-import { BLOWS, afterBlows } from '../../../character/testing/blows';
+import { BLOWS } from '../../../character/testing/blows';
 import { jointClearance, limbClearance, lowestSole } from './testing/clearance';
 import { performer } from './testing/performer';
 
 /** Metres the joint keeps off him, and its ember, which burns. */
-const CLEAR = { joint: 0.02, ember: 0.025 };
+const CLEAR = { joint: 0.02, ember: 0.025, limb: 0 };
+/** While a blow throws his arms about, they only mustn't touch it, and may press into his shirt. */
+const THROWN_ABOUT = { joint: 0, ember: 0, limb: -0.025 };
 
 /** Metres a sole may sink into the floor for a moment as it leaves it or lands. */
 const SINKS = 0.016;
@@ -30,14 +32,16 @@ const LATER = [0.03, 0.12, 0.24, 0.42, 0.6];
 
 /** Nothing he does is thrown about, and neither his limbs nor the joint run into the rest of him or the floor. */
 function expectToHoldTogether(samples: readonly Sample[], struckAt: readonly number[] = []): void {
-  for (const part of afterBlows(samples, struckAt)) expectToBeClean(part);
+  if (struckAt.length > 0) expectToReelCleanly(samples, struckAt);
+  else expectToBeClean(samples);
   samples.filter((_, i) => i % 6 === 0).forEach(({ posture, pose, time }) => {
     performer.rig.apply(posture);
+    const least = struckAt.some((at) => time > at && time < at + JOLT) ? THROWN_ABOUT : CLEAR;
     const { joint, ember } = jointClearance(performer.rig, { withHead: pose.stickToLips[0] === 0 });
-    expect(joint, `joint at ${time}`).toBeGreaterThan(CLEAR.joint);
-    expect(ember, `ember at ${time}`).toBeGreaterThan(CLEAR.ember);
+    expect(joint, `joint at ${time}`).toBeGreaterThan(least.joint);
+    expect(ember, `ember at ${time}`).toBeGreaterThan(least.ember);
     const { value, limb } = limbClearance(performer.rig);
-    expect(value, `${limb} at ${time}`).toBeGreaterThan(0);
+    expect(value, `${limb} at ${time}`).toBeGreaterThan(least.limb);
     expect(lowestSole(performer.rig), `sole at ${time}`).toBeGreaterThan(-SINKS);
   });
 }

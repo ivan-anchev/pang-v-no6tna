@@ -1,5 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
 import type { Vec3 } from '../../geometry/sdf';
+import { softExcess } from './trunk';
 
 /** Which way each part of the right arm points. */
 export interface ArmDirections {
@@ -35,7 +36,7 @@ const BLADE_SWING = { share: 0.25, rest: 0.78 };
 /** Turns joint angles into directions as seen from the chest, each part carrying on from the one before. */
 export function pointArm(joints: ArmJoints): ArmDirections {
   const [sweep, lift, roll] = withinLimits(joints, 'upperArmR');
-  const [bend, twist] = withinLimits(joints, 'forearmR');
+  const [bend, twist] = withinLimits({ ...joints, forearmR: notQuiteStraight(joints.forearmR) }, 'forearmR');
   const [extend, deviate] = withinLimits(joints, 'handR');
 
   const upper = new Vector3(-Math.cos(lift) * Math.cos(sweep), Math.sin(lift), Math.cos(lift) * Math.sin(sweep));
@@ -60,10 +61,18 @@ export function bladeFollowing({ upperArmR: [sweep, lift] }: ArmJoints): [raise:
   ];
 }
 
+/** Over how much an elbow comes to a stop before it is straight, in radians: moves on top of each other may ask for more than that. */
+const STRAIGHTENS = 0.03;
+
 function withinLimits(joints: ArmJoints, joint: keyof ArmJoints): Vec3 {
   const [a, b, c] = joints[joint];
   const [forA, forB, forC] = LIMITS[joint];
   return [MathUtils.clamp(a, ...forA), MathUtils.clamp(b, ...forB), MathUtils.clamp(c, ...forC)];
+}
+
+function notQuiteStraight([bend, twist, unused]: Vec3): Vec3 {
+  const least = LIMITS.forearmR[0][0];
+  return [least + softExcess(bend - least, STRAIGHTENS), twist, unused];
 }
 
 /** Turns from one direction towards another at right angles to it. */
