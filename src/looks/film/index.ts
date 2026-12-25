@@ -1,18 +1,11 @@
-import type { Shape } from '../../character';
 import { Photograph } from '../../stage/photograph';
 import type { Figure, Look } from '../look';
-import type { HeadDesign } from './head/design';
 import { modelHead } from './head/model-head';
 import { NO6TNA } from './men/no6tna';
 import { XIAO_PANG } from './men/xiao-pang';
-import { drawMan, drawModelled, type ManPaint } from './models';
+import { drawMan, drawModelled } from './models';
+import type { Part } from './part';
 import { print } from './print';
-
-/** One man as this film has him. */
-export interface Part extends ManPaint {
-  shape: Omit<Shape, 'remodel'>;
-  head: HeadDesign;
-}
 
 /** Skin throws red light onto skin. All of it would make his sockets look sore. */
 const SKIN_BOUNCE = 0.4;

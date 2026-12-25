@@ -1,12 +1,13 @@
-import { Mesh, MeshStandardMaterial, SphereGeometry, type BufferGeometry, type Material, type Object3D } from 'three';
+import { DoubleSide, Mesh, MeshStandardMaterial, SphereGeometry, type BufferGeometry, type Material, type Object3D } from 'three';
 import type { ModelledHead, OwnHead } from '../../../character';
-import { clamp, smoothstep, type Vec3 } from '../../../geometry/sdf';
 import { rootsOf } from '../../../character/hair/packed';
+import { FACE_MOVES } from '../../../character/head/face-moves';
+import { clamp, smoothstep, type Vec3 } from '../../../geometry/sdf';
 import { paintOf } from '../../drawing/colours';
-import { hairMaterial } from '../hair/material';
-import { modelSweptBack } from '../hair/swept-back';
 import { finish } from '../finished';
 import type { FinishedMesh } from '../hair/design';
+import { hairMaterial } from '../hair/material';
+import { modelSweptBack } from '../hair/swept-back';
 import { Clay } from './clay';
 import type { HeadDesign } from './design';
 import { growFur, toGeometry } from './fur';
@@ -14,7 +15,6 @@ import { modelLashes } from './lids';
 import { eyeMaterial, faceMaterial, softSkin } from './materials';
 import { Nearest } from './nearest';
 import { press } from './push';
-import { FACE_MOVES } from '../../../character/head/face-moves';
 
 /** Models a head out of his own: the same face, smoothed until only its forms are left, pressed into shape, with new eyes and hair. */
 export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
@@ -34,7 +34,7 @@ export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
   const tone = paintedOn(clay, design, covers, features.lips);
   const face = toGeometry(clay, clay.at, { aTone: [tone, 4] });
   const furs = design.furs.map((fur, i) => ({ geometry: growFur(clay, { ...fur, cover: covers[i]! }), material: hairMaterial(fur.paint) }));
-  const lash = new MeshStandardMaterial({ color: design.eyes.lash, roughness: 0.7, side: 2 });
+  const lash = new MeshStandardMaterial({ color: design.eyes.lash, roughness: 0.7, side: DoubleSide });
   const skins: { geometry: BufferGeometry; material: Material }[] = [
     { geometry: face, material: faceMaterial(design.skin) },
     ...furs,
@@ -95,7 +95,7 @@ function coverOf(clay: Clay, roots: Float32Array, nearest: Nearest): Float32Arra
   return even.map((count) => clamp(count / thick, 0, 1));
 }
 
-function paintedOn(clay: Clay, { flush, furs, hair }: HeadDesign, covers: readonly Float32Array[], lips: (at: Vec3) => number): Float32Array {
+function paintedOn(clay: Clay, { flush, furs }: HeadDesign, covers: readonly Float32Array[], lips: (at: Vec3) => number): Float32Array {
   const tone = new Float32Array(clay.count * 4);
   for (let i = 0; i < clay.count; i++) {
     const at = clay.place(i);
@@ -106,7 +106,6 @@ function paintedOn(clay: Clay, { flush, furs, hair }: HeadDesign, covers: readon
     const shaded = furs.reduce((most, fur, f) => Math.max(most, fur.shade * smoothstep(fur.edge[0] - 0.1, fur.edge[1], covers[f]![i]!)), 0);
     tone.set([flushed, lips(at), shaded, 1], i * 4);
   }
-  void hair;
   return tone;
 }
 

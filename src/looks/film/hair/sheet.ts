@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry } from 'three';
+import { closeRings } from '../../../geometry/close-rings';
 import type { Vec3 } from '../../../geometry/sdf';
 
 /** One point of a lock of hair. */
@@ -26,20 +27,10 @@ export function hairSheet(rows: number, columns: number, round: boolean, pointAt
   geometry.setIndex(indices);
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
   geometry.computeVertexNormals();
-  if (round) closeRings(geometry.getAttribute('normal') as BufferAttribute, rows, columns);
+  if (round) closeRings(geometry, rows, columns);
   geometry.setAttribute('tangent', new BufferAttribute(waysAlong(points, rows, columns), 4));
   geometry.setAttribute('aLock', new BufferAttribute(Float32Array.from(points.flatMap(({ across, along, raised }) => [across, along, raised])), 3));
   return geometry;
-}
-
-/** The first and the last point of a ring are the same place, so they face the same way. */
-function closeRings(normals: BufferAttribute, rows: number, columns: number): void {
-  for (let row = 0; row < rows; row++) {
-    const [first, last] = [row * columns, row * columns + columns - 1];
-    const sum = [0, 1, 2].map((axis) => normals.getComponent(first, axis) + normals.getComponent(last, axis));
-    const length = Math.hypot(...sum) || 1;
-    for (const end of [first, last]) normals.setXYZ(end, sum[0]! / length, sum[1]! / length, sum[2]! / length);
-  }
 }
 
 /** Which way the hair runs at each point, from its roots to its ends. */

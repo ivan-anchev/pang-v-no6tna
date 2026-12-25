@@ -1,6 +1,7 @@
 import { BufferAttribute, DoubleSide, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry, type DirectionalLight, type Object3D } from 'three';
 import { MeshStandardNodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu';
 import { color, dFdx, dFdy, float, length, lights, max, mix, normalView, normalize, positionView, positionWorld, sign, smoothstep, texture, vec2, vec4 } from 'three/tsl';
+import { closeRings } from '../geometry/close-rings';
 import { describe } from '../substance';
 import { layeredNoise, paint, tileNoise } from './painted';
 
@@ -138,6 +139,7 @@ function coveGeometry({ points, length }: Ring): BufferGeometry {
     uvs.setXY(i, ((i % points.length) / (points.length - 1)) * repeats, run / BRUSHWORK);
   }
   geometry.computeVertexNormals();
+  closeRings(geometry, COVE_ROWS + 1, points.length);
   return geometry;
 }
 

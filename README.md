@@ -46,7 +46,7 @@ The heads come from private files that are not in this repository. Without a fig
 | `L` | His own trick: a smoke for Xiao Pang, a hit from the joint for No6tna. A strike, a jump or a leap breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
 | `5` `6` `7` | Xiao Pang, No6tna, both together |
-| `8` | The next look: realistic, painted, comic, animated film |
+| `8` | The next look: animated film, realistic, painted, comic |
 | `C` | With both on: hands the keys to the other man |
 | `G` | Sunglasses on or off |
 | Drag, scroll | Orbit, zoom |
@@ -59,7 +59,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `#fighter=both&played=no6tna` says who the keys go to.
 - `#facing=right` turns a man who is alone to face `left` or `right`.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
-- `#look=comic` draws everything another way: `realistic`, `painted`, `comic` or `film`. The controls keep it up to date too.
+- `#look=comic` draws everything another way: `film`, `realistic`, `painted` or `comic`. The controls keep it up to date too.
 - `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `jump` or `leap`) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres.
 - `#sunglasses=off` takes them off.
@@ -81,7 +81,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/ring.ts` puts one fighter or both on the page, keeps two of them apart by how far each one's guard reaches (`src/character/standing-apart.ts`), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
 - `src/looks/` is how everything is drawn: one folder or file for each look, and `index.ts` lists them. `src/showing.ts` puts one on. See [Looks](#looks).
 - `src/substance.ts` is how anything says what it is made of, such as cloth of this colour with seams there, so that a look can draw it its own way.
-- `src/stage/` is the studio, its lights, the cameras and the on-screen controls. `stage/picture.ts` is what takes a picture, and `stage/photograph.ts` the one that takes them for the realistic look. None of it knows how a fighter is made.
+- `src/stage/` is the studio, its lights, the cameras and the on-screen controls. `stage/picture.ts` is what takes a picture, and `stage/photograph.ts` the one that takes them like a camera, for the film and realistic looks. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
 - `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair.
 
@@ -127,20 +127,29 @@ From further than 2.4 m, which every whole-body view is, his head, hands, shoes 
 
 ### Looks
 
-The realistic look is the main one. The other three are a try-out of how the same men would look drawn: none is finished, and none is chosen.
+The game looks like a 3D animated film. Three other looks stay in it, so that the art direction can still change: the realistic one the men were first made in, and a painted and a comic one that were only tried out.
 
 A look is a `Look`, and it is all a look can change:
 
 | Field | What it says |
 |---|---|
 | `draw` | What to draw each thing with, given the material it was made with and its substance |
-| `shape` | How much bigger his head, hands and eyes are, and how far his clothes are smoothed until only the large folds are left |
+| `shape` | How tall he is, how much bigger his head and hands are, how far his clothes are smoothed until only the large folds are left, and, with `remodel`, another head altogether |
+| `men` | A `draw` and a `shape` of their own for some of the men, by the name of their folder |
 | `lighting` | The colour, strength and width of the lamps |
 | `takePictures` | What happens to a picture after that, such as ink lines or brush strokes |
 
-Moves, clothes and heads are the same in all of them, so a new move needs nothing extra. The realistic look draws everything with what it was made with.
+The clothes and moves are the same in all of them, so a new move needs nothing extra. Nothing outside `src/looks/`, `src/showing.ts` and the page's controls knows which look is on. Whatever a look needs beyond that, such as hair of its own, lives in its own folder.
 
-To drop a look, delete its folder in `src/looks/` and its line in `src/looks/index.ts`. To add one, do the opposite; `looks/drawing/` holds what the drawn ones share. Its `face-plan.ts` takes a face apart into one skin colour and clean shapes for beard, brows, lips and lines, so nothing of a photo is left in them.
+To add a look, write its folder in `src/looks/` and give it a line in `src/looks/index.ts`. To drop one, delete both. The page opens in the first one on that list, and key `8` goes down it. `looks/drawing/` holds what several of them share. Its `face-plan.ts` takes a face apart into one skin colour and clean shapes for beard, brows, lips and lines, so nothing of a photo is left in them.
+
+#### Animated film
+
+`film/men/` has one file per man, and it holds everything there is to say about how he is designed: his proportions and colours, where his face is pressed into shape, his eyes, and how his hair, beard and brows run. The rest of `film/` does the modelling, while the page loads:
+
+- `head/` starts from the shape of his own face and uses none of the photo on it. It smooths that until only the large forms are left, then presses it into shape as if with a thumb. Beard, moustache and brows grow out of the same surface as soft masses with a clean edge, so they move with his expressions.
+- `hair/` combs one modelled sheet of heavy locks from his hairline back to where it is tied, and adds a bun or a ponytail.
+- `swell.ts` thickens clothes and small things, and gives him bigger shoes that stay on the floor.
 
 ### Loading
 

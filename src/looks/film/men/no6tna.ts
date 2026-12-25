@@ -1,12 +1,12 @@
 import { Vector3 } from 'three';
 import { float } from 'three/tsl';
-import type { Part } from '..';
 import { PONYTAIL } from '../../../fighters/no6tna/head';
 import { lerp, smoothstep } from '../../../geometry/sdf';
 import type { HairPaint } from '../hair/material';
 import { modelBand, modelPonytail } from '../hair/tied';
 import type { HeadDesign } from '../head/design';
 import { alongStroke, arch, atNape, browTufts, hangingTufts, moustacheTufts } from '../head/shapes';
+import type { Part } from '../part';
 
 const BLACK: HairPaint = { colour: 0x2a1f1b, deep: 0x0d0909, sheen: 0x8f9dbb, shine: 0.05, strands: 5, cut: 0.05 };
 const STUBBLE: HairPaint = { ...BLACK, colour: 0x47322a, deep: 0x38261d, shine: 0.04, strands: 4, cut: 0.03 };

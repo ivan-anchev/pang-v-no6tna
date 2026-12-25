@@ -1,11 +1,11 @@
 import { Vector3 } from 'three';
 import { exp, max, normalLocal, smoothstep as fade } from 'three/tsl';
-import type { Part } from '..';
 import { smoothstep, type Vec3 } from '../../../geometry/sdf';
 import type { HeadDesign } from '../head/design';
 import { alongStroke, arch, atNape, browTufts, hangingTufts, moustacheTufts } from '../head/shapes';
 import type { HairPaint } from '../hair/material';
 import { modelBand, modelBun } from '../hair/tied';
+import type { Part } from '../part';
 
 const BROWN: HairPaint = { colour: 0x553826, deep: 0x23150e, sheen: 0xc99a70, shine: 0.1, strands: 5, cut: 0.05 };
 const BEARD: HairPaint = { ...BROWN, colour: 0x583a28, deep: 0x2f1d14, shine: 0.05, strands: 4, cut: 0.05 };
