@@ -1,6 +1,6 @@
 import { Mesh, type Texture } from 'three';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { Fn, float, max, normalWorld, positionWorld, texture, uv, vec3, vec4 } from 'three/tsl';
+import { Fn, float, luminance, max, normalWorld, positionWorld, texture, uv, vec3, vec4 } from 'three/tsl';
 import { loadBytes, loadPicture } from './load';
 import { readShape } from './shape';
 import { GRAIN_METRES, SUN, WHITE, type Stones } from './taken';
@@ -9,6 +9,11 @@ import { GRAIN_METRES, SUN, WHITE, type Stones } from './taken';
 const RELIEF = 1.1;
 /** Light can't come in flatter than this for the relief to change how much of it there is: the sine of the angle. */
 const FLATTEST = 0.22;
+/**
+ * Smoothing over frames softens the crystals in the stone, which a photo keeps. So the picture of it is read `finer` levels sharper than it would be,
+ * `contrast` is added to how it differs from what is `round` levels coarser, and what the scan gives up close counts for more, to the power of `grain`.
+ */
+const CRISP = { finer: 0.65, contrast: 0.38, round: 2.5, grain: 1.45 };
 
 /** The scan that gives all the stone its grain, one repeat of it lying side by side with the next. */
 export interface Grain {
@@ -48,9 +53,16 @@ export async function createStones(stones: Stones, grain: Grain): Promise<Mesh> 
     const turned = max(rough.dot(towards), 0).div(max(facing.dot(towards), FLATTEST)).clamp(0, 2);
     const direct = texture(sun, place).r.mul(turned).mul(SUN.radiance[0]);
     const all = texture(light, place).rgb.mul(WHITE).add(vec3(direct, direct.mul(SUN.radiance[1] / SUN.radiance[0]), direct.mul(SUN.radiance[2] / SUN.radiance[0])));
-    return vec4(texture(colour, place).rgb.mul(speckle(grain, metres, texel)).mul(all), 1);
+    return vec4(crisp(colour, place).mul(speckle(grain, metres, texel).pow(CRISP.grain)).mul(all), 1);
   })();
   const mesh = new Mesh(readShape(bytes, stones, ['places', 'light']), material);
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/** The colour of the stone with its crystals as sharp as a camera sees them. */
+function crisp(colour: Texture, place: Node<'vec2'>): Node<'vec3'> {
+  const own = texture(colour, place).bias(float(-CRISP.finer)).rgb.toVar();
+  const round = texture(colour, place).bias(float(CRISP.round)).rgb;
+  return own.mul(luminance(own).div(luminance(round).max(0.01)).pow(CRISP.contrast));
 }
