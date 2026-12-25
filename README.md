@@ -16,7 +16,9 @@ pnpm install
 pnpm dev        # http://localhost:5274
 ```
 
-The first start cuts and drapes their clothes, which takes 20 seconds or so, and says when it is ready. The result is kept in `node_modules/.cache/pang-v`, so later starts are immediate until the code that makes them changes.
+The first start cuts and drapes their clothes, which takes about a minute, and says when it is ready. The result is kept in `node_modules/.cache/pang-v`, so later starts are immediate until the code that makes them changes.
+
+Baking the clothes and running the tests each keep at most 4 processor cores busy. Set `PANG_V_WORKERS` to change that, as in `PANG_V_WORKERS=8 pnpm dev`; it counts for `pnpm dev`, `pnpm build` and `pnpm test` alike.
 
 | Command | What it does |
 |---|---|
@@ -109,7 +111,9 @@ Poses are written once, for a man who guards with his left hand and has his left
 
 Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in the fighter's `motion/drape-poses.ts`. He is draped facing each way, as his front foot, his arms and the camera's side of him change with it. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. If a move shows a sleeve passing into the jacket, or shorts coming through a shirt, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
 
-During play those drapes, blended and carried by his bones, say where the cloth would hang if he stood still. Every vertex is drawn there like a weight on a spring, so cloth lags, swings past and settles. Threads keep their length, his body and the garment underneath keep it out, and it strays at most a few centimetres, so it can't tear or blow up. A tab that was hidden goes on from where it was. Cloth squeezed between his arm and his side stays as close to both as it was draped, and slow movement rubs itself to a stop, so nothing quivers while he only breathes.
+The simulation leaves more small ripples than real cloth has. `outfit/finishing.ts` presses them out of each drape, as often as the garment's `pressed` says, and leaves the broad folds. To make a garment calmer, press it more, or raise its `firmness` so that it folds less often and larger. Too much of either and it looks like plastic.
+
+During play those drapes, blended and carried by his bones, say where the cloth would hang if he stood still. Every vertex is drawn there like a weight on a spring, so cloth lags, swings past and settles. Threads keep the length they were draped to, his body and the garment underneath keep it out, and it strays at most a few centimetres, so it can't tear or blow up. A tab that was hidden goes on from where it was. Cloth squeezed between his arm and his side stays as close to both as it was draped, and slow movement rubs itself to a stop, so nothing quivers while he only breathes.
 
 Seams, topstitching, pocket edges and zip teeth are strips of their own, sewn onto the cloth by `outfit/trims.ts`, and go wherever it goes. Xiao Pang's knit and its loose fibres are in his `cloth/cashmere.ts`.
 

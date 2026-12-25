@@ -1,6 +1,6 @@
 import { Matrix4, Vector3, Vector4 } from 'three';
 import type { BodyPart } from '../body/body-part';
-import { isUnderTrousers, limbOf, pushes } from '../outfit/garment';
+import { isUnderTrousers, limbOf, pushes } from '../outfit/contact';
 import { BONE_INDEX } from '../rig/skeleton';
 
 /** Numbers of four a body part takes: its two ends with their radii, then its limb, whether trousers cover it, and whether it leaves the cloth of his legs alone. */
