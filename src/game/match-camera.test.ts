@@ -155,6 +155,15 @@ describe('the camera of a match', () => {
     expect(camera.camera.position.distanceTo(new Vector3().setFromMatrixPosition(there))).toBeLessThan(1e-6);
   });
 
+  it.each([['on the way up', { rise: 0.9, landsAt: null }], ['as he sets off over the other', { rise: 0, landsAt: 1.6 }], ['over the other', { rise: 1.5, landsAt: 1.6 }]] as const)('has all of a man in the air as it goes round them: %s', (_, jump) => {
+    const men: [Man, Man] = [{ ...standing(-0.4), ...jump }, standing(0.9)];
+    const { camera, expectWhole } = film(men);
+    for (const time of [4, 9, 14]) {
+      camera.linger(time);
+      men.forEach(expectWhole);
+    }
+  });
+
   it('shakes the more the harder a blow is, and is still again soon after', () => {
     const men: [Man, Man] = [standing(-0.5), standing(0.5)];
     const [blow] = FIGHTING.blows;
