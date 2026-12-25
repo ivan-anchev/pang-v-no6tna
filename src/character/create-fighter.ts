@@ -9,6 +9,7 @@ import { Figure } from './figure';
 import type { Stance } from './following';
 import { Blinking } from './head/blinking';
 import { createHead } from './head/create-head';
+import type { HeadSpace } from './head/head-space';
 import { loadLikeness, type Likeness } from './head/load-likeness';
 import type { Moment } from './motion/animator';
 import { BONE_NAMES } from './rig/skeleton';
@@ -22,6 +23,8 @@ export interface Fighter {
   readonly object: Object3D;
   /** How he moves and where he is. What there is to see of him is at `show`. */
   readonly figure: Figure;
+  /** Where his face is as he was modelled, for whoever marks it. */
+  readonly headSpace: HeadSpace;
   /** False when this copy of the project lacks the private files his head is made from; he then has no head. */
   readonly hasHead: boolean;
   wearsSunglasses: boolean;
@@ -116,6 +119,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   return {
     object,
     figure,
+    headSpace: definition.head.space,
     takePlace,
     settle,
     hasHead: head !== null,
