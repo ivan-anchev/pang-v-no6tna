@@ -41,8 +41,9 @@ describe.each(cases)('the computer as $name, $strength', ({ corner, strength }) 
   });
 
   it('never answers anything sooner than a person could', () => {
-    const [at, lasts] = [1.2, 0.8];
-    const answers = Array.from({ length: 6 }, (_, seed) => {
+    const [at, lasts] = [1.2, 1.3];
+    // Easy lets most of what it sees go by, so it takes a good many tries to catch it answering at all.
+    const answers = Array.from({ length: 20 }, (_, seed) => {
       const [still, moved] = [nobody, playing((time) => (time >= at ? { presses: isAt(time, at) ? ['trick'] : isAt(time, at + 0.02) ? ['heavy'] : [] } : {}))]
         .map((against) => plays(seed, against, at + lasts).orders.map((order) => JSON.stringify(order)));
       const first = moved!.findIndex((order, i) => order !== still![i]);
@@ -50,5 +51,5 @@ describe.each(cases)('the computer as $name, $strength', ({ corner, strength }) 
     });
     expect(Math.min(...answers)).toBeGreaterThan(FASTEST);
     expect(Math.min(...answers)).toBeLessThan(Infinity);
-  }, 20_000);
+  }, 60_000);
 });

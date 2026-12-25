@@ -31,9 +31,9 @@ interface Framing {
 const USUAL: Shot = { from: new Vector3(0, 0.95, 5.6), at: new Vector3(0, 1.15, 0), lens: 32 };
 
 /** How near it goes and how far off, in metres, and how much it leaves free beside whoever is at the edge of the picture. */
-const REACH = { least: 4.7, most: 6.4, beside: 0.95 };
+const REACH = { least: 4.7, most: 6.9, beside: 0.95 };
 /** How long it takes to close most of the way to where it wants to be, in seconds. It pulls back quicker than it goes in. */
-const LAGS = { along: 0.16, back: 0.17, closer: 0.7 };
+const LAGS = { along: 0.16, back: 0.15, closer: 0.7 };
 /** What has to fit from top to bottom: a man's height, the floor below him, and how high he is about to be when he sets off over the other man, in metres. */
 const FITS = { man: 1.95, floor: 0.36, over: 1.5 };
 
