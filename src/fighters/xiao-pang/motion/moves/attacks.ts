@@ -136,17 +136,17 @@ export const LOW_HEAVY_REACH: Pose = {
 /** In the air his right goes straight down at whoever is under him. */
 export const AIRBORNE_LIGHT_REACH: Pose = {
   ...TUCKED,
-  hips: [0, 1.28, 0.06],
-  hipsTurn: [0.2, -0.15, 0],
-  torsoTurn: [0.42, 0.62, 0],
+  hips: [0, 1.27, 0.2],
+  hipsTurn: [0.24, -0.1, 0],
+  torsoTurn: [0.44, 0.62, 0],
   neckTurn: [0.05, -0.18, 0],
-  headTurn: [0.05, -0.18, 0],
-  shoulderR: [0, 0.18, 0],
+  headTurn: [0.03, -0.18, 0],
+  shoulderR: [0, 0.22, 0],
   upperArmR: [1.07, -0.09, 0.6],
-  forearmR: [0.3, -0.9, 0],
+  forearmR: [0.18, -0.9, 0],
   handR: [0, 0, 0],
   shoulderL: [0.1, 0.05, 0],
-  wristL: [0.22, 1.58, 0.47],
+  wristL: [0.22, 1.57, 0.66],
   face: [0.6, 0, 0],
 };
 
@@ -197,7 +197,7 @@ const lightFrom = (base: Pose, reach: Pose, onTheWay: readonly Key[] = []) => {
 const ON_ITS_SIDE: readonly Key[] = [
   { time: 0.046, pose: { upperArmR: [1.14, -0.23, 0.6], forearmR: [1.33, -0.195, 0] } },
   { time: 0.076, pose: { upperArmR: [0.85, 0.255, 0.695], forearmR: [0.713, -0.017, 0] } },
-  { time: 0.187, pose: { upperArmR: [1.225, 0.395, 0.685], forearmR: [0.7, 0.27, 0] } },
+  { time: 0.187, pose: { upperArmR: [1.22, 0.3, 0.67], forearmR: [0.7, 0.24, 0] } },
 ];
 
 /** One chain from the hips out: wound up, driven to its reach, and folded home elbow first. */

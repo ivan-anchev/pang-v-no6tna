@@ -15,8 +15,8 @@ export const LIGHT_REACH: Pose = {
   neckTurn: [0.04, -0.22, 0],
   headTurn: [0, -0.28, 0.02],
   shoulderR: [0.13, 0.2, 0],
-  upperArmR: [0.99, 0.32, 0.75],
-  forearmR: [0.2, -0.95, 0],
+  upperArmR: [0.99, 0.24, 0.69],
+  forearmR: [0.16, -0.95, 0],
   handR: [0, 0, 0],
   shoulderL: [0.06, -0.04, 0],
   wristL: [0.21, 1.33, 0.3],
@@ -44,17 +44,17 @@ export const LOW_LIGHT_REACH: Pose = {
 /** Down on whoever is under him. */
 export const AIRBORNE_LIGHT_REACH: Pose = {
   ...TUCKED,
-  hips: [0, 1.29, 0],
-  hipsTurn: [0.14, -0.1, 0],
-  torsoTurn: [0.34, 0.7, 0],
-  neckTurn: [0.06, -0.24, 0],
-  headTurn: [0.04, -0.28, 0],
-  shoulderR: [0.04, 0.2, 0],
+  hips: [0, 1.27, 0.14],
+  hipsTurn: [0.2, -0.05, 0],
+  torsoTurn: [0.4, 0.7, 0],
+  neckTurn: [0.04, -0.24, 0],
+  headTurn: [0.02, -0.28, 0],
+  shoulderR: [0.04, 0.24, 0],
   upperArmR: [1.02, -0.3, 0.65],
-  forearmR: [0.24, -0.9, 0],
+  forearmR: [0.14, -0.9, 0],
   handR: [0, 0, 0],
   shoulderL: [0.08, 0.04, 0],
-  wristL: [0.2, 1.62, 0.44],
+  wristL: [0.2, 1.6, 0.56],
   face: [0.45, 0, 0],
 };
 
@@ -71,8 +71,8 @@ const punchFrom = (base: Pose, reach: Pose, onTheWay: readonly Key[] = []) => {
 /** From his cheek to the other man's face and back, his fist stays on its own side of the other's guard. */
 const ON_ITS_SIDE: readonly Key[] = [
   { time: 0.043, pose: { upperArmR: [1.11, -0.195, 0.615], forearmR: [1.475, 0.275, 0] } },
-  { time: 0.066, pose: { upperArmR: [0.955, 0.11, 0.64], forearmR: [1.015, -0.525, 0] } },
-  { time: 0.152, pose: { upperArmR: [1.115, 0.505, 0.635], forearmR: [0.34, -0.77, 0] } },
+  { time: 0.066, pose: { upperArmR: [0.955, 0.04, 0.64], forearmR: [1.015, -0.525, 0] } },
+  { time: 0.152, pose: { upperArmR: [1.1, 0.12, 0.64], forearmR: [0.5, -0.6, 0] } },
 ];
 
 const LUNGE = { thrown: 0.085, lands: 0.09, leaves: 0.13, over: DURATION, hips: 0.14, foot: 0.15, heel: 0.12 };
