@@ -207,8 +207,9 @@ export class Game {
     this.sound.pass(this.film, seconds);
   }
 
-  /** Nothing moves but the camera. */
+  /** Nothing moves but the camera. The men are still shown, or the picture would take them to go on as they last moved. */
   private standStill(standstill: Standstill, seconds: number): void {
+    this.arena.show(0);
     standstill.time += seconds;
     if (!standstill.isOver) this.camera.linger(standstill.time);
   }

@@ -44,7 +44,8 @@ export class LiveCloth {
 
   /** Moves the clothes on by `seconds`, in which his body went to where `wearer` says. */
   advance(seconds: number, wearer: Wearer): void {
-    if (seconds === 0) return;
+    // When no time has gone by they stay where they are, but where they were before is there too by now: else they would smear for as long as time stands still.
+    if (seconds === 0) return void this.renderer.compute(this.surface.passes);
     this.run(this.motion.advance(wearer, seconds, Math.max(1, Math.ceil(seconds / LONGEST_STEP - 1e-6))));
   }
 
