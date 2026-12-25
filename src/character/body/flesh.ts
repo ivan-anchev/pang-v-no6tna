@@ -37,7 +37,8 @@ function boundTo(bone: SoftBone, count: number): SkinWeights {
 export class Flesh {
   private readonly parts: Record<SoftBone, Soft>;
 
-  constructor(private readonly rig: Rig, { paunch, breast }: FleshLook) {
+  /** `posed` is his rig as he is now. */
+  constructor(private readonly posed: () => Rig, { paunch, breast }: FleshLook) {
     this.parts = { paunch: new Soft(paunch), breast: new Soft(breast) };
   }
 
@@ -52,11 +53,12 @@ export class Flesh {
   }
 
   private move(place: number, how: (part: Soft, rests: ReturnType<Rig['resting']>) => void): void {
+    const rig = this.posed();
     for (const bone of SOFT_BONES) {
-      const rests = this.rig.resting(bone);
+      const rests = rig.resting(bone);
       rests.z += place;
       how(this.parts[bone], rests);
-      this.rig.swing(bone, this.parts[bone].swing);
+      rig.swing(bone, this.parts[bone].swing);
     }
   }
 }

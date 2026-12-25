@@ -2,7 +2,7 @@ import { partWay } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
 import { blend, normalize } from '../geometry/vec';
 import { firstContact, wayOf, type Contact, type Moving } from './contact';
-import { CORNERS, across, type Corner, type Force, type Pair, type Presence, type Strike, type Zone } from './presence';
+import { CORNERS, across, type Corner, type Force, type Height, type Pair, type Presence, type Strike, type Zone } from './presence';
 
 /** Who hit whom, where, how hard, and which way it was going. */
 export interface Hit {
@@ -10,6 +10,7 @@ export interface Hit {
   on: Corner;
   zone: Zone;
   force: Force;
+  height: Height;
   /** The way the fist or foot was going, one metre long. */
   way: Vec3;
   /** Where on the stage it landed. */
@@ -67,7 +68,7 @@ function firstReached(were: Pair<Presence>, are: Pair<Presence>, by: Corner, str
 
 const sooner = (one: Contact, other: Contact) => one.share < other.share || (one.share === other.share && one.deep > other.deep);
 
-function hitFrom(by: Corner, { force }: Strike, { zone, contact, limb }: Reached): Hit {
+function hitFrom(by: Corner, { force, height }: Strike, { zone, contact, limb }: Reached): Hit {
   const there = partWay(limb.was, limb.is, contact.share);
-  return { by, on: across(by), zone, force, way: normalize(wayOf(limb, contact.along)), at: blend(there.from, there.to, contact.along) };
+  return { by, on: across(by), zone, force, height, way: normalize(wayOf(limb, contact.along)), at: blend(there.from, there.to, contact.along) };
 }

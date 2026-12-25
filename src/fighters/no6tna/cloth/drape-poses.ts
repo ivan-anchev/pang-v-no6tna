@@ -29,6 +29,13 @@ const ON_HIS_BACK = {
   rollingUp: { reel: { name: 'sweep', time: 0.87 } },
 } satisfies Record<string, Partial<Moment>>;
 
+const OVER_HIM: Partial<Moment> = { legs: 'over', legsTime: 0.55 };
+/** Knocked out: stretched out on the air, and lying there. */
+const OUT_COLD = {
+  stretchedOut: { reel: { name: 'knockout', time: 0.26 } },
+  outCold: { reel: { name: 'knockout', time: 2 } },
+} satisfies Record<string, Partial<Moment>>;
+
 /** What each garment is draped in besides `BASE_DRAPE`. In between, cloth blends towards whichever the body is nearest. */
 export const SHIRT_DRAPES = {
   ...bothWays({
@@ -43,11 +50,18 @@ export const SHIRT_DRAPES = {
     kickingAloft: { ...ALOFT, hands: 'heavy', handsTime: 0.19 },
     landing: { legs: 'jump', legsTime: 0.57 },
     drawing: { hands: 'trick', handsTime: 0.4 },
+    shut: { legs: 'shut' },
+    shutLow: { legs: 'shut-low' },
+    curled: OVER_HIM,
+    atEase: { legs: 'won', legsTime: 2.2 },
+    longHit: { legs: 'won', legsTime: 1.6 },
+    spent: { legs: 'lost', legsTime: 1.7 },
     thrownBack: { reel: { name: 'head-heavy', time: 0.125 } },
     foldedOver: { reel: { name: 'body-heavy', time: 0.18 } },
     thrownBackLow: { ...DOWN, reel: { name: 'head-heavy', time: 0.24 } },
     foldedOverLow: { ...DOWN, reel: { name: 'body-heavy', time: 0.32 } },
     ...ON_HIS_BACK,
+    ...OUT_COLD,
   }),
   turned: [during({}, 'right')],
 };
@@ -67,10 +81,12 @@ export const SHORTS_DRAPES = {
     snappingAloft: { ...ALOFT, hands: 'heavy', handsTime: 0.12 },
     kickingAloft: { ...ALOFT, hands: 'heavy', handsTime: 0.19 },
     foldingAloft: { ...ALOFT, hands: 'heavy', handsTime: 0.28 },
+    curled: OVER_HIM,
     thrownBack: { reel: { name: 'head-heavy', time: 0.14 } },
     foldedOver: { reel: { name: 'body-heavy', time: 0.18 } },
     thrownBackLow: { ...DOWN, reel: { name: 'head-heavy', time: 0.24 } },
     ...ON_HIS_BACK,
+    ...OUT_COLD,
   }),
   turned: [during({}, 'right')],
 };

@@ -67,10 +67,16 @@ export const outOfStance = ({ kick: [left, right, fallen] }: Pose): number => 1 
 export type Channel = keyof Pose;
 export type PartialPose = Partial<Pose>;
 
+const CHANNELS = Object.keys({
+  hips: 0, hipsTurn: 0, torsoTurn: 0, neckTurn: 0, headTurn: 0, shoulderL: 0, shoulderR: 0, wristL: 0, elbowL: 0, knucklesL: 0, backL: 0,
+  upperArmR: 0, forearmR: 0, handR: 0, openR: 0, footL: 0, footR: 0, footTurnL: 0, footTurnR: 0, kick: 0, stickToLips: 0, mouth: 0, face: 0,
+} satisfies Record<Channel, 0>) as Channel[];
+
 export function mapPose(pose: Pose, map: (value: Vec3, channel: Channel) => Vec3): Pose {
-  return Object.fromEntries(
-    Object.entries(pose).map(([channel, value]) => [channel, map(value, channel as Channel)]),
-  ) as unknown as Pose;
+  // Every step of a fight goes through here many times, and copying one is far quicker than building it from its entries.
+  const mapped = { ...pose };
+  for (const channel of CHANNELS) mapped[channel] = map(pose[channel], channel);
+  return mapped;
 }
 
 /** Works out one pose from the matching numbers of others. */

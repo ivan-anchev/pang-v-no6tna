@@ -1,11 +1,14 @@
 import type { MoveSet } from '../../../character/motion/move-set';
 import { DRAWN_IN, GUARD } from './guard';
 import { IDLE } from './idle';
+import { ENDINGS } from './moves/endings';
 import { HIT } from './moves/hit';
 import { JUMP } from './moves/jump';
 import { KICK } from './moves/kick';
 import { LIGHT } from './moves/light';
+import { OVER } from './moves/over';
 import { REELS } from './moves/reels';
+import { SHUT, SHUT_LOW } from './moves/shut';
 import { CROUCHED } from './moves/stances';
 import { WALK_BACK, WALK_FORWARD } from './moves/walk';
 
@@ -14,9 +17,12 @@ export const MOVES: MoveSet = {
   crouched: CROUCHED,
   drawnIn: DRAWN_IN,
   idle: IDLE,
+  shut: { standing: SHUT, low: SHUT_LOW },
   walk: { forward: WALK_FORWARD, back: WALK_BACK },
   jump: JUMP,
+  over: OVER,
   acts: { light: LIGHT, heavy: KICK, trick: HIT },
   strikesWith: { light: 'fist', heavy: 'leg' },
   reels: REELS,
+  endings: ENDINGS,
 };

@@ -1,7 +1,7 @@
 import { Euler } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACINGS, TOWARDS, type Facing } from '../character/facing';
-import { FREEZE } from '../fight/exchange';
+import { FREEZE, REELS_FROM_IT } from '../fight/exchange';
 import { FRAME, NEAREST, bareFlesh, no6tna, standUp, xiaoPang, type Man } from './men';
 
 const MEN = [xiaoPang, no6tna];
@@ -27,7 +27,7 @@ function fall(man: Man, facing: Facing, { rising, blow }: (typeof FALLS)[keyof t
   man.takePlace(0, facing);
   if (rising) man.press('jump');
   man.advance(rising);
-  man.take({ by: 0, on: 1, ...blow, way: [-TOWARDS[facing], 0, across], at: [0, 0, 0] });
+  man.take({ by: 0, on: 1, ...blow, height: 'high', way: [-TOWARDS[facing], 0, across], at: [0, 0, 0] }, REELS_FROM_IT);
   const moments: Moment[] = [];
   for (let time = 0; man.doing.legs === 'reel'; time += FRAME) {
     man.advance(FRAME);
@@ -66,7 +66,7 @@ describe.each(MEN)('$name goes down', (man) => {
   it.each(FACINGS)('has the camera take in his head while he lies there, facing %s', (facing) => {
     fall(man, facing, FALLS.swept);
     expect(man.farEnd).toBe(man.place);
-    man.take({ by: 0, on: 1, zone: 'legs', force: 'heavy', way: [-TOWARDS[facing], 0, 0], at: [0, 0, 0] });
+    man.take({ by: 0, on: 1, zone: 'legs', force: 'heavy', height: 'low', way: [-TOWARDS[facing], 0, 0], at: [0, 0, 0] }, REELS_FROM_IT);
     man.advance(0.55);
     const [forehead] = man.onStage('head', [0, 1.7, 0.05]);
     expect(Math.abs(man.farEnd - forehead)).toBeLessThan(0.25);
