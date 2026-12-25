@@ -26,6 +26,8 @@ function least() {
   return { see: (value: number) => { found = Math.min(found, value); }, get value() { return found; } };
 }
 
+/** How near his own bare chest his fingers may come: they rest on what he wears, and press into it a little. */
+const OWN_CLOTHES = 0.012;
 /** How far fingers keep from other fingers, in metres. */
 const CLEAR = 0.0045;
 
@@ -59,6 +61,26 @@ describe.each([['each on his side of the stage', 'right'], ['with their sides sw
     });
     expect(hands.value).toBeGreaterThan(CLEAR);
     expect(bodies.value).toBeGreaterThan(0.03);
+  });
+});
+
+describe.each(FACINGS)('two weary men facing each other, %s', (facing) => {
+  it('hold their heavy hands out of each other and off their own bellies', () => {
+    const { pass } = standUp(xiaoPang, no6tna, facing, NEAREST + FISTS_PASS);
+    const men = [xiaoPang, no6tna] as const;
+    for (const man of men) man.tire(1);
+    const [others, own] = [least(), least()];
+    pass(1);
+    pass(IDLE_LOOP, () => {
+      others.see(gapBetween(handsOf(xiaoPang), handsOf(no6tna)));
+      for (const [man, other] of [men, [no6tna, xiaoPang] as const]) {
+        others.see(gapBetween(handsOf(man), bareFlesh(other)));
+        own.see(gapBetween(handsOf(man), bareFlesh(man, (bone) => ['hips', 'spine', 'chest', 'neck', 'head'].includes(bone))));
+      }
+    });
+    for (const man of men) man.tire(0);
+    expect(others.value).toBeGreaterThan(CLEAR);
+    expect(own.value).toBeGreaterThan(OWN_CLOTHES);
   });
 });
 

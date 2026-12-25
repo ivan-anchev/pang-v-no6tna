@@ -65,7 +65,7 @@ export const HEAVY_OVER: Pose = {
 /** Weight driven onto the front foot, chin behind the punching shoulder, arm level and nearly straight from it. */
 export const HEAVY_REACH: Pose = {
   ...GUARD,
-  hips: [0.03, 0.9, 0.16],
+  hips: [0.03, 0.9, 0.163],
   hipsTurn: [0.2, 0.3, -0.03],
   torsoTurn: [0.3, 0.5, -0.06],
   neckTurn: [0.06, -0.3, 0.05],
@@ -184,7 +184,10 @@ export const AIRBORNE_HEAVY_REACH: Pose = {
 };
 
 const LIGHT = { cocked: 0.027, lands: 0.095, link: 0.003, over: 0.32 };
-const HEAVY = { woundUp: 0.12, passes: 0.2, lands: 0.288, leaves: 0.375, folded: 0.66, over: 0.75 };
+/** On his feet he takes his time to wind it up. */
+const HEAVY = { woundUp: 0.16, passes: 0.252, lands: 0.343, leaves: 0.43, folded: 0.72, over: 0.81 };
+/** In the air he has none to lose. */
+const HAMMER = { woundUp: 0.12, lands: 0.288, leaves: 0.375, folded: 0.66, over: 0.75 };
 
 const lightFrom = (base: Pose, reach: Pose, onTheWay: readonly Key[] = []) => {
   const cocked: PartialPose = { hipsTurn: [base.hipsTurn[0], base.hipsTurn[1] - 0.05, base.hipsTurn[2]] };
@@ -201,14 +204,14 @@ const ON_ITS_SIDE: readonly Key[] = [
 ];
 
 /** One chain from the hips out: wound up, driven to its reach, and folded home elbow first. */
-const heavyFrom = (base: Pose, windup: Pose, reach: Pose, onTheWay: readonly Key[] = []) => additionTo(base, createMove(base, HEAVY.over, [
-  ...throughTheChain(HEAVY.woundUp, 0.017, windup),
+const heavyFrom = (base: Pose, windup: Pose, reach: Pose, { woundUp, lands, leaves, folded, over }: typeof HAMMER, onTheWay: readonly Key[] = []) => additionTo(base, createMove(base, over, [
+  ...throughTheChain(woundUp, 0.017, windup),
   ...onTheWay,
-  ...throughTheChain(HEAVY.lands, 0.008, reach),
+  ...throughTheChain(lands, 0.008, reach),
   // Every joint makes one movement of the way back and they settle together. The forearm starts folding
   // before the upper arm leaves, so the elbow stays up and leads.
-  { time: HEAVY.leaves, pose: { upperArmR: reach.upperArmR } },
-  { time: HEAVY.folded, pose: { forearmR: base.forearmR } },
+  { time: leaves, pose: { upperArmR: reach.upperArmR } },
+  { time: folded, pose: { forearmR: base.forearmR } },
 ].sort((a, b) => a.time - b.time)));
 
 const LUNGE = { thrown: 0.083, lands: 0.088, leaves: 0.135, over: LIGHT.over, hips: 0.13, foot: 0.14, heel: 0.15 };
@@ -225,13 +228,13 @@ export const ATTACKS: Record<Blow, Act> = {
     footwork: { standing: leansInto(createLunge(GUARD, LUNGE), LUNGE.hips, strikesFrom('light', 'standing') - LUNGE.hips), low: leansInto(createLunge(CROUCHED, LOW_LUNGE), LOW_LUNGE.hips, strikesFrom('light', 'low') - LOW_LUNGE.hips) },
   },
   heavy: {
-    standing: heavyFrom(GUARD, HEAVY_WINDUP, HEAVY_REACH, [
+    standing: heavyFrom(GUARD, HEAVY_WINDUP, HEAVY_REACH, HEAVY, [
       // The hand drops past his ribs with the elbow behind him, and only the arm is steered over the top.
-      { time: 0.072, pose: { upperArmR: [0.7, -0.76, 0.2] } },
+      { time: 0.105, pose: { upperArmR: [0.7, -0.76, 0.2] } },
       ...throughTheChain(HEAVY.passes, 0.013, { shoulderR: HEAVY_OVER.shoulderR, upperArmR: HEAVY_OVER.upperArmR, forearmR: HEAVY_OVER.forearmR }),
     ]),
-    low: heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH),
-    airborne: heavyFrom(TUCKED, AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH),
+    low: heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH, HEAVY),
+    airborne: heavyFrom(TUCKED, AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HAMMER),
     footwork: {
       standing: stepsInto(stepIn(GUARD, { over: HEAVY.over, foot: 0.15, hips: 0 }), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing'), MAKES_ROOM.standing),
       low: stepsInto(stepIn(CROUCHED, { over: HEAVY.over, foot: 0.32, hips: 0.255 }), RANGE.heavy.low.steps, strikesFrom('heavy', 'low'), MAKES_ROOM.low),

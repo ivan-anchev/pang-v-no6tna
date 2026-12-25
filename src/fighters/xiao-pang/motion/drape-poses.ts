@@ -54,7 +54,7 @@ export const JACKET_DRAPES = {
   raising: written(during({ hands: 'trick', handsTime: 0.1 })),
   lowering: written(during({ hands: 'trick', handsTime: 0.64 })),
   recoiling: written(during({ hands: 'light', handsTime: 0.19 })),
-  recovering: written(during({ hands: 'heavy', handsTime: 0.25 })),
+  recovering: written(during({ hands: 'heavy', handsTime: 0.305 })),
   lowCoil: written(LOW_HEAVY_WINDUP),
   lowPunches: written(LOW_LIGHT_REACH, LOW_HEAVY_REACH),
   fromAbove: written(AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH),

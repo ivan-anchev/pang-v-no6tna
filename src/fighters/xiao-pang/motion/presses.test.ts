@@ -55,8 +55,8 @@ describe('a light punch', () => {
 
 describe('a press that comes a little early', () => {
   it('is kept for 0.15 s and plays as soon as the move before is over', () => {
-    const [start] = startsOf([press(0, 'heavy'), press(0.61, 'light')], 1.2, 'light');
-    expect(start).toBeCloseTo(0.75, 2);
+    const [start] = startsOf([press(0, 'heavy'), press(0.67, 'light')], 1.3, 'light');
+    expect(start).toBeCloseTo(0.81, 2);
   });
 
   it('is forgotten when he is busy for longer than that', () => {
@@ -64,7 +64,7 @@ describe('a press that comes a little early', () => {
   });
 
   it('is replaced by a later one', () => {
-    const inputs = [press(0, 'heavy'), press(0.65, 'light'), press(0.7, 'trick')];
+    const inputs = [press(0, 'heavy'), press(0.71, 'light'), press(0.76, 'trick')];
     expect(startsOf(inputs, 1.4, 'light')).toEqual([]);
     expect(startsOf(inputs, 1.4, 'trick')).toHaveLength(1);
   });
@@ -84,7 +84,7 @@ describe('what is held', () => {
   it('waits for the step into a heavy, which goes nowhere when he is held back', () => {
     for (const [walk, metres] of [['forward', RANGE.heavy.standing.steps], ['back', 0]] as const) {
       const strike = perform([hold(0, { walk }), press(0.002, 'heavy')], 1).filter(({ doing }) => doing.legs === 'strike');
-      expect(strike.at(-1)!.time).toBeCloseTo(0.75, 1);
+      expect(strike.at(-1)!.time).toBeCloseTo(0.81, 1);
       expect(strike.at(-1)!.joints.footR.z - perform([], 0.01)[0]!.joints.footR.z).toBeCloseTo(metres, 2);
     }
   });
