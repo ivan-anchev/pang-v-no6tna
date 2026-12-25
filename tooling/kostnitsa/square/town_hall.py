@@ -16,6 +16,8 @@ FLOOR_HIGH = 3.33
 # The middle of the topmost row of windows.
 TOP_WINDOWS = 27.2
 CLOCK_AT, CLOCK_RADIUS = 33.9, 2.85
+# Some windows have been put in anew.
+FRAMES = ("frame", "frame", "frame", "old frame", "brown frame")
 
 
 def build(collection) -> None:
@@ -72,9 +74,9 @@ def window_column(b: Blocks, x, floors) -> None:
         b.box(x, (high, top), (-0.72, -0.3), of("wall"))
         for jamb in ((left, opening[0]), (opening[1], right)):
             b.box(jamb, (low, high), (-0.72, -0.3), of("wall"))
-        window(b, opening, (low, high), -0.62, panes=2)
+        window(b, opening, (low, high), -0.62, panes=2, frame=b.random.choice(FRAMES))
         b.box((left + 0.02, right - 0.02), (low - 0.14, low), (-0.7, -0.14), of("fins"))
-        if b.random.random() < 0.1:
+        if b.random.random() < 0.16:
             cooler(b, left + 0.4, low - 0.85, -0.3)
         top = low - 0.14
     b.box(x, (PAVING + 3, top), (-0.72, -0.3), of("wall"))
@@ -151,22 +153,25 @@ def build_mast(b: Blocks, wide: float, deep: float) -> None:
     x, out = wide * 0.62, -deep * 0.42
     at = lambda dx, dout, up: Matrix.Translation((x + dx, -(out + dout), up))
     b.box((0.5, wide - 0.5), (WALL - 0.3, WALL), (1 - deep, -1.2), of("roof edge"))
-    for half, low, high, step in ((0.42, WALL, 48, 0.9), (0.26, 48, 55, 0.65)):
+    for half, low, high, step in ((0.32, WALL, 45.5, 0.6), (0.21, 45.5, 51, 0.45), (0.12, 51, 55.5, 0.32)):
         for dx in (-half, half):
             for dout in (-half, half):
-                b.box((x + dx - 0.045, x + dx + 0.045), (low, high), (out + dout - 0.045, out + dout + 0.045), of("mast"))
+                b.box((x + dx - 0.05, x + dx + 0.05), (low, high), (out + dout - 0.05, out + dout + 0.05), of("mast"))
+        # From below, aerials and cables leave no sky between them.
+        b.box((x - half * 0.7, x + half * 0.7), (low, high), (out - half * 0.7, out + half * 0.7), of("mast"))
         up = low
         while up < high:
             for dout in (-half, half):
-                b.box((x - half, x + half), (up, up + 0.05), (out + dout - 0.025, out + dout + 0.025), of("mast"))
-                b.box((-half * 1.35, half * 1.35), (-0.022, 0.022), (-0.022, 0.022), of("mast"), at(0, dout, up + step / 2) @ Matrix.Rotation(0.75, 4, "Y"))
+                b.box((x - half, x + half), (up, up + 0.05), (out + dout - 0.03, out + dout + 0.03), of("mast"))
+                for lean in (-0.7, 0.7):
+                    b.box((-half * 1.3, half * 1.3), (-0.025, 0.025), (-0.025, 0.025), of("mast"), at(0, dout, up + step / 2) @ Matrix.Rotation(lean, 4, "Y"))
             for dx in (-half, half):
-                b.box((x + dx - 0.025, x + dx + 0.025), (up, up + 0.05), (out - half, out + half), of("mast"))
+                b.box((x + dx - 0.03, x + dx + 0.03), (up, up + 0.05), (out - half, out + half), of("mast"))
             up += step
-    b.wheel(at(0, 0, 55), (0, 0.06), (0, 6), of("mast"), 10)
-    for i in range(6):
-        b.box((x - 0.7 + 0.08 * i, x), (43.5 + i * 2.1, 43.56 + i * 2.1), (out - 0.02, out + 0.02), of("mast"))
-        b.box((x - 0.72 + 0.08 * i, x - 0.66 + 0.08 * i), (43.1 + i * 2.1, 44.1 + i * 2.1), (out - 0.03, out + 0.03), of("mast"))
+    b.wheel(at(0, 0, 55.5), (0, 0.055), (0, 5.5), of("mast"), 10)
+    for i in range(7):
+        b.box((x - 0.55 + 0.05 * i, x), (43.5 + i * 1.8, 43.56 + i * 1.8), (out - 0.02, out + 0.02), of("mast"))
+        b.box((x - 0.57 + 0.05 * i, x - 0.51 + 0.05 * i), (43.1 + i * 1.8, 43.9 + i * 1.8), (out - 0.03, out + 0.03), of("mast"))
     for dx, dout in ((-0.9, 0.3), (0.7, 0.6), (0.2, -0.8)):
         b.wheel(at(dx, dout, WALL), (0, 0.17), (0, 5.8), of("white box"), 14)
     b.wheel(at(4.4, 2.0, WALL), (0, 0.03), (0, 7), of("mast"), 6)
@@ -192,10 +197,10 @@ def build_wing(b: Blocks, long: float) -> None:
             b.box((left, right), (high, top), (-0.42, -0.2), of("wall"))
             for jamb in ((left, opening[0]), (opening[1], right)):
                 b.box(jamb, (low, high), (-0.42, -0.2), of("wall"))
-            window(b, opening, (low, high), -0.36, panes=2, bar=0.7 if b.random.random() < 0.5 else None, blinds=0.6)
+            window(b, opening, (low, high), -0.36, panes=2, bar=0.7 if b.random.random() < 0.5 else None, frame=b.random.choice(FRAMES), blinds=0.7)
             b.box((left, right), (low - 0.1, low), (-0.42, -0.06), of("fins"))
             top = low - 0.1
-            if b.random.random() < 0.13:
+            if b.random.random() < 0.2:
                 cooler(b, left + 0.35, low - 0.78, -0.2)
         b.box((left, right), (1.85, top), (-0.42, -0.2), of("wall"))
         if i % 4 != 3:

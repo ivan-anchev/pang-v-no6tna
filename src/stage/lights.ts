@@ -80,8 +80,8 @@ function createKeyLight(): DirectionalLight {
   const key = new DirectionalLight();
   key.castShadow = true;
   key.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
-  key.shadow.bias = -0.0003;
-  key.shadow.normalBias = 0.004;
+  key.shadow.bias = -0.00005;
+  key.shadow.normalBias = 0.002;
   [key.shadow.camera.near, key.shadow.camera.far] = [1, 12];
   // The lamp keeps looking the same way as it goes along with him.
   key.add(key.target);

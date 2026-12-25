@@ -216,13 +216,14 @@ The game gets it in these parts:
 
 | Part | What it is | Drawn by |
 |---|---|---|
-| Everything beyond the platform | Four layers behind one another, photographed from where the side camera stands, each with how far off things are in it. For every pixel the game works out where to look in each layer from where the camera is now, so that they move against each other as it glides. Leaves stir in the wind | `backdrop.ts` |
+| Everything beyond the platform | Photographs in four directions, each in four layers behind one another, from where the side camera stands. They say how far off things are in them. For every pixel the game works out where to look in each layer from where the camera is now, so that they move against each other as it glides. Leaves stir in the wind | `backdrop.ts` |
+| The ground beyond the platform | One picture from above has the light and the stains on it. A tile of slabs, 16 m wide, repeats over it with what one sees close by | `backdrop.ts` |
 | The monument and the steps | Real stones, with their own colour and the light on them baked into pictures, and a scan for the grain close up | `stones.ts` |
 | The floor | Its colour, its relief and the light of the sky on it. The key light adds the sun, so that the men throw their shadows there | `floor.ts` |
-| Grass in the joints, petals and small stones, lamps, poles, flags, pigeons | Real shapes. The flags stir and the pigeons circle | `undergrowth.ts`, `posts.ts`, `flags.ts`, `pigeons.ts` |
+| Grass in the joints, dry leaves, petals and small stones, benches, lamps, poles, flags, pigeons | Real shapes. The flags stir and the pigeons circle | `undergrowth.ts`, `posts.ts`, `flags.ts`, `pigeons.ts` |
 | The light on the men | A photograph of everything round them without the sun. The key light is the sun, as strong as in Blender | `surroundings.ts` |
 
-To change it, change the scripts and make its files again. It needs [Blender](https://www.blender.org) 5.2 and a graphics card that Cycles can use, and takes about ten minutes. Pick a folder outside the repository for `$SCANS` and `$SHOTS`.
+To change it, change the scripts and make its files again. It needs [Blender](https://www.blender.org) 5.2 and a graphics card that Cycles can use, and takes about fifteen minutes. Pick a folder outside the repository for `$SCANS` and `$SHOTS`.
 
 ```sh
 python3 tooling/kostnitsa/fetch.py $SCANS
@@ -239,7 +240,9 @@ All shaders are built at once, off the page's thread, before the first picture. 
 
 ### Light
 
-A picture takes two passes. The first records what is where and how it moved. From that and the last picture comes the light that surfaces throw onto each other, and how little of it reaches the corners. The second pass lights the scene with both. Shadows widen with distance, skin lets some light through, and the frames before smooth the edges. `sharp-history.ts` reads those frames along a curve instead of straight between their pixels, or everything on a man who moves would blur.
+A picture takes two passes. The first records what is where and how it moved. From that and the last picture comes the light that surfaces throw onto each other, and how little of it reaches the corners. The second pass lights the scene with both. Shadows widen with distance, skin lets some light through, and small shadows close to whatever touches fill in what the key light's own are too coarse for.
+
+The frames before make each picture sharp and smooth, in `settled.ts`. Every one looks at a slightly different spot within each pixel, and what moves is followed from one to the next. That is also why fewer pixels can be lit when there is no time for all of them: `pace.ts` goes down to 70% of the width and height while pictures run late, and up again once they have long been on time. What is where and how it moves is always seen in full, and what is written over the picture is never part of it.
 
 The floor right under a sole gets less light than any of that can work out, so each man carries that shade with him: `outfit/contact-shadow.ts`.
 

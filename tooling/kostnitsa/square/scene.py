@@ -5,7 +5,7 @@ import time
 
 import bpy
 
-from . import culture, floor, ground, hills, litter, materials, memorial, neighbours, street, town_hall, trees, weeds
+from . import culture, floor, ground, hills, lawns, litter, materials, memorial, neighbours, street, town_hall, trees, weeds
 from .layout import SUN, SUN_COLOUR, SUNLIGHT
 
 # How strong the sky is beside the sun, which has the strength it has in the game.
@@ -14,12 +14,12 @@ SKYLIGHT = 0.12
 SKY_BLUE = 0.42
 
 
-def build(scans: pathlib.Path, parts=("memorial", "town", "trees", "hills", "ground", "weeds")) -> dict[str, bpy.types.Collection]:
+def build(scans: pathlib.Path, parts=("memorial", "town", "trees", "hills", "ground", "paving", "weeds")) -> dict[str, bpy.types.Collection]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     materials.use_scans(scans)
     makers = {
-        "memorial": (memorial.build, floor.build), "town": (town_hall.build, neighbours.build), "culture": (culture.build,), "street": (street.build_benches,), "posts": (street.build_posts,),
-        "trees": (trees.build,), "hills": (hills.build,), "ground": (ground.build,), "weeds": (weeds.build, litter.build),
+        "memorial": (memorial.build, floor.build), "town": (town_hall.build, neighbours.build), "culture": (culture.build,), "street": (lawns.build_grass,), "posts": (street.build,),
+        "trees": (trees.build,), "hills": (hills.build,), "ground": (ground.build, lawns.build), "paving": (ground.build_tile,), "weeds": (weeds.build, litter.build),
     }
     made = {}
     for name, builders in makers.items():

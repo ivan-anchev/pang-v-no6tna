@@ -30,7 +30,7 @@ export class Arena {
     for (const { object } of fighters) stage.scene.add(object);
     stage.scene.add(effects.object);
     stage.light(ROSTER.map(({ faces }) => faces));
-    return new Arena(renderer, stage, new Picture(renderer, stage.scene, camera), fighters, effects, floor, place.filming);
+    return new Arena(renderer, stage, new Picture(renderer, stage, camera), fighters, effects, floor, place.filming);
   }
 
   /** Takes a first picture with everything in it that there will ever be, so that nothing has to be made while they fight. */

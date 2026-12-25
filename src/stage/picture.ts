@@ -1,7 +1,7 @@
-import { HalfFloatType, UnsignedByteType, Vector2, type PerspectiveCamera, type Scene } from 'three';
-import { RenderPipeline, type Node, type WebGPURenderer } from 'three/webgpu';
+import { HalfFloatType, UnsignedByteType, Vector2, type PerspectiveCamera } from 'three';
+import { RenderPipeline, type Node, type PassNode, type WebGPURenderer } from 'three/webgpu';
 import {
-  Fn, builtinIndirectDiffuseContext, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, uniform, unpackRGBToNormal,
+  Fn, builtinIndirectDiffuseContext, builtinShadowContext, lightTargetDirection, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, screenUV, smoothstep, uniform, unpackRGBToNormal,
   uv, vec3, vec4, velocity, velocityViewZ,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -9,29 +9,24 @@ import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
-import { taau } from 'three/addons/tsl/display/TAAUNode.js';
+import { sss } from 'three/addons/tsl/display/SSSNode.js';
 import { AIR_SCALE, SPREADS, filmAir, softened } from './air';
 import { develop } from './film';
 import { grade } from './grade';
 import { filmed, focusOn, smear, type Focus } from './lens';
 import { smoothMovingEdges } from './moving-edges';
-import { keepDetailInMotion } from './sharp-history';
+import { Pace } from './pace';
+import { settle, type Settled } from './settled';
+import type { Stage } from './stage';
 import { widened } from './widened';
 
-/** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before. */
+/** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before, and so does any screen while there is no time for this many. */
 const MOST_PIXELS = 1920 * 1200;
 /** The light between surfaces is worked out for one pixel in four, then spread over its neighbours. */
 const BOUNCE_SCALE = 0.5;
 /** How much further off something has to be than what the last picture shows in its place, to count as uncovered since: a share of its distance. */
 const UNCOVERED = 0.004;
 
-/** How far apart in depth neighbours have to be to make an edge, as the graphics card keeps depth. */
-const EDGE = 0.001;
-/** How far something has to move between two pictures to count as moving, where the picture is 2 wide and 2 high. */
-const MOVING = 0.0006;
-
-/** The share of the newest frame in the smoothed picture. Much less, and his skin blurs as he sways; much more, and his hair frays. */
-const NEWEST = 0.09;
 /** How much of the detail that smoothing takes is given back: 0 for all it can, 2 for hardly any. */
 const SHARPENING = 0.3;
 /** How far behind what is filmed everything is still sharp, in metres. */
@@ -41,8 +36,11 @@ const GLOW = { strength: 0.05, reach: 0.4, from: 1.3 };
 /** The pixels round the rim never quite forget the pictures before, so the ones just inside stand in for them. A share of the width and height. */
 const RIM = 0.002;
 
-/** How the light between surfaces is gathered. */
-const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 18, darkness: 2.2 };
+/** The shadows right where things touch, which are too small for the key light's own: how far they reach and how thick whatever throws them is taken to be, in metres. A surface has them `from` where so much of the light falls on it, and `all` of them from there. */
+const CONTACT = { reach: 0.1, thickness: 0.03, from: 0.15, all: 0.45 };
+
+/** How the light between surfaces is gathered. `strength` and `darkness` make balls in the square come out as Blender has them. */
+const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 3, darkness: 1.4 };
 
 /**
  * Takes the picture. A first pass sees what is where and how it moved. From that and the last picture comes the light
@@ -52,16 +50,21 @@ const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 18, d
 export class Picture {
   private readonly pipeline: RenderPipeline;
   private readonly bounced = uniform(1);
-  private readonly passes;
-  private readonly floating;
+  private readonly seen: PassNode;
+  private readonly lit: PassNode;
+  private readonly floating: PassNode;
   private readonly gathered;
   private readonly noisy;
-  private readonly uncovered = uniform(0);
+  private readonly settled: Settled;
   private readonly sharpUpTo = uniform(1);
   private readonly focus = { distance: uniform(1), aperture: uniform(0), lens: uniform(1) };
   private readonly size = new Vector2();
+  private readonly pace = new Pace();
+  private takenAt = 0;
+  /** How much of the screen's width and height is lit when there is time for all of it. */
+  private fullSize = 1;
 
-  constructor(private readonly renderer: WebGPURenderer, scene: Scene, private readonly camera: PerspectiveCamera) {
+  constructor(private readonly renderer: WebGPURenderer, { scene, key }: Stage, private readonly camera: PerspectiveCamera) {
     const seen = pass(scene, camera, { type: UnsignedByteType });
     seen.setMRT(mrt({ output: packNormalToRGB(normalView), velocity: vec3(velocity, velocityViewZ) }));
     seen.getTexture('velocity').type = HalfFloatType;
@@ -73,8 +76,7 @@ export class Picture {
     const floating = filmAir(scene, camera, depth);
     const { distance, aperture, lens } = this.focus;
     const air = softened(floating.getTextureNode(), lens.div(distance).mul(SPREADS)).toVar();
-    this.passes = [seen, lit, floating];
-    this.floating = floating;
+    [this.seen, this.lit, this.floating] = [seen, lit, floating];
     this.gathered = ssgi(rtt(reprojectedBeauty(lit, seen)), depth, normal, camera);
     this.gathered.sliceCount.value = BOUNCE.slices;
     this.gathered.stepCount.value = BOUNCE.steps;
@@ -85,22 +87,21 @@ export class Picture {
     const smooth = widened(temporalDenoise(this.noisy, { depth, normal, camera, velocity: movement, alpha: true }).getTextureNode(), depth);
     // Deepened only once smooth: before, it would deepen the noise too.
     const open = smooth.a.pow(BOUNCE.darkness);
-    lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced));
+    const contact = sss(depth, camera, key);
+    contact.maxDistance.value = CONTACT.reach;
+    contact.thickness.value = CONTACT.thickness;
+    contact.useTemporalFiltering = true;
+    // Where the light only grazes a surface, the surface itself would be in the way.
+    const square = smoothstep(CONTACT.from, CONTACT.all, normalView.dot(lightTargetDirection(key)));
+    const touched = builtinShadowContext(mix(1, contact.getTextureNode().sample(screenUV).r, square), key);
+    lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced), touched);
 
-    const smoothed = taau(lit.getTextureNode(), depth, movement, camera);
-    keepDetailInMotion(smoothed);
-    // Three.js holds on to the old colour of anything thin whose depth hasn't changed. On moving cloth that is every
-    // other rib of the knit, which speckles as a fold darkens. So what moves counts as changed, and as fit to blend.
-    const moving = movement.sample(uv()).xy.length().greaterThan(MOVING);
-    // Three.js reads these into its shader, where a node does as well as a number.
-    Object.assign(smoothed, {
-      depthThreshold: moving.select(0, this.uncovered), edgeDepthDiff: moving.select(-1, EDGE), currentFrameWeight: NEWEST,
-    });
+    this.settled = settle({ picture: lit.getTextureNode(), depth, movement, camera });
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     const [near, far] = [uniform(camera.near), uniform(camera.far)];
     const awayAt = (at: Node<'vec2'>) => perspectiveDepthToViewZ(depth.sample(at).r, near, far).negate();
-    const solid = smear(filmed(focusOn(smoothed as unknown as Node<'vec4'>, depth, this.sharpUpTo), awayAt, lens, distance, aperture), movement);
+    const solid = smear(filmed(focusOn(this.settled, awayAt, this.sharpUpTo), awayAt, lens, distance, aperture), movement);
     const caught = vec4(solid.rgb.mul(air.a.oneMinus()).add(air.rgb), 1);
     const glowing = caught.add(bloom(caught, GLOW.strength, GLOW.reach, GLOW.from));
     const edged = smoothMovingEdges(develop(glowing), movement);
@@ -119,7 +120,7 @@ export class Picture {
    * that hasn't kept them from before the page stands still for eight seconds.
    */
   async prepare(focus: Focus): Promise<void> {
-    await Promise.all(this.passes.map((each) => each.compileAsync(this.renderer)));
+    await Promise.all([this.seen, this.lit, this.floating].map((each) => each.compileAsync(this.renderer)));
     this.take(focus);
     await drawn(this.renderer);
   }
@@ -127,22 +128,31 @@ export class Picture {
   /** Call when the canvas has changed size. */
   resize(): void {
     const { width, height } = this.renderer.getDrawingBufferSize(this.size);
-    const scale = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)));
-    for (const each of this.passes) each.setResolutionScale(scale);
-    this.floating.setResolutionScale(scale * AIR_SCALE);
-    this.gathered.resolutionScale = scale * BOUNCE_SCALE;
-    this.noisy.setResolutionScale(scale * BOUNCE_SCALE);
+    this.fullSize = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)));
+    this.seen.setResolutionScale(this.fullSize);
+    this.floating.setResolutionScale(this.fullSize * AIR_SCALE);
+    this.gathered.resolutionScale = this.fullSize * BOUNCE_SCALE;
+    this.noisy.setResolutionScale(this.fullSize * BOUNCE_SCALE);
   }
 
   /** Takes a picture with the lens set like that. */
   take({ distance, aperture }: Focus): void {
+    this.keepPace();
     // Depth is kept as the graphics card has it, which changes ever less the further off things are.
-    this.uncovered.value = (UNCOVERED * this.camera.near) / distance;
+    this.settled.uncovered.value = (UNCOVERED * this.camera.near) / distance;
     this.sharpUpTo.value = aperture > 0 ? this.camera.far : distance + DEEP;
     this.focus.distance.value = distance;
     this.focus.aperture.value = aperture;
     this.focus.lens.value = 1 / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.pipeline.render();
+  }
+
+  /** Lights fewer pixels while pictures come too late. What is where, and how it moved, is still seen in full. */
+  private keepPace(): void {
+    const now = performance.now();
+    if (this.takenAt > 0) this.pace.tell((now - this.takenAt) / 1000);
+    this.takenAt = now;
+    this.lit.setResolutionScale(this.fullSize * this.pace.size);
   }
 }
 
