@@ -6,6 +6,9 @@ import { creasing, type Hang } from './creases';
 import { threadsOf } from './fabric';
 import { tiltBySlope, valueNoise } from './surface';
 
+/** How steep creases stay in washed cotton, against cloth that would hold every one of them. */
+const CREASED = 0.55;
+
 export interface CottonLook {
   colour: ColorRepresentation;
   /** How much its threads stand out, 1 as they were scanned. */
@@ -36,6 +39,6 @@ export function createCottonMaterial(scan: Texture, { colour, coarse, washed, se
   material.colorNode = vec4(dye.mul(threadShade).mul(worn).mul(mix(1, open, 0.35)), 1);
   material.aoNode = open;
   material.emissiveNode = frontFacing.select(vec3(0), dye.mul(threadShade).mul(worn).mul(sheer));
-  material.normalNode = tiltBySlope(normalView, cut.flat, threads.slope.mul(coarse).add(rib.slope.mul(0.8)).add(creases.slope.mul(0.8)), seams.relief);
+  material.normalNode = tiltBySlope(normalView, cut.flat, threads.slope.mul(coarse).add(rib.slope.mul(0.8)).add(creases.slope.mul(CREASED)), seams.relief);
   return material;
 }

@@ -99,8 +99,8 @@ function modelled(): SkinTraits {
 /** How modelled skin differs from place to place, more finely than its vertices can say: blood nearer the surface here than there, and a few freckles. */
 function blotches(): Node<'vec3'> {
   const blood = valueNoise(positionGeometry.mul(95)).mul(0.6).add(valueNoise(positionGeometry.mul(270)).mul(0.4)).sub(0.5);
-  const freckles = smoothstep(0.8, 0.9, valueNoise(positionGeometry.mul(360).add(31))).mul(smoothstep(0.45, 0.7, valueNoise(positionGeometry.mul(24).add(7))));
-  return vec3(1).sub(vec3(0.05, 0.26, 0.24).mul(blood)).sub(vec3(0.14, 0.22, 0.26).mul(freckles));
+  const freckles = smoothstep(0.8, 1, valueNoise(positionGeometry.mul(850).add(31))).mul(smoothstep(0.5, 0.8, valueNoise(positionGeometry.mul(24).add(7))));
+  return vec3(1).sub(vec3(0.05, 0.26, 0.24).mul(blood)).sub(vec3(0.12, 0.18, 0.2).mul(freckles));
 }
 
 function photographed({ albedo }: Face): SkinTraits {
