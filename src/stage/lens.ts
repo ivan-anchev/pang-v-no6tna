@@ -1,5 +1,5 @@
 import type { Node, TextureNode } from 'three/webgpu';
-import { Fn, If, Loop, cameraFar, cameraNear, convertToTexture, deltaTime, float, max, min, perspectiveDepthToViewZ, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
+import { Fn, If, Loop, cameraFar, cameraNear, convertToTexture, deltaTime, float, max, min, mix, perspectiveDepthToViewZ, step, textureSize, uv, vec2, vec3, vec4 } from 'three/tsl';
 
 /** How wide a point far behind the men is on the picture, for each metre and over the difference in one over the distance: the lens is this open. A share of the picture's height. */
 const OPENING = 0.02;
@@ -68,15 +68,16 @@ export function smear(picture: Node<'vec4'>, movement: TextureNode<'vec4'>): Nod
     If(path.length().greaterThan(STILL), () => {
       const long = min(path.length(), FURTHEST_SMEAR * 2);
       path.assign(path.normalize().mul(long));
-      const total = vec4(colour.rgb, 1).toVar();
+      const total = vec3(0).toVar();
       Loop(STEPS, ({ i }: { i: Node<'int'> }) => {
         const share = float(i).add(0.5).div(STEPS).sub(0.5);
         const at = uv().add(path.mul(share).div(size));
-        // It passes over this pixel if it moves far enough to get here, or if this one is what moves.
+        // It passes over this pixel if it moves far enough to get here, or if this one is what moves. For as long as nothing does, one sees what is here.
         const reaches = max(pathAt(at).length(), own.length());
-        total.addAssign(vec4(still.sample(at).rgb, 1).mul(step(share.abs().mul(long).mul(0.8), reaches.mul(0.5).add(0.3))));
+        const passes = step(share.abs().mul(long).mul(0.8), reaches.mul(0.5).add(0.3));
+        total.addAssign(mix(colour.rgb, still.sample(at).rgb, passes));
       });
-      colour.rgb.assign(total.rgb.div(total.a));
+      colour.rgb.assign(total.div(STEPS));
     });
     return colour;
   })();
