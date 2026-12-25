@@ -78,6 +78,16 @@ describe.each(['light', 'heavy'] as const)('%s attack', (attack) => {
   });
 });
 
+describe.each(['light', 'heavy'] as const)('a still of a %s', (attack) => {
+  it('has his feet where they are as he plays it', () => {
+    for (const [i, { footL, footR }] of play(attack).entries()) {
+      const still = jointsAt({ hands: attack, handsTime: i * FRAME });
+      expect(still.footL.distanceTo(footL)).toBeLessThan(0.02);
+      expect(still.footR.distanceTo(footR)).toBeLessThan(0.02);
+    }
+  });
+});
+
 describe('heavy compared with light', () => {
   const light = play('light');
   const heavy = play('heavy');

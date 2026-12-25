@@ -120,10 +120,12 @@ export class LegsLayer {
     this.early.forget();
   }
 
-  /** Puts him at one moment of a blow his legs throw, out of the way `seek` has left him. */
-  seekStrike(footwork: Footwork, time: number): void {
-    this.struckFrom = this.stance;
-    this.current = 'strike';
+  /** Puts him at one moment of the steps that go with what his hands do, out of the way `seek` has left him. */
+  seekAlong(footwork: Footwork, time: number): void {
+    if (footwork.seenThrough) {
+      this.struckFrom = this.stance;
+      this.current = 'strike';
+    } else if (this.current !== 'stand' && this.current !== 'crouch') return;
     this.move = this.asHeld(footwork);
     this.time = time;
   }
