@@ -1,6 +1,7 @@
 import { BufferAttribute, DoubleSide, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry, type DirectionalLight, type Object3D } from 'three';
 import { MeshStandardNodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu';
 import { color, dFdx, dFdy, float, length, lights, max, mix, normalView, normalize, positionView, positionWorld, sign, smoothstep, texture, vec2, vec4 } from 'three/tsl';
+import { describe } from '../substance';
 import { layeredNoise, paint, tileNoise } from './painted';
 
 /** A room to be photographed in: a concrete floor that turns up into hand-painted walls all round him. Fighters use `reach` metres either way from its middle. */
@@ -53,7 +54,7 @@ function createFloor(cement: Surface, ring: Ring): SetPiece {
   material.roughnessNode = cement.roughness;
   material.normalNode = pressed(cement.height);
   // Drawn in x and z, then laid down.
-  const floor = new Mesh(new ShapeGeometry(outline).rotateX(Math.PI / 2), material);
+  const floor = new Mesh(new ShapeGeometry(outline).rotateX(Math.PI / 2), describe(material, { kind: 'set', piece: 'floor' }));
   floor.receiveShadow = true;
   return floor;
 }
@@ -113,7 +114,7 @@ function createCove(renderer: WebGPURenderer, cement: Surface, ring: Ring): SetP
   // The lamp is aimed at him, and the walls fall off into the dark above it.
   material.colorNode = vec4(mix(cement.colour, cool, kept).mul(smoothstep(2.2, HEIGHT, height).mul(-0.55).add(1)), 1);
   material.roughnessNode = mix(cement.roughness, float(0.93), kept);
-  const cove = new Mesh(coveGeometry(ring), material);
+  const cove = new Mesh(coveGeometry(ring), describe(material, { kind: 'set', piece: 'wall' }));
   cove.receiveShadow = true;
   return cove;
 }
@@ -154,7 +155,7 @@ function createFloorMarks(reach: number): SetPiece {
   const tape = new PlaneGeometry(0.025, 0.3).rotateX(-Math.PI / 2);
   const material = new MeshStandardNodeMaterial({ roughness: 0.85 });
   material.colorNode = vec4(color(0x3b3b3d).mul(length(positionWorld.xz.fract().sub(0.5)).mul(0.2).add(0.9)), 1);
-  const marks = new InstancedMesh(tape, material, 2 * metres + 1);
+  const marks = new InstancedMesh(tape, describe(material, { kind: 'set', piece: 'marks' }), 2 * metres + 1);
   for (let i = -metres; i <= metres; i++) marks.setMatrixAt(i + metres, new Matrix4().makeTranslation(i, 0.0015, -0.75));
   marks.receiveShadow = true;
   return marks;

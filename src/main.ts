@@ -1,5 +1,6 @@
-import { noteCast, readAddress } from './address';
+import { noteCast, noteLook, readAddress } from './address';
 import { ROSTER } from './fighters';
+import { lookAfter } from './looks';
 import { Ring } from './ring';
 import { createHud, explainNoPicture } from './stage/hud';
 import { CannotDraw, createRenderer } from './stage/renderer';
@@ -25,6 +26,11 @@ async function start(): Promise<void> {
   hud.onCast((cast) => {
     noteCast(cast);
     next(() => ring.bringOn(cast));
+  });
+  hud.onNextLook(() => {
+    const look = lookAfter(readAddress().look);
+    noteLook(look);
+    next(() => ring.wear(look));
   });
   await coming;
 }

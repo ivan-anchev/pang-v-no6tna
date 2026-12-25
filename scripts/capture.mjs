@@ -32,7 +32,8 @@ const ready = () => page.waitForSelector('body[data-ready="true"]', { timeout: 1
 await ready();
 for (const { name, query } of shots) {
   await page.evaluate((hash) => (location.hash = hash), query);
-  // Another fighter takes a while to get ready.
+  // The page hears of it a moment later, and another fighter or look takes a while to get ready.
+  await page.waitForTimeout(50);
   await ready();
   await page.waitForTimeout(250);
   const path = join(outDir, `${name}.png`);

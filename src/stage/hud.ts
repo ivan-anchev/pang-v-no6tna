@@ -1,5 +1,6 @@
 import type { Doing, Facing, Hands, Legs, Press, Steering } from '../character';
-import type { Cast, Contender } from '../fighters';
+import { sameCast, type Cast, type Contender } from '../fighters';
+import type { LookChoice } from '../looks';
 import { VIEWS, type View } from './cameras';
 
 const VIEW_LABELS: Record<View, string> = { side: 'Side', front: 'Front', 'three-quarter': 'Three-quarter', face: 'Face' };
@@ -34,6 +35,8 @@ const PRESSES: Record<Press, Control & { plays: Legs | Hands }> = {
 export interface Hud {
   /** Says what is being got ready, until `ready`. */
   showLoading: (step: string) => void;
+  /** Marks that what is asked for isn't on screen yet, without a word about it. */
+  busy: () => void;
   ready: () => void;
   /** How much of the window, up from its lower edge, the controls take. */
   coveredHeight: () => number;
@@ -45,6 +48,10 @@ export interface Hud {
   onHold: (listener: (held: Steering) => void) => void;
   showSunglasses: (worn: boolean) => void;
   onSunglasses: (listener: () => void) => void;
+  /** Names the look that is on. */
+  showLook: (look: LookChoice) => void;
+  /** Called when the next look is asked for. */
+  onNextLook: (listener: () => void) => void;
   /** Marks who is on. Those without a head are explained: the private files it is made from are not in this copy. */
   showCast: (cast: Cast, headless: readonly Contender[]) => void;
   onCast: (listener: (cast: Cast) => void) => void;
@@ -79,11 +86,14 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
   });
   const switchPlayer = keyButton('C', '');
   const sunglasses = keyButton('G', 'Sunglasses');
+  const lookDigit = VIEWS.length + casts.length + 1;
+  const nextLook = keyButton(String(lookDigit), '');
   panel.append(
     group('Move', holdButtons.left, holdButtons.right, pressButtons.jump, pressButtons.leap, holdButtons.crouch),
     group('Act', pressButtons.light, pressButtons.heavy, pressButtons.trick),
     group('View', ...viewButtons.map(({ button }) => button)),
     group('Wear', sunglasses),
+    group('Look', nextLook),
     group('Fighter', ...castButtons.map(({ button }) => button), switchPlayer),
     element('p', 'hint', 'Drag to orbit, scroll to zoom'),
   );
@@ -92,8 +102,9 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
     showLoading: (step) => {
       loading.textContent = step;
       loading.hidden = false;
-      delete document.body.dataset['ready'];
+      markBusy();
     },
+    busy: markBusy,
     ready: () => {
       loading.hidden = true;
       panel.hidden = false;
@@ -110,6 +121,8 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
     onHold: (listener) => bindHolds(holdButtons, listener),
     showSunglasses: (worn) => sunglasses.setAttribute('aria-pressed', String(worn)),
     onSunglasses: (listener) => bindPress(sunglasses, ['KeyG'], listener),
+    showLook: ({ title }) => relabel(nextLook, `Look: ${title}`),
+    onNextLook: (listener) => bindPress(nextLook, [`Digit${lookDigit}`], listener),
     showCast: (cast, headless) => {
       document.title = `${cast.map(({ title }) => title).join(' and ')} — fighter prototype`;
       for (const entry of castButtons) entry.button.setAttribute('aria-pressed', String(sameCast(entry.cast, cast)));
@@ -129,8 +142,6 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
   };
 }
 
-const sameCast = (one: Cast, other: Cast) => one.length === other.length && one.every((contender, i) => contender === other[i]);
-
 const explainNoHead = ({ title, name }: Contender) =>
   `${title}'s head is missing: it is made from private photos and is not part of the repository. Copy the likeness files into local-assets/${name} and reload.`;
 
@@ -140,6 +151,8 @@ export function explainNoPicture(reason: string): void {
   notice.setAttribute('role', 'alert');
   document.body.replaceChildren(notice);
 }
+
+const markBusy = () => void delete document.body.dataset['ready'];
 
 const withModifier = (event: KeyboardEvent) => event.metaKey || event.ctrlKey || event.altKey;
 

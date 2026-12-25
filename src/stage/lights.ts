@@ -1,11 +1,10 @@
 import { BoxGeometry, Color, DirectionalLight, Mesh, MeshBasicMaterial, Scene, Vector3, type Texture } from 'three';
-import { PMREMGenerator, type WebGPURenderer } from 'three/webgpu';
+import { PMREMGenerator, type Node, type WebGPURenderer } from 'three/webgpu';
+import { uniform } from 'three/tsl';
 import { TOWARDS, type Facing } from '../character';
 import { castSoftShadows } from './soft-shadow';
 
 const KEY_LIGHT_AT = new Vector3(2.6, 4.2, 3.6);
-/** A soft box about 60 cm across. */
-const KEY_LAMP = 0.05;
 const SHADOW_MAP_SIZE = 4096;
 /** Half the width of the picture the key light takes of him and his shadow, in metres. */
 const SHADOW_REACH = 2.6;
@@ -13,14 +12,25 @@ const SHADOW_REACH = 2.6;
 interface Lamp {
   colour: number;
   intensity: number;
-  from: Vector3;
 }
 
-/** One behind him, and one behind whatever he looks at. */
-const RIMS: readonly Lamp[] = [
-  { colour: 0xcfe0ff, intensity: 2.2, from: new Vector3(-3.2, 3.0, -3.0) },
-  { colour: 0xffe3cc, intensity: 1.2, from: new Vector3(3.4, 2.2, -2.6) },
-];
+/** What the lamps are like. */
+export interface Lighting {
+  /** `width` is half the lamp's width over its distance: the wider, the softer its shadows. */
+  key: Lamp & { width: number };
+  /** One behind him, and one behind whatever he looks at. */
+  rims: readonly [Lamp, Lamp];
+  /** How strong the light from all round is. */
+  allRound: number;
+}
+
+/** A soft box about 60 cm across, with a cool lamp and a warm one behind. */
+export const STUDIO: Lighting = {
+  key: { colour: 0xfff1e2, intensity: 2.3, width: 0.05 },
+  rims: [{ colour: 0xcfe0ff, intensity: 2.2 }, { colour: 0xffe3cc, intensity: 1.2 }],
+  allRound: 0.85,
+};
+const RIMS_AT = [new Vector3(-3.2, 3.0, -3.0), new Vector3(3.4, 2.2, -2.6)] as const;
 
 export interface Lights {
   /** The one big lamp in front. The set is lit by this one alone. */
@@ -31,11 +41,14 @@ export interface Lights {
   follow: (x: number) => void;
   /** Puts them in front of men who face these ways. Two who face each other get the big one from halfway between. */
   light: (facing: readonly Facing[]) => void;
+  /** Changes the lamps for others. */
+  setTo: (lighting: Lighting) => void;
 }
 
 export function createLights(): Lights {
-  const key = createKeyLight();
-  const rims = RIMS.map(createLight);
+  const lampWidth = uniform(0);
+  const key = createKeyLight(lampWidth);
+  const rims = RIMS_AT.map(createLight);
   const at = new Vector3();
   return {
     key,
@@ -46,19 +59,26 @@ export function createLights(): Lights {
       at.copy(KEY_LIGHT_AT).setX(KEY_LIGHT_AT.x * way);
       key.position.copy(at);
       key.target.position.set(0, 0.95, 0).sub(at);
-      for (const [i, rim] of rims.entries()) rim.position.copy(RIMS[i]!.from).multiply(new Vector3(way || 1, 1, 1));
+      for (const [i, rim] of rims.entries()) rim.position.copy(RIMS_AT[i]!).multiply(new Vector3(way || 1, 1, 1));
+    },
+    setTo: (lighting) => {
+      lampWidth.value = lighting.key.width;
+      for (const [light, { colour, intensity }] of [[key, lighting.key], ...rims.map((rim, i) => [rim, lighting.rims[i]!] as const)] as const) {
+        light.color.set(colour);
+        light.intensity = intensity;
+      }
     },
   };
 }
 
-function createLight({ colour, intensity, from }: Lamp): DirectionalLight {
-  const light = new DirectionalLight(colour, intensity);
+function createLight(from: Vector3): DirectionalLight {
+  const light = new DirectionalLight();
   light.position.copy(from);
   return light;
 }
 
-function createKeyLight(): DirectionalLight {
-  const key = createLight({ colour: 0xfff1e2, intensity: 2.3, from: KEY_LIGHT_AT });
+function createKeyLight(width: Node<'float'>): DirectionalLight {
+  const key = createLight(KEY_LIGHT_AT);
   key.castShadow = true;
   key.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
   key.shadow.bias = -0.0003;
@@ -66,7 +86,7 @@ function createKeyLight(): DirectionalLight {
   const { camera } = key.shadow;
   [camera.left, camera.right, camera.top, camera.bottom] = [-SHADOW_REACH, SHADOW_REACH, SHADOW_REACH, -SHADOW_REACH];
   [camera.near, camera.far] = [1, 12];
-  castSoftShadows(key, KEY_LAMP);
+  castSoftShadows(key, width);
   // The lamp keeps looking the same way as it goes along with him.
   key.add(key.target);
   return key;
