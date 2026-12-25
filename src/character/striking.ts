@@ -23,9 +23,9 @@ export interface Blows {
 /** How thick a fist is round the line from the wrist to its front and round its knuckles, and a shoe round its sole, in metres. Both are given a finger's breadth more than they have, as a blow that all but touches should land. */
 const FIST = 0.032;
 const KNUCKLES = 0.028;
-const SHOE = 0.05;
-/** Where the tip of a shoe is, in the bind pose. */
-const TIP = { y: 0.045, z: 0.125 };
+const SHOE = 0.066;
+/** How high the middle of its front is, in the bind pose. */
+const MID_SHOE = 0.045;
 
 /** How long he has been in the air when he strikes from there, in seconds: he is on his way up. */
 const ALOFT_FOR = 0.1;
@@ -74,12 +74,11 @@ function fist(rig: Rig, side: Side): BodyPart[] {
   ];
 }
 
-/** His shin, and his shoe down to its tip. */
+/** His shin, and his shoe. */
 function leg(body: readonly BodyPart[], side: Side): BodyPart[] {
-  const [ankle, ball] = [BIND_JOINTS[`foot${side}`], BIND_JOINTS[`toes${side}`]];
+  const [x, , z] = BIND_JOINTS[`toes${side}`];
   return [
     ...body.filter(({ bone }) => bone === `shin${side}`),
-    { bone: `foot${side}`, from: ankle, to: ball, fromRadius: SHOE, toRadius: SHOE },
-    { bone: `toes${side}`, from: ball, to: [ball[0], TIP.y, TIP.z], fromRadius: SHOE, toRadius: SHOE },
+    { bone: `foot${side}`, from: BIND_JOINTS[`foot${side}`], to: [x, MID_SHOE, z], fromRadius: SHOE, toRadius: SHOE },
   ];
 }
