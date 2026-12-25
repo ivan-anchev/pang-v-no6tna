@@ -6,7 +6,7 @@ const STEPS = {
   light: { says: 'Waiting for the sun', takes: 1 },
   'first man': { says: `Dressing ${ROSTER[0].title}`, takes: 2 },
   'second man': { says: `Dressing ${ROSTER[1].title}`, takes: 1.6 },
-  both: { says: 'Letting them out on the square', takes: 1.4 },
+  both: { says: 'Letting them out', takes: 1.4 },
   sound: { says: 'Tuning up', takes: 0.8 },
 } as const;
 type Step = keyof typeof STEPS;
