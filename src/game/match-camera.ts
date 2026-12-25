@@ -2,6 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { smoothstep } from '../geometry/sdf';
 import { across, type Pair } from '../fight/presence';
 import type { Filming } from '../stage/cameras';
+import { Listener } from '../match/happenings';
 import type { MatchView } from '../match/match';
 
 /** Someone it films. */
@@ -56,8 +57,7 @@ export class MatchCamera {
   private framed: Framing = { middle: 0, distance: 5.6 };
   /** Radians it is kicked by, and since when. */
   private kick = { by: 0, time: 0 };
-  /** How many blows it has seen, and in which round. */
-  private seen = { round: 0, blows: 0 };
+  private readonly listener = new Listener();
   private readonly target = new Vector3();
 
   constructor(filming?: Filming) {
@@ -158,12 +158,11 @@ export class MatchCamera {
   }
 
   /** A heavy blow that isn't guarded kicks it, and one that is a little. */
-  private feel({ round, blows }: MatchView, seconds: number): void {
+  private feel(match: MatchView, seconds: number): void {
     this.kick.time += seconds;
-    if (round !== this.seen.round || blows.length < this.seen.blows) this.seen = { round, blows: 0 };
-    const [last] = blows.slice(this.seen.blows).filter(({ force }) => force === 'heavy');
-    this.seen.blows = blows.length;
-    if (last) this.kick = { by: KICK.by * (last.guarded ? 0.4 : 1), time: 0 };
+    for (const news of this.listener.hear(match)) {
+      if ((news.what === 'landed' || news.what === 'guarded') && news.force === 'heavy') this.kick = { by: KICK.by * (news.guarded ? 0.4 : 1), time: 0 };
+    }
   }
 
   private put({ from, at, lens }: Shot): void {

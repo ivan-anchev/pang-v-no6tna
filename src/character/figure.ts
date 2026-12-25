@@ -6,7 +6,7 @@ import type { Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
 import type { BodyPart } from './body/body-part';
 import { shutGuardOf, targetsOn, type TargetPart } from './body/targets';
-import { LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing } from './facing';
+import { LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, type Foot } from './facing';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
 import type { Ending, MoveSet } from './motion/move-set';
@@ -31,16 +31,24 @@ export interface Ground {
 
 /** A blow he is throwing. */
 export interface Thrown {
+  /** Tells it from the next. */
+  id: number;
   force: Force;
   height: Height;
+  with: 'fist' | 'leg';
   /** Seconds since he set out to. */
   time: number;
   /** Whether it can still land: from then until it is as far out as it gets. */
   coming: boolean;
+  /** Whether it is on its way out. */
+  flies: boolean;
 }
 
 /** How a blow thrown in each stance has to be guarded against. */
 const HEIGHT_FROM: Record<Stance, Height> = { standing: 'high', low: 'low', airborne: 'flying' };
+
+/** About where a man's lips are, in the bind pose. */
+const LIPS: Vec3 = [0, 1.655, 0.128];
 
 /** How long he remembers what was pressed too early, in seconds. */
 const REMEMBERS = 0.3;
@@ -64,6 +72,8 @@ export class Figure implements Combatant {
   private posed = false;
   /** Where along the stage he is, once somebody has asked, for as long as he hasn't moved. */
   private isAt: number | null = null;
+  /** How he is posed, for as long. */
+  private isPosed: Pose | null = null;
 
   constructor(private readonly skeleton: Rig, private readonly moves: MoveSet, private readonly body: readonly BodyPart[]) {
     this.animator = new Animator(moves);
@@ -122,7 +132,8 @@ export class Figure implements Combatant {
   }
 
   get pose(): Pose {
-    return this.animator.pose();
+    this.isPosed ??= this.animator.pose();
+    return this.isPosed;
   }
 
   /** Whether he would do something else at once if it were asked of him. In the middle of a blow, a jump or his trick he wouldn't. */
@@ -162,9 +173,30 @@ export class Figure implements Combatant {
 
   /** The blow he is in the middle of, if any. */
   get thrown(): Thrown | null {
-    const { hands, stance, time } = this.animator.underway;
+    const { hands, stance, time, id } = this.animator.underway;
     if (hands !== 'light' && hands !== 'heavy') return null;
-    return { force: hands, height: HEIGHT_FROM[stance], time, coming: time <= this.blows.get(this.faces)![hands].when[stance].until };
+    const { from, until } = this.blows.get(this.faces)![hands].when[stance];
+    return { id, force: hands, height: HEIGHT_FROM[stance], with: this.moves.strikesWith[hands], time, coming: time <= until, flies: time >= from && time <= until };
+  }
+
+  /** How high each of his feet is off the floor, in metres. */
+  get feet(): Record<Foot, number> {
+    const { footL, footR } = this.pose;
+    return { front: footL[1] * this.skeleton.stature, back: footR[1] * this.skeleton.stature };
+  }
+
+  /** How hard he blows out smoke, from 0 to 1. */
+  get breathesOut(): number {
+    return this.pose.mouth[2];
+  }
+
+  /** Where on the stage his lips are, or the floor below his hips or one of his feet. */
+  whereIs(part: Foot | 'hips' | 'lips'): Vec3 {
+    if (part === 'lips') return new Vector3(...LIPS).applyMatrix4(this.rig.carriedBy('head')).applyMatrix4(this.toStage).toArray();
+    const lead = LEADING_FOOT[this.faces];
+    const bone = part === 'hips' ? 'hips' : (`toes${part === 'front' ? lead : lead === 'L' ? 'R' : 'L'}` as const);
+    const { x, z } = new Vector3().setFromMatrixPosition(this.rig.placement(bone)).applyMatrix4(this.toStage);
+    return [x, 0, z];
   }
 
   /** Where he can be hit and what he strikes with, as he is posed. */
@@ -282,6 +314,7 @@ export class Figure implements Combatant {
   private hasMoved(): void {
     this.posed = false;
     this.isAt = null;
+    this.isPosed = null;
   }
 
   /** He stands as his poses have him for the way he faces, or is still on his way round to that. */
@@ -304,11 +337,16 @@ export class Figure implements Combatant {
     return { id, force: hands, height: HEIGHT_FROM[stance], live: time >= from && time <= until, shapes: parts.map(placed) };
   }
 
+  /** From the space he moves about in to the stage. */
+  private get toStage(): Matrix4 {
+    const { along, near, heading } = this.ground;
+    return new Matrix4().makeRotationY(heading)
+      .scale(new Vector3().setScalar(this.rig.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(along, 0, near));
+  }
+
   /** Takes parts of him from the bind pose to where they are on the stage. */
   private placing(): (part: BodyPart) => Capsule {
-    const { along, near, heading } = this.ground;
-    const onStage = new Matrix4().makeRotationY(heading)
-      .scale(new Vector3().setScalar(this.rig.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(along, 0, near));
+    const onStage = this.toStage;
     const carried = new Map<BoneName, Matrix4>();
     const carriedBy = (bone: BoneName): Matrix4 => {
       const matrix = carried.get(bone) ?? this.rig.carriedBy(bone).premultiply(onStage);

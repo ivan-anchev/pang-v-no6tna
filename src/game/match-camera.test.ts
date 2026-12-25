@@ -19,6 +19,7 @@ const standing = (place: number): Man => ({ place, rise: 0, landsAt: null, farEn
 
 const during = (phase: Phase, at = 0): MatchView => ({
   men: [] as never, phase, round: 1, clock: 40, health: [100, 0], wins: [0, 0], inARow: [0, 0],
+  happenings: [],
   blows: [{ by: 0, on: 1, zone: 'head', force: 'heavy', height: 'high', way: [1, 0, 0], at: [at, 1.6, 0], damage: 15, guarded: false, inARow: 1 }],
 });
 const FIGHTING = during({ name: 'fighting', time: 1 });

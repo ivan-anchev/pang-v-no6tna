@@ -1,6 +1,7 @@
-import type { Facing } from '../character/facing';
+import type { Facing, Foot } from '../character/facing';
 import type { Combatant } from '../fight/exchange';
 import type { Force, Height } from '../fight/presence';
+import type { Vec3 } from '../geometry/sdf';
 
 /** Everything a player can press, by what it does. */
 export type Press = 'light' | 'heavy' | 'trick' | 'jump' | 'leap';
@@ -40,10 +41,18 @@ export interface Contestant extends Combatant {
   readonly isDown: boolean;
   /** Where he will come down, while he goes over the other man. */
   readonly landsAt: number | null;
-  /** The blow he is throwing, and whether it can still land. */
-  readonly thrown: { force: Force; height: Height; coming: boolean } | null;
-  /** What his hands are busy with. */
-  readonly doing: { hands: string };
+  /** The blow he is throwing, what with, whether it can still land, and whether it is on its way out. Its `id` tells it from the next. */
+  readonly thrown: { id: number; force: Force; height: Height; with: 'fist' | 'leg'; coming: boolean; flies: boolean } | null;
+  /** What his legs and his hands are busy with. */
+  readonly doing: { legs: string; hands: string };
+  /** How far above where he stands in his guard he is, in metres; negative when he is down. */
+  readonly rise: number;
+  /** How high each of his feet is off the floor, in metres. */
+  readonly feet: Record<Foot, number>;
+  /** How hard he blows out smoke, from 0 to 1. */
+  readonly breathesOut: number;
+  /** Where on the stage that part of him is, and for a foot or his hips, the floor below it. */
+  whereIs: (part: Foot | 'hips' | 'lips') => Vec3;
   takePlace: (place: number, facing: Facing) => void;
   press: (press: Press) => void;
   steer: (held: Held) => void;

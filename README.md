@@ -95,6 +95,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 
 - `src/match/` is the rules of a match, in fixed steps of 1/240 s. It knows nothing of three.js, the page, the clock on the wall or chance: the same orders in the same steps always end the same way.
   - `match.ts` plays rounds between two `Contestant`s. `rules.ts` has every number.
+  - `happenings.ts` is all that happens in a match that can be heard, felt or seen: blows thrown, landed and guarded, steps, jumps, landings, falls, smoke, knockouts, and rounds. Each says when, who, where on the stage, and how hard. `Match.happenings` is the list and `Listener` hands out what is new in it. Sounds and effects hang on it, and it never changes the fight. `witness.ts` works out what the men themselves do.
   - `driver.ts` is all it knows of a player: something that says what is held and what was pressed, once for each step. `computer.ts` is one that plays by the same presses as anybody else, sees the fight with a person's delay, and decides by a seed.
 - `src/game/` is the game around it: `game.ts` goes from the first screen to the result, `match-camera.ts` films, `players/` reads keyboard and gamepads, and `screen/` is what is written over the picture. They read the match and never change it.
 - `src/workshop.ts` is the page to look at the men on.

@@ -14,6 +14,10 @@ export const TOWARDS: Record<Facing, -1 | 1> = { left: -1, right: 1 };
 /** The foot he puts in front, so that his chest and face are open to the side camera. */
 export const LEADING_FOOT: Record<Facing, Side> = { left: 'R', right: 'L' };
 
+/** His two feet, by which of them that is. */
+export const FEET = ['front', 'back'] as const;
+export type Foot = (typeof FEET)[number];
+
 /**
  * A pose for a man who faces that way, and guards with the hand on side `guards`. As written, it puts the foot in front that goes
  * with that hand. `guard` is how he stands ready.

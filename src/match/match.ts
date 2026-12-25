@@ -4,10 +4,12 @@ import { CORNERS, across, type Corner, type Pair } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { NOTHING, type Contestant, type Orders } from './contestant';
 import type { Driver } from './driver';
+import type { Happening, News } from './happenings';
 import {
   AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, FALLS_AFTER, FULL_HEALTH, FURTHER, GUARD_STUN, KNOCKED_OUT, MINDS_FROM, PARTS, READY, ROUND_TIME, STARTS_AT, STEP, STOPS, STUN, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
+import { Witness } from './witness';
 
 /** Where a match is at. `time` is how long it has been there, in seconds. */
 export type Phase =
@@ -40,6 +42,8 @@ export interface MatchView {
   readonly blows: readonly Blow[];
   /** How many blows each man has taken in a row and still reels from. */
   readonly inARow: Pair<number>;
+  /** All that has happened in this match that can be heard, felt or seen, in order. */
+  readonly happenings: readonly Happening[];
 }
 
 const each = <T>(make: (corner: Corner) => T): [T, T] => [make(0), make(1)];
@@ -56,6 +60,10 @@ export class Match implements MatchView {
   wins: [number, number] = [0, 0];
   blows: Blow[] = [];
   inARow: [number, number] = [0, 0];
+  readonly happenings: Happening[] = [];
+  private readonly witnesses: Pair<Witness>;
+  /** How many steps it has gone on for. */
+  private steps = 0;
   private exchange: Exchange;
   private orders: [Orders, Orders] = [NOTHING, NOTHING];
   /** Seconds until each lets go of the guard his last blow was stopped by. As long as that lasts, he can stop another. */
@@ -64,6 +72,7 @@ export class Match implements MatchView {
   private yetToEnd: Corner[] = [];
 
   constructor(readonly men: Pair<Contestant>, private readonly drivers: Pair<Driver>, private readonly floor: Floor) {
+    this.witnesses = each((corner) => new Witness(corner, men[corner]));
     this.exchange = this.startRound();
   }
 
@@ -80,11 +89,18 @@ export class Match implements MatchView {
     for (const corner of CORNERS) this.obey(corner);
     const moved = this.exchange.advance(STEP * this.pace);
     for (const corner of CORNERS) this.recover(corner, moved);
+    for (const witness of this.witnesses) this.tell(...witness.watch(moved));
     this.goOn();
+    this.steps++;
     return moved;
   }
 
+  private tell(...news: News[]): void {
+    for (const each of news) this.happenings.push({ time: this.steps * STEP, ...each });
+  }
+
   private startRound(): Exchange {
+    this.tell({ what: 'round-called', round: this.round });
     this.phase = { name: 'ready', time: 0 };
     this.clock = ROUND_TIME;
     this.health = [FULL_HEALTH, FULL_HEALTH];
@@ -128,13 +144,18 @@ export class Match implements MatchView {
     const damage = guarded ? Math.min(CHIPPED[force], this.health[on] - 1) : Math.min(this.health[on], DAMAGE[force] * DAMAGE_AT[zone] * lessBy(FURTHER.damage));
     this.health[on] -= damage;
     this.inARow[on] = guarded ? 0 : further + 1;
-    this.blows.push({ ...hit, damage, guarded, inARow: this.inARow[on] });
+    const blow: Blow = { ...hit, damage, guarded, inARow: this.inARow[on] };
+    this.blows.push(blow);
+    this.tell({ what: guarded ? 'guarded' : 'landed', ...blow });
     this.part(hit);
     if (guarded) {
       this.guardedFor[on] = GUARD_STUN[force];
       return { kind: 'guards', stun: GUARD_STUN[force] };
     }
-    if (this.health[on] <= 0) return { kind: 'beaten' };
+    if (this.health[on] <= 0) {
+      this.tell({ what: 'knocked-out', ...blow });
+      return { kind: 'beaten' };
+    }
     if (further + 1 >= FALLS_AFTER) return { kind: 'falls' };
     return { kind: 'reels', stun: STUN[force] * lessBy(FURTHER.stun) };
   }
@@ -160,7 +181,10 @@ export class Match implements MatchView {
     this.phase.time += STEP;
     switch (this.phase.name) {
       case 'ready':
-        if (this.phase.time >= READY.lasts) this.phase = { name: 'fighting', time: 0 };
+        if (this.phase.time >= READY.lasts) {
+          this.phase = { name: 'fighting', time: 0 };
+          this.tell({ what: 'fight-called', round: this.round });
+        }
         break;
       case 'fighting':
         this.clock = Math.max(0, ROUND_TIME - this.phase.time);
@@ -180,6 +204,7 @@ export class Match implements MatchView {
     const winner = one === other ? null : one > other ? 0 : 1;
     this.phase = { name: 'over', time: 0, how, winner };
     if (winner !== null) this.wins[winner]++;
+    this.tell({ what: 'round-over', round: this.round, how, winner });
     // Who has been knocked out stays where he lies.
     this.yetToEnd = CORNERS.filter((corner) => this.health[corner] > 0);
     for (const man of this.men) {
@@ -207,6 +232,7 @@ export class Match implements MatchView {
     const winner = CORNERS.find((corner) => this.hasWon(corner));
     if (winner !== undefined) {
       this.phase = { name: 'finished', time: 0, winner };
+      this.tell({ what: 'match-over', winner });
       return;
     }
     this.round++;
