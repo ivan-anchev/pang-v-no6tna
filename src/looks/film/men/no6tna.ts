@@ -1,6 +1,7 @@
 import type { Node } from 'three/webgpu';
-import { float, smoothstep as fade, vec2 } from 'three/tsl';
+import { float, min, smoothstep as fade, vec2, vec3 } from 'three/tsl';
 import { BIND_JOINTS } from '../../../character/rig/skeleton';
+import { aboveCollar } from '../../../fighters/no6tna/outfit/collar';
 import { LEFT_SLEEVE } from '../../../fighters/no6tna/outfit/sleeves';
 import { SLEEVE_LEAN } from '../../../fighters/no6tna/outfit/t-shirt';
 import { lerp, smoothstep, type Vec3 } from '../../../geometry/sdf';
@@ -73,11 +74,18 @@ const toSleeveEnd = (flat: Node<'vec3'>): Node<'float'> => {
   return float(LEFT_SLEEVE).sub(flat.xy.sub(vec2(x, y)).dot(vec2(SLEEVE_LEAN, -Math.sqrt(1 - SLEEVE_LEAN ** 2))));
 };
 
+/** The same from the top of its neckband. */
+const toCollar = (flat: Node<'vec3'>): Node<'float'> => {
+  const middle = aboveCollar(0, 0, 0);
+  const rises = vec3(aboveCollar(1, 0, 0) - middle, aboveCollar(0, 1, 0) - middle, aboveCollar(0, 0, 1) - middle);
+  return vec3(flat.x.abs(), flat.yz).dot(rises).add(middle).negate();
+};
+
 /** Long and light on his feet, in a loose T-shirt. */
 export const NO6TNA: Part = {
   shape: { tall: 1.03, head: 1.27, hands: 1.18, calmFolds: 1 },
   head: HEAD,
   skin: HEAD.skin.skin,
-  // The thin edge of his loose sleeve would show every unevenness.
-  roomy: (flat) => fade(0.002, 0.03, toSleeveEnd(flat)).mul(0.005),
+  // The thin edges of his sleeve and his neckband would show every unevenness.
+  roomy: (flat) => fade(0.002, 0.03, min(toSleeveEnd(flat), toCollar(flat))).mul(0.005),
 };
