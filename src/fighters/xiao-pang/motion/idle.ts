@@ -1,5 +1,6 @@
 import { wave, type Idle, type Sway } from '../../../character/motion/idle';
 import type { PartialPose } from '../../../character/rig/pose';
+import { EASY } from './moves/at-ease';
 
 const STILL: PartialPose = {
   hips: [0, -0.001, 0], hipsTurn: [0.003, 0.014, 0], torsoTurn: [0, 0.023, 0.007], neckTurn: [0, -0.017, 0], headTurn: [0.011, -0.018, 0.011],
@@ -54,4 +55,4 @@ const weary: Sway = (time) => {
   };
 };
 
-export const IDLE: Idle = { still: STILL, fresh, weary };
+export const IDLE: Idle = { still: STILL, fresh, weary, easy: EASY };

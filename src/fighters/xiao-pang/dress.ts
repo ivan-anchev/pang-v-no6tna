@@ -14,7 +14,7 @@ import { createCashmereMaterial, type CashmereMaker } from './cloth/cashmere';
 import { Clothes, ZIP_METAL } from './cloth/clothes';
 import { Zip } from './outfit/zip';
 import type { Parts } from './parts';
-import { createIqos } from './props/iqos';
+import { Iqos } from './props/iqos';
 import { createAerosol } from './props/aerosol';
 
 /** The cashmere set, white T-shirt and charcoal trainers, with the IQOS in his left hand and its vapour in front of him. */
@@ -30,12 +30,13 @@ export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Pro
   for (const laces of [parts.shoeLacesL, parts.shoeLacesR]) wear(laces, materials.laces);
   for (const foam of [parts.shoeMidsoleL, parts.shoeMidsoleR]) wear(foam, materials.foam);
   for (const rubber of [parts.shoeOutsoleL, parts.shoeOutsoleR]) wear(rubber, materials.rubber);
-  rig.bones.handL.add(createIqos());
+  const iqos = new Iqos();
+  rig.bones.handL.add(iqos.object);
 
   const [clothes, zip, vapour] = [new Clothes(renderer, parts, rig, createCashmere), new Zip(parts.zipSlider, materials.zip), createAerosol()];
   return {
     loose: [clothes.object, zip.object, vapour.object],
-    followers: [fist, clothes, zip, vapour],
+    followers: [fist, iqos, clothes, zip, vapour],
     sunglasses: createSunglasses(parts, materials),
     seenClose: (close) => clothes.seenClose(close),
   };
