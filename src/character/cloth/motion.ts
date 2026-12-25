@@ -1,7 +1,7 @@
 import { Matrix4 } from 'three';
 import type { ComputeNode, Node, UniformArrayNode } from 'three/webgpu';
 import {
-  Fn, If, Loop, abs, clamp, dot, float, instanceIndex, length, max, min, mix, select, smoothstep, tanh, uint, uniform, uniformArray, vec3, vec4,
+  Fn, If, Loop, abs, clamp, dot, exp, float, instanceIndex, length, log, max, min, mix, select, smoothstep, tanh, uint, uniform, uniformArray, vec3, vec4,
 } from 'three/tsl';
 import type { BodyPart } from '../body/body-part';
 import { BONE_NAMES } from '../rig/skeleton';
@@ -30,6 +30,11 @@ const CLEARANCE = { own: 0.005, other: 0.014 };
  * draped. It is let that close again here, up to this many metres, or the two would push it to and fro.
  */
 const SQUEEZED = 0.035;
+/**
+ * His trunk is a stack of round shapes with valleys in between. Cloth is kept off them as if they were filled in, over about
+ * this many metres, or a jacket he throws himself into would show every one of them.
+ */
+const VALLEYS = 0.02;
 /** Furthest a vertex is moved out of his body at once: one that is deep inside is eased out, not thrown. */
 const EASED_OUT = 0.02;
 /** Nothing he wears moves faster than this, in metres a second. */
@@ -79,7 +84,7 @@ export class ClothMotion {
   private readonly drop: ComputeNode;
   private readonly steps: Step[] = [];
 
-  constructor(worn: readonly WornGarment[], private readonly cloth: ClothLayout, private readonly wearerBody: readonly BodyPart[], memory: ClothMemory) {
+  constructor(worn: readonly WornGarment[], private readonly cloth: ClothLayout, wearerBody: readonly BodyPart[], memory: ClothMemory) {
     const { count } = cloth;
     this.body = new BodyShapes(wearerBody);
     [this.bodyNow, this.bodyBefore] = [uniformArray<'vec4'>(this.body.now, 'vec4'), uniformArray<'vec4'>(this.body.before, 'vec4')];
@@ -206,6 +211,23 @@ export class ClothMotion {
     })().compute(this.cloth.count);
   }
 
+  /** One round shape of his body at a moment of the frame, for cloth on `limb` with `underneath` tenths of a millimetre of clothes below it. */
+  private shapeAt(i: Node<'uint'>, moment: Node<'float'>, underneath: Node<'uint'>, limb: Node<'float'>) {
+    const slot = i.mul(PER_PART).toVar();
+    const endAt = (offset: number) => mix(this.bodyBefore.element(slot.add(offset)), this.bodyNow.element(slot.add(offset)), moment).toVar();
+    const [start, end] = [endAt(0), endAt(1)];
+    const { x: partLimb, y: underTrousers, z: sparesLegs } = this.bodyNow.element(slot.add(2));
+    const axis = end.xyz.sub(start.xyz).toVar();
+    const clearance = select(abs(partLimb.sub(limb)).lessThan(0.5), float(CLEARANCE.own), float(CLEARANCE.other)).add(underTrousers.mul(float(underneath)).mul(1e-4));
+    const from = (point: Node<'vec3'>): Contact => {
+      const along = clamp(dot(point.sub(start.xyz), axis).div(dot(axis, axis)), 0, 1).toVar();
+      const out = point.sub(start.xyz.add(axis.mul(along))).toVar();
+      const distance = max(length(out), 1e-5).toVar();
+      return { way: out.div(distance), inside: mix(start.w, end.w, along).add(clearance).sub(distance) };
+    };
+    return { from, minded: sparesLegs.lessThan(0.5).or(limb.lessThan(2.5)) };
+  }
+
   /** Keeps each vertex within its garment's give and outside his body, and notes how fast it got there. */
   private keepOffBody(from: Node<'float'>, to: Node<'float'>): ComputeNode {
     return Fn(() => {
@@ -214,26 +236,21 @@ export class ClothMotion {
       const hangs = mix(this.hungBefore.element(instanceIndex).xyz, this.hanging.element(instanceIndex).xyz, to).toVar();
       const place = hangs.add(withinGive(here.xyz.sub(hangs).toVar(), give)).toVar();
       If(here.w.greaterThan(0.5), () => {
-        const underneath = float(this.spans.element(instanceIndex).w).mul(1e-4).toVar();
-        Loop(this.wearerBody.length, ({ i }) => {
-          const slot = i.mul(PER_PART).toVar();
-          const endAt = (offset: number) => mix(this.bodyBefore.element(slot.add(offset)), this.bodyNow.element(slot.add(offset)), to).toVar();
-          const [start, end] = [endAt(0), endAt(1)];
-          const { x: partLimb, y: underTrousers, z: sparesLegs } = this.bodyNow.element(slot.add(2));
-          const axis = end.xyz.sub(start.xyz).toVar();
-          const clearance = select(abs(partLimb.sub(limb)).lessThan(0.5), float(CLEARANCE.own), float(CLEARANCE.other)).add(underTrousers.mul(underneath));
-          const outFrom = (point: Node<'vec3'>) => {
-            const along = clamp(dot(point.sub(start.xyz), axis).div(dot(axis, axis)), 0, 1).toVar();
-            const out = point.sub(start.xyz.add(axis.mul(along))).toVar();
-            const distance = max(length(out), 1e-5).toVar();
-            return { way: out.div(distance), inside: mix(start.w, end.w, along).add(clearance).sub(distance) };
-          };
-          const { way, inside } = outFrom(place);
-          const minds = sparesLegs.lessThan(0.5).or(limb.lessThan(2.5));
-          If(inside.greaterThan(0).and(minds), () => {
-            const squeezed = clamp(outFrom(hangs).inside, 0, SQUEEZED);
+        const shapeAt = (i: Node<'uint'>) => this.shapeAt(i, to, this.spans.element(instanceIndex).w, limb);
+        const pushOut = ({ way, inside }: Contact, hangsInside: () => Node<'float'>) => {
+          If(inside.greaterThan(0), () => {
+            const squeezed = clamp(hangsInside(), 0, SQUEEZED);
             place.addAssign(way.mul(clamp(inside.sub(squeezed), 0, EASED_OUT)));
           });
+        };
+        const trunkFrom = (point: Node<'vec3'>) => filledIn((each) => Loop(this.body.trunk, ({ i }) => {
+          const { from: outFrom, minded } = shapeAt(uint(i));
+          each(outFrom(point), minded);
+        }));
+        pushOut(trunkFrom(place), () => trunkFrom(hangs).inside);
+        Loop({ start: uint(this.body.trunk), end: uint(this.body.count), type: 'uint' }, ({ i }) => {
+          const { from: outFrom } = shapeAt(i);
+          pushOut(outFrom(place), () => outFrom(hangs).inside);
         });
       });
       const speed = place.sub(this.started.element(instanceIndex).xyz).div(this.frame.mul(to.sub(from))).toVar();
@@ -241,6 +258,23 @@ export class ClothMotion {
       this.at.element(instanceIndex).assign(vec4(place, here.w));
     })().compute(this.cloth.count);
   }
+}
+
+/** How deep in his body a place is, less than 0 outside it, and which way is out. */
+interface Contact {
+  way: Node<'vec3'>;
+  inside: Node<'float'>;
+}
+
+/** Several round shapes as one, without the valleys where they meet. `visit` gives each of them, and whether it counts. */
+function filledIn(visit: (each: (contact: Contact, counts: Node<'bool'>) => void) => void): Contact {
+  const [out, total] = [vec3(0).toVar(), float(1e-20).toVar()];
+  visit(({ way, inside }, counts) => {
+    const share = select(counts, exp(inside.div(VALLEYS)), 0).toVar();
+    out.addAssign(way.mul(share));
+    total.addAssign(share);
+  });
+  return { way: out.div(max(length(out), 1e-20)), inside: log(total).mul(VALLEYS).toVar() };
 }
 
 /** Shortens how far cloth has strayed, gently from half its give on, so that it never quite reaches all of it. */

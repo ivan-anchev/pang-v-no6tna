@@ -6,6 +6,8 @@ import { switchFeet } from './rig/switched';
 export const FACINGS = ['left', 'right'] as const;
 export type Facing = (typeof FACINGS)[number];
 
+export const opposite = (facing: Facing): Facing => (facing === 'left' ? 'right' : 'left');
+
 /** Which way along the stage's x that is. */
 export const TOWARDS: Record<Facing, -1 | 1> = { left: -1, right: 1 };
 

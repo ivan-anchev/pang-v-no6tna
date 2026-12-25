@@ -91,7 +91,7 @@ export class Animator {
     this.legs.seek(legs, legsTime);
     this.hands.seek(hands, handsTime);
     const { footwork } = this.hands;
-    if (footwork?.seenThrough) this.legs.seekStrike(footwork, handsTime);
+    if (footwork) this.legs.seekAlong(footwork, handsTime);
     this.idleTime = legs === 'stand' || legs === 'crouch' ? legsTime : 0;
     this.heft.settle(this.bearing(), this.place);
   }
