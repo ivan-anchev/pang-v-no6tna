@@ -7,11 +7,11 @@ import { footsteps, type Course } from './courses';
 import { guardOnChest } from './thrown-leg';
 import type { Move } from './track';
 
-/** The ways he can take a blow. The `shut` ones land on his guard. A sweep takes his feet from under him, one that lands while he is `aloft` costs him his jump, and after a `knockout` he stays down. */
-export const REELS = ['head-light', 'head-heavy', 'body-light', 'body-heavy', 'legs-light', 'shut-light', 'shut-heavy', 'sweep', 'aloft', 'knockout', 'knockout-aloft'] as const;
+/** The ways he can take a blow. The `shut` ones land on his guard. A sweep takes his feet from under him, one that lands while he is `aloft` costs him his jump, and after a `knockout` he stays down: another one for a blow to his head, his body and his legs, and one out of the air. */
+export const REELS = ['head-light', 'head-heavy', 'body-light', 'body-heavy', 'legs-light', 'shut-light', 'shut-heavy', 'sweep', 'aloft', 'knockout-high', 'knockout-body', 'knockout-low', 'knockout-aloft'] as const;
 export type ReelName = (typeof REELS)[number];
-/** The ones he lands on his back from. */
-type FallName = Extract<ReelName, 'sweep' | 'aloft' | 'knockout' | 'knockout-aloft'>;
+/** The ones that take him off his feet. */
+type FallName = Extract<ReelName, 'sweep' | 'aloft' | `knockout-${string}`>;
 
 /** A blow as he feels it. */
 export interface Blow {
@@ -40,8 +40,10 @@ export interface Reel {
 /** On his feet, and down. A fall is the same from either. */
 export type Reels = Record<Exclude<ReelName, FallName>, Record<Exclude<Stance, 'airborne'>, Reel>> & Record<FallName, Reel>;
 
+const KNOCKED_OUT_BY = { head: 'knockout-high', chest: 'knockout-body', belly: 'knockout-body', legs: 'knockout-low' } as const satisfies Record<Zone, ReelName>;
+
 export function reelFrom(reels: Reels, { zone, force }: Blow, stance: Stance, effect: Effect['kind']): Reel {
-  if (effect === 'beaten') return stance === 'airborne' ? reels['knockout-aloft'] : reels.knockout;
+  if (effect === 'beaten') return stance === 'airborne' ? reels['knockout-aloft'] : reels[KNOCKED_OUT_BY[zone]];
   if (effect === 'falls') return zone === 'legs' ? reels.sweep : reels.aloft;
   if (stance === 'airborne') return reels.aloft;
   if (effect === 'guards') return reelNamed(reels, `shut-${force}`, stance);
@@ -53,7 +55,7 @@ export function reelNamed(reels: Reels, name: ReelName, stance: Exclude<Stance, 
   return isFall(name) ? reels[name] : reels[name][stance];
 }
 
-const isFall = (name: ReelName): name is FallName => name === 'sweep' || name === 'aloft' || name === 'knockout' || name === 'knockout-aloft';
+const isFall = (name: ReelName): name is FallName => name === 'sweep' || name === 'aloft' || name.startsWith('knockout-');
 
 /** A blow throws him about this long, in seconds. */
 const THROWN_FOR = 0.1;

@@ -5,6 +5,7 @@ import { footsteps } from '../../../../character/motion/courses';
 import { courseThrough, createRecoil } from '../../../../character/motion/track';
 import { GUARD } from '../guard';
 import { FALLS } from './falls';
+import { KNOCKOUTS } from './knockouts';
 import { lowBodyHeavy, lowHeadHeavy } from './low-reels';
 import { SHUT_REELS } from './shut';
 import { CROUCHED } from './stances';
@@ -138,4 +139,5 @@ export const REELS: Reels = {
   'legs-light': { standing: legsLight(GUARD, 1), low: legsLight(CROUCHED, 0.4) },
   ...SHUT_REELS,
   ...FALLS,
+  ...KNOCKOUTS,
 };

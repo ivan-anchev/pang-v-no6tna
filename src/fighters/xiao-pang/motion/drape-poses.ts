@@ -28,7 +28,7 @@ const swept = (facing: Facing): Posture[] => [0.2, 0.63, 0.91, 1.03].map((time) 
 /** As low as he goes when he is hit in a crouch: on his seat, and on one knee. */
 const knockedLow = (facing: Facing): Posture[] => (['head-heavy', 'body-heavy'] as const).map((name) => postureFacing(facing, 'L', during({ legs: 'crouch', reel: { name, time: 0.28 } }), GUARD));
 /** Knocked out: on his way down, and lying there. */
-const outCold = (facing: Facing): Posture[] => [0.34, 2].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'knockout', time } }), GUARD));
+const outCold = (facing: Facing): Posture[] => [0.34, 2].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'knockout-high', time } }), GUARD));
 const TO_THE_FLOOR = {
   sweptFacingRight: swept('right'),
   sweptFacingLeft: swept('left'),

@@ -1,3 +1,5 @@
+import { backOnChest, seenFromChest } from './motion/on-chest';
+import { armsAcross } from './rig/loose-arms';
 import type { Pose, Posture } from './rig/pose';
 import type { Side } from './rig/skeleton';
 import { switchFeet } from './rig/switched';
@@ -23,5 +25,11 @@ export type Foot = (typeof FEET)[number];
  * with that hand. `guard` is how he stands ready.
  */
 export function postureFacing(facing: Facing, guards: Side, pose: Pose, guard: Pose): Posture {
-  return { pose: LEADING_FOOT[facing] === guards ? pose : switchFeet(pose, guard), arms: pose };
+  return LEADING_FOOT[facing] === guards ? { pose, arms: pose } : { pose: switchFeet(pose, guard), arms: loosened(pose) };
+}
+
+/** Whichever arm hangs loose does what is written for that side of him, not for that hand. */
+function loosened(pose: Pose): Pose {
+  const [, loose] = pose.openR;
+  return loose === 0 ? pose : backOnChest(armsAcross(seenFromChest(pose), loose));
 }

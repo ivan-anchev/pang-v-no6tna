@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { FACINGS, TOWARDS, type Facing } from '../character/facing';
+import { nearness, type Capsule } from '../geometry/capsule';
+import type { Hit } from '../fight/referee';
+import { FRAME, bareFlesh, no6tna, xiaoPang, type Man } from './men';
+
+/** What can knock a man out, and what it does to him. */
+const BLOWS = {
+  'hit in the head': { rising: 0, blow: { zone: 'head', force: 'heavy', height: 'high' } },
+  'hit in the body': { rising: 0, blow: { zone: 'belly', force: 'heavy', height: 'high' } },
+  'swept off his feet': { rising: 0, blow: { zone: 'legs', force: 'heavy', height: 'low' } },
+  'caught in the air': { rising: 0.25, blow: { zone: 'chest', force: 'heavy', height: 'high' } },
+} as const satisfies Record<string, { rising: number; blow: Pick<Hit, 'zone' | 'force' | 'height'> }>;
+type Name = keyof typeof BLOWS;
+const NAMES = Object.keys(BLOWS) as Name[];
+
+/** One moment of a knockout, all his bare flesh as it is on the stage then. */
+class Seen {
+  constructor(readonly time: number, private readonly parts: ReadonlyMap<string, readonly Capsule[]>) {}
+
+  /** How high over the floor the lowest of some of him is, in metres. */
+  lowest(bones: RegExp): number {
+    return Math.min(...this.of(bones).flatMap(({ from, to, fromRadius, toRadius }) => [from[1] - fromRadius, to[1] - toRadius]));
+  }
+
+  /** How far some of him is from the nearest of some other. */
+  gap(bones: RegExp, others: RegExp): number {
+    return Math.min(...this.of(bones).flatMap((a) => this.of(others).map((b) => nearness(a, b).apart)));
+  }
+
+  private of(bones: RegExp): Capsule[] {
+    return [...this.parts].filter(([bone]) => bones.test(bone)).flatMap(([, shapes]) => shapes);
+  }
+}
+
+function knockOut(man: Man, facing: Facing, name: Name, across = 0): Seen[] {
+  const { rising, blow } = BLOWS[name];
+  man.takePlace(0, facing);
+  if (rising) man.press('jump');
+  man.advance(rising);
+  man.take({ by: 0, on: 1, ...blow, way: [-TOWARDS[facing], 0, across], at: [0, 0, 0] }, { kind: 'beaten' });
+  const bones = [...new Set(man.flesh.map(({ bone }) => bone))];
+  return Array.from({ length: Math.round(2.5 / FRAME) }, (_, frame) => {
+    man.advance(FRAME);
+    return new Seen((frame + 1) * FRAME, new Map(bones.map((bone) => [bone, bareFlesh(man, (of) => of === bone)])));
+  });
+}
+
+/** How far flesh is pressed flat by his weight, in metres. */
+const GIVES = 0.04;
+/** What counts as lying on something, with his clothes in between. */
+const RESTS = 0.03;
+
+describe.each([xiaoPang, no6tna])('$name is knocked out', (man) => {
+  describe.each(NAMES)('%s', (name) => {
+    it.each(FACINGS)('never goes through the floor, wherever it comes from, facing %s', (facing) => {
+      for (const across of [-0.6, 0, 0.6])
+        for (const seen of knockOut(man, facing, name, across)) expect(seen.lowest(/./), `${seen.time.toFixed(2)} s, across ${across}`).toBeGreaterThan(-GIVES);
+    });
+
+    it.each(FACINGS)('lies with all his weight on the floor and nothing in the air, facing %s', (facing) => {
+      const still = knockOut(man, facing, name).at(-1)!;
+      for (const part of [/^head/, /^hips/, /^(chest|clavicle|upperArm)/]) expect(still.lowest(part), String(part)).toBeLessThan(RESTS);
+      for (const side of ['L', 'R']) {
+        // Whatever isn't on the floor lies on the rest of him. A heel is as far below his ankle as his shoe is high.
+        const [arm, foot] = [new RegExp(`^(forearm|wristTwist)${side}`), new RegExp(`^(foot|toes)${side}`)];
+        expect(Math.min(still.lowest(arm), still.gap(arm, /^(hips|spine|belly|chest|paunch|thigh)/)), `arm ${side}`).toBeLessThan(RESTS);
+        expect(Math.min(still.lowest(foot), still.gap(foot, new RegExp(`^(foot|toes|shin)${side === 'L' ? 'R' : 'L'}`))), `foot ${side}`).toBeLessThan(0.07);
+      }
+    });
+
+    it('has his seat or his shoulders on the floor before his head', () => {
+      const moments = knockOut(man, 'right', name);
+      const down = (part: RegExp) => moments.find((seen) => seen.lowest(part) < RESTS)!.time;
+      expect(down(/^head/)).toBeGreaterThan(Math.min(down(/^hips/), down(/^(chest|clavicle|upperArm)/)) + 0.03);
+    });
+  });
+
+  it.each(NAMES.filter((name) => BLOWS[name].rising === 0))('%s: never lies flat on the air', (name) => {
+    for (const seen of knockOut(man, 'left', name))
+      if (Math.abs(seen.lowest(/^chest/) - seen.lowest(/^hips/)) < 0.12) expect(seen.lowest(/^hips/)).toBeLessThan(0.12);
+  });
+
+  it('falls another way for a blow to his head, his body and his legs, and one in the air', () => {
+    const lying = NAMES.map((name) => {
+      knockOut(man, 'right', name);
+      return man.onStage('head', [0, 1.7, 0]).concat(man.onStage('handL', [0.7, 1.4, 0]), man.onStage('shinL', [0.1, 0.5, 0]));
+    });
+    for (const [i, one] of lying.entries())
+      for (const other of lying.slice(i + 1)) expect(Math.max(...one.map((at, axis) => (axis % 3 === 0 ? 0 : Math.abs(at - other[axis]!))))).toBeGreaterThan(0.05);
+  });
+});
