@@ -41,7 +41,7 @@ def cloth(i, lasts, level, **how):
 add('face-light', -5, [[slap(i, 0.09, -3, above=350, below=5200), fist(i, 0.10, -4, below=420), dict(of='395356', start=0.03, lasts=0.12, level=-9, below=2600, pitch=1 + 0.05 * i)] for i in range(5)])
 add('face-heavy', -2, [[slap(i + 4, 0.13, -4, above=220, below=4200, pitch=0.8), weight(i, 0.17, -2, below=480), dict(of='209393', start=0.23, lasts=0.16, level=-6, below=3200, pitch=0.86 + 0.05 * i), dict(of='207824', start=0.12, lasts=0.24, level=-6, below=160, pitch=1.2)] for i in range(5)], drive=1.5)
 add('body-light', -6, [[thump(i, 0.18, -2, below=900, pitch=1.15), slap(i + 2, 0.12, -10, above=200, below=1700, pitch=0.62), cloth(i, 0.16, -13, above=500, below=6000)] for i in range(4)])
-add('body-heavy', -2, [[weight(i, 0.2, -2, below=620, pitch=0.9), dict(of='395357', start=0.07, lasts=0.2, level=-7, below=1600, pitch=0.8 + 0.05 * i), cloth(i, 0.28, -14, above=400, below=5000), dict(of='133282', start=0.09, lasts=0.24, level=-6, below=520)] for i in range(5)], drive=1.4)
+add('body-heavy', -2, [[slap(i + 2, 0.12, -6, above=350, below=3400, pitch=0.72), weight(i, 0.2, -2, below=620, pitch=0.9), dict(of='395357', start=0.07, lasts=0.2, level=-7, below=1600, pitch=0.8 + 0.05 * i), cloth(i, 0.28, -14, above=400, below=5000), dict(of='133282', start=0.09, lasts=0.24, level=-6, below=520)] for i in range(5)], drive=1.4)
 add('legs-light', -7, [[slap(i + 1, 0.11, -4, above=180, below=3000, pitch=0.86), thump(i, 0.14, -4, below=600, pitch=1.3)] for i in range(4)])
 add('legs-heavy', -3, [[slap(i + 5, 0.15, -4, above=140, below=2700, pitch=0.7), weight(i, 0.17, -3, below=520), cloth(i, 0.2, -16, above=500, below=6000)] for i in range(4)], drive=1.3)
 add('guard-light', -9, [[slap(i + 3, 0.09, -5, above=250, below=2300, pitch=0.76), fist(i, 0.09, -5, below=380), cloth(i, 0.14, -11, above=600, below=7000)] for i in range(4)])
@@ -51,8 +51,8 @@ add('last-blow', -1, [[slap(i, 0.16, -4, above=200, below=4600, pitch=0.74), wei
 
 # A limb through the air.
 add('swing-light', -15, [[dict(of=of, start=start, lasts=0.22, level=0, above=140, below=5000, fade_in=0.03)] for of, start in [('395342', 0.04), ('395341', 0.02), ('395339', 0.02), ('395353', 0.01), ('395352', 0.01), ('395368', 0.02)]])
-add('swing-heavy', -10, [[dict(of=of, start=start, lasts=0.27, level=0, above=90, below=3200, pitch=0.78, fade_in=0.05)] for of, start in [('60002', 0.01), ('60013', 0.01), ('60009', 0.01), ('353048', 0.0), ('59994', 0.01)]])
-add('swing-leg', -8, [[dict(of=of, start=start, lasts=0.27, level=0, above=70, below=2300, pitch=0.6, fade_in=0.05), cloth(i, 0.35, -13, above=300, below=4000)] for i, (of, start) in enumerate([('60003', 0.01), ('60007', 0.01), ('60009', 0.01), ('60022', 0.54)])])
+add('swing-heavy', -13, [[dict(of=of, start=start, lasts=0.27, level=0, above=260, below=4200, pitch=0.9, fade_in=0.05)] for of, start in [('60002', 0.01), ('60013', 0.01), ('60009', 0.01), ('353048', 0.0), ('59994', 0.01)]])
+add('swing-leg', -11, [[dict(of=of, start=start, lasts=0.27, level=0, above=200, below=3200, pitch=0.75, fade_in=0.05), cloth(i, 0.35, -13, above=300, below=4000)] for i, (of, start) in enumerate([('60003', 0.01), ('60007', 0.01), ('60009', 0.01), ('60022', 0.54)])])
 add('cloth', -20, [[cloth(i, 0.34, 0, above=350, below=6500)] for i in range(5)])
 
 # Trainers on paving. Xiao Pang's come down with more on them.
