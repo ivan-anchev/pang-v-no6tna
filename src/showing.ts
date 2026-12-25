@@ -1,6 +1,6 @@
 import type { PerspectiveCamera, Scene } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import { AS_HE_IS, type Fighter } from './character';
+import type { Fighter } from './character';
 import type { Look } from './looks';
 import { Wardrobe } from './looks/wardrobe';
 import type { Picture } from './stage/picture';
@@ -42,8 +42,6 @@ export class Showing {
 
   /** Lets go of what was made to draw a fighter in each look. Call before he is disposed of. */
   forget(fighter: Fighter): void {
-    // First his own head back, which was drawn in other looks too.
-    fighter.takeShape(AS_HE_IS);
     this.wardrobe.undress(fighter.object);
   }
 

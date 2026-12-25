@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { clamp, lerp, smoothstep, type Vec3 } from '../../../geometry/sdf';
-import { add, blend, cross, dot, normalize, scale, sub } from '../../../geometry/vec';
+import { add, blend, cross, dot, length, normalize, scale, sub } from '../../../geometry/vec';
 import { createRandom } from '../../../geometry/noise';
+import { vertexNormals } from '../../../geometry/topology';
 
 /** Hairs that locks are modelled along, each as many points as `steps`, in head space. Any number of them from the start is an even sample. */
 export interface Hairs {
@@ -69,16 +70,12 @@ const columnsOf = ({ width }: LockSize) => (width < 0.12 ? 3 : 5);
  */
 export function modelLocks(hairs: Hairs, cutting: Cutting): BufferGeometry {
   const { sizes, rows, even, fade = 0, grey = () => 0, fuller = () => 0, sway = 0, soft } = cutting;
-  const kept = keptOf(hairs, cutting);
-  const locks = sizes.flatMap((size, i) => pickApart(hairs, size.apart, i, kept).map((hair) => ({ hair, size, columns: columnsOf(size) })));
+  const roots = rootsOf(hairs, cutting);
+  const locks = sizes.flatMap((size, i) => pickApart(roots, size.apart, i, (hair) => keepsClose(hairs, hair, cutting)).map((hair) => ({ hair, size, columns: columnsOf(size) })));
   const usual = scale(locks.reduce<Vec3>((sum, { hair }) => add(sum, hairs.colour(hair)), [0, 0, 0]), 1 / Math.max(1, locks.length));
   const count = locks.reduce((sum, { columns }) => sum + rows * columns, 0);
-  const attributes = {
-    position: new BufferAttribute(new Float32Array(count * 3), 3), tangent: new BufferAttribute(new Float32Array(count * 4), 4),
-    aLock: new BufferAttribute(new Float32Array(count * 3), 3), aTint: new BufferAttribute(new Float32Array(count * 3), 3),
-    aShare: new BufferAttribute(new Float32Array(count), 1),
-  };
-  const outwards = new Float32Array(count * 3);
+  const [positions, tangents, onLock] = [new Float32Array(count * 3), new Float32Array(count * 4), new Float32Array(count * 3)];
+  const [tints, shares, outwards] = [new Float32Array(count * 3), new Float32Array(count), new Float32Array(count * 3)];
   const moved: Float32Array[] = [];
   const random = createRandom(23);
   const indices = new Uint32Array(locks.reduce((sum, { columns }) => sum + (rows - 1) * (columns - 1) * 6, 0));
@@ -99,18 +96,23 @@ export function modelLocks(hairs: Hairs, cutting: Cutting): BufferGeometry {
       for (let column = 0; column < columns; column++) {
         const across = (2 * column) / (columns - 1) - 1;
         const back = 1 - across * across;
-        const place = add(at, add(scale(side, (across * wide * full) / 2 + swayed), scale(out, off + (back - 0.35) * size.thickness * full)));
-        attributes.position.setXYZ(point, ...place);
-        attributes.tangent.setXYZW(point, ...way, 1);
-        attributes.aLock.setXYZ(point, number + (across + 1) / 2, along, back);
-        attributes.aTint.setXYZ(point, ...tint);
-        attributes.aShare.setX(point, share);
-        outwards.set(out, point * 3);
+        const [aside, up] = [(across * wide * full) / 2 + swayed, off + (back - 0.35) * size.thickness * full];
+        for (let axis = 0; axis < 3; axis++) {
+          const i = point * 3 + axis;
+          positions[i] = at[axis]! + side[axis]! * aside + out[axis]! * up;
+          tangents[point * 4 + axis] = way[axis]!;
+          tints[i] = tint[axis]!;
+          outwards[i] = out[axis]!;
+        }
+        tangents[point * 4 + 3] = 1;
+        onLock[point * 3] = number + (across + 1) / 2;
+        onLock[point * 3 + 1] = along;
+        onLock[point * 3 + 2] = back;
+        shares[point] = share;
         moving?.forEach((move, i) => (moved[i] ??= new Float32Array(count * 3)).set(move, point * 3));
         if (row > 0 && column > 0) {
           const [here, before] = [point, point - columns];
-          indices.set([before - 1, before, here - 1, before, here, here - 1], corner);
-          corner += 6;
+          for (const each of [before - 1, before, here - 1, before, here, here - 1]) indices[corner++] = each;
         }
         point++;
       }
@@ -118,32 +120,45 @@ export function modelLocks(hairs: Hairs, cutting: Cutting): BufferGeometry {
   });
   const geometry = new BufferGeometry();
   geometry.setIndex(new BufferAttribute(indices, 1));
-  for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
-  geometry.computeVertexNormals();
-  soften(geometry.getAttribute('normal') as BufferAttribute, outwards, soft);
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(softened(vertexNormals(positions, indices), outwards, soft), 3));
+  geometry.setAttribute('tangent', new BufferAttribute(tangents, 4));
+  geometry.setAttribute('aLock', new BufferAttribute(onLock, 3));
+  geometry.setAttribute('aTint', new BufferAttribute(tints, 3));
+  geometry.setAttribute('aShare', new BufferAttribute(shares, 1));
   geometry.morphTargetsRelative = true;
   if (hairs.moves) geometry.morphAttributes['position'] = moved.map((move) => new BufferAttribute(move, 3));
   return geometry;
 }
 
-/** Says which hairs may have a lock. */
-function keptOf(hairs: Hairs, { cover = () => 1, astray = Infinity, longest = Infinity }: Cutting): (hair: number) => boolean {
+/** Where every hair grows that may have a lock there, and nothing for the others. */
+function rootsOf(hairs: Hairs, { cover = () => 1 }: Cutting): (Vec3 | null)[] {
   const random = createRandom(5);
-  const luck = Float32Array.from({ length: hairs.count }, random);
-  return (hair) => {
-    const [root, out] = [hairs.at(hair, 0), hairs.outwards(hair, 0)];
-    if (luck[hair]! >= cover(root) || Math.hypot(...sub(hairs.at(hair, hairs.steps - 1), root)) > longest) return false;
-    for (let step = 1; step < hairs.steps; step++) if (dot(sub(hairs.at(hair, step), root), out) > astray) return false;
-    return true;
-  };
+  return Array.from({ length: hairs.count }, (_, hair) => {
+    const [luck, root] = [random(), hairs.at(hair, 0)];
+    return luck < cover(root) ? root : null;
+  });
 }
 
-/** Turns every normal a `share` of the way outwards. */
-function soften(normals: BufferAttribute, outwards: Float32Array, share: number): void {
-  for (let i = 0; i < normals.count; i++) {
-    const own: Vec3 = [normals.getX(i), normals.getY(i), normals.getZ(i)];
-    normals.setXYZ(i, ...normalize(blend(own, [outwards[i * 3]!, outwards[i * 3 + 1]!, outwards[i * 3 + 2]!], share)));
+/** Whether a hair goes no further from its root, and from the skin it grows on, than it may. */
+function keepsClose(hairs: Hairs, hair: number, { astray = Infinity, longest = Infinity }: Cutting): boolean {
+  const [root, out] = [hairs.at(hair, 0), hairs.outwards(hair, 0)];
+  if (length(sub(hairs.at(hair, hairs.steps - 1), root)) > longest) return false;
+  for (let step = 1; step < hairs.steps; step++) if (dot(sub(hairs.at(hair, step), root), out) > astray) return false;
+  return true;
+}
+
+/** `normals` with each turned a `share` of the way `outwards`. */
+function softened(normals: Float32Array, outwards: Float32Array, share: number): Float32Array {
+  const soft = new Float32Array(normals.length);
+  for (let i = 0; i < soft.length; i += 3) {
+    const x = lerp(normals[i]!, outwards[i]!, share), y = lerp(normals[i + 1]!, outwards[i + 1]!, share), z = lerp(normals[i + 2]!, outwards[i + 2]!, share);
+    const long = Math.sqrt(x * x + y * y + z * z) || 1;
+    soft[i] = x / long;
+    soft[i + 1] = y / long;
+    soft[i + 2] = z / long;
   }
+  return soft;
 }
 
 interface LinePoint {
@@ -175,23 +190,28 @@ function pointAlong(hairs: Hairs, hair: number, share: number): { at: Vec3; out:
   return { at: add(from, scale(sub(to, from), beyond)), out: hairs.outwards(hair, step) };
 }
 
-/** Hairs whose roots are at least so far `apart`, starting from a different one each `round`. */
-function pickApart(hairs: Hairs, apart: number, round: number, kept: (hair: number) => boolean): number[] {
+/** Hairs that are `fit` for it and whose `roots` are at least so far `apart`, starting from a different one each `round`. */
+function pickApart(roots: readonly (Vec3 | null)[], apart: number, round: number, fit: (hair: number) => boolean): number[] {
   const boxes = new Map<number, Vec3[]>();
-  const keyOf = (x: number, y: number, z: number) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512;
+  const isTaken = ([x, y, z]: Vec3, box: number): boolean => {
+    for (const other of boxes.get(box) ?? NONE) if ((x - other[0]) ** 2 + (y - other[1]) ** 2 + (z - other[2]) ** 2 < apart * apart) return true;
+    return false;
+  };
   const picked: number[] = [];
-  for (let i = 0; i < hairs.count; i++) {
-    const hair = (i + round * 997) % hairs.count;
-    if (!kept(hair)) continue;
-    const root = hairs.at(hair, 0);
-    const [x, y, z] = [Math.floor(root[0] / apart), Math.floor(root[1] / apart), Math.floor(root[2] / apart)];
-    let free = true;
-    for (let dx = -1; free && dx <= 1; dx++) for (let dy = -1; free && dy <= 1; dy++) for (let dz = -1; free && dz <= 1; dz++)
-      free = !boxes.get(keyOf(x + dx, y + dy, z + dz))?.some((other) => Math.hypot(...sub(root, other)) < apart);
-    if (!free) continue;
-    const key = keyOf(x, y, z);
-    boxes.set(key, [...(boxes.get(key) ?? []), root]);
+  for (let i = 0; i < roots.length; i++) {
+    const hair = (i + round * 997) % roots.length;
+    const root = roots[hair];
+    if (!root) continue;
+    const box = (Math.floor(root[0] / apart) * 1024 + Math.floor(root[1] / apart)) * 1024 + Math.floor(root[2] / apart);
+    if (AROUND.some((step) => isTaken(root, box + step)) || !fit(hair)) continue;
+    const here = boxes.get(box);
+    if (here) here.push(root);
+    else boxes.set(box, [root]);
     picked.push(hair);
   }
   return picked;
 }
+
+const NONE: readonly Vec3[] = [];
+/** How far a box and those round it are apart in number, the nearest first: that is where another lock usually is. */
+const AROUND = [0, -1, 1].flatMap((x) => [0, -1, 1].flatMap((y) => [0, -1, 1].map((z) => (x * 1024 + y) * 1024 + z)));

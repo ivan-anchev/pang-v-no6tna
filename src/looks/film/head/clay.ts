@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { Vec3 } from '../../../geometry/sdf';
+import { vertexNormals } from '../../../geometry/topology';
 
 /** A surface as something to be modelled: every place on it once, however many vertices share it, and which places are next to it. */
 export class Clay {
@@ -22,7 +23,13 @@ export class Clay {
   static of(geometry: BufferGeometry): Clay {
     const positions = geometry.getAttribute('position').array;
     const { placeOf, vertices } = firstInEachPlace(positions);
-    const gather = (values: ArrayLike<number>) => Float32Array.from({ length: vertices.length * 3 }, (_, i) => values[vertices[Math.floor(i / 3)]! * 3 + (i % 3)]!);
+    const gather = (values: ArrayLike<number>) => {
+      const gathered = new Float32Array(vertices.length * 3);
+      vertices.forEach((vertex, place) => {
+        for (let axis = 0; axis < 3; axis++) gathered[place * 3 + axis] = values[vertex * 3 + axis]!;
+      });
+      return gathered;
+    };
     const moves = (geometry.morphAttributes['position'] ?? []).map(({ array }) => gather(array));
     return new Clay(gather(positions), moves, Uint32Array.from(geometry.index!.array, (vertex) => placeOf[vertex]!), placeOf);
   }
@@ -57,37 +64,20 @@ export class Clay {
 
   /** The way every place faces when they are `at`. */
   normals(at: Float32Array): Float32Array {
-    const normals = new Float32Array(at.length);
-    for (let t = 0; t < this.corners.length; t += 3) {
-      const [a, b, c] = [this.corners[t]! * 3, this.corners[t + 1]! * 3, this.corners[t + 2]! * 3];
-      const [ux, uy, uz] = [at[b]! - at[a]!, at[b + 1]! - at[a + 1]!, at[b + 2]! - at[a + 2]!];
-      const [vx, vy, vz] = [at[c]! - at[a]!, at[c + 1]! - at[a + 1]!, at[c + 2]! - at[a + 2]!];
-      const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-      for (const corner of [a, b, c]) {
-        normals[corner]! += x;
-        normals[corner + 1]! += y;
-        normals[corner + 2]! += z;
-      }
-    }
-    for (let i = 0; i < normals.length; i += 3) {
-      const length = Math.hypot(normals[i]!, normals[i + 1]!, normals[i + 2]!) || 1;
-      for (let axis = 0; axis < 3; axis++) normals[i + axis]! /= length;
-    }
-    return normals;
+    return vertexNormals(at, this.corners);
   }
 }
 
 function firstInEachPlace(positions: ArrayLike<number>): { placeOf: Uint32Array; vertices: number[] } {
-  const known = new Map<number, number>();
+  const places = new Map<number, number>();
   const vertices: number[] = [];
+  const thousandths = (i: number) => Math.round((positions[i]! + 50) * 1000);
   const placeOf = Uint32Array.from({ length: positions.length / 3 }, (_, vertex) => {
-    const key = [0, 1, 2].reduce((sum, axis) => sum * 2 ** 17 + Math.round((positions[vertex * 3 + axis]! + 50) * 1000), 0);
-    const place = known.get(key) ?? vertices.length;
-    if (place === vertices.length) {
-      known.set(key, place);
-      vertices.push(vertex);
-    }
-    return place;
+    const key = (thousandths(vertex * 3) * 2 ** 17 + thousandths(vertex * 3 + 1)) * 2 ** 17 + thousandths(vertex * 3 + 2);
+    const known = places.get(key);
+    if (known !== undefined) return known;
+    places.set(key, vertices.length);
+    return vertices.push(vertex) - 1;
   });
   return { placeOf, vertices };
 }

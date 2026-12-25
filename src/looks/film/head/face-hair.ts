@@ -16,8 +16,14 @@ export function onto({ before, clay, paint }: ModelledFace): (hairs: Hairs) => H
   const nearest = new Nearest(before);
   const read = (values: Float32Array, place: number): Vec3 => [values[place * 3]!, values[place * 3 + 1]!, values[place * 3 + 2]!];
   const shifts = clay.at.map((value, i) => value - before[i]!);
+  const known = new Map<Hairs, Uint32Array>();
+  const placesOf = (hairs: Hairs) => {
+    const places = known.get(hairs) ?? Uint32Array.from({ length: hairs.count }, (_, hair) => nearest.to(hairs.at(hair, 0)));
+    known.set(hairs, places);
+    return places;
+  };
   return (hairs) => {
-    const places = Uint32Array.from({ length: hairs.count }, (_, hair) => nearest.to(hairs.at(hair, 0)));
+    const places = placesOf(hairs);
     return {
       count: hairs.count,
       steps: hairs.steps,

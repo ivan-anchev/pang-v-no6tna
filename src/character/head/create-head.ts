@@ -8,7 +8,6 @@ import type { Follower } from '../following';
 import { coarserTriangles } from '../../geometry/coarser';
 import { disposeOf } from '../dispose-of';
 import { createHair } from '../hair/create-hair';
-import { letPageDraw } from '../let-page-draw';
 import { HairOnFace } from '../materials/hair';
 import { createSkinMaterial } from '../materials/skin';
 import { skinRelief } from '../materials/textures';
@@ -30,88 +29,91 @@ interface HeadParts {
   eyes: readonly Object3D[];
   /** Everything else, his eyes too, in head space. */
   fittings: Group;
+  /** Shows what is too fine to be seen from far off, or leaves it out. */
+  seenClose?: (close: boolean) => void;
 }
 
+/** Adds a skin to his body and ties it to his bones. */
 type Wear = (skin: BufferGeometry, material: Material) => SkinnedMesh;
 
-/** Puts a head together, piece by piece so that the page never stands still for long. `wear` ties its skin to his bones. */
-export async function createHead(likeness: Likeness, look: HeadLook, wear: Wear): Promise<Head> {
+/** `wear` ties the skin of his head to his bones. */
+export function createHead(likeness: Likeness, look: HeadLook, wear: Wear): Head {
   const cheeks = new Swing(look.space, look.cheeks);
-  const skin = wear(bindSkin(likeness.skin, look), createSkinMaterial(skinRelief('face'), {
-    face: { ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) },
-  }));
-  const detail = new Detail(skin.geometry, coarserSkin(skin.geometry));
-  const eyes: Mesh[] = [];
-  for (const anchor of likeness.eyes) {
-    await letPageDraw();
-    eyes.push(placeEyeball(anchor, look.eyes));
-  }
-  await letPageDraw();
-  const insideMouth = new Group().add(
-    new Mesh(likeness.teeth, new MeshPhysicalMaterial({ color: BEHIND_HIS_LIPS, roughness: 0.5, envMapIntensity: 0.2 })),
-    new Mesh(likeness.gums, new MeshPhysicalMaterial({ color: 0x5a2522, roughness: 0.4 })),
-  );
   const { regions, worn, followers } = look.createHair(cheeks);
   const onFace = new HairOnFace();
-  const hair = Object.entries(regions).map(([region, hairLook]) => {
-    const strands = likeness.strands[region];
-    if (!strands) throw new Error(`hair.pack has no "${region}"; run \`pnpm pack-hair\` again`);
-    return createHair(region, strands, hairLook, onFace);
-  });
+  const makeOwn = (): HeadParts => {
+    const skin = wear(bindSkin(likeness.skin, look), createSkinMaterial(skinRelief('face'), {
+      face: { ...likeness, cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) },
+    }));
+    const detail = new Detail(skin.geometry, coarserSkin(skin.geometry));
+    const eyes = likeness.eyes.map((anchor) => placeEyeball(anchor, look.eyes));
+    const insideMouth = new Group().add(
+      new Mesh(likeness.teeth, new MeshPhysicalMaterial({ color: BEHIND_HIS_LIPS, roughness: 0.5, envMapIntensity: 0.2 })),
+      new Mesh(likeness.gums, new MeshPhysicalMaterial({ color: 0x5a2522, roughness: 0.4 })),
+    );
+    const hair = Object.entries(regions).map(([region, hairLook]) => {
+      const strands = likeness.strands[region];
+      if (!strands) throw new Error(`hair.pack has no "${region}"; run \`pnpm pack-hair\` again`);
+      return createHair(region, strands, hairLook, onFace);
+    });
+    const seenClose = (close: boolean) => {
+      detail.show(close);
+      insideMouth.visible = close;
+    };
+    return { skins: [skin], eyes, fittings: new Group().add(...eyes, insideMouth, ...hair, ...worn), seenClose };
+  };
   const carries = Object.fromEntries(Object.entries(regions).map(([region, { carry }]) => [region, carry]));
-  const own = { skins: [skin], eyes, fittings: new Group().add(...eyes, insideMouth, ...hair, ...worn) };
-  return new Head({ likeness, look, carries }, own, { wear, trailing: [cheeks, onFace, ...followers], fineDetail: { detail, insideMouth } });
+  return new Head({ likeness, look, carries }, makeOwn, wear, [cheeks, onFace, ...followers]);
 }
 
-/** His head, which a look can swap for one of its own. */
+/** His head, which a look can swap for one of its own. Neither is there until `model` first asks for it, as each takes a while to make. */
 export class Head {
   /** Everything on it that isn't skin, in head space, to hang on his head bone. */
   readonly object: Group;
   readonly followers: readonly Follower[];
-  private readonly face: Face;
-  private readonly body: Object3D;
-  private readonly models = new Map<Remodelling, HeadParts>();
-  private shown: HeadParts;
+  private readonly face = new Face({ skins: [], eyes: [] });
+  /** Every head he has had, his own under `null`. */
+  private readonly made = new Map<Remodelling | null, HeadParts>();
+  private shown: HeadParts | null = null;
+  private close = true;
 
-  constructor(
-    private readonly his: OwnHead,
-    private readonly own: HeadParts,
-    private readonly made: { wear: Wear; trailing: readonly Follower[]; fineDetail: { detail: Detail; insideMouth: Object3D } },
-  ) {
-    this.shown = own;
-    this.body = own.skins[0]!.parent!;
-    this.object = his.look.space.groupOn('head').add(own.fittings);
-    this.face = new Face(own);
-    this.followers = [this.face, ...made.trailing];
+  constructor(private readonly his: OwnHead, private readonly makeOwn: () => HeadParts, private readonly wear: Wear, trailing: readonly Follower[]) {
+    this.object = his.look.space.groupOn('head');
+    this.followers = [this.face, ...trailing];
   }
 
-  /** Gives him the head that `remodelling` makes of his own, or his own back. */
+  /** Gives him the head that `remodelling` makes of his own, or his own. */
   model(remodelling: Remodelling | null): void {
-    const next = remodelling ? this.modelled(remodelling) : this.own;
+    const next = this.made.get(remodelling) ?? this.make(remodelling);
     if (next === this.shown) return;
-    for (const part of [...this.shown.skins, this.shown.fittings]) part.removeFromParent();
-    this.body.add(...next.skins);
+    if (this.shown) {
+      this.shown.skins[0]!.parent!.add(...next.skins);
+      for (const part of [...this.shown.skins, this.shown.fittings]) part.removeFromParent();
+    }
     this.object.add(next.fittings);
     this.face.showOn(next);
     this.shown = next;
+    this.seenClose(this.close);
   }
 
   seenClose(close: boolean): void {
-    this.made.fineDetail.detail.show(close);
-    this.made.fineDetail.insideMouth.visible = close;
+    this.close = close;
+    this.shown?.seenClose?.(close);
   }
 
   dispose(): void {
-    for (const { skins, fittings } of [this.own, ...this.models.values()]) for (const part of [...skins, fittings]) disposeOf(part);
+    for (const { skins, fittings } of this.made.values()) for (const part of [...skins, fittings]) disposeOf(part);
   }
 
-  private modelled(remodelling: Remodelling): HeadParts {
-    const known = this.models.get(remodelling);
-    if (known) return known;
-    const { skins, eyes, fittings } = remodelling(this.his);
-    const parts = { skins: skins.map(({ geometry, material }) => this.made.wear(bindSkin(geometry, this.his.look), material)), eyes, fittings: new Group().add(...eyes, ...fittings) };
-    this.models.set(remodelling, parts);
+  private make(remodelling: Remodelling | null): HeadParts {
+    const parts = remodelling ? this.remodelled(remodelling) : this.makeOwn();
+    this.made.set(remodelling, parts);
     return parts;
+  }
+
+  private remodelled(remodelling: Remodelling): HeadParts {
+    const { skins, eyes, fittings } = remodelling(this.his);
+    return { skins: skins.map(({ geometry, material }) => this.wear(bindSkin(geometry, this.his.look), material)), eyes, fittings: new Group().add(...eyes, ...fittings) };
   }
 }
 

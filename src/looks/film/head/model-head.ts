@@ -22,7 +22,8 @@ export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
   const { likeness } = his;
   const clay = Clay.of(likeness.skin);
   const before = clay.at.slice();
-  const growing = design.hair.map(({ from }) => hairsOf(his, from, clay));
+  // Several parts of his hair may come from one region.
+  const growing = new Map([...new Set(design.hair.map(({ from }) => from))].map((from) => [from, hairsOf(his, from, clay)]));
   const features = featuresOf(likeness.eyes);
   clay.at.set(clay.smooth(clay.at, design.smoothed, (i) => 0.5 * features.plain(clay.place(i))));
   openLids(clay, design.eyes.open);
@@ -32,12 +33,13 @@ export function modelHead(his: OwnHead, design: HeadDesign): ModelledHead {
   const skins = [{ geometry: toGeometry(clay, { aPaint: [paint, 3], aTone: [toneOf(clay, his, features.lips), 3] }), material: faceMaterial(design.skin) }];
   const hair: FinishedMesh[] = [];
   const putOn = onto({ before, clay, paint });
-  design.hair.forEach((each, i) => {
+  for (const each of design.hair) {
     const { on, from, paint: hairPaint } = each;
-    if (on === 'face') skins.push({ geometry: modelLocks(putOn(growing[i]!), each), material: hairMaterial(hairPaint) });
+    const grown = growing.get(from)!;
+    if (on === 'face') skins.push({ geometry: modelLocks(putOn(grown), each), material: hairMaterial(hairPaint) });
     // His skull keeps still, whatever his face does.
-    else hair.push(new Mesh(modelLocks(on === 'skull' ? { ...putOn(growing[i]!), moves: undefined } : growing[i]!, each), hairMaterial(hairPaint, typeof from === 'string' ? his.carries[from] : undefined)));
-  });
+    else hair.push(new Mesh(modelLocks(on === 'skull' ? { ...putOn(grown), moves: undefined } : grown, each), hairMaterial(hairPaint, typeof from === 'string' ? his.carries[from] : undefined)));
+  }
   const head = { skins, eyes: likeness.eyes.map((eye) => modelEye(eye, design)), fittings: [...hair, ...insideMouth(his), ...(design.tie ? [modelTie(design.tie)] : [])] };
   for (const { material } of skins) finish(material);
   for (const part of [...head.eyes, ...head.fittings]) {

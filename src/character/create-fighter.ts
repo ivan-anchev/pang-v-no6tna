@@ -48,7 +48,7 @@ export interface Fighter {
   seenFrom: (distance: number) => void;
   /** Puts him at an exact moment, for stills and frame-by-frame checks. */
   seek: (moment: Moment) => void;
-  /** Changes his proportions and how his clothes lie. It shows from the next `update` or `seek`. */
+  /** Gives him his proportions, his head and the way his clothes lie. He has no head before that. It shows from the next `update` or `seek`. */
   takeShape: (shape: Shape) => void;
   /** Gives back what he takes up on the graphics card. He can't be shown again. */
   dispose: () => void;
@@ -96,7 +96,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const { loose, followers: worn, sunglasses, seenClose, calmFolds } = definition.dress(parts, { renderer, rig, wear });
   for (const each of loose) object.add(each);
   await letPageDraw();
-  const head = likeness && await createHead(likeness, definition.head, bind);
+  const head = likeness && createHead(likeness, definition.head, bind);
   if (head) {
     rig.bones.head.add(head.object);
     head.object.add(sunglasses);
