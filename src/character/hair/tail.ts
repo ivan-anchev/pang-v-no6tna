@@ -31,6 +31,8 @@ const SWINGS = { tied: 7, free: 1.35, damping: 0.2 };
 const HANGS = 0.85;
 /** How strongly its middle line keeps the curve it has at rest, from 0 to 1, so that it lies over his back instead of folding up. */
 const STIFFNESS = 0.25;
+/** So much hair never folds in two: how much nearer than along it two points either side of a bend are as it starts to spring open, and as it does so at once. */
+const FOLDED = { from: 0.1, to: 0.3 };
 /** The share of its speed along him that hair loses each step it lies on him. */
 const RUBS = 0.06;
 
@@ -155,12 +157,15 @@ export class Tail implements Follower {
     return touching;
   }
 
-  /** Draws each point between two others to where it belongs from the middle of them. */
+  /** Draws each point between two others to where it belongs from the middle of them, and straightens what is about to fold. */
   private keepCurve(goals: readonly Vector3[]): void {
     const middleOf = (a: Vector3, b: Vector3) => a.clone().add(b).multiplyScalar(0.5);
     for (let i = 1; i < this.points.length - 1; i++) {
       const bulge = goals[i]!.clone().sub(middleOf(goals[i - 1]!, goals[i + 1]!));
-      this.points[i]!.at.lerp(middleOf(this.points[i - 1]!.at, this.points[i + 1]!.at).add(bulge), STIFFNESS);
+      const [above, { at }, below] = [this.points[i - 1]!.at, this.points[i]!, this.points[i + 1]!.at];
+      at.lerp(middleOf(above, below).add(bulge), STIFFNESS);
+      const folded = 1 - above.distanceTo(below) / (this.lengths[i - 1]! + this.lengths[i]!);
+      at.lerp(middleOf(above, below), smoothstep(FOLDED.from, FOLDED.to, folded));
     }
   }
 

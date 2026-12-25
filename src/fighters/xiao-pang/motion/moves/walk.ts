@@ -4,7 +4,7 @@ import { GUARD } from '../guard';
 /** He drives off the back foot, falls onto the lead one, and the back foot snaps up behind it on its toes. */
 export const WALK_FORWARD = createBoxStep(GUARD, {
   seconds: 0.3, step: 0.48, falls: 0.42, surge: 0.45, sink: 0.03, sway: 0.012, lean: 0.045,
-  feet: { footL: { from: 0, to: 0.5, lift: 0.055 }, footR: { from: 0.38, to: 0.97, lift: 0.03 } },
+  feet: { footL: { from: 0, to: 0.5, lift: 0.055 }, footR: { from: 0.4, to: 0.97, lift: 0.03 } },
   turns: [
     [0, { footTurnL: [0, 0, 0], footTurnR: [0, 0, 0] }],
     [0.22, { footTurnL: [-0.22, 0.03, 0], hipsTurn: [0.05, -0.06, 0.02], torsoTurn: [0.05, 0.05, -0.012], headTurn: [-0.05, 0, 0] }],
