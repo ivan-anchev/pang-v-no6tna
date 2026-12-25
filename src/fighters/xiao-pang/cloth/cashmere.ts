@@ -6,7 +6,7 @@ import {
 } from 'three/tsl';
 import { SLEEVE_LEAN } from '../outfit/patterns';
 import { readCut, ribbing, sewing, type Cut } from '../../../character/materials/cut';
-import { creasing, type Hang } from '../../../character/materials/creases';
+import { creasing, lightBetweenFolds, type Hang } from '../../../character/materials/creases';
 import { threadsOf } from '../../../character/materials/fabric';
 import { reflected } from '../../../character/materials/lighting';
 import { tiltBySlope, valueNoise } from '../../../character/materials/surface';
@@ -17,7 +17,7 @@ const FUZZ_COLOUR = new Color(0xbda69f);
 const NAP_COLOUR = new Color(0x8d7774);
 
 /** How sharp creases are in so thick a knit, against thin cloth's 1. */
-const PLUMP = 0.5;
+const PLUMP = 0.25;
 
 const ZIP_TEETH_PER_METRE = 3400;
 
@@ -114,7 +114,7 @@ class WoolLighting extends PhysicalLightingModel {
   override indirect(builder: NodeBuilder): void {
     super.indirect(builder);
     const { directDiffuse, indirectDiffuse, indirectSpecular } = reflected(builder.context);
-    const inFold = smoothstep(-0.001, 0.0075, this.foldDepth).mul(0.36).oneMinus();
+    const inFold = lightBetweenFolds(this.foldDepth);
     const open = inFold.mul(this.cut.inside.mul(-0.6).add(1));
     indirectDiffuse.mulAssign(open);
     indirectDiffuse.addAssign(indirectDiffuse.div(max(diffuseColor.rgb, 0.02)).mul(color(FUZZ_COLOUR)).mul(this.fuzz).mul(0.3));

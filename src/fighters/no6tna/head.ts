@@ -28,7 +28,7 @@ export const HEAD: HeadLook = {
     const tail = new Tail(PONYTAIL);
     return {
       regions: {
-        scalp: { shine: 0.7, cover: 1.1, body: 'mass', curl: 0.7 },
+        scalp: { shine: 0.42, cover: 1.1, body: 'mass', curl: 0.7 },
         // Hairs that slip out at the temples and nape, and flyaways.
         loose: { shine: 0.9, cover: 1, body: 'wisps', carry: crown.carrying(flyaway) },
         tail: { shine: 0.8, cover: 0.8, body: 'mass', curl: 1.3, carry: tail.carry },

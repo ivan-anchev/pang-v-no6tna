@@ -39,7 +39,7 @@ type Materials = ReturnType<typeof createMaterials>;
 
 function createMaterials() {
   return {
-    skin: createSkinMaterial(skinRelief('hands'), { hair: growBodyHair([0.045, 0.028, 0.02]), hands: drawHands() }),
+    skin: createSkinMaterial(skinRelief('hands'), { hair: growBodyHair([0.045, 0.028, 0.02]), hands: drawHands({ nails: true, veins: 1 }) }),
     sockKnit: createSockKnitMaterial(0x8b8c8e),
     string: new MeshPhysicalNodeMaterial({ color: 0xa3121c, roughness: 0.8, specularIntensity: 0.4 }),
     trainerKnit: createTrainerKnitMaterial(0xa9acb0),
