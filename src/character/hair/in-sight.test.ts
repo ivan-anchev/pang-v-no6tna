@@ -9,9 +9,9 @@ const BOARD: Skin = { positions: Float32Array.of(-4, -4, 0, 4, -4, 0, 4, 4, 0, -
 const FRONT: Vec3 = [0, 0, 1];
 const BACK: Vec3 = [0, 0, -1];
 
-/** Upright hairs 4 cm long, one through each of the places given. */
-function hairsAt(places: readonly (readonly [x: number, z: number])[], look: Partial<Region['look']> = {}): Region {
-  const points = places.flatMap(([x, z]) => [-2, -1, 0, 1, 2].map((y) => [x, y, z]));
+/** Upright hairs, one through each of the places given, that go `far` up and down from there. */
+function hairsAt(places: readonly (readonly [x: number, z: number, far?: number])[], look: Partial<Region['look']> = {}): Region {
+  const points = places.flatMap(([x, z, far = 2]) => [-1, -0.5, 0, 0.5, 1].map((y) => [x, y * far, z]));
   const strands = mixedUp({
     pointsPerStrand: 5,
     positions: Float32Array.from(points.flat()),
@@ -34,12 +34,14 @@ describe('sidesInSight', () => {
   });
 
   it('hides a hair in the middle of a thick lock from everywhere', () => {
-    const lock = Array.from({ length: 4000 }, (_, i) => [Math.cos(i * 2.4) * 0.3 * Math.sqrt(i / 4000), Math.sin(i * 2.4) * 0.3 * Math.sqrt(i / 4000)] as const);
-    const hair = hairsAt(lock, { cover: 4 });
-    const seen = sidesInSight(hair, [hair], BOARD);
-    // Its ends still show, from right above and below.
-    expect([FRONT, [1, 0, 0] as const].map((way) => isSeenFrom(seen[0]!, way))).toEqual([false, false]);
-    expect(isSeenFrom(seen.at(-1)!, FRONT) || isSeenFrom(seen.at(-1)!, BACK) || isSeenFrom(seen.at(-1)!, [1, 0, 0])).toBe(true);
+    const round = Array.from({ length: 4000 }, (_, i) => {
+      const out = 0.3 * Math.sqrt((i + 1) / 4000);
+      return [Math.cos(i * 2.4) * out, Math.sin(i * 2.4) * out] as const;
+    });
+    const hair = hairsAt([[0, 0, 0.3], ...round], { cover: 4 });
+    const [middle, ...others] = sidesInSight(hair, [hair], BOARD);
+    expect(middle).toBe(0);
+    expect(others.some((sides) => sides !== 0)).toBe(true);
   });
 
   it('shows hair that hangs free from everywhere, since it may turn any way', () => {

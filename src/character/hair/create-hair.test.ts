@@ -56,11 +56,11 @@ describe('createHair', () => {
 
   it('leaves out what cannot be seen from where the camera is, whichever way the head is turned', () => {
     const hair = hanging(sidesRound([0, 0, 1], 0.3));
-    const [front, back] = [drawnFrom(hair, [0, 0, 0.3], [0, 0, 0]), drawnFrom(hair, [0, 0, -0.3], [0, 0, 0])];
+    const [front, back] = [drawnFrom(hair, [0, 0, 0.15], [0, 0, 0]), drawnFrom(hair, [0, 0, -0.15], [0, 0, 0])];
     expect(front).toBe(STRANDS);
     expect(back).toBe(STRANDS / 2);
     hair.rotation.y = Math.PI;
     hair.updateMatrixWorld();
-    expect(drawnFrom(hair, [0, 0, 0.3], [0, 0, 0])).toBe(back);
+    expect(drawnFrom(hair, [0, 0, 0.15], [0, 0, 0])).toBe(back);
   });
 });
