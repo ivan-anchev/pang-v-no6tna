@@ -1,8 +1,10 @@
 import { BufferAttribute, BufferGeometry, DataUtils, Mesh, Vector3, type DataTexture, type Texture } from 'three';
 import { MeshBasicNodeMaterial, type Node, type NodeBuilder } from 'three/webgpu';
-import { Break, Fn, If, Loop, acos, asin, atan, cameraPosition, exp, float, max, min, mix, modelViewProjection, positionWorld, sin, step, texture, time, vec2, vec3, vec4 } from 'three/tsl';
-import { GOLDEN } from '../disc';
+import { Break, Fn, If, Loop, acos, asin, atan, cameraPosition, float, max, min, mix, positionWorld, sin, step, texture, time, vec2, vec3, vec4 } from 'three/tsl';
+import { spots } from '../disc';
 import { spreadIn } from '../long-lens';
+import { behindAll } from './behind-all';
+import { hazy } from './haze';
 import { loadBytes, loadNumbers, loadPicture } from './load';
 import { CENTRE, GROUND, PAVING, REGIONS, SKY, WHITE, placeOn, sheet, type Region } from './taken';
 
@@ -18,12 +20,8 @@ const STIR = { far: 0.0007, from: 0.12, wide: 0.012 };
 const WALK = { stride: 0.012, most: 16, closer: 2 };
 /** How far off the bare sky counts as being, in metres. */
 const SKY_AWAY = 900;
-/** What the sun lights up of the air in between, on a clear day in May, and after how many metres it is two thirds of what one sees. */
-const HAZE = { after: 6000, colour: [0.5, 0.53, 0.46] } as const;
 /** Into how many points it spreads what the lens lets go of. */
 const POINTS = 12;
-/** As far off as anything can be drawn, as a share of how far the camera sees. */
-const FURTHEST = 0.99999;
 /** Degrees between two corners of the shell round the square, and how many of them there are from straight down to straight up. */
 const SHELL = { degrees: 1, down: 160 };
 /** How far the parts of it reach over each other, in radians, so that no gap opens between them as the camera moves. */
@@ -58,10 +56,7 @@ export async function createBackdrop(): Promise<Mesh[]> {
     const material = new MeshBasicNodeMaterial({ fog: false });
     material.colorNode = lookAt(of, { ground, paving, sky });
     // Its corners are where things are, so that it moves as they do. It is drawn as if it were further off than anything, since lamps and flags stand in front of it.
-    material.vertexNode = Fn(() => {
-      const { x, y, w } = (modelViewProjection as Node<'vec4'>).toVar();
-      return vec4(x, y, w.mul(FURTHEST), w);
-    })();
+    material.vertexNode = behindAll();
     const part = new Mesh(buildShell(of), material);
     part.frustumCulled = false;
     return part;
@@ -118,7 +113,7 @@ function lookAt(of: Photographs, { ground, paving, sky }: Bare): Node<'vec4'> {
       const away = float(1).div(met.w).toVar();
       const at = placeIn(region, from).toVar();
       const picture = spreadOut(layers[layer]!, at, region, spreadIn(builder, away));
-      seen.assign(mix(seen, mix(vec3(...HAZE.colour), picture.rgb.mul(WHITE), exp(away.div(-HAZE.after))), picture.a.mul(inside(at))));
+      seen.assign(mix(seen, hazy(picture.rgb.mul(WHITE), away), picture.a.mul(inside(at))));
     }
     return vec4(seen, 1);
   })();
@@ -135,9 +130,8 @@ const spreadOut = (picture: Texture, at: Node<'vec2'>, { eitherSide, spare, lowe
     // The points are this many pixels apart, and what lies between them is in the smaller copies of it.
     const level = far.div(finest).mul(2 / Math.sqrt(POINTS)).log2().max(0);
     const total = vec4(0).toVar();
-    for (let i = 0; i < POINTS; i++) {
-      const [turn, share] = [i * GOLDEN, Math.sqrt((i + 0.5) / POINTS)];
-      const each = texture(picture, at.add(vec2(Math.cos(turn) * share, Math.sin(turn) * share).mul(far).mul(across))).level(level);
+    for (const [right, up] of spots(POINTS)) {
+      const each = texture(picture, at.add(vec2(right, up).mul(far).mul(across))).level(level);
       total.addAssign(vec4(each.rgb.mul(each.a), each.a));
     }
     seen.assign(vec4(total.rgb.div(total.a.max(1e-3)), total.a.div(POINTS)));

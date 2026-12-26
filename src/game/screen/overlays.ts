@@ -3,7 +3,7 @@ import type { Pair, Corner } from '../../fight/presence';
 import type { MenuMove } from '../menu-keys';
 import type { Sound } from '../../sound';
 import { Menu, action, level } from './choices';
-import { musicCredits } from './credits';
+import { credits } from './credits';
 import { element } from './element';
 
 /** Something to choose from in front of the picture. */
@@ -21,7 +21,7 @@ export function pauseScreen(sound: Pick<Sound, 'volume' | 'setVolume'>, goOn: ()
     level('Music', isMute ? 0 : music, (share) => sound.setVolume({ music: share, isMute: false })),
     action('Leave the match', leave),
   ], 0, { back: goOn });
-  return { node: element('section', 'overlay pause', element('h2', '', 'Paused'), menu.node, element('p', 'note', 'M turns the sound off and on.'), musicCredits()), move: (how) => menu.move(how) };
+  return { node: element('section', 'overlay pause', element('h2', '', 'Paused'), menu.node, element('p', 'note', 'M turns the sound off and on.'), ...credits()), move: (how) => menu.move(how) };
 }
 
 /** Says who has won, on that side of the picture, and offers another one. */

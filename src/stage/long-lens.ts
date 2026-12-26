@@ -7,8 +7,8 @@ const OPENING = 0.0287;
 /** A point that spreads this far still counts as sharp, and none gets wider than the second. */
 const SHARP = 0.0008;
 const WIDEST = 0.003;
-/** What is drawn this far off, in metres, is the backdrop, whatever it shows. */
-const BACKDROP = 800;
+/** What is drawn this far off, in metres, is the backdrop or on it, whatever it shows. */
+const BACKDROP = 400;
 const TAPS = 16;
 
 /**

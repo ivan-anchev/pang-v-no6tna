@@ -22,7 +22,7 @@ const withoutWalkers = {
   name: 'without-walkers', enforce: 'pre',
   transform: (code, id) => {
     if (!id.endsWith('/people.ts')) return undefined;
-    const left = code.replace('hangUp(PEOPLE)', 'hangUp(PEOPLE.filter(({ speed }) => speed === 0))');
+    const left = code.replaceAll('(PEOPLE)', '(PEOPLE.filter(({ speed }) => speed === 0))');
     if (left === code) throw new Error('Nobody was kept out of the picture.');
     return left;
   },

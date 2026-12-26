@@ -50,8 +50,19 @@ class Bones:
         """Where a joint is when the body stands with its arms out."""
         return self.rest[name].translation.copy()
 
-    def take(self, pose: Pose) -> dict[str, Vector]:
-        """Takes a pose, and tells where every joint has got to."""
+    def take(self, pose: Pose, share: float = 1) -> None:
+        """Takes a pose, or goes only a `share` of the way there from how it was made up."""
+        now = self.turned_to(pose)
+        for name in self.order:
+            above = self.above[name]
+            carried = now[above] @ self.rest[above].inverted() @ self.rest[name] if above else self.rest[name]
+            self.rig.pose.bones[name].matrix_basis = Matrix().lerp(carried.inverted() @ now[name], share)
+
+    def joints(self, pose: Pose) -> dict[str, Vector]:
+        """Where every joint is in a pose."""
+        return {name: each.translation.copy() for name, each in self.turned_to(pose).items()}
+
+    def turned_to(self, pose: Pose) -> dict[str, Matrix]:
         now: dict[str, Matrix] = {}
         turns = {"root": turned(pose.pelvis)}
         turns |= {name: turned(each / len(SPINE) for each in pose.trunk) for name in SPINE}
@@ -60,11 +71,7 @@ class Bones:
             above = self.above[name]
             carried = now[above] @ self.rest[above].inverted() @ self.rest[name] if above else Matrix.Translation(pose.hips) @ self.rest[name]
             now[name] = self.turn(name, carried, turns.get(name) or self.reached(name, carried, now, pose))
-        for name in self.order:
-            above = self.above[name]
-            carried = now[above] @ self.rest[above].inverted() @ self.rest[name] if above else self.rest[name]
-            self.rig.pose.bones[name].matrix_basis = carried.inverted() @ now[name]
-        return {name: each.translation.copy() for name, each in now.items()}
+        return now
 
     @staticmethod
     def turn(name: str, carried: Matrix, turn: Quaternion | None) -> Matrix:

@@ -20,6 +20,7 @@ import { Pace } from './pace';
 import { settle, type Settled } from './settled';
 import { smear } from './shutter';
 import type { Stage } from './stage';
+import { withTraces } from './traces';
 import { widened } from './widened';
 
 /** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before, and so does any screen while there is no time for this many. */
@@ -75,6 +76,7 @@ export class Picture {
     seen.setMRT(mrt({ output: packNormalToRGB(normalView), velocity: vec3(velocity, velocityViewZ) }));
     seen.getTexture('velocity').type = HalfFloatType;
     seen.transparent = false;
+    seen.setLayers(withTraces());
     const [depth, movement] = [seen.getTextureNode('depth'), seen.getTextureNode('velocity')];
     const normal = sample((at) => unpackRGBToNormal(seen.getTextureNode().sample(at)));
 

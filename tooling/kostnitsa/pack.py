@@ -11,7 +11,7 @@ import numpy
 import OpenImageIO as oiio
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from crowd.sheet import manifest as people, side_by_side  # noqa: E402
+from crowd.sheet import manifest as people, one_below_the_other, side_by_side  # noqa: E402
 from square.floor import rows  # noqa: E402
 from square.ground import PAVED  # noqa: E402
 from square.lawns import BEDS  # noqa: E402
@@ -313,17 +313,16 @@ def pack_floors() -> None:
 
 
 def pack_people() -> dict:
-    """Everybody at every moment on one sheet, and their shadows on another half as large."""
-    filmed = lambda name, which, moment: oiio.ImageBuf(str(took / "people" / f"{name}-{which}-{moment:02d}.exr")).get_pixels(oiio.FLOAT)
+    """Everybody at every moment on one sheet, and their shadows on another."""
+    filmed = lambda name: oiio.ImageBuf(str(took / "people" / f"{name}.exr")).get_pixels(oiio.FLOAT)
 
     def shown(name: str, moment: int) -> numpy.ndarray:
-        picture = filmed(name, "person", moment)
+        picture = filmed(f"{name}-person-{moment:02d}")
         cover = picture[:, :, 3:]
         return numpy.concatenate([for_screen(spread(picture[:, :, :3], cover, PATCH)), cover], 2)
 
     write("people", side_by_side(shown), 90)
-    shadows = side_by_side(lambda name, moment: filmed(name, "shadow", moment)[:, :, 3:].repeat(3, 2))
-    write("people-shadows", shadows.reshape(shadows.shape[0] // 2, 2, shadows.shape[1] // 2, 2, 3).mean((1, 3)), 80)
+    write("people-shadows", one_below_the_other(lambda name: filmed(f"{name}-shadow")[:, :, 3:].repeat(3, 2)), 92)
     return people()
 
 
