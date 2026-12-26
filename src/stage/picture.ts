@@ -13,10 +13,11 @@ import { sss } from 'three/addons/tsl/display/SSSNode.js';
 import { AIR_SCALE, SPREADS, filmAir, softened } from './air';
 import { develop } from './film';
 import { grade } from './grade';
-import { filmed, focusOn, smear, type Focus } from './lens';
+import { filmed, focusOn, type Focus } from './lens';
 import { smoothMovingEdges } from './moving-edges';
 import { Pace } from './pace';
 import { settle, type Settled } from './settled';
+import { smear } from './shutter';
 import type { Stage } from './stage';
 import { widened } from './widened';
 
@@ -106,7 +107,7 @@ export class Picture {
     const awayAt = (at: Node<'vec2'>) => perspectiveDepthToViewZ(depth.sample(at).r, near, far).negate();
     const film = filmed(focusOn(this.settled, awayAt, this.sharpUpTo), awayAt, lens, distance, aperture);
     this.filming = film.passes;
-    const solid = smear(film.picture, movement);
+    const solid = smear(film.picture, movement, awayAt);
     const caught = vec4(solid.rgb.mul(air.a.oneMinus()).add(air.rgb), 1);
     const glowing = caught.add(bloom(caught, GLOW.strength, GLOW.reach, GLOW.from));
     const edged = smoothMovingEdges(develop(glowing), movement);
