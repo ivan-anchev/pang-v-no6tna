@@ -38,6 +38,12 @@ export const FREEZE: Record<Force | 'knockout', number> = {
   knockout: 0.4,
 };
 
+/** Two blows that get there within so many seconds of each other land together: the heavier one wins, and two as heavy both count. */
+export const TOGETHER = 3 / 60;
+
+/** What a blow gains that catches a man on his way into one of his own: its damage times so much, so many seconds more to get over it, and a pause to see it by if it is a heavy one. */
+export const COUNTER = { damage: 1.2, stun: 0.07, freeze: 0.35 };
+
 /** How long a clean blow keeps him from doing anything, from when they move again. More of it, and he who struck gets more turns in a row. */
 export const STUN: Record<Force | 'last', number> = { light: 0.28, medium: 0.38, heavy: 0.47, /** The last of a string of quick ones. */ last: 0.33 };
 /** The same for one he takes on his guard. Less of it, and guarding pays more. A low heavy goes for his feet and leaves him the most time to answer. */

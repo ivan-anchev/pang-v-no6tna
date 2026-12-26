@@ -7,7 +7,7 @@ import { NOTHING, type Contestant, type Orders, type Press } from './contestant'
 import type { Driver } from './driver';
 import type { Happening, News } from './happenings';
 import {
-  AFTERMATH, CHIPPED, DAMAGE, ENTRANCE, FREEZE, FULL_HEALTH, GUARD_STUN, HEAVY_TO_THE_HEAD, IN_A_ROW, KNOCKED_OUT, KNOCKS_BACK, LOW_LIGHT_DAMAGE, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STRING, STUN, WEARY_FROM, WINS_NEEDED,
+  AFTERMATH, CHIPPED, COUNTER, DAMAGE, ENTRANCE, FREEZE, FULL_HEALTH, GUARD_STUN, HEAVY_TO_THE_HEAD, IN_A_ROW, KNOCKED_OUT, KNOCKS_BACK, LOW_LIGHT_DAMAGE, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STRING, STUN, TOGETHER, WEARY_FROM, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 import { Witness } from './witness';
@@ -31,7 +31,7 @@ export interface Blow extends Hit {
   inARow: number;
   /** How long it holds both of them where it landed, in seconds. */
   held: number;
-  /** Whether there is more to it than to others as hard, so that the picture makes more of it. */
+  /** Whether it caught him on his way into a blow of his own: it does more, and the picture makes more of it. */
   big: boolean;
 }
 
@@ -58,9 +58,9 @@ export interface MatchView {
 const each = <T>(make: (corner: Corner) => T): [T, T] => [make(0), make(1)];
 
 /** What a clean blow takes off, as the last of so many in a row. */
-const damageOf = ({ force, height, zone }: Hit, inARow: number): number => {
+const damageOf = ({ force, height, zone }: Hit, inARow: number, counters: boolean): number => {
   const full = force === 'light' && height === 'low' ? LOW_LIGHT_DAMAGE : DAMAGE[force] * (force === 'heavy' && zone === 'head' ? HEAVY_TO_THE_HEAD : 1);
-  return full * (IN_A_ROW[inARow - 1] ?? IN_A_ROW[IN_A_ROW.length - 1]!);
+  return full * (counters ? COUNTER.damage : 1) * (IN_A_ROW[inARow - 1] ?? IN_A_ROW[IN_A_ROW.length - 1]!);
 };
 
 /**
@@ -166,7 +166,7 @@ export class Match implements MatchView {
       man.tire(0);
       if (!easy) man.standEasy(false);
     }
-    return new Exchange(this.men, (hit) => this.judge(hit));
+    return new Exchange(this.men, (hit, traded) => this.judge(hit, traded), TOGETHER);
   }
 
   /** Has him turn to the other man once he has got behind him and is free to. */
@@ -210,19 +210,20 @@ export class Match implements MatchView {
   }
 
   /** Says what a blow does to the man it lands on, and marks it down. */
-  private judge(hit: Hit): Verdict {
+  private judge(hit: Hit, traded: boolean): Verdict {
     const { by, on, force, height } = hit;
     const guarded = this.stops(hit);
+    const counters = !traded && this.isOnHisWay(on);
     const inARow = guarded ? 0 : (this.men[on].isReeling ? this.inARow[on] : 0) + 1;
-    const costs = guarded ? Math.min(CHIPPED[force], this.health[on] - 1) : Math.min(this.health[on], damageOf(hit, inARow));
+    const costs = guarded ? Math.min(CHIPPED[force], this.health[on] - 1) : Math.min(this.health[on], damageOf(hit, inARow, counters));
     // One that was still on its way as the round ended can be felt, but it counts for nothing.
     const damage = this.phase.name === 'fighting' ? costs : 0;
     this.health[on] -= damage;
     this.men[on].tire(Math.max(0, 1 - this.health[on] / WEARY_FROM));
     this.inARow[on] = inARow;
     const isBeaten = this.health[on] <= 0;
-    const held = FREEZE[isBeaten ? 'knockout' : force];
-    const blow: Blow = { ...hit, damage, guarded, inARow, held, big: false };
+    const held = isBeaten ? FREEZE.knockout : counters && force === 'heavy' ? COUNTER.freeze : FREEZE[force];
+    const blow: Blow = { ...hit, damage, guarded, inARow, held, big: counters };
     this.blows.push(blow);
     this.tell({ what: guarded ? 'guarded' : 'landed', ...blow });
     // The last of a string of quick ones sends him out of reach, whether he got there by one string or by another.
@@ -241,7 +242,13 @@ export class Match implements MatchView {
       return { kind: 'beaten', held };
     }
     if (inARow >= STRING && !isLast) return { kind: 'falls', held };
-    return { kind: 'reels', shoves: isLast, stun: STUN[as], back, held };
+    return { kind: 'reels', shoves: isLast, stun: STUN[as] + (counters ? COUNTER.stun : 0), back, held };
+  }
+
+  /** Whether he is in the middle of a blow of his own that can still land. */
+  private isOnHisWay(corner: Corner): boolean {
+    const { thrown } = this.men[corner];
+    return !!thrown?.coming && !thrown.landed;
   }
 
   private stops({ on, height }: Hit): boolean {

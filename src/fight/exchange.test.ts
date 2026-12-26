@@ -149,6 +149,29 @@ it('has two blows of the same moment both land', () => {
   expect(fight(one, other).map(({ by, zone }) => [by, zone])).toEqual([[0, 'chest'], [1, 'head']]);
 });
 
+describe('two blows that get there a moment apart', () => {
+  const trading = (one: Partial<Punch>, other: Partial<Punch>, swapped: boolean) => {
+    const hits: Hit[] = [];
+    const [first, second] = swapped ? [other, one] : [one, other];
+    const men = [new Dummy(0, 1, [punch(first)]), new Dummy(1, -1, [punch(second)])] as const;
+    const exchange = new Exchange([...men], noting(hits), 2 / 60);
+    for (let i = 0; i < 60; i++) exchange.advance(1 / 60);
+    return hits.map(({ by, force }) => [by === (swapped ? 1 : 0) ? 'the first' : 'the second', force]).sort();
+  };
+  const [SOON, LATER] = [{ from: 0.125 }, { from: 0.15 }];
+
+  it.each([false, true])('both land if they are as heavy, and the heavier one wins if not, whoever is first: swapped %s', (swapped) => {
+    expect(trading({}, SOON, swapped)).toEqual([['the first', 'light'], ['the second', 'light']]);
+    expect(trading({}, { ...SOON, force: 'heavy' }, swapped)).toEqual([['the second', 'heavy']]);
+    expect(trading({ force: 'heavy' }, SOON, swapped)).toEqual([['the first', 'heavy']]);
+  });
+
+  it.each([false, true])('are not together if the second is any later, or never gets there: swapped %s', (swapped) => {
+    expect(trading({}, { ...LATER, force: 'heavy' }, swapped)).toEqual([['the first', 'light']]);
+    expect(trading({}, { ...SOON, force: 'heavy', until: 0.13 }, swapped)).toEqual([['the first', 'light']]);
+  });
+});
+
 it('has the earlier of two blows break off the later one', () => {
   const [one, other] = [new Dummy(0, 1, [punch()]), new Dummy(1, -1, [punch({ from: 0.13 })])];
   expect(fight(one, other).map(({ by }) => by)).toEqual([0]);

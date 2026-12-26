@@ -1,4 +1,4 @@
-import type { Pair, Presence } from './presence';
+import type { Force, Pair, Presence } from './presence';
 import { Referee, type Hit } from './referee';
 
 /** What a blow does to the man it lands on. */
@@ -40,6 +40,20 @@ export interface Combatant {
 /** How often the men are looked at, in seconds: often enough that a limb goes straight in between. */
 const LOOK = 1 / 240;
 
+/** From the lightest on. */
+const WEIGHTS: readonly Force[] = ['light', 'medium', 'heavy'];
+/** Of blows that land together the heaviest, or all that are as heavy. */
+const winning = (hits: readonly Hit[]): readonly Hit[] => {
+  const heaviest = Math.max(...hits.map(({ force }) => WEIGHTS.indexOf(force)));
+  return hits.filter(({ force }) => WEIGHTS.indexOf(force) === heaviest);
+};
+
+/** A blow that has got there with one of the other man's still under way: it waits for that one, for so many seconds more. */
+interface Meeting {
+  hit: Hit;
+  left: number;
+}
+
 /** Two men trading blows. It moves them on in small steps, and stops the clock at the very moment one lands. */
 export class Exchange {
   private readonly referee = new Referee();
@@ -47,9 +61,10 @@ export class Exchange {
   private frozen = 0;
   /** Where they were at the last look, if anybody was striking. */
   private seen: Pair<Presence> | null = null;
+  private meeting: Meeting | null = null;
 
-  /** `judge` says what each hit does. */
-  constructor(private readonly men: Pair<Combatant>, private readonly judge: (hit: Hit) => Verdict) {}
+  /** `judge` says what each hit does, and is told whether each man has landed one. Two blows that land within so many seconds land `together`: the heavier one wins, and as heavy ones both count. */
+  constructor(private readonly men: Pair<Combatant>, private readonly judge: (hit: Hit, traded: boolean) => Verdict, private readonly together = 0) {}
 
   /** Lets `seconds` pass. Returns for how many of them the men moved: none of the time they were frozen. */
   advance(seconds: number): number {
@@ -75,19 +90,43 @@ export class Exchange {
   /** Moves both on by `seconds`, or up to the first blow that lands. Returns how far that was. */
   private step(seconds: number): number {
     const were = this.seen;
-    for (const man of this.men) man.advance(seconds);
+    const { meeting } = this;
+    // He whose blow is there already waits with it.
+    const moving = meeting ? [this.men[meeting.hit.on]] : this.men;
+    for (const man of moving) man.advance(seconds);
     this.seen = this.men.some(({ isStriking }) => isStriking) ? this.look() : null;
     // No strike is on its way the moment it starts, so the first look at one misses nothing.
     const landing = were && this.seen && this.referee.watch(were, this.seen);
-    if (!landing) return seconds;
+    if (meeting) meeting.left -= seconds;
+    if (!landing) {
+      if (meeting && (meeting.left <= 0 || !this.seen)) this.settle([meeting.hit]);
+      return seconds;
+    }
     const over = seconds * (1 - landing.share);
-    for (const man of this.men) man.takeBack(over);
-    const effects = landing.hits.map(this.judge);
-    // Those who strike land first: two at the same moment both do, before either is knocked out of it.
-    landing.hits.forEach(({ by }, i) => this.men[by].land(effects[i]!));
-    landing.hits.forEach((hit, i) => this.strike(hit, effects[i]!));
-    this.seen = this.look();
+    for (const man of moving) man.takeBack(over);
+    const [first] = landing.hits;
+    if (!meeting && landing.hits.length === 1 && this.isAnswered(first!)) {
+      this.meeting = { hit: first!, left: this.together };
+      this.seen = this.look();
+    } else this.settle([...(meeting ? [meeting.hit] : []), ...landing.hits]);
     return seconds - over;
+  }
+
+  /** Whether the man it lands on has a blow of his own under way, and no lighter one: it may get there with it. */
+  private isAnswered({ on, force }: Hit): boolean {
+    const answer = this.men[on].presence.strike;
+    return this.together > 0 && !!answer?.live && WEIGHTS.indexOf(answer.force) >= WEIGHTS.indexOf(force);
+  }
+
+  /** Has all of that land now, or the heaviest of it. */
+  private settle(hits: readonly Hit[]): void {
+    this.meeting = null;
+    const landed = winning(hits);
+    const effects = landed.map((hit) => this.judge(hit, landed.length > 1));
+    // Those who strike land first: two at the same moment both do, before either is knocked out of it.
+    landed.forEach(({ by }, i) => this.men[by].land(effects[i]!));
+    landed.forEach((hit, i) => this.strike(hit, effects[i]!));
+    this.seen = this.look();
   }
 
   private strike(hit: Hit, effect: Verdict): void {
