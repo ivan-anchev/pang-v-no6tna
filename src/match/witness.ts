@@ -1,5 +1,6 @@
 import { FEET, type Foot } from '../character/facing';
 import { ZONES, type Corner, type Zone } from '../fight/presence';
+import type { Charging } from './charge';
 import type { Contestant } from './contestant';
 import type { News } from './happenings';
 
@@ -11,8 +12,9 @@ interface Counts {
 const FOOT: Counts = { off: 0.012, on: 0.003 };
 /** The rest of him never quite touches it, as his clothes are in between. */
 const BODY: Counts = { off: 0.12, on: 0.045 };
-/** How hard he has to be blowing for it to be seen, from 0 to 1. */
+/** How hard he has to be blowing or pulling for it to be seen, from 0 to 1. */
 const BLOWS = 0.15;
+const DRAWS = 0.5;
 
 /** Watches one man from step to step, and says what he does that can be heard or felt. */
 export class Witness {
@@ -24,8 +26,9 @@ export class Witness {
   private isUp = false;
   private isDown = false;
   private isBlowing = false;
+  private isDrawing = false;
 
-  constructor(private readonly by: Corner, private readonly man: Contestant) {}
+  constructor(private readonly by: Corner, private readonly man: Contestant, private readonly charging: Pick<Charging, 'charge'>) {}
 
   /** What he has done in the last `seconds`. */
   watch(seconds: number): News[] {
@@ -38,7 +41,7 @@ export class Witness {
     if (!thrown?.flies || thrown.id === this.flown) return [];
     this.flown = thrown.id;
     const { force, height, with: limb } = thrown;
-    return [{ what: 'thrown', by: this.by, at: this.man.presence.strike!.shapes.at(-1)!.to, force, height, with: limb }];
+    return [{ what: 'thrown', by: this.by, at: this.man.presence.strike!.shapes.at(-1)!.to, force, height, with: limb, charged: this.charging.charge !== null }];
   }
 
   private treads(seconds: number): News[] {
@@ -81,11 +84,22 @@ export class Witness {
     });
   }
 
+  /** Whether the smoke of a drag he has seen through starts to leave his lips now, and nobody has knocked it out of him. */
+  get finishesADrag(): boolean {
+    return !this.isBlowing && this.blowsNow && this.man.doing.hands === 'trick';
+  }
+
+  /** A blow can check his breath for a moment. It is still the same one until it has all gone out. */
+  private get blowsNow(): boolean {
+    return this.man.breathesOut > (this.isBlowing ? 0 : BLOWS);
+  }
+
   private smokes(): News[] {
-    const was = this.isBlowing;
-    // A blow can check his breath for a moment. It is still the same one until it has all gone out.
-    this.isBlowing = this.man.breathesOut > (was ? 0 : BLOWS);
-    return this.isBlowing && !was ? [{ what: 'smoked', by: this.by, at: this.man.whereIs('lips') }] : [];
+    const [drew, blew] = [this.isDrawing, this.isBlowing];
+    this.isDrawing = this.man.drawsIn > DRAWS;
+    this.isBlowing = this.blowsNow;
+    const news = (what: 'drew' | 'smoked'): News => ({ what, by: this.by, at: this.man.whereIs('lips') });
+    return [...(this.isDrawing && !drew ? [news('drew')] : []), ...(this.isBlowing && !blew ? [news('smoked')] : [])];
   }
 }
 

@@ -127,7 +127,7 @@ export class Computer implements Driver {
     this.sights.push({
       apart: Math.abs(match.men[corner].place - other.place), away: sideOf(corner, match.men) === 1 ? 'right' : 'left',
       thrown: other.thrown && { force: other.thrown.force, height: other.thrown.height, coming: other.thrown.coming },
-      isOpen: other.doing.hands === 'trick' || (!!other.thrown?.endsString && !other.thrown.coming), isDown: other.isDown, isAloft: other.isAloft,
+      isOpen: (other.doing.hands === 'trick' && !other.isFree) || (!!other.thrown?.endsString && !other.thrown.coming), isDown: other.isDown, isAloft: other.isAloft,
     });
     const looksBehind = Math.ceil(this.skill.sees / (LOOKS_EVERY * STEP));
     if (this.sights.length > looksBehind + 1) this.sights.shift();

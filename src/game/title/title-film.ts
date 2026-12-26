@@ -91,6 +91,6 @@ export class TitleFilm {
   }
 
   private watched(): Pair<Witness> {
-    return [new Witness(0, this.men[0]), new Witness(1, this.men[1])];
+    return [new Witness(0, this.men[0], { charge: null }), new Witness(1, this.men[1], { charge: null })];
   }
 }

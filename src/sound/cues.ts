@@ -103,6 +103,8 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
       return [cue(isTrunk ? 'fall-body' : 'fall-limb', at(news.at), { level: level + byForce(news.speed, isTrunk ? 2.2 : 2.6), pitch })];
     }
     case 'smoked': return [cue(`smoke-${MEN[news.by]}`, { from: 'stage', at: news.at, mouth: news.by })];
+    // What a drag gives him is seen for now, and yet to be heard.
+    case 'drew': case 'charged': case 'charge-spent': case 'charge-lost': return [];
     // A drum as his name comes up, and then whatever he does.
     case 'entered': return [tell('call-fight', { level: ENTERS.drum }), cue('swing-leg', at(news.at), { level: ENTERS.drum }), cue('cloth', at(news.at), { after: ENTERS.moves }), ...(MEN[news.by] === 'no6tna' ? [voiceOf(news.by, 'effort', { after: ENTERS.shows, level: -5 })] : [])];
     case 'round-called': {

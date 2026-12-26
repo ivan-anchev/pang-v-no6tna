@@ -1,13 +1,15 @@
 import { TOWARDS } from '../character/facing';
 import { Exchange, type Verdict } from '../fight/exchange';
-import { CORNERS, across, isFromBelow, type Corner, type Pair } from '../fight/presence';
+import { CORNERS, across, type Corner, type Pair } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { Remembered } from '../character/motion/remembered';
+import { chippedBy, damageOf, landing, partsBy, stopped, type Finds } from './blow';
+import { Charging, type Charge, type ChargeLost } from './charge';
 import { NOTHING, type Contestant, type Orders, type Press } from './contestant';
 import type { Driver } from './driver';
 import type { Happening, News } from './happenings';
 import {
-  AFTERMATH, CHIPPED, COUNTER, DAMAGE, ENTRANCE, FREEZE, FULL_HEALTH, GUARD_STUN, HEAVY_TO_THE_HEAD, HURRIES_ON, IN_A_ROW, KNOCKED_OUT, KNOCKS_BACK, LOW_LIGHT_DAMAGE, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STRING, STUN, TOGETHER, WEARY_FROM, WINS_NEEDED,
+  AFTERMATH, ENTRANCE, FREEZE, FULL_HEALTH, HURRIES_ON, KNOCKED_OUT, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, TOGETHER, WEARY_FROM, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 import { Witness } from './witness';
@@ -33,6 +35,8 @@ export interface Blow extends Hit {
   held: number;
   /** Whether it caught him on his way into a blow of his own: it does more, and the picture makes more of it. */
   big: boolean;
+  /** Whether he who threw it had smoked for it, which is spent with it. */
+  charged: boolean;
 }
 
 /** What a match shows of itself to players, cameras and screens. */
@@ -49,6 +53,8 @@ export interface MatchView {
   readonly blows: readonly Blow[];
   /** How many blows each man has taken in a row and still reels from. */
   readonly inARow: Pair<number>;
+  /** What each has got from smoking for his next blow that touches the other man, if anything. */
+  readonly charged: Pair<Charge | null>;
   /** Whether it is to be shown who plays whom, as for the first seconds of every round. */
   readonly marked: boolean;
   /** All that has happened in this match that can be heard, felt or seen, in order. */
@@ -56,14 +62,6 @@ export interface MatchView {
 }
 
 const each = <T>(make: (corner: Corner) => T): [T, T] => [make(0), make(1)];
-
-/** What a clean blow takes off, as the last of so many in a row. */
-const damageOf = ({ by, on, force, height, zone }: Hit, men: Pair<Pick<Contestant, 'weight'>>, inARow: number, counters: boolean): number => {
-  const fromAbove = force === 'heavy' && zone === 'head' && !isFromBelow(height);
-  const full = force === 'light' && height === 'low' ? LOW_LIGHT_DAMAGE : DAMAGE[force] * (fromAbove ? HEAVY_TO_THE_HEAD : 1);
-  const weighs = (force === 'heavy' ? men[by].weight.heavies : 1) * men[on].weight.takes;
-  return full * weighs * (counters ? COUNTER.damage : 1) * (IN_A_ROW[inARow - 1] ?? IN_A_ROW[IN_A_ROW.length - 1]!);
-};
 
 /**
  * Two men, two players and the rules, from the first round to the last. It goes on in equal steps and knows nothing of pictures or
@@ -78,6 +76,7 @@ export class Match implements MatchView {
   blows: Blow[] = [];
   inARow: [number, number] = [0, 0];
   readonly happenings: Happening[] = [];
+  private readonly charging: Pair<Charging> = each(() => new Charging());
   private readonly witnesses: Pair<Witness>;
   /** How many steps it has gone on for. */
   private steps = 0;
@@ -96,10 +95,14 @@ export class Match implements MatchView {
 
   /** It opens with the first round, or with both men showing themselves before that. */
   constructor(readonly men: Pair<Contestant>, private readonly drivers: Pair<Driver>, private readonly floor: Floor, opens: 'round' | 'entrances' = 'round') {
-    this.witnesses = each((corner) => new Witness(corner, men[corner]));
+    this.witnesses = each((corner) => new Witness(corner, men[corner], this.charging[corner]));
     this.exchange = this.takePlaces(opens === 'entrances');
     if (opens === 'entrances') this.showIn(0);
     else this.callRound();
+  }
+
+  get charged(): Pair<Charge | null> {
+    return each((corner) => this.charging[corner].charge);
   }
 
   get marked(): boolean {
@@ -140,10 +143,25 @@ export class Match implements MatchView {
     for (const corner of CORNERS) this.makeRoomFor(corner);
     const moved = this.exchange.advance(STEP * this.pace);
     for (const corner of CORNERS) this.recover(corner);
+    for (const corner of CORNERS) this.followSmoke(corner, moved);
     for (const witness of this.witnesses) this.tell(...witness.watch(moved));
     this.goOn();
     this.steps++;
     return moved;
+  }
+
+  /** Out of a drag that nothing broke off he has more behind his next blow. */
+  private followSmoke(corner: Corner, seconds: number): void {
+    const [man, charging] = [this.men[corner], this.charging[corner]];
+    const lost = charging.pass(seconds, man);
+    if (lost) this.tellOfLoss(corner, lost);
+    if (seconds <= 0 || this.phase.name !== 'fighting' || !this.witnesses[corner].finishesADrag) return;
+    charging.gain(this.steps * STEP);
+    this.tell({ what: 'charged', by: corner, at: man.whereIs('lips') });
+  }
+
+  private tellOfLoss(corner: Corner, how: ChargeLost): void {
+    this.tell({ what: 'charge-lost', by: corner, at: this.men[corner].whereIs('hips'), how });
   }
 
   private tell(...news: News[]): void {
@@ -220,38 +238,35 @@ export class Match implements MatchView {
 
   /** Says what a blow does to the man it lands on, and marks it down. */
   private judge(hit: Hit, traded: boolean): Verdict {
-    const { by, on, force, height } = hit;
+    const { by, on } = hit;
     const guarded = this.stops(hit);
-    const counters = !traded && this.isOnHisWay(on);
-    const inARow = guarded ? 0 : (this.men[on].isReeling ? this.inARow[on] : 0) + 1;
-    const costs = guarded ? Math.min(CHIPPED[force], this.health[on] - 1) : Math.min(this.health[on], damageOf(hit, this.men, inARow, counters));
+    const finds: Finds = {
+      hit,
+      inARow: guarded ? 0 : (this.men[on].isReeling ? this.inARow[on] : 0) + 1,
+      endsString: !!this.men[by].thrown?.endsString,
+      counters: !traded && this.isOnHisWay(on),
+      charged: this.charging[by].spend(),
+    };
+    const costs = guarded ? Math.min(chippedBy(finds), this.health[on] - 1) : Math.min(this.health[on], damageOf(finds, this.men[by].weight, this.men[on].weight));
     // One that was still on its way as the round ended can be felt, but it counts for nothing.
     const damage = this.phase.name === 'fighting' ? costs : 0;
     this.health[on] -= damage;
     this.men[on].tire(Math.max(0, 1 - this.health[on] / WEARY_FROM));
-    this.inARow[on] = inARow;
+    this.inARow[on] = finds.inARow;
     this.reelsOnGuard[on] = guarded;
     const isBeaten = this.health[on] <= 0;
-    const held = isBeaten ? FREEZE.knockout : counters && force === 'heavy' ? COUNTER.freeze : FREEZE[force];
-    const blow: Blow = { ...hit, damage, guarded, inARow, held, big: counters };
-    this.blows.push(blow);
-    this.tell({ what: guarded ? 'guarded' : 'landed', ...blow });
-    // The last of a string of quick ones sends him out of reach, whether he got there by one string or by another.
-    const isLast = force === 'light' && (inARow >= STRING || !!this.men[by].thrown?.endsString);
-    const as = isLast ? 'last' : force;
-    const back = KNOCKS_BACK[guarded ? 'guarded' : 'hit'][as];
+    const does: Verdict = guarded ? stopped(finds) : isBeaten ? { kind: 'beaten', held: FREEZE.knockout } : landing(finds);
+    this.note({ ...hit, damage, guarded, inARow: finds.inARow, held: does.held, big: finds.counters, charged: finds.charged });
     // Once one is down for good there is nobody to be parted from.
-    if (!isBeaten) this.part(hit, back);
-    if (guarded) {
-      const stun = GUARD_STUN[force === 'heavy' && isFromBelow(height) ? 'fromBelow' : as];
-      return { kind: 'guards', stun, back, held };
-    }
-    if (isBeaten) {
-      this.tell({ what: 'knocked-out', ...blow });
-      return { kind: 'beaten', held };
-    }
-    if (inARow >= STRING && !isLast) return { kind: 'falls', held };
-    return { kind: 'reels', shoves: isLast, stun: STUN[as] + (counters ? COUNTER.stun : 0), back, held };
+    if (!isBeaten) this.part(hit, does.kind === 'guards' ? does.back! : partsBy(finds));
+    if (isBeaten) this.tell({ what: 'knocked-out', ...this.blows.at(-1)! });
+    return does;
+  }
+
+  private note(blow: Blow): void {
+    this.blows.push(blow);
+    this.tell({ what: blow.guarded ? 'guarded' : 'landed', ...blow });
+    if (blow.charged) this.tell({ what: 'charge-spent', ...blow });
   }
 
   /** Whether he is in the middle of a blow of his own that can still land. */
@@ -309,6 +324,7 @@ export class Match implements MatchView {
     this.phase = { name: 'over', time: 0, how, winner };
     if (winner !== null) this.wins[winner]++;
     this.tell({ what: 'round-over', round: this.round, how, winner });
+    for (const corner of CORNERS) if (this.charging[corner].spend()) this.tellOfLoss(corner, 'round');
     // Who has been knocked out stays where he lies.
     this.yetToEnd = CORNERS.filter((corner) => this.health[corner] > 0);
     for (const man of this.men) {

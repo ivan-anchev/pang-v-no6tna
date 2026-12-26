@@ -14,12 +14,12 @@ const HERE: Vec3 = [0.4, 1.2, 0];
 const lips = (corner: Corner): Vec3 => [corner, 1.6, 0];
 
 const deeds = CORNERS.map((by) => ({ by, at: HERE }));
-const blows = deeds.flatMap(({ by, at }) => FORCES.flatMap((force) => ZONES.map((zone) => ({ by, at, on: by === 0 ? 1 : 0, zone, force, height: 'high', way: [1, 0, 0], damage: 5, inARow: 1, held: 0.05, big: false } as const))));
+const blows = deeds.flatMap(({ by, at }) => FORCES.flatMap((force) => ZONES.map((zone) => ({ by, at, on: by === 0 ? 1 : 0, zone, force, height: 'high', way: [1, 0, 0], damage: 5, inARow: 1, held: 0.05, big: false, charged: false } as const))));
 
 /** One of each kind of thing that can happen, for each man, each force and each part of him. A new kind has to be added before this compiles. */
 const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   entered: deeds.map((deed) => ({ what: 'entered', ...deed })),
-  thrown: deeds.flatMap((deed) => FORCES.flatMap((force) => (['fist', 'leg'] as const).map((limb) => ({ what: 'thrown', ...deed, force, height: 'high', with: limb } as const)))),
+  thrown: deeds.flatMap((deed) => FORCES.flatMap((force) => (['fist', 'leg'] as const).map((limb) => ({ what: 'thrown', ...deed, force, height: 'high', with: limb, charged: false } as const)))),
   landed: blows.map((blow) => ({ what: 'landed', ...blow, guarded: false })),
   guarded: blows.map((blow) => ({ what: 'guarded', ...blow, guarded: true })),
   'knocked-out': blows.map((blow) => ({ what: 'knocked-out', ...blow, guarded: false })),
@@ -28,6 +28,10 @@ const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   'came-down': deeds.map((deed) => ({ what: 'came-down', ...deed, speed: 4 })),
   'hit-the-floor': deeds.flatMap((deed) => ZONES.map((zone) => ({ what: 'hit-the-floor', ...deed, zone, speed: 1 } as const))),
   smoked: deeds.map((deed) => ({ what: 'smoked', ...deed })),
+  drew: deeds.map((deed) => ({ what: 'drew', ...deed })),
+  charged: deeds.map((deed) => ({ what: 'charged', ...deed })),
+  'charge-spent': blows.map((blow) => ({ what: 'charge-spent', ...blow, charged: true, guarded: false })),
+  'charge-lost': deeds.flatMap((deed) => (['floored', 'time', 'round'] as const).map((how) => ({ what: 'charge-lost', ...deed, how } as const))),
   'round-called': [1, 2, 3, 4, 5].map((round) => ({ what: 'round-called', round })),
   'fight-called': [{ what: 'fight-called', round: 1 }],
   'round-over': [0, 1, null].flatMap((winner) => (['knockout', 'time'] as const).map((how) => ({ what: 'round-over', round: 1, how, winner: winner as Corner | null } as const))),
@@ -38,6 +42,8 @@ const every = Object.entries(ALL).flatMap(([what, all]) => all.map((news) => [wh
 const [quiet, talkative] = [() => 0.999, () => 0];
 /** Nobody has recorded the calls yet, so nothing may depend on them to be heard. */
 const isCall = (sound: Cue['sound']): sound is Call => (CALLS as readonly string[]).includes(sound);
+/** Nobody has made these a sound yet. */
+const YET_SILENT: ReadonlySet<News['what']> = new Set(['drew', 'charged', 'charge-spent', 'charge-lost']);
 const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance).filter(({ sound }) => !isCall(sound));
 
 /** These come so often that the same one again would be noticed. */
@@ -45,7 +51,7 @@ const OFTEN = /^(face|body|legs|guard|step|swing|effort|pain|out|laugh|breath|la
 
 describe('what is heard of a match', () => {
   /** A knockout is only called once the loser lies there. */
-  it.each(every.filter(([, news]) => news.what !== 'round-over' || news.how === 'time'))('%s is never silent', (_, news) => {
+  it.each(every.filter(([, news]) => (news.what !== 'round-over' || news.how === 'time') && !YET_SILENT.has(news.what)))('%s is never silent', (_, news) => {
     const cues = heard(news);
     expect(cues.length).toBeGreaterThan(0);
     expect(Math.max(...cues.map(({ level }) => level))).toBeGreaterThan(-20);
