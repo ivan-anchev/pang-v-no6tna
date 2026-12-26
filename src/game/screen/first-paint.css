@@ -37,7 +37,7 @@
 .whose-fight {
   position: fixed;
   left: calc(120 * var(--u));
-  bottom: calc(166 * var(--u));
+  bottom: calc(182 * var(--u));
   z-index: 1;
   margin: 0;
   font-family: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
