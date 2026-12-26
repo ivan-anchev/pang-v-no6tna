@@ -197,7 +197,7 @@ His clothes have two sets of fewer triangles, over the same cloth, so it moves a
 | Set | Triangles | Drawn |
 |---|---|---|
 | `afar` | 15% | From further than 2.4 m |
-| `sparse` | 5% | From there as well, when `seenFrom()` is told so by its third argument. Meant for slower computers: hems get a little angular |
+| `sparse` | 5% | From there as well, on the last two steps for [slower computers](#slower-computers): hems get a little angular |
 
 `outfit/thinned.ts` picks them when the clothes are baked, once every drape is there. `src/geometry/fewer.ts` takes away the vertices that change the least in any of the drapes, so calm cloth loses most, and hems, collars, seams and folds keep theirs.
 
@@ -276,15 +276,15 @@ Then it goes through a lens: what is far behind the men is a little soft, what m
 
 A fight needs its pictures on time more than it needs fine edges. So there are five steps in `care.ts`, what is seen least and costs most going first, and how bright anything is and what colour it has is the same in all of them:
 
-| Step | Width and height | Light between surfaces | Shadow picture | Hairs from afar | Fight view | Exchange of blows |
-|---|---|---|---|---|---|---|
-| 0, the best | 100% | 100% | 100% | 100% | 8.0 ms | 8.4 ms |
-| 1 | 100% | 50% | 50% | 60% | 80% of it | 7.0 ms |
-| 2 | 85% | 50% | 50% | 50% | 72% | 5.9 ms |
-| 3 | 70% | 50% | 50% | 35% | 63% | 5.1 ms |
-| 4 | 50% | 50% | 50% | 20% | 48% | 4.4 ms |
+| Step | Width and height | Light between surfaces | Shadow picture | Hairs from afar | Clothes from afar | Fight view | Exchange of blows |
+|---|---|---|---|---|---|---|---|
+| 0, the best | 100% | 100% | 100% | 100% | `afar` | 8.0 ms | 8.4 ms |
+| 1 | 100% | 50% | 50% | 60% | `afar` | 80% of it | 7.0 ms |
+| 2 | 85% | 50% | 50% | 50% | `afar` | 72% | 5.9 ms |
+| 3 | 70% | 50% | 50% | 35% | `sparse` | 63% | 5.1 ms |
+| 4 | 50% | 50% | 50% | 20% | `sparse` | 48% | 4.4 ms |
 
-That is the graphics card's time for one picture at 1920×1080 on an Apple M4 Max, each step taken by turns with the best one. The people on the square, the smear and the lenses are in all of them, as they cost 0.1 ms or less each. About 2.6 ms are the men's triangles, which no step takes away.
+That is the graphics card's time for one picture at 1920×1080 on an Apple M4 Max, each step taken by turns with the best one. The people on the square, the smear and the lenses are in all of them, as they cost 0.1 ms or less each. The times are from before their clothes had fewer triangles. `sparse` instead of `afar` takes another 0.4 ms off the last step.
 
 `pace.ts` picks the step. It goes one down as soon as six of 24 pictures were late, though never while they are fighting, and one up only behind a cut, after 20 seconds without trouble. When that turns out to be too much, the next try waits twice as long. `settled.ts` carries the last picture over to the new size, so nothing starts anew. On a card that is too slow for the last step, pictures are left out rather than queued, so what is seen is never far behind the keys.
 

@@ -213,6 +213,11 @@ export class Picture {
     return this.care.hairs;
   }
 
+  /** Whether the men's clothes are to be drawn from afar with only their outline and largest folds. */
+  get sparseClothes(): boolean {
+    return this.care.sparseClothes;
+  }
+
   /** Gives everything the size that the care taken over it allows. */
   private fit(): void {
     const { size, bounce, shadows } = this.care;
