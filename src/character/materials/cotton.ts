@@ -41,7 +41,7 @@ export function createCottonMaterial({ scan, creases: relief }: Fabric, { colour
   material.colorNode = vec4(dye.mul(threadShade).mul(worn).mul(mix(1, open, 0.35)), 1);
   material.aoNode = open;
   material.emissiveNode = frontFacing.select(vec3(0), dye.mul(threadShade).mul(worn).mul(open).mul(sheer));
-  material.setupLightingModel = () => new CottonLighting();
+  material.setupLightingModel = () => new CottonLighting(sheer);
   material.normalNode = tiltBySlope(normalView, cut.flat, threads.slope.mul(coarse).add(rib.slope.mul(0.8)).add(creases.slope.mul(creased)), seams.relief);
   return material;
 }
@@ -55,11 +55,18 @@ function unevenYarn(relief: Texture, { flat, across, down }: Cut): Node<'float'>
   return texture(relief, vec2(dot(flat, down).div(YARN.high), alongRow.div(YARN.long))).b.sub(0.5);
 }
 
-/** Folds light each other, and dyed cloth would come out of it glowing in its own colour. */
+/**
+ * Folds light each other, and dyed cloth would come out of it glowing in its own colour. Out in the shade the sky would
+ * dye it once more, which nobody sees who has been there for a moment. What a thin one lets through, his skin throws back out.
+ */
 class CottonLighting extends PhysicalLightingModel {
+  constructor(private readonly sheer: number) {
+    super();
+  }
+
   override indirect(builder: NodeBuilder): void {
     super.indirect(builder);
     const { indirectDiffuse } = reflected(builder.context);
-    indirectDiffuse.assign(mix(indirectDiffuse, untinted(indirectDiffuse), 0.8));
+    indirectDiffuse.assign(untinted(indirectDiffuse).mul(1 + this.sheer));
   }
 }

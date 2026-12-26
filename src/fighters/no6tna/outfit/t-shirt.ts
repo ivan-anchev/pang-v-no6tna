@@ -2,6 +2,7 @@ import { bindToBody } from '../../../character/body/body-part';
 import { inCuttingStance, withArmRaised } from '../../../character/body/cutting-stance';
 import { bindNeck } from '../../../character/body/neck';
 import type { GarmentPattern } from '../../../character/outfit/pattern';
+import type { Fold } from '../../../character/outfit/pushed-up';
 import { mixWeights } from '../../../character/rig/skinning';
 import { BIND_JOINTS } from '../../../character/rig/skeleton';
 import { clamp, length, lerp, smin, smoothstep, taperedCapsule, type Vec3 } from '../../../geometry/sdf';
@@ -68,12 +69,22 @@ function torso(x: number, y: number, z: number): number {
 
 /** A loose sleeve widens towards its hem; a rolled one is pulled tight over the shoulder. */
 function sleeve(x: number, y: number, z: number, ofLeft: boolean): number {
-  const [top, bottom] = ofLeft ? [0.069, 0.074] : [0.071, 0.064];
+  const [top, bottom] = ofLeft ? [0.069, 0.074] : [0.067, 0.058];
   return taperedCapsule(x, y, z, 0.165, 1.44, -0.014, ELBOW[0], ELBOW[1], ELBOW[2], top, bottom);
 }
 
 /** Distance past the seam a sleeve is set in with. */
 const armhole = (x: number, y: number) => Math.abs(x) - 0.205 - 0.05 * smoothstep(1.42, 1.24, y);
+
+/** How much of the sleeve's own hem shows under its folds, in metres. */
+const HEM_SHOWS = 0.006;
+/** He shoved it up from the front with one hand: the folds run together and die out there, ahead of the creases in his armpit, and fan out over his shoulder to the back. The first hangs over the hem. */
+const FOLDS: readonly Fold[] = [
+  { from: { round: -2.9, up: 0.006 }, to: { round: 1.6, up: 0.007 }, high: 0.004, broad: 0.009 },
+  { from: { round: -1.9, up: 0.038 }, to: { round: 0.75, up: 0.019 }, high: 0.0085, broad: 0.014 },
+  { from: { round: -1.7, up: 0.018 }, to: { round: 0.5, up: 0.015 }, high: 0.006, broad: 0.009 },
+  { from: { round: -0.7, up: 0.045 }, to: { round: 0.8, up: 0.034 }, high: 0.0065, broad: 0.012 },
+];
 
 export const T_SHIRT: GarmentPattern = {
   body: BODY,
@@ -86,8 +97,8 @@ export const T_SHIRT: GarmentPattern = {
     const onSleeve = smoothstep(0, 0.08, downSleeve(x, y, z));
     return { along: 1 + spare * (0.03 + 0.02 * onSleeve), across: 1 + spare * 0.03 - ROLL_PULLS * nearRoll(x, y, z) };
   },
-  // Its hem is doubled and sewn, which keeps it from curling where it meets his thighs.
-  firmness: (x, y, z) => 0.03 + 0.2 * Math.max(smoothstep(HEM + 0.035, HEM + 0.015, y), x > 0 ? smoothstep(-0.035, -0.015, pastSleeve(x, y, z)) : 0),
+  // Its hem is doubled and sewn, which keeps it from curling where it meets his thighs, and from turning up as he kicks.
+  firmness: (x, y, z) => 0.03 + 0.4 * Math.max(smoothstep(HEM + 0.035, HEM + 0.015, y), x > 0 ? smoothstep(-0.035, -0.015, pastSleeve(x, y, z)) : 0),
   hold: (x, y, z) => Math.max(nearNeck(x, y, z), 0.12 * nearRoll(x, y, z)),
   give: (x, y, z) => {
     const onShoulders = smoothstep(1.42, 1.48, y) * smoothstep(0.1, 0, downSleeve(x, y, z));
@@ -116,9 +127,9 @@ export const T_SHIRT: GarmentPattern = {
     middle: [-SHOULDER[0], SHOULDER[1], SHOULDER[2]],
     down: [-ARM[0], ARM[1], ARM[2]],
     top: [ARM[1], ARM[0], 0],
-    edge: (onTop) => ROLL_END - ROLL_SLANT * onTop,
-    // The folds run together in his armpit.
-    reach: (onTop) => lerp(0.022, 0.06, smoothstep(-0.8, 0.1, onTop)),
+    edge: (onTop) => ROLL_END - ROLL_SLANT * onTop - HEM_SHOWS,
+    reach: (onTop) => lerp(0.02, 0.054, smoothstep(-0.9, 0.3, onTop)),
+    folds: FOLDS,
   },
   bind: (positions) => mixWeights(bindToBody(positions, inCuttingStance(ABOVE_LEGS)), bindNeck(positions, NECK), (v) => (
     nearNeck(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!)

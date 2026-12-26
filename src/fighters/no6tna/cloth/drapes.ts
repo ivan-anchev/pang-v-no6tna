@@ -10,5 +10,5 @@ const createRig = () => createCharacterRig(standingBody().hands);
 /** Every way each garment hangs. */
 export const DRAPE_BUILDERS = {
   ...drapeBuilders('shirt', T_SHIRT, createRig, BASE_DRAPE, SHIRT_DRAPES),
-  ...drapeBuilders('shorts', SHORTS, createRig, BASE_DRAPE, SHORTS_DRAPES),
+  ...drapeBuilders('shorts', SHORTS, createRig, BASE_DRAPE, SHORTS_DRAPES, T_SHIRT),
 };

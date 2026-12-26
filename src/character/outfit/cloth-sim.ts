@@ -1,4 +1,4 @@
-import { clamp } from '../../geometry/sdf';
+import { clamp, smoothstep } from '../../geometry/sdf';
 import { vertexNormals } from '../../geometry/topology';
 import type { ClothLinks, Links } from './cloth-links';
 import { keepOffFloor } from './contact';
@@ -53,6 +53,10 @@ const CLEARANCE = 0.005;
 const OTHER_LIMB_CLEARANCE = 0.014;
 /** How far cloth gets from where the body carries it, in metres. Beyond that it isn't loose, but has come off over the end of a limb. */
 const STRAYS = 0.18;
+/** Cloth worn on his trunk that comes this near the floor, in metres, is under him, and his weight keeps it from sliding: from none of it to all. */
+const LAIN_ON = { from: 0.05, wholly: 0.02 };
+/** How firmly, as `hold`. */
+const WEIGHT = 0.5;
 /** Further than cloth ever moves against the body in one step, clearances included, in metres. */
 const STEP_REACH = 0.06;
 
@@ -114,13 +118,14 @@ export class ClothSim {
     const { stretch, bend, body, firmness } = this.setup.links;
     const contacts = colliders.map((collider): Contact => ({ collider, near: this.nearTo(collider) }));
     const meetings = this.meeting();
+    const hold = this.heldNow(anchors);
     for (let i = 0; i < SUBSTEPS; i++) {
       this.predict();
       satisfy(this.positions, stretch, 1, COMPRESSION_STIFFNESS);
       satisfy(this.positions, bend, BEND_STIFFNESS, BEND_STIFFNESS);
       resistFolding(this.positions, body, firmness);
       keepApart(this.positions, meetings);
-      this.holdSeams(anchors);
+      this.holdTo(anchors, hold);
       this.keepOn(anchors);
       this.collide(contacts, anchors);
       this.updateVelocities();
@@ -134,12 +139,17 @@ export class ClothSim {
     for (let i = 1; i < positions.length; i += 3) positions[i]! -= GRAVITY * SUBSTEP * SUBSTEP;
   }
 
-  private holdSeams(anchors: Float32Array): void {
-    const { positions, setup } = this;
-    for (let v = 0; v < setup.hold.length; v++) {
-      const hold = setup.hold[v]!;
-      if (hold === 0) continue;
-      for (let i = v * 3; i < v * 3 + 3; i++) positions[i]! += (anchors[i]! - positions[i]!) * hold;
+  /** How firmly each vertex is kept where it is worn: by its seams, and by him where he lies on it. */
+  private heldNow(anchors: Float32Array): Float32Array {
+    const { hold, limb } = this.setup;
+    return hold.map((sewn, v) => (limb[v] === 0 ? Math.max(sewn, WEIGHT * smoothstep(LAIN_ON.from, LAIN_ON.wholly, anchors[v * 3 + 1]!)) : sewn));
+  }
+
+  private holdTo(anchors: Float32Array, hold: Float32Array): void {
+    const { positions } = this;
+    for (let v = 0; v < hold.length; v++) {
+      if (hold[v] === 0) continue;
+      for (let i = v * 3; i < v * 3 + 3; i++) positions[i]! += (anchors[i]! - positions[i]!) * hold[v]!;
     }
   }
 

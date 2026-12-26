@@ -145,7 +145,8 @@ class SkinLighting extends PhysicalLightingModel {
     const [grain, broad] = [dot(normalView, toLight), dot(normalViewGeometry, toLight)];
     // Blue stops at the surface; red spreads under it and softens both relief and shadow edges.
     const facing = vec3(mix(grain, broad, 0.85), mix(grain, broad, 0.5), mix(grain, broad, 0.3));
-    const wrap = vec3(0.2, 0.12, 0.09);
+    // Skin stretched over bone, as it is where hair covers it, lets it spread less far.
+    const wrap = vec3(0.2, 0.12, 0.09).mul(smoothstep(0.3, 0.8, this.traits.open));
     const lit = clamp(facing.add(wrap).div(wrap.add(1)), 0, 1);
     directDiffuse.addAssign(light.mul(lit).mul(lit).mul(wrap.add(1)).mul(diffuseColor.rgb).mul(1 / Math.PI));
 
