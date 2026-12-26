@@ -6,10 +6,10 @@ import { movedFrom } from '../character/materials/moved-from';
 const MOST = 1800;
 /** How fast they fall, in metres a second each second, and how quickly air stops one that is a millimetre thick, per second. It stops a finer one sooner. */
 const [GRAVITY, DRAG] = [9.8, 3.4];
-/** For how long the camera's eye is open, in seconds. Something fast is as long in the picture as it flies in that. */
-const SHUTTER = 1 / 140;
+/** For how much of each picture the camera's eye is open. A drop is as long in the picture as it flies in that, so in slow motion it is a bead. */
+const SHUTTER = 0.43;
 /** How long the finest are to be seen, and the thickest, in seconds. */
-const LASTS = { fine: 0.28, thick: 0.9 };
+const LASTS = { fine: 0.28, thick: 0.55 };
 /** The least half of one's thickness takes up on the screen, in pixels. Thinner ones would come and go between the pixels. */
 const LEAST_PIXELS = 0.75;
 
@@ -64,9 +64,10 @@ export class Drops {
       drop.velocity.y -= GRAVITY * seconds;
       drop.velocity.multiplyScalar(Math.exp((-DRAG * 0.0005 * seconds) / drop.radius));
       drop.at.addScaledVector(drop.velocity, seconds);
-      const { at, velocity, radius, seed, age } = drop;
+      const { at, radius, seed, age } = drop;
+      const flown = drop.velocity.clone().multiplyScalar(seconds * SHUTTER);
       this.placed.setXYZW(i, at.x, at.y, at.z, radius);
-      this.flies.setXYZW(i, velocity.x * SHUTTER, velocity.y * SHUTTER, velocity.z * SHUTTER, seed + age * 55);
+      this.flies.setXYZW(i, flown.x, flown.y, flown.z, seed + age * 55);
     });
     for (const each of [this.placed, this.before, this.flies]) each.needsUpdate = true;
     this.geometry.instanceCount = this.drops.length;

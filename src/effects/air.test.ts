@@ -42,9 +42,10 @@ describe('what a blow throws into the air', () => {
     }
   });
 
-  it('one to the body beats dust out of his clothes, and no sweat', () => {
+  it('one to the body beats dust out of his clothes, and shakes less sweat off him than one to the face', () => {
     const { drops, puffs } = airAfter('landed', { zone: 'chest' });
-    expect(drops).toHaveLength(0);
+    expect(drops.length).toBeGreaterThan(100);
+    expect(drops.length).toBeLessThan(airAfter('landed').drops.length);
     expect(puffs).toBeGreaterThan(airAfter('landed', { zone: 'chest', force: 'light' }).puffs * 3);
   });
 
@@ -52,6 +53,6 @@ describe('what a blow throws into the air', () => {
     for (const zone of ['head', 'chest'] as const) expect(airAfter('guarded', { zone }).drops).toHaveLength(0);
     expect(airAfter('guarded', { zone: 'chest' }).puffs).toBeLessThan(airAfter('landed', { zone: 'chest' }).puffs);
     expect(airAfter('guarded', { zone: 'chest', after: 0.55 }).puffs).toBe(0);
-    expect(airAfter('landed', { zone: 'chest', after: 0.55 }).puffs).toBeGreaterThan(5);
+    expect(airAfter('landed', { zone: 'chest', after: 0.55 }).puffs).toBeGreaterThan(3);
   });
 });

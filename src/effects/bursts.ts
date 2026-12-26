@@ -5,10 +5,10 @@ import type { Blow } from '../match/match';
 import { Drops } from './drops';
 import { Puffs, type PuffLook } from './puffs';
 
-/** What is beaten out of cloth: sunlit dust, thick for a moment and gone soon. */
+/** What is beaten out of cloth: a little sunlit dust, never so much that it hides who has been hit, and gone soon. */
 const DUST: PuffLook = {
-  most: 90, drag: 6, rises: -0.05, wanders: 0.02, lasts: [0.4, 1],
-  size: { from: 0.05, grows: 0.2, perSecond: 7 }, high: 1, colour: [0.95, 0.93, 0.89], opacity: 0.5,
+  most: 60, drag: 8, rises: -0.05, wanders: 0.02, lasts: [0.28, 0.8],
+  size: { from: 0.04, grows: 0.15, perSecond: 7 }, high: 1, colour: [0.95, 0.93, 0.89], opacity: 0.55,
 };
 /** The finest of what flies off a wet face, too small to see one by one. Water throws back more of the sun than anything dry does. */
 const SPRAY: PuffLook = {
@@ -21,20 +21,27 @@ const CHAFF: PuffLook = {
   size: { from: 0.04, grows: 0.1, perSecond: 8 }, high: 1, colour: [0.8, 0.77, 0.72], opacity: 0.78,
 };
 
-/** What a blow to the face throws off: drops, of a man who is dry and how many more of one who is wet through, puffs of spray, and how fast the fastest go, in metres a second. */
-interface Splash { dry: number; wet: number; puffs: number; speed: number }
+/** The water a blow throws off, here a blow to the face: drops, of a man who is dry and how many more of one who is wet through, puffs of spray, how fast the fastest go, in metres a second, and how much of the blow's own way they take: off his face they fly on, and off his chest they come back. */
+interface Splash { dry: number; wet: number; puffs: number; speed: number; along: number }
 const SPLASH: Record<Force | 'last', Splash> = {
-  light: { dry: 190, wet: 70, puffs: 9, speed: 4.6 },
-  medium: { dry: 340, wet: 140, puffs: 12, speed: 6 },
-  heavy: { dry: 560, wet: 240, puffs: 16, speed: 7.5 },
-  last: { dry: 950, wet: 250, puffs: 28, speed: 9 },
+  light: { dry: 190, wet: 70, puffs: 9, speed: 4.6, along: 1 },
+  medium: { dry: 340, wet: 140, puffs: 12, speed: 6, along: 1 },
+  heavy: { dry: 560, wet: 240, puffs: 16, speed: 7.5, along: 1 },
+  last: { dry: 950, wet: 250, puffs: 28, speed: 9, along: 1 },
 };
 /** What one to his body or his legs beats out of his clothes, and how fast. */
 const BEATEN: Record<Force | 'last', { puffs: number; speed: number }> = {
-  light: { puffs: 6, speed: 1.5 },
-  medium: { puffs: 15, speed: 2.6 },
-  heavy: { puffs: 26, speed: 3.6 },
-  last: { puffs: 36, speed: 4.2 },
+  light: { puffs: 6, speed: 1.4 },
+  medium: { puffs: 12, speed: 2.4 },
+  heavy: { puffs: 24, speed: 3.4 },
+  last: { puffs: 17, speed: 4.4 },
+};
+/** The sweat it shakes off him with that. */
+const SHAKEN: Record<Force | 'last', Splash> = {
+  light: { dry: 70, wet: 40, puffs: 0, speed: 3.4, along: -0.3 },
+  medium: { dry: 200, wet: 120, puffs: 2, speed: 4.6, along: -0.3 },
+  heavy: { dry: 400, wet: 200, puffs: 5, speed: 6.6, along: -0.3 },
+  last: { dry: 440, wet: 180, puffs: 8, speed: 7.6, along: -0.3 },
 };
 /** And what a guard gives off. */
 const BRUSHED: Record<Force, { puffs: number; speed: number }> = { light: { puffs: 8, speed: 1 }, medium: { puffs: 13, speed: 1.4 }, heavy: { puffs: 20, speed: 1.7 } };
@@ -76,16 +83,19 @@ export class Bursts {
   /** `wet` is how wet he is who has been hit, from 0 to 1. */
   land(blow: Blow, force: Force | 'last', wet: number): void {
     if (blow.zone === 'head') this.splash(blow, SPLASH[force], wet);
-    else this.beat(this.dust, blow, BEATEN[force]);
+    else {
+      this.beat(this.dust, blow, BEATEN[force]);
+      this.splash(blow, SHAKEN[force], wet);
+    }
   }
 
   guard(blow: Blow): void {
     this.beat(this.chaff, blow, BRUSHED[blow.force]);
   }
 
-  /** Sweat and spit fly on the way the blow was going, spread out like a fan. The fastest go straightest. */
-  private splash({ at, way }: Blow, { dry, wet: more, puffs, speed }: Splash, wet: number): void {
-    const flyOff = (fast: number) => new Vector3(...way).addScaledVector(this.anyWay(), 1.7 - 0.95 * fast).add(new Vector3(0, 0.22, 0)).normalize().multiplyScalar(speed * (0.15 + 0.85 * fast));
+  /** Sweat and spit spread out like a fan. The fastest go straightest. */
+  private splash({ at, way }: Blow, { dry, wet: more, puffs, speed, along }: Splash, wet: number): void {
+    const flyOff = (fast: number) => new Vector3(...way).multiplyScalar(along).addScaledVector(this.anyWay(), 1.7 - 0.95 * fast).add(new Vector3(0, 0.22, 0)).normalize().multiplyScalar(speed * (0.15 + 0.85 * fast));
     for (let i = 0; i < dry + more * wet; i++) {
       const thick = this.random() ** 7;
       this.drops.add(this.near(at, ROUND.head), flyOff(this.random()), DROP.least + DROP.more * thick, this.random() * 100);
