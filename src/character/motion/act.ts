@@ -23,6 +23,8 @@ export interface WayBack {
   from: number;
   runsOn: number;
   takes: number;
+  /** How long he takes to be back up to his pace, in seconds. */
+  getsGoing: number;
 }
 
 /** What a move adds to the pose it starts and ends in. */

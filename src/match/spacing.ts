@@ -28,13 +28,16 @@ export function roomBehind(corner: Corner, men: Pair<Contestant>, { limit }: Flo
 /** The place he leaves to the other man: his own, or half as far back as a blow is still knocking him, or a string would fall short of him. */
 const givesUp = (man: Contestant): number => (man.isReeling && !man.isDown ? (man.place + man.headsFor) / 2 : standing(man));
 
+/** How near he can be got to while a heavy of his is on its way: no nearer than it has room for. */
+const takesUp = ({ thrown, headsFor }: Contestant, side: 1 | -1): number => (thrown?.coming && !thrown.landed ? side * headsFor + thrown.needs : -Infinity);
+
 /** Lets neither man walk into the other, nor too far off, nor off the stage, and has each know where the other is and whether he can jump over him. */
 export function keepPlaces(men: Pair<Contestant>, floor: Floor): void {
   men.forEach((man, i) => {
     const corner = i as Corner;
     const other = men[across(corner)];
     const [side, at] = [sideOf(corner, men), standing(other)];
-    const [near, far] = [givesUp(other) + side * (floor.nearest + FISTS_PASS), side * Math.min(floor.limit, side * at + FURTHEST_APART)];
+    const [near, far] = [side * Math.max(side * givesUp(other) + floor.nearest + FISTS_PASS, takesUp(other, side)), side * Math.min(floor.limit, side * at + FURTHEST_APART)];
     man.keepWithin(Math.min(near, far), Math.max(near, far), { place: at, headsFor: other.landsAt ?? other.headsFor }, landingBeyond(man, other, side, floor));
   });
 }

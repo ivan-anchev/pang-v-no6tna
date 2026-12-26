@@ -7,7 +7,7 @@ import { NOTHING, type Contestant, type Orders, type Press } from './contestant'
 import type { Driver } from './driver';
 import type { Happening, News } from './happenings';
 import {
-  AFTERMATH, CHIPPED, DAMAGE, ENTRANCE, FREEZE, FULL_HEALTH, GUARD_STUN, HEAVY_TO_THE_HEAD, IN_A_ROW, KNOCKED_OUT, KNOCKS_BACK, LOW_LIGHT_DAMAGE, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STRING, STUN, WEARY_FROM, WINS_NEEDED,
+  AFTERMATH, CHIPPED, DAMAGE, ENTRANCE, FREEZE, FULL_HEALTH, GUARD_STUN, HEAVY_TO_THE_HEAD, IN_A_ROW, KNOCKED_OUT, KNOCKS_BACK, LOW_LIGHT_DAMAGE, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STRING, STUN, WEARY_FROM, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 import { Witness } from './witness';
@@ -85,6 +85,8 @@ export class Match implements MatchView {
   private guardedFor: [number, number] = [0, 0];
   /** Who has asked to leave the floor and has yet to be let. */
   private readonly takesOff: Pair<Remembered<Press>> = each(() => new Remembered<Press>());
+  /** The last blow of each that the other man has made room for, by its `id`. */
+  private madeRoomFor: [number | null, number | null] = [null, null];
   /** Who has yet to show how the round ended for him. */
   private yetToEnd: Corner[] = [];
   /** Seconds they still take to step back from each other before they do, or nothing if they have yet to. */
@@ -126,6 +128,7 @@ export class Match implements MatchView {
     for (const corner of CORNERS) this.face(corner);
     keepPlaces(this.men, this.floor);
     for (const corner of CORNERS) this.obey(corner);
+    for (const corner of CORNERS) this.makeRoomFor(corner);
     const moved = this.exchange.advance(STEP * this.pace);
     for (const corner of CORNERS) this.recover(corner, moved);
     for (const witness of this.witnesses) this.tell(...witness.watch(moved));
@@ -186,6 +189,15 @@ export class Match implements MatchView {
     const takesOff = this.takesOff[corner].take(() => other.landsAt === null);
     if (takesOff) man.press(takesOff);
     this.takesOff[corner].advance(STEP);
+  }
+
+  /** A heavy that has just set out moves the other man out to where there is room for it, as he who throws it never steps back. */
+  private makeRoomFor(corner: Corner): void {
+    const [{ thrown, headsFor }, other] = [this.men[corner], this.men[across(corner)]];
+    if (!thrown || thrown.id === this.madeRoomFor[corner]) return;
+    this.madeRoomFor[corner] = thrown.id;
+    const missing = Math.min(MAKES_ROOM, thrown.needs - Math.abs(headsFor - other.headsFor), roomBehind(across(corner), this.men, this.floor));
+    if (missing > 0 && !other.isDown && other.landsAt === null) other.makeRoom(missing);
   }
 
   private holdsBack(corner: Corner): boolean {

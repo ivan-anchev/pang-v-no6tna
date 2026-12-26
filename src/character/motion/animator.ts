@@ -180,6 +180,11 @@ export class Animator {
     this.legs.giveGround(metres);
   }
 
+  /** Has the other man move him so many metres back for a blow that needs the room, whatever he is doing. */
+  makeRoom(metres: number): void {
+    this.legs.makeRoom(metres);
+  }
+
   /** Drops whatever he is doing for how the round ends for him, and stays in that. */
   end(how: Ending): void {
     this.hands.drop();
@@ -225,6 +230,11 @@ export class Animator {
     const further = this.leanIn.hold(seconds);
     this.legs.runOn(further);
     this.hands.runOn(further);
+  }
+
+  /** Holds what he has struck with so many metres further back from the other man. */
+  holdBack(metres: number): void {
+    this.leanIn.holdBack(metres);
   }
 
   /** Undoes the end of the last `advance`: no more than all of it. How his weight swings is left as it is, as that hardly shows. */

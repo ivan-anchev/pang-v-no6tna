@@ -25,6 +25,8 @@ export type Height = 'high' | 'low' | 'flying';
 export interface Target {
   zone: Zone;
   shape: Capsule;
+  /** Whether it is one of the arms he has shut in front of him. */
+  isGuard?: boolean;
 }
 
 /** What he strikes with, for as long as he is at it. */

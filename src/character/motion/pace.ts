@@ -38,13 +38,13 @@ export const atTempo = ({ pace, ...when }: Tempo, blow: Addition): Addition => (
 export const GETS_GOING = 0.08;
 
 /** How far something gets in so many seconds after a blow that held it lets go of it, in seconds of its own: it starts from rest. */
-export const goneIn = (seconds: number): number => (seconds < GETS_GOING ? seconds ** 2 / (2 * GETS_GOING) : seconds - GETS_GOING / 2);
+export const goneIn = (seconds: number, getsGoing = GETS_GOING): number => (seconds < getsGoing ? seconds ** 2 / (2 * getsGoing) : seconds - getsGoing / 2);
 
 /** `movement` as it is once it has landed at `from`: it goes `runsOn` further while that holds him, and from rest through all the rest of it in `takes` seconds. */
-export function withTheRestIn<Kind extends Timed>(movement: Kind, { from, runsOn, takes }: WayBack): Kind {
+export function withTheRestIn<Kind extends Timed>(movement: Kind, { from, runsOn, takes, getsGoing }: WayBack): Kind {
   const held = from + runsOn;
-  const rate = (movement.duration - held) / goneIn(takes);
-  return { ...movement, duration: held + takes, sample: (time: number, ...rest: never[]) => movement.sample(time < held ? time : held + goneIn(time - held) * rate, ...rest) };
+  const rate = (movement.duration - held) / goneIn(takes, getsGoing);
+  return { ...movement, duration: held + takes, sample: (time: number, ...rest: never[]) => movement.sample(time < held ? time : held + goneIn(time - held, getsGoing) * rate, ...rest) };
 }
 
 /** A smooth way through the pairs that never turns back. */

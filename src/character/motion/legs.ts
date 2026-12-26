@@ -4,6 +4,7 @@ import { movedForward } from '../rig/pose-space';
 import { outIn, steadied, type Addition, type Footwork, type Stance, type WayBack } from './act';
 import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
 import type { Step } from './box-step';
+import { MakingRoom } from './making-room';
 import type { Ending, MoveSet } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
 import { GETS_GOING, goneIn, withTheRestIn } from './pace';
@@ -103,6 +104,7 @@ export class LegsLayer {
   /** Where a jump over the other man would land him, forward of where he was put, if there is one to be had. */
   beyond: number | null = null;
   private readonly transition = new Transition();
+  private readonly makingRoom = new MakingRoom();
   private readonly early = new Remembered<Leaving>();
   /** How he was held when he last struck or was struck. */
   private struckFrom: Stance = 'standing';
@@ -188,13 +190,13 @@ export class LegsLayer {
 
   /** How far forward his weight is, in the same metres. A man who is down still takes up the place where he will get up. */
   get whereabouts(): number {
-    const gone = this.poseIn(0).hips[2] - this.moves.guard.hips[2];
+    const gone = this.bearingIn(0).hips[2] - this.moves.guard.hips[2];
     return this.standsAt + (this.isDown ? Math.max(gone, this.move.travel) : gone);
   }
 
   /** How far his hips are above where they are in his guard, in metres; below it is negative. */
   get rise(): number {
-    return this.poseIn(0).hips[1] - this.moves.guard.hips[1];
+    return this.bearingIn(0).hips[1] - this.moves.guard.hips[1];
   }
 
   steer(held: Held): void {
@@ -229,7 +231,7 @@ export class LegsLayer {
   /** Shows himself before a match, out of `standing`: however he stood about. */
   showIn(standing: Pose): void {
     this.seek('enters', 0);
-    this.transition.start(atRest(standing), motionOf((ahead) => this.poseIn(ahead)), EASE_IN.enters);
+    this.transition.start(atRest(standing), motionOf((ahead) => this.bearingIn(ahead)), EASE_IN.enters);
   }
 
   /** Gives `metres` of ground in two quick steps, unless he is in the middle of something his legs see through. */
@@ -237,6 +239,12 @@ export class LegsLayer {
     if (this.isBusy) return;
     const low = this.stance === 'low';
     this.play(low ? 'crouch' : 'stand', () => shuffleBack(low ? this.moves.crouched : this.moves.guard, metres * this.shareOf(-metres, this.standsAt)));
+  }
+
+  /** Has the other man move him `metres` back for a blow that needs the room, whatever he is doing. */
+  makeRoom(metres: number): void {
+    if (this.walks === 'forward') this.enter('stand');
+    this.makingRoom.start(metres * this.shareOf(-metres, this.standsAt));
   }
 
   /** Puts his feet through the steps that go with what his hands do, starting `from` seconds into them if he sees them through. */
@@ -263,13 +271,13 @@ export class LegsLayer {
   /** Out of a walk he goes on from where his hips are. A foot that is down stays there until it is its turn to step. */
   private strideInto(footwork: Footwork): void {
     const { carriesOn, whereabouts, standsAt } = this;
-    const { pose, speed } = motionOf((ahead) => this.poseIn(ahead));
+    const { pose, speed } = motionOf((ahead) => this.bearingIn(ahead));
     this.play('strike', () => this.steppingInto(footwork, carriesOn, setOutFrom({ pose: movedForward(pose, standsAt - this.standsAt), speed })), () => whereabouts - standsAt, 0, CARRIES_ON.runsOut);
   }
 
   /** Walks on under what his hands do, holding himself still for that from however still he did before. */
   private goOnUnder(does: Addition): void {
-    const from = motionOf((ahead) => this.poseIn(ahead));
+    const from = motionOf((ahead) => this.bearingIn(ahead));
     this.under = { does, since: 0 };
     this.transition.start(from, motionOf((ahead) => this.steady(this.move.sample(this.time + ahead), ahead)), STEADIES);
   }
@@ -290,7 +298,7 @@ export class LegsLayer {
     this.lungesUntil = null;
     if (this.walks) return this.play('stand', () => this.standing, nearerEndOf(this.move.travel));
     if (this.current !== 'strike' && !this.isOutOnAStep) return;
-    const [{ pose }, goesOn] = [motionOf((ahead) => this.poseIn(ahead)), back.from === this.time];
+    const [{ pose }, goesOn] = [motionOf((ahead) => this.bearingIn(ahead)), back.from === this.time];
     this.time = back.from;
     this.move = withTheRestIn(this.move, back);
     if (goesOn) return;
@@ -301,7 +309,7 @@ export class LegsLayer {
   cutLeapShort(caught: boolean): number {
     const { leap } = this.moves;
     if (!leap || this.leaping === null) return 0;
-    const from = motionOf((ahead) => this.poseIn(ahead));
+    const from = motionOf((ahead) => this.bearingIn(ahead));
     this.leapt = caught ? 'caught' : 'hit';
     this.move = leap.cutShort(this.move.travel, this.time, caught);
     this.transition.start(from, motionOf((ahead) => this.move.sample(this.time + ahead)), CUTS);
@@ -343,6 +351,7 @@ export class LegsLayer {
     this.letGoFor += seconds;
     this.time += gone;
     this.transition.advance(gone);
+    this.standsAt -= this.makingRoom.pass(seconds);
     if (this.under) this.under.since += seconds;
     this.recoversBy(gone - seconds);
   }
@@ -371,6 +380,7 @@ export class LegsLayer {
     this.time = time;
     this.letGoFor = GETS_GOING;
     this.transition.clear();
+    this.makingRoom.settle();
     this.early.forget();
   }
 
@@ -394,6 +404,11 @@ export class LegsLayer {
   }
 
   poseIn(ahead: number): Pose {
+    return this.makingRoom.apply(this.bearingIn(ahead), ahead);
+  }
+
+  /** The same, but for the room he makes. */
+  private bearingIn(ahead: number): Pose {
     const blended = this.transition.apply(this.asBlended(this.steady(this.move.sample(this.time + ahead), ahead)), ahead);
     return this.current === 'reel' ? backOnChest(blended) : blended;
   }
@@ -528,7 +543,7 @@ export class LegsLayer {
     const { walks } = this;
     if (!walks) return 0;
     const { duration, travel } = this.moves.walk[walks];
-    const share = (motionOf((ahead) => this.poseIn(ahead)).speed.hips[2] * duration) / travel;
+    const share = (motionOf((ahead) => this.bearingIn(ahead)).speed.hips[2] * duration) / travel;
     return Math.min(1, Math.max(0, share)) * (walks === 'forward' ? CARRIES_ON.forward : -CARRIES_ON.back);
   }
 
@@ -556,7 +571,7 @@ export class LegsLayer {
 
   /** Passes into a move, which may depend on where he will be standing by then. */
   private play(legs: Legs, moveFrom: () => Move, shiftFrom = plantedShift, time = 0, easesIn = EASE_IN[legs]): void {
-    const from = motionOf((ahead) => this.poseIn(ahead));
+    const from = motionOf((ahead) => this.bearingIn(ahead));
     const planted = shiftFrom(from, this.moves.guard);
     const shift = planted * this.shareOf(planted, this.standsAt);
     this.standsAt += shift;

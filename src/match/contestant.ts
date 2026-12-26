@@ -44,8 +44,8 @@ export interface Contestant extends Combatant {
   readonly landsAt: number | null;
   /** How far up the jump he is in takes him, in metres, from when he sets off until he lands: 0 on the floor. */
   readonly risesTo: number;
-  /** The blow he is throwing, what with, whether it can still land, and whether it is on its way out, whether it is the last of his string, and whether it has landed. Its `id` tells it from the next. */
-  readonly thrown: { id: number; force: Force; height: Height; with: 'fist' | 'leg'; coming: boolean; flies: boolean; endsString: boolean; landed: boolean } | null;
+  /** The blow he is throwing, what with, whether it can still land, and whether it is on its way out, whether it is the last of his string, whether it has landed, and how far off the other man has to be for it to have room, in metres. Its `id` tells it from the next. */
+  readonly thrown: { id: number; force: Force; height: Height; with: 'fist' | 'leg'; coming: boolean; flies: boolean; endsString: boolean; landed: boolean; needs: number } | null;
   /** What his legs and his hands are busy with. */
   readonly doing: { legs: string; hands: string };
   /** How far above where he stands in his guard he is, in metres; negative when he is down. */
@@ -63,6 +63,8 @@ export interface Contestant extends Combatant {
   turnRound: () => void;
   brace: (braced: boolean) => void;
   giveGround: (metres: number) => void;
+  /** The other man moves him so many metres back for a blow that needs the room, whatever he is doing. */
+  makeRoom: (metres: number) => void;
   /** How weary he is, from 0 to 1. It only shows: it takes nothing from what he can do. */
   tire: (weariness: number) => void;
   /** Has him stand about with his hands down while nobody fights, or get back into his guard. He goes on standing like that wherever he is put. */

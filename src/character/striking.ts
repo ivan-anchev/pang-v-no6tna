@@ -17,6 +17,8 @@ const STANCES = ['standing', 'low', 'airborne'] as const satisfies readonly Stan
 export interface Blows {
   /** In the bind pose. The last one ends in what goes ahead of the rest. */
   parts: readonly BodyPart[];
+  /** All of the arm or leg that goes in behind that, from his elbow or his knee on. */
+  limb: readonly BodyPart[];
   /** One after another in his combination. */
   when: readonly Record<Stance, StrikeCourse>[];
 }
@@ -54,7 +56,10 @@ export function* blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: rea
   // His fist is as big as it is in his guard, even if he has just opened it for something.
   take(AT_REST);
   function* blows(force: Blow): Generator<void, Blows> {
-    const parts = moves.strikesWith[force] === 'fist' ? fist(rig, rig.guards === 'L' ? 'R' : 'L') : legOf(body, LEADING_FOOT[facing] === 'L' ? 'R' : 'L');
+    const [striking, kicking] = [rig.guards === 'L' ? 'R' : 'L', LEADING_FOOT[facing] === 'L' ? 'R' : 'L'] as const;
+    const punches = moves.strikesWith[force] === 'fist';
+    const parts = punches ? fist(rig, striking) : legOf(body, kicking);
+    const limb = punches ? [...body.filter(({ bone }) => bone === `forearm${striking}` || bone === `wristTwist${striking}`), ...parts] : parts;
     const { bone, to } = parts.at(-1)!;
     const reachIn = (turn: number, stance: Stance) => (time: number) => {
       take({ ...AT_REST, ...HELD[stance](time), hands: force, handsTime: time, turn });
@@ -74,7 +79,7 @@ export function* blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: rea
       }
       when.push(courses as Record<Stance, StrikeCourse>);
     }
-    return { parts, when };
+    return { parts, limb, when };
   }
   return { light: yield* blows('light'), heavy: yield* blows('heavy') };
 }

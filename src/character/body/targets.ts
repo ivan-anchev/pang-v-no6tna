@@ -17,6 +17,7 @@ const CLOTHED = 0.012;
 export interface TargetPart {
   zone: Zone;
   part: BodyPart;
+  isGuard: boolean;
 }
 
 /** Where a man of that build can be hit. */
@@ -33,13 +34,13 @@ const fistOf = (side: Side): BodyPart => {
 /** What he shuts in front of him: both arms, from his elbows to his knuckles. They are too close together for anything to get through between them. */
 export function shutGuardOf(body: readonly BodyPart[]): TargetPart[] {
   const arms = SIDES.flatMap((side) => [...body.filter(({ bone }) => bone === `forearm${side}` || bone === `wristTwist${side}`), fistOf(side)]);
-  return arms.map((part) => ({ zone: 'chest', part }));
+  return arms.map((part) => ({ zone: 'chest', part, isGuard: true }));
 }
 
 function onBones(body: readonly BodyPart[], zones: Partial<Record<BodyBone, Zone>>): TargetPart[] {
   return body.flatMap((part) => {
     const zone = zones[part.bone];
     const over = zone === 'head' ? 0 : CLOTHED;
-    return zone ? [{ zone, part: { ...part, fromRadius: part.fromRadius + over, toRadius: part.toRadius + over } }] : [];
+    return zone ? [{ zone, isGuard: false, part: { ...part, fromRadius: part.fromRadius + over, toRadius: part.toRadius + over } }] : [];
   });
 }
