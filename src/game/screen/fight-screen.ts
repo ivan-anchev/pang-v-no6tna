@@ -96,6 +96,7 @@ export class FightScreen {
   private calls(match: MatchView): string {
     const { phase, round } = match;
     switch (phase.name) {
+      case 'entering': return '';
       case 'ready': return phase.time < READY.saysFight ? `Round ${round}` : 'Fight';
       case 'fighting': return phase.time < 0.35 ? 'Fight' : '';
       case 'over': {

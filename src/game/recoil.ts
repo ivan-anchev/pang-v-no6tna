@@ -7,6 +7,7 @@ import type { MatchView } from '../match/match';
 interface Kick { metres: number; radians: number }
 const KICKS = {
   light: { metres: 0.003, radians: 0.0005 },
+  medium: { metres: 0.014, radians: 0.0024 },
   heavy: { metres: 0.028, radians: 0.0046 },
   last: { metres: 0.04, radians: 0.007 },
   none: { metres: 0, radians: 0 },

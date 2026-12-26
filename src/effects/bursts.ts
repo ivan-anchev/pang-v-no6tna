@@ -25,17 +25,19 @@ const CHAFF: PuffLook = {
 interface Splash { dry: number; wet: number; puffs: number; speed: number }
 const SPLASH: Record<Force | 'last', Splash> = {
   light: { dry: 190, wet: 70, puffs: 9, speed: 4.6 },
+  medium: { dry: 340, wet: 140, puffs: 12, speed: 6 },
   heavy: { dry: 560, wet: 240, puffs: 16, speed: 7.5 },
   last: { dry: 950, wet: 250, puffs: 28, speed: 9 },
 };
 /** What one to his body or his legs beats out of his clothes, and how fast. */
 const BEATEN: Record<Force | 'last', { puffs: number; speed: number }> = {
   light: { puffs: 6, speed: 1.5 },
+  medium: { puffs: 15, speed: 2.6 },
   heavy: { puffs: 26, speed: 3.6 },
   last: { puffs: 36, speed: 4.2 },
 };
 /** And what a guard gives off. */
-const BRUSHED: Record<Force, { puffs: number; speed: number }> = { light: { puffs: 8, speed: 1 }, heavy: { puffs: 20, speed: 1.7 } };
+const BRUSHED: Record<Force, { puffs: number; speed: number }> = { light: { puffs: 8, speed: 1 }, medium: { puffs: 13, speed: 1.4 }, heavy: { puffs: 20, speed: 1.7 } };
 
 /** Half as thick as a drop is, in metres. Most are fine, and a few are what he had in his mouth. */
 const DROP = { least: 0.0007, more: 0.0032 };

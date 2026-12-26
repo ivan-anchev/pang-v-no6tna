@@ -40,15 +40,19 @@ export interface Reel {
 /** On his feet, and down. A fall is the same from either. */
 export type Reels = Record<Exclude<ReelName, FallName>, Record<Exclude<Stance, 'airborne'>, Reel>> & Record<FallName, Reel>;
 
+/** How each blow throws him about. */
+const THROWS: Record<Force, 'light' | 'heavy'> = { light: 'light', medium: 'heavy', heavy: 'heavy' };
+
 const KNOCKED_OUT_BY = { head: 'knockout-high', chest: 'knockout-body', belly: 'knockout-body', legs: 'knockout-low' } as const satisfies Record<Zone, ReelName>;
 
 export function reelFrom(reels: Reels, { zone, force }: Blow, stance: Stance, effect: Effect['kind']): Reel {
   if (effect === 'beaten') return stance === 'airborne' ? reels['knockout-aloft'] : reels[KNOCKED_OUT_BY[zone]];
   if (effect === 'falls') return zone === 'legs' ? reels.sweep : reels.aloft;
   if (stance === 'airborne') return reels.aloft;
-  if (effect === 'guards') return reelNamed(reels, `shut-${force}`, stance);
-  if (zone === 'legs') return reelNamed(reels, force === 'light' ? 'legs-light' : 'sweep', stance);
-  return reelNamed(reels, `${zone === 'head' ? 'head' : 'body'}-${force}`, stance);
+  const thrown = THROWS[force];
+  if (effect === 'guards') return reelNamed(reels, `shut-${thrown}`, stance);
+  if (zone === 'legs') return reelNamed(reels, thrown === 'light' ? 'legs-light' : 'sweep', stance);
+  return reelNamed(reels, `${zone === 'head' ? 'head' : 'body'}-${thrown}`, stance);
 }
 
 export function reelNamed(reels: Reels, name: ReelName, stance: Exclude<Stance, 'airborne'>): Reel {

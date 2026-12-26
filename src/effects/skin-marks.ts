@@ -22,7 +22,7 @@ const BARE = 0.07;
 /** One vertex in so many is enough to find that skin by: they are a millimetre or two apart. */
 const LOOKS_AT = 9;
 /** How much more one blow does to a place that has taken `MOST_HIT` at the worst: one is hardly seen, and a match of them is. How soon blood gets there, per second, and how far it can swell, in metres. */
-const REDDENS = { light: 0.09, heavy: 0.2 };
+const REDDENS = { light: 0.09, medium: 0.14, heavy: 0.2 };
 const MOST_HIT = 1;
 const FLUSHES = 1.1;
 const SWELLS = 0.0028;

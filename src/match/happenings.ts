@@ -41,6 +41,8 @@ export type News =
   | ({ what: 'hit-the-floor'; zone: Zone } & Touch)
   /** He starts to blow out smoke, `at` his lips. */
   | ({ what: 'smoked' } & Deed)
+  /** It is his turn to show himself before the first round, `at` the place he stands in. */
+  | ({ what: 'entered' } & Deed)
   /** Both are in their places for a round, and are told to fight. */
   | { what: 'round-called'; round: number }
   | { what: 'fight-called'; round: number }

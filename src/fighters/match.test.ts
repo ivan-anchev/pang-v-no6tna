@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { across, type Corner } from '../fight/presence';
-import type { Match } from '../match/match';
-import { AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, FULL_HEALTH, READY, ROUND_TIME, STEP } from '../match/rules';
+import { Match } from '../match/match';
+import { AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, ENTRANCE, FULL_HEALTH, MARKED_FOR, READY, ROUND_TIME, STEP } from '../match/rules';
 import { Steps } from '../match/steps';
-import { MEN, every, isAt, letPass, matchOf, nobody, playing, skipTo, toRound, until, type Plays } from './matches';
+import { FLOOR, MEN, every, isAt, letPass, matchOf, nobody, playing, skipTo, toRound, until, type Plays } from './matches';
+import { no6tna, xiaoPang } from './men';
 
 const CORNERS = Object.entries(MEN);
 const SIDES = ['left', 'right'] as const;
@@ -17,6 +18,44 @@ const winRound = (match: Match, corner: Corner) => {
   expect(match.phase).toMatchObject({ winner: corner });
   return () => until(match, () => match.phase.name === 'finished' || match.round > round, AFTERMATH + 1);
 };
+
+describe('before the first round', () => {
+  const opening = (): Match => new Match([xiaoPang, no6tna], [relentless, relentless], FLOOR, 'entrances');
+  const entered = (match: Match) => match.happenings.flatMap((news) => (news.what === 'entered' ? [news.by] : []));
+
+  it('each shows himself in turn, while the other waits, and both stand in their guards by the time they are told to fight', () => {
+    const match = opening();
+    until(match, () => match.phase.name === 'entering' && match.phase.who === 1, ENTRANCE.lasts + STEP);
+    expect(entered(match)).toEqual([0, 1]);
+    until(match, () => match.phase.name === 'fighting', ENTRANCE.lasts + READY.lasts + 2 * STEP);
+    expect(entered(match)).toEqual([0, 1]);
+    expect(match.round).toBe(1);
+    const lips = match.men.map((man) => man.whereIs('lips')[1]);
+    const usual = matchOf(0, nobody);
+    until(usual, () => usual.phase.name === 'fighting', 5);
+    for (const [i, man] of usual.men.entries()) expect(Math.abs(man.whereIs('lips')[1] - lips[i]!)).toBeLessThan(0.04);
+  });
+
+  it('is skipped at once, and only that', () => {
+    const match = opening();
+    letPass(match, 0.7);
+    match.skipEntrances();
+    expect(match.phase).toEqual({ name: 'ready', time: 0 });
+    letPass(match, 0.5);
+    match.skipEntrances();
+    expect(match.phase.time).toBeCloseTo(0.5, 5);
+    expect(match.happenings.filter(({ what }) => what === 'round-called')).toHaveLength(1);
+  });
+
+  it('says who plays whom for the first seconds of a round and no longer', () => {
+    const match = matchOf(0, nobody);
+    expect(match.marked).toBe(true);
+    until(match, () => match.phase.name === 'fighting', 5);
+    expect(match.marked).toBe(true);
+    letPass(match, MARKED_FOR + STEP);
+    expect(match.marked).toBe(false);
+  });
+});
 
 describe('the start of a round', () => {
   it('lets nobody act until they are told to fight', () => {
