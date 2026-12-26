@@ -6,6 +6,7 @@ import { freeSide } from '../game/free-side';
 import { MatchCamera } from '../game/match-camera';
 import type { Match } from '../match/match';
 import { AFTERMATH, FULL_HEALTH, STEP } from '../match/rules';
+import { usualPlace } from '../stage/places';
 import { BIND_JOINTS, type BodyBone } from '../character/rig/skeleton';
 import { MEN, isAt, letPass, matchOf, nobody, playing, skipTo, toRound, until, type Plays } from './matches';
 import { xiaoPang, type Man } from './men';
@@ -13,6 +14,8 @@ import { jointClearance } from './no6tna/motion/testing/clearance';
 import { deviceClearance } from './xiao-pang/motion/testing/clearance';
 
 const PICTURES = 60;
+/** How the place they fight in is filmed. */
+const { filming: FILMING } = await usualPlace(2).load();
 /** Where the health bars end, up from the middle of the picture as a share of half its height: `screen.css` has them from 38 to 68 of 1080. */
 const BARS = 1 - (2 * 68) / 1080;
 /** How far his hair stands off his head and his clothes off him, in metres. */
@@ -31,7 +34,7 @@ interface Seen { left: number; right: number; bottom: number; top: number }
 
 /** Films all that comes after a round has ended, and tells how both men are in the last picture of it, and how far the camera went from one picture to the next once it had leant in on the last blow. */
 function film(match: Match, calm = false) {
-  const camera = new MatchCamera(undefined, calm);
+  const camera = new MatchCamera(FILMING, calm);
   camera.resize(1920, 1080);
   const men = match.men as readonly [Man, Man];
   camera.settle(men);
@@ -100,9 +103,10 @@ describe.each(Object.entries(MEN))('%s has won', (_, corner) => {
         expect(turns).toBeLessThan(0.01);
       });
 
+      // As far apart as they get, there has to be more of the square in the picture for both.
       it.each([1, 2.2, 3.5])('on the clock, %f m apart: both stand there whole, below the words', (apart) => {
         const { men, jumps, turns } = film(win(corner, 'time', { apart, side, middle: middle * (1 - apart / 8) }));
-        expect(share(men[corner])).toBeGreaterThan(0.6);
+        expect(share(men[corner])).toBeGreaterThan(apart > 3 ? 0.61 : 0.64);
         for (const { left, right, bottom, top } of men) {
           expect(left).toBeGreaterThan(-1);
           expect(right).toBeLessThan(1);

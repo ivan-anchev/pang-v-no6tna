@@ -61,15 +61,13 @@ const FALLS = { height: 0.5, takes: 0.62, beside: 0.3, above: 0.14, nearer: 0.35
 /** How long it takes to give them more room, and to close in on what they leave, in seconds. */
 const ROOM = { more: 0.035, less: 0.5 };
 /**
- * How it moves in on whoever has won, from the side as ever, and how long it takes. It has all of both men in the picture, and him `aside` from
- * its middle, as a share of half its width, to leave the side that is free to the words.
+ * How it moves in on whoever has won, from the side as ever: how much of the picture's height he takes up in the end, how long it takes, and how long it waits before it sets off, after the other man
+ * has hit the floor or the clock has run out, in seconds. It has all of both men in the picture, and him `aside` from its middle, as a share of half its width,
+ * to leave the side that is free to the words.
  */
-const WINNER = { takes: 2.2, aside: 0.5 };
-/**
- * How near it gets, in metres, how much floor it leaves below them, and how long it waits before it sets off: after the other man has hit the floor,
- * or after the clock has run out, in seconds. One who lies there has his legs nearer to it than the winner's, and above two who stand the words have to fit.
- */
-const MOVES_IN = { knockout: { least: 4.3, floor: 0.32, after: 0.45 }, time: { least: 4.6, floor: 0.1, after: 0.5 } };
+const WINNER = { fills: 0.7, takes: 2.2, after: 0.45, aside: 0.5 };
+/** How much floor it leaves below him then, in metres: a man who lies there has his legs nearer to it than the winner's, and above two who stand the words have to fit. */
+const FLOOR_BELOW = { lying: 0.32, standing: 0.12 };
 
 /** Round two who stand still in the middle of a fight: how far, in radians, how near, how low, what height it looks at and with how open a lens, how far to the right of the picture they are, in metres, how long it takes to get there, how long back, and how it drifts on from there. */
 const LINGERS = { round: 0.62, near: 0.78, height: 0.85, at: 1.02, aperture: 0.03, aside: 0.8, takes: 3.2, back: 0.4, drifts: 0.16, every: 19 };
@@ -203,7 +201,7 @@ export class MatchCamera {
     const time = phase.name === 'finished' ? Infinity : phase.time;
     const before = free ? towards(this.leaningIn(side, match, time), this.ofBoth(this.both), eased(time - LEANS_IN.until, FALLS.takes)) : side;
     if (this.calm) return before;
-    const setsOff = free ? this.laidOut.in(match) + MOVES_IN.knockout.after : MOVES_IN.time.after;
+    const setsOff = WINNER.after + (free ? this.laidOut.in(match) : 0);
     return towards(before, this.ofWinner(this.both, men[phase.winner].place, free), eased(time - setsOff, WINNER.takes));
   }
 
@@ -239,12 +237,11 @@ export class MatchCamera {
 
   /** Whoever has won, who stands at `place`, and all of the other man, with the words' side free. */
   private ofWinner(both: Bounds, place: number, free: Facing | null): Shot {
-    const { least, floor } = free ? MOVES_IN.knockout : MOVES_IN.time;
-    const distance = this.farEnoughFor(both, least);
+    const distance = this.farEnoughFor(both, FITS.man / (WINNER.fills * 2 * this.halfHeight));
     const reaches = (distance - FALLS.nearer) * this.halfHeight * this.camera.aspect - FALLS.beside;
     const wished = free ? place + TOWARDS[free] * WINNER.aside * reaches : (both.left + both.right) / 2;
     const middle = Math.min(both.left + reaches, Math.max(both.right - reaches, wished));
-    return this.sideShot({ middle, distance, floor });
+    return this.sideShot({ middle, distance, floor: free ? FLOOR_BELOW.lying : FLOOR_BELOW.standing });
   }
 
   private put(shot: Shot): void {
