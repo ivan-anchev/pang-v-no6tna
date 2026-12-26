@@ -14,6 +14,7 @@ import { SMOKE } from './moves/smoke';
 import { SHUT, SHUT_LOW } from './moves/shut';
 import { CROUCHED } from './moves/stances';
 import { WALK_BACK, WALK_FORWARD } from './moves/walk';
+import { WEIGHT } from './timing';
 
 export const MOVES: MoveSet = {
   guard: GUARD,
@@ -33,6 +34,7 @@ export const MOVES: MoveSet = {
   acts: { light: LIGHTS, heavy: [HEAVY], trick: [SMOKE] },
   strikesWith: { light: 'fist', heavy: 'fist' },
   heavyFromBelow: 'rising',
+  weight: WEIGHT,
   reels: REELS,
   endings: ENDINGS,
   entrance: ENTRANCE,

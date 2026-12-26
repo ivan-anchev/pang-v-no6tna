@@ -1,3 +1,4 @@
+import type { Weight } from '../../../fight/presence';
 import type { Tempo } from '../../../character/motion/pace';
 
 /*
@@ -35,3 +36,6 @@ export const OVER = { sinks: 0.15, sunk: 0.035, leaves: 0.067, touches: 0.73, ri
 
 /** A dash in and one away: how long it takes him and how far it gets him. It is what he has over the other man. */
 export const DASH = { forward: { seconds: 0.3, metres: 1.3 }, back: { seconds: 0.38, metres: -0.95 } };
+
+/** His blows do what everybody's do, and so do those he takes. */
+export const WEIGHT: Weight = { heavies: 1, takes: 1 };

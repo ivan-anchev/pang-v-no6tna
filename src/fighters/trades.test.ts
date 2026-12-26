@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../character/facing';
 import type { Press } from '../match/contestant';
 import type { Blow } from '../match/match';
-import { COUNTER, DAMAGE, FREEZE, HEAVY_TO_THE_HEAD, TOGETHER } from '../match/rules';
+import { COUNTER, FREEZE, HEAVY_TO_THE_HEAD, TOGETHER } from '../match/rules';
 import { MEN, isAt, letPass, matchOf, playing, toRound } from './matches';
 
 /** What comes of two blows that cross. */
@@ -46,7 +46,8 @@ describe.each(FACINGS.flatMap((side) => (Object.keys(MEN) as (keyof typeof MEN)[
     const [blow, ...more] = cross('light', 0.2, 'heavy', 0.26);
     expect(more).toEqual([]);
     expect(blow).toMatchObject({ by: corner, force: 'light', big: true, held: FREEZE.light });
-    expect(blow!.damage).toBeCloseTo(DAMAGE.light * COUNTER.damage, 5);
+    const [plain] = cross('light', 0.2, 'jump', 9);
+    expect(blow!.damage).toBeCloseTo(plain!.damage * COUNTER.damage, 5);
   });
 
   it('a heavy that catches the other man on his way holds them longer, does more and takes him longer to get over', () => {
@@ -55,6 +56,6 @@ describe.each(FACINGS.flatMap((side) => (Object.keys(MEN) as (keyof typeof MEN)[
     const [caught] = cross('heavy', 0.1, 'light', lightAt);
     expect(plain).toMatchObject({ big: false, held: FREEZE.heavy });
     expect(caught).toMatchObject({ by: corner, big: true, held: COUNTER.freeze });
-    expect(caught!.damage).toBeCloseTo(DAMAGE.heavy * COUNTER.damage * (caught!.zone === 'head' ? HEAVY_TO_THE_HEAD : 1), 5);
+    expect(caught!.damage).toBeCloseTo(plain!.damage * COUNTER.damage * (caught!.zone === plain!.zone ? 1 : caught!.zone === 'head' ? HEAVY_TO_THE_HEAD : 1 / HEAVY_TO_THE_HEAD), 5);
   });
 });

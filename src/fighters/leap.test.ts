@@ -26,7 +26,7 @@ describe.each(['left', 'right'] as const)('a leap from the %s', (side) => {
     expect(match.blows).toHaveLength(1);
     const [blow] = match.blows;
     expect(blow).toMatchObject({ by: LEAPER, force: 'medium', height: 'flying', guarded: false });
-    expect(blow!.damage).toBe(DAMAGE.medium);
+    expect(blow!.damage).toBeCloseTo(DAMAGE.medium * match.men[blow!.on].weight.takes, 6);
     expect([DAMAGE.light, DAMAGE.medium, DAMAGE.heavy]).toEqual([...[DAMAGE.light, DAMAGE.medium, DAMAGE.heavy]].sort((a, b) => a - b));
   });
 

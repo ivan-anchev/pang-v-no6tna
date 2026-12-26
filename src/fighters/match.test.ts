@@ -90,10 +90,11 @@ describe.each(CORNERS)('%s', (_, corner) => {
     const flying = (time: number): Plays => ({ walk: time < 1 ? 'towards' : undefined, presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.4) ? ['heavy'] : [] });
 
     it.each([['light', high('light'), DAMAGE.light], ['heavy', high('heavy'), DAMAGE.heavy * HEAVY_TO_THE_HEAD], ['light', low('light'), LOW_LIGHT_DAMAGE], ['heavy', low('heavy'), DAMAGE.heavy]] as const)('a clean %s costs what it does there, once', (force, blow, costs) => {
-      const { blows, health } = strike(blow);
+      const { blows, health, men } = strike(blow);
+      const weighs = (force === 'heavy' ? men[corner].weight.heavies : 1) * men[other].weight.takes;
       expect(blows).toHaveLength(1);
       expect(blows[0]).toMatchObject({ on: other, force, guarded: false });
-      expect(FULL_HEALTH - health[other]).toBeCloseTo(costs, 6);
+      expect(FULL_HEALTH - health[other]).toBeCloseTo(costs * weighs, 6);
       expect(health[corner]).toBe(FULL_HEALTH);
     });
 

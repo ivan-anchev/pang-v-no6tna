@@ -58,9 +58,10 @@ export interface MatchView {
 const each = <T>(make: (corner: Corner) => T): [T, T] => [make(0), make(1)];
 
 /** What a clean blow takes off, as the last of so many in a row. */
-const damageOf = ({ force, height, zone }: Hit, inARow: number, counters: boolean): number => {
+const damageOf = ({ by, on, force, height, zone }: Hit, men: Pair<Pick<Contestant, 'weight'>>, inARow: number, counters: boolean): number => {
   const full = force === 'light' && height === 'low' ? LOW_LIGHT_DAMAGE : DAMAGE[force] * (force === 'heavy' && zone === 'head' ? HEAVY_TO_THE_HEAD : 1);
-  return full * (counters ? COUNTER.damage : 1) * (IN_A_ROW[inARow - 1] ?? IN_A_ROW[IN_A_ROW.length - 1]!);
+  const weighs = (force === 'heavy' ? men[by].weight.heavies : 1) * men[on].weight.takes;
+  return full * weighs * (counters ? COUNTER.damage : 1) * (IN_A_ROW[inARow - 1] ?? IN_A_ROW[IN_A_ROW.length - 1]!);
 };
 
 /**
@@ -222,7 +223,7 @@ export class Match implements MatchView {
     const guarded = this.stops(hit);
     const counters = !traded && this.isOnHisWay(on);
     const inARow = guarded ? 0 : (this.men[on].isReeling ? this.inARow[on] : 0) + 1;
-    const costs = guarded ? Math.min(CHIPPED[force], this.health[on] - 1) : Math.min(this.health[on], damageOf(hit, inARow, counters));
+    const costs = guarded ? Math.min(CHIPPED[force], this.health[on] - 1) : Math.min(this.health[on], damageOf(hit, this.men, inARow, counters));
     // One that was still on its way as the round ended can be felt, but it counts for nothing.
     const damage = this.phase.name === 'fighting' ? costs : 0;
     this.health[on] -= damage;

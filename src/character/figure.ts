@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import type { Combatant, Effect } from '../fight/exchange';
-import type { Force, Height, Presence, Strike, Target } from '../fight/presence';
+import type { Force, Height, Presence, Strike, Target, Weight } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { nearness, type Capsule } from '../geometry/capsule';
 import { clamp, smoothstep, type Vec3 } from '../geometry/sdf';
@@ -287,6 +287,10 @@ export class Figure implements Combatant {
     if (!this.striking) return null;
     const { id, force, height, with: what, time, endsString, landed, needs, when: { from, until } } = this.striking;
     return { id, force, height, with: what, time, endsString, landed, needs, coming: time <= until, flies: time >= from && time <= until };
+  }
+
+  get weight(): Weight {
+    return this.moves.weight;
   }
 
   private heightOf(hands: 'light' | 'heavy', stance: Stance): Height {

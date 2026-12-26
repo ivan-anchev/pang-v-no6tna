@@ -2,7 +2,7 @@ import type { Facing, Foot } from '../character/facing';
 import type { Bearings } from '../character/motion/legs';
 import type { Ending } from '../character/motion/move-set';
 import type { Combatant } from '../fight/exchange';
-import type { Force, Height } from '../fight/presence';
+import type { Force, Height, Weight } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 
 /** Everything a player can press, by what it does. */
@@ -37,6 +37,7 @@ export interface Contestant extends Combatant {
   readonly stepsTo: number;
   /** Whether he would do something else at once if it were asked of him. */
   readonly isFree: boolean;
+  readonly weight: Weight;
   /** Whether he could shut his guard now. */
   readonly canGuard: boolean;
   /** Whether a blow keeps him from doing anything. */

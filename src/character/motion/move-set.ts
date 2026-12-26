@@ -1,3 +1,4 @@
+import type { Weight } from '../../fight/presence';
 import type { Pose } from '../rig/pose';
 import type { Act, Stance } from './act';
 import type { Step } from './box-step';
@@ -64,6 +65,7 @@ export interface MoveSet {
   strikesWith: Record<Blow, 'fist' | 'leg'>;
   /** How the heavy out of his crouch comes: along the floor, or up at the other man. */
   heavyFromBelow: 'low' | 'rising';
+  weight: Weight;
   /** How he takes a blow. */
   reels: Reels;
   /** What he does once a round is his, and once it is lost without his being knocked out. Each ends in a pose he keeps. */

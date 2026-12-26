@@ -45,6 +45,12 @@ export interface Strike {
   further: number;
 }
 
+/** What a man's weight does for him, as shares of what a blow takes off: of a heavy one of his, and of any that he takes. */
+export interface Weight {
+  heavies: number;
+  takes: number;
+}
+
 export interface Presence {
   targets: readonly Target[];
   /** Nobody may hit him while he isn't: from when a blow takes him off his feet until he is back on them. */
