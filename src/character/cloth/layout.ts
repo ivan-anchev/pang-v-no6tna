@@ -23,9 +23,12 @@ export interface SurfaceLayout {
   count: number;
   /** Where each garment's surface starts. */
   starts: number[];
+  /** All triangles, garment by garment, and after them the fewer ones that show from afar. */
   indices: Uint32Array;
+  /** The vertices of the cloth itself that have to face the right way for what shows from afar. */
+  seenFromAfar: Uint32Array;
   /** Which of `indices` belong to each garment. */
-  pieces: { from: number; count: number }[];
+  pieces: Seen[];
   /** Per vertex: where its blend starts and ends, then where the triangles round it start and end. */
   spans: Uint32Array;
   /** Per term of a blend: the vertex of the cloth, and its weight. */
@@ -36,6 +39,18 @@ export interface SurfaceLayout {
   metal: Uint32Array;
   /** Vertices that stand off the cloth: which, whose facing they go by, the vertex above them if they are on the rim, and how far out they stand in micrometres, plus `OUT_FROM`. */
   off: Uint32Array;
+}
+
+/** Some of the triangles, from close by and from afar. */
+export interface Seen {
+  close: Run;
+  afar: Run;
+}
+
+/** So many of a list, `from` one on. */
+export interface Run {
+  from: number;
+  count: number;
 }
 
 /** How a garment hangs and which bones carry it, per vertex of its cloth. */
@@ -151,8 +166,8 @@ function layOutSurface(garments: readonly Garment[], clothStarts: readonly numbe
   const starts = runningTotal(counts);
   const count = counts.reduce((sum, n) => sum + n, 0);
   const spans = new Uint32Array(count * 4);
-  const [indices, metal, blends, corners, off]: number[][] = [[], [], [], [], []];
-  surfaces.forEach(({ indices: cloth, metal: teeth, stencil, outerCount, off: standing }, g) => {
+  const [close, afar, metal, blends, corners, off]: number[][] = [[], [], [], [], [], []];
+  surfaces.forEach(({ indices: cloth, fromAfar, metal: teeth, stencil, outerCount, off: standing }, g) => {
     const from = starts[g]!;
     const around = trianglesRound([cloth, teeth], outerCount, standing);
     for (let v = 0; v < counts[g]!; v++) {
@@ -161,17 +176,20 @@ function layOutSurface(garments: readonly Garment[], clothStarts: readonly numbe
       for (const corner of around[v] ?? []) corners!.push(from + corner);
       spans.set([blendAt, blends!.length / 2, cornersAt, corners!.length / 2], (from + v) * 4);
     }
-    for (const index of cloth) indices!.push(from + index);
+    for (const index of cloth) close!.push(from + index);
+    for (const index of fromAfar) afar!.push(from + index);
     for (const index of teeth) metal!.push(from + index);
     standing.nearest.forEach((nearest, i) => {
       const above = standing.rimBelow[i]!;
       off!.push(from + outerCount + i, from + nearest, above === NOT_ON_RIM ? NOT_ON_RIM : from + above, OUT_FROM + Math.round(standing.out[i]! * 1e6));
     });
   });
+  const [seenClose, seenAfar] = [runsOf(surfaces.map(({ indices }) => indices), 0), runsOf(surfaces.map(({ fromAfar }) => fromAfar), close!.length)];
   return {
     count, starts, spans,
-    pieces: runningTotal(surfaces.map(({ indices: cloth }) => cloth.length)).map((from, g) => ({ from, count: surfaces[g]!.indices.length })),
-    indices: Uint32Array.from(indices!), metal: Uint32Array.from(metal!), blends: Float32Array.from(blends!), corners: Uint32Array.from(corners!), off: Uint32Array.from(off!),
+    seenFromAfar: Uint32Array.from(new Set([...afar!, ...off!.filter((_, i) => i % 4 === 1)])).sort(),
+    pieces: seenClose.map((run, g) => ({ close: run, afar: seenAfar[g]! })),
+    indices: Uint32Array.from([...close!, ...afar!]), metal: Uint32Array.from(metal!), blends: Float32Array.from(blends!), corners: Uint32Array.from(corners!), off: Uint32Array.from(off!),
   };
 }
 
@@ -192,6 +210,9 @@ function trianglesRound(pieces: readonly Uint32Array[], outerCount: number, { ou
     }
   return around;
 }
+
+/** Where each of several lists is once they lie end to end after the first `before`. */
+const runsOf = (lists: readonly Uint32Array[], before: number): Run[] => runningTotal(lists.map(({ length }) => length)).map((from, i) => ({ from: before + from, count: lists[i]!.length }));
 
 function runningTotal(counts: readonly number[]): number[] {
   let total = 0;

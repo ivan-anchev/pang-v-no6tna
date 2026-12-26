@@ -25,6 +25,10 @@ export class ClothMemory {
     return storage(this.take(new StorageBufferAttribute(numbers, 4)), 'uvec4').toReadOnly();
   }
 
+  wholes(numbers: Uint32Array): StorageBufferNode<'uint'> {
+    return storage(this.take(new StorageBufferAttribute(numbers, 1)), 'uint').toReadOnly();
+  }
+
   pairs(numbers: Float32Array): StorageBufferNode<'vec2'> {
     return storage(this.take(new StorageBufferAttribute(numbers, 2)), 'vec2').toReadOnly();
   }

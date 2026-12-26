@@ -1,4 +1,4 @@
-import { DoubleSide, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Object3D, type Texture } from 'three';
+import { DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Texture } from 'three';
 import { vertexColor } from 'three/tsl';
 import type { Fitting, Outfit } from '../../character/definition';
 import { letPageDraw } from '../../character/let-page-draw';
@@ -12,7 +12,7 @@ import { skinRelief } from '../../character/materials/textures';
 import { createSockKnitMaterial } from '../../character/materials/sock-knit';
 import { createTrainerKnitMaterial } from '../../character/materials/trainer-knit';
 import type { SkinnedPart } from '../../character/skinned-part';
-import { toBufferGeometry } from '../../character/to-buffer-geometry';
+import { Sunglasses } from '../../character/props/sunglasses';
 import { createCashmereMaterial } from './cloth/cashmere';
 import { Clothes, ZIP_METAL } from './cloth/clothes';
 import { Zip } from './outfit/zip';
@@ -40,16 +40,14 @@ export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Pro
   const iqos = new Iqos(parts.iqosShell);
   rig.bones.handL.add(iqos.object);
 
-  const [zip, vapour] = [new Zip(parts.zipSlider, materials.zip), createAerosol()];
+  const [zip, vapour, sunglasses] = [new Zip(parts.zipSlider, materials.zip), createAerosol(), new Sunglasses(parts, materials)];
   return {
     loose: [clothes.object, zip.object, vapour.object],
     followers: [fist, iqos, clothes, zip, vapour],
-    sunglasses: createSunglasses(parts, materials),
-    seenClose: (close) => clothes.seenClose(close),
+    sunglasses: sunglasses.object,
+    seenClose: (close) => [clothes, sunglasses].forEach((each) => each.seenClose(close)),
   };
 }
-
-type Materials = ReturnType<typeof createMaterials>;
 
 function createMaterials(grain: Texture) {
   return {
@@ -64,10 +62,4 @@ function createMaterials(grain: Texture) {
     frame: new MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
     lens: new MeshPhysicalMaterial({ color: 0x06070a, roughness: 0.03, ior: 2.2, envMapIntensity: 2.2, transparent: true, opacity: 0.97 }),
   };
-}
-
-function createSunglasses(parts: Parts, materials: Materials): Object3D {
-  const frame = new Mesh(toBufferGeometry(parts.frame), materials.frame);
-  frame.castShadow = frame.receiveShadow = true;
-  return new Group().add(frame, new Mesh(toBufferGeometry(parts.lenses), materials.lens));
 }

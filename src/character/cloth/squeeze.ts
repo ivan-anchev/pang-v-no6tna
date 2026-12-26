@@ -1,5 +1,5 @@
 import type { ComputeNode, Node } from 'three/webgpu';
-import { Fn, Loop, cross, dot, float, instanceIndex, length, max, min, mul, normalize, select, sqrt, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, Loop, cross, dot, float, length, max, min, mul, normalize, select, sqrt, vec2, vec3, vec4 } from 'three/tsl';
 import type { Fours, Vectors, WholeFours, WholePairs } from './buffers';
 
 /** Cloth takes this much squeezing before it creases, as a share of its length. */
@@ -14,7 +14,12 @@ interface Surface {
   flat: Fours;
   spans: WholeFours;
   corners: WholePairs;
+}
+
+/** So many of its vertices, and which one a pass is at. */
+export interface Which {
   count: number;
+  vertex: () => Node<'uint'>;
 }
 
 /**
@@ -22,9 +27,10 @@ interface Surface {
  * Writes how steep those creases are to `squeezed`, for cloth pushed together along each of four ways over its panel: round him,
  * down him, and along the two slants between those.
  */
-export function findSqueeze({ at, flat, spans, corners, count }: Surface, squeezed: Vectors): ComputeNode {
+export function findSqueeze({ at, flat, spans, corners }: Surface, squeezed: Vectors, { count, vertex }: Which): ComputeNode {
   return Fn(() => {
-    const [here, cut, span] = [at.element(instanceIndex).xyz.toVar(), flat.element(instanceIndex).toVar(), spans.element(instanceIndex).toVar()];
+    const slot = vertex().toVar();
+    const [here, cut, span] = [at.element(slot).xyz.toVar(), flat.element(slot).toVar(), spans.element(slot).toVar()];
     const thread = vec3(cut.w, sqrt(cut.w.mul(cut.w).oneMinus()).negate(), 0).toVar();
     // Squared lengths now of what was 1 round him and 1 down him, and what one has come to run along the other: x, z and y.
     const [stretch, area] = [vec3(0).toVar(), float(0).toVar()];
@@ -53,7 +59,7 @@ export function findSqueeze({ at, flat, spans, corners, count }: Surface, squeez
     const steep = sqrt(min(max(shortest.oneMinus().sub(TAKES), 0), MOST).mul(2)).mul(smooth(unevenness));
     const [across, slant] = [uneven.x.div(unevenness).negate(), uneven.y.div(unevenness).negate()];
     const ways = max(vec4(across, across.negate(), slant, slant.negate()), 0);
-    squeezed.element(instanceIndex).assign(select(area.greaterThan(1e-8), mul(ways, steep), vec4(0)));
+    squeezed.element(slot).assign(select(area.greaterThan(1e-8), mul(ways, steep), vec4(0)));
   })().compute(count);
 }
 
