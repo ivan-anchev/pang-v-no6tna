@@ -43,6 +43,10 @@ const isEnding = (legs: Legs): legs is Ending => legs === 'won' || legs === 'los
 /** How long before he can be hit again a man who gets up can do something about it, in seconds. */
 const GUARDS_FIRST = 0.05;
 
+/** A blow that has held him lets go of him from rest: he is back up to his pace in so many seconds. */
+const GETS_GOING = 0.07;
+const goneIn = (seconds: number): number => (seconds < GETS_GOING ? seconds ** 2 / (2 * GETS_GOING) : seconds - GETS_GOING / 2);
+
 /** How long after he has landed from a jump he can walk or jump again, in seconds. He can strike and guard at once. */
 const FINDS_HIS_FEET = 0.03;
 
@@ -91,6 +95,8 @@ export class LegsLayer {
   private downUntil = 0;
   /** When he can do something else again after that blow, in the same seconds. */
   private freeFrom = 0;
+  /** Seconds since a blow that he gives way to let go of him. */
+  private letGoFor = GETS_GOING;
   /** What came of the front foot of his leap: still on its way, on the other man, or caught on his guard. */
   private leapt: 'out' | 'hit' | 'caught' = 'out';
 
@@ -224,12 +230,13 @@ export class LegsLayer {
     else if (this.current === 'walk-back' || this.current === 'walk-forward') this.play('stand', () => this.steppingInto(footwork), nearerEndOf(this.move.travel));
   }
 
-  /** Stops the steps of a strike where they are, and has only those left that go with its way back. */
+  /** His blow has landed: his steps go on with it, from rest if it goes no further. */
   cutTo(back: WayBack): void {
     if (this.current !== 'strike' && !this.isOutOnAStep) return;
-    const { pose } = motionOf((ahead) => this.poseIn(ahead));
+    const [{ pose }, goesOn] = [motionOf((ahead) => this.poseIn(ahead)), back.from === this.time];
     this.time = back.from;
     this.move = withTheRestIn(this.move, back);
+    if (goesOn) return;
     this.transition.start(atRest(pose), motionOf((ahead) => this.move.sample(back.from + ahead)), CUTS);
   }
 
@@ -253,15 +260,44 @@ export class LegsLayer {
     return { free: this.freeFrom, over: this.move.duration };
   }
 
+  /** Goes on so far into reeling from a blow while that still holds him. It takes nothing from how long he can't do anything else once it lets go. */
+  give(seconds: number): void {
+    this.time += seconds;
+    this.transition.advance(seconds);
+    this.recoversBy(seconds);
+    this.letGoFor = 0;
+  }
+
+  /** Gets a little further into a blow while that holds him. */
+  runOn(seconds: number): void {
+    if (this.current !== 'strike' && !this.isOutOnAStep) return;
+    this.time += seconds;
+    this.transition.advance(seconds);
+  }
+
   /** Undoes the end of the last `advance`. */
   takeBack(seconds: number): void {
-    this.time -= seconds;
-    this.transition.advance(-seconds);
+    this.pass(-seconds);
+  }
+
+  /** So many seconds go by for him. */
+  private pass(seconds: number): void {
+    const gone = goneIn(this.letGoFor + seconds) - goneIn(this.letGoFor);
+    this.letGoFor += seconds;
+    this.time += gone;
+    this.transition.advance(gone);
+    this.recoversBy(gone - seconds);
+  }
+
+  /** Puts off when he can do something else again, or stands again, by so many seconds of what he goes through. */
+  private recoversBy(seconds: number): void {
+    this.freeFrom += seconds;
+    if (this.downUntil > 0) this.downUntil += seconds;
   }
 
   advance(deltaSeconds: number): void {
-    this.time += deltaSeconds;
-    this.transition.advance(deltaSeconds);
+    if (this.letGoFor === 0 && this.downUntil === 0) this.move = drawnOut(this.move, this.freeFrom - goneIn(GETS_GOING));
+    this.pass(deltaSeconds);
     this.early.advance(deltaSeconds);
     if (this.hasLanded && (this.held.crouch || this.braced)) this.goOn(this.whatIsHeld());
     if ((this.current === 'reel' || isLeaving(this.current)) && !this.isBusy) this.leaveIfAsked();

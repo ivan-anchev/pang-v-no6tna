@@ -29,6 +29,18 @@ describe('what is heard as a match goes on', () => {
     expect([1, 2, 3].map(strikes)).toEqual([1, 2, 3]);
   });
 
+  it.each([['landed', false, 'heavy'], ['guarded', true, 'guard']] as const)('one that has %s is heard in the very picture that shows it', (what, guards, as) => {
+    const match = matchOf(MEN['Xiao Pang'], playing((time) => ({ walk: 'towards', presses: isAt(time % 1, 0) ? ['heavy'] : [] })), guards ? playing(() => ({ walk: 'away' })) : nobody);
+    until(match, () => match.phase.name === 'fighting', 5);
+    const ear = new Ear(() => 0);
+    for (let picture = 0; picture < 600; picture++) {
+      for (let i = 0; i < 4; i++) match.step();
+      const heard = sounds(ear.hear(match, FRAME, [0, 0]));
+      if (match.happenings.some((news) => news.what === what)) return expect(heard.filter((sound) => sound.includes(as))).not.toEqual([]);
+    }
+    expect.unreachable('no blow');
+  });
+
   it('a knockout is called once the loser lies there, as on the screen, and not with the blow', () => {
     const match = matchOf(MEN['Xiao Pang'], playing((time) => ({ walk: 'towards', presses: isAt(time % 0.5, 0) ? ['heavy'] : [] })));
     until(match, () => match.phase.name === 'fighting', 5);

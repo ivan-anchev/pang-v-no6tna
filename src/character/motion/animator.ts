@@ -6,6 +6,7 @@ import { drawnIn } from './drawn-in';
 import { Balance } from './balance';
 import { Heft } from './heft';
 import { Idling } from './idle';
+import { LeanIn, type StaysOn } from './lean-in';
 import { LegsLayer, NOBODY, type AskedLegs, type Bearings, type Held, type Legs, type Room } from './legs';
 import type { ActName, Ending, Hands, MoveSet } from './move-set';
 import type { Effect } from '../../fight/exchange';
@@ -42,6 +43,7 @@ export class Animator {
   private readonly hands: HandsLayer;
   private readonly heft = new Heft();
   private readonly balance = new Balance();
+  private readonly leanIn = new LeanIn();
   private readonly idling: Idling;
 
   constructor(private readonly moves: MoveSet) {
@@ -53,6 +55,7 @@ export class Animator {
       carried: (ahead) => this.legs.poseIn(ahead),
       onFootwork: (footwork, followsUp) => this.legs.stepAlong(footwork, followsUp),
     });
+    this.leanIn.settle();
     this.heft.settle(this.bearing(), this.place);
     this.balance.settle(this.bearing());
   }
@@ -190,18 +193,34 @@ export class Animator {
     this.legs.showIn(standing);
   }
 
-  /** His blow has landed, `clean` or on a guard. One that goes no further has him on its way back at once. */
-  hasLanded(clean: boolean, back: WayBack | null): void {
+  /** His blow has landed, `clean` or on a guard, and he goes on with it from there. While it holds them both he `stays` on the other man. */
+  hasLanded(clean: boolean, back: WayBack, stays: StaysOn): void {
     this.hands.hasLanded(clean);
-    if (!back) return;
-    this.legs.cutTo(back);
-    this.hands.cutTo(back);
+    this.leanIn.start(stays);
+    // What he gets through of it meanwhile is not taken off what he pays for it.
+    const rest = { ...back, takes: back.takes + stays.runsOn };
+    this.legs.cutTo(rest);
+    this.hands.cutTo(rest);
   }
 
   /** The foot of his leap has hit the other man, or been `caught` on his guard, which leaves him nothing to do but find his feet. */
   cutLeapShort(caught: boolean): void {
     const over = this.legs.cutLeapShort(caught);
     if (caught) this.hands.breakOff({ free: over, over });
+  }
+
+  /** He gives way to a blow while that still holds him, `seconds` further into how he reels from it. */
+  give(seconds: number): void {
+    this.legs.give(seconds);
+    this.hands.give(seconds);
+    this.swing(seconds);
+  }
+
+  /** He leans on into a blow of his while that holds them both. */
+  lean(seconds: number): void {
+    const runsOn = this.leanIn.hold(seconds);
+    this.legs.runOn(runsOn);
+    this.hands.runOn(runsOn);
   }
 
   /** Undoes the end of the last `advance`: no more than all of it. How his weight swings is left as it is, as that hardly shows. */
@@ -215,9 +234,15 @@ export class Animator {
     this.legs.advance(deltaSeconds);
     this.hands.advance(deltaSeconds);
     this.idling.advance(deltaSeconds, this.isStriking);
+    this.leanIn.advance(deltaSeconds);
+    this.swing(deltaSeconds);
+  }
+
+  /** His weight follows what the rest of him does. */
+  private swing(seconds: number): void {
     const bearing = this.bearing();
-    this.heft.advance(deltaSeconds, bearing, this.place);
-    this.balance.advance(deltaSeconds, bearing);
+    this.heft.advance(seconds, bearing, this.place);
+    this.balance.advance(seconds, bearing);
   }
 
   /** Puts him at one moment of a pairing, where he was put and with nothing left of what came before. */
@@ -228,6 +253,7 @@ export class Animator {
     if (footwork) this.legs.seekAlong(footwork, handsTime);
     if (reel) this.legs.seekReel(reelNamed(this.moves.reels, reel.name, legs === 'crouch' ? 'low' : 'standing'), STRAIGHT_AT_HIM, reel.time);
     this.idling.seek(legs === 'stand' || legs === 'crouch' ? legsTime : 0, this.isStriking);
+    this.leanIn.settle();
     this.heft.settle(this.bearing(), this.place);
     this.balance.settle(this.bearing());
   }
@@ -235,7 +261,7 @@ export class Animator {
   pose(): Pose {
     const balanced = this.balance.apply(this.heft.weighDown(this.bearing()), this.idling.freely);
     // His hands sway where he has drawn them in to as well.
-    return this.idling.apply(drawnIn(balanced, this.moves.drawnIn, this.legs.other.place - this.whereabouts));
+    return this.idling.apply(drawnIn(this.leanIn.apply(balanced), this.moves.drawnIn, this.legs.other.place - this.whereabouts));
   }
 
   private get isStriking(): boolean {

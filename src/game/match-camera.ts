@@ -79,7 +79,7 @@ export class MatchCamera {
   /** Where it was told to leave. */
   private left: Shot;
 
-  /** A `calm` one is neither kicked nor leans in, for whoever wants less motion. */
+  /** A `calm` one is neither shoved nor leans in, for whoever wants less motion. */
   constructor(filming?: Filming, private readonly calm = false) {
     const side = filming?.views.side;
     this.base = side ? { from: side.from, at: side.at, lens: side.lens ?? USUAL.lens, aperture: 0 } : USUAL;
@@ -183,7 +183,7 @@ export class MatchCamera {
    */
   private ending(men: Pair<Filmed>, match: MatchView): Shot {
     const { phase } = match;
-    const side = this.sideShot(this.framed);
+    const side = this.sideShot({ ...this.framed, distance: this.framed.distance * (1 - this.recoil.nearer) });
     if (phase.name === 'finished') return this.ofWinner(men, match, phase.winner, WINNER.takes);
     if (phase.name !== 'over' || !this.both) return side;
     const cutsToHim = phase.how === 'knockout' ? this.laidOut.in(match) + CUTS_TO_HIM.lies : CUTS_TO_HIM.time;

@@ -93,7 +93,7 @@ export class Game {
     const overture = new Overture(venue, camera, standsStill);
     renderer.setAnimationLoop((now) => overture.show(now));
     screen.liftStill();
-    const [arena, sound] = await Promise.all([Arena.open(renderer, venue, ready), ready.once('sound', Sound.load(camera.camera))]);
+    const [arena, sound] = await Promise.all([Arena.open(renderer, venue, ready, standsStill), ready.once('sound', Sound.load(camera.camera))]);
     overture.end();
     screen.explainHeadless(ROSTER.filter((_, i) => !arena.fighters[i as Corner].hasHead));
     const game = new Game(arena, camera, screen, sound);

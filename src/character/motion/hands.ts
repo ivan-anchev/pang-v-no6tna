@@ -137,12 +137,27 @@ export class HandsLayer {
     if (this.current !== 'guard') this.enter('guard');
   }
 
-  /** His blow goes no further: he stops where he is, and has only its way back left. */
+  /** His blow has landed: he goes on from there, at rest if it goes no further and he is on its way back at once. */
   cutTo(back: WayBack): void {
-    const { pose } = motionOf((ahead) => this.additionIn(ahead));
+    const [{ pose }, goesOn] = [motionOf((ahead) => this.additionIn(ahead)), back.from === this.time];
     this.time = back.from;
     this.addition = withTheRestIn(this.addition, back);
+    if (goesOn) return;
     this.transition.start(atRest(pose), motionOf((ahead) => this.sample(back.from + ahead, ahead)), CUTS);
+  }
+
+  /** The same as his legs do while a blow holds him. */
+  give(seconds: number): void {
+    this.time += seconds;
+    this.transition.advance(seconds);
+    this.freeFrom += seconds;
+    this.addition = { ...this.addition, duration: this.addition.duration + seconds };
+  }
+
+  /** Gets a little further into a blow while that holds him. */
+  runOn(seconds: number): void {
+    this.time += seconds;
+    this.transition.advance(seconds);
   }
 
   /** Undoes the end of the last `advance`. */

@@ -11,9 +11,9 @@ import { Lungs, drawsOn } from './lungs';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
 import type { Bearings } from './motion/legs';
+import type { StaysOn } from './motion/lean-in';
 import type { Ending, MoveSet } from './motion/move-set';
 import type { Blow } from './motion/range';
-import { Tremor } from './motion/tremor';
 import type { Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
@@ -71,6 +71,16 @@ const HEIGHT_FROM: Record<Stance, Height> = { standing: 'high', low: 'low', airb
 /** About where a man's lips are, in the bind pose. */
 const LIPS: Vec3 = [0, 1.655, 0.128];
 
+/** About where the middle of a man's head is, in the bind pose. */
+const MID_HEAD: Vec3 = [0, 1.7, 0.03];
+/** How far a blow has thrown his head by the end of the pause it holds them both for, in metres, and how he who struck stays on him. Against a guard he goes half as far, and so does the other man. */
+const GIVES_WAY: Record<Force, number> = { light: 0.065, medium: 0.09, heavy: 0.135 };
+const STAYS_ON: Record<Thrown['with'], Record<Blow, StaysOn>> = {
+  fist: { light: { leans: 0.03, kicks: false, runsOn: 0 }, heavy: { leans: 0.04, kicks: false, runsOn: 0.003 } },
+  leg: { light: { leans: 0.05, kicks: true, runsOn: 0 }, heavy: { leans: 0.08, kicks: true, runsOn: 0.005 } },
+};
+const GUARDED = 0.5;
+
 /** How long he remembers what was pressed too early, in seconds. */
 const REMEMBERS = 0.3;
 
@@ -80,7 +90,6 @@ export class Figure implements Combatant {
   private readonly targets: readonly TargetPart[];
   private readonly shutGuard: readonly TargetPart[];
   private readonly lungs = new Lungs();
-  private readonly tremor = new Tremor();
   private readonly blows = new Map<Facing, Record<Blow, Blows>>();
   private faces: Facing;
   /** Where along the stage he would be if he hadn't gone forward or back, in metres. */
@@ -93,6 +102,8 @@ export class Figure implements Combatant {
   private pressed: { press: Press; ago: number } | null = null;
   /** The last blow that hurt him, until he has got over it. */
   private hurtBy: Suffered | null = null;
+  /** Where his head was as a blow got to him that still holds him, how far it goes until that lets go, in metres, and whether it is his guard that holds it. */
+  private givesWay: { from: Vector3; metres: number; onGuard: boolean } | null = null;
   /** Whether his skeleton is as he is now. It is only put there for whoever looks. */
   private posed = false;
   /** Where along the stage he is, once somebody has asked, for as long as he hasn't moved. */
@@ -196,7 +207,7 @@ export class Figure implements Combatant {
   }
 
   get pose(): Pose {
-    this.isPosed ??= this.tremor.apply(this.animator.pose());
+    this.isPosed ??= this.animator.pose();
     return this.isPosed;
   }
 
@@ -291,7 +302,7 @@ export class Figure implements Combatant {
   /** Where he can be hit and what he strikes with, as he is posed. */
   get presence(): Presence {
     const placed = this.placing();
-    const targets = [...this.targets, ...(this.animator.isShut ? this.shutGuard : [])].map(({ zone, part }) => ({ zone, shape: placed(part) }));
+    const targets = [...this.targets, ...(this.animator.isShut || this.givesWay?.onGuard ? this.shutGuard : [])].map(({ zone, part }) => ({ zone, shape: placed(part) }));
     return { targets, canBeHit: !this.animator.isDown, strike: this.strikeAs(placed) };
   }
 
@@ -381,7 +392,7 @@ export class Figure implements Combatant {
   }
 
   advance(seconds: number): void {
-    this.tremor.stop();
+    this.givesWay = null;
     this.animator.advance(seconds);
     this.hurtBy &&= { ...this.hurtBy, ago: this.hurtBy.ago + seconds };
     this.turnsFor = Math.max(0, this.turnsFor - seconds);
@@ -417,22 +428,34 @@ export class Figure implements Combatant {
     else {
       const { backFrom, recovers } = courseOf(this.blowsNow[hands], { turn, stance });
       const snapsBack = hands === 'light' || stance === 'low' || kind === 'guards';
-      this.animator.hasLanded(kind !== 'guards', snapsBack ? { from: backFrom(time), takes: recovers } : null);
+      const stays = STAYS_ON[this.moves.strikesWith[hands]][hands];
+      this.animator.hasLanded(kind !== 'guards', { from: snapsBack ? backFrom(time) : time, takes: recovers }, { ...stays, leans: stays.leans * (kind === 'guards' ? GUARDED : 1), runsOn: snapsBack ? 0 : stays.runsOn });
     }
     this.hasMoved();
   }
 
-  wait(seconds: number): void {
-    this.tremor.wait(seconds);
+  /** While a blow holds him he gives way to it, until his head has gone so far, and he who struck leans on into it. */
+  hold(seconds: number): void {
+    if (this.givesWay) {
+      const { from, metres } = this.givesWay;
+      // All of a blow is in how he starts: the further he has gone, the slower he goes on.
+      this.animator.give(seconds * Math.max(0, 1 - this.headAt.distanceTo(from) / metres));
+    } else this.animator.lean(seconds);
     this.hasMoved();
   }
 
+  /** Where on the stage the middle of his head is. */
+  private get headAt(): Vector3 {
+    return new Vector3(...MID_HEAD).applyMatrix4(this.rig.carriedBy('head')).applyMatrix4(this.toStage);
+  }
+
   take({ zone, force, height, way }: Hit, effect: Effect): void {
+    const onGuard = effect.kind === 'guards';
+    this.givesWay = { from: this.headAt, metres: GIVES_WAY[force] * (onGuard ? GUARDED : 1), onGuard };
     const blow = { zone, force, height, way: this.asHisPosesSee(way) };
     const back = 'back' in effect && effect.back !== undefined ? effect.back / this.skeleton.stature : undefined;
     this.animator.take(blow, effect, back);
-    this.tremor.start(force, blow.way);
-    this.hurtBy = effect.kind === 'guards' ? null : { zone, force, way: this.asHeFeels(way), ago: 0, isOut: effect.kind === 'beaten' };
+    this.hurtBy = onGuard ? null : { zone, force, way: this.asHeFeels(way), ago: 0, isOut: effect.kind === 'beaten' };
     this.hasMoved();
   }
 

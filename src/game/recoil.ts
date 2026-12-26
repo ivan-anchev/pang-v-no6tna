@@ -1,74 +1,88 @@
 import { Vector3, type PerspectiveCamera } from 'three';
-import type { Vec3 } from '../geometry/sdf';
+import { smoothstep, type Vec3 } from '../geometry/sdf';
 import { Listener, type Happening } from '../match/happenings';
 import type { MatchView } from '../match/match';
+import { impactOf, type Weight } from './impact';
 
-/** How far a blow pushes the camera along, in metres, and how far it turns it the same way, in radians, at most. */
-interface Kick { metres: number; radians: number }
-const KICKS = {
-  light: { metres: 0.003, radians: 0.0005 },
-  medium: { metres: 0.014, radians: 0.0024 },
-  heavy: { metres: 0.028, radians: 0.0046 },
-  last: { metres: 0.04, radians: 0.007 },
-  none: { metres: 0, radians: 0 },
-} as const satisfies Record<string, Kick>;
-/** How much of it is left when the blow is guarded. */
-const GUARDED = 0.3;
+/** How far a blow shoves the camera along, in metres, and how soon a third of that is left, in seconds: later than the blow lets go of the men, so that it is seen. */
+interface Kick { metres: number; dies: number }
+const KICKS: Record<Weight, Kick> = {
+  light: { metres: 0.01, dies: 0.08 },
+  medium: { metres: 0.03, dies: 0.1 },
+  heavy: { metres: 0.05, dies: 0.12 },
+  big: { metres: 0.08, dies: 0.15 },
+  last: { metres: 0.1, dies: 0.2 },
+};
+const STILL: Kick = { metres: 0, dies: 1 };
 /** What a man's back on the paving does to it, as a share of a heavy blow, for each metre a second he comes down with, and at most. */
-const THUD = { perSpeed: 0.16, most: 0.6 };
+const THUD = { perSpeed: 0.1, most: 0.4 };
 
-/** It goes out and once back past where it was: how long both take, and how quickly it is over, in seconds. */
-const SWINGS = { takes: 0.16, dies: 0.045 };
-const TURNS = (2 * Math.PI) / SWINGS.takes;
-/** How far it would get at most if nothing were made of that. */
-const FURTHEST = swingAt(Math.atan(TURNS * SWINGS.dies) / TURNS);
+/** How far it turns the way it is shoved, in radians for each metre. */
+const TURNS = 0.1;
+/** It is where the blow shoves it at once, and swings back and past that every so many seconds. Up and down it shakes by so much of that, at a pace of its own, or it would go to and fro like a pendulum. */
+const SWINGS = { every: 0.16, shakes: { share: 0.35, every: 0.105 } };
 
-function swingAt(time: number): number {
-  return Math.sin(time * TURNS) * Math.exp(-time / SWINGS.dies);
-}
+/** How much nearer it goes for a big blow, as a share of how far off it is, in how many seconds, until when it stays there and how long it takes back. */
+const LEANS_IN = { nearer: 0.06, takes: 0.07, until: 0.35, back: 0.3 };
 
-/** What the blows of a match do to the camera: each one hard enough shoves it the way it was going, and it is back within a fifth of a second. */
+/** What the blows of a match do to the camera: each shoves it the way it was going, in the very picture that shows it land, and it shakes until that has died away. For a big one it also leans in. */
 export class Recoil {
   private readonly listener = new Listener();
-  private kick: Kick = KICKS.none;
+  private kick = STILL;
   private readonly way = new Vector3();
+  /** Seconds since it was last shoved, and since the last big blow. */
   private time = 0;
+  private sinceBig = Infinity;
 
   stop(): void {
-    this.kick = KICKS.none;
+    [this.kick, this.sinceBig] = [STILL, Infinity];
   }
 
-  /** Whatever has hit somebody in the last `seconds` kicks it, unless something harder still does. */
+  /** Whatever has happened in the last `seconds` shoves it, unless something harder still does. */
   feel(match: MatchView, seconds: number): void {
     this.time += seconds;
+    this.sinceBig += seconds;
     for (const news of this.listener.hear(match)) {
-      const { share, of, way } = kickOf(news);
-      if (share * of.metres <= this.kick.metres * Math.exp(-this.time / SWINGS.dies)) continue;
-      this.kick = { metres: of.metres * share, radians: of.radians * share };
-      this.way.set(...way);
+      if (impactOf(news)?.weight === 'big') this.sinceBig = 0;
+      const shove = shoveOf(news);
+      if (!shove || shove.kick.metres <= this.kick.metres * this.left) continue;
+      this.kick = shove.kick;
+      this.way.set(...shove.way);
       this.time = 0;
     }
   }
 
+  /** How much nearer than usual it is to be now, as a share of how far off it is. */
+  get nearer(): number {
+    const { nearer, takes, until, back } = LEANS_IN;
+    return nearer * smoothstep(0, takes, this.sinceBig) * (1 - smoothstep(until, until + back, this.sinceBig));
+  }
+
   /** Moves a camera that has just been put in its place by as much as it is off now. */
   push(camera: PerspectiveCamera): void {
-    const swing = swingAt(this.time) / FURTHEST;
+    const { every, shakes } = SWINGS;
+    const off = this.kick.metres * this.left;
+    const swung = this.way.clone().multiplyScalar(off * Math.cos((2 * Math.PI * this.time) / every));
+    swung.y += off * shakes.share * Math.sin((2 * Math.PI * this.time) / shakes.every);
     camera.updateMatrixWorld();
-    const [right, up] = [0, 1].map((axis) => new Vector3().setFromMatrixColumn(camera.matrixWorld, axis).dot(this.way)) as [number, number];
-    camera.position.addScaledVector(this.way, this.kick.metres * swing);
-    camera.rotateY(-right * this.kick.radians * swing);
-    camera.rotateX(up * this.kick.radians * swing);
+    const [right, up] = [0, 1].map((axis) => new Vector3().setFromMatrixColumn(camera.matrixWorld, axis).dot(swung)) as [number, number];
+    camera.position.add(swung);
+    camera.rotateY(-right * TURNS);
+    camera.rotateX(up * TURNS);
+  }
+
+  /** The share of the last shove that hasn't died away. */
+  private get left(): number {
+    return Math.exp(-this.time / this.kick.dies);
   }
 }
 
 const DOWN: Vec3 = [0, -1, 0];
 
-function kickOf(news: Happening): { share: number; of: Kick; way: Vec3 } {
-  switch (news.what) {
-    case 'landed': return { share: 1, of: KICKS[news.force], way: news.way };
-    case 'guarded': return { share: GUARDED, of: KICKS[news.force], way: news.way };
-    case 'knocked-out': return { share: 1, of: KICKS.last, way: news.way };
-    case 'hit-the-floor': return { share: news.zone === 'chest' || news.zone === 'belly' ? Math.min(THUD.most, THUD.perSpeed * news.speed) : 0, of: KICKS.heavy, way: DOWN };
-    default: return { share: 0, of: KICKS.none, way: DOWN };
-  }
+function shoveOf(news: Happening): { kick: Kick; way: Vec3 } | null {
+  const by = ({ metres, dies }: Kick, share: number): Kick => ({ metres: metres * share, dies });
+  const impact = impactOf(news);
+  if (impact) return { kick: by(KICKS[impact.weight], impact.share), way: impact.way };
+  if (news.what !== 'hit-the-floor' || (news.zone !== 'chest' && news.zone !== 'belly')) return null;
+  return { kick: by(KICKS.heavy, Math.min(THUD.most, THUD.perSpeed * news.speed)), way: DOWN };
 }
