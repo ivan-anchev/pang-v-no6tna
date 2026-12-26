@@ -25,6 +25,9 @@ export function during(moment: Partial<Moment>): Pose {
   return animator.pose();
 }
 
+/** Partway through his overhand, by when that moment was drawn. */
+const overhand = (drawn: number): Pose => during({ hands: 'heavy', handsTime: nowAt(OVERHAND.pace, drawn) });
+
 const written = (...poses: Pose[]) => poses.map(asWritten);
 
 /** From when he is swept off his feet until he is back over them. On the floor he is another shape with the other foot in front. */
@@ -50,8 +53,10 @@ const TO_THE_FLOOR = {
 export const JACKET_DRAPES = {
   reaching: written(LIGHT_REACH, HEAVY_REACH),
   followingUp: written(BODY_REACH, HOOK_REACH),
+  /** His fist on its way back and then up. Without these it would borrow the way it hangs when he is curled up in the air. */
+  windingUp: written(overhand(0.08), overhand(0.235)),
   swinging: written(HEAVY_WINDUP, HEAVY_OVER),
-  foldedAfterIt: written(during({ hands: 'heavy', handsTime: nowAt(OVERHAND.pace, 0.46) })),
+  foldedAfterIt: written(overhand(0.46)),
   low: written(CROUCHED),
   walking: written(during({ legs: 'walk-forward', legsTime: 0.14 })),
   jumping: written(during({ legs: 'jump', legsTime: highestAt(JUMP) })),
@@ -60,7 +65,7 @@ export const JACKET_DRAPES = {
   raising: written(during({ hands: 'trick', handsTime: 0.1 })),
   lowering: written(during({ hands: 'trick', handsTime: 0.64 })),
   recoiling: written(during({ hands: 'light', handsTime: 0.19 })),
-  recovering: written(during({ hands: 'heavy', handsTime: nowAt(OVERHAND.pace, 0.62) })),
+  recovering: written(overhand(0.62)),
   lowCoil: written(LOW_HEAVY_WINDUP),
   lowPunches: written(LOW_LIGHT_REACH, LOW_HEAVY_REACH),
   fromAbove: written(AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH),
