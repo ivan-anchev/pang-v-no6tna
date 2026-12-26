@@ -140,7 +140,8 @@ describe.each(PAIRS)('$name strikes', (attacker, other) => {
         const { hits, pass } = standUp(attacker, other, facing, NEAREST);
         pass(0.1);
         attacker.press('jump');
-        pass(0.1);
+        // A heavy lands as he comes down: on his way up he is over the other man's head before it does.
+        pass(blow === 'heavy' ? 0.3 : 0.1);
         attacker.press(blow);
         pass(0.8);
         expect(hits).toMatchObject([{ by: 0, on: 1, force: blow }]);

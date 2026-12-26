@@ -14,7 +14,7 @@ export const LAST_LIGHT: Tempo = { lands: 0.12, spentBy: 0.17, pace: [[0, 0], [0
 
 /** Over the top. The wind-up pays for being quick, the way down through the other man keeps its weight. */
 export const OVERHAND: Tempo = {
-  lands: 0.267, spentBy: 0.33,
+  lands: 0.267, spentBy: 0.315,
   pace: [[0, 0], [0.11, 0.17], [0.205, 0.284], [0.267, 0.345], [0.31, 0.395], [0.38, 0.48], [0.45, 0.57], [0.56, 0.69], [0.7, 0.84]],
 };
 

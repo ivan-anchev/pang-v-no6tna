@@ -16,9 +16,10 @@ export interface Addition {
   sample: (time: number, carried: Pose) => Pose;
 }
 
-/** What is left of a blow that has landed: he goes on from the moment `from` of it, and is through with it `takes` seconds later. */
+/** What is left of a blow that has landed: he goes on from the moment `from` of it, gets `runsOn` seconds further while it holds them both, and is through with it `takes` seconds after that. */
 export interface WayBack {
   from: number;
+  runsOn: number;
   takes: number;
 }
 

@@ -19,13 +19,13 @@ export const RANGE: Record<Blow, Record<Stance, Range>> = {
   light: {
     standing: { onTheSpot: 1.255, steps: 0, sure: 0.05 },
     low: { onTheSpot: 1.205, steps: 0, sure: 0.05 },
-    airborne: { onTheSpot: 1.19, steps: 0, sure: 0.05 },
+    airborne: { onTheSpot: 1.265, steps: 0, sure: 0.05 },
   },
   heavy: {
     // Enough to land on a man who leans back into a kick of his own.
     standing: { onTheSpot: 1.335, steps: 0.42, sure: 0.1 },
     low: { onTheSpot: 1.28, steps: 0.34, sure: 0.05 },
-    airborne: { onTheSpot: 1.28, steps: 0, sure: 0.05 },
+    airborne: { onTheSpot: 1.315, steps: 0, sure: 0.05 },
   },
 };
 

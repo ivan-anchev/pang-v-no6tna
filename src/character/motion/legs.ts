@@ -6,7 +6,7 @@ import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
 import type { Step } from './box-step';
 import type { Ending, MoveSet } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
-import { withTheRestIn } from './pace';
+import { GETS_GOING, goneIn, withTheRestIn } from './pace';
 import { drawnOut, fromLower, type Reel, type Reeling } from './reel';
 import { Remembered } from './remembered';
 import { shuffleBack } from './shuffle';
@@ -42,10 +42,6 @@ const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === '
 const isEnding = (legs: Legs): legs is Ending => legs === 'won' || legs === 'lost' || legs === 'drawn';
 /** How long before he can be hit again a man who gets up can do something about it, in seconds. */
 const GUARDS_FIRST = 0.05;
-
-/** A blow that has held him lets go of him from rest: he is back up to his pace in so many seconds. */
-const GETS_GOING = 0.07;
-const goneIn = (seconds: number): number => (seconds < GETS_GOING ? seconds ** 2 / (2 * GETS_GOING) : seconds - GETS_GOING / 2);
 
 /** How long after he has landed from a jump he can walk or jump again, in seconds. He can strike and guard at once. */
 const FINDS_HIS_FEET = 0.03;

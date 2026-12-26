@@ -142,6 +142,11 @@ export class Animator {
     this.legs.steer(held);
   }
 
+  /** How far off the other man is, in metres. */
+  get gap(): number {
+    return this.legs.other.place - this.whereabouts;
+  }
+
   /** Whether his guard is shut. */
   get isShut(): boolean {
     return this.legs.doing === 'shut' || this.legs.doing === 'shut-low';
@@ -196,11 +201,9 @@ export class Animator {
   /** His blow has landed, `clean` or on a guard, and he goes on with it from there. While it holds them both he `stays` on the other man. */
   hasLanded(clean: boolean, back: WayBack, stays: StaysOn): void {
     this.hands.hasLanded(clean);
-    this.leanIn.start(stays);
-    // What he gets through of it meanwhile is not taken off what he pays for it.
-    const rest = { ...back, takes: back.takes + stays.runsOn };
-    this.legs.cutTo(rest);
-    this.hands.cutTo(rest);
+    this.leanIn.start(stays, back.runsOn);
+    this.legs.cutTo(back);
+    this.hands.cutTo(back);
   }
 
   /** The foot of his leap has hit the other man, or been `caught` on his guard, which leaves him nothing to do but find his feet. */
@@ -218,9 +221,9 @@ export class Animator {
 
   /** He leans on into a blow of his while that holds them both. */
   lean(seconds: number): void {
-    const runsOn = this.leanIn.hold(seconds);
-    this.legs.runOn(runsOn);
-    this.hands.runOn(runsOn);
+    const further = this.leanIn.hold(seconds);
+    this.legs.runOn(further);
+    this.hands.runOn(further);
   }
 
   /** Undoes the end of the last `advance`: no more than all of it. How his weight swings is left as it is, as that hardly shows. */
@@ -261,7 +264,7 @@ export class Animator {
   pose(): Pose {
     const balanced = this.balance.apply(this.heft.weighDown(this.bearing()), this.idling.freely);
     // His hands sway where he has drawn them in to as well.
-    return this.idling.apply(drawnIn(this.leanIn.apply(balanced), this.moves.drawnIn, this.legs.other.place - this.whereabouts));
+    return this.idling.apply(drawnIn(this.leanIn.apply(balanced), this.moves.drawnIn, this.gap));
   }
 
   private get isStriking(): boolean {

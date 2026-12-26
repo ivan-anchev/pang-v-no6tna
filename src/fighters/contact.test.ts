@@ -16,7 +16,7 @@ const BLOWS = [
   { name: 'a low light', force: 'light', turn: 0, low: true }, { name: 'a heavy', force: 'heavy', turn: 0, low: false }, { name: 'a low heavy', force: 'heavy', turn: 0, low: true },
 ] as const satisfies readonly { name: string; force: Blow; turn: number; low: boolean }[];
 
-/** How far a fist or a shoe may be from what it has hit as both men are held there, and how far in it, in metres: a fold of his shirt, and what it dents. */
+/** How far a fist or a shoe may be from what it has hit as it lands, and how far in it, in metres: a fold of his shirt, and what it dents. */
 const TOUCHES = { gap: 0.005, dent: 0.02 };
 /** How far it may be in any of his flesh then: up close his forearm or his hand can be in between. */
 const GIVES = 0.045;
@@ -38,22 +38,21 @@ const surfaceOf = (man: Man, guarded: boolean): Capsule[] => [
 
 /** How far his fist or foot is from what there is to touch of the other man, and from his bare flesh, as his blow has just landed. */
 function atContact(man: Man, other: Man, facing: Facing, apart: number, { force, low }: (typeof BLOWS)[number], guarded: boolean) {
-  const { hits, pass } = standUp(man, other, facing, apart);
+  let seen: { touches: number; dents: number } | undefined;
+  const { pass } = standUp(man, other, facing, apart, () => {
+    const { shapes } = man.presence.strike!;
+    seen ??= { touches: least(shapes, surfaceOf(other, guarded)), dents: least(shapes, bareFlesh(other, () => true)) };
+  });
   for (const each of [man, other]) each.steer({ walk: null, crouch: low });
   other.brace(guarded);
   pass(0.4);
   man.press(force);
-  let seen: { touches: number; dents: number } | undefined;
-  pass(0.7, () => {
-    if (seen || hits.length === 0) return;
-    const { shapes } = man.presence.strike!;
-    seen = { touches: least(shapes, surfaceOf(other, guarded)), dents: least(shapes, bareFlesh(other, () => true)) };
-  });
+  pass(0.7);
   other.brace(false);
   return seen;
 }
 
-describe.each(FIGHTERS)('as a blow of $man.name lands and both are held there', ({ man, moves, other }) => {
+describe.each(FIGHTERS)('as a blow of $man.name lands', ({ man, moves, other }) => {
   describe.each(BLOWS)('$name', (blow) => {
     const { force, turn, low } = blow;
     const { onTheSpot, steps } = RANGE[force][low ? 'low' : 'standing'];

@@ -51,7 +51,7 @@ const STATES: Record<string, State> = {
   'a light that misses': { apart: OUT_OF_REACH, presses: ['light'], asks: LIGHT, answers: 0.3 },
   'a light that lands': { apart: IN_REACH, presses: ['light'], asks: LIGHT, answers: 0.42 },
   'a light he guards': { apart: IN_REACH, presses: ['light'], others: { walk: 'away' }, asks: LIGHT, answers: 0.42 },
-  'the third in a row': { apart: IN_REACH, presses: ['light', 'light', 'light'], asks: LIGHT, answers: 0.66 },
+  'the third in a row': { apart: IN_REACH, presses: ['light', 'light', 'light'], asks: [0, 0.2, 0.4, 0.55], answers: 0.66 },
   'a heavy that misses': { apart: OUT_OF_REACH, presses: ['heavy'], asks: HEAVY, answers: 0.7 },
   'a heavy that lands': { apart: IN_REACH, presses: ['heavy'], asks: HEAVY, answers: 0.9 },
   'a heavy he guards': { apart: IN_REACH, presses: ['heavy'], others: { walk: 'away' }, asks: HEAVY, answers: 0.9 },

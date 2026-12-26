@@ -24,10 +24,17 @@ export interface Tempo {
 
 export const atTempo = ({ pace, ...when }: Tempo, blow: Addition): Addition => ({ ...atPace(pace, blow), ...when });
 
-/** `movement` from `from` on made to take `takes` seconds, without anything before that changing. */
-export function withTheRestIn<Kind extends Timed>(movement: Kind, { from, takes }: WayBack): Kind {
-  const rate = (movement.duration - from) / takes;
-  return { ...movement, duration: from + takes, sample: (time: number, ...rest: never[]) => movement.sample(from + (time - from) * (time > from ? rate : 1), ...rest) };
+/** What a blow has held is back up to its pace so many seconds after it lets go. */
+export const GETS_GOING = 0.08;
+
+/** How far something gets in so many seconds after a blow that held it lets go of it, in seconds of its own: it starts from rest. */
+export const goneIn = (seconds: number): number => (seconds < GETS_GOING ? seconds ** 2 / (2 * GETS_GOING) : seconds - GETS_GOING / 2);
+
+/** `movement` as it is once it has landed at `from`: it goes `runsOn` further while that holds him, and from rest through all the rest of it in `takes` seconds. */
+export function withTheRestIn<Kind extends Timed>(movement: Kind, { from, runsOn, takes }: WayBack): Kind {
+  const held = from + runsOn;
+  const rate = (movement.duration - held) / goneIn(takes);
+  return { ...movement, duration: held + takes, sample: (time: number, ...rest: never[]) => movement.sample(time < held ? time : held + goneIn(time - held) * rate, ...rest) };
 }
 
 /** A smooth way through the pairs that never turns back. */

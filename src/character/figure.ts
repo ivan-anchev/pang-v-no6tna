@@ -73,13 +73,17 @@ const LIPS: Vec3 = [0, 1.655, 0.128];
 
 /** About where the middle of a man's head is, in the bind pose. */
 const MID_HEAD: Vec3 = [0, 1.7, 0.03];
-/** How far a blow has thrown his head by the end of the pause it holds them both for, in metres, and how he who struck stays on him. Against a guard he goes half as far, and so does the other man. */
+/** How far a blow has thrown his head by the end of the pause it holds them both for, in metres, and how he who struck stays on him. Against a guard either goes `GUARDED` as far. */
 const GIVES_WAY: Record<Force, number> = { light: 0.065, medium: 0.09, heavy: 0.135 };
 const STAYS_ON: Record<Thrown['with'], Record<Blow, StaysOn>> = {
-  fist: { light: { leans: 0.03, kicks: false, runsOn: 0 }, heavy: { leans: 0.04, kicks: false, runsOn: 0.003 } },
-  leg: { light: { leans: 0.05, kicks: true, runsOn: 0 }, heavy: { leans: 0.08, kicks: true, runsOn: 0.005 } },
+  fist: { light: { leans: 0.03, kicks: false }, heavy: { leans: 0.04, kicks: false } },
+  leg: { light: { leans: 0.05, kicks: true }, heavy: { leans: 0.08, kicks: true } },
 };
 const GUARDED = 0.5;
+/** Nearer to him than this, in metres, an arm that comes over the top has no room to go out all the way: he takes his weight back by what is missing, up to so much. */
+const OVER_THE_TOP = { needs: 1.165, leansBack: 0.1 };
+/** How much further into a heavy that nothing stops he gets meanwhile, in seconds. */
+const RUNS_ON: Record<Thrown['with'], number> = { fist: 0.003, leg: 0.005 };
 
 /** How long he remembers what was pressed too early, in seconds. */
 const REMEMBERS = 0.3;
@@ -428,8 +432,12 @@ export class Figure implements Combatant {
     else {
       const { backFrom, recovers } = courseOf(this.blowsNow[hands], { turn, stance });
       const snapsBack = hands === 'light' || stance === 'low' || kind === 'guards';
-      const stays = STAYS_ON[this.moves.strikesWith[hands]][hands];
-      this.animator.hasLanded(kind !== 'guards', { from: snapsBack ? backFrom(time) : time, takes: recovers }, { ...stays, leans: stays.leans * (kind === 'guards' ? GUARDED : 1), runsOn: snapsBack ? 0 : stays.runsOn });
+      const limb = this.moves.strikesWith[hands];
+      const { leans, kicks } = STAYS_ON[limb][hands];
+      const back = { from: snapsBack ? backFrom(time) : time, runsOn: snapsBack ? 0 : RUNS_ON[limb], takes: recovers };
+      const cramped = hands === 'heavy' && limb === 'fist' && stance === 'standing' ? OVER_THE_TOP.needs - this.animator.gap * this.skeleton.stature : 0;
+      const forward = leans * (kind === 'guards' ? GUARDED : 1);
+      this.animator.hasLanded(kind !== 'guards', back, { leans: cramped > 0 ? Math.max(-OVER_THE_TOP.leansBack, forward - cramped) : forward, kicks });
     }
     this.hasMoved();
   }

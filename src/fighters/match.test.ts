@@ -87,7 +87,7 @@ describe.each(CORNERS)('%s', (_, corner) => {
     const high = (press: 'light' | 'heavy') => (time: number): Plays => ({ presses: isAt(time, 0.3) ? [press] : [] });
     const low = (press: 'light' | 'heavy') => (time: number): Plays => ({ crouch: time < 0.7, presses: isAt(time, 0.3) ? [press] : [] });
     /** From far enough off to come down on him and not over him. */
-    const flying = (time: number): Plays => ({ walk: time < 1 ? 'towards' : undefined, presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.2) ? ['heavy'] : [] });
+    const flying = (time: number): Plays => ({ walk: time < 1 ? 'towards' : undefined, presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.35) ? ['heavy'] : [] });
 
     it.each([['light', high('light'), DAMAGE.light], ['heavy', high('heavy'), DAMAGE.heavy * HEAVY_TO_THE_HEAD], ['light', low('light'), LOW_LIGHT_DAMAGE], ['heavy', low('heavy'), DAMAGE.heavy]] as const)('a clean %s costs what it does there, once', (force, blow, costs) => {
       const { blows, health } = strike(blow);
