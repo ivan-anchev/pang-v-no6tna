@@ -6,6 +6,8 @@ import { add, cross, dot, length, normalize, subtract } from './vec';
 const OPEN_EDGE = 4;
 /** How far a triangle may face from where the surface faced at its corners before it counts as turned over, as a cosine. */
 const MOST_TURNED = 0.25;
+/** How much worse that is than lying as far off the surface as the triangle is large. */
+const TURNED_OVER = 20;
 /** Numbers in what `Errors` keeps for a vertex in one shape: a symmetric 4 by 4 matrix. */
 const TERMS = 10;
 
@@ -29,10 +31,12 @@ interface Merge {
   gone: number;
   kept: number;
   cost: number;
-  /** Whether `cost` has the triangles in it that turn over. That takes long to find out, so it waits until the merge would be next. */
-  isFinal: boolean;
-  /** How often either had changed when this was worked out. */
+  /** What `cost` would be if no triangle turned over. Which ones do takes long to find out, so it waits until the merge would be next. */
+  atLeast: number;
+  /** How often either had changed when that was worked out. */
   age: number;
+  /** How often anything next to `gone` had changed when it was found out which triangles turn over, if it was. */
+  stirred?: number;
 }
 
 class Shrinking {
@@ -40,6 +44,7 @@ class Shrinking {
   private readonly isThere: Uint8Array;
   private readonly around: Set<number>[];
   private readonly ages: Uint32Array;
+  private readonly stirs: Uint32Array;
   private readonly errors: Errors;
   /** Which way the surface faced at each vertex, in every shape. */
   private readonly facings: Float32Array[];
@@ -51,7 +56,7 @@ class Shrinking {
     this.left = indices.length / 3;
     this.isThere = new Uint8Array(this.left).fill(1);
     const vertices = shapes[0]!.length / 3;
-    this.ages = new Uint32Array(vertices);
+    [this.ages, this.stirs] = [new Uint32Array(vertices), new Uint32Array(vertices)];
     this.around = Array.from({ length: vertices }, () => new Set<number>());
     indices.forEach((v, corner) => this.around[v]!.add(Math.floor(corner / 3)));
     this.errors = new Errors(indices, shapes);
@@ -68,8 +73,9 @@ class Shrinking {
       const merge = this.queue.take();
       if (!merge) return;
       if (merge.age !== this.ageOf(merge) || !this.staysWhole(merge)) continue;
-      if (merge.isFinal) this.carryOut(merge);
-      else this.queue.add({ ...merge, cost: merge.cost + this.turnedOver(merge), isFinal: true });
+      const stirred = this.stirs[merge.gone]!;
+      if (merge.stirred === stirred) this.carryOut(merge);
+      else this.queue.add({ ...merge, cost: merge.atLeast + this.turnedOver(merge), stirred });
     }
   }
 
@@ -78,7 +84,10 @@ class Shrinking {
   }
 
   private consider(a: number, b: number): void {
-    for (const [gone, kept] of [[a, b], [b, a]] as const) this.queue.add({ gone, kept, cost: this.errors.of(gone, kept), isFinal: false, age: this.ageOf({ gone, kept }) });
+    for (const [gone, kept] of [[a, b], [b, a]] as const) {
+      const atLeast = this.errors.of(gone, kept);
+      this.queue.add({ gone, kept, cost: atLeast, atLeast, age: this.ageOf({ gone, kept }) });
+    }
   }
 
   private cornersOf(t: number): Triangle {
@@ -125,8 +134,13 @@ class Shrinking {
     }
     this.around[gone]!.clear();
     this.errors.join(gone, kept);
+    this.ages[gone]!++;
     this.ages[kept]!++;
-    for (const v of this.neighbours(kept)) this.consider(v, kept);
+    this.stirs[kept]!++;
+    for (const v of this.neighbours(kept)) {
+      this.stirs[v]!++;
+      this.consider(v, kept);
+    }
   }
 }
 
@@ -218,10 +232,10 @@ function facingOf(shape: Float32Array, [a, b, c]: Triangle): Vec3 {
   return cross(subtract(point(shape, b), from), subtract(point(shape, c), from));
 }
 
-/** How bad it is that a triangle faces against the surface it stands for: 0 if it doesn't. */
+/** What it costs that a triangle faces against the surface it stands for: nothing if it doesn't. */
 function inwards(shape: Float32Array, facings: Float32Array, triangle: Triangle): number {
   const facing = facingOf(shape, triangle);
   const [a, b, c] = triangle;
   const meant = normalize(add(add(point(facings, a), point(facings, b)), point(facings, c)));
-  return dot(facing, meant) < MOST_TURNED * length(facing) ? dot(facing, facing) : 0;
+  return dot(facing, meant) < MOST_TURNED * length(facing) ? TURNED_OVER * dot(facing, facing) : 0;
 }
