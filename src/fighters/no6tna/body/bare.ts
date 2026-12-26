@@ -28,7 +28,7 @@ const insideCollar: Sdf = (x, y, z) => Math.max(aboveCollar(x, y, z) + 0.004, -0
 /** Lower than his shirt goes. His hands hang there too, further out. */
 const isLeg = (x: number, y: number) => y < 0.98 && Math.abs(x) < 0.33;
 /** Further up the legs of his shorts than anyone can see, in metres above their hems. */
-const OUT_OF_SIGHT = 0.27;
+const OUT_OF_SIGHT = 0.42;
 
 /** Where his clothes always hide him: his trunk, his seat, and his feet. */
 const covered: Sdf = (x, y, z) => {
@@ -52,21 +52,24 @@ function upSleeve(x: number, y: number, z: number): number {
 }
 const onTrunk = (x: number) => smoothstep(0.2, 0.18, Math.abs(x));
 
+/** The other sleeve sinks deep into him at his armpit as he raises that arm, so there he goes twice as far back. */
+const underSleeve = (up: number) => smoothstep(HIDES.from, HIDES.wholly, up) + smoothstep(0.08, 0.13, up);
+
 /** The rolled sleeve stands open round his shoulder, so a sudden step back would show there, as a dark pit in his skin: he goes back a little at its edge, and the rest of the way out of sight. */
 const underRoll = (up: number) => 0.2 * smoothstep(HIDES.from, HIDES.wholly, up) + 0.8 * smoothstep(0.01, 0.07, up);
 
-/** So do the legs of his shorts, which can be looked up into as he lies there: his thigh fills them, and goes back only further in. */
-const inShorts = (up: number) => 0.2 * smoothstep(HIDES.from, HIDES.wholly, up) + 0.8 * smoothstep(0.08, 0.22, up);
+/** So do the legs of his shorts, which can be looked up into as he lies there: his thigh is still there behind the cloth, and goes the rest of the way back only further in. */
+const inShorts = (up: number) => 0.45 * smoothstep(HIDES.from, HIDES.wholly, up) + 0.55 * smoothstep(0.1, 0.22, up);
 
 const under: Sdf = (x, y, z) => {
   if (isLeg(x, y)) return SET_BACK * inShorts(aboveHem(y, z));
   const up = upSleeve(x, y, z);
-  return SET_BACK * Math.max(x > 0 ? smoothstep(HIDES.from, HIDES.wholly, up) : underRoll(up), onTrunk(x)) * smoothstep(0.004, -0.012, aboveCollar(x, y, z));
+  return SET_BACK * Math.max(x > 0 ? underSleeve(up) : underRoll(up), onTrunk(x)) * smoothstep(0.004, -0.012, aboveCollar(x, y, z));
 };
 
 /** Being set back doesn't hide what sticks out past the outline of his clothes, so where they lie closest he is thinner as well. */
 const drawnIn: Sdf = (x, y, z) => {
-  if (isLeg(x, y)) return Math.max(0.034 * lerp(0.4, 1, smoothstep(0.64, 0.8, y)) * smoothstep(0.66, 0.8, y), 0.003 * smoothstep(SOCK_TOP - 0.005, SOCK_TOP - 0.02, y));
+  if (isLeg(x, y)) return Math.max(0.034 * lerp(0.4, 1, smoothstep(0.64, 0.8, y)) * smoothstep(0.6, 0.66, y), 0.003 * smoothstep(SOCK_TOP - 0.005, SOCK_TOP - 0.02, y));
   const { out, away } = UPPER_ARM.at(x, y, z);
   const up = upSleeve(x, y, z);
   // His chest swells in front of the pushed-up sleeve when that arm goes back. Behind, where the sleeve stands open as he reaches, he keeps his shape.
