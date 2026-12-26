@@ -8,20 +8,21 @@ import type { Vec3 } from '../../geometry/sdf';
 import { BODY } from './body/build';
 import { HEAD_SPACE, NECK } from './head-seat';
 
-/** The middle of his ponytail when he stands still, from the tie low at the nape to its tip behind his shoulder. */
+/** The middle of his ponytail when he stands still: from the tie at the nape, under his ears, down to its tip between his shoulder blades. The hair itself is grown round this line. */
 const TAIL: readonly [Vec3, Vec3, ...Vec3[]] = [
-  [0, -4, -9.26], [0.04, -5.27, -11.57], [0.12, -7.41, -12.72], [0.18, -9.8, -13.54], [0.23, -12.34, -14.17],
-  [0.28, -14.95, -14.69], [0.34, -17.58, -15.19], [0.39, -20.25, -15.64], [0.44, -22.98, -16.02], [0.5, -25.8, -16.26],
+  [-0.3, -5.7, -8], [-0.44, -6.88, -8.6], [-0.6, -8.25, -8.95], [-0.77, -9.69, -9.2], [-0.92, -11.17, -9.4],
+  [-1.04, -12.65, -9.6], [-1.13, -14.1, -9.85], [-1.2, -15.5, -10.15], [-1.24, -16.87, -10.5], [-1.27, -18.2, -10.9],
 ];
 /** What the ponytail can lie on. */
 export const NECK_AND_SHOULDERS = BODY.filter(({ bone }) => /^(neck|clavicle|chest|upperArm)/.test(bone));
-export const PONYTAIL: TailShape = { space: HEAD_SPACE, middle: TAIL, thickness: [0.014, 0.044], body: NECK_AND_SHOULDERS };
+export const PONYTAIL: TailShape = { space: HEAD_SPACE, middle: TAIL, thickness: [0.008, 0.024], body: NECK_AND_SHOULDERS };
 
 export const HEAD: HeadLook = {
   space: HEAD_SPACE,
   neck: NECK,
   // Dark brown all the way out.
   eyes: { inner: [138, 90, 54], outer: [94, 60, 37], white: [222, 206, 196], lids: { upper: 0.12, lower: -0.42 } },
+  atRest: { atEase: 1, blink: -0.24 },
   cheeks: { middle: [0, -6, 6], perSecond: 7, damping: 0.5, give: 0.0014 },
   oil: 0.13,
   createHair: (cheeks) => {
@@ -29,10 +30,10 @@ export const HEAD: HeadLook = {
     const tail = new Tail(PONYTAIL);
     return {
       regions: {
-        scalp: { shine: 0.5, scatter: 0.55, cover: 1.1, body: 'mass', curl: 0.7 },
+        scalp: { shine: 1.5, scatter: 0.6, cover: 1.1, body: 'mass', curl: 0.7 },
         // Hairs that slip out at the temples and nape, and flyaways. Most are short, but the few long ones have to bend smoothly.
-        loose: { shine: 0.9, cover: 1, body: 'wisps', curl: 6, carry: crown.carrying(flyaway) },
-        tail: { shine: 0.8, cover: 0.8, body: 'mass', curl: 1.3, carry: tail.carry, hangsFree: true },
+        loose: { shine: 0.5, cover: 1.5, body: 'wisps', curl: 6, carry: crown.carrying(flyaway) },
+        tail: { shine: 1, scatter: 0.6, cover: 0.8, body: 'mass', curl: 1.3, carry: tail.carry, hangsFree: true },
         // Fine hairs that stand off the ponytail and soften its edge.
         frizz: { shine: 0.6, cover: 1, body: 'wisps', curl: 1.3, carry: tail.carry, hangsFree: true },
         beard: { shine: 0.3, cover: 1, body: 'wisps', carry: cheeks.carrying(cheekShare) },

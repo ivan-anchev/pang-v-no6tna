@@ -13,15 +13,16 @@ export const HEAD: HeadLook = {
   neck: NECK,
   // Light: a little amber round the pupil, grey-green further out.
   eyes: { inner: [128, 111, 80], outer: [116, 119, 97], white: [204, 190, 176], lids: { upper: 0.16, lower: -0.44 } },
+  atRest: { atEase: 1, grin: 0.3, blink: -0.32 },
   cheeks: { middle: [0, -6, 6], perSecond: 6, damping: 0.4, give: 0.0035 },
   oil: 0,
   createHair: (cheeks) => {
     const bun = new Swing(HEAD_SPACE, { middle: [0, 2, -12], perSecond: 3.2, damping: 0.2, give: 0.02 });
     return {
       regions: {
-        scalp: { shine: 0.85, cover: 2, body: 'mass' },
+        scalp: { shine: 1, scatter: 0.4, cover: 1.2, body: 'mass' },
         // Hairs that escape the comb or thin out along the hairline. Most are short, but the few long ones have to bend smoothly.
-        loose: { shine: 0.9, cover: 1, body: 'wisps', curl: 6, carry: bun.carrying(flyaway) },
+        loose: { shine: 1.4, scatter: 0.6, cover: 1.6, body: 'wisps', curl: 6, carry: bun.carrying(flyaway) },
         // The length wound up at the back.
         bun: { shine: 0.85, cover: 2, body: 'mass', carry: bun.carrying(hanging) },
         beard: { shine: 0.35, cover: 1, body: 'wisps', carry: cheeks.carrying(cheekShare) },

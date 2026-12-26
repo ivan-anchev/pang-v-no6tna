@@ -67,12 +67,19 @@ export function buildShoe(side: Side, piece: ShoePiece, { long, forward } = AS_M
 /** What wear has done to the colour of a shoe: street dirt low on the foam and round the toe, dust in the tread and on the knit. */
 function wornTint(piece: ShoePiece, x: number, y: number, z: number): Vec3 {
   const blotches = clamp(0.5 + 1.1 * fbm3(x * 70, y * 110, z * 70, 3), 0, 1);
-  const low = smoothstep(0.034, 0.012, y - ground(z));
+  const low = smoothstep(0.022, 0.007, y - ground(z));
   const atEnds = smoothstep(0.15, TOE, z) + 0.6 * smoothstep(-0.06, HEEL, z);
   if (piece === 'midsole') return mixed([1, 1, 1], [0.5, 0.42, 0.33], 0.12 + 0.5 * blotches * clamp(low + 0.5 * atEnds, 0, 1));
-  if (piece === 'outsole') return mixed([1, 1, 1], [1.9, 1.75, 1.55], 0.6 * blotches);
+  if (piece === 'outsole') return wornTread(x, y, z, blotches);
   if (piece === 'upper') return mixed([1, 1, 1], [1.45, 1.38, 1.26], 0.45 * blotches * smoothstep(0.085, 0.045, y));
   return [1, 1, 1];
+}
+
+/** Where he stands on it the rubber is scuffed pale, and dirt stays in its grooves. */
+function wornTread(x: number, y: number, z: number, blotches: number): Vec3 {
+  const scuffed = mixed([1, 1, 1], [1.55, 1.46, 1.34], clamp(0.35 * blotches + 0.65 * worn(x, z), 0, 1));
+  const inGroove = smoothstep(0.0008, 0.0022, y - ground(z)) * smoothstep(0.0045, 0.0036, y - ground(z));
+  return mixed(scuffed, [0.42, 0.35, 0.27], inGroove * (0.55 + 0.45 * blotches));
 }
 
 function mixed(from: Vec3, to: Vec3, share: number): Vec3 {
@@ -106,12 +113,12 @@ function ground(z: number): number {
 
 /** Where the white foam meets the upper: high round the heel, dipping at the arch, wrapping up over the toe. */
 function foamTop(z: number): number {
-  return 0.036 + 0.012 * smoothstep(-0.02, HEEL, z) + 0.011 * smoothstep(0.13, TOE, z);
+  return 0.0245 + 0.01 * smoothstep(-0.02, HEEL, z) + 0.0135 * smoothstep(0.13, TOE, z);
 }
 
 /** Where the dark rubber stops and the foam starts: a thin tread that climbs at the toe. */
 function rubberTop(z: number): number {
-  return ground(z) + 0.0055 + 0.0085 * smoothstep(0.1, 0.19, z) + 0.004 * smoothstep(-0.05, HEEL, z);
+  return ground(z) + 0.0058 + 0.0045 * smoothstep(0.1, 0.19, z) + 0.0025 * smoothstep(-0.05, HEEL, z);
 }
 
 function midsole(x: number, y: number, z: number): number {
@@ -119,17 +126,33 @@ function midsole(x: number, y: number, z: number): number {
   const top = foamTop(z);
   const up = clamp((y - bottom) / (top - bottom), 0, 1);
   // Flared at the ground and pinched under the upper, with a scooped wall through the arch.
-  const scoop = 0.0055 * smoothstep(0.075, 0.02, Math.abs(z - 0.03)) * Math.sin(up * Math.PI);
-  const flare = 0.0095 - 0.005 * up ** 1.5 - scoop;
-  const body = smax(footprint(x, z, flare), Math.max(bottom - y, y - top), 0.005);
+  const scoop = 0.004 * smoothstep(0.075, 0.02, Math.abs(z - 0.03)) * Math.sin(up * Math.PI);
+  const flare = 0.0066 - 0.0032 * up ** 1.5 - scoop;
+  const body = smax(footprint(x, z, flare), Math.max(bottom - y, y - top), 0.0035);
   // A line pressed into the wall sweeps from the heel down to the ball of the foot.
-  const line = length(footprint(x, z, flare + 0.0014), y - top + 0.0105 + 0.007 * smoothstep(0.02, 0.12, z)) - 0.0017;
+  const line = length(footprint(x, z, flare + 0.0014), y - top + 0.0062 + 0.004 * smoothstep(0.02, 0.12, z)) - 0.0012;
   return smax(body, -line, 0.0018);
 }
 
 function outsole(x: number, y: number, z: number): number {
-  const tread = 0.0014 * smoothstep(-0.2, 0.5, Math.sin(z * 520));
-  return smax(footprint(x, z, 0.009), Math.max(ground(z) - y + tread, y - rubberTop(z)), 0.003);
+  return smax(footprint(x, z, 0.0062), Math.max(ground(z) - y + grooves(x, z), y - rubberTop(z)), 0.002);
+}
+
+/** How far from one lug of the tread to the next, and how deep the grooves between them are when new, in metres. */
+const TREAD = { pitch: 0.0135, deep: 0.0036 };
+
+/** How deep the tread is cut at a place: arrows across the sole, a groove down the middle to bend round, and a rim left whole. */
+function grooves(x: number, z: number): number {
+  const across = smoothstep(0.25, 0.7, Math.cos(((z + 0.55 * Math.abs(x)) * 2 * Math.PI) / TREAD.pitch));
+  const down = smoothstep(0.0032, 0.0016, Math.abs(x)) * smoothstep(-0.03, -0.01, z);
+  return TREAD.deep * Math.max(across, down) * smoothstep(-0.0015, -0.004, footprint(x, z, 0)) * (1 - 0.6 * worn(x, z));
+}
+
+/** How worn the sole is, from 0 to 1: under the ball, and on the outside of the heel, where he lands. */
+function worn(x: number, z: number): number {
+  const ball = smoothstep(0.036, 0.008, length((x + 0.008) * 0.9, z - 0.115));
+  const heel = smoothstep(0.034, 0.008, length(x - 0.022, (z + 0.078) * 0.8));
+  return Math.max(ball, heel);
 }
 
 /** Top of the foot above the ground: a rounded toe box climbing to the tongue. */
@@ -148,7 +171,7 @@ function lastShape(x: number, y: number, z: number, drawnIn = 0.02): number {
 
 /** Negative on the suede panels sewn over the knit, by how far from their edge: a rand round the toe, a heel counter and the eyestay. */
 function panels(x: number, y: number, z: number): number {
-  const rand = y - 0.05 - 0.014 * smoothstep(0.15, TOE, z);
+  const rand = y - 0.042 - 0.016 * smoothstep(0.15, TOE, z);
   const counter = z + 0.026 + (y - 0.05) * 0.55 + 0.012 * Math.sin(clamp((y - 0.04) / 0.07, 0, 1) * Math.PI);
   const eyestay = Math.max(Math.abs(x) - 0.03 - 0.004 * smoothstep(0.05, 0.1, z), 0.05 - y, z - 0.112 + 6 * x * x, 0.002 - z);
   return Math.min(rand, counter, eyestay);
