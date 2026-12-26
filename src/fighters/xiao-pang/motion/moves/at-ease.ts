@@ -25,13 +25,13 @@ export const AT_EASE: Pose = {
 const LASTS = 19;
 
 /** His front foot drawn in, and both arms hanging of their own weight. */
-const EASIER: Pose = {
+export const EASIER: Pose = {
   ...AT_EASE, knees: [1, 0, 0], footL: [0.15, 0, 0.07],
   wristL: [0.33, 1.0, 0.2], elbowL: [0.6, -0.6, -1], knucklesL: [-0.2, -0.2, 0.95],
   upperArmR: [0.36, -1.32, 0.2], forearmR: [0.24, 0.6, 0], openR: [1, 0, 0],
 };
 const ON_FRONT_LEG: PartialPose = { hips: [0.065, 1.03, 0.01], hipsTurn: [-0.04, -0.58, 0.05], torsoTurn: [-0.02, 0, -0.055], footTurnR: [0.14, -0.8, 0.05], footTurnL: [0, -0.2, 0.05] };
-const ON_BACK_LEG: PartialPose = { hips: [-0.055, 1.03, -0.11], hipsTurn: [-0.04, -0.63, -0.055], torsoTurn: [-0.02, 0, 0.06], footTurnR: [0, -0.8, 0], footTurnL: [0, -0.2, 0.1] };
+export const ON_BACK_LEG: PartialPose = { hips: [-0.055, 1.03, -0.11], hipsTurn: [-0.04, -0.63, -0.055], torsoTurn: [-0.02, 0, 0.06], footTurnR: [0, -0.8, 0], footTurnL: [0, -0.2, 0.1] };
 /** All of him but what holds him up and what his fingers do. */
 const ABOVE: PartialPose = (({ wristL, elbowL, knucklesL, backL, neckTurn, headTurn, face }) => ({ wristL, elbowL, knucklesL, backL, neckTurn, headTurn, face }))(EASIER);
 /** Up where he can see it, to turn it over in his fingers. */

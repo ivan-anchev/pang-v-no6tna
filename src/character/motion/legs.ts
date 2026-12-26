@@ -13,12 +13,12 @@ import type { Stride } from './stride';
 import type { Move } from './track';
 
 /** Everything that can be asked of his legs. */
-export const LEGS = ['stand', 'walk-forward', 'walk-back', 'crouch', 'shut', 'shut-low', 'jump', 'over', 'leap', 'won', 'lost'] as const;
+export const LEGS = ['stand', 'walk-forward', 'walk-back', 'crouch', 'shut', 'shut-low', 'jump', 'over', 'leap', 'won', 'lost', 'enters'] as const;
 export type AskedLegs = (typeof LEGS)[number];
 /** What takes him off the floor. It runs its course before his legs do anything else. Over the other man is a jump too. */
 export type Leaving = Extract<AskedLegs, 'jump' | 'over' | 'leap'>;
 /** What his legs do otherwise, for as long as it is held. */
-type Grounded = Exclude<AskedLegs, Leaving | Ending>;
+type Grounded = Exclude<AskedLegs, Leaving | Ending | 'enters'>;
 /** They strike when an act needs them for itself, as a kick does, and reel with the rest of him from a blow. They see both through as well. */
 export type Legs = AskedLegs | 'strike' | 'reel';
 
@@ -29,7 +29,7 @@ export interface Held {
 }
 
 /** How long his legs take to pass into each from whatever they were doing. His guard is shut before the quickest blow gets there. */
-const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3 };
+const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3, enters: 0.3 };
 
 /** How much further back a man's head is than the rest of him after a blow, in metres. */
 const HEAD_GOES_BACK = 0.12;
@@ -159,6 +159,12 @@ export class LegsLayer {
     this.enter(how);
   }
 
+  /** Shows himself before a match, out of `standing`: however he stood about. */
+  showIn(standing: Pose): void {
+    this.seek('enters', 0);
+    this.transition.start(atRest(standing), motionOf((ahead) => this.poseIn(ahead)), EASE_IN.enters);
+  }
+
   /** Gives `metres` of ground in two quick steps, unless he is in the middle of something his legs see through. */
   giveGround(metres: number): void {
     if (this.isBusy) return;
@@ -250,7 +256,7 @@ export class LegsLayer {
   /** Whether he is in the middle of something his legs see through. */
   private get isBusy(): boolean {
     if (this.current === 'reel') return this.time < this.freeFrom;
-    return this.current === 'strike' || isLeaving(this.current) || isEnding(this.current);
+    return this.current === 'strike' || isLeaving(this.current) || isEnding(this.current) || this.current === 'enters';
   }
 
   /** Turns to what is held, unless there is something to see through first. A blow he could shake off he gets over in his own time, if nothing is held. */
@@ -322,6 +328,7 @@ export class LegsLayer {
       case 'over': return this.moves.over.create((this.beyond ?? this.standsAt) - this.standsAt);
       case 'won':
       case 'lost': return this.moves.endings[legs];
+      case 'enters': return this.moves.entrance;
     }
   }
 

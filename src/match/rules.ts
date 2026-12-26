@@ -19,15 +19,20 @@ export const ROUND_TIME = 60;
 /** How long both stand ready before each round, and when in that they are told to fight. */
 export const READY = { lasts: 1.9, saysFight: 1.3 };
 
+/** How long each man has for his entrance before the first round of a match. */
+export const ENTRANCE = { lasts: 2 };
+/** For how long into a round it is shown who plays whom, from when they are told to fight. */
+export const MARKED_FOR = 1.6;
+
 /** What a clean blow takes off, and how much of that where it lands. */
-export const DAMAGE: Record<Force, number> = { light: 5, heavy: 12 };
+export const DAMAGE: Record<Force, number> = { light: 5, medium: 8, heavy: 12 };
 export const DAMAGE_AT: Record<Zone, number> = { head: 1.4, chest: 1, belly: 1, legs: 0.9 };
 /** What a blow costs him who takes it on his guard. It never finishes him. */
-export const CHIPPED: Record<Force, number> = { light: 0, heavy: 2 };
+export const CHIPPED: Record<Force, number> = { light: 0, medium: 1, heavy: 2 };
 
 /** How long a clean blow keeps him from doing anything, and one on his guard. */
-export const STUN: Record<Force, number> = { light: 0.5, heavy: 0.62 };
-export const GUARD_STUN: Record<Force, number> = { light: 0.19, heavy: 0.27 };
+export const STUN: Record<Force, number> = { light: 0.5, medium: 0.56, heavy: 0.62 };
+export const GUARD_STUN: Record<Force, number> = { light: 0.19, medium: 0.23, heavy: 0.27 };
 /** Each further blow before he can do something again takes off less and holds him shorter: this much of the last one, and no less than so much of the first. */
 export const FURTHER = { damage: { share: 0.88, least: 0.5 }, stun: { share: 0.82, least: 0.3 } };
 
@@ -40,7 +45,7 @@ export const STOPS: Record<'standing' | 'crouching', readonly Height[]> = { stan
 export const MINDS_FROM = 1.95;
 
 /** How far a blow parts the two. What he who took it has no room for behind him, the other gives. */
-export const PARTS: Record<Force, number> = { light: 0.16, heavy: 0.45 };
+export const PARTS: Record<Force, number> = { light: 0.16, medium: 0.38, heavy: 0.45 };
 
 /** Where they start, from the middle of the stage, and the furthest they may get from each other. */
 export const STARTS_AT = 0.95;

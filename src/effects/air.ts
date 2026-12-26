@@ -26,10 +26,11 @@ const MIST: PuffLook = {
 /** How many drops a blow to the face throws off a man who is dry, and how many more when he is wet through, and how fast, in metres a second. */
 const SPRAY: Record<Force | 'last', { dry: number; wet: number; speed: number; mist: number }> = {
   light: { dry: 3, wet: 10, speed: 2.1, mist: 1 },
+  medium: { dry: 6, wet: 18, speed: 2.9, mist: 2 },
   heavy: { dry: 9, wet: 26, speed: 3.6, mist: 4 },
   last: { dry: 26, wet: 34, speed: 4.4, mist: 9 },
 };
-const LINT_OF: Record<Force, number> = { light: 2, heavy: 6 };
+const LINT_OF: Record<Force, number> = { light: 2, medium: 4, heavy: 6 };
 /** How fast something has to come down for the dust to rise, in metres a second, and how many puffs each metre a second more is good for. */
 const RAISES = { from: 0.5, perSpeed: 4 };
 

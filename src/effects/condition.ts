@@ -3,7 +3,7 @@ import type { Happening } from '../match/happenings';
 import { FULL_HEALTH } from '../match/rules';
 
 /** How much each thing takes out of him, from 0 to 1. */
-const COSTS = { light: 0.035, heavy: 0.075, jumped: 0.07, struck: { light: 0.04, heavy: 0.1 } };
+const COSTS = { light: 0.035, medium: 0, heavy: 0.075, jumped: 0.07, struck: { light: 0.04, medium: 0.07, heavy: 0.1 } };
 /** How much of it he gets back each second. */
 const RECOVERS = 0.028;
 /** How tired he is for good with no health left. */

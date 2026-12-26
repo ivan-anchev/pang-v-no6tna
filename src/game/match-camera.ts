@@ -41,7 +41,7 @@ const LAGS = { along: 0.16, back: 0.15, closer: 0.7 };
 const FITS = { man: 1.95, floor: 0.36, over: 1.5 };
 
 /** How a blow kicks it: how far for how hard, in radians, how much of that when it is guarded, how fast it swings, and how quickly it is over, in seconds. */
-const KICK = { by: { light: 0.0014, heavy: 0.0062, last: 0.0095 }, guarded: 0.4, swings: 34, dies: 0.11 };
+const KICK = { by: { light: 0.0014, medium: 0.004, heavy: 0.0062, last: 0.0095 }, guarded: 0.4, swings: 34, dies: 0.11 };
 /** What a man's back on the paving does to it, for each metre a second he comes down with, and at most. */
 const THUD = { perSpeed: 0.0011, most: 0.0042 };
 
