@@ -9,14 +9,19 @@ from .memorial import JOINT, granite
 LONG, DEEP = 1.5, 0.92
 
 
+def rows() -> list[float]:
+    """Where each row of slabs begins, from the front one on, and where the last one ends."""
+    front, back = PLATFORM["front"] + COPING, PLATFORM["back"] - COPING
+    count = round((back - front) / DEEP)
+    return [front + (back - front) * row / count for row in range(count + 1)]
+
+
 def build(collection):
     m = Masonry("floor", granite("floor granite", 0x7F7F7C, trodden=0.35), collection, 77)
-    left, right, back = PLATFORM["left"], PLATFORM["right"], PLATFORM["back"] - COPING
-    front = PLATFORM["front"] + COPING
-    rows = round((back - front) / DEEP)
-    deep = (back - front) / rows
-    for row in range(rows):
-        y = front + row * deep
+    left, right = PLATFORM["left"], PLATFORM["right"]
+    edges = rows()
+    deep = edges[1] - edges[0]
+    for row, y in enumerate(edges[:-1]):
         x = left - LONG * (0.5 * (row % 2) + 0.5 * m.random.random())
         while x < right:
             start, end = max(x, left + COPING), min(x + LONG, right - COPING)

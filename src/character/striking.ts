@@ -54,7 +54,7 @@ export function* blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: rea
   // His fist is as big as it is in his guard, even if he has just opened it for something.
   take(AT_REST);
   function* blows(force: Blow): Generator<void, Blows> {
-    const parts = moves.strikesWith[force] === 'fist' ? fist(rig, rig.guards === 'L' ? 'R' : 'L') : leg(body, LEADING_FOOT[facing] === 'L' ? 'R' : 'L');
+    const parts = moves.strikesWith[force] === 'fist' ? fist(rig, rig.guards === 'L' ? 'R' : 'L') : legOf(body, LEADING_FOOT[facing] === 'L' ? 'R' : 'L');
     const { bone, to } = parts.at(-1)!;
     const reachIn = (turn: number, stance: Stance) => (time: number) => {
       take({ ...AT_REST, ...HELD[stance](time), hands: force, handsTime: time, turn });
@@ -97,8 +97,8 @@ function fist(rig: Rig, side: Side): BodyPart[] {
   ];
 }
 
-/** His shin, and his shoe. */
-function leg(body: readonly BodyPart[], side: Side): BodyPart[] {
+/** His shin, and his shoe, on one side. */
+export function legOf(body: readonly BodyPart[], side: Side): BodyPart[] {
   const [x, , z] = BIND_JOINTS[`toes${side}`];
   return [
     ...body.filter(({ bone }) => bone === `shin${side}`),

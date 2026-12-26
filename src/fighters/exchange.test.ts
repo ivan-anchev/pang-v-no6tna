@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { FACINGS, TOWARDS, type Facing } from '../character/facing';
+import { FACINGS, TOWARDS, opposite, type Facing } from '../character/facing';
 import { AT_REST, type Moment } from '../character/motion/animator';
 import { RANGE, type Blow } from '../character/motion/range';
 import { FINGERS, PHALANGES, type BoneName, type Side } from '../character/rig/skeleton';
@@ -9,6 +9,7 @@ import type { Force, Zone } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { nearness, type Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
+import { STEP } from '../match/rules';
 import { A_WHILE, NEAREST, bareFlesh, faceOff, no6tna, noting, xiaoPang, zoneOf, type Man } from './men';
 
 const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
@@ -16,7 +17,7 @@ const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
 const FRAME = 1 / 60;
 
 /** Someone held at one moment, whom nothing moves. */
-const holding = (man: Man): Combatant => ({ get presence() { return man.presence; }, isStriking: false, advance() {}, takeBack() {}, land() {}, take() {} });
+const holding = (man: Man): Combatant => ({ get presence() { return man.presence; }, isStriking: false, advance() {}, takeBack() {}, wait() {}, land() {}, take() {} });
 
 const ATTACKS = {
   standing: () => {},
@@ -225,5 +226,26 @@ describe.each(FACINGS)('a kick to the other man, going %s', (facing) => {
     expect(seconds - moved).toBeCloseTo(FREEZE.heavy, 5);
     expect(Math.abs(no6tna.place - xiaoPang.place)).toBeGreaterThan(NEAREST);
     expect(xiaoPang.doing).toEqual({ legs: 'stand', hands: 'guard' });
+  });
+});
+
+describe.each(FACINGS)('a man who has just been hit, facing %s', (facing) => {
+  it('trembles for as long as that holds them both, while the other keeps still, and neither goes anywhere', () => {
+    faceOff(no6tna, xiaoPang, opposite(facing), 1.3);
+    const hits: Hit[] = [];
+    const exchange = new Exchange([no6tna, xiaoPang], noting(hits));
+    no6tna.press('heavy');
+    while (hits.length === 0) exchange.advance(STEP);
+    const [struck, striking, place] = [xiaoPang.pose.hips, no6tna.pose.hips, xiaoPang.place];
+    const off: number[] = [];
+    for (let held = 0; held < FREEZE.heavy - 2 * STEP; held += STEP) {
+      expect(exchange.advance(STEP)).toBeLessThan(STEP);
+      off.push(Math.hypot(...struck.map((at, axis) => xiaoPang.pose.hips[axis]! - at)));
+      expect(no6tna.pose.hips).toEqual(striking);
+      expect(xiaoPang.place).toBe(place);
+    }
+    expect(Math.max(...off)).toBeGreaterThan(0.006);
+    expect(Math.max(...off)).toBeLessThan(0.02);
+    expect(off.at(-1)).toBeLessThan(0.004);
   });
 });

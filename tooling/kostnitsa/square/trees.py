@@ -12,6 +12,8 @@ from .materials import Nodes, linear, stone
 
 # Turning by this much each time never lines two leaves up.
 GOLDEN = 2.39996
+# Where a spruce stands on its own, with a bush right in front of it.
+BEHIND_THE_BUSH = (1.6, 58)
 
 
 def leaf_material(name: str, dark: int, light: int, shine: int) -> bpy.types.Material:
@@ -272,7 +274,7 @@ def build(collection) -> None:
     grow(collection, "second chestnut", spot((22.3, 61.5)), Crown(9, spot((22.3, 61.5), 5.6), Vector((4.6, 4.6, 4.6)), 90, 1.3), chestnut, 50, 0.36, bark, flowering=0.45, scale=1.25)
 
     grey = spruce_sprays(leaf_material("needles", 0x434E40, 0x87927E, 0x7F8F62))
-    build_spruce(collection, (1.6, 58), 7.2, 1.5, grey, bark)
+    build_spruce(collection, BEHIND_THE_BUSH, 7.2, 1.5, grey, bark)
     for seen, high, wide in (((-30, 51), 11, 2.5), ((-34, 50), 9, 2.1), ((-38, 47), 10, 2.4)):
         build_spruce(collection, seen, high, wide, grey, bark)
 

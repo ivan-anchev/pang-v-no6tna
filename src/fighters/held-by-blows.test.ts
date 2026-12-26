@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { across } from '../fight/presence';
 import type { Press } from '../match/contestant';
 import type { Match } from '../match/match';
-import { FALLS_AFTER, STEP } from '../match/rules';
+import { STEP, STRING } from '../match/rules';
 import { MEN, letPass, matchOf, nobody, playing, toRound, until } from './matches';
 
 /** The longest anybody may be kept from doing anything by blows that follow each other, in seconds: he is on the floor for the last of it. */
@@ -40,7 +40,7 @@ describe.each(cases)('someone $name hits $where', ({ corner, where }) => {
         });
         expect(match.blows.length, `every ${beat} s`).toBeGreaterThan(0);
         expect(longest, `every ${beat} s`).toBeLessThan(LONGEST);
-        expect(Math.max(...match.blows.map(({ inARow }) => inARow)), `every ${beat} s`).toBeLessThanOrEqual(FALLS_AFTER);
+        expect(Math.max(...match.blows.map(({ inARow }) => inARow)), `every ${beat} s`).toBeLessThanOrEqual(STRING + 1);
       }
     }, 20_000);
   });

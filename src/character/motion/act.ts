@@ -44,7 +44,7 @@ export const stepsInto = (create: Stride['create'], metres: number, strikesFrom:
 );
 
 /** How far he goes after a man he has just hit, in metres. */
-const GOES_AFTER = 0.2;
+const GOES_AFTER = 0.4;
 
 /** Goes with something quick, unless his legs are taking him elsewhere: he throws his weight up to `metres` forward and is back where he stood. */
 export const leansInto = (create: (distance: number, stays?: number) => Move, metres: number, strikesFrom: number): Footwork => (

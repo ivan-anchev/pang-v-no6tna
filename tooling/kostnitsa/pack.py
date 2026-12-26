@@ -11,10 +11,14 @@ import numpy
 import OpenImageIO as oiio
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
+from crowd.sheet import manifest as people, one_below_the_other, side_by_side  # noqa: E402
+from square.floor import rows  # noqa: E402
 from square.ground import PAVED  # noqa: E402
 from square.lawns import BEDS  # noqa: E402
 from square.layout import HE_STOOD, SUN_COLOUR, SUNLIGHT  # noqa: E402
+from square.memorial import JOINT  # noqa: E402
 from square.views import FLOOR_LIGHT, FLOOR_SHEETS, CRYSTALS, CRYSTALS_SHOW, GRAIN, GROUND_SHEET, LAYERS, LITTER, PAVING_MEAN, PAVING_TILE, PLANTS, POSTS, REGIONS, SKY, SKY_ROWS, STONES, WHITE_STONE, manifest  # noqa: E402
+from weather import joints, trodden, weathered  # noqa: E402
 
 given = sys.argv[sys.argv.index("--") + 1:]
 took, scans, into = (pathlib.Path(each) for each in given[:3])
@@ -23,9 +27,6 @@ into.mkdir(parents=True, exist_ok=True)
 
 # The brightest light a picture can hold. Only the glint of the sun on metal is brighter.
 WHITE = 1.4
-# How far one sees through the air, in metres, for red, green and blue, and the light it adds in place of what it takes.
-CLEAR = numpy.array([26000.0, 21000.0, 17000.0])
-AIR = numpy.array([0.32, 0.52, 0.90])
 # Pixels to a side of each patch of a layer whose distance is kept as one number: few enough for the end wall of a house that is seen aslant.
 PATCH = 4
 # The distance of what is in front is kept for a square of pixels this large.
@@ -163,9 +164,7 @@ def pack_layers() -> dict:
             picture, distance = read(name, "Combined"), read(name, "Depth")[:, :, 0]
             cover = picture[:, :, 3:]
             near = nearness_of_walls(distance, cover[:, :, 0], PATCH) if layer == BUILT else nearness(distance, cover[:, :, 0], PATCH, SMOOTHED[layer])
-            through = numpy.exp(-1 / numpy.maximum(whole(near, PATCH, distance.shape), 1 / 5000)[:, :, None] / CLEAR)
-            hazy = picture[:, :, :3] * through + AIR * (1 - through) * cover
-            write(name, numpy.concatenate([for_screen(spread(hazy, cover, PATCH)), cover], 2), 97 if region.name == "ahead" else 92)
+            write(name, numpy.concatenate([for_screen(spread(picture[:, :, :3], cover, PATCH)), cover], 2), 97 if region.name == "ahead" else 92)
             shown = patched(cover[:, :, 0], PATCH) > 0.35 * PATCH**2
             front = numpy.where(shown, near, 0) if front is None else numpy.where((front == 0) & shown, near, front)
             nearnesses.append(near)
@@ -219,7 +218,12 @@ def is_paved(high: int, wide: int) -> numpy.ndarray:
 
 
 def pack_floor(name: str) -> None:
-    write(f"{name}-colour", numpy.clip(for_screen(read(name, "Diffuse Color")[:, :, :3] * WHITE), 0, 1), 86)
+    sheet = next(sheet for sheet in FLOOR_SHEETS if sheet.name == name)
+    texel = (sheet.right - sheet.left) / sheet.wide
+    colour = read(name, "Diffuse Color")[:, :, :3]
+    # The far side is on top.
+    seams = [(sheet.back - y) / texel for y in reversed(rows())]
+    write(f"{name}-colour", for_screen(trodden(colour, texel, joints(colour, seams, JOINT / texel)) * WHITE), 86)
     write(f"{name}-facing", read(name, "Normal")[:, :, :3] * 0.5 + 0.5, 88)
 
 
@@ -237,13 +241,15 @@ def share_of_sun(light: numpy.ndarray) -> numpy.ndarray:
 def pack_stones(name: str) -> dict:
     light = {which: numpy.load(took / f"{name}-{which}.npy").astype("f")[:, :, :3] for which in ("colour", "indirect", "sky", "sun")}
     file = name.replace(" ", "-")
-    write(f"{file}-colour", numpy.clip(for_screen(light["colour"] * WHITE), 0, 1), 88)
     write(f"{file}-light", for_screen(light["indirect"] + light["sky"]), 95)
     write(f"{file}-sun", share_of_sun(light["sun"]), 95)
     shape = numpy.load(took / f"{name}-shape.npz")
     edge = shape["triangles"][:, 0], shape["triangles"][:, 1]
     long = lambda places: numpy.linalg.norm(places[edge[0]] - places[edge[1]], axis=1).sum()
     texel = long(shape["metres"]) / long(shape["light"]) / len(light["colour"])
+    # The reddish block is polished, and stands dry.
+    colour = light["colour"] if name == "inner block" else weathered(light["colour"], texel)
+    write(f"{file}-colour", numpy.clip(for_screen(colour * WHITE), 0, 1), 88)
     return pack_shape(file, shape, shape["metres"].astype("<f4"), numpy.round(shape["light"] * 65535).astype("<u2")) | {"texel": round(float(texel), 5)}
 
 
@@ -306,6 +312,20 @@ def pack_floors() -> None:
     pack_floor_light()
 
 
+def pack_people() -> dict:
+    """Everybody at every moment on one sheet, and their shadows on another."""
+    filmed = lambda name: oiio.ImageBuf(str(took / "people" / f"{name}.exr")).get_pixels(oiio.FLOAT)
+
+    def shown(name: str, moment: int) -> numpy.ndarray:
+        picture = filmed(f"{name}-person-{moment:02d}")
+        cover = picture[:, :, 3:]
+        return numpy.concatenate([for_screen(spread(picture[:, :, :3], cover, PATCH)), cover], 2)
+
+    write("people", side_by_side(shown), 90)
+    write("people-shadows", one_below_the_other(lambda name: filmed(f"{name}-shadow")[:, :, 3:].repeat(3, 2)), 92)
+    return people()
+
+
 # What each part writes about its files for the game to read.
 PARTS = {
     "layers": pack_layers,
@@ -314,6 +334,7 @@ PARTS = {
     "floor": pack_floors,
     "stones": lambda: {"stones": [pack_stones(name) for name in STONES]} | (pack_grain() or {}),
     "posts": lambda: {"posts": pack_coloured(POSTS, "light")},
+    "people": pack_people,
     "plants": lambda: {"plants": [pack_plants(name, scan) for name, scan in PLANTS.items()], "litter": pack_coloured(LITTER, "own")},
 }
 written = into / "taken.json"

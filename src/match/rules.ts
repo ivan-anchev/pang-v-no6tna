@@ -36,8 +36,8 @@ export const GUARD_STUN: Record<Force, number> = { light: 0.19, medium: 0.23, he
 /** Each further blow before he can do something again takes off less and holds him shorter: this much of the last one, and no less than so much of the first. */
 export const FURTHER = { damage: { share: 0.88, least: 0.5 }, stun: { share: 0.82, least: 0.3 } };
 
-/** So many blows in a row put him on the floor, where nobody can hit him, and he gets up free: no string goes on for ever. */
-export const FALLS_AFTER = 6;
+/** No string goes on for ever: with so many blows in a row a light one sends him out of reach, and anything harder puts him on the floor, where nobody can hit him, and he gets up free. */
+export const STRING = 3;
 
 /** Which blows the guard of a man on his feet stops, and that of a crouching one. */
 export const STOPS: Record<'standing' | 'crouching', readonly Height[]> = { standing: ['high', 'flying'], crouching: ['low'] };

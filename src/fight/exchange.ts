@@ -3,8 +3,8 @@ import { Referee, type Hit } from './referee';
 
 /** What a blow does to the man it lands on. */
 export type Effect =
-  /** He reels from it. After `stun` seconds he can do something else, or once he is through it if that isn't said. */
-  | { kind: 'reels'; stun?: number }
+  /** He reels from it. After `stun` seconds he can do something else, or once he is through it if that isn't said. One that `shoves` sends him back as a heavy one does. */
+  | { kind: 'reels'; stun?: number; shoves?: boolean }
   /** He has his guard up, and takes it on his arms. */
   | { kind: 'guards'; stun: number }
   /** He goes down, whatever it was, and gets up again. */
@@ -24,8 +24,10 @@ export interface Combatant {
   advance: (seconds: number) => void;
   /** Undoes the end of the last `advance`: no more than all of it. */
   takeBack: (seconds: number) => void;
-  /** A blow of his has landed. */
-  land: () => void;
+  /** Time goes by while a blow holds him where he is. */
+  wait: (seconds: number) => void;
+  /** A blow of his has landed, and did that to the other man. */
+  land: (effect: Effect) => void;
   /** He has been hit. */
   take: (hit: Hit, effect: Effect) => void;
 }
@@ -53,6 +55,7 @@ export class Exchange {
       const still = Math.min(this.frozen, left);
       this.frozen -= still;
       left -= still;
+      if (still > 0) for (const man of this.men) man.wait(still);
       if (left <= 1e-9) break;
       const step = left / Math.ceil(left / LOOK - 1e-6);
       const went = this.step(step);
@@ -74,7 +77,7 @@ export class Exchange {
     for (const man of this.men) man.takeBack(over);
     const effects = landing.hits.map(this.judge);
     // Those who strike land first: two at the same moment both do, before either is knocked out of it.
-    for (const { by } of landing.hits) this.men[by].land();
+    landing.hits.forEach(({ by }, i) => this.men[by].land(effects[i]!));
     landing.hits.forEach((hit, i) => this.strike(hit, effects[i]!));
     this.seen = this.look();
     return seconds - over;

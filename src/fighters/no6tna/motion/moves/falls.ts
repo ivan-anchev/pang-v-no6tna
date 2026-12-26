@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../../../geometry/sdf';
 import { add } from '../../../../geometry/vec';
-import { dropping, flungLegs } from '../../../../character/motion/fall';
-import { withHandOnChest, type Reel } from '../../../../character/motion/reel';
+import { dropping, flungLegs, type FlungLeg } from '../../../../character/motion/fall';
+import { withHandOnChest, type Reel, type Reeling } from '../../../../character/motion/reel';
 import { courseThrough, createRecoil, type Key } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
@@ -20,6 +20,9 @@ const TURNS = 0.45;
 /** How long he takes from the floor to his guard, in seconds, and how long before that he is steady on his feet. */
 const GETS_UP = 0.97;
 const STEADIES = 0.1;
+
+/** With his hips no higher than this over where they are in his guard, in metres, he has a foot on the floor. */
+const ON_HIS_FEET = 0.05;
 
 /** His free arm straight down to the floor beside him, his weight on the palm. */
 const PROPPED: PartialPose = { upperArmR: [0.78, -1.33, 1.34], forearmR: [1.25, 0.78, 0], handR: [1.2, 0, 0], openR: [0.9, 0, 1] };
@@ -54,27 +57,43 @@ function liesAndRollsUp(down: number, travel: number, turned: number): Key[] {
 }
 
 /** The hand with the joint is flung up, and comes to his chest, where it stays until he stands. */
-const handAsHeFalls = (down: number) => courseThrough([[0, [0, 0, 0]], [0.1, [0.12, 0.06, 0.04]], [down + 0.05, [0.04, 0, 0.02]], [down + 0.36, [0.02, -0.01, 0.01]], [down + 0.6, [0.09, -0.02, 0.04]], [down + GETS_UP, [0, 0, 0]]]);
+const handAsHeFalls = (down: number) => courseThrough([[0, [0, 0, 0]], [0.1, [0.12, 0.06, 0.04]], [down + 0.05, [0.04, 0, 0.02]], [down + 0.36, [0.025, -0.01, 0.025]], [down + 0.6, [0.12, -0.02, 0.04]], [down + GETS_UP, [0, 0, 0]]]);
 
-/** Both his feet are whipped out from under him: he drops on his seat with his legs in the air, and his back follows. */
+/** When he sits down in a fall off his feet, and when his shoulders hit the floor after that, in seconds. */
+const OFF_HIS_FEET = { seat: 0.34, down: 0.47 };
+/** His free arm straight back and down behind him, looking for the floor, and with the palm on it as he sits down. */
+const REACHING_BACK = { upperArmR: [-0.45, -0.75, 0.05], forearmR: [0.25, 0.3, 0], handR: [0.7, 0, 0], openR: [0.9, 0, 1] } satisfies PartialPose;
+const ON_HIS_PALM = { ...REACHING_BACK, upperArmR: [-0.62, -0.88, 0.05], forearmR: [0.62, 0.3, 0], handR: [1, 0, 0] } satisfies PartialPose;
+
+/**
+ * He goes down backwards over his back foot: his hips drop first, his free hand feels for the floor behind him, he sits down, and his back
+ * follows. That foot stays where it was, or steps back by `steps` of the way and doesn't hold him there either. `front` is what the leg that
+ * is no longer under him does as he tips, as he drops and as he sits.
+ */
+function overHisBackFoot(travel: number, way: Vec3, steps: number, front: readonly [FlungLeg, FlungLeg, FlungLeg], struck: PartialPose): Reeling {
+  const turned = way[0] * TURNS;
+  const { seat, down } = OFF_HIS_FEET;
+  const { hips: [x, y, z], footR: [rx, , rz], footTurnR: [, heading] } = GUARD;
+  const ends = lyingAt(travel, turned, 0)[2];
+  const at = (share: number, height: number): Vec3 => [x - turned * 0.26 * share, height, z + (ends - z) * share];
+  const tips = { hips: at(0.12, y - 0.045), hipsTurn: [-0.2, -0.42 + turned * 0.3, 0.05] } satisfies PartialPose;
+  const drops = { hips: at(0.42, 0.67), hipsTurn: [-0.45, -0.3 + turned * 0.6, 0.06] } satisfies PartialPose;
+  const sits = { hips: at(0.86, 0.19), hipsTurn: [-0.78, turned - 0.12, 0.03] } satisfies PartialPose;
+  const legOf = (trunk: Pick<Pose, 'hips' | 'hipsTurn'>, L: FlungLeg) => { const { footL, footTurnL } = flungLegs(trunk, { L, R: L }); return { footL, footTurnL }; };
+  const planted = (peels: number, off: number, share = 1) => ({ footR: [rx, off, rz + travel * steps * share], footTurnR: [peels, heading, -0.1] }) satisfies PartialPose;
+  return withHandOnChest(GUARD, createRecoil(GUARD, down + GETS_UP, [
+    { time: 0.05, pose: struck },
+    { time: 0.09, pose: { ...tips, ...legOf(tips, front[0]), ...planted(0.1 + steps, 0.14 * steps, 0.45), kick: [0.8, 0, 0.1], openR: [1, 0, 0], upperArmR: [0.8, -0.6, 0.5], forearmR: [1.1, 0.5, 0] } },
+    { time: 0.2, pose: { ...drops, ...legOf(drops, front[1]), ...planted(0, 0), ...REACHING_BACK, torsoTurn: [0.3, -0.25, 0.1], neckTurn: [0.3, 0.1, 0], headTurn: [0.15, 0.1, 0], kick: [1, 0, 0.3], face: [1.3, 0.6, 0] } },
+    { time: seat, pose: { ...sits, ...legOf(sits, front[2]), ...planted(-0.25, 0.02), ...HANGING, ...ON_HIS_PALM, torsoTurn: [0.3, -0.15, 0.06], neckTurn: [0.35, 0, 0], headTurn: [0.25, 0, 0], kick: [1, 0.5, 0.3] } },
+    ...liesAndRollsUp(down, travel, turned),
+  ], travel), handAsHeFalls(down), down + GETS_UP - STEADIES);
+}
+
+/** His front leg is taken away from under him. */
 const sweep: Reel = {
-  push: 0.6,
-  create: (travel, way) => {
-    const turned = way[0] * TURNS;
-    const [x, y, z] = GUARD.hips;
-    const down = 0.38;
-    const off = { hips: [x, y - 0.03, z + (travel - LIES_BEHIND) * 0.12], hipsTurn: [-0.5, -0.3 + turned * 0.5, 0] } satisfies PartialPose;
-    const drops = { hips: lyingAt(travel, turned, 0.68, 0.45), hipsTurn: [-0.78, turned, 0] } satisfies PartialPose;
-    const seated = { hips: lyingAt(travel, turned, 0.24, 0.78), hipsTurn: [-1.15, turned, 0] } satisfies PartialPose;
-    return withHandOnChest(GUARD, createRecoil(GUARD, down + GETS_UP, [
-      { time: 0.045, pose: { face: [1.2, 0.2, 0], mouth: [0, 0.6, 0], headTurn: [0.25, 0.2, 0] } },
-      { time: 0.09, pose: { ...off, ...flungLegs(off, { L: [0.95, 0.4, 0.1 + way[0] * 0.35], R: [0.65, 0.6, 0.05] }), kick: [0.95, 0.25, 0], openR: [1, 0, 0] } },
-      { time: 0.115, pose: { upperArmR: [1.2, -0.2, 0.4], forearmR: [1.5, 0.6, 0] } },
-      { time: 0.17, pose: { ...drops, ...flungLegs(drops, { L: [1.35, 0.3, 0.12], R: [1.1, 0.55, 0.12] }), torsoTurn: [0.3, 0, 0], neckTurn: [0.25, 0, 0], headTurn: [0.2, 0, 0], kick: [1, 1, 1], upperArmR: [0.7, -0.05, 0.3], forearmR: [0.8, 0.5, 0] } },
-      { time: 0.29, pose: { ...seated, ...flungLegs(seated, { L: [1.3, 0.35, 0.12], R: [1.05, 0.5, 0.12] }), ...HANGING, torsoTurn: [0.35, 0, 0], neckTurn: [0.35, 0, 0], headTurn: [0.25, 0, 0], upperArmR: [0.05, -0.1, 0.2], forearmR: [0.35, 0.4, 0] } },
-      ...liesAndRollsUp(down, travel, turned),
-    ], travel), handAsHeFalls(down), down + GETS_UP - STEADIES);
-  },
+  push: 0.35,
+  create: (travel, way) => overHisBackFoot(travel, way, 0, [[0.75, 0.25, 0.1 + way[0] * 0.35], [1.25, 0.2, 0.12], [1.35, 0.3, 0.12]], { face: [1.2, 0.2, 0], mouth: [0, 0.6, 0], headTurn: [0.25, 0.2, 0] }),
 };
 
 /** From a blow in the air until his shoulders hit the floor, at `down`: it turns him right over, his head goes back and his feet come up past it. */
@@ -95,9 +114,15 @@ export function turnedOver(travel: number, way: Vec3, rise: number): { found: Po
   ] };
 }
 
+/** Knocked down by a blow higher up: his head goes first, and his front foot skids away on its heel. */
+const knockedDown = (travel: number, way: Vec3) =>
+  overHisBackFoot(travel, way, 0.5, [[0.45, 0.35, 0.08], [0.95, 0.35, 0.1], [1.2, 0.45, 0.12]], { neckTurn: [0.1 + 0.4 * way[2], 0.25 + 0.25 * way[0], 0], headTurn: [0.5 * way[2], 0.28 + 0.35 * way[0], 0], torsoTurn: [0.05, -0.18, -0.06], face: [1.3, 1, 0], mouth: [0, 0.8, 0] });
+
+/** In the air a blow turns him over. On his feet nothing lifts him: he goes down where they are. */
 const aloft: Reel = {
   push: 0.8,
   create: (travel, way, rise) => {
+    if (rise <= ON_HIS_FEET) return knockedDown(travel, way);
     const { found, keys, down, turned } = turnedOver(travel, way, rise);
     return withHandOnChest(GUARD, createRecoil(GUARD, down + GETS_UP, [...keys, ...liesAndRollsUp(down, travel, turned)], travel, {}, found), handAsHeFalls(down), down + GETS_UP - STEADIES);
   },

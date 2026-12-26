@@ -226,7 +226,7 @@ const OVER_THE_TOP = additionTo(GUARD, createMove(GUARD, OVERHAND.over, [
 /** On his feet, down behind his guard and in the air. */
 export const HEAVY: Act = {
   // Across at the height of his belt it has no weight behind it any more.
-  standing: { ...OVER_THE_TOP, spentBy: OVERHAND.comesDown },
+  standing: { ...OVER_THE_TOP, spentBy: OVERHAND.comesDown + 0.02 },
   low: { ...heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH, UPPERCUT, [{ time: UPPERCUT.gathers, pose: LOW_HEAVY_GATHERED }, { time: UPPERCUT.drives, pose: LOW_HEAVY_DRIVEN }, { time: UPPERCUT.risen, pose: LOW_HEAVY_RISEN }]), spentBy: UPPERCUT.leaves },
   airborne: heavyFrom(TUCKED, AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HAMMER),
   footwork: {

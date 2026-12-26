@@ -18,4 +18,6 @@ export interface Scenery {
   objects: readonly Object3D[];
   /** The light from all round men who face these ways, which their sunglasses mirror. */
   surroundings: (facing: readonly Facing[]) => Texture;
+  /** A man has been knocked out in front of whoever watches there. Left out where nobody does. */
+  startle?: () => void;
 }

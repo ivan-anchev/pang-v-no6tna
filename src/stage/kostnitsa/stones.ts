@@ -13,7 +13,7 @@ const FLATTEST = 0.22;
  * Smoothing over frames softens the crystals in the stone, which a photo keeps. So the picture of it is read `finer` levels sharper than it would be,
  * `contrast` is added to how it differs from what is `round` levels coarser, and what the scan gives up close counts for more, to the power of `grain`.
  */
-const CRISP = { finer: 0.65, contrast: 0.38, round: 2.5, grain: 1.45 };
+const CRISP = { finer: 0.65, contrast: 0.1, round: 2.5, grain: 1 };
 
 /** The scan that gives all the stone its grain, one repeat of it lying side by side with the next. */
 export interface Grain {

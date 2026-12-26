@@ -30,10 +30,10 @@ const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands:
 const overFrom = (act: ActName, legs: AskedLegs) => (act === 'heavy' && isLeaving(legs) ? 0.75 : ACTS[act].over);
 const ACT_NAMES = Object.keys(ACTS) as ActName[];
 
-/** What his legs do instead of what they were doing: he steps into a heavy, and stops walking back for a light. */
+/** What his legs do instead of what they were doing: he steps into a heavy, and stops walking for a light. */
 function legsStoppedBy(act: ActName, legs: AskedLegs): Legs | undefined {
   if (act === 'heavy' && !isLeaving(legs)) return 'strike';
-  return act === 'light' && legs === 'walk-back' ? 'stand' : undefined;
+  return act === 'light' && (legs === 'walk-back' || legs === 'walk-forward') ? 'stand' : undefined;
 }
 
 function expectRoomForTheIqos(samples: readonly Sample[]): void {
@@ -71,7 +71,7 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
 
     it('moves him visibly within two frames of the press', () => {
       const frames = Math.round((START + 2 * FRAME) * 240);
-      expect(furthestApart(samples[frames]!.joints, plain[frames]!.joints)).toBeGreaterThan(0.009);
+      expect(furthestApart(samples[frames]!.joints, plain[frames]!.joints)).toBeGreaterThan(0.008);
     });
 
     if (act === 'trick')

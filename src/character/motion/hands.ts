@@ -38,6 +38,9 @@ const GIVES_WAY_ONCE_LANDED: Partial<Record<ActName, number>> = { light: 0.18, h
 /** Asked for again within this of when it last began, in seconds, it goes on to the next in his combination. */
 const IN_A_ROW = 0.6;
 
+/** How long he needs after the last of a string before he can do anything else, in seconds: from its start, or from when it sent the other man out of reach. */
+const CATCHES_BREATH = 0.45;
+
 const GUARDING = nothingFor(Infinity);
 
 interface Surroundings {
@@ -64,6 +67,8 @@ export class HandsLayer {
   private string: { act: Hands; turn: number; ago: number } = { act: 'guard', turn: 0, ago: 0 };
   /** Whether what he is in the middle of has landed on the other man. */
   private landed = false;
+  /** Seconds until he has got his breath back after a whole string of quick punches: that is when the other man gets his turn. */
+  private breathless = 0;
   /** When he can do something else after a blow, in seconds from when it landed. */
   private freeFrom = 0;
   private readonly transition = new Transition();
@@ -92,15 +97,25 @@ export class HandsLayer {
     else if (this.current === 'trick') this.enter('guard');
   }
 
+  get isSpent(): boolean {
+    return this.breathless > 0;
+  }
+
   /** Whether he has his hands free for anything. In the middle of his trick he hasn't. */
   get isFree(): boolean {
-    return this.current === 'guard' || (this.current === 'reel' && this.time >= this.freeFrom);
+    return (this.current === 'guard' && !this.isSpent) || (this.current === 'reel' && this.time >= this.freeFrom);
+  }
+
+  /** His string has sent the other man out of reach, and that is the end of it. */
+  catchBreath(): void {
+    this.breathless = CATCHES_BREATH;
   }
 
   /** Lets go of whatever he is doing. He is `over` it in so many seconds, and `free` to start something else in so many. */
   breakOff({ free, over }: { free: number; over: number }): void {
     this.early.forget();
     this.freeFrom = free;
+    this.breathless = 0;
     this.pass('reel', () => {
       this.string = { act: 'reel', turn: 0, ago: 0 };
       this.take('reel', 0);
@@ -125,12 +140,14 @@ export class HandsLayer {
   /** Undoes the end of the last `advance`. */
   takeBack(seconds: number): void {
     this.time -= seconds;
+    this.breathless += seconds;
     this.string.ago -= seconds;
     this.transition.advance(-seconds);
   }
 
   advance(deltaSeconds: number): void {
     this.time += deltaSeconds;
+    this.breathless -= deltaSeconds;
     this.string.ago += deltaSeconds;
     this.transition.advance(deltaSeconds);
     // What only waits for the floor is not forgotten: it is never far off.
@@ -164,6 +181,7 @@ export class HandsLayer {
 
   /** Whether what he is in the middle of makes way for it. */
   private letsIn(act: ActName): boolean {
+    if (this.isSpent) return false;
     if (this.current === 'guard' || this.current === 'reel') return this.isFree;
     const { [act]: from = Infinity } = this.landed && this.current === 'light' ? GIVES_WAY_ONCE_LANDED : GIVES_WAY[this.current];
     return this.time >= from;
@@ -199,6 +217,8 @@ export class HandsLayer {
       this.string = { act: hands, turn: goesOn ? this.string.turn + 1 : 0, ago: 0 };
       this.take(hands, 0);
     });
+    const { light } = this.moves.acts;
+    if (hands === 'light' && this.string.turn % light.length === light.length - 1) this.catchBreath();
     if (this.footwork) this.around.onFootwork(this.footwork, followsUp);
   }
 

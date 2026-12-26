@@ -12,7 +12,7 @@ const BLUE = [0.2, 0.3, 0.5] as const;
 /** What is in the air `after` so many seconds: where each drop is and how thick, how many fibres, and how many puffs. */
 function airAfter(what: 'landed' | 'guarded', { force = 'heavy', zone = 'head', way = [1, 0, 0], after = 0.05 }: { force?: Force; zone?: Zone; way?: Vec3; after?: number } = {}) {
   const air = new Air();
-  air.strike({ what, time: 0, by: 0, on: 1, zone, force, height: 'high', at: HERE, way, damage: 5, guarded: what === 'guarded', inARow: 1 }, { wet: 0, wears: () => BLUE });
+  air.strike({ what, time: 0, by: 0, on: 1, zone, force, height: 'high', at: HERE, way, damage: 5, guarded: what === 'guarded', inARow: 1, held: 0.05 }, { wet: 0, wears: () => BLUE });
   for (let time = 0; time < after; time += FRAME) air.advance(FRAME);
   const drops: { at: Vec3; radius: number }[] = [];
   let [puffs, fibres] = [0, 0];

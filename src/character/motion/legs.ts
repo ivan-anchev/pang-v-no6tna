@@ -6,7 +6,7 @@ import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
 import type { Step } from './box-step';
 import type { Ending, MoveSet } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
-import { drawnOut, type Reel, type Reeling } from './reel';
+import { drawnOut, fromLower, type Reel, type Reeling } from './reel';
 import { Remembered } from './remembered';
 import { shuffleBack } from './shuffle';
 import type { Stride } from './stride';
@@ -32,10 +32,7 @@ export interface Held {
 const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3, drawn: 0.3, enters: 0.3 };
 
 /** How much further back a man's head is than the rest of him after a blow, in metres. */
-const HEAD_GOES_BACK = 0.12;
-
-/** How much of a blow has to go the way he faces to throw him that way. One that swings round at him from the side goes a little either way, and always throws him back. */
-const FROM_BEHIND = 0.3;
+const HEAD_GOES_BACK = 0.2;
 
 /** Too little of a step to be worth taking. */
 const LEAST_STEP = 0.004;
@@ -81,6 +78,8 @@ export class LegsLayer {
   private downUntil = 0;
   /** When he can do something else again after that blow, in the same seconds. */
   private freeFrom = 0;
+  /** What came of the front foot of his leap: still on its way, on the other man, or caught on his guard. */
+  private leapt: 'out' | 'hit' | 'caught' = 'out';
 
   constructor(private readonly moves: MoveSet, private readonly onTakeOff: (how: Leaving) => void) {
     this.standing = holding(moves.guard);
@@ -107,6 +106,11 @@ export class LegsLayer {
   /** Seconds until he lands from a jump or leap: none once he has, or if he is in neither. */
   get untilLanding(): number {
     return isLeaving(this.current) ? Math.max(0, (this.moves[this.current]?.lands ?? 0) - this.time) : 0;
+  }
+
+  /** Seconds since he set out on a leap whose front foot hasn't hit anyone yet, if he is in one. */
+  get leaping(): number | null {
+    return this.current === 'leap' && this.leapt === 'out' && this.untilLanding > 0 ? this.time : null;
   }
 
   /** Where he comes down, forward of where he was put, while he is in the air over the other man. */
@@ -178,8 +182,8 @@ export class LegsLayer {
       this.struckFrom = this.stance;
       this.play('strike', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)));
     } else if (isInPlace(this.current) || this.current === 'reel') this.play(this.stance === 'low' ? 'crouch' : 'stand', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)));
-    // Held back, he stops for it, at whichever end of the step he is nearer to.
-    else if (this.current === 'walk-back') this.play('stand', () => this.steppingInto(footwork), nearerEndOf(this.move.travel));
+    // Walking, he stops for it, at whichever end of the step he is nearer to.
+    else if (this.current === 'walk-back' || this.current === 'walk-forward') this.play('stand', () => this.steppingInto(footwork), nearerEndOf(this.move.travel));
   }
 
   /** Stops the steps of a strike where they are, and goes on with them from `time`. */
@@ -188,6 +192,17 @@ export class LegsLayer {
     const { pose } = motionOf((ahead) => this.poseIn(ahead));
     this.time = time;
     this.transition.start(atRest(pose), motionOf((ahead) => this.move.sample(time + ahead)), CUTS);
+  }
+
+  /** The foot of his leap has hit the other man, or been `caught` on his guard: he comes down where he is. Returns how much longer that takes him. */
+  cutLeapShort(caught: boolean): number {
+    const { leap } = this.moves;
+    if (!leap || this.leaping === null) return 0;
+    const from = motionOf((ahead) => this.poseIn(ahead));
+    this.leapt = caught ? 'caught' : 'hit';
+    this.move = leap.cutShort(this.move.travel, this.time, caught);
+    this.transition.start(from, motionOf((ahead) => this.move.sample(this.time + ahead)), CUTS);
+    return this.move.duration - this.time;
   }
 
   /** All of him reels from a blow that goes `way`, out of whatever he was doing. He can do something else `stun` seconds from now, or once he is through it. Returns when that is, and when he is through it. */
@@ -209,7 +224,7 @@ export class LegsLayer {
     this.time += deltaSeconds;
     this.transition.advance(deltaSeconds);
     this.early.advance(deltaSeconds);
-    if (isLeaving(this.current) && this.untilLanding === 0 && (this.held.crouch || this.braced)) this.goOn(this.whatIsHeld());
+    if (isLeaving(this.current) && this.untilLanding === 0 && this.leapt !== 'caught' && (this.held.crouch || this.braced)) this.goOn(this.whatIsHeld());
     if (this.current === 'reel' && !this.isBusy) this.leaveIfAsked();
     while (this.time >= this.move.duration) this.finish();
   }
@@ -289,14 +304,14 @@ export class LegsLayer {
     return (this.move === forward || this.move === back) && this.shareOf(this.move.travel, this.standsAt + this.move.travel) === 1;
   }
 
-  /** Thrown the way the blow goes, as far as there is room for. From the floor he is free just before he can be hit again. */
+  /** Thrown away from the other man, as far as there is room for: even by a fist that was already on its way back. From the floor he is free just before he can be hit again. */
   private reelingBack({ push, create }: Reel, way: Vec3, rise: number, stun?: number): Reeling {
-    const thrown = way[2] > FROM_BEHIND ? push : -push;
+    const thrown = this.other < this.standsAt ? push : -push;
     const reeling = create(thrown * this.shareOf(thrown, this.standsAt), way, Math.max(0, rise));
     this.downUntil = reeling.downUntil;
     if (this.downUntil > 0) {
       this.freeFrom = this.downUntil - GUARDS_FIRST;
-      return reeling;
+      return rise < 0 ? fromLower(reeling, this.moves.guard.hips[1], -rise) : reeling;
     }
     this.freeFrom = stun ?? reeling.duration;
     return drawnOut(reeling, this.freeFrom);
@@ -380,6 +395,7 @@ export class LegsLayer {
     this.current = legs;
     this.move = moveFrom();
     this.time = 0;
+    this.leapt = 'out';
     const to = motionOf((ahead) => this.asBlended(this.move.sample(ahead)));
     // A blow decides how fast he goes, whatever he was doing.
     const speed = legs === 'reel' ? to.speed : from.speed;
