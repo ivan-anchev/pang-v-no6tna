@@ -19,10 +19,10 @@ export const HIGH_KICK: Tempo = {
   pace: [[0, 0], [0.075, 0.115], [0.155, 0.25], [0.24, 0.4], [0.28, 0.44], [0.4, 0.56], [0.55, 0.72], [0.63, 0.8]],
 };
 
-/** The same leg swept round at the other man's ankles. */
+/** The same leg swept round at the other man's ankles. It goes under most of what he throws, so he takes his time to wind up for it: the leg itself is as quick as ever. */
 export const SWEEP: Tempo = {
-  lands: 0.2,
-  pace: [[0, 0], [0.06, 0.1], [0.115, 0.215], [0.2, 0.4], [0.255, 0.47], [0.39, 0.6], [0.54, 0.72], [0.63, 0.8]],
+  lands: 0.25,
+  pace: [[0, 0], [0.08, 0.1], [0.165, 0.215], [0.25, 0.4], [0.305, 0.47], [0.44, 0.6], [0.59, 0.72], [0.68, 0.8]],
 };
 
 /** Kept out in front of him in the air: the last he can start it before he lands is `airTime`. */
