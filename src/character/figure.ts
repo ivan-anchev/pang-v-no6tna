@@ -10,6 +10,7 @@ import { FACINGS, LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, t
 import { Lungs, drawsOn } from './lungs';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
+import type { Bearings } from './motion/legs';
 import type { Ending, MoveSet } from './motion/move-set';
 import type { Blow } from './motion/range';
 import { Tremor } from './motion/tremor';
@@ -157,6 +158,11 @@ export class Figure implements Combatant {
   get place(): number {
     this.isAt ??= this.stood + TOWARDS[this.faces] * this.animator.whereabouts * this.skeleton.stature;
     return this.isAt;
+  }
+
+  /** Where along the stage the steps he is taking into a blow will leave him, in metres, or where he is if he is taking none. */
+  get headsFor(): number {
+    return this.stood + TOWARDS[this.faces] * this.animator.headsFor * this.skeleton.stature;
   }
 
   /** Where along the stage the end of him is that is furthest from the other man, in metres: his feet's place, or his head's once he is taken off them. */
@@ -355,11 +361,11 @@ export class Figure implements Combatant {
   }
 
   /** Says between which two places along the stage he has to stay, where the other man is, if there is one, and where a jump over that one would land him, if he may take it. */
-  keepWithin(least: number, most: number, other?: number, beyond?: number): void {
+  keepWithin(least: number, most: number, other?: Bearings, beyond?: number): void {
     const forward = (place: number) => ((place - this.stood) * TOWARDS[this.faces]) / this.skeleton.stature;
     const [a, b] = [forward(least), forward(most)];
-    this.isPast = other !== undefined && forward(other) < this.animator.whereabouts;
-    this.animator.keepWithin([Math.min(a, b), Math.max(a, b)], other === undefined ? Infinity : forward(other), beyond === undefined ? null : forward(beyond));
+    this.isPast = other !== undefined && forward(other.place) < this.animator.whereabouts;
+    this.animator.keepWithin([Math.min(a, b), Math.max(a, b)], other && { place: forward(other.place), headsFor: forward(other.headsFor) }, beyond === undefined ? null : forward(beyond));
   }
 
   /** Puts him at an exact moment, where he was put. */

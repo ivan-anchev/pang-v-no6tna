@@ -51,6 +51,15 @@ export const FLOOR_LIMIT = 4;
 /** The least and the most he may go forward from where he was put, in metres. */
 export type Room = readonly [least: number, most: number];
 
+/** Where a man is, and where the steps he is taking into a blow will leave him, in metres. */
+export interface Bearings {
+  place: number;
+  headsFor: number;
+}
+
+/** Nobody within reach. */
+export const NOBODY: Bearings = { place: Infinity, headsFor: Infinity };
+
 const holding = (pose: Pose): Move => ({ duration: Infinity, travel: 0, sample: () => pose });
 
 /** His legs, and the trunk and guard they carry. They go wherever the held keys send them, once he is on the floor. */
@@ -66,8 +75,8 @@ export class LegsLayer {
   private standsAt = 0;
   /** He takes no step that would end outside it. */
   room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT];
-  /** Where the other man stands, forward of where he was put, in metres. */
-  other = Infinity;
+  /** Where the other man is, forward of where he was put, and where the steps he is taking into a blow will leave that one, in metres. */
+  other: Bearings = NOBODY;
   /** Where a jump over the other man would land him, forward of where he was put, if there is one to be had. */
   beyond: number | null = null;
   private readonly transition = new Transition();
@@ -116,6 +125,11 @@ export class LegsLayer {
   /** Where he comes down, forward of where he was put, while he is in the air over the other man. */
   get landsAt(): number | null {
     return this.current === 'over' && this.untilLanding > 0 ? this.standsAt + this.move.travel : null;
+  }
+
+  /** Where the steps he is taking into a blow will leave him, forward of where he was put, or where he is if he is taking none. */
+  get headsFor(): number {
+    return this.current === 'strike' ? this.standsAt + this.move.travel : this.whereabouts;
   }
 
   /** Whether a blow has taken him off his feet and he isn't back on them. */
@@ -306,7 +320,7 @@ export class LegsLayer {
 
   /** Thrown away from the other man, as far as there is room for: even by a fist that was already on its way back. From the floor he is free just before he can be hit again. */
   private reelingBack({ push, create }: Reel, way: Vec3, rise: number, stun?: number): Reeling {
-    const thrown = this.other < this.standsAt ? push : -push;
+    const thrown = this.other.place < this.standsAt ? push : -push;
     const reeling = create(thrown * this.shareOf(thrown, this.standsAt), way, Math.max(0, rise));
     this.downUntil = reeling.downUntil;
     if (this.downUntil > 0) {
@@ -358,16 +372,16 @@ export class LegsLayer {
     return this.goingBy(this.distanceHeld(reach), create);
   }
 
-  /** As far as it takes to have the other man where he can strike him best, or a little back from him. */
+  /** As far as it takes to have the other man where he can strike him best, or a little back from him. If that one is on his way in or out for a blow of his own, he goes by where that ends. */
   private steppingInto({ create, reach, strikesFrom, givesWay }: Footwork): Move {
-    const missing = Math.max(this.other - this.standsAt - strikesFrom, -givesWay);
+    const missing = Math.max(this.other.headsFor - this.standsAt - strikesFrom, -givesWay);
     return this.goingBy(Math.min(this.distanceHeld(reach), missing), create);
   }
 
   /** The other man has just been knocked back, his head furthest of all, so he goes on nearer than he would have to otherwise. */
   private goingAfter(footwork: Footwork): Move {
     const { followsUp, strikesFrom, reach, create } = footwork;
-    const missing = this.other - this.standsAt - strikesFrom + HEAD_GOES_BACK;
+    const missing = this.other.place - this.standsAt - strikesFrom + HEAD_GOES_BACK;
     if (!followsUp) return this.goingBy(Math.min(reach.free, Math.max(0, missing)), create);
     const stays = Math.min(followsUp.metres, Math.max(0, missing - reach.free));
     return followsUp.create(reach.free, stays * this.shareOf(stays, this.standsAt));

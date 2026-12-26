@@ -78,7 +78,7 @@ export class Performer {
   /** Plays inputs from the idle, with samples close enough together to see any jolt. He goes no further than `room` lets him, and the other man stands `other` metres in front of him. */
   perform(inputs: readonly Input[], seconds: number, facing = this.waysRound.straight, room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT], other = Infinity): Sample[] {
     const animator = new Animator(this.moves);
-    animator.keepWithin(room, other);
+    animator.keepWithin(room, { place: other, headsFor: other });
     const waiting = [...inputs];
     const take = { inputs, facing, room, other };
     const length = Math.round(seconds * SAMPLE_RATE);

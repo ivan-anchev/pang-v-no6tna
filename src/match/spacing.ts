@@ -32,7 +32,7 @@ export function keepPlaces(men: Pair<Contestant>, floor: Floor): void {
     const other = men[across(corner)];
     const [side, at] = [sideOf(corner, men), standing(other)];
     const [near, far] = [at + side * (floor.nearest + FISTS_PASS), side * Math.min(floor.limit, side * at + FURTHEST_APART)];
-    man.keepWithin(Math.min(near, far), Math.max(near, far), at, landingBeyond(man, other, side, floor));
+    man.keepWithin(Math.min(near, far), Math.max(near, far), { place: at, headsFor: other.landsAt ?? other.headsFor }, landingBeyond(man, other, side, floor));
   });
 }
 

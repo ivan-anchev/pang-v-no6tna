@@ -5,7 +5,7 @@ import { drawnIn } from './drawn-in';
 import { Balance } from './balance';
 import { Heft } from './heft';
 import { Idling } from './idle';
-import { LegsLayer, type AskedLegs, type Held, type Legs, type Room } from './legs';
+import { LegsLayer, NOBODY, type AskedLegs, type Bearings, type Held, type Legs, type Room } from './legs';
 import type { ActName, Ending, Hands, MoveSet } from './move-set';
 import type { Effect } from '../../fight/exchange';
 import { STRAIGHT_AT_HIM, reelFrom, reelNamed, type Blow, type ReelName } from './reel';
@@ -80,6 +80,11 @@ export class Animator {
     return this.legs.whereabouts;
   }
 
+  /** Where the steps he is taking into a blow will leave him, in the same metres, or where he is if he is taking none. */
+  get headsFor(): number {
+    return this.legs.headsFor;
+  }
+
   /** Where he comes down, in the same metres as `place`, while he is in the air over the other man. */
   get landsAt(): number | null {
     return this.legs.landsAt;
@@ -117,7 +122,7 @@ export class Animator {
   }
 
   /** Says how far he may go, where the other man stands, if there is one, and where a jump over him would land, if there is one to be had. */
-  keepWithin(room: Room, other = Infinity, beyond: number | null = null): void {
+  keepWithin(room: Room, other: Bearings = NOBODY, beyond: number | null = null): void {
     this.legs.room = room;
     this.legs.other = other;
     this.legs.beyond = beyond;
@@ -222,7 +227,7 @@ export class Animator {
   pose(): Pose {
     const balanced = this.balance.apply(this.heft.weighDown(this.bearing()), this.idling.freely);
     // His hands sway where he has drawn them in to as well.
-    return this.idling.apply(drawnIn(balanced, this.moves.drawnIn, this.legs.other - this.whereabouts));
+    return this.idling.apply(drawnIn(balanced, this.moves.drawnIn, this.legs.other.place - this.whereabouts));
   }
 
   private get isStriking(): boolean {
