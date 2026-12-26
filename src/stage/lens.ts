@@ -1,5 +1,5 @@
 import type { Node, RTTNode, TextureNode } from 'three/webgpu';
-import { Fn, If, Loop, convertToTexture, float, max, min, mix, rtt, smoothstep, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
+import { Fn, If, Loop, float, max, min, mix, rtt, smoothstep, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
 import { GOLDEN } from './disc';
 
 /** What a camera is focused on: how far off that is, and how wide its lens is open, both in metres. */
@@ -30,7 +30,7 @@ interface Filmed {
  * much of its height something takes up that is as high as it is far off.
  */
 export function filmed(picture: Node<'vec4'>, awayAt: (at: Node<'vec2'>) => Node<'float'>, lens: Node<'float'>, distance: Node<'float'>, aperture: Node<'float'>): Filmed {
-  const sharp = convertToTexture(picture);
+  const sharp = rtt(picture);
   const nearnessAt = (at: Node<'vec2'>): Node<'float'> => float(1).div(awayAt(at)).clamp(NEARNESS.least, NEARNESS.most);
   /** How far from its middle a point that near spreads. */
   const spreadOf = (nearness: Node<'float'>): Node<'float'> => float(1).div(distance).sub(nearness).abs().mul(aperture).mul(lens).mul(0.5).min(LETS_GO.most);
@@ -38,8 +38,9 @@ export function filmed(picture: Node<'vec4'>, awayAt: (at: Node<'vec2'>) => Node
   const seen = rtt(vec4(sharp.sample(uv()).rgb, nearnessAt(uv())), null, null, { resolutionScale: LET_GO_SCALE });
   const spread = rtt(letGo(seen, spreadOf), null, null, { resolutionScale: LET_GO_SCALE });
   const through = Fn(() => {
-    const colour = sharp.sample(uv()).toVar();
+    const colour = vec4(0).toVar();
     If(aperture.greaterThan(0), () => {
+      colour.assign(sharp.sample(uv()));
       const pixel = vec2(1).div(vec2(textureSize(spread, 0))).toVar();
       // The points it was spread into run into each other between here and there.
       const soft = vec4(0).toVar();
@@ -47,10 +48,10 @@ export function filmed(picture: Node<'vec4'>, awayAt: (at: Node<'vec2'>) => Node
       // Up to one pixel wide it counts as sharp, and what it was spread into shows only what lies behind it.
       const own = smoothstep(pixel.y, pixel.y.mul(2), spreadOf(nearnessAt(uv())));
       colour.rgb.assign(mix(colour.rgb, soft.rgb, max(own, soft.a)));
-    });
+    }).Else(() => { colour.assign(picture); });
     return colour;
   })();
-  return { picture: through, passes: [seen, spread] };
+  return { picture: through, passes: [sharp, seen, spread] };
 }
 
 /** Everything out of focus, spread as wide as it gets, as if what is sharp weren't there. With it, how much of what is sharp there lies behind something near. */

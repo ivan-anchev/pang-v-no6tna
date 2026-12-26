@@ -1,5 +1,5 @@
-import { HalfFloatType, Matrix4, Vector2, type PerspectiveCamera } from 'three';
-import { Node, NodeMaterial, NodeUpdateType, QuadMesh, RenderTarget, RendererUtils, type NodeBuilder, type NodeFrame, type TextureNode } from 'three/webgpu';
+import { HalfFloatType, Matrix4, Vector2, type PerspectiveCamera, type Texture } from 'three';
+import { Node, NodeMaterial, NodeUpdateType, QuadMesh, RenderTarget, RendererUtils, TextureNode, type NodeBuilder, type NodeFrame } from 'three/webgpu';
 import {
   Fn, OnAfterRenderPipeline, OnBeforeRenderPipeline, convertToTexture, float, floor, ivec2, luminance, min, mix, safeHalfFloat, select, smoothstep, texture, textureSize, uniform, uv, vec2, vec4, velocity,
 } from 'three/tsl';
@@ -70,7 +70,8 @@ export class Settled extends Node<'vec4'> {
     return target;
   });
   private readonly old: TextureNode<'vec4'> = texture(this.targets[1]!.texture);
-  private readonly settled: TextureNode<'vec4'> = texture(this.targets[0]!.texture);
+  /** The picture so far. */
+  readonly picture: TextureNode<'vec4'> = new SettledTexture(this.targets[0]!.texture, this);
   private readonly settling = new NodeMaterial();
   private readonly starting = new NodeMaterial();
   private readonly quad = new QuadMesh(this.settling);
@@ -96,7 +97,7 @@ export class Settled extends Node<'vec4'> {
     this.targets.reverse();
     const [into, from] = this.targets as [RenderTarget, RenderTarget];
     this.old.value = from.texture;
-    this.settled.value = into.texture;
+    this.picture.value = into.texture;
     if (isNew) this.draw(renderer, this.starting, from);
     this.draw(renderer, this.settling, into);
     this.reprojection.update(renderer);
@@ -110,7 +111,7 @@ export class Settled extends Node<'vec4'> {
     OnAfterRenderPipeline(() => this.holdStill());
     this.settling.fragmentNode = Fn(() => this.settle())();
     this.starting.fragmentNode = vec4(picture.sample(uv()).rgb, 0);
-    return this.settled;
+    return this.picture;
   }
 
   override dispose(): void {
@@ -247,6 +248,19 @@ export class Settled extends Node<'vec4'> {
       deviation: second.div(ROUND.length).sub(mean.mul(mean)).max(0).sqrt().toConst(),
       weight: select(isCovered, weights.mul(finer.x).mul(finer.y), 0),
     };
+  }
+}
+
+/** The picture that something settles. Whoever looks at it has that done first. */
+class SettledTexture extends TextureNode<'vec4'> {
+  constructor(value?: Texture, private readonly by?: Node) {
+    super(value);
+  }
+
+  override setup(builder: NodeBuilder): ReturnType<TextureNode['setup']> {
+    // Copies of it that look elsewhere go by the first one, so only that one says who.
+    builder.getNodeProperties(this)['by'] = this.by;
+    return super.setup(builder);
   }
 }
 
