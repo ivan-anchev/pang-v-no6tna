@@ -57,6 +57,17 @@ describe.each(Object.keys(MEN) as (keyof typeof MEN)[])('%s dashes', (name) => {
     }
   });
 
+  it.each(FACINGS)('and keeps his legs under him in a heavy out of one, whenever it was pressed, from the %s', (side) => {
+    for (const after of [0.15, 0.18, 0.21, 0.24, 0.27]) for (const apart of [1.6, 2.2, 3]) {
+      const { match, man } = dashing('towards', apart, { side, plays: (time) => ({ presses: isAt(time, AT + after) ? ['heavy'] : [] }) });
+      letPass(match, AT);
+      const stood = hipsOf(man);
+      let lowest = stood;
+      letPass(match, 0.8, () => { lowest = Math.min(lowest, hipsOf(man)); });
+      expect(stood - lowest, `pressed after ${after} s, ${apart} m apart`).toBeLessThan(0.14);
+    }
+  });
+
   it('and throws nothing out of one away before he is through with it', () => {
     const { match, man } = dashing('away', 1.3, { plays: (time) => ({ presses: isAt(time, AT + 0.3) ? ['light'] : [] }) });
     let during = false;

@@ -1,5 +1,7 @@
+import type { Vec3 } from '../../geometry/sdf';
 import { scale } from '../../geometry/vec';
 import type { Addition, WayBack } from './act';
+import type { OnItsWay } from './courses';
 import type { Planted } from './stride';
 import type { Move } from './track';
 
@@ -18,11 +20,12 @@ export function atPace<Kind extends Timed>(pace: Pace, movement: Kind): Kind {
   return { ...movement, duration: pace.at(-1)![0], sample: (time: number, ...rest: never[]) => movement.sample(drawnAt(time), ...rest) };
 }
 
-/** The steps that go with a blow at its pace, out of the speed his front foot has on its way. */
+/** The steps that go with a blow at its pace, out of the speed each foot has on its way. */
 export const stridesAtPace = (pace: Pace, create: (distance: number, planted?: Planted) => Move) => (distance: number, planted?: Planted): Move => {
-  const { footL } = planted ?? {};
   const [at, was] = pace[1]!;
-  return atPace(pace, create(distance, footL && 'speed' in footL ? { ...planted, footL: { ...footL, speed: scale(footL.speed, at / was) } } : planted));
+  const asDrawn = (foot: Vec3 | OnItsWay) => ('speed' in foot ? { ...foot, speed: scale(foot.speed, at / was) } : foot);
+  const { footL, footR } = planted ?? {};
+  return atPace(pace, create(distance, { ...(footL && { footL: asDrawn(footL) }), ...(footR && { footR: asDrawn(footR) }) }));
 };
 
 /** When a moment of a movement comes at `pace`, of which only is known when it was drawn. */

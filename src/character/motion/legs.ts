@@ -316,7 +316,7 @@ export class LegsLayer {
   private strideInto(footwork: Footwork): void {
     const { carriesOn, whereabouts, standsAt } = this;
     const { pose, speed } = motionOf((ahead) => this.bearingIn(ahead));
-    this.play('strike', () => this.steppingInto(footwork, carriesOn, setOutFrom({ pose: movedForward(pose, standsAt - this.standsAt), speed })), () => whereabouts - standsAt, 0, CARRIES_ON.runsOut);
+    this.play('strike', () => this.steppingInto(footwork, carriesOn, feetIn({ pose: movedForward(pose, standsAt - this.standsAt), speed })), () => whereabouts - standsAt, 0, CARRIES_ON.runsOut);
   }
 
   /** Walks on under what his hands do, holding himself still for that from however still he did before. */
@@ -685,12 +685,6 @@ const nearerEndOf = (travel: number) => ({ pose }: Motion, guard: Pose): number 
 
 /** This near to the floor a foot has all but come down where it goes, or has yet to leave where it was, in metres. */
 const AS_GOOD_AS_DOWN = 0.012;
-
-/** Where his feet set out from into a heavy: the front one goes on from wherever it is, as it steps at once, and the back one from where it stands, if it does. */
-const setOutFrom = (motion: Motion): Planted => {
-  const { footL, footR } = feetIn(motion);
-  return { footL, ...('at' in footR ? {} : { footR }) };
-};
 
 /** Where each foot stands, or how it is on its way. */
 function feetIn({ pose, speed }: Motion): Record<'footL' | 'footR', Vec3 | OnItsWay> {
