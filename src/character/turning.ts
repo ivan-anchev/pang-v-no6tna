@@ -19,9 +19,9 @@ export const headingAt = (facing: Facing, share: number): number => lerp(heading
 type Footing = [along: number, near: number, up: number, way: number];
 
 /** A man who turns to face `facing`, `share` of the way from having faced the other way. His feet step round one after the other and stay where they stand meanwhile. */
-export function postureTurning(facing: Facing, guards: Side, pose: Pose, guard: Pose, share: number): Posture {
+export function postureTurning(facing: Facing, guards: Side, pose: Pose, guard: Pose, share: number, easily = 0): Posture {
   const [from, to] = [opposite(facing), facing];
-  const [before, after] = [postureFacing(from, guards, pose, guard).pose, postureFacing(to, guards, pose, guard).pose];
+  const [before, after] = [from, to].map((way) => postureFacing(way, guards, pose, guard, easily).pose) as [Pose, Pose];
   // The rig mirrors the poses of a man who guards with his right.
   const side = guards === 'R' ? -1 : 1;
   const gone = smoothstep(0, 1, share);

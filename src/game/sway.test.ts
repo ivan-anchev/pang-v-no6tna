@@ -8,7 +8,7 @@ const PLACES = [-0.6, 0.6] as const;
 const HELD = 0.2;
 const PICTURE = 1 / 60;
 
-/** Man 0 hits the other. How far each has gone the way of the blow, in centimetres at his chest and at his feet, in every picture of half a second. */
+/** Man 0 hits the other. How far each has gone the way of the blow, in centimetres at his chest and at his feet, in every picture of half a second from the one it lands in. */
 function swayed({ force = 'heavy', guarded = false, big = false, calm = false, towards = 1 }: { force?: Force; guarded?: boolean; big?: boolean; calm?: boolean; towards?: number } = {}) {
   const sway = new Sway(calm);
   const match = {
@@ -27,36 +27,36 @@ function swayed({ force = 'heavy', guarded = false, big = false, calm = false, t
 type Swayed = ReturnType<typeof swayed>;
 
 const pictures = Math.round(HELD / PICTURE);
-/** How far he is from where the blow has him by then. */
-const trembles = (men: Swayed) => men.map(({ struck, strikes }) => Math.abs(struck - strikes));
+const most = (men: Swayed) => Math.max(...men.map(({ struck }) => struck));
 
 describe('two men whom a blow holds', () => {
-  it.each([1, -1])('he who took it trembles from the first picture on, less and less, until they move again, whichever way it went: %i', (towards) => {
-    const off = trembles(swayed({ towards }));
-    expect(off[0]).toBeCloseTo(2.5, 1);
-    expect(Math.max(...off.slice(pictures / 2))).toBeLessThan(off[0]! * 0.55);
-    expect(Math.max(...off.slice(pictures + 1))).toBeLessThan(0.01);
-    // It goes both ways, or he would only lean.
+  it.each([1, -1])('he who took it trembles off what struck him, less and less, until they move again, whichever way it went: %i', (towards) => {
     const men = swayed({ towards });
-    expect(men.some(({ struck, strikes }) => struck < strikes - 1)).toBe(true);
+    expect(most(men.slice(0, 4))).toBeGreaterThan(1.9);
+    expect(most(men)).toBeLessThan(2.5);
+    expect(most(men.slice(pictures / 2))).toBeLessThan(1.25);
+    expect(most(men.slice(pictures + 1))).toBeLessThan(0.01);
+    // He comes back again and again, or he would only lean.
+    expect(men.filter(({ struck }, i) => i > 0 && i < pictures && struck < men[i - 1]!.struck && struck < men[i + 1]!.struck).length).toBeGreaterThan(1);
   });
 
-  it('he who struck leans on into it, further and further, and has let go of it a moment later', () => {
-    const leans = swayed().map(({ strikes }) => strikes);
-    for (let i = 1; i < pictures; i++) expect(leans[i]).toBeGreaterThan(leans[i - 1]!);
-    expect(leans[pictures]).toBeGreaterThan(1);
-    expect(Math.abs(leans.at(-1)!)).toBeLessThan(0.1);
+  it('it never gets deeper into him than where it landed, and there it is in the picture that shows it land', () => {
+    const men = swayed({ big: true });
+    expect(men[0]!.struck).toBeCloseTo(0, 5);
+    expect(Math.min(...men.map(({ struck }) => struck))).toBeGreaterThan(-1e-6);
   });
 
-  it('neither slides on the floor', () => {
-    expect(Math.max(...swayed({ big: true }).map(({ feet }) => feet))).toBeLessThan(0.01);
+  it('he who struck is left to what he does himself, and neither slides on the floor', () => {
+    const men = swayed({ big: true });
+    expect(Math.max(...men.map(({ strikes }) => Math.abs(strikes)))).toBe(0);
+    expect(Math.max(...men.map(({ feet }) => feet))).toBeLessThan(0.01);
   });
 
   it('trembles more the harder it was, and less behind his guard or for whoever wants less motion', () => {
-    const [guarded, light, heavy, big, calm] = [swayed({ guarded: true }), swayed({ force: 'light' }), swayed(), swayed({ big: true }), swayed({ calm: true })].map((men) => trembles(men)[0]!);
-    expect(guarded).toBeLessThan(light!);
-    expect(light).toBeLessThan(heavy!);
-    expect(heavy).toBeLessThan(big!);
-    expect(calm).toBeLessThan(heavy! / 2);
+    const [guarded, light, heavy, big, calm] = [swayed({ guarded: true }), swayed({ force: 'light' }), swayed(), swayed({ big: true }), swayed({ calm: true })].map(most) as [number, number, number, number, number];
+    expect(guarded).toBeLessThan(light);
+    expect(light).toBeLessThan(heavy);
+    expect(heavy).toBeLessThan(big);
+    expect(calm).toBeLessThan(heavy / 2);
   });
 });

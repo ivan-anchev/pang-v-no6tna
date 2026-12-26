@@ -5,6 +5,7 @@ import { across } from '../fight/presence';
 import { MatchCamera } from '../game/match-camera';
 import type { Match } from '../match/match';
 import { AFTERMATH, FULL_HEALTH, KNOCKED_OUT, STEP } from '../match/rules';
+import { usualPlace } from '../stage/places';
 import { MEN, every, isAt, matchOf, playing, toRound, until, type Plays } from './matches';
 import type { Man } from './men';
 
@@ -19,6 +20,8 @@ const LAST_BLOWS: Record<string, { apart: number; blow: (time: number) => Plays;
 /** Where along the stage they are, in metres from its middle. */
 const PLACES = [-3.2, 0, 3.2];
 const PICTURES = 60;
+/** How the place they fight in is filmed. */
+const { filming: FILMING } = await usualPlace(2).load();
 /** How far his clothes and hair stand off him, in metres. */
 const DRESSED = 0.05;
 /** While time goes slow the camera is close up, and by so long after that it has stepped back again, in seconds. */
@@ -26,7 +29,7 @@ const STEPS_BACK = 0.05;
 
 /** Films what comes after the last blow, from where a camera that had followed the fight stood, for as long as `watch` wants to see more. */
 function film(match: Match, watch: (seen: (man: Man) => { x: number; y: number }, time: number) => boolean) {
-  const camera = new MatchCamera();
+  const camera = new MatchCamera(FILMING);
   camera.resize(1920, 1080);
   camera.settle(match.men as readonly [Man, Man]);
   /** How far out from the middle of the picture the furthest of him is, 1 being its edge. */

@@ -1,4 +1,4 @@
-import type { Vec3 } from '../../geometry/sdf';
+import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import type { Pose } from '../rig/pose';
 import { movedForward } from '../rig/pose-space';
 import type { Footwork, Stance, WayBack } from './act';
@@ -108,6 +108,11 @@ export class LegsLayer {
 
   get doing(): Legs {
     return this.current;
+  }
+
+  /** How far he is into how a round ends for him, from 0, before it, to 1. */
+  get hasEnded(): number {
+    return isEnding(this.current) ? smoothstep(0, EASE_IN[this.current], this.time) : 0;
   }
 
   /** How his legs hold him, or are about to: a jump or leap counts from the press until he has landed. */
