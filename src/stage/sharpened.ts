@@ -21,10 +21,12 @@ export const sharpened = (picture: TextureNode<'vec4'>, softer: number, rim: num
   const allowed = max(beforeBlack, beforeWhite).toConst();
   const taken = max(allowed.r, allowed.g, allowed.b).clamp(-MOST, 0).mul(2 ** -softer);
 
-  const [own, ...beside] = [middle, up, left, right, down].map((each) => dot(each, BRIGHT).toConst());
-  const brightest = beside.reduce((one, other) => max(one, other), own!);
-  const darkest = beside.reduce((one, other) => min(one, other), own!);
-  const sticksOut = beside.reduce<Node<'float'>>((sum, each) => sum.add(each), float(0)).div(4).sub(own!).abs();
+  const bright = (colour: Node<'vec3'>): Node<'float'> => dot(colour, BRIGHT).toConst();
+  const own = bright(middle);
+  const beside = [up, left, right, down].map(bright);
+  const brightest = beside.reduce((one, other) => max(one, other), own);
+  const darkest = beside.reduce((one, other) => min(one, other), own);
+  const sticksOut = beside.reduce<Node<'float'>>((sum, each) => sum.add(each), float(0)).div(4).sub(own).abs();
   const isNoise = sticksOut.div(brightest.sub(darkest).max(2 ** -16)).saturate();
 
   const share = taken.mul(isNoise.mul(-0.5).add(1)).toConst();

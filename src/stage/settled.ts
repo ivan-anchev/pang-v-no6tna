@@ -71,7 +71,7 @@ export class Settled extends Node<'vec4'> {
   });
   private readonly old: TextureNode<'vec4'> = texture(this.targets[1]!.texture);
   /** The picture so far. */
-  readonly picture: TextureNode<'vec4'> = new SettledTexture(this.targets[0]!.texture, this);
+  readonly picture: TextureNode = new SettledTexture(this.targets[0]!.texture, this);
   private readonly settling = new NodeMaterial();
   private readonly starting = new NodeMaterial();
   private readonly quad = new QuadMesh(this.settling);
@@ -252,14 +252,14 @@ export class Settled extends Node<'vec4'> {
 }
 
 /** The picture that something settles. Whoever looks at it has that done first. */
-class SettledTexture extends TextureNode<'vec4'> {
+class SettledTexture extends TextureNode {
   constructor(value?: Texture, private readonly by?: Node) {
     super(value);
   }
 
-  override setup(builder: NodeBuilder): ReturnType<TextureNode['setup']> {
+  override setup(builder: NodeBuilder): ReturnType<Node['setup']> {
     // Copies of it that look elsewhere go by the first one, so only that one says who.
-    builder.getNodeProperties(this)['by'] = this.by;
+    this.by?.build(builder);
     return super.setup(builder);
   }
 }

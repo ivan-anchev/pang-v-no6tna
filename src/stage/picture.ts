@@ -1,8 +1,8 @@
 import { HalfFloatType, Mesh, UnsignedByteType, Vector2, type Object3D, type PerspectiveCamera } from 'three';
 import { RenderPipeline, type Node, type PassNode, type RTTNode, type TextureNode, type WebGPURenderer } from 'three/webgpu';
 import {
-  Fn, builtinIndirectDiffuseContext, builtinShadowContext, context, lightTargetDirection, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, screenUV, smoothstep, uniform, unpackRGBToNormal,
-  uv, vec3, vec4, velocity, velocityViewZ,
+  builtinIndirectDiffuseContext, builtinShadowContext, context, lightTargetDirection, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, screenUV, smoothstep, uniform, unpackRGBToNormal,
+  vec3, vec4, velocity, velocityViewZ,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js';
