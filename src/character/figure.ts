@@ -164,6 +164,11 @@ export class Figure implements Combatant {
     return step.value;
   }
 
+  /** Which way the other man is. */
+  get towards(): number {
+    return TOWARDS[this.faces];
+  }
+
   /** Whether he kicks as well as punches. */
   get kicks(): boolean {
     return Object.values(this.moves.strikesWith).includes('leg');

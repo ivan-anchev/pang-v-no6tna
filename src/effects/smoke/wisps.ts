@@ -1,6 +1,7 @@
 import { InstancedBufferAttribute, InstancedBufferGeometry, PlaneGeometry, Vector3 } from 'three';
 import type { NodeMaterial } from 'three/webgpu';
-import { attribute, cameraProjectionMatrix, cameraViewMatrix, length, positionGeometry, sin, smoothstep, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraProjectionMatrix, cameraViewMatrix, float, length, mix, positionGeometry, sin, smoothstep, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { inFront } from '../../stage/air';
 import { cloudAt } from '../clouds';
 import { StaysOnStage } from '../in-the-air';
 import { createSmokeMaterial, type SmokeLook } from './smoke-material';
@@ -22,10 +23,14 @@ export interface Wisp {
   seed: number;
   /** How much smoke is in it, as a share of what is usual. */
   smoke: number;
+  /** How much it makes way for a man right behind it, from 0 to 1, so that he can be seen. */
+  makesWay: number;
 }
 
 /** How soon one gets as wide as it does, per second. */
 const WIDENS = 2.6;
+/** From how far in front of something solid on a wisp that makes way is all there, in metres. */
+const CLEAR = 1.6;
 /** How much sooner one thins out than it grows. */
 const THINS = 1.35;
 
@@ -40,7 +45,7 @@ export class Wisps {
 
   constructor(look: Pick<SmokeLook, 'thick' | 'colour'>, most: number) {
     const perWisp = (numbers: number) => new InstancedBufferAttribute(new Float32Array(most * numbers), numbers);
-    [this.placed, this.drawnOut, this.faded, this.faces] = [perWisp(4), perWisp(3), perWisp(3), perWisp(3)];
+    [this.placed, this.drawnOut, this.faded, this.faces] = [perWisp(4), perWisp(4), perWisp(3), perWisp(3)];
     const quad = new PlaneGeometry(2, 2);
     this.geometry.setIndex(quad.getIndex());
     for (const [name, attribute] of [['position', quad.getAttribute('position')], ['normal', quad.getAttribute('normal')], ['aWisp', this.placed], ['aStreak', this.drawnOut], ['aFade', this.faded], ['aFaces', this.faces]] as const) this.geometry.setAttribute(name, attribute);
@@ -49,10 +54,10 @@ export class Wisps {
   }
 
   show(wisps: readonly Wisp[]): void {
-    wisps.forEach(({ at, streak, outwards, from, grows, age, life, seed, smoke }, i) => {
+    wisps.forEach(({ at, streak, outwards, from, grows, age, life, seed, smoke, makesWay }, i) => {
       const radius = from + grows * (1 - Math.exp(-WIDENS * age));
       this.placed.setXYZW(i, at.x, at.y, at.z, radius);
-      this.drawnOut.setXYZ(i, streak.x, streak.y, streak.z);
+      this.drawnOut.setXYZW(i, streak.x, streak.y, streak.z, makesWay);
       this.faded.setXYZ(i, age / life, seed, smoke * (from / radius) ** THINS);
       this.faces.setXYZ(i, outwards.x, outwards.y, outwards.z);
     });
@@ -67,7 +72,8 @@ function createWispMaterial({ thick, colour }: Pick<SmokeLook, 'thick' | 'colour
   const [age, seed, smoke] = [varying(fade.x), fade.y, varying(fade.z)];
   const corner = positionGeometry.xy;
   const centre = cameraViewMatrix.mul(vec4(wisp.xyz, 1));
-  const streak = cameraViewMatrix.mul(vec4(attribute('aStreak', 'vec3'), 0)).xy;
+  const drawnOut = attribute('aStreak', 'vec4');
+  const streak = cameraViewMatrix.mul(vec4(drawnOut.xyz, 0)).xy;
   const long = length(streak);
   const way = streak.add(vec2(1e-5, 0)).div(long.add(1e-5));
   const across = vec2(way.y.negate(), way.x);
@@ -80,7 +86,7 @@ function createWispMaterial({ thick, colour }: Pick<SmokeLook, 'thick' | 'colour
   const bulges = varying(way).mul(facing.x).add(varying(across).mul(facing.y));
   const outwards = varying(cameraViewMatrix.mul(vec4(attribute('aFaces', 'vec3'), 0)).xyz).add(vec3(bulges, 0).mul(0.7));
 
-  const material = createSmokeMaterial(colour, { depth: ragged.mul(smoke).mul(shows).mul(thick), outwards, shades: 0.6 });
+  const material = createSmokeMaterial(colour, { depth: ragged.mul(smoke).mul(shows).mul(thick).mul(mix(float(1), inFront(CLEAR), varying(drawnOut.w))), outwards, shades: 1.05 });
   material.positionNode = wisp.xyz;
   material.vertexNode = cameraProjectionMatrix.mul(vec4(centre.xy.add(reach), centre.zw));
   return material;
