@@ -6,7 +6,7 @@ import { across, type Corner, type Pair } from '../fight/presence';
 import { CHEEKY, Computer, PATIENT, type Temper } from '../match/computer';
 import type { Driver } from '../match/driver';
 import { Match } from '../match/match';
-import { AFTERMATH } from '../match/rules';
+import { AFTERMATH, STEP } from '../match/rules';
 import { Steps } from '../match/steps';
 import { Sound } from '../sound';
 import type { Moment } from '../stage/pace';
@@ -240,10 +240,14 @@ export class Game {
 
   /** Lets the match go on for so many seconds on the clock on the wall, in its own steps, and shows it. */
   private play(seconds: number): void {
-    let moved = 0;
-    for (let steps = this.steps.take(seconds); steps > 0; steps--) moved += this.match.step();
+    // A blow that holds them stops their moves, but they still give way to it, and their hair and clothes have to go along.
+    let [passed, moved] = [0, 0];
+    for (let steps = this.steps.take(seconds); steps > 0; steps--) {
+      passed += STEP * this.match.pace;
+      moved += this.match.step();
+    }
     if (this.shownRound !== this.match.round) this.takePlaces();
-    this.arena.show(moved);
+    this.arena.show(passed);
     this.arena.showFight(this.match, moved, seconds * this.match.pace);
     this.camera.follow(this.figures, this.match, seconds);
     this.fight.show(this.match, seconds);
