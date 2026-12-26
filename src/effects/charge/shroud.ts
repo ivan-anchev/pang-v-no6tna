@@ -43,8 +43,8 @@ const TURNS = [{ size: 0.11, share: 0.16, still: 0.13 }, { size: 0.04, share: 0.
 /** With fewer wisps each is the thicker for it. */
 const FEWER = { thicker: 0.8 };
 
-/** His breath keeps it off his mouth: how near, in metres, and how much sooner it is gone there. */
-const OFF_HIS_FACE = { reach: 0.13, sooner: 5 };
+/** His breath keeps it off his mouth: how near, in metres, how much sooner it is gone there, and how old that breath itself has to be for it, in seconds. */
+const OFF_HIS_FACE = { reach: 0.17, sooner: 6, breathFrom: 0.28 };
 
 /** What a blow does to the smoke: how many wisps burst out, how fast they go on, in metres a second, from the slowest to the fastest, how far to the side against that, from how far round where it lands, in metres, how drawn out they are, in seconds of the way they go, how much smoke is in each, and how much of its speed it takes from what trails behind the blow. One that gets through tears it along with it. A guard has it roll round both forearms. */
 const BURSTS = {
@@ -67,7 +67,7 @@ const DRIVEN_DOWN = 0.8;
 /** A wisp, and the limb it winds round until it lets go. */
 interface Clinging extends Wisp {
   limb: Limb | null;
-  /** Whether he has breathed it out: anything else keeps off his mouth. */
+  /** Whether he has just breathed it out himself, and it may be at his mouth. */
   isBreath: boolean;
 }
 
@@ -210,7 +210,7 @@ export class Shroud {
 
   private clearHisFace(seconds: number): void {
     const lips = this.lips();
-    for (const wisp of this.wisps) if (!wisp.isBreath) wisp.age += OFF_HIS_FACE.sooner * Math.exp(-wisp.at.distanceToSquared(lips) / OFF_HIS_FACE.reach ** 2) * seconds * wisp.life;
+    for (const wisp of this.wisps) if (!wisp.isBreath || wisp.age > OFF_HIS_FACE.breathFrom) wisp.age += OFF_HIS_FACE.sooner * Math.exp(-wisp.at.distanceToSquared(lips) / OFF_HIS_FACE.reach ** 2) * seconds * wisp.life;
   }
 
   private forgetTheOld(): void {
