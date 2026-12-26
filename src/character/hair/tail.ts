@@ -25,6 +25,8 @@ const AWAY: Vec3 = [0, -0.8, -0.6];
 const away = (point: Vec3) => point[0] * AWAY[0] + point[1] * AWAY[1] + point[2] * AWAY[2];
 /** The longest it goes without looking where it is pulled, in seconds. */
 const LONGEST_STEP = 1 / 240;
+/** The furthest his head goes in one of those steps, in metres. A blow throws it back a foot in one frame, and taken in a few leaps his neck would fold the hair in two. */
+const FURTHEST_STEP = 0.02;
 /** How often it swings a second when left alone, at the tie and at the end, and how soon it stops: at 1 it never swings past. */
 const SWINGS = { tied: 7, free: 1.35, damping: 0.5 };
 /** The share of his way over the ground that it goes along with instead of trailing after: a fighter's steps are far quicker than his hair was tied for. */
@@ -95,8 +97,8 @@ export class Tail implements Follower {
     const [bodyFrom, bodyTo] = [this.solids, this.solidsIn(stance)];
     [this.head, this.solids] = [to, bodyTo];
     if (seconds > 0) {
-      const steps = Math.ceil(seconds / LONGEST_STEP - 1e-6);
       const [start, end] = [this.goals(from), this.goals(to)];
+      const steps = Math.ceil(Math.max(seconds / LONGEST_STEP, start[0]!.distanceTo(end[0]!) / FURTHEST_STEP) - 1e-6);
       const taken = end[0]!.clone().sub(start[0]!).setY(0).multiplyScalar(GOES_ALONG / steps);
       const front = frontOf(stance);
       for (let step = 1; step <= steps; step++) {
