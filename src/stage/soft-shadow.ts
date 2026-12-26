@@ -1,7 +1,7 @@
 import type { DepthTexture, DirectionalLight } from 'three';
 import type { Node } from 'three/webgpu';
 import {
-  Fn, If, Loop, clamp, cos, float, frameId, interleavedGradientNoise, ivec2, lightTargetDirection, max, mix, normalWorld, screenCoordinate, sin, texture, textureLoad, vec2, vogelDiskSample,
+  Fn, If, Loop, clamp, cos, float, frameId, frontFacing, interleavedGradientNoise, ivec2, lightTargetDirection, max, mix, normalWorldGeometry, screenCoordinate, sin, texture, textureLoad, vec2, vogelDiskSample,
 } from 'three/tsl';
 
 const LOOKS = 9;
@@ -33,7 +33,8 @@ export function castSoftShadows(light: DirectionalLight, lamp: Node<'float'>, re
 
   const filter = Fn(({ depthTexture, shadowCoord }: ShadowLookup) => {
     const at = shadowCoord.xy.toVar();
-    const turned = normalWorld.dot(lightTargetDirection(light)).div(TURNING.from).saturate().oneMinus().toVar();
+    // By its shape and not its threads or pores, or they would fray the edge of every shadow that falls along it.
+    const turned = normalWorldGeometry.mul(frontFacing.select(1, -1)).dot(lightTargetDirection(light)).div(TURNING.from).saturate().oneMinus().toVar();
     const depth = shadowCoord.z.sub(turned.mul(turned).mul(TURNING.nearer / deep)).toVar();
     const turn = interleavedGradientNoise(screenCoordinate.xy.add(float(frameId.mod(64)).mul(5.588238))).mul(2 * Math.PI).toVar();
 

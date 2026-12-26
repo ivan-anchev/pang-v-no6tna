@@ -17,6 +17,7 @@ import { evenHems, pressFlat } from './finishing';
 import { keepOutside } from './keep-outside';
 import { foldOpenings, type Lip } from './openings';
 import type { GarmentPattern } from './pattern';
+import { pressUnder } from './press-under';
 import { buildTrims, type Trims } from './trims';
 import { tuckIn } from './tuck-in';
 
@@ -79,19 +80,38 @@ export function buildGarment(pattern: GarmentPattern): Garment {
   };
 }
 
-/** How the garment hangs on him in each of `postures`, coming from `base` one after the other: positions of the coarse cloth, in the bind pose. */
-export function drapeGarment(pattern: GarmentPattern, rig: Rig, base: Pose, postures: readonly Posture[]): Float32Array[] {
+/** What a garment is draped on: him, moving from `base` into each of `postures` in turn, and what he wears over it. */
+export interface DrapedOn {
+  /** Each garment is draped with a rig of its own, as it starts from how that one stands. */
+  createRig: () => Rig;
+  base: Pose;
+  postures: readonly Posture[];
+  over?: GarmentPattern | undefined;
+}
+
+/** How the garment hangs on him in each of `postures`, or in `base` if there are none: positions of the coarse cloth, in the bind pose. */
+export function drapeGarment(pattern: GarmentPattern, on: DrapedOn): Float32Array[] {
+  const { skin, drapes } = drapeAlone(pattern, on);
+  const covered = on.over && drapeAlone(on.over, on);
+  return drapes.map(({ positions, matrices }, i) => (
+    unskinPositions(covered ? pressUnder(positions, { positions: covered.drapes[i]!.positions, indices: covered.fabric.indices }) : positions, skin, matrices)
+  ));
+}
+
+/** Drapes a garment and finishes it as it would be worn by itself: its hems even, pressed, and all of it outside him. */
+function drapeAlone(pattern: GarmentPattern, { createRig, base, postures }: DrapedOn): { fabric: Fabric; skin: SkinWeights; drapes: Drape[] } {
   const fabric = cutFabric(pattern);
   const skin = pattern.bind(fabric.positions);
   const at = placeOf(fabric);
   const tucked = Float32Array.from({ length: fabric.positions.length / 3 }, (_, v) => pattern.tucked(...at(v)));
-  return drapeOverPoses(pattern, fabric, skin, rig, asWritten(base), postures).slice(postures.length === 0 ? 0 : 1).map(({ positions, matrices }) => {
+  const drapes = drapeOverPoses(pattern, fabric, skin, createRig(), asWritten(base), postures).slice(postures.length === 0 ? 0 : 1).map(({ positions, matrices }) => {
     const laid = tuckIn(positions, tucked, pattern.body, matrices);
     const pressed = pressFlat(evenHems(laid, fabric, pattern), fabric, pattern);
     const kept = keepOutside(pressed, laid, limbsOf(skin), pattern.body, matrices);
     keepOffFloor(kept);
-    return unskinPositions(kept, skin, matrices);
+    return { positions: kept, matrices };
   });
+  return { fabric, skin, drapes };
 }
 
 function placeOf({ positions }: Fabric): (v: number) => Vec3 {
