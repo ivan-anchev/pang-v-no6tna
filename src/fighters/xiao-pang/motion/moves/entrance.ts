@@ -26,7 +26,8 @@ export const ENTRANCE: Move = startingAt(createMove(GUARD, at(1.95), [
   // The chin.
   { time: at(1.04), pose: { ...HAND_DOWN, shoulderR: [0, 0, 0], neckTurn: [-0.12, 0.12, 0.03], headTurn: [-0.34, 0.1, 0.05], torsoTurn: [-0.05, 0.02, 0], mouth: [0, 1, 1], face: [-0.3, 0.2, 0] } },
   { time: at(1.22), pose: { ...HAND_DOWN, neckTurn: [-0.09, 0.12, 0.03], headTurn: [-0.26, 0.1, 0.04], mouth: [0, 0.9, 0.7], knees: [1, 0, 0], footL: EASIER.footL, hips: STANDS.hips, upperArmR: EASIER.upperArmR, forearmR: EASIER.forearmR, openR: [1, 0, 0] } },
-  // And a grin.
+  // And a grin, which stays while his fists come up.
   { time: at(1.4), pose: { mouth: [0, 0, 0], face: [0, 0.15, 0.75], footL: [0.13, 0.05, 0.19], hips: [0, 0.96, -0.04] } },
   { time: at(1.52), pose: { face: [0, 0.1, 0.75], footL: GUARD.footL, knees: [0, 0, 0], openR: [0, 0, 0], hips: [0.01, GUARD.hips[1] - 0.05, 0.01] } },
+  { time: at(1.7), pose: { face: [0, 0.1, 0.75] } },
 ]), BEGINS);
