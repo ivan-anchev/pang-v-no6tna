@@ -28,7 +28,7 @@ export class Limb {
   private readonly before: Vector3[];
   private seconds = 0;
 
-  constructor(private readonly him: Fighter, private readonly shape: Shape) {
+  constructor(private readonly him: Pick<Fighter, 'figure'>, private readonly shape: Shape) {
     this.now = shape.bones.map(() => new Vector3());
     this.before = shape.bones.map(() => new Vector3());
   }

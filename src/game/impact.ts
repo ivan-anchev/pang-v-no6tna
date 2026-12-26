@@ -2,7 +2,7 @@ import type { Corner, Force } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { Happening } from '../match/happenings';
 
-/** How much the picture makes of a blow: a heavy one that caught a man on his way into his own is `big`, and the `last` one ends a round. */
+/** How much the picture makes of a blow: a heavy one that caught a man on his way into his own, or that was smoked for, is `big`, and the `last` one ends a round. */
 export type Weight = 'light' | 'medium' | 'heavy' | 'big' | 'last';
 
 /** A blow as whoever watches feels it. */
@@ -18,12 +18,12 @@ export interface Impact {
 }
 
 const GUARDED = 0.3;
-/** One that caught him on his way into his own is felt as the next harder one. */
-const COUNTERS: Record<Force, Weight> = { light: 'medium', medium: 'heavy', heavy: 'big' };
+/** One that caught him on his way into his own, or that was smoked for, is felt as the next harder one. */
+const STRONGER: Record<Force, Weight> = { light: 'medium', medium: 'heavy', heavy: 'big' };
 
 /** What there is to feel of something that has happened, if it is a blow that has got to somebody. */
 export function impactOf(news: Happening): Impact | null {
   if (news.what !== 'landed' && news.what !== 'guarded' && news.what !== 'knocked-out') return null;
-  const { what, force, big, by, on, way, held } = news;
-  return { weight: what === 'knocked-out' ? 'last' : big ? COUNTERS[force] : force, share: what === 'guarded' ? GUARDED : 1, by, on, way, held };
+  const { what, force, big, charged, by, on, way, held } = news;
+  return { weight: what === 'knocked-out' ? 'last' : big || charged ? STRONGER[force] : force, share: what === 'guarded' ? GUARDED : 1, by, on, way, held };
 }

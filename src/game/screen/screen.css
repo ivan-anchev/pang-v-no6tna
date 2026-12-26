@@ -395,6 +395,54 @@ body[data-screen='opening'] {
   text-shadow: 0 0 calc(14 * var(--u)) rgb(0 0 0 / 0.5);
 }
 
+/* His ember is on the side of the clock. */
+.who {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--u));
+}
+
+.side.right .who {
+  flex-direction: row-reverse;
+}
+
+/* A crumb of tobacco that glows where it is hot and is black where it has burnt down. */
+.ember {
+  position: relative;
+  width: calc(19 * var(--u));
+  height: calc(17 * var(--u));
+  border-radius: 58% 42% 47% 53% / 46% 57% 43% 54%;
+  background:
+    radial-gradient(circle at 88% 22%, #1d1210 0 14%, transparent 34%),
+    radial-gradient(circle at 12% 74%, #241512 0 16%, transparent 38%),
+    radial-gradient(circle at 54% 96%, #2b1712 0 10%, transparent 30%),
+    radial-gradient(circle, #d9480f 20%, #8f240a 62%, #38130b);
+  box-shadow: 0 0 calc(12 * var(--u)) rgb(240 96 24 / 0.45);
+  transform: rotate(-14deg);
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+}
+
+/* What is hottest of it comes and goes with the air. */
+.ember::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 30% 22% at 38% 36%, #ffdf9c, transparent),
+    radial-gradient(ellipse 26% 34% at 62% 58%, #ffb04a, transparent),
+    radial-gradient(ellipse 48% 40% at 46% 48%, #ff7a1f, transparent);
+  animation: smoulders 1.9s ease-in-out infinite alternate;
+}
+
+@keyframes smoulders {
+  from { opacity: 0.55; }
+  40% { opacity: 0.95; }
+  65% { opacity: 0.7; }
+  to { opacity: 1; }
+}
+
 .rounds {
   display: flex;
   gap: calc(8 * var(--u));

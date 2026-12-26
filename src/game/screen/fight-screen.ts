@@ -1,6 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import type { Contender } from '../../fighters';
 import { CORNERS, across, type Corner, type Pair } from '../../fight/presence';
+import { showing, type Charge } from '../../match/charge';
 import type { MatchView } from '../../match/match';
 import { Listener } from '../../match/happenings';
 import { LaidOut } from '../../match/laid-out';
@@ -22,6 +23,7 @@ interface Side {
   bar: HTMLElement;
   health: HTMLElement;
   taken: HTMLElement;
+  ember: HTMLElement;
   rounds: readonly HTMLElement[];
   hits: HTMLElement;
   count: HTMLElement;
@@ -64,6 +66,7 @@ export class FightScreen {
     for (const corner of CORNERS) {
       this.showCounter(corner, seconds);
       this.showHealth(corner, match.health[corner], seconds);
+      this.showCharge(corner, match.charged[corner]);
       this.sides[corner].rounds.forEach((mark, i) => mark.classList.toggle('won', i < match.wins[corner]));
       this.showHits(corner, match, seconds);
     }
@@ -85,6 +88,11 @@ export class FightScreen {
     health.style.transform = `scaleX(${left / FULL_HEALTH})`;
     taken.style.transform = `scaleX(${this.shown[corner] / FULL_HEALTH})`;
     bar.classList.toggle('low', left <= LOW);
+  }
+
+  /** An ember burns beside the name of a man who has smoked for his next blow, and dies down before he loses it. */
+  private showCharge(corner: Corner, charge: Charge | null): void {
+    this.sides[corner].ember.style.opacity = String(showing(charge));
   }
 
   /** Says so on the side of whoever has just caught the other man on his way into a blow of his own. */
@@ -142,9 +150,10 @@ export class FightScreen {
     const where = corner === 0 ? 'left' : 'right';
     const [health, taken] = [element('i', 'health'), element('i', 'taken')];
     const rounds = Array.from({ length: WINS_NEEDED }, () => element('i', 'round'));
+    const ember = element('i', 'ember');
     const count = element('b', 'count');
     const bar = element('div', `side ${where}`,
-      element('div', 'bar', taken, health), element('div', 'under', element('span', 'name', this.men[corner].title), element('span', 'rounds', ...rounds)));
-    return { bar, health, taken, rounds, count, counter: element('p', `counter ${where}`), hits: element('div', `hits ${where}`, count, element('span', '', 'hits')) };
+      element('div', 'bar', taken, health), element('div', 'under', element('span', 'who', element('span', 'name', this.men[corner].title), ember), element('span', 'rounds', ...rounds)));
+    return { bar, health, taken, ember, rounds, count, counter: element('p', `counter ${where}`), hits: element('div', `hits ${where}`, count, element('span', '', 'hits')) };
   }
 }

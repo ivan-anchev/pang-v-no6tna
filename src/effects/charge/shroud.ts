@@ -10,7 +10,7 @@ import type { Beside, Limb } from './limb';
 /** Wisps round one man at once. */
 const MOST = 2600;
 /** How many each limb gives off a second as he stands, and for each metre his fist or his foot goes. */
-const GIVES_OFF = { perSecond: 260, perMetre: 560 };
+const GIVES_OFF = { perSecond: 420, perMetre: 560 };
 /** How much more of the threads come off near the fist or the foot than further up, and over what share of the limb, from there on back, a plume does. */
 const TOWARDS_FIST = { threads: 2, plume: 0.16 };
 /** How much less smoke there is in the thinnest stretch of a plume, and how many of them there are to a metre. */
@@ -19,9 +19,9 @@ const UNEVEN = { by: 0.85, perMetre: 7 };
 const FAST = { from: 1.5, to: 5 };
 
 /** Threads wind round each limb: how often they go round it on the way down, how fast they turn, in radians a second, about as the air there does, how far they stray, in radians, how far from it they are, and how long each piece of one is, in metres. */
-const WINDS = { threads: 2, turns: 2.1, speed: 0.6, strays: 0.4, away: [0.006, 0.03], long: 0.085 } as const;
+const WINDS = { threads: 3, turns: 1.6, speed: 0.6, strays: 0.22, away: [0.004, 0.024], long: 0.07 } as const;
 /** How wide a wisp is and gets, in metres, and how long it lasts, in seconds: of the threads round a limb, of the plume behind it, and of what a blow tears off. */
-const THREAD = { from: 0.0095, grows: 0.026, lasts: [0.8, 1.8], smoke: 1.7, makesWay: 0 } as const;
+const THREAD = { from: 0.0062, grows: 0.017, lasts: [0.8, 1.8], smoke: 1.7, makesWay: 0 } as const;
 const PLUME = { from: 0.024, grows: 0.055, lasts: [0.2, 0.85], smoke: 0.85, makesWay: 0.92 } as const;
 const TORN = { from: 0.02, grows: 0.1, lasts: [0.35, 1.2], makesWay: 0.6 } as const;
 
@@ -38,7 +38,7 @@ const DRAWN_OUT = { by: 0.0065, fades: 3 };
 /** How soon the air stops it, per second, and how fast it rises. */
 const AIR = { stops: 4.6, rises: 0.09 };
 /** The eddies in it: how big, in metres, and how fast against how fast it goes, and in still air, in metres a second. */
-const TURNS = [{ size: 0.11, share: 0.16, still: 0.08 }, { size: 0.04, share: 0.2, still: 0.05 }] as const;
+const TURNS = [{ size: 0.11, share: 0.16, still: 0.13 }, { size: 0.04, share: 0.2, still: 0.09 }] as const;
 
 /** With fewer wisps each is the thicker for it. */
 const FEWER = { thicker: 0.8 };

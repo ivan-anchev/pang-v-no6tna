@@ -47,7 +47,7 @@ export class Effects {
     if (match !== this.match) this.startOver(match);
     const news = this.listener.hear(match);
     this.air.advance(passed);
-    for (const charge of this.charges) charge.follow(news, seconds, passed);
+    for (const corner of CORNERS) this.charges[corner].follow(match.charged[corner], news, passed);
     for (const each of news) {
       if (each.what === 'landed') this.marks[each.on].strike(each.at, each.zone, each.force);
       if (each.what === 'hit-the-floor') this.scuffs[each.by].hitTheFloor(each.zone, each.speed);
