@@ -33,6 +33,8 @@ const ABOUT = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, 
 const BESIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 /** After how many pictures without movement a spot counts as still. Sooner, and the last trace of a fist would be held on to as if it were a leaf. */
 const STILL_AFTER = 12;
+/** Two pictures whose width over their height differs by less than this have the same shape. */
+const SAME_SHAPE = 0.01;
 /** Where within a pixel each picture looks, one after another. */
 const JITTERS = haltonSequence(2, 3, 32).map(([x, y]) => new Vector2(x! - 0.5, y! - 0.5));
 
@@ -74,6 +76,7 @@ export class Settled extends Node<'vec4'> {
   readonly picture: TextureNode = new SettledTexture(this.targets[0]!.texture, this);
   private readonly settling = new NodeMaterial();
   private readonly starting = new NodeMaterial();
+  private readonly carrying = new NodeMaterial();
   private readonly quad = new QuadMesh(this.settling);
   private readonly reprojection: Reprojection;
   private readonly unshaken = new Matrix4();
@@ -93,12 +96,11 @@ export class Settled extends Node<'vec4'> {
     this.nearAndFar.value.set(camera.near, camera.far);
     const before = RendererUtils.saveRendererState(renderer);
     RendererUtils.resetRendererState(renderer, before);
-    const isNew = this.fit(renderer.getDrawingBufferSize(this.size));
+    this.fit(renderer.getDrawingBufferSize(this.size), renderer);
     this.targets.reverse();
     const [into, from] = this.targets as [RenderTarget, RenderTarget];
     this.old.value = from.texture;
     this.picture.value = into.texture;
-    if (isNew) this.draw(renderer, this.starting, from);
     this.draw(renderer, this.settling, into);
     this.reprojection.update(renderer);
     RendererUtils.restoreRendererState(renderer, before);
@@ -111,19 +113,25 @@ export class Settled extends Node<'vec4'> {
     OnAfterRenderPipeline(() => this.holdStill());
     this.settling.fragmentNode = Fn(() => this.settle())();
     this.starting.fragmentNode = vec4(picture.sample(uv()).rgb, 0);
+    this.carrying.fragmentNode = Fn(() => this.carried())();
     return this.picture;
   }
 
   override dispose(): void {
     super.dispose();
-    for (const each of [...this.targets, this.settling, this.starting, this.reprojection]) each.dispose();
+    for (const each of [...this.targets, this.settling, this.starting, this.carrying, this.reprojection]) each.dispose();
   }
 
-  /** Whether the screen has changed size, so that there is nothing to go on from. */
-  private fit({ width, height }: Vector2): boolean {
-    const isNew = this.targets.some((target) => target.width !== width || target.height !== height);
-    for (const target of this.targets) target.setSize(width, height);
-    return isNew;
+  /** Goes on in another size. What there is so far comes along, or for a few pictures every edge would be jagged, unless it has another shape. */
+  private fit({ width, height }: Vector2, renderer: NonNullable<NodeFrame['renderer']>): void {
+    const [last, spare] = this.targets as [RenderTarget, RenderTarget];
+    if (last.width === width && last.height === height) return;
+    const hasShape = Math.abs(last.width / last.height - width / height) < SAME_SHAPE;
+    spare.setSize(width, height);
+    this.old.value = last.texture;
+    this.draw(renderer, hasShape ? this.carrying : this.starting, spare);
+    last.setSize(width, height);
+    this.targets.reverse();
   }
 
   private draw(renderer: NonNullable<NodeFrame['renderer']>, material: NodeMaterial, into: RenderTarget): void {
@@ -199,6 +207,12 @@ export class Settled extends Node<'vec4'> {
     const looks = had.add(weight).min(LOOKS).toConst();
     const share = weight.div(looks).add(select(hasPast, speed, 0)).saturate();
     return vec4(flickerReduction(colour, kept, share).rgb, remember(looks, calm));
+  }
+
+  /** The picture before, as it is in another size. */
+  private carried(): Node<'vec4'> {
+    const { looks, calm } = recall(this.old, uv());
+    return vec4(this.old.sample(uv()).rgb, remember(looks, calm));
   }
 
   /** The nearest of the nine pixels round about, whose movement counts for this one too, so that edges move with what they belong to. */

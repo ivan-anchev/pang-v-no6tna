@@ -51,7 +51,7 @@ export function createLights(): Lights {
   return {
     key,
     rims,
-    follow: (x) => (key.position.x = at.x + wholeTexels(x, at, reach.value)),
+    follow: (x) => (key.position.x = at.x + wholeTexels(x, at, (2 * reach.value) / key.shadow.mapSize.x)),
     swap: ({ key: { width, ...sun }, rims: behind, shadowReach }) => {
       lampWidth.value = width;
       reach.value = shadowReach;
@@ -88,9 +88,8 @@ function createKeyLight(): DirectionalLight {
   return key;
 }
 
-/** A step the shadow map can follow without its edges crawling: the light looks aslant, so a texel is this much further along the floor. */
-function wholeTexels(x: number, from: Vector3, reach: number): number {
-  const texel = (2 * reach) / SHADOW_MAP_SIZE;
+/** A step the shadow map can follow without its edges crawling: the light looks aslant, so a `texel`, which is so many metres wide, is longer along the floor. */
+function wholeTexels(x: number, from: Vector3, texel: number): number {
   const across = Math.hypot(from.x, from.z) / from.z;
   return Math.round(x / (texel * across)) * texel * across;
 }
