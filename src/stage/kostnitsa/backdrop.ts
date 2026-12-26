@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, DataUtils, Mesh, Vector3, type DataTexture, type Texture } from 'three';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { Fn, Loop, acos, asin, atan, cameraPosition, float, max, mix, modelViewProjection, positionWorld, sin, step, texture, time, vec2, vec3, vec4 } from 'three/tsl';
+import { Break, Fn, If, Loop, acos, asin, atan, cameraPosition, float, max, min, mix, modelViewProjection, positionWorld, sin, step, texture, time, vec2, vec3, vec4 } from 'three/tsl';
 import { loadBytes, loadNumbers, loadPicture } from './load';
 import { CENTRE, GROUND, PAVING, REGIONS, SKY, WHITE, placeOn, sheet, type Region } from './taken';
 
@@ -9,8 +9,11 @@ const LAYERS = ['close', 'trees', 'town', 'far'] as const;
 const LEAFY: readonly string[] = ['close', 'trees'];
 /** How far leaves stir, in radians, from which height up they do so in full, and how wide what stirs together is. */
 const STIR = { far: 0.0007, from: 0.12, wide: 0.012 };
-/** How often the way to look into a layer is put right for how far off things are there. */
-const LOOKS = 3;
+/**
+ * How a line of sight is followed until it meets something in a layer: how far apart the places it tries are at most, in radians as seen from
+ * where Blender stood, how many it tries, and how often it then closes in on where it went into something.
+ */
+const WALK = { stride: 0.012, most: 16, closer: 2 };
 /** How far off the bare sky counts as being, in metres. */
 const SKY_AWAY = 900;
 /** As far off as anything can be drawn, as a share of how far the camera sees. */
@@ -28,8 +31,15 @@ interface Photographs {
   layers: readonly Texture[];
   /** One over how far off each layer is, a channel for each, from the top row down. */
   nearness: DataTexture;
+  /** The most and the least of that in each layer. */
+  reaches: readonly Reach[];
   /** The same for whatever is in front, as half floats. */
   front: Uint16Array;
+}
+
+interface Reach {
+  nearest: number;
+  furthest: number;
 }
 
 /**
@@ -57,7 +67,14 @@ async function load(region: Region): Promise<Photographs> {
     loadNumbers(`${region.name}-nearness`, region.patches), loadBytes(`${region.name}-front`),
     ...LAYERS.map((layer) => loadPicture(`${region.name}-${layer}`, 'colours')),
   ]);
-  return { region, layers, nearness, front: new Uint16Array(front) };
+  return { region, layers, nearness, reaches: LAYERS.map((_, channel) => reachOf(nearness, channel)), front: new Uint16Array(front) };
+}
+
+function reachOf(nearness: DataTexture, channel: number): Reach {
+  const all = Array.from(nearness.image.data as Uint16Array).filter((_, i) => i % LAYERS.length === channel);
+  // Half floats above nothing are in the same order as the whole numbers they are kept in.
+  const near = (half: number) => Math.max(DataUtils.fromHalfFloat(half), 1 / SKY_AWAY);
+  return { nearest: near(all.reduce((most, each) => Math.max(most, each))), furthest: near(all.reduce((least, each) => Math.min(least, each))) };
 }
 
 /** Where a region has a direction, from 0 to 1 across and up. */
@@ -80,24 +97,16 @@ interface Bare {
   sky: DataTexture;
 }
 
-function lookAt({ region, layers, nearness }: Photographs, { ground, paving, sky }: Bare): Node<'vec4'> {
+function lookAt(of: Photographs, { ground, paving, sky }: Bare): Node<'vec4'> {
+  const { region, layers } = of;
   return Fn(() => {
     const way = positionWorld.sub(cameraPosition).normalize().toVar();
     const moved = cameraPosition.sub(vec3(CENTRE.x, CENTRE.y, CENTRE.z)).toVar();
-    const along = moved.dot(way).toVar();
     const seen = skyAlong(sky, way).toVar();
     const floor = groundAlong(ground, paving, way);
     seen.assign(mix(seen, floor.rgb, floor.a));
-    for (const [channel, which] of ['a', 'b', 'g', 'r'].entries()) {
-      const layer = LAYERS.length - 1 - channel;
-      // From where Blender stood, whatever this pixel sees lies this way. How far off it is depends on that again.
-      const from = way.toVar();
-      Loop(LOOKS, () => {
-        const near = texture(nearness, fromTop(placeIn(region, from)));
-        const away = float(1).div(max(near[which as 'r'], 1 / SKY_AWAY)).toVar();
-        const far = along.negate().add(max(along.mul(along).sub(moved.dot(moved)).add(away.mul(away)), 0).sqrt());
-        from.assign(moved.add(way.mul(far)).normalize());
-      });
+    for (let layer = LAYERS.length - 1; layer >= 0; layer--) {
+      const from = metBy(way, moved, of, layer).toVar();
       if (LEAFY.includes(LAYERS[layer]!)) from.addAssign(stirred(from));
       const at = placeIn(region, from);
       const picture = texture(layers[layer]!, at);
@@ -106,6 +115,38 @@ function lookAt({ region, layers, nearness }: Photographs, { ground, paving, sky
     return vec4(seen, 1);
   })();
 }
+
+/**
+ * Which way, from where Blender stood, whatever a line of sight from the camera meets first in a layer lies. `moved` is how far the camera is from there.
+ * It goes along the line from the nearest thing in the layer to the furthest, as looking again and again from the last answer never settles on a
+ * wall that runs away from the camera steeply.
+ */
+const metBy = (way: Node<'vec3'>, moved: Node<'vec3'>, { region, nearness, reaches }: Photographs, layer: number): Node<'vec3'> => Fn(() => {
+  const { nearest, furthest } = reaches[layer]!;
+  const which = (['r', 'g', 'b', 'a'] as const)[layer]!;
+  const along = moved.dot(way).toVar();
+  const across = moved.dot(moved).sub(along.mul(along)).toVar();
+  /** The way to the spot on the line that is that near to where Blender stood. */
+  const towards = (near: Node<'float'>) => moved.add(way.mul(max(float(1).div(near.mul(near)).sub(across), 0).sqrt().sub(along))).normalize();
+  /** How near the line is there, and how much further than what the layer has that way: from 0 on it has gone into it. */
+  const tried = (near: Node<'float'>) => vec2(near, max(texture(nearness, fromTop(placeIn(region, towards(near)))).level(float(0))[which], 1 / SKY_AWAY).sub(near));
+
+  const before = tried(float(nearest)).toVar();
+  const after = before.toVar();
+  const steps = moved.length().mul((nearest - furthest) / WALK.stride).ceil().clamp(1, WALK.most).toVar();
+  Loop({ start: 1, end: steps.toInt(), condition: '<=' }, ({ i }) => {
+    after.assign(tried(mix(float(nearest), float(furthest), float(i).div(steps))));
+    If(after.y.greaterThanEqual(0), () => { Break(); });
+    before.assign(after);
+  });
+  /** Where it would have met a flat wall between the two. */
+  const between = () => mix(before.x, after.x, before.y.div(min(before.y.sub(after.y), -1e-9)).clamp(0, 1));
+  Loop(WALK.closer, () => {
+    const closer = tried(between()).toVar();
+    If(closer.y.greaterThanEqual(0), () => { after.assign(closer); }).Else(() => { before.assign(closer); });
+  });
+  return towards(between());
+})();
 
 /** How far the leaves that way are from where they hang when it is still. The wind comes and goes, and trunks stand firm. */
 function stirred(way: Node<'vec3'>): Node<'vec3'> {
