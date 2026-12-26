@@ -1,7 +1,7 @@
 import { DoubleSide } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
-  cameraProjectionMatrix, clamp, cross, diffuseColor, dot, exp, float, fract, length, luminance, mat3, max, min, mix, modelViewMatrix, modelWorldMatrix,
+  cameraProjectionMatrix, cameraViewMatrix, clamp, cross, diffuseColor, dot, exp, float, fract, length, luminance, mat3, max, min, mix, modelViewMatrix, modelWorldMatrix,
   normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniformArray, varying, vec3, vec4, vertexIndex,
 } from 'three/tsl';
 import type { FaceUniform, Polylines } from '../hair/polyline';
@@ -40,8 +40,10 @@ const COMBED = 0.16;
 
 /** What is left of white light that came through a brown hair. */
 const THROUGH_BROWN = vec3(0.6, 0.41, 0.2);
-/** So far off the skin, in centimetres, a hair begins to have only the sky behind it, and has nothing else. */
+/** So far off the skin, in centimetres, a hair begins to have something else than his head behind it, and has nothing of him there. */
 const STANDS_OFF = { from: 0.15, to: 0.6 };
+/** How steeply somebody looks up, as the sine of the angle, when the sky begins to show behind it, over the houses and trees, and when nothing else does. */
+const LOOKS_UP = { from: 0.12, to: 0.35 };
 
 /** Strands never get thinner than this many pixels. */
 const THINNEST_PIXELS = 0.9;
@@ -128,9 +130,10 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
   const merged = varying(smoothstep(0.15, 0.7, width.div(pixel)).oneMinus());
   // Hairs that lie along his head go down from where they grow, as that is round.
   const rises = dot(lines.position(point, face.now).sub(lines.position(first, face.now)), lines.normal(first));
-  const offHim = look.glows ? smoothstep(STANDS_OFF.from, STANDS_OFF.to, rises).toVar() : float(0);
+  const upwards = dot(normalize(centre), cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz);
+  const onSky = look.glows ? smoothstep(STANDS_OFF.from, STANDS_OFF.to, rises).mul(smoothstep(LOOKS_UP.from, LOOKS_UP.to, upwards)).toVar() : float(0);
   // Where only the sky is behind it, a fainter hair would be blue.
-  const opacity = varying(max(min(1, width.mul(look.cover).div(shown).add(kept)), faintest).mul(offHim.mul(0.7).add(1)).min(1));
+  const opacity = varying(max(min(1, width.mul(look.cover).div(shown).add(kept)), faintest).mul(onSky.mul(0.7).add(1)).min(1));
   const fibre: Fibre = {
     tangent: normalize(varying(tangent)),
     massNormal: normalize(varying(mat3(modelViewMatrix).mul(lines.normal(point)))),
@@ -139,7 +142,7 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
     shade: varying(mix(strand.shade, 0.6, merged.mul(0.6))),
     exposure: varying(mix(strand.exposure, 0.85, merged)),
     merged,
-    offHim: varying(offHim),
+    onSky: varying(onSky),
   };
   const tint = varying(strand.colour.mul(lines.brightness(point)));
   const tone = tint.mul(mix(0.7, 1.35, fibre.shade)).mul(mix(0.75, 1.15, fibre.along));
@@ -169,8 +172,8 @@ interface Fibre {
   shade: Node<'float'>;
   exposure: Node<'float'>;
   merged: Node<'float'>;
-  /** Whether it stands off him here, from 0 to 1. Only known of hair that `glows`. */
-  offHim: Node<'float'>;
+  /** Whether it stands off him here with the sky behind it, from 0 to 1. Only known of hair that `glows`. */
+  onSky: Node<'float'>;
 }
 
 class HairLighting extends PhysicalLightingModel {
@@ -212,8 +215,8 @@ class HairLighting extends PhysicalLightingModel {
 
   /** The light of the sky that comes through a thin hair, brown from the way. Only past the edge of his head: elsewhere he is what is behind it. */
   private fromBehind({ context }: NodeBuilder): Node<'vec3'> {
-    const { massNormal, offHim } = this.fibre;
-    const pastHim = smoothstep(0.9, 0.5, dot(massNormal, positionViewDirection).abs()).mul(offHim);
+    const { massNormal, onSky } = this.fibre;
+    const pastHim = smoothstep(0.9, 0.5, dot(massNormal, positionViewDirection).abs()).mul(onSky);
     return THROUGH_BROWN.mul(luminance((context as { irradiance: Node<'vec3'> }).irradiance).div(Math.PI)).mul(pastHim);
   }
 }
