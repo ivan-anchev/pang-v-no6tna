@@ -2,9 +2,9 @@ import { smoothstep, type Vec3 } from '../../../../geometry/sdf';
 import { combinePoses, type Pose } from '../../../../character/rig/pose';
 import { further } from '../../../../character/rig/pose-space';
 import { nothingFor, stepsInto, type Act, type Addition } from '../../../../character/motion/act';
-import { footsteps } from '../../../../character/motion/courses';
+import { footsteps, MOST_HURRIED, type OnItsWay } from '../../../../character/motion/courses';
 import { FEELS_THE_FLOOR } from '../../../../character/motion/flight';
-import { atPace, atTempo } from '../../../../character/motion/pace';
+import { atTempo, stridesAtPace } from '../../../../character/motion/pace';
 import { RANGE, strikesFrom } from '../../../../character/motion/range';
 import type { Planted } from '../../../../character/motion/stride';
 import { ThrownLeg, guardOnChest } from '../../../../character/motion/thrown-leg';
@@ -30,13 +30,18 @@ const HIGH = new ThrownLeg([
   { time: 0.71, share: 0, ankle: [-0.06, -0.8, -0.3], turn: [0.4, -0.7, 0] },
 ]);
 
+/** When his front foot is down from the first of its two steps, as drawn. */
+const TA = 0.115;
+/** How far ahead a foot comes down at the soonest, by where it is and how fast it goes. */
+const comesDown = (foot: Vec3 | OnItsWay): number => ('speed' in foot ? foot.at[2] + Math.max(0, foot.speed[2]) * TA / MOST_HURRIED : foot[2]);
+
 /** Ta-tam: the front foot steps twice, turning out as it lands the second time, and he goes over it hips first, all the way until they are above it. */
 function createHighKick(distance: number, planted: Planted = {}): Move {
   const { hips: [x, height, z], footL, footR } = GUARD;
   const hipsAt = (share: number, up: number, ahead = 0): Vec3 => [x, height + up, z + ahead + share * distance];
   const setsOut = planted.footL ?? footL;
   // It never comes back on the way in.
-  const between = Math.max(distance * 0.45, distance > 0 ? Math.min(distance, setsOut[2] - footL[2]) : -Infinity);
+  const between = Math.max(distance * 0.45, distance > 0 ? Math.min(distance, comesDown(setsOut) - footL[2]) : -Infinity);
   const trunk = createMove(GUARD, DURATION, [
     { time: 0.07, pose: { hips: hipsAt(0.12, -0.035, 0.02), torsoTurn: [0.1, -0.2, 0.02] } },
     { time: 0.17, pose: { hips: hipsAt(0.5, -0.01, 0.03) } },
@@ -50,7 +55,7 @@ function createHighKick(distance: number, planted: Planted = {}): Move {
     { time: 0.56, pose: { hips: hipsAt(1, -0.01, 0.13), hipsTurn: [-0.02, 0.35, -0.14], torsoTurn: [0.06, 0, -0.12], neckTurn: [0.04, 0, 0.04], headTurn: [0, -0.1, 0.02] } },
     { time: 0.72, pose: { hips: hipsAt(1, -0.045), footTurnL: [0.12, -0.05, 0.06], face: [0.2, 0, 0] } },
   ], distance, {
-    footL: footsteps(setsOut, [{ from: 0.015, to: 0.115, at: further(footL, between), lift: 0.06 }, { from: 0.145, to: 0.25, at: further(footL, distance), lift: 0.07 }]),
+    footL: footsteps(setsOut, [{ from: 0.015, to: TA, at: further(footL, between), lift: 0.06 }, { from: 0.145, to: 0.25, at: further(footL, distance), lift: 0.07 }]),
     footR: footsteps(planted.footR ?? footR, [{ from: 0.2, to: 0.6, at: further(footR, distance), lift: 0 }]),
   });
   const tucked = courseThrough([[0.05, [0, 0, 0]], [0.3, [0.02, 0.03, -0.05]], [0.5, [0.02, 0.03, -0.05]], [0.74, [0, 0, 0]]]);
@@ -152,5 +157,5 @@ export const KICK: Act = {
   low: atTempo(SWEEP, nothingFor(DURATION)),
   airborne: flyingKick(),
   airTime: FLYING_KICK.airTime,
-  footwork: { standing: stepsInto((...how) => atPace(HIGH_KICK.pace, createHighKick(...how)), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')), low: stepsInto((distance) => atPace(SWEEP.pace, createSweep(distance)), RANGE.heavy.low.steps, strikesFrom('heavy', 'low')) },
+  footwork: { standing: stepsInto(stridesAtPace(HIGH_KICK.pace, createHighKick), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')), low: stepsInto(stridesAtPace(SWEEP.pace, createSweep), RANGE.heavy.low.steps, strikesFrom('heavy', 'low')) },
 };

@@ -97,7 +97,6 @@ describe.each(BOTH)('%s on the move', (name) => {
     for (const apart of [1.06, 1.0]) {
       const { gap, after } = landing('light', 'away', apart, 0.08);
       expect(gap).toBeGreaterThan(1.05);
-      console.info(name, gap, after, landing('light', undefined, gap).after);
       expect(after, `from ${gap.toFixed(2)} m`).not.toBeNull();
       expect(Math.abs(after! - landing('light', undefined, gap).after!), `from ${gap.toFixed(2)} m`).toBeLessThan(1.1 * PICTURE);
     }

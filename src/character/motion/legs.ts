@@ -248,17 +248,23 @@ export class LegsLayer {
     } else if (isInPlace(this.current) || this.current === 'reel') {
       this.play(this.stance === 'low' ? 'crouch' : 'stand', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)));
       this.lungesUntil = followsUp ? null : outAt(does);
-    } else if (this.walks === 'back' && this.isInReachOf(footwork)) {
+    } else if (this.walksOnUnder(footwork)) this.goOnUnder(does);
+    else if (this.walks) {
       this.stopFor(footwork);
       this.lungesUntil = outAt(does);
-    } else if (this.walks) this.goOnUnder(does);
+    }
+  }
+
+  /** Which way he goes on walking under something quick, if he does: on his way back he stops for a man in reach. */
+  walksOnUnder(footwork: Footwork): 'forward' | 'back' | null {
+    return this.walks === 'back' && this.isInReachOf(footwork) ? null : this.walks;
   }
 
   /** Out of a walk he goes on from where his hips are. A foot that is down stays there until it is its turn to step. */
   private strideInto(footwork: Footwork): void {
     const { carriesOn, whereabouts, standsAt } = this;
-    const pose = this.poseIn(0);
-    this.play('strike', () => this.steppingInto(footwork, carriesOn, setOutFrom(movedForward(pose, standsAt - this.standsAt))), () => whereabouts - standsAt, 0, CARRIES_ON.runsOut);
+    const { pose, speed } = motionOf((ahead) => this.poseIn(ahead));
+    this.play('strike', () => this.steppingInto(footwork, carriesOn, setOutFrom({ pose: movedForward(pose, standsAt - this.standsAt), speed })), () => whereabouts - standsAt, 0, CARRIES_ON.runsOut);
   }
 
   /** Walks on under what his hands do, holding himself still for that from however still he did before. */
@@ -609,8 +615,11 @@ const nearerEndOf = (travel: number) => ({ pose }: Motion, guard: Pose): number 
 /** This near to the floor a foot has all but come down where it goes, or has yet to leave where it was, in metres. */
 const AS_GOOD_AS_DOWN = 0.012;
 
-/** Where his feet set out from into a heavy: the front one from wherever it is, as it steps at once, and the back one from where it stands, if it does. */
-const setOutFrom = ({ footL, footR: [x, height, z] }: Pose): Planted => ({ footL, ...(height < AS_GOOD_AS_DOWN && { footR: [x, 0, z] }) });
+/** Where his feet set out from into a heavy: the front one goes on from wherever it is, as it steps at once, and the back one from where it stands, if it does. */
+const setOutFrom = ({ pose: { footL, footR: [x, height, z] }, speed }: Motion): Planted => ({
+  footL: footL[1] < AS_GOOD_AS_DOWN ? [footL[0], 0, footL[2]] : { at: footL, speed: speed.footL },
+  ...(height < AS_GOOD_AS_DOWN && { footR: [x, 0, z] }),
+});
 
 /** How far his left foot and his right one are ahead of where his guard has them. */
 const shiftsOf = ({ footL, footR }: Pose, guard: Pose) => [footL[2] - guard.footL[2], footR[2] - guard.footR[2]] as const;

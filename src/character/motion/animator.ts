@@ -50,7 +50,7 @@ export class Animator {
     this.idling = new Idling(moves.idle);
     this.legs = new LegsLayer(moves, (how) => this.hands.onTakeOff(how));
     this.hands = new HandsLayer(moves, {
-      walks: () => this.legs.walks,
+      walksOnUnder: (footwork) => this.legs.walksOnUnder(footwork),
       stance: () => this.legs.stance,
       untilLanding: () => this.legs.untilLanding,
       carried: (ahead) => this.legs.poseIn(ahead),

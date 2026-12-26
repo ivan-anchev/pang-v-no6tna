@@ -1,4 +1,7 @@
+import { scale } from '../../geometry/vec';
 import type { Addition, WayBack } from './act';
+import type { Planted } from './stride';
+import type { Move } from './track';
 
 /** When each moment of something comes instead of when it was drawn: `[at, was]` pairs in seconds, from its start to its end. In between, it speeds up and slows down smoothly. */
 export type Pace = readonly (readonly [at: number, was: number])[];
@@ -14,6 +17,13 @@ export function atPace<Kind extends Timed>(pace: Pace, movement: Kind): Kind {
   const drawnAt = throughPairs(pace);
   return { ...movement, duration: pace.at(-1)![0], sample: (time: number, ...rest: never[]) => movement.sample(drawnAt(time), ...rest) };
 }
+
+/** The steps that go with a blow at its pace, out of the speed his front foot has on its way. */
+export const stridesAtPace = (pace: Pace, create: (distance: number, planted?: Planted) => Move) => (distance: number, planted?: Planted): Move => {
+  const { footL } = planted ?? {};
+  const [at, was] = pace[1]!;
+  return atPace(pace, create(distance, footL && 'speed' in footL ? { ...planted, footL: { ...footL, speed: scale(footL.speed, at / was) } } : planted));
+};
 
 /** How a blow goes: when it lands and when it has lost its weight, in seconds, and its pace. What is left of it once it has landed is what he pays for it. */
 export interface Tempo {

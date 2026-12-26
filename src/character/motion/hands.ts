@@ -49,8 +49,8 @@ const IN_A_ROW = 0.6;
 const GUARDING = nothingFor(Infinity);
 
 interface Surroundings {
-  /** Which way they walk him, if they do. */
-  walks: () => 'forward' | 'back' | null;
+  /** Which way they go on walking him under something quick, if they do. */
+  walksOnUnder: (footwork: Footwork) => 'forward' | 'back' | null;
   /** How his legs hold him now. An act is thrown for that stance, and stays so whatever they do next. */
   stance: () => Stance;
   /** Seconds until he lands: none when he is on the floor. */
@@ -91,8 +91,8 @@ export class HandsLayer {
 
   /** Starts an act, or remembers to when he can't yet: he is in the middle of another one, or about to land. */
   start(act: ActName): void {
-    if (this.canStart(act)) this.enter(act);
-    else this.early.keep(act);
+    this.early.keep(act);
+    this.startWhatWaits();
   }
 
   /** A jump or a leap breaks off a trick, and a leap opens his arms unless they are busy with a punch. */
@@ -183,6 +183,11 @@ export class HandsLayer {
     if (!this.early.has((act) => this.letsIn(act) && this.isTooLateInTheAir(act))) this.early.advance(deltaSeconds);
     // Every act ends in the guard it began in, so there is nothing to pass through.
     if (this.time >= this.addition.duration) this.take('guard', this.time - this.addition.duration);
+    this.startWhatWaits();
+  }
+
+  /** Starts what was asked for last, if he can by now. */
+  private startWhatWaits(): void {
     const next = this.early.take((act) => this.canStart(act));
     if (next) this.enter(next);
   }
@@ -227,9 +232,9 @@ export class HandsLayer {
     this.current = act || hands === 'reel' ? hands : 'guard';
     this.stance = stance;
     const addition = act?.[stance] ?? GUARDING;
-    const walks = this.around.walks();
-    this.addition = hands === 'light' && walks ? onAWalk(addition, walks) : addition;
     this.footwork = stance === 'airborne' ? undefined : act?.footwork?.[stance];
+    const walks = this.footwork && !this.footwork.seenThrough ? this.around.walksOnUnder(this.footwork) : null;
+    this.addition = walks ? onAWalk(addition, walks) : addition;
     this.time = time;
     this.landed = null;
   }

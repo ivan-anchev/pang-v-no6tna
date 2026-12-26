@@ -126,13 +126,13 @@ function stepUp(stride: number, share: number): number {
 }
 
 /** Between these heights over where it belongs a foot goes from gripping the floor to swinging freely, in metres. */
-const GRIP = { full: 0.004, none: 0.05 };
+const GRIP = { full: 0.01, none: 0.05 };
 
 /** The speed a foot keeps of its own: never so much downwards that it goes through the floor, nor so much along it that it skids past its place. */
 function footSpeed([x, height, z]: Vec3, [sideways, up, along]: Vec3, duration: number): Vec3 {
   const free = smoothstep(GRIP.full, GRIP.none, height);
   const gripped = (offset: number, speed: number) => lerp(withoutPassing(offset, speed, duration), speed, free);
-  return [gripped(x, sideways), height > 0 ? Math.max(up, (-MOST_SPEED * height) / duration) : up, gripped(z, along)];
+  return [gripped(x, sideways), Math.max(up, (-MOST_SPEED * Math.max(0, height)) / duration), gripped(z, along)];
 }
 
 /** Settling from an offset passes 0 when it starts out towards it faster than this many offsets per duration. */
