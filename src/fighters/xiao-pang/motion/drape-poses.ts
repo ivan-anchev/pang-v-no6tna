@@ -1,6 +1,6 @@
 import type { Drapes } from '../../../character/cloth/worn-garment';
 import { postureFacing, type Facing } from '../../../character/facing';
-import { asWritten, type Pose, type Posture } from '../../../character/rig/pose';
+import { addPose, asWritten, type Pose, type Posture } from '../../../character/rig/pose';
 import {
   AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LOW_HEAVY_REACH, LOW_HEAVY_WINDUP,
 } from './moves/heavy';
@@ -28,14 +28,24 @@ export function during(moment: Partial<Moment>): Pose {
 /** Partway through his overhand, by when that moment was drawn. */
 const overhand = (drawn: number): Pose => during({ hands: 'heavy', handsTime: nowAt(OVERHAND.pace, drawn) });
 
+/** His feet as far apart as they get, as he walks into his overhand: so much further, in metres, than he steps into it from where he stands. */
+const WALKS_FURTHER = 0.35;
+function walkingIntoIt(): Pose {
+  const [{ standing, footwork }] = MOVES.acts.heavy;
+  const { create, reach } = footwork!.standing!;
+  const moment = nowAt(OVERHAND.pace, 0.21);
+  const carried = create(reach.free + WALKS_FURTHER).sample(moment);
+  return addPose(carried, standing.sample(moment, carried, 0));
+}
+
 const written = (...poses: Pose[]) => poses.map(asWritten);
 
 /** From when he is swept off his feet until he is back over them. On the floor he is another shape with the other foot in front. */
 const swept = (facing: Facing): Posture[] => [0.2, 0.63, 0.9, 1.04].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'sweep', time } }), GUARD));
 /** As low as he goes when he is hit in a crouch: on his seat, and on one knee. */
 const knockedLow = (facing: Facing): Posture[] => (['head-heavy', 'body-heavy'] as const).map((name) => postureFacing(facing, 'L', during({ legs: 'crouch', reel: { name, time: 0.28 } }), GUARD));
-/** Knocked out: down on his seat, down on one knee, and lying there on his back or on his side. */
-const outCold = (facing: Facing): Posture[] => ([['knockout-high', 0.5], ['knockout-high', 2], ['knockout-body', 0.55], ['knockout-body', 2]] as const)
+/** Knocked out: down on his seat, down on one knee, and lying there, by what put him there. */
+const outCold = (facing: Facing): Posture[] => ([['knockout-high', 0.5], ['knockout-high', 2], ['knockout-body', 0.55], ['knockout-body', 2], ['knockout-low', 2], ['knockout-aloft', 2]] as const)
   .map(([name, time]) => postureFacing(facing, 'L', during({ reel: { name, time } }), GUARD));
 const TO_THE_FLOOR = {
   sweptFacingRight: swept('right'),
@@ -72,7 +82,8 @@ export const JACKET_DRAPES = {
   openArms: written(SPLIT),
   shut: written(during({ legs: 'shut' }), during({ legs: 'shut-low' })),
   curled: written(during({ legs: 'over', legsTime: highestAt(OVER) })),
-  atEase: written(during({ legs: 'won', legsTime: 0.6 }), during({ legs: 'won', legsTime: 1.6 })),
+  /** Last with the stick held up in front of him. Borrowed from when he draws on it, his sleeve would gape in the crook of an arm that is half open. */
+  atEase: written(during({ legs: 'won', legsTime: 0.6 }), during({ legs: 'won', legsTime: 1.6 }), during({ legs: 'won', legsTime: 4.2 })),
   shrugging: written(during({ legs: 'drawn', legsTime: 2.5 })),
   outOfBreath: written(during({ legs: 'lost', legsTime: 1.1 })),
   thrownBack: written(during({ reel: { name: 'head-heavy', time: 0.13 } })),
@@ -82,6 +93,8 @@ export const JACKET_DRAPES = {
 
 export const TROUSER_DRAPES = {
   lunging: written(HEAVY_WINDUP, HEAVY_REACH),
+  walkingIntoIt: written(walkingIntoIt()),
+  walking: written(during({ legs: 'walk-forward', legsTime: 0.135 }), during({ legs: 'walk-back', legsTime: 0.13 })),
   low: written(CROUCHED, TUCKED),
   curled: written(during({ legs: 'over', legsTime: highestAt(OVER) })),
   leaping: written(LEAPING_UP, OPENING_OUT, SPLIT),

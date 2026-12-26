@@ -58,7 +58,7 @@ export class Arena {
 
   /** Takes the picture from where the camera is, with the light on what is `middle` metres along the stage, at such a `moment`. */
   take(camera: PerspectiveCamera, middle: number, moment: Moment): void {
-    for (const { figure, seenFrom } of this.fighters) seenFrom(Math.max(0, camera.position.distanceTo({ x: figure.place, y: 1.2, z: 0 }) - 0.3), this.venue.hairs);
+    for (const { figure, seenFrom } of this.fighters) seenFrom(Math.max(0, camera.position.distanceTo({ x: figure.place, y: 1.2, z: 0 }) - 0.3), this.venue.hairs, this.venue.sparseClothes);
     this.venue.take(middle, moment);
   }
 }

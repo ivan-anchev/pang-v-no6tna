@@ -19,7 +19,7 @@ const JERSEY: CottonLook = { colour: 0x7f9ab8, coarse: 1.7, washed: 0.25, heathe
 const TWILL: CottonLook = { colour: 0x7b765f, coarse: 2, washed: 0.22, heathered: 0, creased: 0.25, sewn: 0.6, sheer: 0.05, sleeveLean: 1 };
 
 /** How far his shorts are set back where the shirt can hang over them, in metres: less than his skin is, which is under both. */
-const underShirt = smoothstep(0.8, 0.9, attribute<'vec4'>('aCloth', 'vec4').y).mul(0.03);
+const underShirt = smoothstep(0.7, 0.84, attribute<'vec4'>('aCloth', 'vec4').y).mul(0.045);
 
 /** In the order they are worn in: the shirt, and olive-khaki shorts. */
 const COTTONS = [{ look: JERSEY }, { look: TWILL, under: underShirt }];

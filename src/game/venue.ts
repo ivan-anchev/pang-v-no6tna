@@ -60,6 +60,11 @@ export class Venue {
     return this.picture.hairs;
   }
 
+  /** Whether there is only time for the outline and the largest folds of their clothes from afar. */
+  get sparseClothes(): boolean {
+    return this.picture.sparseClothes;
+  }
+
   /** Takes the picture the camera sees, with the light on what is `middle` metres along the stage. The `moment` says whether it may change in how good it is. */
   take(middle: number, moment: Moment = 'calm'): void {
     this.stage.follow(middle);

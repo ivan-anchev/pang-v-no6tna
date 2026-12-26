@@ -46,7 +46,7 @@ const GLOW = { strength: 0.05, reach: 0.4, from: 1.3 };
 const RIM = 0.002;
 
 /** The shadows right where things touch, which are too small for the key light's own: how far they reach and how thick whatever throws them is taken to be, in metres. A surface has them `from` where so much of the light falls on it, and `all` of them from there. */
-const CONTACT = { reach: 0.1, thickness: 0.03, from: 0.15, all: 0.45 };
+const CONTACT = { reach: 0.1, thickness: 0.03, from: 0.5, all: 0.8 };
 
 /** How the light between surfaces is gathered. `strength` and `darkness` make balls in the square come out as Blender has them. */
 const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 3, darkness: 1.4 };
@@ -211,6 +211,11 @@ export class Picture {
   /** How many of the men's hairs are worth drawing from afar, as a share of them all. */
   get hairs(): number {
     return this.care.hairs;
+  }
+
+  /** Whether the men's clothes are to be drawn from afar with only their outline and largest folds. */
+  get sparseClothes(): boolean {
+    return this.care.sparseClothes;
   }
 
   /** Gives everything the size that the care taken over it allows. */

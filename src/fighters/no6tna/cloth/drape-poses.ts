@@ -49,12 +49,14 @@ const AT_EASE: Partial<Moment> = { legs: 'won', legsTime: 2.2 };
 const LONG_HIT: Partial<Moment> = { legs: 'won', legsTime: 1.6 };
 const BLOWING_OUT: Partial<Moment> = { legs: 'won', legsTime: 2.9 };
 const OVER_HIM: Partial<Moment> = { legs: 'over', legsTime: highestAt(OVER) };
-/** Knocked out: down on his seat, down on one knee, and lying there on his back or on his side. */
+/** Knocked out: down on his seat, down on one knee, and lying there, by what put him there. */
 const OUT_COLD = {
   seated: { reel: { name: 'knockout-high', time: 0.57 } },
   outCold: { reel: { name: 'knockout-high', time: 2 } },
   onHisKnee: { reel: { name: 'knockout-body', time: 0.48 } },
   onHisSide: { reel: { name: 'knockout-body', time: 2 } },
+  sweptAway: { reel: { name: 'knockout-low', time: 2 } },
+  shotDown: { reel: { name: 'knockout-aloft', time: 2 } },
 } satisfies Record<string, Partial<Moment>>;
 
 /** What each garment is draped in besides `BASE_DRAPE`. In between, cloth blends towards whichever the body is nearest. */
@@ -66,6 +68,7 @@ export const SHIRT_DRAPES = {
       hooking: { hands: 'light', handsTime: LAST_LIGHT.lands, turn: 2 },
       chambered: highKick(0.325),
       kicking: highKick(0.42),
+      folding: highKick(0.505),
       down: DOWN,
       punchingLow: { ...DOWN, hands: 'light', handsTime: LIGHT.lands },
       sweeping: sweep(0.41),
@@ -105,6 +108,8 @@ export const SHORTS_DRAPES = {
       snapping: highKick(0.36),
       kicking: highKick(0.42),
       folding: highKick(0.505),
+      stridingForward: { legs: 'walk-forward', legsTime: 0.13 },
+      stridingBack: { legs: 'walk-back', legsTime: 0.12 },
       down: DOWN,
       reachingOut: sweep(0.29),
       sweeping: sweep(0.39),
