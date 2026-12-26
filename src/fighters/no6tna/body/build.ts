@@ -44,9 +44,8 @@ export const UNDER_CLOTHES: readonly FleshPart[] = [
   ...bothSides((s) => [
     stretched(`clavicle${s.name}`, `upperArm${s.name}`, s.at(0.01, 1.51, -0.049), s.at(0.168, 1.459, -0.013), 0.03, 0.033),
     part(`upperArm${s.name}`, s.at(0.215, 1.434, -0.02), s.at(0.383, 1.222, -0.013), 0.046, 0.037),
-    // The back of his shoulder, his armpit and his breast.
+    // The back of his shoulder and his breast. Nothing for his armpit: it would come out behind him as his arm goes back.
     stretched('chest', `upperArm${s.name}`, s.at(0.126, 1.418, -0.041), s.at(0.192, 1.45, -0.035), 0.048, 0.03),
-    stretched('chest', `upperArm${s.name}`, s.at(0.136, 1.299, -0.012), s.at(0.167, 1.379, -0.042), 0.03, 0.03),
     stretched('chest', `upperArm${s.name}`, s.at(0.082, 1.386, 0.051), s.at(0.17, 1.414, 0.013), 0.042, 0.032),
   ]),
 ];
