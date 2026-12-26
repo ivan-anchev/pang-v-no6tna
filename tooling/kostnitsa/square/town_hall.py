@@ -26,8 +26,11 @@ def build(collection) -> None:
     front = Blocks("tower front", along(left, corner), collection, 1)
     front.box((0.5, wide - 1.2), (PAVING, WALL), (0.5 - deep, -5), of("dark room"))
     build_front(front, wide)
-    build_mast(front, wide, deep)
+    front.box((0.5, wide - 0.5), (WALL - 0.3, WALL), (1 - deep, -1.2), of("roof edge"))
     front.finish()
+    mast = Blocks("mast", along(left, corner), collection, 5)
+    build_mast(mast, wide, deep)
+    mast.finish()
     side = Blocks("tower side", along(corner, right), collection, 2)
     build_side(side, deep)
     side.finish()
@@ -152,7 +155,6 @@ def build_mast(b: Blocks, wide: float, deep: float) -> None:
     """A lattice mast with aerials on the roof, and three white drums at its foot."""
     x, out = wide * 0.62, -deep * 0.42
     at = lambda dx, dout, up: Matrix.Translation((x + dx, -(out + dout), up))
-    b.box((0.5, wide - 0.5), (WALL - 0.3, WALL), (1 - deep, -1.2), of("roof edge"))
     for half, low, high, step in ((0.32, WALL, 45.5, 0.6), (0.21, 45.5, 51, 0.45), (0.12, 51, 55.5, 0.32)):
         for dx in (-half, half):
             for dout in (-half, half):
