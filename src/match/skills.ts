@@ -48,6 +48,6 @@ export interface Temper {
 }
 
 /** Waits for his moment and puts all his weight into it. */
-export const PATIENT: Temper = { heavy: 1.5, quick: 0.9, sweep: 0.5, jumpIn: 0.4, jumpOver: 0.15, leap: 0.7, backOff: 0.7, wait: 1.05, smoke: 0.7 };
+export const PATIENT: Temper = { heavy: 1.5, quick: 0.9, sweep: 0.9, jumpIn: 0.4, jumpOver: 0.15, leap: 0.7, backOff: 0.7, wait: 1.05, smoke: 0.7 };
 /** In and out, over and under, and a smoke in the other's face. */
 export const CHEEKY: Temper = { heavy: 1.15, quick: 1.2, sweep: 1, jumpIn: 0.8, jumpOver: 0.6, leap: 0, backOff: 1.1, wait: 0.5, smoke: 0.9 };

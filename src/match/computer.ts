@@ -1,6 +1,6 @@
 import { opposite, type Facing } from '../character/facing';
 import { across, type Corner, type Force, type Height } from '../fight/presence';
-import { NOTHING, type Dash, type Held, type Orders, type Press } from './contestant';
+import { NOTHING, type Contestant, type Dash, type Held, type Orders, type Press } from './contestant';
 import type { Driver } from './driver';
 import { habitOf, Habits, Lately, type Habit } from './habits';
 import type { MatchView } from './match';
@@ -22,6 +22,8 @@ interface Beat {
   onceUp?: boolean;
   /** Whether it is only a place in the plan for whatever hurts the other man best once it gets there, and no blow holds it any more. */
   aims?: boolean;
+  /** Whether it goes on from a blow, and comes to nothing if there wasn't one: he was hit before it. */
+  goesOn?: boolean;
 }
 
 /** What it knows of the two at one moment. */
@@ -236,14 +238,19 @@ export class Computer implements Driver {
     return [this.chance(this.skill.dashes * 0.4) ? { dash: 'out', lasts: COMES_DOWN } : this.cover, STRIKE];
   }
 
+  /** Down into a crouch, unless it is in one already. */
+  private down(): Beat[] {
+    return this.beat.crouch ? [] : [{ crouch: true, lasts: 0.08 }];
+  }
+
   /** From down in a crouch: what gets to a man who is in one himself. */
   private fromBelow(): Beat[] {
-    return [{ crouch: true, lasts: 0.08 }, { press: 'heavy', crouch: true, lasts: 0.35 }];
+    return [...this.down(), { press: 'heavy', crouch: true, lasts: 0.35 }];
   }
 
   /** The same with a quick punch before it, which gets there before he has gathered himself and keeps him where he is. */
   private quickThenLow(): Beat[] {
-    return [{ crouch: true, lasts: 0.08 }, { press: 'light', crouch: true, lasts: 0.2 }, { press: 'heavy', crouch: true, lasts: 0.4 }];
+    return [...this.down(), { press: 'light', crouch: true, lasts: 0.2 }, { press: 'heavy', crouch: true, lasts: 0.4 }];
   }
 
   /** What he throws from down there goes by under it. */
@@ -275,6 +282,8 @@ export class Computer implements Driver {
       this.goForHim(apart);
     }
     if (this.left > 0) return undefined;
+    const next = this.plan[0];
+    if (next && cameToNothing(next, man)) this.plan = [];
     if (this.plan.length === 0 ? !man.isFree : this.plan[0]!.aims && man.isReeling && !man.isFree) return undefined;
     if (this.plan.length === 0) this.plan = this.think(seen);
     if (this.plan[0]!.aims) this.plan.splice(0, 1, ...this.hurtHim(apart, seen.isLow));
@@ -370,7 +379,7 @@ export class Computer implements Driver {
     const punch: Beat = { press: 'light', lasts: 0.22 };
     const beats = [punch];
     while (beats.length < 3 && this.chance(this.skill.strings)) beats.push(punch);
-    if (this.chance(this.skill.strings)) beats.push(HEAVY);
+    if (this.chance(this.skill.strings)) beats.push({ ...HEAVY, goesOn: true });
     return beats;
   }
 
@@ -389,5 +398,8 @@ export class Computer implements Driver {
     return this.random() < of;
   }
 }
+
+/** Whether he was hit out of what it was to be part of: the punch before it, or his crouch, without which it would be another blow. */
+const cameToNothing = ({ goesOn, press, crouch }: Beat, man: Contestant): boolean => (!!goesOn && !man.thrown) || (!!press && !!crouch && man.isReeling);
 
 const heldFor = ({ walk, crouch = false }: Beat, away: Facing): Held => ({ walk: walk ? (walk === 'out' ? away : opposite(away)) : null, crouch });
