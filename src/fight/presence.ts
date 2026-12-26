@@ -16,8 +16,8 @@ export const across = (corner: Corner): Corner => (corner === 0 ? 1 : 0);
 export const ZONES = ['head', 'chest', 'belly', 'legs'] as const;
 export type Zone = (typeof ZONES)[number];
 
-/** How hard. */
-export type Force = 'light' | 'heavy';
+/** How hard. In between is a foot that lands with a whole man in the air behind it. */
+export type Force = 'light' | 'medium' | 'heavy';
 
 /** How it comes, which decides the guard that stops it: a man on his feet stops a high one and one from the air, a crouching man a low one. */
 export type Height = 'high' | 'low' | 'flying';

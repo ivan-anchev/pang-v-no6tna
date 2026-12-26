@@ -10,7 +10,10 @@ async function start(): Promise<void> {
   addEventListener('hashchange', () => {
     if (asksForSomething() !== isWorkshop) location.reload();
   });
-  if (isWorkshop) await (await import('./workshop')).openWorkshop(renderer, explainFailure);
+  if (isWorkshop) {
+    document.querySelector('#first-paint')?.remove();
+    await (await import('./workshop')).openWorkshop(renderer, explainFailure);
+  }
   else await (await import('./game')).openGame(renderer);
 }
 

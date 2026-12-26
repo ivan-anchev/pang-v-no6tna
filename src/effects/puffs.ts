@@ -5,6 +5,9 @@ import { inFront } from '../stage/air';
 import { cloudAt } from './clouds';
 import { BREEZE, StaysOnStage, type Stirs } from './in-the-air';
 
+/** Red, green and blue. */
+export type Colour = readonly [number, number, number];
+
 /** What something thin in the air is like. Distances are in metres. */
 export interface PuffLook {
   /** Puffs in the air at once. */
@@ -21,8 +24,8 @@ export interface PuffLook {
   size: { from: number; grows: number; perSecond: number };
   /** How high it is for its width: less than 1 for what rolls along the floor. */
   high: number;
-  /** How much of the light that falls on it comes off again. */
-  colour: readonly [number, number, number];
+  /** How much of the light that falls on it comes off again, unless a puff is told otherwise. */
+  colour: Colour;
   opacity: number;
 }
 
@@ -35,6 +38,7 @@ interface Puff {
   seed: number;
   /** How thick it is, as a share of what is usual. */
   thick: number;
+  colour: Colour;
 }
 
 /** Dust in the air of the stage, or a thread of smoke. It goes where it is thrown, is stopped by the air, drifts off with it, spreads, and thins until it is gone. The sun and the sky light it. */
@@ -43,26 +47,29 @@ export class Puffs {
   private readonly puffs: Puff[] = [];
   private readonly placed: InstancedBufferAttribute;
   private readonly faded: InstancedBufferAttribute;
+  private readonly coloured: InstancedBufferAttribute;
   private readonly geometry = new InstancedBufferGeometry();
 
   constructor(private readonly look: PuffLook, private readonly random: () => number) {
     this.placed = new InstancedBufferAttribute(new Float32Array(look.most * 4), 4);
     this.faded = new InstancedBufferAttribute(new Float32Array(look.most * 3), 3);
+    this.coloured = new InstancedBufferAttribute(new Float32Array(look.most * 3), 3);
     const quad = new PlaneGeometry(2, 2);
     this.geometry.setIndex(quad.getIndex());
     this.geometry.setAttribute('position', quad.getAttribute('position'));
     this.geometry.setAttribute('normal', quad.getAttribute('normal'));
     this.geometry.setAttribute('aPuff', this.placed);
     this.geometry.setAttribute('aFade', this.faded);
+    this.geometry.setAttribute('aColour', this.coloured);
     this.geometry.instanceCount = 0;
     this.object = new StaysOnStage(this.geometry, createPuffMaterial(look));
   }
 
   /** Lets one go, `ago` seconds back. */
-  add(at: Vector3, velocity: Vector3, { seed = this.random() * 100, thick = 1, ago = 0, stirs }: { seed?: number; thick?: number; ago?: number; stirs?: Stirs } = {}): void {
+  add(at: Vector3, velocity: Vector3, { seed = this.random() * 100, thick = 1, colour = this.look.colour, ago = 0, stirs }: { seed?: number; thick?: number; colour?: Colour; ago?: number; stirs?: Stirs } = {}): void {
     if (this.puffs.length >= this.look.most) return;
     const [least, most] = this.look.lasts;
-    const puff = { at: at.clone(), velocity: velocity.clone(), age: 0, life: least + (most - least) * this.random(), seed, thick };
+    const puff = { at: at.clone(), velocity: velocity.clone(), age: 0, life: least + (most - least) * this.random(), seed, thick, colour };
     this.drift(puff, ago, stirs);
     this.puffs.push(puff);
   }
@@ -82,11 +89,12 @@ export class Puffs {
   /** Has the next picture show them as they are now. */
   show(): void {
     const { from, grows, perSecond } = this.look.size;
-    this.puffs.forEach(({ at, age, life, seed, thick }, i) => {
+    this.puffs.forEach(({ at, age, life, seed, thick, colour }, i) => {
       this.placed.setXYZW(i, at.x, at.y, at.z, from + grows * (1 - Math.exp(-perSecond * age)));
       this.faded.setXYZ(i, age / life, seed, thick);
+      this.coloured.setXYZ(i, ...colour);
     });
-    this.placed.needsUpdate = this.faded.needsUpdate = true;
+    this.placed.needsUpdate = this.faded.needsUpdate = this.coloured.needsUpdate = true;
     this.geometry.instanceCount = this.puffs.length;
   }
 
@@ -112,7 +120,7 @@ const EVEN = 0.4;
 const MEETS_FLOOR = 0.07;
 
 /** Quads that face the camera, each with a cloud that opens up and thins out as it ages. */
-function createPuffMaterial({ colour, opacity, high }: PuffLook): NodeMaterial {
+function createPuffMaterial({ opacity, high }: PuffLook): NodeMaterial {
   const material = new MeshLambertNodeMaterial({ transparent: true, depthWrite: false });
   const [puff, fade] = [attribute('aPuff', 'vec4'), attribute('aFade', 'vec3')];
   const [age, seed, thick] = [varying(fade.x), fade.y, varying(fade.z)];
@@ -137,6 +145,6 @@ function createPuffMaterial({ colour, opacity, high }: PuffLook): NodeMaterial {
   const wisps = smoothstep(eaten, eaten.add(0.75), cloud.b).mul(cloud.a.mul(0.35).add(0.75));
   const cover = mix(float(EVEN).mul(smoothstep(0, 1, length(at)).oneMinus()), wisps.mul(edge), smoothstep(WISPS_SHOW.from, WISPS_SHOW.to, pixels));
   const thinning = smoothstep(0, 0.05, age).mul(age.oneMinus().pow(1.5));
-  material.colorNode = vec4(vec3(...colour), cover.mul(thinning).mul(fainter).mul(thick).mul(opacity).mul(smoothstep(0, MEETS_FLOOR, height)).mul(inFront()));
+  material.colorNode = vec4(varying(attribute('aColour', 'vec3')), cover.mul(thinning).mul(fainter).mul(thick).mul(opacity).mul(smoothstep(0, MEETS_FLOOR, height)).mul(inFront()));
   return material;
 }

@@ -156,6 +156,14 @@ export class Animator {
     this.legs.end(how);
   }
 
+  /** Shows himself before a match, from however he stands about to his guard. */
+  showIn(): void {
+    const standing = this.pose();
+    this.hands.drop();
+    this.idling.standReady();
+    this.legs.showIn(standing);
+  }
+
   /** His blow has landed and goes no further: he goes on from where it is on its way back, `time` seconds into it. */
   pullBack(time: number): void {
     this.legs.cutTo(time);
