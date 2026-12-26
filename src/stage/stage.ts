@@ -14,6 +14,8 @@ export interface Stage {
   moveTo: (place: Place) => Promise<void>;
   /** Puts the lamps in front of men who face these ways. */
   light: (facing: readonly Facing[]) => void;
+  /** A man has been knocked out in front of whoever watches there. */
+  startle: () => void;
 }
 
 /** One place that has been put up, kept so that coming back to it takes no time. */
@@ -56,5 +58,6 @@ export function createStage(renderer: WebGPURenderer, reach: number): Stage {
       roundThem.set(ways, surroundings);
       scene.environment = surroundings;
     },
+    startle: () => current().scenery.startle?.(),
   };
 }

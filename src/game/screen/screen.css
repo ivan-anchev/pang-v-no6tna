@@ -657,6 +657,8 @@ body[data-screen='opening'] {
 }
 
 .pause .credits {
+  /* Narrow enough not to run over the man on the left. */
+  max-width: calc(480 * var(--u));
   margin-top: calc(12 * var(--u));
 }
 

@@ -129,7 +129,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/fight/` holds the rules of a hit, for any two men. See [Hits](#hits).
 - `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them.
 - `src/ring.ts` puts one fighter or both on the page, keeps two of them from walking into each other (`src/character/standing-apart.ts` works out how near their bodies let them), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
-- `src/stage/` is the places they can be in, the lights, the cameras, the picture and the on-screen controls. `stage/places.ts` lists the places, and each has a folder: `studio` and `kostnitsa`. See [Stages](#stages). `stage/picture.ts` is how a picture is taken, and `stage/lens.ts` what is sharp in it: in a fight nearly everything, and in the title film only what it is focused on. None of it knows how a fighter is made.
+- `src/stage/` is the places they can be in, the lights, the cameras, the picture and the on-screen controls. `stage/places.ts` lists the places, and each has a folder: `studio` and `kostnitsa`. See [Stages](#stages). `stage/picture.ts` is how a picture is taken, `stage/long-lens.ts` how what is far off gets softer, and `stage/lens.ts` what is sharp in the title film and behind the winner: only what it is focused on. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
 - `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair. `tooling/kostnitsa/` is Python for Blender: it builds the square and photographs it.
 
@@ -197,7 +197,7 @@ A stage is a `Place`, in `src/stage/place.ts`, and it is all that a stage can ch
 | Field | What it says |
 |---|---|
 | `lamps` | The key light, the two rim lights and the light from all round: their colour and strength, how wide the key light is, where they stand, and how far to either side shadows are drawn |
-| `build` | Fetches and puts up whatever stands there, behind the loading screen, and hands back the objects and the light from all round the men, which sunglasses mirror as well |
+| `build` | Fetches and puts up whatever stands there, behind the loading screen, and hands back the objects and the light from all round the men, which sunglasses mirror as well. It can also hand back `startle`, which is called when a man is knocked out in front of whoever watches there |
 | `filming` | Where the camera stands for two men, and how far off it can be moved. Left out where it is the usual |
 
 The men stand at a height of 0 and can walk 4 metres either way from the middle, so the floor has to be level there, and a little further for whoever falls. A stage doesn't know who is fighting.
@@ -225,14 +225,17 @@ The game gets it in these parts:
 | The monument and the steps | Real stones, with their own colour and the light on them baked into pictures, and a scan for the grain close up | `stones.ts` |
 | The floor | Its colour, its relief and the light of the sky on it. The key light adds the sun, so that the men throw their shadows there | `floor.ts` |
 | Grass in the joints, dry leaves, petals and small stones, benches, lamps, poles, flags, pigeons | Real shapes. The flags stir and the pigeons circle | `undergrowth.ts`, `posts.ts`, `flags.ts`, `pigeons.ts` |
+| Nine people who sit, stand and stroll | Upright pictures, each filmed in Blender in a loop of its own length, in clothes that fall and fold as they move. Their shadows lie on the ground, and the lens blurs them for how far off they are. Those who watch the fight start when a man is knocked out. `crowd/cast.py` says who is where | `people.ts` |
 | The light on the men | A photograph of everything round them without the sun. The key light is the sun, as strong as in Blender | `surroundings.ts` |
 
 To change it, change the scripts and make its files again. It needs [Blender](https://www.blender.org) 5.2 and takes about fifteen minutes on the graphics card of a Mac. Any other machine does it on its processor, which takes an hour or two. Pick a folder outside the repository for `$SCANS` and `$SHOTS`.
 
 ```sh
 python3 tooling/kostnitsa/fetch.py $SCANS
+blender --online-mode --command extension install --sync --enable mpfb
 blender -b --factory-startup -P tooling/kostnitsa/build.py -- $SCANS $SHOTS/square.blend
 blender -b $SHOTS/square.blend -P tooling/kostnitsa/take.py -- $SHOTS layers ground probe floor stones plants posts
+blender -b -P tooling/kostnitsa/people.py -- $SCANS $SHOTS
 blender -b --factory-startup -P tooling/kostnitsa/pack.py -- $SHOTS $SCANS src/stage/kostnitsa/taken
 ```
 
@@ -242,7 +245,7 @@ blender -b --factory-startup -P tooling/kostnitsa/pack.py -- $SHOTS $SCANS src/s
 
 The title film starts before the men are there:
 
-1. `screen/still.webp` is on the page at once, with the game's name over it. Both, and the letters the name is written in, are in `index.html` and its styles, so nothing is waited for and no letter changes. The still is the page's own picture of the first moment of the film, and the film sets off from a stand, so one gives way to the other unseen. `pnpm still` takes it again, which it needs whenever the square changes. The men are kept out of it, as they are private and it is in the repository, and so are the birds, which are never in the same place twice.
+1. `screen/still.webp` is on the page at once, with the game's name over it. Both, and the letters the name is written in, are in `index.html` and its styles, so nothing is waited for and no letter changes. The still is the page's own picture of the first moment of the film, and the film sets off from a stand, so one gives way to the other unseen. `pnpm still` takes it again, which it needs whenever the square changes. The men are kept out of it, as they are private and it is in the repository, and so are the birds and whoever goes for a walk, who are never in the same place twice.
 2. The square's files, its light and its shaders. Then `title/overture.ts` films the first shot of the title, which has nobody in it, and goes on for as long as it has to.
 3. Behind that both men, the sounds and the music. The shaders the men are lit with are built off the page's thread, and their shadows' one part at a time, so the picture hardly stops when they come in. Then the film cuts to them.
 
@@ -288,11 +291,11 @@ They were made on one Mac by fitting a face model to the photos, projecting the 
 
 ## Licences
 
-Everything in the repository is made for it, with five exceptions, a body, scans of cloth, scans for one of the places, the recordings the sounds are cut from and the music: no other downloaded models, textures or sounds.
+Everything in the repository is made for it, with five exceptions, a body, scans of cloth, scans and people for one of the places, the recordings the sounds are cut from and the music: no other downloaded models, textures or sounds.
 
 - `src/character/body/human/human.pack` comes from the base body of [MakeHuman](https://github.com/makehumancommunity/makehuman), whose assets are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/body/human/LICENSE.md) says which version and what was kept.
 - The cloth in `src/character/materials/fabrics` is made from scans by [Poly Haven](https://polyhaven.com), which are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [note beside it](src/character/materials/fabrics/LICENSE.md) says which.
-- Костницата is built with scanned materials and plants from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), all [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [Each one and where it is](tooling/kostnitsa/SOURCES.md).
+- Костницата is built with scanned materials and plants from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), and the people on it with the bodies that come with [MakeHuman](https://static.makehumancommunity.org), all [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Four of their garments are by Elvaerwyn and Mindfront, under [CC BY](https://creativecommons.org/licenses/by/4.0/), which asks for credit, so the pause screen gives it. [Each one and where it is](tooling/kostnitsa/SOURCES.md).
 - The sounds in `src/sound/takes` are cut from recordings on [Freesound](https://freesound.org) and got from [FSD50K](https://zenodo.org/records/4060432). Every one is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [`sources.json`](src/sound/takes/sources.json) names the title, the author and the page of each one in each take.
 - The music in `src/sound/music` is played by people and got from the [Free Music Archive](https://freemusicarchive.org). [`loops.json`](src/sound/music/loops.json) names each piece, who plays it, its page, its licence ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and what was changed. That licence asks for credit, so the pause screen gives it.
 - The sizes and places of what stands in Gabrovo were measured from a private photo, from [Gabrovo City Hall](https://commons.wikimedia.org/wiki/File:Gabrovo_City_Hall.jpg) on Wikimedia Commons ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and from footprints by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)). None of those pictures or files is in the repository or the build.

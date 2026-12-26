@@ -1,6 +1,7 @@
 import { Layers, type Camera, type Scene } from 'three';
 import type { Node, NodeBuilder, TextureNode } from 'three/webgpu';
 import { Fn, cameraFar, cameraNear, context, mix, pass, perspectiveDepthToViewZ, positionView, screenUV, smoothstep, step, textureSize, uv, vec2 } from 'three/tsl';
+import { GOLDEN } from './disc';
 
 /** What floats in the air is on this layer, as are the lamps that light it. The passes for what is solid leave it out. */
 export const AIR = 1;
@@ -16,8 +17,6 @@ export const AIR_SCALE = 0.5;
 export const SPREADS = 0.022;
 const KEEPS = 0.3;
 const POINTS = 30;
-/** The angle that keeps turning points apart, so that they fill a disc evenly. */
-const GOLDEN = 2.39996;
 
 /** Runs the thin sheets of it into each other, over `reach` of the picture's height. */
 export function softened(air: TextureNode<'vec4'>, reach: Node<'float'>): Node<'vec4'> {

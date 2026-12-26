@@ -17,6 +17,8 @@ POLY_HAVEN_TEXTURES = [
 POLY_HAVEN_MODELS = ["grass_medium_01", "dandelion_01"]
 # Scans from ambientcg.com, by name.
 AMBIENT_CG = ["Granite002B", "Granite005B", "Travertine009", "LeafSet009"]
+# The people's skin and hair and what they wear, from makehumancommunity.org. `SOURCES.md` says which of it is used and who made it.
+WARDROBES = ["makehuman_system_assets/makehuman_system_assets_cc0.zip", "shirts02/shirts02_ccby.zip", "pants02/pants02_ccby.zip", "hats03/hats03_cc-by.zip"]
 SIZE = "2k"
 MAPS = {"Diffuse": "colour", "nor_gl": "normal", "Rough": "rough", "Displacement": "height", "AO": "ao"}
 
@@ -59,8 +61,12 @@ def ambient_cg(folder: pathlib.Path, name: str) -> None:
                     (into / f"{ours}.jpg").write_bytes(archive.read(member))
 
 
+def make_human(folder: pathlib.Path, name: str) -> None:
+    keep(folder / pathlib.Path(name).name, f"https://files.makehumancommunity.org/asset_packs/{name}")
+
+
 def main(folder: pathlib.Path) -> None:
-    jobs = [(poly_haven_texture, n) for n in POLY_HAVEN_TEXTURES] + [(poly_haven_model, n) for n in POLY_HAVEN_MODELS] + [(ambient_cg, n) for n in AMBIENT_CG]
+    jobs = [(make_human, n) for n in WARDROBES] + [(poly_haven_texture, n) for n in POLY_HAVEN_TEXTURES] + [(poly_haven_model, n) for n in POLY_HAVEN_MODELS] + [(ambient_cg, n) for n in AMBIENT_CG]
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         waiting = {pool.submit(job, folder, name): name for job, name in jobs}
         for done in concurrent.futures.as_completed(waiting):
