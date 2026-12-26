@@ -10,7 +10,7 @@ const PAST_HIS_LIPS = 0.8;
 const SUN_PAST_HIS_LIPS = 0.16;
 
 const ENAMEL = { color: 0xdac3b6, roughness: 0.28 } as const;
-const GUM = { color: 0x7c3630, roughness: 0.34 } as const;
+const GUM = { color: 0x8e564e, roughness: 0.34 } as const;
 
 /** Teeth, and gums and tongue: what shows when his lips part, darker the further back it is. */
 export function createMouthMaterials(teeth: BufferGeometry): { enamel: MeshPhysicalNodeMaterial; gum: MeshPhysicalNodeMaterial } {
