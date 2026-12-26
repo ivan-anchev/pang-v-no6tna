@@ -1,6 +1,8 @@
 import { BufferAttribute, BufferGeometry, DataUtils, Mesh, Vector3, type DataTexture, type Texture } from 'three';
-import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { Break, Fn, If, Loop, acos, asin, atan, cameraPosition, float, max, min, mix, modelViewProjection, positionWorld, sin, step, texture, time, vec2, vec3, vec4 } from 'three/tsl';
+import { MeshBasicNodeMaterial, type Node, type NodeBuilder } from 'three/webgpu';
+import { Break, Fn, If, Loop, acos, asin, atan, cameraPosition, exp, float, max, min, mix, modelViewProjection, positionWorld, sin, step, texture, time, vec2, vec3, vec4 } from 'three/tsl';
+import { GOLDEN } from '../disc';
+import { spreadIn } from '../long-lens';
 import { loadBytes, loadNumbers, loadPicture } from './load';
 import { CENTRE, GROUND, PAVING, REGIONS, SKY, WHITE, placeOn, sheet, type Region } from './taken';
 
@@ -16,6 +18,10 @@ const STIR = { far: 0.0007, from: 0.12, wide: 0.012 };
 const WALK = { stride: 0.012, most: 16, closer: 2 };
 /** How far off the bare sky counts as being, in metres. */
 const SKY_AWAY = 900;
+/** What the sun lights up of the air in between, on a clear day in May, and after how many metres it is two thirds of what one sees. */
+const HAZE = { after: 4000, colour: [0.5, 0.53, 0.48] } as const;
+/** Into how many points it spreads what the lens lets go of. */
+const POINTS = 12;
 /** As far off as anything can be drawn, as a share of how far the camera sees. */
 const FURTHEST = 0.99999;
 /** Degrees between two corners of the shell round the square, and how many of them there are from straight down to straight up. */
@@ -99,29 +105,52 @@ interface Bare {
 
 function lookAt(of: Photographs, { ground, paving, sky }: Bare): Node<'vec4'> {
   const { region, layers } = of;
-  return Fn(() => {
+  return Fn((builder: NodeBuilder) => {
     const way = positionWorld.sub(cameraPosition).normalize().toVar();
     const moved = cameraPosition.sub(vec3(CENTRE.x, CENTRE.y, CENTRE.z)).toVar();
     const seen = skyAlong(sky, way).toVar();
     const floor = groundAlong(ground, paving, way);
     seen.assign(mix(seen, floor.rgb, floor.a));
     for (let layer = LAYERS.length - 1; layer >= 0; layer--) {
-      const from = metBy(way, moved, of, layer).toVar();
+      const met = metBy(way, moved, of, layer).toVar();
+      const from = met.xyz.toVar();
       if (LEAFY.includes(LAYERS[layer]!)) from.addAssign(stirred(from));
-      const at = placeIn(region, from);
-      const picture = texture(layers[layer]!, at);
-      seen.assign(mix(seen, picture.rgb.mul(WHITE), picture.a.mul(inside(at))));
+      const away = float(1).div(met.w).toVar();
+      const at = placeIn(region, from).toVar();
+      const picture = spreadOut(layers[layer]!, at, region, spreadIn(builder, away));
+      seen.assign(mix(seen, mix(vec3(...HAZE.colour), picture.rgb.mul(WHITE), exp(away.div(-HAZE.after))), picture.a.mul(inside(at))));
     }
     return vec4(seen, 1);
   })();
 }
 
+/** What a picture of a region has at a spot, with every point of it spread over a disc that reaches so many radians. Its colours go on past the edges of what is in it, so they count by how much of them there is. */
+const spreadOut = (picture: Texture, at: Node<'vec2'>, { eitherSide, spare, lowest, highest }: Region, reach: Node<'float'>): Node<'vec4'> => Fn(() => {
+  const { height } = picture.image as ImageBitmap;
+  const seen = texture(picture, at).toVar();
+  const finest = float((highest - lowest) / height).toVar();
+  const far = reach.toVar();
+  If(far.greaterThan(finest), () => {
+    const across = vec2(1 / (2 * (eitherSide + spare)), 1 / (highest - lowest));
+    // The points are this many pixels apart, and what lies between them is in the smaller copies of it.
+    const level = far.div(finest).mul(2 / Math.sqrt(POINTS)).log2().max(0);
+    const total = vec4(0).toVar();
+    for (let i = 0; i < POINTS; i++) {
+      const [turn, share] = [i * GOLDEN, Math.sqrt((i + 0.5) / POINTS)];
+      const each = texture(picture, at.add(vec2(Math.cos(turn) * share, Math.sin(turn) * share).mul(far).mul(across))).level(level);
+      total.addAssign(vec4(each.rgb.mul(each.a), each.a));
+    }
+    seen.assign(vec4(total.rgb.div(total.a.max(1e-3)), total.a.div(POINTS)));
+  });
+  return seen;
+})();
+
 /**
- * Which way, from where Blender stood, whatever a line of sight from the camera meets first in a layer lies. `moved` is how far the camera is from there.
+ * Which way, from where Blender stood, whatever a line of sight from the camera meets first in a layer lies, and how near it is to there. `moved` is how far the camera is from there.
  * It goes along the line from the nearest thing in the layer to the furthest, as looking again and again from the last answer never settles on a
  * wall that runs away from the camera steeply.
  */
-const metBy = (way: Node<'vec3'>, moved: Node<'vec3'>, { region, nearness, reaches }: Photographs, layer: number): Node<'vec3'> => Fn(() => {
+const metBy = (way: Node<'vec3'>, moved: Node<'vec3'>, { region, nearness, reaches }: Photographs, layer: number): Node<'vec4'> => Fn(() => {
   const { nearest, furthest } = reaches[layer]!;
   const which = (['r', 'g', 'b', 'a'] as const)[layer]!;
   const along = moved.dot(way).toVar();
@@ -145,7 +174,8 @@ const metBy = (way: Node<'vec3'>, moved: Node<'vec3'>, { region, nearness, reach
     const closer = tried(between()).toVar();
     If(closer.y.greaterThanEqual(0), () => { after.assign(closer); }).Else(() => { before.assign(closer); });
   });
-  return towards(between());
+  const near = between().toVar();
+  return vec4(towards(near), near);
 })();
 
 /** How far the leaves that way are from where they hang when it is still. The wind comes and goes, and trunks stand firm. */

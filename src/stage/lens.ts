@@ -1,39 +1,6 @@
 import type { Node, RTTNode, TextureNode } from 'three/webgpu';
 import { Fn, If, Loop, convertToTexture, float, max, min, mix, rtt, smoothstep, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
-
-/** How wide a point far behind the men is on the picture, for each metre and over the difference in one over the distance: the lens is this open. A share of the picture's height. */
-const OPENING = 0.008;
-/** A point this wide still counts as sharp, and none gets wider than the second, as shares of the picture's height. */
-const SHARP = 0.0005;
-const WIDEST = 0.0026;
-const TAPS = 18;
-/** The angle that keeps turning points apart, so that they fill a disc evenly. */
-const GOLDEN = 2.39996;
-
-/** Lets what is far behind go a little soft, as a lens does that is set to `distance` metres. Whatever is nearer than that stays sharp, and never spills over its edges. `awayAt` says how far off things are at a spot of the picture. */
-export function focusOn(picture: Node<'vec4'>, awayAt: (at: Node<'vec2'>) => Node<'float'>, distance: Node<'float'>): Node<'vec4'> {
-  const sharp = convertToTexture(picture);
-  /** How wide a point at that spot of the picture comes out. */
-  const widthAt = (at: Node<'vec2'>): Node<'float'> => float(1).div(distance).sub(float(1).div(awayAt(at))).mul(OPENING).sub(SHARP).clamp(0, WIDEST);
-  return Fn(() => {
-    const middle = sharp.sample(uv()).toVar();
-    const width = widthAt(uv()).toVar();
-    If(width.greaterThan(SHARP / 2), () => {
-      const size = vec2(textureSize(sharp, 0));
-      const total = vec4(middle.rgb, 1).toVar();
-      Loop(TAPS, ({ i }: { i: Node<'int'> }) => {
-        const share = float(i).add(0.7).div(TAPS).sqrt();
-        const turn = float(i).mul(GOLDEN);
-        const at = uv().add(vec2(turn.cos().mul(size.y).div(size.x), turn.sin()).mul(share).mul(width));
-        // Light from something sharp stays where it is.
-        const counts = step(share.mul(width).mul(0.6), widthAt(at));
-        total.addAssign(vec4(sharp.sample(at).rgb, 1).mul(counts));
-      });
-      middle.rgb.assign(total.rgb.div(total.a));
-    });
-    return middle;
-  })();
-}
+import { GOLDEN } from './disc';
 
 /** What a camera is focused on: how far off that is, and how wide its lens is open, both in metres. */
 export interface Focus {
