@@ -17,7 +17,7 @@ export interface Finds {
 }
 
 /** Smoke makes a blow land like the next harder one. */
-const HARDER: Record<Force, Force> = { light: 'medium', medium: 'heavy', heavy: 'heavy' };
+export const HARDER: Record<Force, Force> = { light: 'medium', medium: 'heavy', heavy: 'heavy' };
 
 /** The last of a string of quick ones sends him out of reach, whether he got there by one string or by another. A charged one is no quick one any more. */
 const isLast = ({ hit: { force }, inARow, endsString, charged }: Finds): boolean => force === 'light' && !charged && (inARow >= STRING || endsString);

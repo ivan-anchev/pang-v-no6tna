@@ -56,6 +56,10 @@ add('swing-heavy', -13, [[dict(of=of, start=start, lasts=0.27, level=0, above=26
 add('swing-leg', -11, [[dict(of=of, start=start, lasts=0.27, level=0, above=200, below=3200, pitch=0.75, fade_in=0.05), cloth(i, 0.35, -13, above=300, below=4000)] for i, (of, start) in enumerate([('60003', 0.01), ('60007', 0.01), ('60009', 0.01), ('60022', 0.54)])])
 add('cloth', -20, [[cloth(i, 0.34, 0, above=350, below=6500)] for i in range(5)])
 
+# A blow with smoke on it: the same air, slower and much lower, and a breath let go in it. And under the blow itself, where it lands, all the way down, with the smoke bursting out over it.
+add('rush', -10, [[dict(of=of, start=start, lasts=0.3, level=0, above=55, below=520, pitch=0.45, fade_in=0.09), dict(of='318090', start=0.85 + 0.12 * i, lasts=0.5, level=-15, above=250, below=2200, pitch=0.9, fade_in=0.12, fade_out=0.3)] for i, (of, start) in enumerate([('60003', 0.01), ('60007', 0.01), ('60009', 0.01)])])
+add('smoke-burst', -5, [[weight(i, 0.24, 0, above=70, below=480, pitch=0.66), dict(of='207824', start=0.12, lasts=0.3, level=-10, below=120, pitch=0.8), dict(of='71274', start=0.10, lasts=0.4, level=-5, above=70, below=600, pitch=0.6), dict(of=of, start=start, lasts=0.5, level=-9, above=350, below=5000, late=0.03, fade_in=0.01, fade_out=0.42)] for i, (of, start) in enumerate([('318081', 1.7), ('318083', 2.1), ('340984', 0.32)])], drive=1.3)
+
 # Trainers on paving. Xiao Pang's come down with more on them.
 add('step-no6tna', -14, [[dict(of='273113', start=start - 0.01, lasts=0.2, level=0, above=90, below=8000)] for start in [4.74, 7.85, 9.40, 11.77, 13.37, 15.73]])
 add('step-xiao-pang', -13, [[dict(of='273108', start=start - 0.01, lasts=0.2, level=0, above=70, below=6000, pitch=0.88), thump(i, 0.12, -9, below=260)] for i, start in enumerate([2.63, 3.47, 8.95, 11.85, 13.48, 14.35])])
