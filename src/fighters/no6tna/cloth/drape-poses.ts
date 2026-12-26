@@ -35,6 +35,8 @@ const ALOFT: Partial<Moment> = { legs: 'jump', legsTime: highestAt(JUMP) };
 /** Partway through his kicks, by when each moment was drawn, so that how fast they go now makes no difference. */
 const highKick = (drawn: number): Partial<Moment> => ({ hands: 'heavy', handsTime: nowAt(HIGH_KICK.pace, drawn) });
 const sweep = (drawn: number): Partial<Moment> => ({ ...DOWN, hands: 'heavy', handsTime: nowAt(SWEEP.pace, drawn) });
+/** So many seconds after a sweep has landed, so that how long he winds up for it makes no difference either. */
+const afterSweep = (seconds: number): Partial<Moment> => ({ ...DOWN, hands: 'heavy', handsTime: SWEEP.lands + seconds });
 /** With a drag of smoke behind it, his leg goes round past him before he has it back, and a sweep turns him further still. */
 const CHARGED = { hands: 'heavy', charged: true } satisfies Partial<Moment>;
 const KICKED_PAST: Partial<Moment> = { ...CHARGED, handsTime: 0.34 };
@@ -76,9 +78,9 @@ export const SHIRT_DRAPES = {
       punchingLow: { ...DOWN, hands: 'light', handsTime: LIGHT.lands },
       kickedPast: KICKED_PAST,
       sweeping: sweep(0.41),
-      sweptRound: { ...DOWN, ...CHARGED, handsTime: 0.35 },
-      backFromSweep: { ...DOWN, hands: 'heavy', handsTime: 0.5 },
-      backFromRound: { ...DOWN, ...CHARGED, handsTime: 0.5 },
+      sweptRound: { ...afterSweep(0.15), charged: true },
+      backFromSweep: afterSweep(0.3),
+      backFromRound: { ...afterSweep(0.3), charged: true },
       aloft: ALOFT,
       punchingAloft: { ...ALOFT, hands: 'light', handsTime: LIGHT.lands },
       kickingAloft: { ...ALOFT, hands: 'heavy', handsTime: FLYING_KICK.lands + 0.02 },
