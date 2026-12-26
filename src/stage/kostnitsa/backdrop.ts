@@ -3,6 +3,7 @@ import { MeshBasicNodeMaterial, type Node, type NodeBuilder } from 'three/webgpu
 import { Break, Fn, If, Loop, acos, asin, atan, cameraPosition, dFdx, dFdy, float, max, min, mix, positionWorld, sin, step, texture, time, vec2, vec3, vec4 } from 'three/tsl';
 import { spots } from '../disc';
 import { spreadIn } from '../long-lens';
+import { isColourless } from '../traces';
 import { behindAll } from './behind-all';
 import { hazy } from './haze';
 import { loadBytes, loadNumbers, loadPicture } from './load';
@@ -61,6 +62,8 @@ export async function createBackdrop(): Promise<Mesh[]> {
     material.vertexNode = behindAll();
     const part = new Mesh(buildShell(of), material);
     part.frustumCulled = false;
+    // After all that is solid, so that what is hidden by that needn't be worked out.
+    part.renderOrder = 1;
     return part;
   });
 }
@@ -103,6 +106,7 @@ interface Bare {
 function lookAt(of: Photographs, { ground, paving, sky }: Bare): Node<'vec4'> {
   const { region, layers } = of;
   return Fn((builder: NodeBuilder) => {
+    if (isColourless(builder)) return vec4(0);
     const way = positionWorld.sub(cameraPosition).normalize().toVar();
     const moved = cameraPosition.sub(vec3(CENTRE.x, CENTRE.y, CENTRE.z)).toVar();
     // How much of the pictures a pixel of the screen takes up. Within the branches below the graphics card can't tell by itself.

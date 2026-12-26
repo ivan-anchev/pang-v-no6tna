@@ -20,7 +20,7 @@ import { settle, type Settled } from './settled';
 import { sharpened } from './sharpened';
 import { smear } from './shutter';
 import type { Stage } from './stage';
-import { withTraces } from './traces';
+import { COLOURLESS, withTraces } from './traces';
 import { widened } from './widened';
 
 /** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before, and so does any screen while there is no time for this many. */
@@ -78,6 +78,7 @@ export class Picture {
     seen.getTexture('velocity').type = HalfFloatType;
     seen.transparent = false;
     seen.setLayers(withTraces());
+    seen.contextNode = context(COLOURLESS);
     const [depth, movement] = [seen.getTextureNode('depth'), seen.getTextureNode('velocity')];
     const normal = sample((at) => unpackRGBToNormal(seen.getTextureNode().sample(at)));
 
