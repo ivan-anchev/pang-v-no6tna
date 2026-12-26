@@ -120,11 +120,12 @@ describe.each(Object.entries(MEN))('the smoke round %s', (_, corner) => {
 
   it('breaks on a guard instead of going on past it', () => {
     const struck = (against: Driver) => {
-      const { goOn, him, match, until } = smoking(corner, { then: heavy, against });
+      const { goOn, match, until } = smoking(corner, { then: heavy, against });
       goOn(spent);
       const spentOn = match.happenings.find(({ what }) => what === 'charge-spent') as Extract<Happening, { what: 'charge-spent' }>;
       const { wisps } = until(match.phase.time + 0.12);
-      return { guarded: spentOn.guarded, past: wisps.filter((wisp) => (wisp.x - spentOn.at[0]) * him.towards > 0.45).length };
+      const [at, way] = [new Vector3(...spentOn.at), new Vector3(...spentOn.way)];
+      return { guarded: spentOn.guarded, past: wisps.filter((wisp) => wisp.sub(at).dot(way) > 0.45).length };
     };
     const [through, guarded] = [struck(nobody), struck(playing((time) => (time > SMOKED ? { walk: 'away' } : undefined)))];
     expect([through.guarded, guarded.guarded]).toEqual([false, true]);
