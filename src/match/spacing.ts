@@ -25,19 +25,24 @@ export function roomBehind(corner: Corner, men: Pair<Contestant>, { limit }: Flo
   return Math.max(0, limit - sideOf(corner, men) * men[corner].place);
 }
 
-/** The place he leaves to the other man: his own, or half as far back as a blow is still knocking him, or a string would fall short of him. */
-const givesUp = (man: Contestant): number => (man.isReeling && !man.isDown ? (man.place + man.headsFor) / 2 : standing(man));
+/** The place he leaves to the other man: his own, or where the step he is on takes him, or half as far back as a blow is still knocking him, or a string would fall short of him. */
+function givesUp(man: Contestant): number {
+  if (man.landsAt !== null) return man.landsAt;
+  return man.isReeling && !man.isDown ? (man.place + man.headsFor) / 2 : man.stepsTo;
+}
 
 /** How near he can be got to while a heavy of his is on its way: no nearer than it has room for. */
 const takesUp = ({ thrown, headsFor }: Contestant, side: 1 | -1): number => (thrown?.coming && !thrown.landed ? side * headsFor + thrown.needs : -Infinity);
 
-/** Lets neither man walk into the other, nor too far off, nor off the stage, and has each know where the other is and whether he can jump over him. */
-export function keepPlaces(men: Pair<Contestant>, floor: Floor): void {
+/** Lets neither man walk into the other, nor too far off, nor off the stage, and has each know where the other is and whether he can jump over him. Two who set off at each other at once get half the way each. */
+export function keepPlaces(men: Pair<Contestant>, floor: Floor, both: 'as they are' | 'dash in'): void {
+  const [middle, apart] = [(men[0].place + men[1].place) / 2, floor.nearest + FISTS_PASS];
   men.forEach((man, i) => {
     const corner = i as Corner;
     const other = men[across(corner)];
     const [side, at] = [sideOf(corner, men), standing(other)];
-    const [near, far] = [side * Math.max(side * givesUp(other) + floor.nearest + FISTS_PASS, takesUp(other, side)), side * Math.min(floor.limit, side * at + FURTHEST_APART)];
+    const left = both === 'dash in' ? side * middle + apart / 2 : side * givesUp(other) + apart;
+    const [near, far] = [side * Math.max(left, takesUp(other, side)), side * Math.min(floor.limit, side * at + FURTHEST_APART)];
     man.keepWithin(Math.min(near, far), Math.max(near, far), { place: at, headsFor: other.landsAt ?? other.headsFor }, landingBeyond(man, other, side, floor));
   });
 }

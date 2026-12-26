@@ -175,7 +175,7 @@ export class Game {
     if (this.venue.isBehind) return;
     this.timer.update(now);
     const seconds = Math.min(this.timer.getDelta(), LONGEST_FRAME);
-    for (const pad of this.pads) pad.look();
+    for (const pad of this.pads) pad.look(now);
     for (const move of this.menuPads.look(navigator.getGamepads())) this.hearMenu(move);
     this.goOn(seconds);
     const { camera } = this.camera;
@@ -340,7 +340,7 @@ export class Game {
     const hear = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const type = event.type as 'keydown' | 'keyup';
-      const isHis = this.keyboards.map((keyboard) => keyboard.hear(type, event.code)).includes(true);
+      const isHis = this.keyboards.map((keyboard) => keyboard.hear(type, event.code, event.timeStamp)).includes(true);
       const move = menuMoveOf(event.code);
       if (isHis || move) event.preventDefault();
       if (type !== 'keydown' || event.repeat) return;

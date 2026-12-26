@@ -53,6 +53,8 @@ interface Surroundings {
   walksOnUnder: (footwork: Footwork) => 'forward' | 'back' | null;
   /** How his legs hold him now. An act is thrown for that stance, and stays so whatever they do next. */
   stance: () => Stance;
+  /** Whether his legs are far enough with what they do for him to start it. */
+  letsStart: (act: ActName) => boolean;
   /** Seconds until he lands: none when he is on the floor. */
   untilLanding: () => number;
   /** The pose they hold him in, `ahead` seconds from now. */
@@ -181,8 +183,8 @@ export class HandsLayer {
     if (this.landed) this.landed.ago += deltaSeconds;
     this.string.ago += deltaSeconds;
     this.transition.advance(deltaSeconds);
-    // What only waits for the floor is not forgotten: it is never far off.
-    if (!this.early.has((act) => this.letsIn(act) && this.isTooLateInTheAir(act))) this.early.advance(deltaSeconds);
+    // What only waits for his legs is not forgotten: they are never far off.
+    if (!this.early.has((act) => this.letsIn(act) && !this.canStart(act))) this.early.advance(deltaSeconds);
     // Every act ends in the guard it began in, so there is nothing to pass through.
     if (this.time >= this.addition.duration) this.take('guard', this.time - this.addition.duration);
     this.startWhatWaits();
@@ -207,7 +209,7 @@ export class HandsLayer {
   }
 
   private canStart(act: ActName): boolean {
-    return this.letsIn(act) && !this.isTooLateInTheAir(act);
+    return this.letsIn(act) && !this.isTooLateInTheAir(act) && this.around.letsStart(act);
   }
 
   private isTooLateInTheAir(act: ActName): boolean {

@@ -10,7 +10,7 @@ import { FACINGS, LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, t
 import { Lungs, drawsOn } from './lungs';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
-import type { Bearings } from './motion/legs';
+import type { Bearings, Dashing } from './motion/legs';
 import type { StaysOn } from './motion/lean-in';
 import { GETS_GOING } from './motion/pace';
 import type { Ending, MoveSet } from './motion/move-set';
@@ -28,6 +28,9 @@ export interface Steering {
   walk: Facing | null;
   crouch: boolean;
 }
+
+/** What plays once when asked for, as the side camera sees it. */
+export type Asked = Press | `dash-${Facing}`;
 
 /** A place on the stage: how far along it and how near the camera, in metres, and which way it is turned about the upright, in radians. At 0 it faces the camera. */
 export interface Ground {
@@ -86,7 +89,7 @@ const STAYS_ON: Record<Thrown['with'], Record<Blow, StaysOn>> = {
   leg: { light: { leans: 0.05, kicks: true }, heavy: { leans: 0.08, kicks: true } },
 };
 const GUARDED = 0.5;
-/** All the way out, what he strikes with counts so much further than it is, in metres, which sets in over the last hundredth of a second: whatever looks as if it landed has. As it lands he brings it the rest of the way. */
+/** All the way out, his fist in a light counts so much further than it is, in metres, which sets in over the last hundredth of a second: whatever looks as if it landed has. As it lands he brings it the rest of the way. */
 const NEARLY = { by: 0.05, within: 0.012 };
 /** What he has struck with gets this far into the other man before anything stops it, in metres. */
 const GIVES = 0.015;
@@ -116,7 +119,7 @@ export class Figure implements Combatant {
   /** Whether the other man is behind him, as when he has jumped over him. */
   private isPast = false;
   /** What was last pressed while he couldn't go for the other man, and how long ago: he does it once he faces him, unless that takes too long. */
-  private pressed: { press: Press; ago: number } | null = null;
+  private pressed: { press: Asked; ago: number } | null = null;
   /** The last blow that hurt him, until he has got over it. */
   private hurtBy: Suffered | null = null;
   /** Where his head was as a blow got to him that still holds him, how far it goes until that lets go, in metres, and whether it is his guard that holds it. */
@@ -195,6 +198,11 @@ export class Figure implements Combatant {
   /** Where along the stage the steps he is taking into a blow will leave him, in metres, or where he is if he is taking none. */
   get headsFor(): number {
     return this.stood + TOWARDS[this.faces] * this.animator.headsFor * this.skeleton.stature;
+  }
+
+  /** Where along the stage the step he takes towards the other man will leave him, in metres, or where he is if he takes none. */
+  get stepsTo(): number {
+    return this.stood + TOWARDS[this.faces] * this.animator.stepsTo * this.skeleton.stature;
   }
 
   /** Where along the stage the end of him is that is furthest from the other man, in metres: his feet's place, or his head's once he is taken off them. */
@@ -342,9 +350,16 @@ export class Figure implements Combatant {
   }
 
   /** Starts a move that plays once, or remembers it for a moment when it comes a little too early. */
-  press(press: Press): void {
+  press(asked: Asked): void {
+    const press = this.pressFor(asked);
     if (this.facesHim) this.animator.press(press);
-    else this.pressed = { press, ago: 0 };
+    else this.pressed = { press: asked, ago: 0 };
+  }
+
+  /** The side camera's left and right are forward and back to him. */
+  private pressFor(asked: Asked): Press | Dashing {
+    if (asked !== 'dash-left' && asked !== 'dash-right') return asked;
+    return asked === `dash-${this.faces}` ? 'dash-forward' : 'dash-back';
   }
 
   /** Turns round to face the other way. */
@@ -435,7 +450,7 @@ export class Figure implements Combatant {
   private doWhatWasPressed(seconds: number): void {
     if (!this.pressed) return;
     const { press, ago } = this.pressed;
-    if (this.facesHim) this.animator.press(press);
+    if (this.facesHim) this.animator.press(this.pressFor(press));
     // It doesn't get any older while he turns.
     this.pressed = this.facesHim || ago > REMEMBERS ? null : { press, ago: this.turnsFor > 0 ? ago : ago + seconds };
   }
@@ -525,7 +540,7 @@ export class Figure implements Combatant {
   private strikeAs(placed: (part: BodyPart) => Capsule): Strike | null {
     if (!this.striking) return null;
     const { id, force, height, time, when: { from, until, furthest }, parts } = this.striking;
-    const further = NEARLY.by * smoothstep(furthest - NEARLY.within, furthest, time);
+    const further = force !== 'light' ? 0 : NEARLY.by * smoothstep(furthest - NEARLY.within, furthest, time);
     return { id, force, height, live: time >= from && time <= until, shapes: parts.map(placed), further };
   }
 

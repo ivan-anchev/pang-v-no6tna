@@ -44,6 +44,7 @@ The page opens on a short film of the square and both men, and any key, click or
 | | Player one | Player two | Gamepad |
 |---|---|---|---|
 | Walk | `A` `D` | `←` `→` | Stick or cross |
+| Dash | `A` `A` or `D` `D`, quickly | `←` `←` or `→` `→` | The same way twice |
 | Jump, crouch | `W`, `S` | `↑`, `↓` | Stick, cross, or the bottom button to jump |
 | Light, heavy | `F`, `G` | `K`, `L` | Left, top button |
 | His smoke | `H` | `;` | Right button |
@@ -53,6 +54,7 @@ Keys go by where they are on the keyboard, whatever is printed on them. A player
 
 - **Health.** Each starts a round with 100. A light takes 5, the front foot of Xiao Pang's leap 8 and a heavy 12, two fifths more on the head and a tenth less on the legs.
 - **Guarding.** Hold away from the other man and he shuts his guard when a blow is on its way. On his feet he stops high blows and those out of the air, crouching he stops low ones. A guarded light costs nothing, a guarded leap 1 and a guarded heavy 2, but a guarded blow never finishes anybody. With nothing coming, he just walks back. The guard is shut before the blow gets there, the blow lands on his forearms and fists, sounds duller, leaves no mark, and knocks him back a short step.
+- **Dashing.** Two quick taps the same way and he bursts in or away. In, he can strike from about half-way on and takes the speed of it into the blow. Away, he has to see it through. He can't guard in either. Xiao Pang shoves himself 1 m in off his back foot, No6tna skips 1.3 m in less time.
 - **Strings.** Lights pressed one after another are different punches: one to the head, one to the body, then a hook to the head. A light that lands goes on into another light or a heavy, if it is pressed in time. Each further blow takes off less and holds him shorter, and the third is the last: a light sends him out of reach, and anything harder puts him on the floor, where nobody can hit him. Whoever has thrown three has to catch his breath before the next, whether they landed or not, and a man who guarded them all has time to hit back.
 - **The leap** is Xiao Pang's way in: his front foot lands at the end of it and knocks the other back. A man on his feet can guard it, and then Xiao Pang comes down open.
 - **Getting tired.** With less than 45 health left a man begins to show it: he sinks into his knees, breathes hard and lets his hands drop, more so the less he has. It is only how he looks: he is no slower and hits no softer.

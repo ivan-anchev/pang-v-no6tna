@@ -61,7 +61,7 @@ export class FirstScreen {
     this.keys.replaceChildren(...(players === 'one'
       ? [keysOf(him.title, him, PLAYER_KEYS)]
       : [keysOf('Player one', him, [PLAYER_KEYS[0]]), keysOf('Player two', ROSTER[others], [PLAYER_KEYS[1]])]),
-    element('p', 'note', 'Hold away from the other man to block, and crouch as well for low blows. Jump at him to go over. Gamepads work too.'));
+    element('p', 'note', 'Tap the same way twice to dash, in or away. Hold away from the other man to block, and crouch as well for low blows. Jump at him to go over. Gamepads work too.'));
   }
 }
 
@@ -70,6 +70,6 @@ function keysOf(title: string, { trick, leap }: Contender, sets: readonly KeyMap
   const row = (label: string, codes: (set: KeyMap) => readonly string[]) =>
     element('div', 'row', element('dt', '', ...sets.map((set) => element('span', '', ...codes(set).map((code) => element('kbd', '', keyName(code)))))), element('dd', '', label));
   return element('div', 'player', element('h2', '', title),
-    element('dl', '', row('Walk', ({ walk }) => [walk.left, walk.right]), row('Jump', ({ press }) => [press.jump]), row('Crouch', ({ crouch }) => [crouch]), ...(leap ? [row(leap, ({ press }) => [press.leap])] : [])),
+    element('dl', '', row('Walk', ({ walk }) => [walk.left, walk.right]), row('Dash', ({ walk }) => [walk.right, walk.right]), row('Jump', ({ press }) => [press.jump]), row('Crouch', ({ crouch }) => [crouch]), ...(leap ? [row(leap, ({ press }) => [press.leap])] : [])),
     element('dl', '', row('Light', ({ press }) => [press.light]), row('Heavy', ({ press }) => [press.heavy]), row(trick, ({ press }) => [press.trick])));
 }

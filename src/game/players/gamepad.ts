@@ -1,5 +1,6 @@
-import type { Held, Press } from '../../match/contestant';
+import type { Dash, Held, Press } from '../../match/contestant';
 import type { Controls } from './controls';
+import { DoubleTap } from './double-tap';
 
 /** The buttons of a pad laid out like most of them, by number: see https://w3c.github.io/gamepad/#remapping. */
 const BUTTONS: Record<Press, readonly number[]> = { jump: [0, 12], trick: [1], light: [2], heavy: [3], leap: [4, 5] };
@@ -14,26 +15,29 @@ export interface PadState {
   buttons: readonly { pressed: boolean }[];
 }
 
-/** One player's gamepad, whichever is plugged in at his number. Pads don't say when a button goes down, so `look` has to be called for every picture. */
+/** One player's gamepad, whichever is plugged in at his number. Pads don't say when a button goes down, so `look` has to be called for every picture, with when that is in milliseconds. */
 export class Pad implements Controls {
   held: Held = { walk: null, crouch: false };
   private down = new Set<Press>();
-  private pressed: Press[] = [];
+  private pressed: (Press | Dash)[] = [];
+  private readonly walked = new DoubleTap();
 
   constructor(private readonly read: () => PadState | null | undefined) {}
 
-  look(): void {
+  look(at: number): void {
     const pad = this.read();
     const isDown = (button: number) => pad?.buttons[button]?.pressed ?? false;
     const [x = 0, y = 0] = pad?.axes ?? [];
     const [left, right] = [isDown(LEFT) || x < -PUSHED.aside, isDown(RIGHT) || x > PUSHED.aside];
-    this.held = { walk: left === right ? null : left ? 'left' : 'right', crouch: isDown(DOWN) || y > PUSHED.down };
+    const walk = left === right ? null : left ? 'left' : 'right';
+    if (walk && walk !== this.held.walk && this.walked.hear(walk, at)) this.pressed.push(`dash-${walk}`);
+    this.held = { walk, crouch: isDown(DOWN) || y > PUSHED.down };
     const now = new Set((Object.keys(BUTTONS) as Press[]).filter((press) => BUTTONS[press].some(isDown) || (press === 'jump' && y < -PUSHED.up)));
     this.pressed.push(...[...now].filter((press) => !this.down.has(press)));
     this.down = now;
   }
 
-  takePresses(): Press[] {
+  takePresses(): (Press | Dash)[] {
     return this.pressed.splice(0);
   }
 }

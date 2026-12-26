@@ -1,4 +1,4 @@
-import type { Held, Orders, Press } from '../../match/contestant';
+import type { Held, Orders } from '../../match/contestant';
 import type { Driver } from '../../match/driver';
 
 /** Something a person plays with. */
@@ -6,7 +6,7 @@ export interface Controls {
   /** What is down now. */
   readonly held: Held;
   /** What went down since this was last asked. Ask what is `held` first: a tap that is over by now counts as held until this is asked. */
-  takePresses: () => Press[];
+  takePresses: () => Orders['presses'];
 }
 
 /** A person at some controls. With more than one in front of them, each works. */

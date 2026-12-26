@@ -93,9 +93,9 @@ describe.each([['to the right', 1], ['to the left', -1]] as const)('a blow going
 
   it('lands on a man it falls short of by no more than it counts further', () => {
     const short = 0.03;
-    const apart = 10 * 0.2 + 0.05 + 0.12 + short;
-    expect(fight(striker(punch({ further: short + 0.01 })), other(apart))).toHaveLength(1);
-    expect(fight(striker(punch({ further: short - 0.01 })), other(apart))).toEqual([]);
+    const [slow, apart] = [1, 0.2 + 0.05 + 0.12 + short];
+    expect(fight(striker(punch({ speed: slow, further: short + 0.01 })), other(apart))).toHaveLength(1);
+    expect(fight(striker(punch({ speed: slow, further: short - 0.01 })), other(apart))).toEqual([]);
   });
 
   it.each([240, 60, 30, 12])('lands on the same spot at the same moment, %i pictures a second', (framesPerSecond) => {

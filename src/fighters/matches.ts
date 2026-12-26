@@ -1,6 +1,6 @@
-import type { Facing } from '../character/facing';
+import { opposite, type Facing } from '../character/facing';
 import { across, type Corner, type Pair } from '../fight/presence';
-import { NOTHING, type Held, type Orders, type Press } from '../match/contestant';
+import { NOTHING, type Dash, type Held, type Orders, type Press } from '../match/contestant';
 import type { Driver } from '../match/driver';
 import { Match } from '../match/match';
 import { ROUND_TIME, STEP } from '../match/rules';
@@ -16,7 +16,7 @@ export const MEN = { 'Xiao Pang': 0, No6tna: 1 } as const satisfies Record<strin
 export interface Plays {
   walk?: 'towards' | 'away' | undefined;
   crouch?: boolean | undefined;
-  presses?: readonly Press[] | undefined;
+  presses?: readonly (Press | 'dash-towards' | 'dash-away')[] | undefined;
 }
 
 /** Someone who plays from a script. It is given the seconds of the round that have gone by, and asked once for each step. */
@@ -24,8 +24,10 @@ export const playing = (script: (time: number) => Plays | undefined): Driver => 
   next: (match, corner): Orders => {
     const { walk, crouch = false, presses = [] } = script(match.phase.time) ?? {};
     const away: Facing = sideOf(corner, match.men) === 1 ? 'right' : 'left';
-    const held: Held = { walk: walk ? (walk === 'away' ? away : away === 'left' ? 'right' : 'left') : null, crouch };
-    return { held, presses };
+    const wayOf = (goes: 'towards' | 'away'): Facing => (goes === 'away' ? away : opposite(away));
+    const held: Held = { walk: walk ? wayOf(walk) : null, crouch };
+    const asked = presses.map((press): Press | Dash => (press === 'dash-towards' ? `dash-${wayOf('towards')}` : press === 'dash-away' ? `dash-${wayOf('away')}` : press));
+    return { held, presses: asked };
   },
 });
 

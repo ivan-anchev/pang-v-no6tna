@@ -10,8 +10,10 @@ describe('two people at one keyboard', () => {
   /** Both listen to every key, as they do on the page. */
   const sitDown = () => {
     const keyboards = [new Keyboard(ONE), new Keyboard(TWO)] as const;
-    const hear = (type: 'keydown' | 'keyup', ...codes: string[]) => codes.map((code) => keyboards.map((keyboard) => keyboard.hear(type, code)).includes(true));
-    return { hear, people: keyboards.map((keyboard) => new Person([keyboard])) as [Person, Person], keyboards };
+    let clock = 0;
+    const wait = (milliseconds: number) => void (clock += milliseconds);
+    const hear = (type: 'keydown' | 'keyup', ...codes: string[]) => codes.map((code) => keyboards.map((keyboard) => keyboard.hear(type, code, clock)).includes(true));
+    return { hear, wait, people: keyboards.map((keyboard) => new Person([keyboard])) as [Person, Person], keyboards };
   };
 
   it('each move their own man at the same time', () => {
@@ -66,6 +68,34 @@ describe('two people at one keyboard', () => {
     expect(one.next().presses).toEqual(['light', 'light']);
   });
 
+  it('dash one way or the other with two quick taps, wherever those fall between two pictures', () => {
+    const { hear, wait, people: [one, two] } = sitDown();
+    const tap = (code: string) => (hear('keydown', code), wait(40), hear('keyup', code), wait(60));
+    tap(ONE.walk.right);
+    expect(one.next().presses).toEqual([]);
+    tap(ONE.walk.right);
+    expect(one.next().presses).toEqual(['dash-right']);
+    expect(two.next().presses).toEqual([]);
+    for (const code of [TWO.walk.left, TWO.walk.left]) tap(code);
+    expect(two.next().presses).toEqual(['dash-left']);
+  });
+
+  it('dash with neither two slow taps, nor one each way, nor a key that is held', () => {
+    const { hear, wait, people: [one] } = sitDown();
+    const tap = (code: string, after: number) => (hear('keydown', code), hear('keyup', code), wait(after));
+    tap(ONE.walk.right, 250);
+    tap(ONE.walk.right, 100);
+    tap(ONE.walk.left, 100);
+    hear('keydown', ONE.walk.right, ONE.walk.right, ONE.walk.right);
+    expect(one.next().presses).toEqual([]);
+  });
+
+  it('dash once with three taps', () => {
+    const { hear, wait, people: [one] } = sitDown();
+    for (let i = 0; i < 3; i++) (hear('keydown', ONE.walk.right), hear('keyup', ONE.walk.right), wait(90));
+    expect(one.next().presses).toEqual(['dash-right']);
+  });
+
   it('leave every other key to the page, and hold nothing once they look away', () => {
     const { hear, people: [one], keyboards } = sitDown();
     expect(hear('keydown', 'KeyZ', 'F5')).toEqual([false, false]);
@@ -81,8 +111,10 @@ describe('a gamepad', () => {
     const state = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
     const pad = new Pad(() => state satisfies PadState);
     const person = new Person([pad]);
-    const next = () => {
-      pad.look();
+    let clock = 0;
+    const next = (milliseconds = 16) => {
+      clock += milliseconds;
+      pad.look(clock);
       return person.next();
     };
     return { state, next };
@@ -112,6 +144,15 @@ describe('a gamepad', () => {
     expect(next()).toEqual({ held: { walk: null, crouch: false }, presses: [] });
   });
 
+  it('dashes with two quick pushes of the stick or the cross', () => {
+    const { state, next } = plugIn();
+    const push = (x: number) => ((state.axes = [x, 0, 0, 0]), next(50));
+    expect([push(0.9), push(0), push(0.9), push(0)].flatMap(({ presses }) => presses)).toEqual(['dash-right']);
+    next(300);
+    const cross = (pressed: boolean) => ((state.buttons[14]!.pressed = pressed), next(50));
+    expect([cross(true), cross(false), cross(true)].flatMap(({ presses }) => presses)).toEqual(['dash-left']);
+  });
+
   it('walks and crouches with the cross', () => {
     const { state, next } = plugIn();
     state.buttons[14]!.pressed = true;
@@ -121,7 +162,7 @@ describe('a gamepad', () => {
 
   it('does nothing while none is plugged in', () => {
     const pad = new Pad(() => null);
-    pad.look();
+    pad.look(0);
     expect(new Person([pad]).next()).toEqual({ held: { walk: null, crouch: false }, presses: [] });
   });
 });
@@ -129,7 +170,7 @@ describe('a gamepad', () => {
 it('someone alone can use whatever is in front of him', () => {
   const keyboards = [new Keyboard(ONE), new Keyboard(TWO)] as const;
   const alone = new Person(keyboards);
-  keyboards[0].hear('keydown', ONE.press.light);
-  keyboards[1].hear('keydown', TWO.walk.left);
+  keyboards[0].hear('keydown', ONE.press.light, 0);
+  keyboards[1].hear('keydown', TWO.walk.left, 0);
   expect(alone.next()).toEqual({ held: { walk: 'left', crouch: false }, presses: ['light'] });
 });

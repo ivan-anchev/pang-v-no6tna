@@ -33,8 +33,8 @@ function play(pictures: readonly number[], taps: readonly Tap[], seconds: number
     const lasts = pictures[i % pictures.length]!;
     now += lasts;
     while (moves[0] && moves[0].at <= now) {
-      const { type, code } = moves.shift()!;
-      keyboard.hear(type, code);
+      const { type, code, at } = moves.shift()!;
+      keyboard.hear(type, code, at * 1000);
     }
     for (let left = steps.take(lasts); left > 0; left--) match.step();
   }

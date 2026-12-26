@@ -8,6 +8,9 @@ import type { Vec3 } from '../geometry/sdf';
 /** Everything a player can press, by what it does. */
 export type Press = 'light' | 'heavy' | 'trick' | 'jump' | 'leap';
 
+/** A burst one way along the stage, as the camera sees it. */
+export type Dash = 'dash-left' | 'dash-right';
+
 /** What a player holds down. He walks along the stage as the camera sees it. */
 export interface Held {
   walk: Facing | null;
@@ -18,7 +21,7 @@ export interface Held {
 export interface Orders {
   held: Held;
   /** What went down in this step, in the order it did. */
-  presses: readonly Press[];
+  presses: readonly (Press | Dash)[];
 }
 
 export const NOTHING: Orders = { held: { walk: null, crouch: false }, presses: [] };
@@ -30,6 +33,8 @@ export interface Contestant extends Combatant {
   readonly place: number;
   /** Where along the stage the steps he is taking into a blow will leave him, in metres, or where he is if he is taking none. */
   readonly headsFor: number;
+  /** Where along the stage the step he takes towards the other man will leave him, in metres, or where he is if he takes none. */
+  readonly stepsTo: number;
   /** Whether he would do something else at once if it were asked of him. */
   readonly isFree: boolean;
   /** Whether he could shut his guard now. */
@@ -58,7 +63,7 @@ export interface Contestant extends Combatant {
   /** Where on the stage that part of him is, and for a foot or his hips, the floor below it. */
   whereIs: (part: Foot | 'hips' | 'lips') => Vec3;
   takePlace: (place: number, facing: Facing) => void;
-  press: (press: Press) => void;
+  press: (press: Press | Dash) => void;
   steer: (held: Held) => void;
   turnRound: () => void;
   brace: (braced: boolean) => void;

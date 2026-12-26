@@ -7,9 +7,10 @@ import { Balance } from './balance';
 import { Heft } from './heft';
 import { Idling } from './idle';
 import { LeanIn, type StaysOn } from './lean-in';
-import { LegsLayer, NOBODY, type AskedLegs, type Bearings, type Held, type Legs, type Room } from './legs';
+import { LegsLayer, NOBODY, type AskedLegs, type Bearings, type Dashing, type Held, type Legs, type Room } from './legs';
 import type { ActName, Ending, Hands, MoveSet } from './move-set';
 import type { Effect } from '../../fight/exchange';
+import { Remembered } from './remembered';
 import { STRAIGHT_AT_HIM, reelFrom, reelNamed, type Blow, type ReelName } from './reel';
 
 /** What plays once when asked for. */
@@ -45,13 +46,16 @@ export class Animator {
   private readonly balance = new Balance();
   private readonly leanIn = new LeanIn();
   private readonly idling: Idling;
+  /** A dash asked for before he could. */
+  private readonly dashes = new Remembered<Dashing>();
 
   constructor(private readonly moves: MoveSet) {
     this.idling = new Idling(moves.idle);
     this.legs = new LegsLayer(moves, (how) => this.hands.onTakeOff(how));
     this.hands = new HandsLayer(moves, {
       walksOnUnder: (footwork) => this.legs.walksOnUnder(footwork),
-      stance: () => this.legs.stance,
+      stance: () => this.legs.strikesFrom,
+      letsStart: (act) => this.legs.letsStart(act),
       untilLanding: () => this.legs.untilLanding,
       carried: (ahead) => this.legs.poseIn(ahead),
       onFootwork: (...how) => this.legs.stepAlong(...how),
@@ -95,6 +99,11 @@ export class Animator {
     return this.legs.headsFor;
   }
 
+  /** Where the step he takes towards the other man will leave him, in the same metres, or where he is if he takes none. */
+  get stepsTo(): number {
+    return this.legs.stepsTo;
+  }
+
   /** Where he comes down, in the same metres as `place`, while he is in the air over the other man. */
   get landsAt(): number | null {
     return this.legs.landsAt;
@@ -131,9 +140,18 @@ export class Animator {
   }
 
   /** Starts a move at once, or as soon as he can if that is within a moment. */
-  press(press: Press): void {
+  press(press: Press | Dashing): void {
     if (press === 'jump' || press === 'leap') this.legs.takeOff(press);
-    else this.hands.start(press);
+    else if (press === 'dash-forward' || press === 'dash-back') {
+      this.dashes.keep(press);
+      this.dashIfAsked();
+    } else this.hands.start(press);
+  }
+
+  /** Dashes if he was asked to and has nothing else to do. */
+  private dashIfAsked(): void {
+    const asked = this.dashes.take(() => this.isFree);
+    if (asked) this.legs.dash(asked === 'dash-forward' ? 'forward' : 'back');
   }
 
   /** Says how far he may go, where the other man stands, if there is one, and where a jump over him would land, if there is one to be had. */
@@ -166,6 +184,7 @@ export class Animator {
   /** A blow breaks off whatever he is doing and sends him `back` so many metres, or as far as it comes to him. */
   take(blow: Blow, effect: Effect, back?: number): void {
     const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect);
+    this.dashes.forget();
     if (effect.kind === 'reels') this.balance.take(blow.force, blow.way);
     this.hands.breakOff(() => this.legs.reel(back === undefined ? how : { ...how, push: back }, blow.way, 'stun' in effect ? effect.stun : undefined));
   }
@@ -260,6 +279,8 @@ export class Animator {
   advance(deltaSeconds: number): void {
     this.legs.advance(deltaSeconds);
     this.hands.advance(deltaSeconds);
+    this.dashes.advance(deltaSeconds);
+    this.dashIfAsked();
     this.idling.advance(deltaSeconds, this.isStriking);
     this.leanIn.advance(deltaSeconds);
     this.swing(deltaSeconds);

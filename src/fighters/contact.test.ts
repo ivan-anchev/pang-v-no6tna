@@ -16,8 +16,8 @@ const BLOWS = [
   { name: 'a low light', force: 'light', turn: 0, low: true }, { name: 'a heavy', force: 'heavy', turn: 0, low: false }, { name: 'a low heavy', force: 'heavy', turn: 0, low: true },
 ] as const satisfies readonly { name: string; force: Blow; turn: number; low: boolean }[];
 
-/** How far a fist or a shoe may be from what it has hit as it lands, and how far in it, in metres: a fold of his shirt, and what it dents. */
-const TOUCHES = { gap: 0.005, dent: 0.02 };
+/** How far a fist or a shoe may be from what it has hit as it lands, and how far in it, in metres: a fold of his shirt, and what it dents. A quick punch that is all the way out he brings the rest of the way while it holds them both: `pauses.test.ts` has that. */
+const TOUCHES = { gap: { light: 0.05, heavy: 0.005 }, dent: 0.02 };
 /** How far it may be in any of his flesh then: up close his forearm or his hand can be in between. */
 const GIVES = 0.07;
 /** The first punch of a string pushes them so much further apart than they can get. */
@@ -65,7 +65,7 @@ describe.each(FIGHTERS)('as a blow of $man.name lands', ({ man, moves, other }) 
         const seen = atContact(striker, other, facing, apart, blow, on === 'his guard');
         const where = `${apart.toFixed(2)} m apart`;
         expect(seen, where).toBeDefined();
-        expect(seen!.touches, where).toBeLessThan(TOUCHES.gap);
+        expect(seen!.touches, where).toBeLessThan(TOUCHES.gap[force]);
         expect(seen!.touches, where).toBeGreaterThan(-TOUCHES.dent);
         expect(seen!.dents, where).toBeGreaterThan(-GIVES);
       }

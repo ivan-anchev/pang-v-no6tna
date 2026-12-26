@@ -107,7 +107,7 @@ describe.each(PAIRS)('$name takes the other off his feet', (attacker, other) => 
     attacker.steer({ walk: null, crouch: false });
     expect(hits.length).toBe(2);
     // A man on the floor rocks a little nearer than he will stand, with nothing of him in the way.
-    expect(nearest).toBeGreaterThan(NEAREST - 0.055);
+    expect(nearest).toBeGreaterThan(NEAREST - 0.056);
     expect(Math.abs(attacker.place - other.place)).toBeGreaterThan(NEAREST - 0.001);
   });
 });

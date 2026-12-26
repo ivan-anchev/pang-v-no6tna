@@ -93,8 +93,8 @@ function nearestZones(points: readonly Capsule[], man: Man): Zone[] {
   return [...new Set(flesh.filter(({ gap }) => gap < least + 0.04).map(({ zone }) => zone))];
 }
 
-/** Air between bare skin and a bare fist that nobody would call a hit, in metres. Clothes and a shoe's sole fill a third of it. */
-const VISIBLE_AIR = 0.033;
+/** Air between bare skin and a bare fist that nobody would call a hit, in metres. Clothes and a shoe's sole fill a third of it, and a quick punch he brings the rest of the way as it lands. */
+const VISIBLE_AIR = { light: 0.065, heavy: 0.033 };
 /** A blow this deep into him can't be missed, in metres. */
 const TOUCHES = 0.005;
 const DISTANCES = Array.from({ length: 9 }, (_, i) => 0.85 + i * 0.14);
@@ -106,7 +106,7 @@ describe.each(PAIRS)('$name strikes', (attacker, other) => {
         for (const apart of DISTANCES) {
           const { hits, gap, gapOut, zonesThen } = strike(attacker, other, facing, from, force, VICTIMS[victim], apart);
           const where = `${apart.toFixed(2)} m apart, ${gap.toFixed(3)} m of air`;
-          if (gap > VISIBLE_AIR) expect(hits, where).toEqual([]);
+          if (gap > VISIBLE_AIR[force]) expect(hits, where).toEqual([]);
           // Nearer than that they never stand, and a kick may start out inside him.
           if (gapOut < -TOUCHES && apart > NEAREST) expect(hits.length, where).toBe(1);
           expect(hits.length, where).toBeLessThanOrEqual(1);

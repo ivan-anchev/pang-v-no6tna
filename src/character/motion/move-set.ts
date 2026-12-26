@@ -53,6 +53,8 @@ export interface MoveSet {
   /** What goes on top of all of it, so that he is never quite still. */
   idle: Idle;
   walk: Record<'forward' | 'back', Step>;
+  /** One burst in or away that runs its course. */
+  dash: Record<'forward' | 'back', Step>;
   jump: Flight;
   over: Vault;
   /** Not everyone has one. */

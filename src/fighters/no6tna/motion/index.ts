@@ -1,6 +1,7 @@
 import type { MoveSet } from '../../../character/motion/move-set';
 import { DRAWN_IN, GUARD } from './guard';
 import { IDLE } from './idle';
+import { DASH_BACK, DASH_FORWARD } from './moves/dash';
 import { ENDINGS } from './moves/endings';
 import { ENTRANCE } from './moves/entrance';
 import { HIT } from './moves/hit';
@@ -20,6 +21,7 @@ export const MOVES: MoveSet = {
   idle: IDLE,
   shut: { standing: SHUT, low: SHUT_LOW },
   walk: { forward: WALK_FORWARD, back: WALK_BACK },
+  dash: { forward: DASH_FORWARD, back: DASH_BACK },
   jump: JUMP,
   over: OVER,
   acts: { light: LIGHTS, heavy: [KICK], trick: [HIT] },

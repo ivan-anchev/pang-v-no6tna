@@ -32,3 +32,6 @@ export const JUMP = { dipped: 0.035, leaves: 0.083, touches: 0.683, rises: 0.8, 
 
 /** The jump over the other man, on all but the same clock, and how deep he sinks for it. */
 export const OVER = { sinks: 0.17, sunk: 0.045, leaves: 0.083, touches: 0.77, rises: 1.46 };
+
+/** A dash in and one away: how long it takes him and how far it gets him. He is slow to stop, and gets less far than the other man. */
+export const DASH = { forward: { seconds: 0.37, metres: 1 }, back: { seconds: 0.42, metres: -0.7 } };

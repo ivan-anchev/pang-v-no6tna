@@ -5,7 +5,8 @@ import { outIn, steadied, type Addition, type Footwork, type Stance, type WayBac
 import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
 import type { Step } from './box-step';
 import { MakingRoom } from './making-room';
-import type { Ending, MoveSet } from './move-set';
+import { STRIKES_FROM } from './dash';
+import type { ActName, Ending, MoveSet } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
 import { GETS_GOING, goneIn, withTheRestIn } from './pace';
 import { drawnOut, fromLower, type Reel, type Reeling } from './reel';
@@ -15,12 +16,14 @@ import type { Planted, Stride } from './stride';
 import type { Move } from './track';
 
 /** Everything that can be asked of his legs. */
-export const LEGS = ['stand', 'walk-forward', 'walk-back', 'crouch', 'shut', 'shut-low', 'jump', 'over', 'leap', 'won', 'lost', 'drawn', 'enters'] as const;
+export const LEGS = ['stand', 'walk-forward', 'walk-back', 'dash-forward', 'dash-back', 'crouch', 'shut', 'shut-low', 'jump', 'over', 'leap', 'won', 'lost', 'drawn', 'enters'] as const;
 export type AskedLegs = (typeof LEGS)[number];
 /** What takes him off the floor. It runs its course before his legs do anything else. Over the other man is a jump too. */
 export type Leaving = Extract<AskedLegs, 'jump' | 'over' | 'leap'>;
+/** A burst along the floor. It runs its course as well, but a blow of his can break one forward off. */
+export type Dashing = Extract<AskedLegs, 'dash-forward' | 'dash-back'>;
 /** What his legs do otherwise, for as long as it is held. */
-type Grounded = Exclude<AskedLegs, Leaving | Ending | 'enters'>;
+type Grounded = Exclude<AskedLegs, Leaving | Dashing | Ending | 'enters'>;
 /** They strike when an act needs them for itself, as a kick does, and reel with the rest of him from a blow. They see both through as well. */
 export type Legs = AskedLegs | 'strike' | 'reel';
 
@@ -31,7 +34,7 @@ export interface Held {
 }
 
 /** How long his legs take to pass into each from whatever they were doing. His guard is shut before the quickest blow gets there. */
-const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3, drawn: 0.3, enters: 0.3 };
+const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, 'dash-forward': 0.05, 'dash-back': 0.05, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3, drawn: 0.3, enters: 0.3 };
 
 /** How far what he strikes hard with takes him on out of a walk at full speed, in metres: further in, or still away. The walk runs out into it over so many seconds. */
 const CARRIES_ON = { forward: 0.35, back: 0.2, runsOut: 0.2 };
@@ -51,6 +54,9 @@ const STILL_LANDS = 0.04;
 /** How much further back a man's head is than the rest of him after a blow, in metres. */
 const HEAD_GOES_BACK = 0.05;
 
+/** With room for less of a dash than this share of it he stays where he is. */
+const LEAST_DASH = 0.25;
+
 /** Too little of a step to be worth taking. */
 const LEAST_STEP = 0.004;
 
@@ -58,6 +64,7 @@ const LEAST_STEP = 0.004;
 const outAt = ({ duration, lands = duration / 2 }: Addition): number => lands * 1.4;
 
 const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'over' || legs === 'leap';
+const isDashing = (legs: Legs): legs is Dashing => legs === 'dash-forward' || legs === 'dash-back';
 const isEnding = (legs: Legs): legs is Ending => legs === 'won' || legs === 'lost' || legs === 'drawn';
 /** How long before he can be hit again a man who gets up can do something about it, in seconds. */
 const GUARDS_FIRST = 0.05;
@@ -181,9 +188,14 @@ export class LegsLayer {
     return this.current === 'over' && this.untilLanding > 0 ? this.standsAt + this.move.travel : null;
   }
 
-  /** Where the steps he is taking into a blow, or that one has him take, will leave him, forward of where he was put, or where he is if he is taking none. */
+  /** Where the steps he is taking into a blow, or that one has him take, or a dash will leave him, forward of where he was put, or where he is if he is taking none. */
   get headsFor(): number {
-    return this.current === 'strike' || this.current === 'reel' ? this.standsAt + this.move.travel : this.whereabouts;
+    return this.current === 'strike' || this.current === 'reel' || isDashing(this.current) ? this.standsAt + this.move.travel : this.whereabouts;
+  }
+
+  /** Where the step he takes towards the other man will leave him, forward of where he was put, on a walk or in a dash, or where he is if he takes none. */
+  get stepsTo(): number {
+    return this.walks === 'forward' || this.current === 'dash-forward' ? this.standsAt + this.move.travel : this.whereabouts;
   }
 
   /** Whether a blow has taken him off his feet and he isn't back on them. */
@@ -226,6 +238,22 @@ export class LegsLayer {
     else this.leave(how);
   }
 
+  /** Dashes, if he is up and has the room. */
+  dash(way: 'forward' | 'back'): void {
+    if (!this.held.crouch && this.shareOf(this.moves.dash[way].travel, this.standsAt) >= LEAST_DASH) this.enter(`dash-${way}`);
+  }
+
+  /** Whether they let his hands start something: in a dash in, only once he is well on his way, and in one away not at all. */
+  letsStart(act: ActName): boolean {
+    if (this.current === 'dash-back') return false;
+    return this.current !== 'dash-forward' || (this.time >= STRIKES_FROM && act !== 'trick' && !(act === 'light' && this.held.crouch));
+  }
+
+  /** How he strikes from how they hold him now: out of a dash he may drop into his crouch for it. */
+  get strikesFrom(): Stance {
+    return this.current === 'dash-forward' && this.held.crouch ? 'low' : this.stance;
+  }
+
   /** Has him stand where whatever he is getting over has taken him, before he turns round there. */
   settle(): void {
     if (this.current === 'reel' || isLeaving(this.current)) this.enter('stand');
@@ -251,20 +279,20 @@ export class LegsLayer {
 
   /** Has the other man move him `metres` back for a blow that needs the room, whatever he is doing. */
   makeRoom(metres: number): void {
-    if (this.walks === 'forward') this.enter('stand');
+    if (this.walks === 'forward' || this.current === 'dash-forward') this.enter('stand');
     this.makingRoom.start(metres * this.shareOf(-metres, this.standsAt));
   }
 
   /** Puts his feet through the steps that go with what his hands do, starting `from` seconds into them if he sees them through. */
   stepAlong(footwork: Footwork, followsUp: boolean, from: number, does: Addition): void {
     if (footwork.seenThrough) {
-      this.struckFrom = this.stance;
-      if (this.walks) this.strideInto(footwork);
+      this.struckFrom = this.strikesFrom;
+      if (this.walks || isDashing(this.current)) this.strideInto(footwork);
       else this.play('strike', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)), plantedShift, from);
     } else if (isInPlace(this.current) || this.current === 'reel') {
       this.play(this.stance === 'low' ? 'crouch' : 'stand', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)));
       this.lungesUntil = followsUp ? null : outAt(does);
-    } else if (this.walksOnUnder(footwork)) this.goOnUnder(does);
+    } else if (this.walksOnUnder(footwork) || isDashing(this.current)) this.goOnUnder(does);
     else if (this.walks) {
       this.stopFor(footwork);
       this.lungesUntil = outAt(does);
@@ -282,7 +310,7 @@ export class LegsLayer {
     return this.room[1] - this.whereabouts < (travel / duration) * WALKS_IT_OUT;
   }
 
-  /** Out of a walk he goes on from where his hips are. A foot that is down stays there until it is its turn to step. */
+  /** Out of a walk or a dash he goes on from where his hips are. A foot that is down stays there until it is its turn to step. */
   private strideInto(footwork: Footwork): void {
     const { carriesOn, whereabouts, standsAt } = this;
     const { pose, speed } = motionOf((ahead) => this.bearingIn(ahead));
@@ -428,9 +456,9 @@ export class LegsLayer {
     return this.current === 'reel' ? backOnChest(blended) : blended;
   }
 
-  /** On a walk under a punch he keeps the rest of himself as still as he can. */
+  /** On a walk or a dash under a punch he keeps the rest of himself as still as he can. */
   private steady(pose: Pose, ahead: number): Pose {
-    return this.under && this.walks ? steadied(pose, this.moves.guard, outIn(this.under.does, this.under.since + ahead)) : pose;
+    return this.under && (this.walks || isDashing(this.current)) ? steadied(pose, this.moves.guard, outIn(this.under.does, this.under.since + ahead)) : pose;
   }
 
   /** A blow throws his trunk about, and wherever he had his guard, it goes along. */
@@ -442,7 +470,7 @@ export class LegsLayer {
   private get isBusy(): boolean {
     if (this.current === 'reel') return this.time < this.freeFrom;
     if (isLeaving(this.current)) return !this.hasLanded || this.time < (this.moves[this.current]?.lands ?? 0) + FINDS_HIS_FEET;
-    return this.current === 'strike' || isEnding(this.current) || this.current === 'enters';
+    return this.current === 'strike' || isDashing(this.current) || isEnding(this.current) || this.current === 'enters';
   }
 
   /** Turns to what is held, unless there is something to see through first. A blow he could shake off he gets over in his own time, if nothing is held, and a landing as well. */
@@ -521,6 +549,8 @@ export class LegsLayer {
       case 'shut-low': return holding(this.moves.shut.low);
       case 'walk-forward': return this.stepWithin(this.moves.walk.forward);
       case 'walk-back': return this.stepWithin(this.moves.walk.back);
+      case 'dash-forward': return this.stepWithin(this.moves.dash.forward);
+      case 'dash-back': return this.stepWithin(this.moves.dash.back);
       case 'jump': return this.jumpingAt(this.moves.jump);
       case 'leap': return this.asHeld(this.moves.leap ?? this.moves.jump);
       case 'over': return this.moves.over.create((this.beyond ?? this.standsAt) - this.standsAt);
@@ -531,7 +561,7 @@ export class LegsLayer {
     }
   }
 
-  /** The last step before he is out of room is a shorter one. */
+  /** The last step before he is out of room is a shorter one, and so is a dash. */
   private stepWithin(step: Step): Move {
     const share = this.shareOf(step.travel, this.standsAt);
     return share === 1 ? step : step.shortened(share);
@@ -554,13 +584,13 @@ export class LegsLayer {
     return this.goingBy(Math.min(this.distanceHeld(reach) + carriesOn, missing), (distance) => create(distance, planted));
   }
 
-  /** How far the speed of his walk takes him on into what he throws out of it, in metres. */
+  /** How far the speed of his walk or his dash takes him on into what he throws out of it, in metres. */
   private get carriesOn(): number {
-    const { walks } = this;
-    if (!walks) return 0;
-    const { duration, travel } = this.moves.walk[walks];
+    const goes = this.current === 'dash-forward' ? 'forward' : this.walks;
+    if (!goes) return 0;
+    const { duration, travel } = this.moves.walk[goes];
     const share = (motionOf((ahead) => this.bearingIn(ahead)).speed.hips[2] * duration) / travel;
-    return Math.min(1, Math.max(0, share)) * (walks === 'forward' ? CARRIES_ON.forward : -CARRIES_ON.back);
+    return Math.min(1, Math.max(0, share)) * (goes === 'forward' ? CARRIES_ON.forward : -CARRIES_ON.back);
   }
 
   /** The other man has just been knocked back, his head furthest of all, so he goes on nearer than he would have to otherwise. */

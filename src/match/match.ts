@@ -126,7 +126,7 @@ export class Match implements MatchView {
   step(): number {
     this.orders = this.phase.name === 'fighting' ? each((corner) => this.drivers[corner].next(this, corner)) : [NOTHING, NOTHING];
     for (const corner of CORNERS) this.face(corner);
-    keepPlaces(this.men, this.floor);
+    keepPlaces(this.men, this.floor, CORNERS.every((corner) => this.dashesIn(corner)) ? 'dash in' : 'as they are');
     for (const corner of CORNERS) this.obey(corner);
     for (const corner of CORNERS) this.makeRoomFor(corner);
     const moved = this.exchange.advance(STEP * this.pace);
@@ -198,6 +198,10 @@ export class Match implements MatchView {
     this.madeRoomFor[corner] = thrown.id;
     const missing = Math.min(MAKES_ROOM, thrown.needs - Math.abs(headsFor - other.headsFor), roomBehind(across(corner), this.men, this.floor));
     if (missing > 0 && !other.isDown && other.landsAt === null) other.makeRoom(missing);
+  }
+
+  private dashesIn(corner: Corner): boolean {
+    return this.orders[corner].presses.includes(sideOf(corner, this.men) === 1 ? 'dash-left' : 'dash-right');
   }
 
   private holdsBack(corner: Corner): boolean {

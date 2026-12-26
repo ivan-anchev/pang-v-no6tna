@@ -63,6 +63,10 @@ function watch(corner: Corner, { press, crouch }: (typeof BLOWS)[keyof typeof BL
 }
 
 describe.each(Object.entries(MEN))('a blow of %s', (name, corner) => {
+  it('is brought all the way to him when it lands from as far off as it gets', () => {
+    for (const apart of [1.24, 1.26, 1.28]) expect(watch(corner, BLOWS.light, apart, false).most, `from ${apart}`).toBeLessThan(0.045);
+  });
+
   it('has him who takes it already reeling as it holds them, with what struck him still on him', () => {
     const cases = Object.entries(BLOWS).flatMap(([blow, how]) => how.apart.flatMap((apart) => [false, true].map((guards) => ({ blow, how, apart, guards, seen: watch(corner, how, apart, guards) }))));
     const cm = (metres: number) => (metres * 100).toFixed(1).padStart(8);
