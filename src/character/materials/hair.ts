@@ -1,7 +1,7 @@
 import { DoubleSide } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
-  cameraProjectionMatrix, clamp, cross, diffuseColor, dot, exp, float, fract, length, mat3, max, min, mix, modelViewMatrix, modelWorldMatrix,
+  cameraProjectionMatrix, clamp, cross, diffuseColor, dot, exp, float, fract, length, luminance, mat3, max, min, mix, modelViewMatrix, modelWorldMatrix,
   normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniformArray, varying, vec3, vec4, vertexIndex,
 } from 'three/tsl';
 import type { FaceUniform, Polylines } from '../hair/polyline';
@@ -24,6 +24,8 @@ export interface HairLook {
   body: 'mass' | 'wisps';
   /** How many times more often than straight hair it has to bend to look round. */
   curl?: number;
+  /** How brightly it lets through the light from behind him, for hairs that stand off by themselves. Left out for those that others shade. */
+  glows?: number;
   /** What moves it when his head does. Left out for hair that lies still. */
   carry?: Carry;
   /** Whether it turns another way than his head, like a ponytail, so that nobody can tell from where he looks what shows of it. */
@@ -36,6 +38,11 @@ export type Carry = (at: Node<'vec3'>, along: Node<'float'>, frame: 'now' | 'bef
 /** How far the highlight wanders on hair that is combed. */
 const COMBED = 0.16;
 
+/** What is left of white light that came through a brown hair. */
+const THROUGH_BROWN = vec3(0.6, 0.41, 0.2);
+/** So far off the skin, in centimetres, a hair begins to have only the sky behind it, and has nothing else. */
+const STANDS_OFF = { from: 0.15, to: 0.6 };
+
 /** Strands never get thinner than this many pixels. */
 const THINNEST_PIXELS = 0.9;
 
@@ -43,7 +50,7 @@ const THINNEST_PIXELS = 0.9;
  * The thinner a strand really is, the fainter it is drawn, down to `faintest`; beyond that some are left
  * out instead, always the same ones, so hair doesn't crawl. A mass always keeps the share `kept`.
  */
-const BODIES = { mass: { faintest: 1, kept: 0.12 }, wisps: { faintest: 0.07, kept: 0 } };
+const BODIES = { mass: { faintest: 1, kept: 0.12 }, wisps: { faintest: 0.1, kept: 0 } };
 
 /** The face he is making and the one he made in the last frame, for the hair that grows on it. */
 export class HairOnFace implements Follower {
@@ -119,7 +126,11 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
 
   // A strand far thinner than a pixel stands in for its neighbours, so it takes on their average look.
   const merged = varying(smoothstep(0.15, 0.7, width.div(pixel)).oneMinus());
-  const opacity = varying(max(min(1, width.mul(look.cover).div(shown).add(kept)), faintest));
+  // Hairs that lie along his head go down from where they grow, as that is round.
+  const rises = dot(lines.position(point, face.now).sub(lines.position(first, face.now)), lines.normal(first));
+  const offHim = look.glows ? smoothstep(STANDS_OFF.from, STANDS_OFF.to, rises).toVar() : float(0);
+  // Where only the sky is behind it, a fainter hair would be blue.
+  const opacity = varying(max(min(1, width.mul(look.cover).div(shown).add(kept)), faintest).mul(offHim.mul(0.7).add(1)).min(1));
   const fibre: Fibre = {
     tangent: normalize(varying(tangent)),
     massNormal: normalize(varying(mat3(modelViewMatrix).mul(lines.normal(point)))),
@@ -128,6 +139,7 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
     shade: varying(mix(strand.shade, 0.6, merged.mul(0.6))),
     exposure: varying(mix(strand.exposure, 0.85, merged)),
     merged,
+    offHim: varying(offHim),
   };
   const tint = varying(strand.colour.mul(lines.brightness(point)));
   const tone = tint.mul(mix(0.7, 1.35, fibre.shade)).mul(mix(0.75, 1.15, fibre.along));
@@ -142,7 +154,7 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
   const round = normalize(positionViewDirection.sub(fibre.tangent.mul(dot(positionViewDirection, fibre.tangent)))
     .add(cross(fibre.tangent, positionViewDirection).mul(fibre.side).mul(0.6)));
   material.normalNode = normalize(mix(round, fibre.massNormal, mix(0.72, 1, merged)));
-  material.setupLightingModel = () => new HairLighting(fibre, look.shine, look.scatter ?? COMBED);
+  material.setupLightingModel = () => new HairLighting(fibre, look);
   return material;
 }
 
@@ -157,10 +169,12 @@ interface Fibre {
   shade: Node<'float'>;
   exposure: Node<'float'>;
   merged: Node<'float'>;
+  /** Whether it stands off him here, from 0 to 1. Only known of hair that `glows`. */
+  offHim: Node<'float'>;
 }
 
 class HairLighting extends PhysicalLightingModel {
-  constructor(private readonly fibre: Fibre, private readonly shine: number, private readonly scatter: number) {
+  constructor(private readonly fibre: Fibre, private readonly look: HairLook) {
     super();
   }
 
@@ -175,14 +189,14 @@ class HairLighting extends PhysicalLightingModel {
     const light = colour.mul(mix(0.28, 1, exposure)).mul(facing);
     directDiffuse.addAssign(light.mul(mix(0.6, 1, acrossLight)).mul(diffuseColor.rgb).mul(1 / Math.PI));
 
-    const jitter = shade.sub(0.5).mul(this.scatter);
+    const jitter = shade.sub(0.5).mul(this.look.scatter ?? COMBED);
     const lobe = (shift: Node<'float'>, power: number) => {
       const leaned = dot(normalize(tangent.add(massNormal.mul(shift))), halfway);
       return pow(sqrt(max(0, leaned.mul(leaned).oneMinus())), power).mul(smoothstep(-1, 0, leaned));
     };
     const [sharp, wide] = [lobe(jitter.add(0.09), 110), lobe(jitter.sub(0.13), 22)];
     const shine = vec3(0.05).mul(sharp).add(diffuseColor.rgb.mul(0.65).mul(wide));
-    directSpecular.addAssign(light.mul(this.shine).mul(merged.mul(-0.6).add(1)).mul(shine));
+    directSpecular.addAssign(light.mul(this.look.shine).mul(merged.mul(-0.6).add(1)).mul(shine));
     const through = pow(clamp(dot(toLight, positionViewDirection).negate(), 0, 1), 5).mul(exposure);
     directSpecular.addAssign(colour.mul(through).mul(sqrt(diffuseColor.rgb)).mul(0.12));
   }
@@ -192,7 +206,15 @@ class HairLighting extends PhysicalLightingModel {
     const { indirectDiffuse, indirectSpecular } = reflected(builder.context);
     const reached = mix(0.25, 1, this.fibre.exposure).mul(mix(0.65, 1, smoothstep(0, 0.5, this.fibre.along)));
     indirectDiffuse.mulAssign(reached);
-    indirectSpecular.mulAssign(reached.mul(0.34 * this.shine));
+    indirectSpecular.mulAssign(reached.mul(0.34 * this.look.shine));
+    if (this.look.glows) indirectSpecular.addAssign(this.fromBehind(builder).mul(this.look.glows));
+  }
+
+  /** The light of the sky that comes through a thin hair, brown from the way. Only past the edge of his head: elsewhere he is what is behind it. */
+  private fromBehind({ context }: NodeBuilder): Node<'vec3'> {
+    const { massNormal, offHim } = this.fibre;
+    const pastHim = smoothstep(0.9, 0.5, dot(massNormal, positionViewDirection).abs()).mul(offHim);
+    return THROUGH_BROWN.mul(luminance((context as { irradiance: Node<'vec3'> }).irradiance).div(Math.PI)).mul(pastHim);
   }
 }
 
