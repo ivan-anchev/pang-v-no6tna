@@ -1,9 +1,10 @@
 import { Group, Vector3, type Object3D } from 'three';
 import { createRandom } from '../geometry/noise';
+import type { Corner, Zone } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { Happening } from '../match/happenings';
 import { Bursts } from './bursts';
-import { Puffs, type PuffLook } from './puffs';
+import { Puffs, type Colour, type PuffLook } from './puffs';
 
 /** What comes up from the paving when somebody lands on it. */
 const DUST: PuffLook = {
@@ -12,6 +13,9 @@ const DUST: PuffLook = {
 };
 /** How fast something has to come down for the dust to rise, in metres a second, and how many puffs each metre a second more is good for. */
 const RAISES = { from: 0.5, perSpeed: 4 };
+
+/** A man as the air knows him: how wet he is, from 0 to 1, and what colour he wears where. */
+export interface Struck { wet: number; wears: (zone: Zone) => Colour }
 
 /** Everything the fight throws into the air: what a blow knocks off a man, and the dust of the square. */
 export class Air {
@@ -35,15 +39,16 @@ export class Air {
     this.bursts.advance(seconds);
   }
 
-  /** `wet` is how wet he is who has been hit, from 0 to 1. */
-  stir(news: Happening, wet: number): void {
-    switch (news.what) {
-      case 'landed': return this.bursts.land(news, news.force, wet);
-      case 'guarded': return this.bursts.guard(news);
-      case 'knocked-out': return this.bursts.land(news, 'last', wet);
-      case 'came-down': return this.raise(news.at, news.speed, 0.14);
-      case 'hit-the-floor': return this.raise(news.at, news.speed * (news.zone === 'chest' || news.zone === 'belly' ? 2.2 : 1), 0.2);
-    }
+  /** A blow has got to somebody. */
+  strike(news: Extract<Happening, { on: Corner }>, { wet, wears }: Struck): void {
+    if (news.what === 'guarded') this.bursts.guard(news);
+    else this.bursts.land(news, news.what === 'landed' ? news.force : 'last', wet, wears(news.zone));
+  }
+
+  /** Somebody, or a foot of his, has come down on the paving. */
+  comeDown(news: Extract<Happening, { what: 'came-down' | 'hit-the-floor' }>): void {
+    if (news.what === 'came-down') this.raise(news.at, news.speed, 0.14);
+    else this.raise(news.at, news.speed * (news.zone === 'chest' || news.zone === 'belly' ? 2.2 : 1), 0.2);
   }
 
   /** Dust rolls out along the floor from under whatever came down there. */

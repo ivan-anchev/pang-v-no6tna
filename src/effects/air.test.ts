@@ -7,52 +7,69 @@ import { Air } from './air';
 
 const HERE: Vec3 = [0.4, 1.6, 0];
 const FRAME = 1 / 60;
+const BLUE = [0.2, 0.3, 0.5] as const;
 
-/** What is in the air `after` so many seconds: where each drop is, and how many puffs. */
+/** What is in the air `after` so many seconds: where each drop is and how thick, how many fibres, and how many puffs. */
 function airAfter(what: 'landed' | 'guarded', { force = 'heavy', zone = 'head', way = [1, 0, 0], after = 0.05 }: { force?: Force; zone?: Zone; way?: Vec3; after?: number } = {}) {
   const air = new Air();
-  air.stir({ what, time: 0, by: 0, on: 1, zone, force, height: 'high', at: HERE, way, damage: 5, guarded: what === 'guarded', inARow: 1 }, 0);
+  air.strike({ what, time: 0, by: 0, on: 1, zone, force, height: 'high', at: HERE, way, damage: 5, guarded: what === 'guarded', inARow: 1 }, { wet: 0, wears: () => BLUE });
   for (let time = 0; time < after; time += FRAME) air.advance(FRAME);
-  const drops: Vec3[] = [];
-  let puffs = 0;
+  const drops: { at: Vec3; radius: number }[] = [];
+  let [puffs, fibres] = [0, 0];
   air.object.traverse((part) => {
     if (!(part instanceof Mesh) || !(part.geometry instanceof InstancedBufferGeometry)) return;
     const { instanceCount } = part.geometry;
     if (part.layers.isEnabled(AIR)) puffs += instanceCount;
+    else if (part.name === 'lint') fibres = instanceCount;
     else {
-      const placed = part.geometry.getAttribute('aDrop');
-      for (let i = 0; i < instanceCount; i++) drops.push([placed.getX(i), placed.getY(i), placed.getZ(i)]);
+      const from = part.geometry.getAttribute('aFrom');
+      for (let i = 0; i < instanceCount; i++) drops.push({ at: [from.getX(i), from.getY(i), from.getZ(i)], radius: from.getW(i) });
     }
   });
-  return { drops, puffs };
+  return { drops, puffs, fibres };
 }
 
 describe('what a blow throws into the air', () => {
   it('a heavy one to the face throws some three times as much sweat as a light one', () => {
     const [light, heavy] = [airAfter('landed', { force: 'light' }), airAfter('landed')].map(({ drops }) => drops.length);
-    expect(light).toBeGreaterThan(100);
+    expect(light).toBeGreaterThan(300);
     expect(heavy! / light!).toBeGreaterThan(2.5);
   });
 
-  it('sweat flies the way the blow went, further than a head is wide', () => {
+  it('sweat leaves the far side of the head the way the blow went, and hardly any comes back', () => {
     for (const to of [1, -1]) {
-      const along = airAfter('landed', { way: [to, 0, 0], after: 0.1 }).drops.map(([x]) => (x - HERE[0]) * to);
-      expect(along.reduce((sum, each) => sum + each) / along.length).toBeGreaterThan(0.08);
-      expect(Math.max(...along)).toBeGreaterThan(0.35);
+      const along = airAfter('landed', { way: [to, 0, 0], after: 0.1 }).drops.map(({ at }) => (at[0] - HERE[0]) * to);
+      expect(Math.max(...along)).toBeGreaterThan(0.6);
+      expect(along.filter((each) => each < -0.05).length / along.length).toBeLessThan(0.01);
     }
   });
 
-  it('one to the body beats dust out of his clothes, and shakes less sweat off him than one to the face', () => {
-    const { drops, puffs } = airAfter('landed', { zone: 'chest' });
-    expect(drops.length).toBeGreaterThan(100);
-    expect(drops.length).toBeLessThan(airAfter('landed').drops.length);
-    expect(puffs).toBeGreaterThan(airAfter('landed', { zone: 'chest', force: 'light' }).puffs * 3);
+  it('most drops are too fine to see one by one, and a few are big', () => {
+    const radii = airAfter('landed').drops.map(({ radius }) => radius).sort((one, other) => one - other);
+    expect(radii[Math.floor(radii.length / 2)]).toBeLessThan(0.0005);
+    const big = radii.filter((radius) => radius > 0.0015).length;
+    expect(big).toBeGreaterThan(3);
+    expect(big / radii.length).toBeLessThan(0.05);
   });
 
-  it('a guard gives off no sweat wherever it is hit, and less dust than a hit, for not as long', () => {
-    for (const zone of ['head', 'chest'] as const) expect(airAfter('guarded', { zone }).drops).toHaveLength(0);
+  it('mist is gone within a quarter of a second', () => {
+    expect(airAfter('landed', { after: 0.05 }).puffs).toBeGreaterThan(0);
+    expect(airAfter('landed', { after: 0.25 }).puffs).toBe(0);
+  });
+
+  it('one to the body beats haze and fibres out of his clothes, and shakes little sweat off him', () => {
+    const { drops, puffs, fibres } = airAfter('landed', { zone: 'chest' });
+    const light = airAfter('landed', { zone: 'chest', force: 'light' });
+    expect(puffs).toBeGreaterThan(light.puffs * 3);
+    expect(fibres).toBeGreaterThan(light.fibres * 3);
+    expect(drops.length).toBeLessThan(airAfter('landed').drops.length / 5);
+    expect(airAfter('landed').fibres).toBe(0);
+  });
+
+  it('a guard gives off no sweat and no fibres wherever it is hit, and less dust than a hit, for not as long', () => {
+    for (const zone of ['head', 'chest'] as const) expect(airAfter('guarded', { zone })).toMatchObject({ drops: [], fibres: 0 });
     expect(airAfter('guarded', { zone: 'chest' }).puffs).toBeLessThan(airAfter('landed', { zone: 'chest' }).puffs);
     expect(airAfter('guarded', { zone: 'chest', after: 0.55 }).puffs).toBe(0);
-    expect(airAfter('landed', { zone: 'chest', after: 0.55 }).puffs).toBeGreaterThan(3);
+    expect(airAfter('landed', { zone: 'chest', after: 0.55 }).fibres).toBeGreaterThan(5);
   });
 });

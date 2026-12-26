@@ -3,7 +3,8 @@ import type { Fighter } from '../character';
 import { CORNERS, type Pair } from '../fight/presence';
 import { Listener } from '../match/happenings';
 import type { MatchView } from '../match/match';
-import { Air } from './air';
+import { Air, type Struck } from './air';
+import { clothColours } from './cloth-of';
 import { Condition } from './condition';
 import { Scuffs } from './scuffs';
 import { SkinMarks } from './skin-marks';
@@ -13,6 +14,7 @@ export class Effects {
   private readonly air = new Air();
   private readonly marks: Pair<SkinMarks>;
   private readonly scuffs: Pair<Scuffs>;
+  private readonly wears: Pair<Struck['wears']>;
   private readonly listener = new Listener();
   private match: MatchView | null = null;
   private conditions: Pair<Condition> = freshMen();
@@ -20,6 +22,7 @@ export class Effects {
   /** Before anybody has been drawn, as it adds to what their skin and their clothes are made of. */
   constructor(fighters: Pair<Fighter>) {
     this.marks = [new SkinMarks(fighters[0]), new SkinMarks(fighters[1])];
+    this.wears = [clothColours(fighters[0]), clothColours(fighters[1])];
     this.scuffs = [new Scuffs(fighters[0]), new Scuffs(fighters[1])];
   }
 
@@ -41,7 +44,8 @@ export class Effects {
     for (const each of news) {
       if (each.what === 'landed') this.marks[each.on].strike(each.at, each.zone, each.force);
       if (each.what === 'hit-the-floor') this.scuffs[each.by].hitTheFloor(each.zone, each.speed);
-      this.air.stir(each, 'on' in each ? this.conditions[each.on].wet : 0);
+      if ('on' in each) this.air.strike(each, { wet: this.conditions[each.on].wet, wears: this.wears[each.on] });
+      if (each.what === 'came-down' || each.what === 'hit-the-floor') this.air.comeDown(each);
     }
     for (const corner of CORNERS) {
       const condition = this.conditions[corner];
