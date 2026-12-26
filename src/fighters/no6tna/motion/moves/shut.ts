@@ -38,9 +38,9 @@ export const SHUT_LOW: Pose = {
   neckTurn: [0.14, 0.18, 0],
   headTurn: [0.02, 0.14, -0.06],
   shoulderR: [0.2, 0.1, 0],
-  wristL: [0.05, 1.15, 0.3],
+  wristL: [0.05, 1.15, 0.325],
   elbowL: [0.35, -1, 0],
-  upperArmR: [1.95, -0.13, 0.59],
+  upperArmR: [1.95, -0.1, 0.59],
   forearmR: [1.87, 0.5, 0],
   handR: [0.15, 0, 0],
   openR: [0.5, 0, 0],
@@ -66,5 +66,5 @@ const givingWay = (base: Pose, share: number, push: number, seconds: number): Re
 
 export const SHUT_REELS = {
   'shut-light': { standing: givingWay(SHUT, 0.85, 0.22, 0.3), low: givingWay(SHUT_LOW, 0.7, 0.18, 0.3) },
-  'shut-heavy': { standing: givingWay(SHUT, 1.5, 0.45, 0.42), low: givingWay(SHUT_LOW, 1.2, 0.36, 0.42) },
+  'shut-heavy': { standing: givingWay(SHUT, 1.5, 0.4, 0.42), low: givingWay(SHUT_LOW, 1.2, 0.36, 0.42) },
 };

@@ -1,6 +1,7 @@
 import type { Effect } from '../../fight/exchange';
 import type { Force, Height, Zone } from '../../fight/presence';
 import type { Vec3 } from '../../geometry/sdf';
+import { add } from '../../geometry/vec';
 import type { Channel, PartialPose, Pose } from '../rig/pose';
 import type { Stance } from './act';
 import { footsteps, type Course } from './courses';
@@ -85,6 +86,25 @@ export function drawnOut(reeling: Reeling, seconds: number): Reeling {
   if (seconds <= reeling.duration) return reeling;
   const rate = (reeling.duration - THROWN_FOR) / (seconds - THROWN_FOR);
   return { ...reeling, duration: seconds, sample: (time) => reeling.sample(time <= THROWN_FOR ? time : THROWN_FOR + (time - THROWN_FOR) * rate) };
+}
+
+/** Hips this low, in metres, are where every fall takes them, whatever he fell from. */
+const ON_THE_FLOOR = 0.22;
+/** How often to look for when they get there, in seconds. */
+const LOOKS = 0.02;
+
+/** The same fall for a man it finds `lower` metres nearer the floor than on his feet: his hips go down from there and never come up to where a standing man's would be. */
+export function fromLower(fall: Reeling, standing: number, lower: number): Reeling {
+  let lands = 0;
+  while (lands < fall.duration && fall.sample(lands).hips[1] > ON_THE_FLOOR) lands += LOOKS;
+  const share = Math.max(0, 1 - lower / (standing - ON_THE_FLOOR));
+  const nearer = (height: number) => (height > ON_THE_FLOOR ? ON_THE_FLOOR + (height - ON_THE_FLOOR) * share : height);
+  return { ...fall, sample: (time) => {
+    const pose = fall.sample(time);
+    if (time >= lands) return pose;
+    const down: Vec3 = [0, nearer(pose.hips[1]) - pose.hips[1], 0];
+    return { ...pose, hips: add(pose.hips, down), wristL: add(pose.wristL, down) };
+  } };
 }
 
 /** What a blow of full strength adds to how he stands: one straight at him, one going to his left, and one from above. One the other way does the opposite. */

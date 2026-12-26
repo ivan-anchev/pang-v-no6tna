@@ -33,6 +33,8 @@ export interface Contestant extends Combatant {
   readonly canGuard: boolean;
   /** Whether a blow keeps him from doing anything. */
   readonly isReeling: boolean;
+  /** Whether he has just thrown a whole string of quick punches and can do nothing until he has got his breath back. */
+  readonly isSpent: boolean;
   /** Whether he is off the floor, or about to be. */
   readonly isAloft: boolean;
   /** Whether a blow has taken him off his feet and he isn't back on them. */

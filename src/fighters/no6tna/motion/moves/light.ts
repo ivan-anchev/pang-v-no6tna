@@ -107,7 +107,7 @@ const punchFrom = (base: Pose, reach: Pose, onTheWay: readonly Key[] = []) => {
 
 /** From his cheek to the other man's face and back, his fist stays on its own side of the other's guard. */
 const ON_ITS_SIDE: readonly Key[] = [
-  { time: 0.043, pose: { upperArmR: [1.11, -0.195, 0.615], forearmR: [1.475, 0.275, 0] } },
+  { time: 0.043, pose: { upperArmR: [1.02, -0.305, 0.535], forearmR: [1.535, 0.26, 0] } },
   { time: 0.066, pose: { upperArmR: [0.955, 0.04, 0.64], forearmR: [1.015, -0.525, 0] } },
   { time: 0.152, pose: { upperArmR: [1.1, 0.12, 0.64], forearmR: [0.5, -0.6, 0] } },
 ];
@@ -117,7 +117,7 @@ const LOW_LUNGE = { ...LUNGE, thrown: 0.088, lands: 0.1, hips: 0.08, foot: 0.09,
 
 /** Down past his own ribs first, so that it goes in below the other man's elbows, and home the same way. */
 const UNDER_HIS_GUARD: readonly Key[] = [
-  { time: 0.045, pose: { upperArmR: [1.2, -0.6, 0.05], forearmR: [1.5, 0.59, 0] } },
+  { time: 0.045, pose: { upperArmR: [1.41, -0.73, 0.21], forearmR: [1.6, 0.41, 0] } },
   { time: 0.068, pose: { upperArmR: [1.21, -0.32, 0.51], forearmR: [1.05, 0.46, 0] } },
   { time: 0.18, pose: { upperArmR: [0.89, -0.81, 0.69], forearmR: [1.29, 0.53, 0] } },
 ];
@@ -136,9 +136,12 @@ const STRAIGHT: Act = {
   footwork: { standing: leansInto(createLunge(GUARD, LUNGE), LUNGE.hips, strikesFrom('light', 'standing') - LUNGE.hips), low: leansInto(createLunge(CROUCHED, LOW_LUNGE), LOW_LUNGE.hips, strikesFrom('light', 'low') - LOW_LUNGE.hips) },
 };
 
+/** It lands as it swings across him, a little after his arm is as long as it gets, in seconds from its start. */
+const HOOK_IS_THROUGH = 0.145;
+
 /** A straight at his face, one to the body as his guard goes up, and a hook as it comes down. Only on his feet: elsewhere they are all the same. */
 export const LIGHTS: Combination = [
   STRAIGHT,
   { ...STRAIGHT, standing: punchFrom(GUARD, BODY_REACH, UNDER_HIS_GUARD) },
-  { ...STRAIGHT, standing: punchFrom(GUARD, HOOK_REACH, ROUND_HIS_GUARD) },
+  { ...STRAIGHT, standing: { ...punchFrom(GUARD, HOOK_REACH, ROUND_HIS_GUARD), spentBy: HOOK_IS_THROUGH } },
 ];

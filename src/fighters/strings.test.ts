@@ -23,17 +23,17 @@ describe.each(Object.entries(MEN))('a string of quick punches by %s', (_, corner
     expect(apartIn(match)).toBeGreaterThan(RANGE.light.standing.onTheSpot);
   });
 
-  it.each([1.05, 1.2])('gives him his guard back before the next one, however he is pressed, from %s m', (apart) => {
+  it.each([1.05, 1.2])('gives him his guard back before the next one, with nowhere to go and however he is pressed, from %s m', (apart) => {
     const pressing = playing((time) => ({ walk: 'towards', presses: every(time, TAPS) ? ['light'] : [] }));
     const match: Match = matchOf(corner, pressing, playing(() => (match.blows.length > 0 ? { walk: 'away' } : {})));
-    toRound(match, corner, { apart });
+    toRound(match, corner, { apart, middle: corner === 0 ? 3.4 : -3.4, side: corner === 0 ? 'left' : 'right' });
     letPass(match, 4);
     expect(match.blows.length).toBeGreaterThan(STRING);
     expect(match.blows.slice(STRING).every(({ guarded }) => guarded)).toBe(true);
   });
 
   it('puts him on the floor if it ends in a heavy one', () => {
-    const presses: [number, Press][] = [[0, 'light'], [0.22, 'light'], [0.4, 'heavy']];
+    const presses: [number, Press][] = [[0, 'light'], [0.2, 'light'], [0.3, 'heavy']];
     const match = matchOf(corner, playing((time) => ({ presses: presses.filter(([at]) => isAt(time, at)).map(([, press]) => press) })));
     toRound(match, corner, { apart: 1.05 });
     until(match, () => match.men[other].isDown, 2);
@@ -41,7 +41,7 @@ describe.each(Object.entries(MEN))('a string of quick punches by %s', (_, corner
   });
 
   it.each(['standing', 'crouching'] as const)('leaves a man it knocks out in a heap where he stood, %s', (held) => {
-    const match = matchOf(corner, playing((time) => ({ presses: isAt(time, 0.1) ? ['light'] : [] })), playing(() => ({ crouch: held === 'crouching' })));
+    const match = matchOf(corner, playing((time) => ({ crouch: held === 'crouching', presses: isAt(time, 0.1) ? ['light'] : [] })), playing(() => ({ crouch: held === 'crouching' })));
     toRound(match, corner, { apart: 1.05 });
     letPass(match, 0.09);
     match.health[other] = 1;

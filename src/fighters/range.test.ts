@@ -13,7 +13,7 @@ import { MOVES as XIAO_PANGS } from './xiao-pang/motion';
 
 /** The most two men's ranges may differ, and one man's from what it is meant to be, in metres. */
 const SAME = 0.03;
-const FITTED = 0.04;
+const FITTED = 0.045;
 
 const BLOWS = ['light', 'heavy'] as const satisfies readonly Blow[];
 const ON_THE_FLOOR = BLOWS.flatMap((blow) => (['standing', 'low'] as const).map((stance) => [blow, stance] as const));

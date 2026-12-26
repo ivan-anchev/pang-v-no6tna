@@ -212,6 +212,10 @@ export class Figure implements Combatant {
     return this.animator.doing.legs === 'reel' && !this.animator.isFree;
   }
 
+  get isSpent(): boolean {
+    return this.animator.isSpent;
+  }
+
   get isAloft(): boolean {
     return this.animator.isAloft;
   }
@@ -396,10 +400,12 @@ export class Figure implements Combatant {
   }
 
   /** A blow snaps back off the other man, except a heavy one thrown on his feet or in the air that nothing has stopped: that goes on through where he was. */
-  land({ kind }: Effect): void {
+  land(effect: Effect): void {
+    const { kind } = effect;
     const { hands, stance, time, turn } = this.animator.underway;
     if (hands !== 'light' && hands !== 'heavy') this.animator.cutLeapShort(kind === 'guards');
     else if (hands === 'light' || stance === 'low' || kind === 'guards') this.animator.pullBack(courseOf(this.blowsNow[hands], { turn, stance }).backFrom(time));
+    if (kind === 'reels' && effect.shoves) this.animator.catchBreath();
     this.hasMoved();
   }
 

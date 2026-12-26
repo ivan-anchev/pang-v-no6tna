@@ -6,7 +6,7 @@ import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
 import type { Step } from './box-step';
 import type { Ending, MoveSet } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
-import { drawnOut, type Reel, type Reeling } from './reel';
+import { drawnOut, fromLower, type Reel, type Reeling } from './reel';
 import { Remembered } from './remembered';
 import { shuffleBack } from './shuffle';
 import type { Stride } from './stride';
@@ -32,10 +32,7 @@ export interface Held {
 const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3, drawn: 0.3, enters: 0.3 };
 
 /** How much further back a man's head is than the rest of him after a blow, in metres. */
-const HEAD_GOES_BACK = 0.12;
-
-/** How much of a blow has to go the way he faces to throw him that way. One that swings round at him from the side goes a little either way, and always throws him back. */
-const FROM_BEHIND = 0.3;
+const HEAD_GOES_BACK = 0.2;
 
 /** Too little of a step to be worth taking. */
 const LEAST_STEP = 0.004;
@@ -185,8 +182,8 @@ export class LegsLayer {
       this.struckFrom = this.stance;
       this.play('strike', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)));
     } else if (isInPlace(this.current) || this.current === 'reel') this.play(this.stance === 'low' ? 'crouch' : 'stand', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)));
-    // Held back, he stops for it, at whichever end of the step he is nearer to.
-    else if (this.current === 'walk-back') this.play('stand', () => this.steppingInto(footwork), nearerEndOf(this.move.travel));
+    // Walking, he stops for it, at whichever end of the step he is nearer to.
+    else if (this.current === 'walk-back' || this.current === 'walk-forward') this.play('stand', () => this.steppingInto(footwork), nearerEndOf(this.move.travel));
   }
 
   /** Stops the steps of a strike where they are, and goes on with them from `time`. */
@@ -307,14 +304,14 @@ export class LegsLayer {
     return (this.move === forward || this.move === back) && this.shareOf(this.move.travel, this.standsAt + this.move.travel) === 1;
   }
 
-  /** Thrown the way the blow goes, as far as there is room for. From the floor he is free just before he can be hit again. */
+  /** Thrown away from the other man, as far as there is room for: even by a fist that was already on its way back. From the floor he is free just before he can be hit again. */
   private reelingBack({ push, create }: Reel, way: Vec3, rise: number, stun?: number): Reeling {
-    const thrown = way[2] > FROM_BEHIND ? push : -push;
+    const thrown = this.other < this.standsAt ? push : -push;
     const reeling = create(thrown * this.shareOf(thrown, this.standsAt), way, Math.max(0, rise));
     this.downUntil = reeling.downUntil;
     if (this.downUntil > 0) {
       this.freeFrom = this.downUntil - GUARDS_FIRST;
-      return reeling;
+      return rise < 0 ? fromLower(reeling, this.moves.guard.hips[1], -rise) : reeling;
     }
     this.freeFrom = stun ?? reeling.duration;
     return drawnOut(reeling, this.freeFrom);

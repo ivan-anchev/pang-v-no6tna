@@ -66,7 +66,8 @@ interface Sight {
   away: Facing;
   /** The blow the other man has on its way, or is pulling back. */
   thrown: { force: Force; height: Height; coming: boolean } | null;
-  smokes: boolean;
+  /** Whether he can do nothing just now: he is on his smoke, or out of breath after a string. */
+  isOpen: boolean;
   isDown: boolean;
   isAloft: boolean;
 }
@@ -78,6 +79,8 @@ const [CLOSE, NEAR, SAFE] = [1.15, 1.62, 2.3];
 /** How much of what it remembers of his quick punches is left by the next look, and how long it covers up for a whole string of them, in seconds. */
 const FORGETS = 0.5 ** ((LOOKS_EVERY * STEP) / 1.5);
 const OUTLASTS = 0.5;
+/** How much it leans towards what beats quick punches once it expects nothing else. */
+const MEETS = 12;
 /** It minds blows from no further off than this. */
 const MINDS = 1.9;
 
@@ -91,6 +94,8 @@ export class Computer implements Driver {
   /** Seconds left of the first beat of the plan. */
   private left = 0;
   private beat: Beat = { lasts: 0 };
+  /** The last time it covered up. */
+  private cover: Beat | null = null;
   /** What it holds down for that. */
   private holds: Held = NOTHING.held;
   /** What it has seen of the other man and already made up its mind about. */
@@ -120,7 +125,7 @@ export class Computer implements Driver {
     this.sights.push({
       apart: Math.abs(match.men[corner].place - other.place), away: sideOf(corner, match.men) === 1 ? 'right' : 'left',
       thrown: other.thrown && { force: other.thrown.force, height: other.thrown.height, coming: other.thrown.coming },
-      smokes: other.doing.hands === 'trick', isDown: other.isDown, isAloft: other.isAloft,
+      isOpen: other.doing.hands === 'trick' || (other.isSpent && !other.isReeling), isDown: other.isDown, isAloft: other.isAloft,
     });
     const looksBehind = Math.ceil(this.skill.sees / (LOOKS_EVERY * STEP));
     if (this.sights.length > looksBehind + 1) this.sights.shift();
@@ -128,17 +133,22 @@ export class Computer implements Driver {
   }
 
   /** Drops what it was about to do when it sees a blow coming, or the other man wide open. */
-  private react({ thrown, apart, smokes }: Sight): void {
+  private react({ thrown, apart, isOpen }: Sight): void {
     const comes = !!thrown?.coming && apart < MINDS;
     this.quickOnes *= FORGETS;
     if (comes && !this.sawBlow) {
-      if (this.chance(this.skill.guards + this.expects)) this.guard(thrown.height);
+      if (this.isCovering || this.chance(this.skill.guards + this.expects)) this.guard(thrown.height);
       if (thrown.force === 'light') this.quickOnes++;
     }
     this.sawBlow = comes;
-    const open = apart < NEAR && (smokes || (!!thrown && !thrown.coming));
-    if (open && !this.sawOpening && this.chance(this.skill.punishes)) this.start(apart < CLOSE ? this.string() : [{ press: 'heavy', walk: 'in', lasts: 0.4 }]);
+    const open = apart < NEAR && (isOpen || (!!thrown && !thrown.coming && !(this.isCovering && thrown.force === 'light')));
+    if (open && !this.sawOpening && this.chance(this.skill.punishes + this.expects)) this.start(apart < CLOSE ? this.string() : [{ press: 'heavy', walk: 'in', lasts: 0.4 }]);
     this.sawOpening = open;
+  }
+
+  /** Whether it has its guard up against what it saw coming: it keeps it there for the rest of a string. */
+  private get isCovering(): boolean {
+    return this.beat === this.cover && this.left > 0;
   }
 
   /** How much more it reckons with another quick punch than it would with a stranger's. */
@@ -149,8 +159,14 @@ export class Computer implements Driver {
   /** Covers up. Whoever keeps throwing the same punch gets it back as soon as his string is over. */
   private guard(height: Height): void {
     const low = this.chance(this.skill.readsHeight) ? height === 'low' : height !== 'low';
-    const covers: Beat = { walk: 'out', crouch: low, lasts: 0.3 + 0.15 * this.random() };
-    this.start(this.chance(this.expects) ? [{ ...covers, lasts: OUTLASTS }, { press: 'heavy', walk: 'in', lasts: 0.45 }] : [covers]);
+    this.cover = { walk: 'out', crouch: low, lasts: 0.3 + 0.15 * this.random() };
+    this.start(this.chance(this.expects) ? this.outlast(low) : [this.cover]);
+  }
+
+  /** Covers up for a whole string, and hits back while he is out of breath. */
+  private outlast(low = false): Beat[] {
+    this.cover = { walk: 'out', crouch: low, lasts: OUTLASTS };
+    return [this.cover, { press: 'heavy', walk: 'in', lasts: 0.45 }];
   }
 
   /** Goes on with its plan, or makes a new one. Returns what it presses now. */
@@ -199,7 +215,8 @@ export class Computer implements Driver {
     if (apart > CLOSE) {
       return this.pick([
         [1.2, () => [{ walk: 'in', lasts: 0.1 + 0.12 * this.random() }]],
-        [temper.heavy * 1.4, () => [{ press: 'heavy', walk: 'in', lasts: 0.45 }, pause]],
+        // He has to come nearer for a quick one, so it meets him on his way.
+        [temper.heavy * 1.4 + this.expects * MEETS, () => [{ press: 'heavy', walk: 'in', lasts: 0.45 }, pause]],
         [temper.sweep, () => [{ crouch: true, lasts: 0.08 }, { press: 'heavy', crouch: true, lasts: 0.35 }, pause]],
         [temper.jumpIn * 0.5, () => this.jumpIn()],
         [temper.backOff * 0.8, () => [{ walk: 'out', lasts: 0.2 + 0.25 * this.random() }]],
@@ -207,6 +224,7 @@ export class Computer implements Driver {
       ]);
     }
     return this.pick([
+      [this.expects * MEETS, () => this.outlast()],
       [temper.quick * 2, () => [...this.string(), pause]],
       [temper.heavy * 0.7, () => [{ press: 'heavy', lasts: 0.45 }, pause]],
       [temper.sweep * 0.8, () => [{ crouch: true, lasts: 0.08 }, { press: 'heavy', crouch: true, lasts: 0.35 }, pause]],

@@ -95,6 +95,11 @@ export class Animator {
     return this.legs.isFree && this.hands.isFree;
   }
 
+  /** Whether he has to get his breath back after a string before he can do anything else. */
+  get isSpent(): boolean {
+    return this.hands.isSpent;
+  }
+
   /** Whether he is off the floor, or about to be. */
   get isAloft(): boolean {
     return this.legs.untilLanding > 0;
@@ -173,6 +178,11 @@ export class Animator {
   pullBack(time: number): void {
     this.legs.cutTo(time);
     this.hands.cutTo(time);
+  }
+
+  /** His string has sent the other man out of reach: he has to get his breath back before he can do anything else. */
+  catchBreath(): void {
+    this.hands.catchBreath();
   }
 
   /** The foot of his leap has hit the other man, or been `caught` on his guard, which leaves him nothing to do but find his feet. */

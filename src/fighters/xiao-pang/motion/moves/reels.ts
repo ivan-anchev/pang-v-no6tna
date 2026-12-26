@@ -66,14 +66,14 @@ const headHeavy: Reel = {
 };
 
 const WINCED: Knock = {
-  straight: { hips: [0, -0.03, -0.1], hipsTurn: [0.17, 0, 0], torsoTurn: [0.38, 0, 0], neckTurn: [0.1, 0, 0], headTurn: [-0.04, 0, 0], shoulderL: [0.17, 0.2, 0], shoulderR: [0.17, 0.2, 0], face: [1.1, 0.8, 0], mouth: [0, 0.7, 0] },
+  straight: { hips: [0, -0.03, -0.05], hipsTurn: [0.12, 0, 0], torsoTurn: [0.26, 0, 0], neckTurn: [0.1, 0, 0], headTurn: [-0.04, 0, 0], shoulderL: [0.17, 0.2, 0], shoulderR: [0.17, 0.2, 0], face: [1.1, 0.8, 0], mouth: [0, 0.7, 0] },
   across: { torsoTurn: [0, 0.16, -0.14], hipsTurn: [0, 0.1, 0] },
 };
 const ELBOWS_IN: Vec3 = [1.5, -0.95, 0.4];
 
 /** His belly goes in, his shoulders jump up round his neck and his elbows close over the place. */
 const bodyLight = (base: Pose): Reel => ({
-  push: 0.1,
+  push: 0.06,
   create: (travel, way) => withHandOnChest(base, createRecoil(base, 0.3, [
     { time: 0.06, pose: knocked(base, WINCED, way) },
     { time: 0.09, pose: { upperArmR: ELBOWS_IN } },
