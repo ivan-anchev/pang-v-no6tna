@@ -19,12 +19,12 @@ const SHARES = { afar: 0.15, sparse: 0.05 };
  */
 const RIDGE = { steepness: 4, width: 0.012 };
 
-/** Leaves out what lies flat however the garment hangs. Its edges, seams and folds stay, all those of any of its `drapes`. */
+/** Leaves out what lies flat however the garment hangs. Its hems, seams and folds stay, all those of any of its `drapes`. */
 export function thinOut({ surface }: Garment, drapes: readonly Float32Array[]): Thinned {
   const cloth = surface.indices.filter((_, corner) => cornersAround(surface.indices, corner).every((v) => v < surface.outerCount));
   const hanging = drapes.map((drape) => placeSurface(surface, cloth, drape));
   const all = surface.indices.length / 3;
-  const [afar, sparse] = fewerTriangles(surface.indices, [...hanging, withSeamsRaised(surface)], [all * SHARES.afar, all * SHARES.sparse]);
+  const [afar, sparse] = fewerTriangles(surface.indices, [...hanging, withSeamsRaised(surface)], [all * SHARES.afar, all * SHARES.sparse], cloth);
   return { afar: afar!, sparse: sparse! };
 }
 

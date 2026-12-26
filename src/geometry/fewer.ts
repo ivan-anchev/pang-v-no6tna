@@ -1,9 +1,9 @@
 import type { Vec3 } from './sdf';
-import { collectEdges, vertexNormals } from './topology';
+import { collectEdges, vertexNormals, type Edge } from './topology';
 import { add, cross, dot, length, normalize, subtract } from './vec';
 
-/** How much an open edge counts against the surface beside it: nothing holds it in place but this. */
-const OPEN_EDGE = 4;
+/** How much a rim counts against the surface beside it: nothing holds it in place but this. */
+const RIM = 4;
 /** How far a triangle may face from where the surface faced at its corners before it counts as turned over, as a cosine. */
 const MOST_TURNED = 0.25;
 /** How much worse that is than lying as far off the surface as the triangle is large. */
@@ -17,9 +17,10 @@ type Triangle = readonly [number, number, number];
 /**
  * The same surface in ever fewer triangles, on some of its own vertices: once for each of `counts`, which go down. `shapes` are ways it
  * is bent, each with a place for every vertex. Triangles stay wherever any of them has a fold or an edge, and go first where all are flat.
+ * Where `outside`, some of the triangles, ends, the surface keeps an edge even if it goes on from there: a hem is turned in by so little that it would pass for flat.
  */
-export function fewerTriangles(indices: Uint32Array, shapes: readonly Float32Array[], counts: readonly number[]): Uint32Array[] {
-  const surface = new Shrinking(indices, shapes);
+export function fewerTriangles(indices: Uint32Array, shapes: readonly Float32Array[], counts: readonly number[], outside?: Uint32Array): Uint32Array[] {
+  const surface = new Shrinking(indices, shapes, [indices, ...(outside ? [outside] : [])].flatMap(openEdges));
   return counts.map((count) => {
     surface.shrinkTo(count);
     return surface.triangles;
@@ -46,12 +47,14 @@ class Shrinking {
   private readonly ages: Uint32Array;
   private readonly stirs: Uint32Array;
   private readonly errors: Errors;
+  /** The next vertices along the rim for each that is on one. */
+  private readonly alongRim = new Map<number, Set<number>>();
   /** Which way the surface faced at each vertex, in every shape. */
   private readonly facings: Float32Array[];
   private readonly queue = new Queue();
   private left: number;
 
-  constructor(indices: Uint32Array, private readonly shapes: readonly Float32Array[]) {
+  constructor(indices: Uint32Array, private readonly shapes: readonly Float32Array[], rims: readonly Edge[]) {
     this.corners = indices.slice();
     this.left = indices.length / 3;
     this.isThere = new Uint8Array(this.left).fill(1);
@@ -59,7 +62,8 @@ class Shrinking {
     [this.ages, this.stirs] = [new Uint32Array(vertices), new Uint32Array(vertices)];
     this.around = Array.from({ length: vertices }, () => new Set<number>());
     indices.forEach((v, corner) => this.around[v]!.add(Math.floor(corner / 3)));
-    this.errors = new Errors(indices, shapes);
+    this.errors = new Errors(indices, shapes, rims);
+    for (const { a, b } of rims) this.linkAlongRim(a, b);
     this.facings = shapes.map((shape) => vertexNormals(shape, indices));
     for (const { a, b } of collectEdges(indices).values()) this.consider(a, b);
   }
@@ -104,15 +108,15 @@ class Shrinking {
     return [...this.around[a]!].filter((t) => this.around[b]!.has(t));
   }
 
-  private isOnOpenEdge(v: number): boolean {
-    return this.neighbours(v).size !== this.around[v]!.size;
+  private linkAlongRim(a: number, b: number): void {
+    for (const [from, to] of [[a, b], [b, a]] as const) this.alongRim.set(from, (this.alongRim.get(from) ?? new Set()).add(to));
   }
 
-  /** Whether no triangles end up back to back, and what is on an open edge stays on it. */
+  /** Whether no triangles end up back to back, and what is on a rim stays on it. */
   private staysWhole({ gone, kept }: Merge): boolean {
     const others = this.neighbours(kept);
     const [across, triangles] = [[...this.neighbours(gone)].filter((v) => others.has(v)), this.shared(gone, kept)];
-    return across.length === triangles.length && (triangles.length === 1 || !this.isOnOpenEdge(gone));
+    return across.length === triangles.length && (this.alongRim.get(gone)?.has(kept) ?? true);
   }
 
   /** What it costs that triangles turn over, in every shape. Cloth that is crumpled up in one of them has some that do whatever is done, so it can't be ruled out. */
@@ -133,6 +137,7 @@ class Shrinking {
       this.around[kept]!.add(t);
     }
     this.around[gone]!.clear();
+    this.closeRim(gone, kept);
     this.errors.join(gone, kept);
     this.ages[gone]!++;
     this.ages[kept]!++;
@@ -142,24 +147,32 @@ class Shrinking {
       this.consider(v, kept);
     }
   }
+
+  /** Has the rim go on from `kept` to whatever came after `gone`. */
+  private closeRim(gone: number, kept: number): void {
+    for (const next of this.alongRim.get(gone) ?? []) {
+      this.alongRim.get(next)!.delete(gone);
+      if (next !== kept) this.linkAlongRim(next, kept);
+    }
+    this.alongRim.delete(gone);
+  }
 }
 
 /** How far a vertex would end up from the surface as it was, for each vertex and in every shape: the squared distances to all the planes that met there, weighed by how much surface lay in each. */
 class Errors {
   private readonly planes: Float64Array[];
 
-  constructor(indices: Uint32Array, private readonly shapes: readonly Float32Array[]) {
+  constructor(indices: Uint32Array, private readonly shapes: readonly Float32Array[], rims: readonly Edge[]) {
     this.planes = shapes.map((shape) => new Float64Array((shape.length / 3) * TERMS));
-    const open = [...collectEdges(indices).values()].filter(({ opposite }) => opposite.length === 1);
     shapes.forEach((shape, s) => {
       for (let t = 0; t < indices.length; t += 3) {
         const corners = triangleAt(indices, t);
         const facing = facingOf(shape, corners);
         this.addPlane(s, corners, facing, length(facing));
       }
-      for (const { a, b, opposite } of open) {
+      for (const { a, b, opposite } of rims) {
         const along = subtract(point(shape, b), point(shape, a));
-        this.addPlane(s, [a, b], cross(along, facingOf(shape, [a, b, opposite[0]!])), OPEN_EDGE * dot(along, along));
+        this.addPlane(s, [a, b], cross(along, facingOf(shape, [a, b, opposite[0]!])), RIM * dot(along, along));
       }
     });
   }
@@ -223,6 +236,7 @@ class Queue {
   }
 }
 
+const openEdges = (indices: Uint32Array) => [...collectEdges(indices).values()].filter(({ opposite }) => opposite.length === 1);
 const triangleAt = (indices: Uint32Array, first: number): Triangle => [indices[first]!, indices[first + 1]!, indices[first + 2]!];
 const point = (shape: Float32Array, v: number): Vec3 => [shape[v * 3]!, shape[v * 3 + 1]!, shape[v * 3 + 2]!];
 const sum = (numbers: readonly number[]) => numbers.reduce((total, each) => total + each, 0);
