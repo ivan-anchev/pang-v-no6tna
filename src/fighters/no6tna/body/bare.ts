@@ -52,8 +52,8 @@ function upSleeve(x: number, y: number, z: number): number {
 }
 const onTrunk = (x: number) => smoothstep(0.2, 0.18, Math.abs(x));
 
-/** The other sleeve sinks deep into him at his armpit as he raises that arm, so there he goes twice as far back. */
-const underSleeve = (up: number) => smoothstep(HIDES.from, HIDES.wholly, up) + smoothstep(0.08, 0.13, up);
+/** The other sleeve can be looked up into as he raises that arm: set back far, his arm would lie behind the far side of the sleeve there. It sinks deep into him at his armpit then, so further in he goes twice as far back. */
+const underSleeve = (up: number) => 0.2 * smoothstep(HIDES.from, HIDES.wholly, up) + 0.8 * smoothstep(0.05, 0.1, up) + smoothstep(0.08, 0.13, up);
 
 /** The rolled sleeve stands open round his shoulder, so a sudden step back would show there, as a dark pit in his skin: he goes back a little at its edge, and the rest of the way out of sight. */
 const underRoll = (up: number) => 0.2 * smoothstep(HIDES.from, HIDES.wholly, up) + 0.8 * smoothstep(0.01, 0.07, up);
@@ -76,7 +76,7 @@ const drawnIn: Sdf = (x, y, z) => {
   const inFront = smoothstep(-0.05, 0, z);
   const [near, deep] = x > 0 ? [0.066, 0.024] : [lerp(0.06, 0.032, inFront), lerp(0.012, 0.045, inFront)];
   const inShirt = y > 1.1 && out < 0 ? deep * smoothstep(near, near + 0.022, away) * Math.max(smoothstep(0, 0.03, up), onTrunk(x)) * smoothstep(0, 0.03, insideCollar(x, y, z)) : 0;
-  const inSleeve = x > 0 ? 0.034 * smoothstep(0.03, 0.05, up) : Math.max(0.017 * smoothstep(0.03, 0.1, up), 0.003 * smoothstep(-0.006, 0, up));
+  const inSleeve = x > 0 ? 0.034 * smoothstep(0.05, 0.1, up) : Math.max(0.017 * smoothstep(0.03, 0.1, up), 0.003 * smoothstep(-0.006, 0, up));
   return y > 1.1 ? Math.max(inShirt, inSleeve, 0.007 * smoothstep(0.03, 0, insideCollar(x, y, z))) : 0;
 };
 

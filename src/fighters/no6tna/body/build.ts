@@ -5,7 +5,7 @@ const J = BIND_JOINTS;
 
 const UPPER_CHEST = across('chest', 1.41, -0.017, 0.117, 0.1);
 
-/** His body in round shapes, for blows to land on and hair to lie on. Fitted to `standingBody`, within a centimetre nearly everywhere, and rather too thick than too thin. */
+/** His body in round shapes, for blows to land on and hair to lie on. Fitted to `standingBody`, within a centimetre nearly everywhere, and rather too thick than too thin: at the outside of his shoulders, which slope, by up to 3 cm. */
 export const BODY: readonly BodyPart[] = [
   across('hips', 0.93, 0.002, 0.068, 0.088),
   across('hips', 1.0, 0.012, 0.04, 0.108),
@@ -40,13 +40,13 @@ export const BODY: readonly BodyPart[] = [
  */
 export const UNDER_CLOTHES: readonly FleshPart[] = [
   ...BODY.filter((shape) => shape !== UPPER_CHEST && !/^(clavicle|upperArm)/.test(shape.bone)),
-  across('chest', 1.421, -0.016, 0.046, 0.091),
+  across('chest', 1.427, -0.025, 0.073, 0.085),
   ...bothSides((s) => [
-    stretched(`clavicle${s.name}`, `upperArm${s.name}`, s.at(-0.011, 1.493, -0.051), s.at(0.173, 1.466, -0.016), 0.037, 0.05),
-    part(`upperArm${s.name}`, s.at(0.208, 1.444, -0.026), s.at(0.382, 1.219, -0.011), 0.052, 0.033),
+    stretched(`clavicle${s.name}`, `upperArm${s.name}`, s.at(0.01, 1.51, -0.049), s.at(0.168, 1.459, -0.013), 0.03, 0.033),
+    part(`upperArm${s.name}`, s.at(0.215, 1.434, -0.02), s.at(0.383, 1.222, -0.013), 0.046, 0.037),
     // The back of his shoulder, his armpit and his breast.
-    stretched('chest', `upperArm${s.name}`, s.at(0.099, 1.425, -0.055), s.at(0.183, 1.457, -0.038), 0.062, 0.044),
-    stretched('chest', `upperArm${s.name}`, s.at(0.127, 1.304, -0.012), s.at(0.166, 1.379, -0.045), 0.039, 0.032),
-    stretched('chest', `upperArm${s.name}`, s.at(0.078, 1.4, 0.041), s.at(0.167, 1.411, 0.005), 0.044, 0.039),
+    stretched('chest', `upperArm${s.name}`, s.at(0.126, 1.418, -0.041), s.at(0.192, 1.45, -0.035), 0.048, 0.03),
+    stretched('chest', `upperArm${s.name}`, s.at(0.136, 1.299, -0.012), s.at(0.167, 1.379, -0.042), 0.03, 0.03),
+    stretched('chest', `upperArm${s.name}`, s.at(0.082, 1.386, 0.051), s.at(0.17, 1.414, 0.013), 0.042, 0.032),
   ]),
 ];

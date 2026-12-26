@@ -69,13 +69,13 @@ function torso(x: number, y: number, z: number): number {
   d = smin(d, taperedCapsule(x, y, z, 0, 1.17, 0.021, 0.071, 1.17, 0.015, 0.115, 0.111), 0.08);
   d = smin(d, taperedCapsule(x, y, z, 0, 1.05, 0.025, 0.076, 1.05, 0.015, 0.121, 0.115), 0.07);
   d = smin(d, taperedCapsule(x, y, z, 0, 0.88, 0.024, 0.093, 0.88, 0.012, 0.135, 0.13), 0.06);
-  return smin(d, taperedCapsule(x, y, z, 0.045, 1.492, -0.034, 0.17, 1.448, -0.015, 0.051, 0.067), 0.05);
+  return smin(d, taperedCapsule(x, y, z, 0.045, 1.492, -0.034, 0.17, 1.436, -0.013, 0.051, 0.063), 0.05);
 }
 
 /** A loose sleeve widens towards its hem; a rolled one is pulled tight over the shoulder. */
 function sleeve(x: number, y: number, z: number, ofLeft: boolean): number {
   const [top, bottom] = ofLeft ? [0.065, 0.067] : [0.064, 0.058];
-  return taperedCapsule(x, y, z, 0.165, 1.44, -0.014, ELBOW[0], ELBOW[1], ELBOW[2], top, bottom);
+  return taperedCapsule(x, y, z, 0.165, 1.432, -0.013, ELBOW[0], ELBOW[1], ELBOW[2], top, bottom);
 }
 
 /** Distance past the seam a sleeve is set in with. */
