@@ -14,6 +14,8 @@ export interface Addition {
   lands?: number;
   /** When it has lost its weight, in seconds, if his fist goes on out after that. */
   spentBy?: number;
+  /** From when on he is free for anything else, in seconds, if that is before it is over. */
+  freeFrom?: number;
   /** `carried` is that pose, and `untilLanding` how many seconds he is still in the air. Only what throws a leg there has to know them: everything else leaves his feet to his legs. */
   sample: (time: number, carried: Pose, untilLanding: number) => Pose;
 }

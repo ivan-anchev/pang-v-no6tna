@@ -104,9 +104,9 @@ export class HandsLayer {
     else if (this.current === 'trick') this.enter('guard');
   }
 
-  /** Whether he has his hands free for anything. In the middle of his trick he hasn't. */
+  /** Whether he has his hands free for anything. In the middle of his trick he hasn't until he has got out of it what there is. */
   get isFree(): boolean {
-    return this.current === 'guard' || this.isOutOfTheAir || (this.current === 'reel' && this.time >= this.freeFrom);
+    return this.current === 'guard' || this.time >= (this.addition.freeFrom ?? Infinity) || this.isOutOfTheAir || (this.current === 'reel' && this.time >= this.freeFrom);
   }
 
   /** Whether he is back on the floor from a jump in which he struck: that is the end of the blow. */

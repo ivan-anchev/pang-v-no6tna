@@ -64,6 +64,13 @@ export const IN_A_ROW = [1, 1, 0.8, 0.6, 0.5] as const;
 /** What a blow costs him who takes it on his guard. It never finishes him. */
 export const CHIPPED: Record<Force, number> = { light: 0, medium: 1, heavy: 2 };
 
+/**
+ * What a drag of smoke does for his next blow that touches the other man: he has so many seconds for it, and it takes off so many times as
+ * much, or as much as a counter does and a tenth more if it is one as well. A clean one lands like the next harder one, and a heavy one puts
+ * him on the floor, with a pause to see it by. A guard still stops it, but that costs him more of his health and sends him further back.
+ */
+export const CHARGED = { lasts: 8, damage: 1.5, onACounter: 0.1, freeze: 0.3, chips: 4, pushes: { light: 0.34, medium: 0.45, heavy: 0.6 } satisfies Record<Force, number> };
+
 /** No string goes on for ever: with so many blows in a row a light one sends him out of reach, and anything harder puts him on the floor, where nobody can hit him, and he gets up free. */
 export const STRING = 3;
 

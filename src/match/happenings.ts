@@ -1,6 +1,7 @@
 import type { Foot } from '../character/facing';
 import type { Corner, Force, Height, Zone } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
+import type { ChargeLost } from './charge';
 import type { Blow } from './match';
 
 /*
@@ -24,8 +25,8 @@ interface Touch extends Deed {
 export type Happening = { time: number } & News;
 
 export type News =
-  /** A fist or a foot is on its way out, whether it will land or not. */
-  | ({ what: 'thrown'; force: Force; height: Height; with: 'fist' | 'leg' } & Deed)
+  /** A fist or a foot is on its way out, whether it will land or not, `charged` if he has smoked for it. */
+  | ({ what: 'thrown'; force: Force; height: Height; with: 'fist' | 'leg'; charged: boolean } & Deed)
   /** It got through, or he took it on his guard. `on` is who, `zone` where on him, `way` which way it was going, and `damage` what it cost him. */
   | ({ what: 'landed' } & Blow)
   | ({ what: 'guarded' } & Blow)
@@ -39,6 +40,14 @@ export type News =
   | ({ what: 'came-down' } & Touch)
   /** A part of him hits the floor in a fall, and again if it bounces. They come in the order they get there. */
   | ({ what: 'hit-the-floor'; zone: Zone } & Touch)
+  /** He starts to pull on what he smokes, `at` his lips. */
+  | ({ what: 'drew' } & Deed)
+  /** A drag has given him more behind his next blow, `at` his lips as the smoke leaves them. Smoking again gives it to him afresh. */
+  | ({ what: 'charged' } & Deed)
+  /** That blow has touched the other man, `guarded` or not. It comes right after its `landed` or `guarded`. */
+  | ({ what: 'charge-spent' } & Blow)
+  /** It is gone without one, `at` the middle of him. */
+  | ({ what: 'charge-lost'; how: ChargeLost } & Deed)
   /** He starts to blow out smoke, `at` his lips. */
   | ({ what: 'smoked' } & Deed)
   /** It is his turn to show himself before the first round, `at` the place he stands in. */
