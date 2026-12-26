@@ -29,11 +29,8 @@ export const RANGE: Record<Blow, Record<Stance, Range>> = {
   },
 };
 
-/** How far off the other man has to be in the air, where he comes down at him from above, in metres. */
-const ROOM_IN_THE_AIR = 1.15;
-
-/** How far off the other man has to be for a blow to have room to go out, in metres: a quick one on the floor always has. */
-export const roomFor = (blow: Blow, stance: Stance): number => (stance === 'airborne' ? ROOM_IN_THE_AIR : blow === 'heavy' ? strikesFrom(blow, stance) : 0);
+/** How far off the other man has to be for a blow to have room to go out, in metres: a quick one always has, and so has one that comes down at him from the air. */
+export const roomFor = (blow: Blow, stance: Stance): number => (blow === 'heavy' && stance !== 'airborne' ? strikesFrom(blow, stance) : 0);
 
 /** How far off the other man has to be for a blow thrown on the spot to land well. */
 export const strikesFrom = (blow: Blow, stance: Stance): number => RANGE[blow][stance].onTheSpot - RANGE[blow][stance].sure;

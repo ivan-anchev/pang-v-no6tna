@@ -15,6 +15,9 @@ const [PRESSES_IN, GETS_PAST] = [0.05, 0.15];
 /** From contact until what he struck with is back, in seconds. */
 const LASTS = 0.45;
 
+/** Steps of a match in one picture of a screen. */
+const PICTURE = 4;
+
 const PRESSED = 0.3;
 const jumpsInWith = (press: Press, after: number) => (time: number): Plays => ({ presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.05 + after) ? [press] : [] });
 const throws = (press: Press, crouch = false) => (time: number): Plays => ({ crouch, presses: isAt(time, PRESSED) ? [press] : [] });
@@ -53,10 +56,12 @@ describe.each(Object.keys(MEN) as (keyof typeof MEN)[])('%s up against the other
       toRound(match, corner, { apart: NEAREST + FISTS_PASS, side });
       const [man, other] = [match.men[corner] as Man, match.men[across(corner)] as Man];
       const struckWith = limbOf(man, blow);
-      let since: number | null = null;
+      let [since, steps]: [number | null, number] = [null, 0];
       letPass(match, 1.6, () => {
         if (match.blows.length === 0) return;
         since ??= match.phase.time;
+        // As often as a screen shows them.
+        if (++steps % PICTURE !== 1) return;
         const ago = match.phase.time - since;
         if (ago > LASTS || (other.isDown && ago > match.blows[0]!.held)) return;
         const [limb, body] = [bareFlesh(man, struckWith), bareFlesh(other, (bone) => !isArm(bone))];
