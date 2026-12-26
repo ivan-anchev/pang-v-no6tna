@@ -95,7 +95,7 @@ const GUARDED = 0.5;
 /** How much further a fist goes that comes up from down there, in metres: the other man's head snaps back further from it. */
 const DRIVES_ON = 0.03;
 /** All the way out, his fist in a light or up under a chin counts so much further than it is, in metres, which sets in over the last hundredth of a second: whatever looks as if it landed has. As it lands he brings it the rest of the way. */
-const NEARLY = { by: 0.05, within: 0.012 };
+const NEARLY = { by: 0.05, fromBelow: 0.025, within: 0.012 };
 /** What he has struck with gets this far into the other man before anything stops it, in metres. */
 const GIVES = 0.015;
 /** Between two looks at him it is held back by so much of what it is in too deep, which not all goes the way out, and by no more than so many metres, or he would jerk. */
@@ -568,7 +568,7 @@ export class Figure implements Combatant {
   private strikeAs(placed: (part: BodyPart) => Capsule): Strike | null {
     if (!this.striking) return null;
     const { id, force, height, time, when: { from, until, furthest }, parts } = this.striking;
-    const further = force !== 'light' && height !== 'rising' ? 0 : NEARLY.by * smoothstep(furthest - NEARLY.within, furthest, time);
+    const further = (force === 'light' ? NEARLY.by : height === 'rising' ? NEARLY.fromBelow : 0) * smoothstep(furthest - NEARLY.within, furthest, time);
     return { id, force, height, live: time >= from && time <= until, shapes: parts.map(placed), further };
   }
 

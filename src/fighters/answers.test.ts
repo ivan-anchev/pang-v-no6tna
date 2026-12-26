@@ -133,7 +133,7 @@ const BLOWS = {
   light: { apart: IN_REACH, crouch: false, press: 'light', 'Xiao Pang': { landed: 4, guarded: -2 }, No6tna: { landed: 6, guarded: 0 } },
   'low light': { apart: IN_REACH, crouch: true, press: 'light', 'Xiao Pang': { landed: 4, guarded: -2 }, No6tna: { landed: 6, guarded: 0 } },
   heavy: { apart: 1.4, crouch: false, press: 'heavy', 'Xiao Pang': { landed: 2, guarded: -6 }, No6tna: { landed: 4, guarded: -4 } },
-  'low heavy': { apart: 1.3, crouch: true, press: 'heavy', 'Xiao Pang': { landed: null, guarded: -14 }, No6tna: { landed: null, guarded: -11 } },
+  'low heavy': { apart: 1.3, crouch: true, press: 'heavy', 'Xiao Pang': { landed: null, guarded: -20 }, No6tna: { landed: null, guarded: -17 } },
 } as const;
 
 describe('who is free first', () => {
