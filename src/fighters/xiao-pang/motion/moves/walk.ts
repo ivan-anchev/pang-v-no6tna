@@ -1,31 +1,30 @@
 import { createBoxStep } from '../../../../character/motion/box-step';
 import { GUARD } from '../guard';
 
-/** He drives off the back foot, falls onto the lead one, and the back foot snaps up behind it on its toes. */
+/** Short heavy steps that shake him to the shoulders: they roll against his hips, and his fists are jogged a little late. */
 export const WALK_FORWARD = createBoxStep(GUARD, {
-  seconds: 0.3, step: 0.48, falls: 0.42, surge: 0.45, sink: 0.03, sway: 0.012, lean: 0.045,
-  feet: { footL: { from: 0, to: 0.5, lift: 0.055 }, footR: { from: 0.4, to: 0.97, lift: 0.03 } },
+  seconds: 0.26, step: 0.416, falls: 0.46, surge: 0.28, sink: 0.028, sway: 0.02, lean: 0.03,
+  feet: { footL: { from: 0, to: 0.46, lift: 0.05 }, footR: { from: 0.4, to: 0.88, lift: 0.034 } },
   turns: [
-    [0, { footTurnL: [0, 0, 0], footTurnR: [0, 0, 0] }],
-    [0.22, { footTurnL: [-0.22, 0.03, 0], hipsTurn: [0.05, -0.06, 0.02], torsoTurn: [0.05, 0.05, -0.012], headTurn: [-0.05, 0, 0] }],
-    [0.42, { footTurnR: [0.5, 0.02, 0] }],
-    [0.5, { footTurnL: [0, 0, 0], upperArmR: [0.04, -0.04, 0] }],
-    [0.74, { hipsTurn: [0.07, 0.06, -0.016], torsoTurn: [0.03, -0.04, 0.014], headTurn: [-0.05, 0, 0] }],
-    [0.98, { footTurnR: [0, 0, 0], upperArmR: [0, 0, 0] }],
+    [0, { footTurnL: [0, 0, 0], footTurnR: [0.1, 0, 0], shoulderL: [0, 0, 0], shoulderR: [0.03, 0, 0], forearmR: [0, 0, 0] }],
+    [0.2, { footTurnL: [-0.13, 0.03, 0], hipsTurn: [0.03, -0.09, 0.035], torsoTurn: [0.03, 0.11, -0.05], headTurn: [-0.03, -0.02, 0.02] }],
+    [0.3, { footTurnR: [0.45, 0.02, 0], upperArmR: [-0.05, 0.03, 0], shoulderL: [0.05, 0.03, 0] }],
+    [0.52, { footTurnL: [0, 0, 0], shoulderR: [-0.03, 0.02, 0], forearmR: [-0.11, 0, 0] }],
+    [0.66, { hipsTurn: [0.05, 0.07, -0.03], torsoTurn: [0.06, -0.08, 0.045], headTurn: [-0.07, 0.02, -0.02], upperArmR: [0.06, -0.05, 0], shoulderL: [-0.03, -0.02, 0] }],
+    [0.86, { footTurnR: [0.02, 0, 0], shoulderR: [0.05, 0, 0], forearmR: [0.07, 0, 0] }],
   ],
 });
 
-/** He pushes off the lead foot, the back one reaches behind him with its toe, and the lead heel is pulled in low. More upright than on the way in. */
+/** The same away from him, more upright, his eyes on the other man over his fists. */
 export const WALK_BACK = createBoxStep(GUARD, {
-  seconds: 0.31, step: -0.4, falls: 0.44, surge: 0.4, sink: 0.03, sway: -0.014, lean: -0.03,
-  feet: { footR: { from: 0, to: 0.5, lift: 0.045 }, footL: { from: 0.38, to: 0.97, lift: 0.032 } },
+  seconds: 0.27, step: -0.348, falls: 0.46, surge: 0.26, sink: 0.026, sway: -0.02, lean: -0.02,
+  feet: { footR: { from: 0, to: 0.46, lift: 0.04 }, footL: { from: 0.4, to: 0.88, lift: 0.036 } },
   turns: [
-    [0, { footTurnR: [0, 0, 0], upperArmR: [0, 0, 0], footTurnL: [0, 0, 0] }],
-    [0.24, { footTurnR: [0.45, 0, 0], hipsTurn: [-0.04, -0.07, -0.018], torsoTurn: [-0.07, 0.06, 0.016], headTurn: [0.06, 0, 0] }],
-    [0.42, { footTurnL: [0.25, 0, 0] }],
-    [0.52, { upperArmR: [-0.04, 0.04, 0] }],
-    [0.58, { footTurnR: [0, 0, 0] }],
-    [0.74, { footTurnL: [-0.05, 0.03, 0], hipsTurn: [-0.01, 0.04, 0.012], torsoTurn: [-0.05, -0.03, -0.01], headTurn: [0.06, 0, 0] }],
-    [0.97, { footTurnL: [0, 0, 0] }],
+    [0, { footTurnR: [0, 0, 0], footTurnL: [0.02, 0, 0], shoulderR: [0, 0, 0], forearmR: [0, 0, 0] }],
+    [0.2, { footTurnR: [0.4, 0, 0], hipsTurn: [-0.03, 0.08, -0.03], torsoTurn: [-0.06, -0.09, 0.045], headTurn: [0.05, 0.02, -0.02] }],
+    [0.32, { footTurnL: [0.22, 0, 0], upperArmR: [-0.05, 0.04, 0], shoulderL: [0.05, 0, 0] }],
+    [0.52, { footTurnR: [0, 0, 0], shoulderR: [0.05, 0, 0], forearmR: [0.08, 0, 0] }],
+    [0.66, { footTurnL: [-0.05, 0.03, 0], hipsTurn: [-0.01, -0.07, 0.03], torsoTurn: [-0.03, 0.08, -0.04], headTurn: [0.04, -0.02, 0.02], upperArmR: [0.04, -0.03, 0], shoulderL: [-0.02, 0, 0] }],
+    [0.88, { footTurnL: [0, 0, 0], shoulderR: [-0.02, 0, 0], forearmR: [-0.08, 0, 0] }],
   ],
 });

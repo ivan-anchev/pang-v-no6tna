@@ -3,7 +3,7 @@ import type { Vec3 } from '../geometry/sdf';
 import { STRAIGHT_AT_HIM, type Blow, type ReelName } from './motion/reel';
 
 /** A blow he hasn't got over yet. */
-export interface Suffered extends Blow {
+export interface Suffered extends Omit<Blow, 'height'> {
   /** The way it was going, one metre long: to his own left, up, and the way he faces. */
   way: Vec3;
   /** How long ago it landed, in seconds. */

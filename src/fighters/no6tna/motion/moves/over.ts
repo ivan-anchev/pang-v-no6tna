@@ -23,8 +23,8 @@ export const CURLED: Pose = {
 
 /** A hop, and he is up there with his free arm out, as if there were nobody under him. */
 export const OVER = vaultOver(GUARD, {
-  sinks: 0.15, sunk: 0.075, leaves: 0.14, touches: 0.93, rises: 1.5, caught: 1.0, catches: 0.78, over: 1.14, tucked: CURLED,
-  crouches: { hipsTurn: [0.2, GUARD.hipsTurn[1], 0], torsoTurn: [0.32, GUARD.torsoTurn[1], 0], headTurn: [-0.2, GUARD.headTurn[1], 0], upperArmR: [0.1, -1.0, 0.1], forearmR: [0.6, 0.4, 0], footTurnL: [0.2, GUARD.footTurnL[1], 0.14] },
+  sinks: 0.28, sunk: 0.105, leaves: 0.19, touches: 0.93, rises: 1.5, caught: 1.025, catches: 0.66, over: 1.14, tucked: CURLED,
+  crouches: { hipsTurn: [0.3, GUARD.hipsTurn[1], 0], torsoTurn: [0.42, GUARD.torsoTurn[1], 0], headTurn: [-0.42, GUARD.headTurn[1], 0], upperArmR: [-0.2, -1.1, 0.1], forearmR: [0.3, 0.3, 0], openR: [0.5, 0, 0], footTurnL: [0.3, GUARD.footTurnL[1], 0.14], footTurnR: [0.6, GUARD.footTurnR[1], -0.08] },
   stretches: { hipsTurn: [-0.02, GUARD.hipsTurn[1], 0], torsoTurn: [0.02, GUARD.torsoTurn[1], 0], headTurn: [0, GUARD.headTurn[1], 0], upperArmR: [0.9, 0.25, 0.3], forearmR: [0.7, 0.5, 0] },
-  folds: { hipsTurn: [0.16, GUARD.hipsTurn[1], 0], torsoTurn: [0.26, GUARD.torsoTurn[1], 0], headTurn: [-0.16, GUARD.headTurn[1], 0], upperArmR: [0.9, -0.6, 0.3], forearmR: [1.2, 0.5, 0], face: [0.3, 0, 0] },
+  folds: { hipsTurn: [0.28, GUARD.hipsTurn[1], 0], torsoTurn: [0.44, GUARD.torsoTurn[1], 0], headTurn: [-0.36, GUARD.headTurn[1], 0], shoulderL: [-0.02, 0.16, 0], shoulderR: [-0.04, 0.06, 0], upperArmR: [0.5, -0.9, 0.2], forearmR: [0.6, 0.4, 0], openR: [0.6, 0, 0], footTurnR: [0.6, GUARD.footTurnR[1], -0.08], face: [0.6, 0.2, 0] },
 });

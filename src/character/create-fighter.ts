@@ -98,7 +98,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const figure = new Figure(rig, definition.moves, definition.body);
   await figure.learnBlows(letPageDraw);
   const flesh = new Flesh(() => figure.rig, definition.flesh);
-  const countenance = new Countenance();
+  const countenance = new Countenance(definition.head.atRest);
   const eyes = new Vector3();
   let gaze: Vector3 | null = null;
   const stance = (): Stance => {
@@ -150,7 +150,6 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     seenFrom: (distance) => {
       const close = distance < CLOSE;
       seenClose(close);
-      if (head) head.insideMouth.visible = close;
       for (const detail of details) detail.show(close);
     },
     show: (seconds) => {

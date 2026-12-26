@@ -5,7 +5,7 @@ import { footsteps, type Course } from './courses';
 import { createCycle, type Move } from './track';
 
 /** What a step turns, as what it adds to his guard. */
-type Turning = 'footTurnL' | 'footTurnR' | 'hipsTurn' | 'torsoTurn' | 'headTurn' | 'upperArmR';
+type Turning = 'footTurnL' | 'footTurnR' | 'hipsTurn' | 'torsoTurn' | 'headTurn' | 'shoulderL' | 'shoulderR' | 'upperArmR' | 'forearmR';
 type Turns = Partial<Record<Turning, Vec3>>;
 
 export interface BoxStep {
@@ -34,8 +34,8 @@ export interface Step extends Move {
 }
 
 /**
- * A boxer's step-and-drag: one foot reaches out, his weight goes onto it, and the other is drawn up behind, so he
- * is back in his guard after every step and his feet never cross. A cycle is one step of each foot.
+ * A boxer's quick step: one foot goes, the other is after it before that one is down, and he is back in his guard after every step.
+ * His feet never cross, and they never get far enough apart to look like a lunge. A cycle is one step of each foot.
  */
 export const createBoxStep = (guard: Pose, how: BoxStep): Step => ({ ...stepping(guard, how), shortened: (share) => stepping(guard, shorter(how, share)) });
 

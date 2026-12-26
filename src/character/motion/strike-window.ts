@@ -15,7 +15,7 @@ const LOOK = 1 / 240;
 /** It is on its way once it is past him and goes at this share of its top speed. */
 const UNDER_WAY = 0.3;
 /** By then it has to have gone this share of its way as well: what it brushes against before that, it has no weight behind. */
-const HALF_WAY = 0.5;
+const HALF_WAY = 0.2;
 /** Until it is this near to as far as it gets, in metres, and on its way back. */
 const ALL_THE_WAY = 0.03;
 

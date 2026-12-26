@@ -32,7 +32,7 @@ export function createCottonMaterial({ scan, creases: relief }: Fabric, { colour
   const creases = creasing(relief, hang, cut);
   const [threads, rib, seams] = [threadsOf(scan, cut), ribbing(cut, sewn), sewing(cut, sewn)];
   // The turned-in edge only shows through its own opening, never through the cloth in front of it.
-  material.maskNode = frontFacing.not().and(cut.inside.greaterThan(0.34)).not();
+  material.maskNode = frontFacing.not().and(cut.inside.greaterThan(0.67)).not();
   const rubbed = smoothstep(0.012, 0.001, seams.away).mul(0.6).add(valueNoise(cut.flat.mul(38)).sub(0.5).mul(0.5)).add(smoothstep(0.004, -0.004, foldDepth).mul(0.25));
   const dye = mix(materialColor.rgb, materialColor.rgb.mul(0.72).add(vec3(0.24)), rubbed.mul(washed).clamp(0, 1));
   const threadShade = threads.shade.sub(1).mul(coarse).add(1).mul(unevenYarn(relief, cut).mul(heathered).add(1));

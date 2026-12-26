@@ -4,11 +4,12 @@ import type { Step } from './box-step';
 import type { Idle } from './idle';
 import type { Blow } from './range';
 import type { Reels } from './reel';
+import type { StrikeWindow } from './strike-window';
 import type { Stride } from './stride';
 import type { Move } from './track';
 
 /** How a round ends for a man who is on his feet. */
-export type Ending = 'won' | 'lost';
+export type Ending = 'won' | 'lost' | 'drawn';
 
 /** What his upper body plays once when asked for. A trick is something no other fighter does. */
 export type ActName = 'light' | 'heavy' | 'trick';
@@ -33,8 +34,11 @@ export interface Leap extends Flight {
   called: string;
   /** What his arms do in it when they have nothing better to do. */
   arms: Act;
+  /** When his front foot is on its way to whoever is in front of him. */
+  strikes: StrikeWindow;
+  /** What is left of a leap of `distance` metres once that foot has hit someone, at `time`: he comes down there. One that `caught` it on his guard costs him his balance. */
+  cutShort: (distance: number, time: number, caught: boolean) => Move;
 }
-
 
 /** Everything a fighter does, in his own way. Every move starts and ends in his guard. */
 export interface MoveSet {

@@ -3,11 +3,11 @@ import { collectEdges, type Share } from '../../geometry/topology';
 import type { Fabric } from './cloth-links';
 import type { GarmentPattern } from './pattern';
 
-/** How an edge turns back on itself, step by step, in metres: how far under the cloth it lies and how far back up along it. */
+/** How an edge turns back on itself, step by step, in metres: how far under the cloth it lies and how far back up along it. It ends almost on the cloth again, as if sewn down: where it stood off, every fold would fray it for whoever looks into a sleeve. */
 const EDGE_FOLD = [
   { inward: 0.0035, back: 0.0005 },
   { inward: 0.006, back: 0.005 },
-  { inward: 0.009, back: 0.014 },
+  { inward: 0.0022, back: 0.014 },
 ] as const;
 
 /** Rings of vertices to look at above an edge; more than the turned-in side is long. */
@@ -22,8 +22,8 @@ export interface Lip {
 
 /** A vertex on the turned-in side. It lies against the cloth above the edge, however that flares or curls. */
 export interface TurnedVertex {
-  /** The vertex of the edge it was turned in from. */
-  edge: number;
+  /** Where it was on the flat garment before it was turned in: past the edge, as far as the cloth goes on from there. */
+  flat: Vec3;
   /** The place on the cloth it lies behind, as a blend of the surface's vertices. */
   behind: Share[];
   /** The surface's vertex nearest to that place, which says which way the cloth faces there. */
@@ -49,13 +49,27 @@ export function foldOpenings({ positions: flat, indices }: Fabric, { hem, hemThi
   const turned = EDGE_FOLD.flatMap(({ inward, back }, level) => rim.map((v, i): TurnedVertex => {
     const showing = hem(flat[v * 3]!, flat[v * 3 + 1]!, flat[v * 3 + 2]!);
     const { behind, nearest } = walk(paths[i]!, flat, back * showing);
-    return { edge: v, behind, nearest, inward: inward * hemThickness, rimBelow: level === 0 ? paths[i]![1]![0]! : null, depth: (level + 1) / EDGE_FOLD.length };
+    const above = paths[i]![1]![0]!;
+    return { flat: pastEdge(flat, v, above, lengthTo(level, showing, hemThickness)), behind, nearest, inward: inward * hemThickness, rimBelow: level === 0 ? above : null, depth: (level + 1) / EDGE_FOLD.length };
   }));
   const strip: number[] = [];
   for (const { a, b } of open)
     for (let level = 0; level < EDGE_FOLD.length; level++)
       strip.push(ring(level, b), ring(level, a), ring(level + 1, a), ring(level, b), ring(level + 1, a), ring(level + 1, b));
   return { indices: Uint32Array.from([...indices, ...strip]), turned };
+}
+
+/** How much cloth there is from the edge to one of the steps of the fold. */
+function lengthTo(level: number, showing: number, thickness: number): number {
+  const places = [{ inward: 0, back: 0 }, ...EDGE_FOLD];
+  return EDGE_FOLD.slice(0, level + 1).reduce((sum, to, i) => sum + Math.hypot((to.inward - places[i]!.inward) * thickness, (to.back - places[i]!.back) * showing), 0);
+}
+
+/** The place on the flat garment `length` metres past its edge at `v`, straight on from the vertex `above`. */
+function pastEdge(flat: Float32Array, v: number, above: number, length: number): Vec3 {
+  const [edge, up] = [average(flat, [v]), average(flat, [above])];
+  const share = length / Math.hypot(edge[0] - up[0], edge[1] - up[1], edge[2] - up[2]);
+  return [edge[0] + (edge[0] - up[0]) * share, edge[1] + (edge[1] - up[1]) * share, edge[2] + (edge[2] - up[2]) * share];
 }
 
 /** The place `distance` up a path, measured on the flat cloth. */

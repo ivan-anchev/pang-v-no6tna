@@ -14,7 +14,7 @@ const HERE: Vec3 = [0.4, 1.2, 0];
 const lips = (corner: Corner): Vec3 => [corner, 1.6, 0];
 
 const deeds = CORNERS.map((by) => ({ by, at: HERE }));
-const blows = deeds.flatMap(({ by, at }) => FORCES.flatMap((force) => ZONES.map((zone) => ({ by, at, on: by === 0 ? 1 : 0, zone, force, height: 'high', way: [1, 0, 0], damage: 5, inARow: 1 } as const))));
+const blows = deeds.flatMap(({ by, at }) => FORCES.flatMap((force) => ZONES.map((zone) => ({ by, at, on: by === 0 ? 1 : 0, zone, force, height: 'high', way: [1, 0, 0], damage: 5, inARow: 1, held: 0.05 } as const))));
 
 /** One of each kind of thing that can happen, for each man, each force and each part of him. A new kind has to be added before this compiles. */
 const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {

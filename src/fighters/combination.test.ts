@@ -40,7 +40,9 @@ describe.each(FIGHTERS)('the quick punches of $man.name', ({ man, moves, other }
           for (const part of bareFlesh(puncher, (bone) => arm.test(bone))) for (const his of flesh) gap = Math.min(gap, nearness(part, his).apart);
         });
         const where = `${apart.toFixed(2)} m apart`;
-        expect(hits, where).toMatchObject([{ zone, force: 'light' }]);
+        expect(hits, where).toMatchObject([{ force: 'light' }]);
+        // Right up close it can catch the arm he has up in front of him on its way.
+        expect(share === 0 ? [zone, 'chest'] : [zone], where).toContain(hits[0]!.zone);
         expect(gap, where).toBeGreaterThan(-GIVES);
       }
     });

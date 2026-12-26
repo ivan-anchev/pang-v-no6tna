@@ -1,4 +1,5 @@
 import type { Facing, Foot } from '../character/facing';
+import type { Ending } from '../character/motion/move-set';
 import type { Combatant } from '../fight/exchange';
 import type { Force, Height } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
@@ -21,9 +22,6 @@ export interface Orders {
 
 export const NOTHING: Orders = { held: { walk: null, crouch: false }, presses: [] };
 
-/** How a man may end a round. */
-export type Ending = 'won' | 'lost';
-
 /** A man in a match. */
 export interface Contestant extends Combatant {
   readonly facing: Facing;
@@ -35,6 +33,8 @@ export interface Contestant extends Combatant {
   readonly canGuard: boolean;
   /** Whether a blow keeps him from doing anything. */
   readonly isReeling: boolean;
+  /** Whether he has just thrown a whole string of quick punches and can do nothing until he has got his breath back. */
+  readonly isSpent: boolean;
   /** Whether he is off the floor, or about to be. */
   readonly isAloft: boolean;
   /** Whether a blow has taken him off his feet and he isn't back on them. */

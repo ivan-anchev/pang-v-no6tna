@@ -3,7 +3,7 @@ import { STRAIGHT, arms, goesLimp, type LimpKey, type Swerve } from '../../../..
 import { knocked, type Knock, type Reel } from '../../../../character/motion/reel';
 import type { PartialPose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
-import { lyingAt, turnedOver } from './falls';
+import { HANGING, lyingAt, turnedOver } from './falls';
 
 /*
  * He is out before he is down, and falls as he is made, light and loose: his joints give one after the other, whatever is lowest
@@ -33,7 +33,7 @@ const ON_HIS_BACK = { hips: [-0.02, 0.095, -0.84], hipsTurn: [-1.5, -0.22, 0], t
 /** His head goes back and he takes one step after it. Then his knees fold, he sits down, his arm doesn't hold him, and he is laid out from his elbow to his head. */
 const high: Reel = {
   push: PUSH,
-  create: (travel, way) => goesLimp(GUARD, {
+  create: (travel, way) => goesLimp(GUARD, { shoulders: HANGING,
     travel, swerve: swerving(travel, way, 0.32), restsAt: 1.5,
     keys: [
       { time: 0.055, pose: knocked(GUARD, OUT_COLD, way) },
@@ -65,7 +65,7 @@ const ON_HIS_SIDE = { hips: [-0.06, 0.184, -0.62], hipsTurn: [0, -1.35, 1.338], 
 /** All the air goes out of him. He folds up round the fist, backs off one step holding his belly, goes down on one knee and tips over onto his side. */
 const body: Reel = {
   push: PUSH,
-  create: (travel, way) => goesLimp(GUARD, {
+  create: (travel, way) => goesLimp(GUARD, { shoulders: HANGING,
     travel, swerve: swerving(travel, way, 0.15), restsAt: 1.6,
     keys: [
       { time: 0.085, pose: { ...knocked(GUARD, DOUBLED_UP, way), ...arms([1.35, -0.95, 0.2], [1.75, 0.5, 0], [0.12, -0.14, 0.26]) } },
@@ -88,7 +88,7 @@ const body: Reel = {
 /** His legs are kicked from under him. He lands on his hip and his elbow, his shoulder and his head follow, and he rolls over onto his back. */
 const low: Reel = {
   push: PUSH,
-  create: (travel, way) => goesLimp(GUARD, {
+  create: (travel, way) => goesLimp(GUARD, { shoulders: HANGING,
     travel, swerve: swerving(travel, way, 0.25), restsAt: 1.6,
     keys: [
       { time: 0.045, pose: { face: [1.2, 0.4, 0], mouth: [0, 0.8, 0], headTurn: [0.25, 0.2, 0] } },
@@ -126,7 +126,7 @@ const aloft: Reel = {
   push: 0.8,
   create: (travel, way, rise) => {
     const { found, keys, down, turned } = turnedOver(travel, way, rise);
-    return goesLimp(GUARD, { travel, swerve: STRAIGHT, restsAt: down + 1, found, keys: [...keys, ...slams(down, travel, turned)] });
+    return goesLimp(GUARD, { shoulders: HANGING, travel, swerve: STRAIGHT, restsAt: down + 1, found, keys: [...keys, ...slams(down, travel, turned)] });
   },
 };
 

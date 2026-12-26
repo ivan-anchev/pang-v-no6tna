@@ -1,12 +1,12 @@
 import { TOWARDS } from '../character/facing';
-import { Exchange, type Effect } from '../fight/exchange';
+import { Exchange, FREEZE, type Effect } from '../fight/exchange';
 import { CORNERS, across, type Corner, type Pair } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { NOTHING, type Contestant, type Orders } from './contestant';
 import type { Driver } from './driver';
 import type { Happening, News } from './happenings';
 import {
-  AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, ENTRANCE, FALLS_AFTER, FULL_HEALTH, FURTHER, GUARD_STUN, KNOCKED_OUT, MARKED_FOR, MINDS_FROM, PARTS, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STUN, WEARY_FROM, WINS_NEEDED,
+  AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, ENTRANCE, FULL_HEALTH, FURTHER, GUARD_STUN, KNOCKED_OUT, MARKED_FOR, MINDS_FROM, PARTS, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STRING, STUN, WEARY_FROM, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 import { Witness } from './witness';
@@ -28,6 +28,8 @@ export interface Blow extends Hit {
   guarded: boolean;
   /** How many he has taken in a row with it, without getting to do anything in between. */
   inARow: number;
+  /** How long it holds both of them where it landed, in seconds. */
+  held: number;
 }
 
 /** What a match shows of itself to players, cameras and screens. */
@@ -180,10 +182,11 @@ export class Match implements MatchView {
     this.health[on] -= damage;
     this.men[on].tire(Math.max(0, 1 - this.health[on] / WEARY_FROM));
     this.inARow[on] = guarded ? 0 : further + 1;
-    const blow: Blow = { ...hit, damage, guarded, inARow: this.inARow[on] };
+    const blow: Blow = { ...hit, damage, guarded, inARow: this.inARow[on], held: FREEZE[force] };
     this.blows.push(blow);
     this.tell({ what: guarded ? 'guarded' : 'landed', ...blow });
-    this.part(hit);
+    const shoves = !guarded && force === 'light' && blow.inARow >= STRING;
+    this.part(hit, PARTS[shoves ? 'heavy' : force]);
     if (guarded) {
       this.guardedFor[on] = GUARD_STUN[force];
       return { kind: 'guards', stun: GUARD_STUN[force] };
@@ -192,8 +195,8 @@ export class Match implements MatchView {
       this.tell({ what: 'knocked-out', ...blow });
       return { kind: 'beaten' };
     }
-    if (further + 1 >= FALLS_AFTER) return { kind: 'falls' };
-    return { kind: 'reels', stun: STUN[force] * lessBy(FURTHER.stun) };
+    if (blow.inARow >= STRING && !shoves) return { kind: 'falls' };
+    return { kind: 'reels', shoves, stun: STUN[force] * lessBy(FURTHER.stun) };
   }
 
   private stops({ on, height }: Hit): boolean {
@@ -202,9 +205,9 @@ export class Match implements MatchView {
     return STOPS[this.orders[on].held.crouch ? 'crouching' : 'standing'].includes(height);
   }
 
-  /** Has him who struck give the ground that the other has no room for. */
-  private part({ by, on, force }: Hit): void {
-    const short = PARTS[force] - roomBehind(on, this.men, this.floor);
+  /** Parts them by so many metres: he who struck gives the ground that the other has no room for. */
+  private part({ by, on }: Hit, metres: number): void {
+    const short = metres - roomBehind(on, this.men, this.floor);
     if (short > 0) this.men[by].giveGround(Math.min(short, roomBehind(by, this.men, this.floor)));
   }
 
@@ -259,7 +262,7 @@ export class Match implements MatchView {
     if (this.pace < 1 || !this.haveSteppedBack()) return;
     this.yetToEnd = this.yetToEnd.filter((corner) => {
       if (!this.men[corner].isFree) return true;
-      this.men[corner].end(corner === winner ? 'won' : 'lost');
+      this.men[corner].end(winner === null ? 'drawn' : corner === winner ? 'won' : 'lost');
       return false;
     });
   }

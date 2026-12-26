@@ -28,8 +28,8 @@ export const PART_BUILDERS = {
   shoeLacesL: () => withCoarse(shoe('L', 'laces'), 0.003),
   shoeLacesR: () => withCoarse(shoe('R', 'laces'), 0.003),
   bracelet: buildBracelet,
-  frame: buildFrame,
-  lenses: buildLenses,
+  frame: () => withCoarse(buildFrame(), 0.25),
+  lenses: () => withCoarse(buildLenses(), 0.25),
 };
 
 export type Parts = BuiltParts<typeof PART_BUILDERS>;

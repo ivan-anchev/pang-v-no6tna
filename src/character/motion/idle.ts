@@ -2,10 +2,7 @@ import { clamp, smoothstep } from '../../geometry/sdf';
 import { addPose, combinePoses, mixed, type PartialPose, type Pose } from '../rig/pose';
 import { createCycle, type Key } from './track';
 
-/** Seconds until an idle repeats exactly. */
-export const IDLE_LOOP = 4.8;
-
-/** Small movements to add on top of any pose, for a time in seconds. They repeat every `IDLE_LOOP`. */
+/** Small movements to add on top of any pose, for a time in seconds. */
 export type Sway = (time: number) => PartialPose;
 
 /** How a man stands ready: with all his strength, and with none left. */
@@ -24,10 +21,8 @@ export function standingEasy(guard: Pose, ease: Pose, lasts: number, keys: reado
   return (time) => addPose(combinePoses([cycle.sample(time % lasts), guard], (at, from) => at - from), breath(time));
 }
 
-/** Goes from -1 to 1 and back a whole number of times in every loop. */
-export function wave(time: number, cyclesPerLoop: number, phase = 0): number {
-  return Math.sin((time / IDLE_LOOP) * cyclesPerLoop * 2 * Math.PI + phase);
-}
+/** Goes from -1 to 1 and back every so many `seconds`. A few of these that have nothing to do with each other never look the same twice. */
+export const swing = (time: number, seconds: number, phase = 0): number => Math.sin((time / seconds) * 2 * Math.PI + phase);
 
 /** How long he takes to hold still for a strike, and to sway again after it, in seconds. */
 const SETTLES = 0.08;

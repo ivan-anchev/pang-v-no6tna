@@ -1,4 +1,4 @@
-import { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Object3D, type Texture } from 'three';
+import { MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Texture } from 'three';
 import { MeshPhysicalNodeMaterial } from 'three/webgpu';
 import { BendingSkin } from '../../character/body/bending-skin';
 import type { Fitting, Outfit } from '../../character/definition';
@@ -11,7 +11,7 @@ import { createSockKnitMaterial } from '../../character/materials/sock-knit';
 import { skinRelief } from '../../character/materials/textures';
 import { createTrainerKnitMaterial } from '../../character/materials/trainer-knit';
 import type { SkinnedPart } from '../../character/skinned-part';
-import { toBufferGeometry } from '../../character/to-buffer-geometry';
+import { Sunglasses } from '../../character/props/sunglasses';
 import { Clothes } from './cloth/clothes';
 import type { Parts } from './parts';
 import { Joint } from './props/joint';
@@ -33,17 +33,15 @@ export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Pro
     await letPageDraw();
     wear(part, material);
   }
-  const [joint, smoke, breath] = [new Joint(), createSmoke(), createBreath()];
+  const [joint, smoke, breath, sunglasses] = [new Joint(), createSmoke(), createBreath(), new Sunglasses(parts, materials)];
   rig.bones.handR.add(joint.object);
   return {
     loose: [...onSkin.map(({ object }) => object), clothes.object, smoke.object, breath.object],
     followers: [...onSkin, clothes, joint, smoke, breath],
-    sunglasses: createSunglasses(parts, materials),
-    seenClose: (close) => skin.seenClose(close),
+    sunglasses: sunglasses.object,
+    seenClose: (close) => [skin, clothes, sunglasses].forEach((each) => each.seenClose(close)),
   };
 }
-
-type Materials = ReturnType<typeof createMaterials>;
 
 function createMaterials(grain: Texture) {
   return {
@@ -53,14 +51,9 @@ function createMaterials(grain: Texture) {
     trainerKnit: createTrainerKnitMaterial(0xa9acb0),
     laces: new MeshStandardMaterial({ color: 0xd9d9d6, roughness: 0.9, vertexColors: true }),
     foam: new MeshStandardMaterial({ color: 0xe6e4df, roughness: 0.78, vertexColors: true }),
-    rubber: new MeshStandardMaterial({ color: 0x9a9b9c, roughness: 0.85, vertexColors: true }),
-    frame: new MeshPhysicalMaterial({ color: 0x4d5450, roughness: 0.6 }),
-    lens: new MeshPhysicalMaterial({ color: 0x0a0a0c, roughness: 0.34, ior: 1.5, envMapIntensity: 0.3 }),
+    rubber: new MeshStandardMaterial({ color: 0x747473, roughness: 0.85, vertexColors: true }),
+    frame: new MeshPhysicalMaterial({ color: 0x5a5d56, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
+    // Dark glass, polished: what shows on it is the sky and the square.
+    lens: new MeshPhysicalMaterial({ color: 0x080909, roughness: 0.03, ior: 1.65, envMapIntensity: 1.3 }),
   };
-}
-
-function createSunglasses(parts: Parts, materials: Materials): Object3D {
-  const frame = new Mesh(toBufferGeometry(parts.frame), materials.frame);
-  frame.castShadow = frame.receiveShadow = true;
-  return new Group().add(frame, new Mesh(toBufferGeometry(parts.lenses), materials.lens));
 }

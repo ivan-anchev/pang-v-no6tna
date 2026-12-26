@@ -25,7 +25,7 @@ export function during(moment: Partial<Moment>): Pose {
 const written = (...poses: Pose[]) => poses.map(asWritten);
 
 /** From when he is swept off his feet until he is back over them. On the floor he is another shape with the other foot in front. */
-const swept = (facing: Facing): Posture[] => [0.2, 0.63, 0.91, 1.03].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'sweep', time } }), GUARD));
+const swept = (facing: Facing): Posture[] => [0.2, 0.63, 0.9, 1.04].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'sweep', time } }), GUARD));
 /** As low as he goes when he is hit in a crouch: on his seat, and on one knee. */
 const knockedLow = (facing: Facing): Posture[] => (['head-heavy', 'body-heavy'] as const).map((name) => postureFacing(facing, 'L', during({ legs: 'crouch', reel: { name, time: 0.28 } }), GUARD));
 /** Knocked out: down on his seat, down on one knee, and lying there on his back or on his side. */
@@ -48,6 +48,7 @@ export const JACKET_DRAPES = {
   reaching: written(LIGHT_REACH, HEAVY_REACH),
   followingUp: written(BODY_REACH, HOOK_REACH),
   swinging: written(HEAVY_WINDUP, HEAVY_OVER),
+  foldedAfterIt: written(during({ hands: 'heavy', handsTime: 0.46 })),
   low: written(CROUCHED),
   walking: written(during({ legs: 'walk-forward', legsTime: 0.14 })),
   jumping: written(during({ legs: 'jump', legsTime: 0.275 })),
@@ -56,7 +57,7 @@ export const JACKET_DRAPES = {
   raising: written(during({ hands: 'trick', handsTime: 0.1 })),
   lowering: written(during({ hands: 'trick', handsTime: 0.64 })),
   recoiling: written(during({ hands: 'light', handsTime: 0.19 })),
-  recovering: written(during({ hands: 'heavy', handsTime: 0.33 })),
+  recovering: written(during({ hands: 'heavy', handsTime: 0.62 })),
   lowCoil: written(LOW_HEAVY_WINDUP),
   lowPunches: written(LOW_LIGHT_REACH, LOW_HEAVY_REACH),
   fromAbove: written(AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH),
@@ -64,6 +65,7 @@ export const JACKET_DRAPES = {
   shut: written(during({ legs: 'shut' }), during({ legs: 'shut-low' })),
   curled: written(during({ legs: 'over', legsTime: 0.55 })),
   atEase: written(during({ legs: 'won', legsTime: 0.6 }), during({ legs: 'won', legsTime: 1.6 })),
+  shrugging: written(during({ legs: 'drawn', legsTime: 2.5 })),
   outOfBreath: written(during({ legs: 'lost', legsTime: 1.1 })),
   thrownBack: written(during({ reel: { name: 'head-heavy', time: 0.13 } })),
   foldedOver: written(during({ reel: { name: 'body-heavy', time: 0.2 } })),

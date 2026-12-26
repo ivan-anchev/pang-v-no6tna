@@ -1,10 +1,10 @@
 import { coarserTriangles } from '../../geometry/coarser';
-import type { SkinnedPart } from '../skinned-part';
+import type { PartGeometry } from '../skinned-part';
 
 /** What each of a fighter's `PART_BUILDERS` makes, under the same names. */
 export type BuiltParts<Builders extends Record<string, () => unknown>> = { [Name in keyof Builders]: ReturnType<Builders[Name]> };
 
-/** Adds triangles about `cell` metres across, to draw from far away. */
-export function withCoarse(part: SkinnedPart, cell: number): SkinnedPart {
+/** Adds triangles about `cell` across, in what the part is measured in, to draw from far away. */
+export function withCoarse<Part extends PartGeometry>(part: Part, cell: number): Part {
   return { ...part, coarseIndices: coarserTriangles(part, cell) };
 }

@@ -69,7 +69,7 @@ export function pushUp({ middle, down, top, edge, reach, folds }: PushedUp, shap
 /** How high the cloth stands at a place `along` metres up from the edge, `share` of the way to where the folds start, and how dark it is there under a fold. */
 function standsOut(folds: readonly Fold[], at: Vec3, angle: number, along: number, share: number): { height: number; inside: number } {
   const shapes = folds.map((fold) => shapeOf(fold, at, angle, along));
-  const there = smoothstep(1, 0.86, share);
+  const there = smoothstep(1, 0.6, share);
   // The edge itself curls in to the limb.
   const curl = smoothstep(0, 0.025, share);
   const height = THIN + Math.max(...shapes.map(({ high }) => high)) * curl;

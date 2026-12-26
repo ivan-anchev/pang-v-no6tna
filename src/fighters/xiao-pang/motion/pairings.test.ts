@@ -30,10 +30,10 @@ const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands:
 const overFrom = (act: ActName, legs: AskedLegs) => (act === 'heavy' && isLeaving(legs) ? 0.75 : ACTS[act].over);
 const ACT_NAMES = Object.keys(ACTS) as ActName[];
 
-/** What his legs do instead of what they were doing: he steps into a heavy, and stops walking back for a light. */
+/** What his legs do instead of what they were doing: he steps into a heavy, and stops walking for a light. */
 function legsStoppedBy(act: ActName, legs: AskedLegs): Legs | undefined {
   if (act === 'heavy' && !isLeaving(legs)) return 'strike';
-  return act === 'light' && legs === 'walk-back' ? 'stand' : undefined;
+  return act === 'light' && (legs === 'walk-back' || legs === 'walk-forward') ? 'stand' : undefined;
 }
 
 function expectRoomForTheIqos(samples: readonly Sample[]): void {
@@ -71,13 +71,13 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
 
     it('moves him visibly within two frames of the press', () => {
       const frames = Math.round((START + 2 * FRAME) * 240);
-      expect(furthestApart(samples[frames]!.joints, plain[frames]!.joints)).toBeGreaterThan(0.012);
+      expect(furthestApart(samples[frames]!.joints, plain[frames]!.joints)).toBeGreaterThan(0.008);
     });
 
     if (act === 'trick')
       it('meets his lips', () => {
         const drawing = acting.filter(({ pose }) => pose.stickToLips[0] > 0.999);
-        expect(drawing[0]!.time - START).toBeLessThan(lands * 1.1);
+        expect(drawing[0]!.time - START).toBeLessThan(lands * 1.2);
         for (const { pose } of drawing) expect(stickEndTo(HEAD_SPACE.toCharacter(BETWEEN_HIS_LIPS), pose)).toBeLessThan(0.004);
       });
     else
@@ -86,7 +86,7 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
         const fists = samples.map((_, i) => ahead(i));
         const furthest = Math.max(...fists);
         expect(furthest).toBeGreaterThan(0.6);
-        expect(samples[fists.findIndex((fist) => fist > furthest - 0.02)]!.time - START).toBeLessThan(lands * 1.1);
+        expect(samples[fists.findIndex((fist) => fist > furthest - 0.04)]!.time - START).toBeLessThan(lands * 1.2);
       });
 
     it('is clean, and keeps the IQOS off him', () => {

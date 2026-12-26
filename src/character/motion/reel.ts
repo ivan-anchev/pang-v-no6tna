@@ -1,6 +1,7 @@
 import type { Effect } from '../../fight/exchange';
-import type { Force, Zone } from '../../fight/presence';
+import type { Force, Height, Zone } from '../../fight/presence';
 import type { Vec3 } from '../../geometry/sdf';
+import { add } from '../../geometry/vec';
 import type { Channel, PartialPose, Pose } from '../rig/pose';
 import type { Stance } from './act';
 import { footsteps, type Course } from './courses';
@@ -17,6 +18,7 @@ type FallName = Extract<ReelName, 'sweep' | 'aloft' | `knockout-${string}`>;
 export interface Blow {
   zone: Zone;
   force: Force;
+  height: Height;
   /** The way it was going, one metre long, as his poses see it: to his left, up, and the way he faces. */
   way: Vec3;
 }
@@ -45,14 +47,29 @@ const THROWS: Record<Force, 'light' | 'heavy'> = { light: 'light', medium: 'heav
 
 const KNOCKED_OUT_BY = { head: 'knockout-high', chest: 'knockout-body', belly: 'knockout-body', legs: 'knockout-low' } as const satisfies Record<Zone, ReelName>;
 
-export function reelFrom(reels: Reels, { zone, force }: Blow, stance: Stance, effect: Effect['kind']): Reel {
+/** A light blow has too little behind it to throw a man who falls from it: he goes this share of the way, and drops where he is. */
+const DROPS = 0.2;
+const dropping = (reel: Reel): Reel => ({ ...reel, push: reel.push * DROPS });
+
+export function reelFrom(reels: Reels, blow: Blow, stance: Stance, effect: Effect): Reel {
+  const falls = fallFrom(reels, blow, stance, effect.kind);
+  if (falls) return blow.force === 'light' ? dropping(falls) : falls;
+  const { zone, force } = blow;
+  const held = stance === 'low' ? 'low' : 'standing';
+  const thrown = effect.kind === 'reels' && effect.shoves ? 'heavy' : THROWS[force];
+  if (effect.kind === 'guards') return reelNamed(reels, `shut-${thrown}`, held);
+  if (zone === 'legs') return reelNamed(reels, 'legs-light', held);
+  return reelNamed(reels, `${zone === 'head' ? 'head' : 'body'}-${thrown}`, held);
+}
+
+/** How it takes him off his feet, if it does. */
+function fallFrom(reels: Reels, { zone, force, height }: Blow, stance: Stance, effect: Effect['kind']): Reel | null {
   if (effect === 'beaten') return stance === 'airborne' ? reels['knockout-aloft'] : reels[KNOCKED_OUT_BY[zone]];
-  if (effect === 'falls') return zone === 'legs' ? reels.sweep : reels.aloft;
   if (stance === 'airborne') return reels.aloft;
-  const thrown = THROWS[force];
-  if (effect === 'guards') return reelNamed(reels, `shut-${thrown}`, stance);
-  if (zone === 'legs') return reelNamed(reels, thrown === 'light' ? 'legs-light' : 'sweep', stance);
-  return reelNamed(reels, `${zone === 'head' ? 'head' : 'body'}-${thrown}`, stance);
+  if (effect === 'guards') return null;
+  if (zone === 'legs') return effect === 'falls' || force === 'heavy' ? reels.sweep : null;
+  // A heavy one from down there lifts him off his feet.
+  return effect === 'falls' || (force === 'heavy' && height === 'low') ? reels.aloft : null;
 }
 
 export function reelNamed(reels: Reels, name: ReelName, stance: Exclude<Stance, 'airborne'>): Reel {
@@ -69,6 +86,25 @@ export function drawnOut(reeling: Reeling, seconds: number): Reeling {
   if (seconds <= reeling.duration) return reeling;
   const rate = (reeling.duration - THROWN_FOR) / (seconds - THROWN_FOR);
   return { ...reeling, duration: seconds, sample: (time) => reeling.sample(time <= THROWN_FOR ? time : THROWN_FOR + (time - THROWN_FOR) * rate) };
+}
+
+/** Hips this low, in metres, are where every fall takes them, whatever he fell from. */
+const ON_THE_FLOOR = 0.22;
+/** How often to look for when they get there, in seconds. */
+const LOOKS = 0.02;
+
+/** The same fall for a man it finds `lower` metres nearer the floor than on his feet: his hips go down from there and never come up to where a standing man's would be. */
+export function fromLower(fall: Reeling, standing: number, lower: number): Reeling {
+  let lands = 0;
+  while (lands < fall.duration && fall.sample(lands).hips[1] > ON_THE_FLOOR) lands += LOOKS;
+  const share = Math.max(0, 1 - lower / (standing - ON_THE_FLOOR));
+  const nearer = (height: number) => (height > ON_THE_FLOOR ? ON_THE_FLOOR + (height - ON_THE_FLOOR) * share : height);
+  return { ...fall, sample: (time) => {
+    const pose = fall.sample(time);
+    if (time >= lands) return pose;
+    const down: Vec3 = [0, nearer(pose.hips[1]) - pose.hips[1], 0];
+    return { ...pose, hips: add(pose.hips, down), wristL: add(pose.wristL, down) };
+  } };
 }
 
 /** What a blow of full strength adds to how he stands: one straight at him, one going to his left, and one from above. One the other way does the opposite. */

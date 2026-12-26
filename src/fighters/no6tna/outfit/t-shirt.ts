@@ -12,6 +12,11 @@ import { LEFT_SLEEVE, ROLL_END, ROLL_SLANT } from './sleeves';
 import { NECK } from '../head-seat';
 
 const HEM = 0.94;
+/** How far above or below that it is at a place: washed often, it runs in long, shallow waves. */
+const hemWanders = (x: number, z: number) => {
+  const round = Math.atan2(x, z);
+  return 0.004 * Math.sin(2 * round + 0.7) + 0.003 * Math.sin(5 * round + 2) + 0.002 * Math.sin(9 * round);
+};
 /** A raised thigh pushes the shirt's hem up; it doesn't carry it along. */
 const ABOVE_LEGS = BODY.filter(({ bone }) => !/^(thigh|shin|foot)/.test(bone));
 const NECKBAND = 0.019;
@@ -60,16 +65,16 @@ const ROLL_PULLS = 0.2;
 const nearRoll = (x: number, y: number, z: number) => (x < 0 ? smoothstep(-0.035, -0.012, pastSleeve(x, y, z)) : 0);
 
 function torso(x: number, y: number, z: number): number {
-  let d = taperedCapsule(x, y, z, 0, 1.375, -0.002, 0.075, 1.37, -0.006, 0.127, 0.119);
-  d = smin(d, taperedCapsule(x, y, z, 0, 1.17, 0.02, 0.082, 1.17, 0.014, 0.123, 0.119), 0.09);
-  d = smin(d, taperedCapsule(x, y, z, 0, 1.03, 0.022, 0.085, 1.03, 0.012, 0.129, 0.124), 0.08);
-  d = smin(d, taperedCapsule(x, y, z, 0, 0.88, 0.024, 0.094, 0.88, 0.012, 0.136, 0.131), 0.06);
+  let d = taperedCapsule(x, y, z, 0, 1.375, -0.002, 0.075, 1.37, -0.006, 0.124, 0.118);
+  d = smin(d, taperedCapsule(x, y, z, 0, 1.17, 0.021, 0.071, 1.17, 0.015, 0.115, 0.111), 0.08);
+  d = smin(d, taperedCapsule(x, y, z, 0, 1.05, 0.025, 0.076, 1.05, 0.015, 0.121, 0.115), 0.07);
+  d = smin(d, taperedCapsule(x, y, z, 0, 0.88, 0.024, 0.093, 0.88, 0.012, 0.135, 0.13), 0.06);
   return smin(d, taperedCapsule(x, y, z, 0.045, 1.492, -0.034, 0.17, 1.448, -0.015, 0.051, 0.067), 0.05);
 }
 
 /** A loose sleeve widens towards its hem; a rolled one is pulled tight over the shoulder. */
 function sleeve(x: number, y: number, z: number, ofLeft: boolean): number {
-  const [top, bottom] = ofLeft ? [0.069, 0.074] : [0.067, 0.058];
+  const [top, bottom] = ofLeft ? [0.065, 0.067] : [0.064, 0.058];
   return taperedCapsule(x, y, z, 0.165, 1.44, -0.014, ELBOW[0], ELBOW[1], ELBOW[2], top, bottom);
 }
 
@@ -78,24 +83,28 @@ const armhole = (x: number, y: number) => Math.abs(x) - 0.205 - 0.05 * smoothste
 
 /** How much of the sleeve's own hem shows under its folds, in metres. */
 const HEM_SHOWS = 0.006;
-/** He shoved it up from the front with one hand: the folds run together and die out there, ahead of the creases in his armpit, and fan out over his shoulder to the back. The first hangs over the hem. */
+/** He shoved it up from the front with one hand: small sharp crumples, flat on his shoulder, that run together in front and fan out over it to the back. The first hangs over the hem. */
 const FOLDS: readonly Fold[] = [
-  { from: { round: -2.9, up: 0.006 }, to: { round: 1.6, up: 0.007 }, high: 0.004, broad: 0.009 },
-  { from: { round: -1.9, up: 0.038 }, to: { round: 0.75, up: 0.019 }, high: 0.0085, broad: 0.014 },
-  { from: { round: -1.7, up: 0.018 }, to: { round: 0.5, up: 0.015 }, high: 0.006, broad: 0.009 },
-  { from: { round: -0.7, up: 0.045 }, to: { round: 0.8, up: 0.034 }, high: 0.0065, broad: 0.012 },
+  { from: { round: -2.6, up: 0.004 }, to: { round: 2.2, up: 0.004 }, high: 0.0035, broad: 0.006 },
+  { from: { round: -2, up: 0.016 }, to: { round: 1.3, up: 0.009 }, high: 0.0045, broad: 0.006 },
+  { from: { round: -1.4, up: 0.024 }, to: { round: 1.1, up: 0.014 }, high: 0.004, broad: 0.006 },
+  { from: { round: -1.9, up: 0.036 }, to: { round: 0.9, up: 0.02 }, high: 0.005, broad: 0.0075 },
+  { from: { round: -1.1, up: 0.041 }, to: { round: 1, up: 0.026 }, high: 0.0035, broad: 0.0055 },
+  { from: { round: -1.6, up: 0.053 }, to: { round: 0.7, up: 0.031 }, high: 0.0045, broad: 0.008 },
+  { from: { round: -0.6, up: 0.056 }, to: { round: 0.8, up: 0.038 }, high: 0.003, broad: 0.006 },
+  { from: { round: -0.9, up: 0.067 }, to: { round: 0.4, up: 0.045 }, high: 0.0035, broad: 0.008 },
 ];
 
 export const T_SHIRT: GarmentPattern = {
   body: BODY,
-  shape: (x, y, z) => smin(smin(torso(Math.abs(x), y, z), sleeve(Math.abs(x), y, z, x > 0), 0.045), neckline(x, y, z) + Math.max(0, 1.45 - y), 0.012),
+  shape: (x, y, z) => smin(smin(torso(Math.abs(x), y, z), sleeve(Math.abs(x), y, z, x > 0), 0.032), neckline(x, y, z) + Math.max(0, 1.45 - y), 0.012),
   mesh: 0.0084,
   bounds: { min: [-0.5, 0.8, -0.22], max: [0.62, 1.63, 0.22] },
-  cut: (x, y, z) => Math.max(HEM - y, pastSleeve(x, y, z), Math.min(aboveCollar(x, y, z), 0.02 - neckColumn(x, z))),
+  cut: (x, y, z) => Math.max(HEM + hemWanders(x, z) - y, pastSleeve(x, y, z), Math.min(aboveCollar(x, y, z), 0.02 - neckColumn(x, z))),
   slack: (x, y, z) => {
     const spare = 1 - nearNeck(x, y, z);
     const onSleeve = smoothstep(0, 0.08, downSleeve(x, y, z));
-    return { along: 1 + spare * (0.03 + 0.02 * onSleeve), across: 1 + spare * 0.03 - ROLL_PULLS * nearRoll(x, y, z) };
+    return { along: 1 + spare * (0.03 - 0.01 * onSleeve), across: 1 + spare * 0.03 - ROLL_PULLS * nearRoll(x, y, z) };
   },
   // Its hem is doubled and sewn, which keeps it from curling where it meets his thighs, and from turning up as he kicks.
   firmness: (x, y, z) => 0.03 + 0.4 * Math.max(smoothstep(HEM + 0.035, HEM + 0.015, y), x > 0 ? smoothstep(-0.035, -0.015, pastSleeve(x, y, z)) : 0),
@@ -111,7 +120,7 @@ export const T_SHIRT: GarmentPattern = {
   evenEdges: 0.022,
   seam: (x, y, z) => nearestSeam(
     armhole(x, y),
-    y - HEM - 0.02,
+    y - HEM - hemWanders(x, z) - 0.02,
     x > 0 && y > 1.2 ? -pastSleeve(x, y, z) - 0.02 : 1,
     aboveCollar(x, y, z) + NECKBAND + 0.4 * Math.max(0, neckColumn(x, z) - 0.04),
     // Over the shoulders, from the neck to the sleeve.
@@ -128,7 +137,7 @@ export const T_SHIRT: GarmentPattern = {
     down: [-ARM[0], ARM[1], ARM[2]],
     top: [ARM[1], ARM[0], 0],
     edge: (onTop) => ROLL_END - ROLL_SLANT * onTop - HEM_SHOWS,
-    reach: (onTop) => lerp(0.02, 0.054, smoothstep(-0.9, 0.3, onTop)),
+    reach: (onTop) => lerp(0.018, 0.076, smoothstep(-0.7, 0.4, onTop)),
     folds: FOLDS,
   },
   bind: (positions) => mixWeights(bindToBody(positions, inCuttingStance(ABOVE_LEGS)), bindNeck(positions, NECK), (v) => (

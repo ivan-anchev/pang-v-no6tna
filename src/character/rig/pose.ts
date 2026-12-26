@@ -30,7 +30,7 @@ export interface Pose {
   forearmR: Vec3;
   /** Bend of the wrist: [towards the back of the hand, towards the thumb, unused]. */
   handR: Vec3;
-  /** [how far the right fist hangs open, how far both arms hang loose and neither has a job of its own any more, unused], each 0 to 1. */
+  /** [how far the right fist hangs open, how far both arms hang loose and neither has a job of its own any more, how much of his weight he has on his free hand], each 0 to 1. */
   openR: Vec3;
   /** Ball of each foot on the floor. */
   footL: Vec3;
@@ -50,7 +50,7 @@ export interface Pose {
   stickToLips: Vec3;
   /** [lips closed round the stick, lips pursed to blow, breath blown out], each 0 to 1. */
   mouth: Vec3;
-  /** [strain of throwing his weight into something, how far his lids have come down, unused], each 1 at most. Below 0 his brows ease up and his eyes open wider than the face he was photographed with. */
+  /** [strain of throwing his weight into something, how far his lids have come down, how broadly he grins], each 1 at most. Below 0 his brows ease up and his eyes open wider than the face he was photographed with. */
   face: Vec3;
 }
 

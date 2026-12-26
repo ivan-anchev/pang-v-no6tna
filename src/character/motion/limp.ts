@@ -34,14 +34,19 @@ interface Fall {
   swerve: Swerve;
   /** When he is quite still, in seconds: he stays as he is then. */
   restsAt: number;
+  /** Where his shoulders hang once nothing holds them up. His arms are written as they lie from there. */
+  shoulders: Pick<Pose, 'shoulderL' | 'shoulderR'>;
   /** How the blow finds him, if not in his guard. */
   found?: Pose;
   courses?: Partial<Record<'footL' | 'footR', Course>>;
 }
 
 /** A man who goes down and stays there. His arms hang from his chest, wherever that goes. */
-export function goesLimp(guard: Pose, { keys, travel, swerve, restsAt, found = guard, courses = {} }: Fall): Reeling {
-  const written = keys.map((key): Key => ({ time: key.time, pose: posedAt(key, swerve, Math.min(1, key.time / keys.at(-1)!.time * SWERVES_BY)) }));
+export function goesLimp(guard: Pose, { keys, travel, swerve, restsAt, shoulders, found = guard, courses = {} }: Fall): Reeling {
+  const written = keys.map((key): Key => ({
+    time: key.time,
+    pose: { ...(key.pose.upperArmR && shoulders), ...posedAt(key, swerve, Math.min(1, key.time / keys.at(-1)!.time * SWERVES_BY)) },
+  }));
   const still: Key = { ...written.at(-1)!, time: restsAt };
   const move = createRecoil(seenFromChest(guard), restsAt + 1, [...written, still], travel, courses, seenFromChest(found));
   return { ...stayingAt({ ...move, sample: (time: number) => backOnChest(move.sample(time)) }, restsAt), downUntil: Infinity };

@@ -76,9 +76,10 @@ describe('a press that comes a little early', () => {
 });
 
 describe('what is held', () => {
-  it('goes on through a light and after it', () => {
+  it('stops for a light, which steps in as from a stand, and goes on after it', () => {
     const samples = perform([hold(0, { walk: 'forward' }), press(0.2, 'light')], 1.4);
-    expect(samples.slice(1).every(({ doing }) => doing.legs === 'walk-forward')).toBe(true);
+    expect(new Set(samples.filter(({ doing }) => doing.hands === 'light').map(({ doing }) => doing.legs))).toEqual(new Set(['stand']));
+    expect(samples.at(-1)!.doing.legs).toBe('walk-forward');
   });
 
   it('waits for the step into a heavy, which goes nowhere when he is held back', () => {

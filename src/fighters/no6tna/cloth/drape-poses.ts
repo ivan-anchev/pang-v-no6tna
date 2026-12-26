@@ -35,6 +35,7 @@ const ON_HIS_BACK = {
   lying: { reel: { name: 'sweep', time: 0.54 } },
   rockingBack: { reel: { name: 'sweep', time: 0.74 } },
   rollingUp: { reel: { name: 'sweep', time: 0.87 } },
+  offHisHand: { reel: { name: 'sweep', time: 1.02 } },
 } satisfies Record<string, Partial<Moment>>;
 
 /** Smoking once he has won. */
@@ -73,6 +74,7 @@ export const SHIRT_DRAPES = {
       atEase: AT_EASE,
       longHit: LONG_HIT,
       blowingOut: BLOWING_OUT,
+      flexing: { legs: 'enters', legsTime: 1 },
       forAir: { legs: 'lost', legsTime: 1.2 },
       spent: { legs: 'lost', legsTime: 1.75 },
       thrownBack: { reel: { name: 'head-heavy', time: 0.125 } },

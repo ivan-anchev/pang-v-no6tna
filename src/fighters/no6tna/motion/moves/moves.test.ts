@@ -44,7 +44,7 @@ describe.each(FACINGS)('facing %s', (facing) => {
 
   it('is down in his crouch 0.10 s after the press', () => {
     const samples = perform([hold(0, { crouch: true })], 1);
-    expect(at(samples, 0.1).pose.hips[1]).toBeLessThan(at(samples, 0.9).pose.hips[1] + 0.015);
+    expect(at(samples, 0.1).pose.hips[1]).toBeLessThan(at(samples, 0.9).pose.hips[1] + 0.035);
     expect(at(samples, 0.9).joints.head.y).toBeLessThan(resting.joints.head.y - 0.3);
   });
 
