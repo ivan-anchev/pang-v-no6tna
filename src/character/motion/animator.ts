@@ -30,6 +30,8 @@ export interface Moment {
   handsTime: number;
   /** How far into his combination it is, if not at the start of it. */
   turn?: number;
+  /** Whether a heavy has a drag of smoke behind it. */
+  charged?: boolean;
   /** Reeling from a blow instead, that found him as `legs` has him. */
   reel?: { name: ReelName; time: number };
 }
@@ -189,6 +191,11 @@ export class Animator {
     this.hands.breakOff(() => this.legs.reel(back === undefined ? how : { ...how, push: back }, blow.way, 'stun' in effect ? effect.stun : undefined));
   }
 
+  /** Whether his next heavy has a drag of smoke behind it. */
+  charge(charged: boolean): void {
+    this.hands.charge(charged);
+  }
+
   /** Says how weary he is, from 0 to 1. It shows in how he stands. */
   tire(weariness: number): void {
     this.idling.tire(weariness);
@@ -294,9 +301,9 @@ export class Animator {
   }
 
   /** Puts him at one moment of a pairing, where he was put and with nothing left of what came before. */
-  seek({ legs, legsTime, hands, handsTime, turn = 0, reel }: Moment): void {
+  seek({ legs, legsTime, hands, handsTime, turn = 0, charged = false, reel }: Moment): void {
     this.legs.seek(legs, legsTime);
-    this.hands.seek(hands, handsTime, turn);
+    this.hands.seek(hands, handsTime, turn, charged);
     const { footwork } = this.hands;
     if (footwork) this.legs.seekAlong(footwork, handsTime);
     if (reel) this.legs.seekReel(reelNamed(this.moves.reels, reel.name, legs === 'crouch' ? 'low' : 'standing'), STRAIGHT_AT_HIM, reel.time);

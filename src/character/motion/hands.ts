@@ -18,6 +18,8 @@ export interface Underway {
   id: number;
   /** How far into his combination it is: what he strikes with first is 0. */
   turn: number;
+  /** Whether it is a heavy with a drag of smoke behind it. */
+  charged: boolean;
   /** Whether it is the last of that. */
   endsString: boolean;
   /** Whether it has landed on the other man, or on his guard. */
@@ -71,6 +73,9 @@ export class HandsLayer {
   footwork: Footwork | undefined;
   private time = 0;
   private stance: Stance = 'standing';
+  /** Whether his next heavy has a drag of smoke behind it, and whether the one he is in the middle of does. */
+  private charged = false;
+  private isCharged = false;
   private started = 0;
   /** What he has started last, how far into his combination that was, and how long ago. */
   private string: { act: Hands; turn: number; ago: number } = { act: 'guard', turn: 0, ago: 0 };
@@ -88,7 +93,11 @@ export class HandsLayer {
   }
 
   get underway(): Underway {
-    return { hands: this.current, stance: this.stance, time: this.time, id: this.started, turn: this.string.turn, endsString: this.endsString, hasLanded: this.landed !== null };
+    return { hands: this.current, stance: this.stance, time: this.time, id: this.started, turn: this.string.turn, charged: this.isCharged, endsString: this.endsString, hasLanded: this.landed !== null };
+  }
+
+  charge(charged: boolean): void {
+    this.charged = charged;
   }
 
   /** Starts an act, or remembers to when he can't yet: he is in the middle of another one, or about to land. */
@@ -196,7 +205,8 @@ export class HandsLayer {
     if (next) this.enter(next);
   }
 
-  seek(hands: Hands, time: number, turn: number): void {
+  seek(hands: Hands, time: number, turn: number, charged: boolean): void {
+    this.charged = charged;
     this.string = { act: hands, turn, ago: time };
     this.take(hands, time);
     this.transition.clear();
@@ -232,6 +242,7 @@ export class HandsLayer {
 
   private take(hands: Hands, time: number): void {
     const stance = this.around.stance();
+    this.isCharged = hands === 'heavy' && this.charged;
     const act = this.actOf(hands);
     this.current = act || hands === 'reel' ? hands : 'guard';
     this.stance = stance;
@@ -246,6 +257,7 @@ export class HandsLayer {
   private actOf(hands: Hands): Act | undefined {
     if (hands === 'guard' || hands === 'reel') return undefined;
     if (hands === 'open-arms') return this.moves.leap?.arms;
+    if (this.isCharged) return this.moves.charged;
     const acts = this.moves.acts[hands];
     return acts[this.string.turn % acts.length];
   }

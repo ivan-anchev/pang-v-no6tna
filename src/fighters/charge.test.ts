@@ -80,7 +80,7 @@ describe.each(Object.entries(MEN))('%s smokes', (_, corner) => {
   });
 
   it('and a light one holds them as long as a harder one does, and a heavy one floors', () => {
-    const [light, heavy] = [play({ 0.1: 'trick', 2: 'light' }), play({ 0.1: 'trick', 2: 'heavy' })];
+    const [light, heavy] = [play({ 0.1: 'trick', 2: 'light' }), play({ 0.1: 'trick', 2: 'heavy' }, { seconds: 3.5 })];
     expect(only(light, 'landed')[0]!.held).toBe(FREEZE.medium);
     expect(only(light, 'hit-the-floor')).toHaveLength(0);
     expect(only(heavy, 'landed')[0]!.held).toBe(CHARGED.freeze);
@@ -141,7 +141,7 @@ describe.each(Object.entries(MEN))('%s smokes', (_, corner) => {
 
   it('and catching the other man on his way in with it is worth a little more, not both', () => {
     // Late enough for the two not to land together, and too soon for him to have drawn back out of the way.
-    const setsOut = corner === MEN.No6tna ? 2.08 : 2.15;
+    const setsOut = corner === MEN.No6tna ? 2.04 : 2.15;
     const plain = play({ 2: 'heavy' });
     const match = play({ 0.1: 'trick', 2: 'heavy' }, { against: pressing({ [setsOut]: 'heavy' }) });
     const caught = only(match, 'landed').find(({ by }) => by === corner)!;

@@ -1,33 +1,43 @@
 import { Euler } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACINGS, TOWARDS, type Facing } from '../character/facing';
-import { REELS_FROM_IT } from '../fight/exchange';
+import { REELS_FROM_IT, type Effect } from '../fight/exchange';
+import type { Hit } from '../fight/referee';
 import { FRAME, NEAREST, bareFlesh, no6tna, standUp, xiaoPang, type Man } from './men';
 
 const MEN = [xiaoPang, no6tna];
 const PAIRS = [[no6tna, xiaoPang], [xiaoPang, no6tna]] as const;
 
+interface Falls {
+  rising: number;
+  blow: Pick<Hit, 'zone' | 'force'>;
+  effect?: Effect;
+}
+
 /** What takes a man off his feet. */
 const FALLS = {
   'swept': { rising: 0, blow: { zone: 'legs', force: 'heavy' } },
+  'knocked down on his feet': { rising: 0, blow: { zone: 'head', force: 'heavy' }, effect: { kind: 'falls' } },
   'hit in the air': { rising: 0.25, blow: { zone: 'head', force: 'heavy' } },
   'hit in the air just before he lands': { rising: 0.5, blow: { zone: 'chest', force: 'light' } },
-} as const;
+} as const satisfies Record<string, Falls>;
 
 /** One moment of a fall, with him where he is. */
 interface Moment {
   time: number;
   lowest: (bones: RegExp) => number;
   knees: number;
+  rise: number;
+  backFoot: number;
   canBeHit: boolean;
 }
 
 /** Everything he goes through from the blow until he stands in his guard again. */
-function fall(man: Man, facing: Facing, { rising, blow }: (typeof FALLS)[keyof typeof FALLS], across = 0): Moment[] {
+function fall(man: Man, facing: Facing, { rising, blow, effect = REELS_FROM_IT }: Falls, across = 0): Moment[] {
   man.takePlace(0, facing);
   if (rising) man.press('jump');
   man.advance(rising);
-  man.take({ by: 0, on: 1, ...blow, height: 'high', way: [-TOWARDS[facing], 0, across], at: [0, 0, 0] }, REELS_FROM_IT);
+  man.take({ by: 0, on: 1, ...blow, height: 'high', way: [-TOWARDS[facing], 0, across], at: [0, 0, 0] }, effect);
   const moments: Moment[] = [];
   for (let time = 0; man.doing.legs === 'reel'; time += FRAME) {
     man.advance(FRAME);
@@ -37,6 +47,8 @@ function fall(man: Man, facing: Facing, { rising, blow }: (typeof FALLS)[keyof t
       time,
       lowest: (bones) => Math.min(...[...flesh].filter(([bone]) => bones.test(bone)).flatMap(([, heights]) => heights)),
       knees: Math.min(...(['shinL', 'shinR'] as const).map((bone) => new Euler().setFromQuaternion(man.rig.bones[bone].quaternion, 'XYZ').x)),
+      rise: man.rise,
+      backFoot: man.feet.back,
       canBeHit: man.presence.canBeHit,
     });
   }
@@ -56,6 +68,12 @@ describe.each(MEN)('$name goes down', (man) => {
         expect(lying.length * FRAME).toBeGreaterThan(0.15);
         expect(Math.min(...moments.map(({ knees }) => knees))).toBeGreaterThan(-0.02);
       }
+    });
+
+    it('is not lifted by a blow that knocks him down on his feet: his back foot stays down until he is falling', () => {
+      const moments = fall(man, facing, FALLS['knocked down on his feet'], 0.5);
+      expect(Math.max(...moments.map(({ rise }) => rise))).toBeLessThan(0.05);
+      for (const { rise, backFoot } of moments.filter(({ time }) => time < 0.3)) expect(backFoot, `with his hips ${rise} m up`).toBeLessThan(0.1);
     });
   });
 

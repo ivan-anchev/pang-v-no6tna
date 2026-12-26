@@ -14,7 +14,8 @@ const FIGHTERS = [{ man: xiaoPang, moves: XIAO_PANGS, other: no6tna }, { man: no
 const BLOWS = [
   { name: 'a straight', force: 'light', turn: 0, low: false }, { name: 'one to the body', force: 'light', turn: 1, low: false }, { name: 'a hook', force: 'light', turn: 2, low: false },
   { name: 'a low light', force: 'light', turn: 0, low: true }, { name: 'a heavy', force: 'heavy', turn: 0, low: false }, { name: 'a low heavy', force: 'heavy', turn: 0, low: true },
-] as const satisfies readonly { name: string; force: Blow; turn: number; low: boolean }[];
+  { name: 'a charged heavy', force: 'heavy', turn: 0, low: false, charged: true }, { name: 'a charged low heavy', force: 'heavy', turn: 0, low: true, charged: true },
+] as const satisfies readonly { name: string; force: Blow; turn: number; low: boolean; charged?: true }[];
 
 /** How far a fist or a shoe may be from what it has hit as it lands, and how far in it, in metres: a fold of his shirt, or what an arc is off a straight line between two looks at it, and what it dents. A quick punch that is all the way out he brings the rest of the way while it holds them both: `pauses.test.ts` has that. */
 const TOUCHES = { gap: { light: 0.05, heavy: 0.007 }, dent: 0.02 };
@@ -37,7 +38,8 @@ const surfaceOf = (man: Man, guarded: boolean): Capsule[] => [
 ];
 
 /** How far his fist or foot is from what there is to touch of the other man, and from his bare flesh, as his blow has just landed. */
-function atContact(man: Man, other: Man, facing: Facing, apart: number, { force, low }: (typeof BLOWS)[number], guarded: boolean) {
+function atContact(man: Man, other: Man, facing: Facing, apart: number, blow: (typeof BLOWS)[number], guarded: boolean) {
+  const { force, low } = blow;
   let seen: { touches: number; dents: number } | undefined;
   const { pass } = standUp(man, other, facing, apart, () => {
     const { shapes } = man.presence.strike!;
@@ -45,10 +47,12 @@ function atContact(man: Man, other: Man, facing: Facing, apart: number, { force,
   });
   for (const each of [man, other]) each.steer({ walk: null, crouch: low });
   other.brace(guarded);
+  man.charge('charged' in blow);
   pass(0.4);
   man.press(force);
   pass(0.7);
   other.brace(false);
+  man.charge(false);
   return seen;
 }
 

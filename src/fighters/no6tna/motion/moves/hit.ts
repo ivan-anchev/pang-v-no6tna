@@ -23,7 +23,7 @@ export const DRAWING: Pose = {
 /** His weight goes onto his front foot as he straightens up, so that his head stays where the other man can hit it. */
 const OVER_FRONT_FOOT: PartialPose = { hips: [0, 0.952, 0.032] };
 /** Deep in his lungs, with his shoulders up by his ears. */
-const HELD: PartialPose = { ...OVER_FRONT_FOOT, torsoTurn: [0.08, -0.06, 0], shoulderL: [0.12, 0.02, 0], shoulderR: [0.12, -0.05, 0] };
+const HELD: PartialPose = { ...OVER_FRONT_FOOT, torsoTurn: [0.1, -0.06, 0], shoulderL: [0.12, 0.02, 0], shoulderR: [0.12, -0.05, 0] };
 /** His free fist up in front of his mouth, knuckles to the sky. */
 const OVER_HIS_KNUCKLES: PartialPose = { upperArmR: [1.8, -0.47, 0.6], forearmR: [1.9, 1.38, 0], handR: [-0.03, 0.4, 0] };
 
@@ -32,8 +32,8 @@ const [AT_HIS_LIPS, DRAWN, HAND_HOME, LETS_GO, BLOWN_OUT] = [0.17, 0.46, 0.68, 0
 
 /** A quick deep pull that he holds for a beat. He blows it out over his knuckles, and up goes his chin. */
 const PULL = { freeFrom: LETS_GO + 0.02, ...additionTo(GUARD, createMove(GUARD, 1.85, [
-  { time: 0.05, pose: { wristL: [0.083, 1.4, 0.37], stickToLips: [0.08, 0, 0] } },
-  { time: AT_HIS_LIPS, pose: { ...DRAWING, ...OVER_FRONT_FOOT } },
+  { time: 0.05, pose: { wristL: [0.087, 1.409, 0.361], stickToLips: [0.08, 0, 0] } },
+  { time: AT_HIS_LIPS, pose: { ...DRAWING, ...OVER_FRONT_FOOT, torsoTurn: [0.11, -0.06, 0] } },
   { time: DRAWN, pose: { ...DRAWING, ...HELD, headTurn: [0.02, 0.18, 0.03], face: [0.25, 0.7, 0] } },
   { time: DRAWN + 0.1, pose: { mouth: [0, 0, 0] } },
   { time: HAND_HOME, pose: { ...GUARD, ...HELD, headTurn: [-0.1, 0.26, 0.05], neckTurn: [0.02, 0.4, 0], face: [0.1, 0.6, 0.2] } },

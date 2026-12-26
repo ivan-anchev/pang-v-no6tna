@@ -30,6 +30,8 @@ const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands:
 const overFrom = (act: ActName, legs: AskedLegs) => (act === 'heavy' && isLeaving(legs) ? 0.5 : ACTS[act].over);
 /** When a heavy lands from each stance, in seconds. */
 const HEAVY_LANDS: Partial<Record<AskedLegs, number>> = { crouch: 0.217, jump: 0.18 };
+/** Longer than any of them takes from when it is pressed, in seconds. */
+const WATCHED = 2.8;
 const ACT_NAMES = Object.keys(ACTS) as ActName[];
 
 /** What his legs do instead of what they were doing: he steps into a heavy. */
@@ -44,11 +46,11 @@ function expectRoomForTheIqos(samples: readonly Sample[]): void {
 
 describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
   const START = startOn(legs);
-  const plain = perform([LEGS[legs](0)], 2.4);
+  const plain = perform([LEGS[legs](0)], WATCHED);
 
   describe.each(ACT_NAMES)('a %s', (act) => {
     const [{ lands }, over] = [ACTS[act], overFrom(act, legs)];
-    const samples = perform([LEGS[legs](0), press(START, act)], 2.4);
+    const samples = perform([LEGS[legs](0), press(START, act)], WATCHED);
     const acting = samples.filter(({ doing }) => doing.hands === act);
 
     it('runs its full course', () => {

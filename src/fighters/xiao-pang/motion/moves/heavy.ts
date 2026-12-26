@@ -1,6 +1,6 @@
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
-import { additionTo, stepsInto, type Act } from '../../../../character/motion/act';
+import { additionTo, stepsInto, type Act, type Addition } from '../../../../character/motion/act';
 import { atTempo, stridesAtPace } from '../../../../character/motion/pace';
 import { RANGE, strikesFrom } from '../../../../character/motion/range';
 import { createMove, throughTheChain, type Key } from '../../../../character/motion/track';
@@ -67,7 +67,7 @@ export const HEAVY_REACH: Pose = {
 };
 
 /** The elbow folds as his weight goes in, so that the fist comes on down instead of out. */
-const HEAVY_DOWN: PartialPose = {
+export const HEAVY_DOWN: PartialPose = {
   hips: [0.03, 0.885, 0.165],
   hipsTurn: [0.22, 0.27, -0.03],
   torsoTurn: [0.36, 0.44, -0.05],
@@ -77,7 +77,7 @@ const HEAVY_DOWN: PartialPose = {
 };
 
 /** All of him has gone after it: folded over his front leg, the fist across him at the height of his belt. */
-const HEAVY_THROUGH: PartialPose = {
+export const HEAVY_THROUGH: PartialPose = {
   hips: [0.04, 0.865, 0.18],
   hipsTurn: [0.3, 0.34, -0.04],
   torsoTurn: [0.5, 0.46, -0.06],
@@ -90,7 +90,7 @@ const HEAVY_THROUGH: PartialPose = {
   forearmR: [1.8, -0.75, 0],
   footTurnR: [0.75, -0.3, 0.15],
 };
-const HEAVY_SPENT: PartialPose = {
+export const HEAVY_SPENT: PartialPose = {
   hips: [0.03, 0.86, 0.17],
   hipsTurn: [0.3, 0.26, 0],
   torsoTurn: [0.52, 0.4, 0],
@@ -98,7 +98,7 @@ const HEAVY_SPENT: PartialPose = {
   forearmR: [1.95, -0.45, 0],
 };
 /** The fist close by his own chest on its way back up to his cheek. */
-const HEAVY_HOME: PartialPose = {
+export const HEAVY_HOME: PartialPose = {
   hips: [0.01, 0.9, 0.05],
   hipsTurn: [0.16, -0.2, 0],
   torsoTurn: [0.42, 0.04, -0.04],
@@ -165,7 +165,7 @@ const LOW_HEAVY_DRIVEN: PartialPose = {
 };
 
 /** All but on his feet, and the fist goes on up past where the chin was, over his own brow. */
-const LOW_HEAVY_RISEN: PartialPose = {
+export const LOW_HEAVY_RISEN: PartialPose = {
   hips: [-0.09, 0.92, 0.1],
   hipsTurn: [-0.08, 0.5, -0.03],
   torsoTurn: [-0.09, 0.7, -0.05],
@@ -211,9 +211,9 @@ export const AIRBORNE_HEAVY_REACH: Pose = {
 /* When each is where as it is drawn. How fast it goes is in `timing.ts`. */
 
 /** On his feet he takes his time to wind it up. */
-const OVERHAND = { woundUp: 0.17, passes: 0.284, lands: 0.345, comesDown: 0.395, through: 0.48, spent: 0.57, home: 0.69, over: 0.84 };
+export const OVERHAND = { woundUp: 0.17, passes: 0.284, lands: 0.345, comesDown: 0.395, through: 0.48, spent: 0.57, home: 0.69, over: 0.84 };
 /** Down behind his guard he drives it up instead. */
-const UPPERCUT = { woundUp: 0.18, gathers: 0.29, drives: 0.345, lands: 0.375, risen: 0.445, leaves: 0.46, folded: 0.75, over: 0.84 };
+export const UPPERCUT = { woundUp: 0.18, gathers: 0.29, drives: 0.345, lands: 0.375, risen: 0.445, leaves: 0.46, folded: 0.75, over: 0.84 };
 /** In the air he has none to lose. */
 const HAMMER = { woundUp: 0.12, lands: 0.288, leaves: 0.375, folded: 0.66, over: 0.75 };
 
@@ -228,26 +228,46 @@ const heavyFrom = (base: Pose, windup: Pose, reach: Pose, { woundUp, lands, leav
   { time: folded, pose: { forearmR: base.forearmR } },
 ].sort((a, b) => a.time - b.time)));
 
+/** How he draws it back and where all of him goes after it. The way in between is the same for each. */
+interface Overhand {
+  windup: Pose;
+  down: PartialPose;
+  through: PartialPose;
+  spent: PartialPose;
+  home: PartialPose;
+}
+
 /** Drawn out behind him, up past his ear, down on the other man's head and on through it, and his weight comes home before the hand does: it never stops on the way. */
-const OVER_THE_TOP = additionTo(GUARD, createMove(GUARD, OVERHAND.over, [
+export const overTheTop = ({ windup, down, through, spent, home }: Overhand, when = OVERHAND): Addition => atTempo(TEMPO.OVERHAND, additionTo(GUARD, createMove(GUARD, when.over, [
   // The hand drops past his ribs as he turns away.
   { time: 0.08, pose: { upperArmR: [1.35, -0.7, 0.5], forearmR: [1.5, 0.4, 0] } } satisfies Key,
-  ...throughTheChain(OVERHAND.woundUp, 0.006, HEAVY_WINDUP),
-  ...throughTheChain(OVERHAND.passes, 0.006, HEAVY_OVER),
-  ...throughTheChain(OVERHAND.lands, 0.006, HEAVY_REACH),
-  { time: OVERHAND.comesDown, pose: HEAVY_DOWN },
-  { time: OVERHAND.through, pose: HEAVY_THROUGH },
-  { time: OVERHAND.spent, pose: HEAVY_SPENT },
-  { time: OVERHAND.home, pose: HEAVY_HOME },
-].sort((a, b) => a.time - b.time)));
+  ...throughTheChain(when.woundUp, 0.006, windup),
+  ...throughTheChain(when.passes, 0.006, HEAVY_OVER),
+  ...throughTheChain(when.lands, 0.006, HEAVY_REACH),
+  { time: when.comesDown, pose: down },
+  { time: when.through, pose: through },
+  { time: when.spent, pose: spent },
+  { time: when.home, pose: home },
+].sort((a, b) => a.time - b.time))));
+
+/** Up out of his crouch, from wherever he has coiled, and on from past where the chin was if it carries him further. */
+export const upUnderTheChin = (windup: Pose, when = UPPERCUT, further: readonly Key[] = []): Addition => atTempo(TEMPO.UPPERCUT, heavyFrom(CROUCHED, windup, LOW_HEAVY_REACH, when, [
+  { time: when.gathers, pose: LOW_HEAVY_GATHERED }, { time: when.drives, pose: LOW_HEAVY_DRIVEN }, { time: when.risen, pose: LOW_HEAVY_RISEN }, ...further,
+]));
+
+/** Down at whoever is under him. */
+export const hammeredDown = (raised: Pose): Addition => atTempo(TEMPO.HAMMER, heavyFrom(TUCKED, raised, AIRBORNE_HEAVY_REACH, HAMMER));
+
+/** The steps that go with it on his feet and out of a crouch. */
+export const FOOTWORK: Act['footwork'] = {
+  standing: stepsInto(stridesAtPace(TEMPO.OVERHAND.pace, stepIn(GUARD, { over: OVERHAND.over, foot: 0.15, back: 0, hips: 0 })), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')),
+  low: stepsInto(stridesAtPace(TEMPO.UPPERCUT.pace, stepIn(CROUCHED, { over: UPPERCUT.over, foot: 0.32, back: 0.34, hips: 0.415 })), RANGE.heavy.low.steps, strikesFrom('heavy', 'low')),
+};
 
 /** On his feet, down behind his guard and in the air. */
 export const HEAVY: Act = {
-  standing: atTempo(TEMPO.OVERHAND, OVER_THE_TOP),
-  low: atTempo(TEMPO.UPPERCUT, heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH, UPPERCUT, [{ time: UPPERCUT.gathers, pose: LOW_HEAVY_GATHERED }, { time: UPPERCUT.drives, pose: LOW_HEAVY_DRIVEN }, { time: UPPERCUT.risen, pose: LOW_HEAVY_RISEN }])),
-  airborne: atTempo(TEMPO.HAMMER, heavyFrom(TUCKED, AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HAMMER)),
-  footwork: {
-    standing: stepsInto(stridesAtPace(TEMPO.OVERHAND.pace, stepIn(GUARD, { over: OVERHAND.over, foot: 0.15, back: 0, hips: 0 })), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')),
-    low: stepsInto(stridesAtPace(TEMPO.UPPERCUT.pace, stepIn(CROUCHED, { over: UPPERCUT.over, foot: 0.32, back: 0.34, hips: 0.415 })), RANGE.heavy.low.steps, strikesFrom('heavy', 'low')),
-  },
+  standing: overTheTop({ windup: HEAVY_WINDUP, down: HEAVY_DOWN, through: HEAVY_THROUGH, spent: HEAVY_SPENT, home: HEAVY_HOME }),
+  low: upUnderTheChin(LOW_HEAVY_WINDUP),
+  airborne: hammeredDown(AIRBORNE_HEAVY_RAISED),
+  footwork: FOOTWORK,
 };

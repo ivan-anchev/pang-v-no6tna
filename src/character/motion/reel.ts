@@ -114,6 +114,9 @@ export interface Knock {
   down?: PartialPose;
 }
 
+/** With his hips no higher than this over where they are in his guard, in metres, he has a foot on the floor. */
+export const ON_HIS_FEET = 0.05;
+
 /** Whichever way a heavy sends his head, it knocks the breath out of him, and any smoke he has in him with it. */
 export const OUT_OF_BREATH: PartialPose = { mouth: [0, 0.8, 0.3] };
 

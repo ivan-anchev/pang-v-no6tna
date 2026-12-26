@@ -4,6 +4,7 @@ import { IDLE } from './idle';
 import { DASH_BACK, DASH_FORWARD } from './moves/dash';
 import { ENDINGS } from './moves/endings';
 import { ENTRANCE } from './moves/entrance';
+import { CHARGED_HEAVY } from './moves/charged-heavy';
 import { HEAVY } from './moves/heavy';
 import { LIGHTS } from './moves/light';
 import { JUMP } from './moves/jump';
@@ -32,6 +33,7 @@ export const MOVES: MoveSet = {
   },
   over: OVER,
   acts: { light: LIGHTS, heavy: [HEAVY], trick: [SMOKE] },
+  charged: CHARGED_HEAVY,
   strikesWith: { light: 'fist', heavy: 'fist' },
   heavyFromBelow: 'rising',
   weight: WEIGHT,

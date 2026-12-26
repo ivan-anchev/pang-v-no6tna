@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../../../geometry/sdf';
 import { add } from '../../../../geometry/vec';
 import { dropping, flungLegs, type FlungLeg } from '../../../../character/motion/fall';
-import { withHandOnChest, type Reel, type Reeling } from '../../../../character/motion/reel';
+import { ON_HIS_FEET, withHandOnChest, type Reel, type Reeling } from '../../../../character/motion/reel';
 import { courseThrough, createRecoil, type Key } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
@@ -21,8 +21,6 @@ const TURNS = 0.45;
 const GETS_UP = 0.97;
 const STEADIES = 0.1;
 
-/** With his hips no higher than this over where they are in his guard, in metres, he has a foot on the floor. */
-const ON_HIS_FEET = 0.05;
 
 /** His free arm straight down to the floor beside him, his weight on the palm. */
 const PROPPED: PartialPose = { upperArmR: [0.78, -1.33, 1.34], forearmR: [1.25, 0.78, 0], handR: [1.2, 0, 0], openR: [0.9, 0, 1] };

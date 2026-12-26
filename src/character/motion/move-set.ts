@@ -61,6 +61,8 @@ export interface MoveSet {
   /** Not everyone has one. */
   leap?: Leap;
   acts: Record<ActName, Combination>;
+  /** His heavy with a drag of smoke behind it: it lands when and where the other one does, with more of him in it and a longer way through. */
+  charged: Act;
   /** What each of his blows lands with: his free fist, or the leg behind him. */
   strikesWith: Record<Blow, 'fist' | 'leg'>;
   /** How the heavy out of his crouch comes: along the floor, or up at the other man. */

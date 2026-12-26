@@ -13,6 +13,8 @@ import { BIND_JOINTS, type BoneName, type Finger, type Side } from './rig/skelet
 
 const STANCES = ['standing', 'low', 'airborne'] as const satisfies readonly Stance[];
 
+type Courses = Record<Stance, StrikeCourse>;
+
 /** What he strikes with one way, and when. */
 export interface Blows {
   /** In the bind pose. The last one ends in what goes ahead of the rest. */
@@ -20,11 +22,15 @@ export interface Blows {
   /** All of the arm or leg that goes in behind that, from his elbow or his knee on. */
   limb: readonly BodyPart[];
   /** One after another in his combination. */
-  when: readonly Record<Stance, StrikeCourse>[];
+  when: readonly Courses[];
+  /** With a drag of smoke behind it, if that makes another blow of it. */
+  charged?: Courses;
 }
 
 /** When a blow that far into his combination is on its way. */
-export const courseOf = ({ when }: Blows, { turn, stance }: Pick<Underway, 'turn' | 'stance'>): StrikeCourse => when[turn % when.length]![stance];
+export const courseOf = (blows: Blows, { turn, stance, charged }: Pick<Underway, 'turn' | 'stance' | 'charged'>): StrikeCourse => (
+  (charged && blows.charged) || blows.when[turn % blows.when.length]!
+)[stance];
 
 /** How thick a fist is round the line from the wrist to its front and round its knuckles, and a shoe round its sole, in metres. No more than they have: he is held where a blow lands, for everyone to see that it touches. */
 const FIST = 0.018;
@@ -61,25 +67,26 @@ export function* blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: rea
     const parts = punches ? fist(rig, striking) : legOf(body, kicking);
     const limb = punches ? [...body.filter(({ bone }) => bone === `forearm${striking}` || bone === `wristTwist${striking}`), ...parts] : parts;
     const { bone, to } = parts.at(-1)!;
-    const reachIn = (turn: number, stance: Stance) => (time: number) => {
-      take({ ...AT_REST, ...HELD[stance](time), hands: force, handsTime: time, turn });
+    const reachIn = (which: Pick<Moment, 'turn' | 'charged'>, stance: Stance) => (time: number) => {
+      take({ ...AT_REST, ...HELD[stance](time), hands: force, handsTime: time, ...which });
       return stretch(new Vector3(...to).applyMatrix4(rig.carriedBy(bone)), new Vector3().setFromMatrixPosition(rig.placement('hips')));
     };
     // Once he has landed, a strike from the air is over.
     const lasts = (act: Act, stance: Stance) => Math.min(act[stance].spentBy ?? act[stance].duration, stance === 'airborne' ? moves.jump.lands - ALOFT_FOR : Infinity);
-    const when: Blows['when'][number][] = [];
-    for (const [turn, act] of moves.acts[force].entries()) {
-      const courses: Partial<Record<Stance, StrikeCourse>> = {};
+    function* coursesOf(act: Act, which: Pick<Moment, 'turn' | 'charged'>): Generator<void, Courses> {
+      const courses: Partial<Courses> = {};
       for (const stance of STANCES) {
-        const course = strikeWindow(reachIn(turn, stance), lasts(act, stance));
+        const course = strikeWindow(reachIn(which, stance), lasts(act, stance));
         // One that comes down on him goes on doing so after it is as far out as it gets.
         const until = act[stance].spentBy ?? course.until;
         courses[stance] = { ...course, until, recovers: act[stance].duration - (act[stance].lands ?? until) };
         yield;
       }
-      when.push(courses as Record<Stance, StrikeCourse>);
+      return courses as Courses;
     }
-    return { parts, limb, when };
+    const when: Courses[] = [];
+    for (const [turn, act] of moves.acts[force].entries()) when.push(yield* coursesOf(act, { turn }));
+    return { parts, limb, when, ...(force === 'heavy' && { charged: yield* coursesOf(moves.charged, { charged: true }) }) };
   }
   return { light: yield* blows('light'), heavy: yield* blows('heavy') };
 }

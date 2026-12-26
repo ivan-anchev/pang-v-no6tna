@@ -6,6 +6,7 @@ import { ENDINGS } from './moves/endings';
 import { ENTRANCE } from './moves/entrance';
 import { HIT } from './moves/hit';
 import { JUMP } from './moves/jump';
+import { CHARGED_KICK } from './moves/charged-kick';
 import { KICK } from './moves/kick';
 import { LIGHTS } from './moves/light';
 import { OVER } from './moves/over';
@@ -26,6 +27,7 @@ export const MOVES: MoveSet = {
   jump: JUMP,
   over: OVER,
   acts: { light: LIGHTS, heavy: [KICK], trick: [HIT] },
+  charged: CHARGED_KICK,
   strikesWith: { light: 'fist', heavy: 'leg' },
   heavyFromBelow: 'low',
   weight: WEIGHT,

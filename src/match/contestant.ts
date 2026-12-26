@@ -71,6 +71,8 @@ export interface Contestant extends Combatant {
   giveGround: (metres: number) => void;
   /** The other man moves him so many metres back for a blow that needs the room, whatever he is doing. */
   makeRoom: (metres: number) => void;
+  /** Whether he has a drag of smoke behind his next blow: his heavies show it. */
+  charge: (charged: boolean) => void;
   /** How weary he is, from 0 to 1. It only shows: it takes nothing from what he can do. */
   tire: (weariness: number) => void;
   /** Has him stand about with his hands down while nobody fights, or get back into his guard. He goes on standing like that wherever he is put. */

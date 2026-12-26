@@ -205,6 +205,7 @@ export class Match implements MatchView {
   private obey(corner: Corner): void {
     const [man, other] = [this.men[corner], this.men[across(corner)]];
     const { held, presses } = this.orders[corner];
+    man.charge(this.charged[corner] !== null);
     // Once a quick punch has landed he stays where he is until he is through with it, so that it parts them.
     man.steer(man.thrown?.force === 'light' && man.thrown.landed ? { ...held, walk: null } : held);
     man.brace(this.holdsBack(corner) && !!other.thrown?.coming && Math.abs(man.place - other.place) < MINDS_FROM);

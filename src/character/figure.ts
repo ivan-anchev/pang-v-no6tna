@@ -301,10 +301,10 @@ export class Figure implements Combatant {
 
   /** What he strikes with now: his fist or his kick, or in a leap the foot in front. */
   private get striking(): Striking | null {
-    const { hands, stance, time, id, turn, endsString, hasLanded } = this.animator.underway;
+    const { hands, stance, time, id, turn, charged, endsString, hasLanded } = this.animator.underway;
     if (hands === 'light' || hands === 'heavy') {
       const blows = this.blowsNow[hands];
-      return { id, force: hands, height: this.heightOf(hands, stance), with: this.moves.strikesWith[hands], time, endsString, landed: hasLanded, needs: roomFor(hands, stance), when: courseOf(blows, { turn, stance }), parts: blows.parts, limb: blows.limb };
+      return { id, force: hands, height: this.heightOf(hands, stance), with: this.moves.strikesWith[hands], time, endsString, landed: hasLanded, needs: roomFor(hands, stance), when: courseOf(blows, { turn, stance, charged }), parts: blows.parts, limb: blows.limb };
     }
     const [{ leap }, { leaping }] = [this.moves, this.animator];
     if (!leap || leaping === null) return null;
@@ -398,6 +398,10 @@ export class Figure implements Combatant {
     this.animator.makeRoom(metres / this.skeleton.stature);
   }
 
+  charge(charged: boolean): void {
+    this.animator.charge(charged);
+  }
+
   /** Says how weary he is, from 0 to 1. */
   tire(weariness: number): void {
     this.animator.tire(weariness);
@@ -474,12 +478,12 @@ export class Figure implements Combatant {
   /** A blow snaps back off the other man, except a heavy one that goes on through where he was: one from down there on its way up, whatever it meets, and one thrown on his feet or in the air that nothing has stopped. */
   land(effect: Effect): void {
     const { kind } = effect;
-    const { hands, stance, time, turn } = this.animator.underway;
+    const { hands, time, ...way } = this.animator.underway;
     if (hands !== 'light' && hands !== 'heavy') this.animator.cutLeapShort(kind === 'guards');
     else {
-      const { backFrom, recovers } = courseOf(this.blowsNow[hands], { turn, stance });
-      const rises = this.heightOf(hands, stance) === 'rising';
-      const snapsBack = !rises && (hands === 'light' || stance === 'low' || kind === 'guards');
+      const { backFrom, recovers } = courseOf(this.blowsNow[hands], way);
+      const rises = this.heightOf(hands, way.stance) === 'rising';
+      const snapsBack = !rises && (hands === 'light' || way.stance === 'low' || kind === 'guards');
       const limb = this.moves.strikesWith[hands];
       const { leans, kicks } = STAYS_ON[limb][hands];
       const back = { from: snapsBack ? backFrom(time) : time, runsOn: snapsBack ? 0 : RUNS_ON[limb], takes: recovers, getsGoing: snapsBack ? GETS_GOING : PRESSES_ON };
