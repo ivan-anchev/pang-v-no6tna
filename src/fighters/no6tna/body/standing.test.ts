@@ -43,6 +43,12 @@ describe('his bare body', () => {
     expect(Math.abs(lowest)).toBeLessThan(0.02);
   });
 
+  it('has shoulders that slope down from his neck', () => {
+    const topAt = (out: number) => Math.max(...vertices.map((v) => pointOf(body.positions, v)).filter(({ x }) => Math.abs(Math.abs(x) - out) < 0.006).map(({ y }) => y));
+    expect(topAt(0.085) - topAt(0.175)).toBeGreaterThan(0.035);
+    expect(topAt(0.175) - topAt(0.22)).toBeGreaterThan(0.01);
+  });
+
   it('has his free hand closed, with every fingertip near its palm', () => {
     const { index, middle, ring, little } = body.hands.fingers.L;
     for (const finger of [index, middle, ring, little]) {

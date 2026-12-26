@@ -3,6 +3,8 @@ import { buildFist, buildHeldHand } from '../../character/hands/build-hand';
 import { BASE_DRAPE, JACKET_DRAPES, TROUSER_DRAPES } from './motion/drape-poses';
 import { buildCollar } from './outfit/collar';
 import { drapeBuilders } from '../../character/outfit/draping';
+import { hangingIn } from '../../character/cloth/worn-garment';
+import { thinOut } from '../../character/outfit/thinned';
 import { buildGarment } from '../../character/outfit/garment';
 import { JACKET, TROUSERS } from './outfit/patterns';
 import { buildShoe } from '../../character/outfit/shoes';
@@ -12,14 +14,16 @@ import { withCoarse, type BuiltParts } from '../../character/build/parts';
 import { buildIqosShell } from './props/iqos';
 import { buildFrame, buildLenses } from './props/sunglasses';
 
+const WEARER = { createRig: createCharacterRig, base: BASE_DRAPE };
+
 /** Every piece of geometry that takes real time to make. Each can be made in a worker of its own. */
 export const PART_BUILDERS = {
   handL: () => withCoarse(buildHeldHand('grip'), 0.0045),
   handR: () => withCoarse(buildFist(), 0.0045),
   jacket: () => buildGarment(JACKET),
   trousers: () => buildGarment(TROUSERS),
-  ...drapeBuilders('jacket', JACKET, createCharacterRig, BASE_DRAPE, JACKET_DRAPES),
-  ...drapeBuilders('trousers', TROUSERS, createCharacterRig, BASE_DRAPE, TROUSER_DRAPES),
+  ...drapeBuilders('jacket', JACKET, WEARER, JACKET_DRAPES),
+  ...drapeBuilders('trousers', TROUSERS, WEARER, TROUSER_DRAPES),
   collar: () => withCoarse(buildCollar(), 0.005),
   zipSlider: buildZipSlider,
   tShirt: () => withCoarse(buildTShirt(), 0.006),
@@ -38,4 +42,12 @@ export const PART_BUILDERS = {
   lenses: () => withCoarse(buildLenses(), 0.25),
 };
 
-export type Parts = BuiltParts<typeof PART_BUILDERS>;
+type FirstParts = BuiltParts<typeof PART_BUILDERS>;
+
+/** What can only be made out of those, once all of them are there. */
+export const PART_FINISHERS = {
+  'jacket thinned': (made: FirstParts) => thinOut(made.jacket, hangingIn(made, 'jacket', BASE_DRAPE, JACKET_DRAPES).drapes),
+  'trousers thinned': (made: FirstParts) => thinOut(made.trousers, hangingIn(made, 'trousers', BASE_DRAPE, TROUSER_DRAPES).drapes),
+};
+
+export type Parts = FirstParts & BuiltParts<typeof PART_FINISHERS>;

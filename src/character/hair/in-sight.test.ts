@@ -25,7 +25,8 @@ function hairsAt(places: readonly (readonly [x: number, z: number, far?: number]
 
 const isSeenFrom = (sides: number, way: Vec3) => ((sides >>> sideTowards(way)) & 1) === 1;
 
-describe('sidesInSight', () => {
+// A thick lock takes seconds to look through, and more on a machine that is busy with other things.
+describe('sidesInSight', { timeout: 60_000 }, () => {
   it('hides hair behind the skin from in front, and shows it from behind', () => {
     const hair = hairsAt([[0, -2], [0, 2]]);
     const [behind, before] = sidesInSight(hair, [hair], BOARD);

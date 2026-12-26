@@ -45,7 +45,10 @@ export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Pro
     loose: [clothes.object, zip.object, vapour.object],
     followers: [fist, iqos, clothes, zip, vapour],
     sunglasses: sunglasses.object,
-    seenClose: (close) => [clothes, sunglasses].forEach((each) => each.seenClose(close)),
+    showAt: (level) => {
+      clothes.showAt(level);
+      sunglasses.seenClose(level === 'close');
+    },
   };
 }
 

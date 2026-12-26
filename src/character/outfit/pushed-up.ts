@@ -1,5 +1,6 @@
 import { noise3 } from '../../geometry/noise';
 import { lerp, smoothstep, type Sdf, type Vec3 } from '../../geometry/sdf';
+import { cross } from '../../geometry/vec';
 import type { Attach, TrimVertex } from './trims';
 
 /** A sleeve or leg pushed up a limb: folds of it, stacked round the limb, that lie over the garment's own cloth up to its edge. */
@@ -99,4 +100,3 @@ function surfaceFrom(shape: Sdf, from: Vec3, out: Vec3): number {
 }
 
 const blend = (a: Vec3, s: number, b: Vec3, t: number): Vec3 => [a[0] * s + b[0] * t, a[1] * s + b[1] * t, a[2] * s + b[2] * t];
-const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

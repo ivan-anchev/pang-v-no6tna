@@ -3,6 +3,7 @@ import type { WebGPURenderer } from 'three/webgpu';
 import type { BodyPart } from './body/body-part';
 import type { FleshLook } from './body/flesh';
 import type { NeckBend } from './body/neck';
+import type { Level } from './detail';
 import type { Follower } from './following';
 import type { Expression } from './head/face-moves';
 import type { HeadSpace } from './head/head-space';
@@ -68,7 +69,6 @@ export interface Outfit {
   followers: readonly Follower[];
   /** In head space. */
   sunglasses: Object3D;
-  /** Hears whether he is looked at from near enough to see the finest detail. */
-  seenClose: (close: boolean) => void;
+  /** Hears how much of what he wears there is any use in drawing. */
+  showAt: (level: Level) => void;
 }
-

@@ -39,7 +39,10 @@ export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Pro
     loose: [...onSkin.map(({ object }) => object), clothes.object, smoke.object, breath.object],
     followers: [...onSkin, clothes, joint, smoke, breath],
     sunglasses: sunglasses.object,
-    seenClose: (close) => [skin, clothes, sunglasses].forEach((each) => each.seenClose(close)),
+    showAt: (level) => {
+      clothes.showAt(level);
+      for (const each of [...onSkin, sunglasses]) each.seenClose(level === 'close');
+    },
   };
 }
 

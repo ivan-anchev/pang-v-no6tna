@@ -52,4 +52,14 @@ describe('a turned-in edge', () => {
     expect(reach).toBeGreaterThan(0.01);
     expect(reach).toBeLessThan(0.02);
   });
+
+  it('faces straight out of the opening all the way round', () => {
+    const rim = lip.turned.filter(({ rimBelow, nearest }) => rimBelow !== null && nearest < AROUND);
+    expect(rim).toHaveLength(AROUND);
+    for (const { nearest, rimBelow } of rim) {
+      const [edge, above] = [nearest, rimBelow!].map((v) => Math.atan2(positions[v * 3 + 2]!, positions[v * 3]!)) as [number, number];
+      const turned = Math.abs(Math.atan2(Math.sin(edge - above), Math.cos(edge - above)));
+      expect(turned).toBeLessThan(Math.PI / AROUND);
+    }
+  });
 });
