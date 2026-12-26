@@ -19,16 +19,16 @@ const UNEVEN = { by: 0.85, perMetre: 7 };
 const FAST = { from: 1.5, to: 5 };
 
 /** Threads wind round each limb: how often they go round it on the way down, how fast they turn, in radians a second, about as the air there does, how far they stray, in radians, how far from it they are, and how long each piece of one is, in metres. */
-const WINDS = { threads: 3, turns: 1.6, speed: 0.6, strays: 0.22, away: [0.004, 0.024], long: 0.07 } as const;
+const WINDS = { threads: 3, turns: 1.6, speed: 0.6, strays: 0.22, away: [0.004, 0.024], long: 0.05 } as const;
 /** How wide a wisp is and gets, in metres, and how long it lasts, in seconds: of the threads round a limb, of the plume behind it, and of what a blow tears off. */
-const THREAD = { from: 0.0062, grows: 0.017, lasts: [0.8, 1.8], smoke: 1.7, makesWay: 0 } as const;
-const PLUME = { from: 0.024, grows: 0.055, lasts: [0.2, 0.85], smoke: 0.85, makesWay: 0.92 } as const;
-const TORN = { from: 0.02, grows: 0.1, lasts: [0.35, 1.2], makesWay: 0.6 } as const;
+const THREAD = { from: 0.0078, grows: 0.02, lasts: [0.8, 1.8], smoke: 1.55, makesWay: 0, round: 0.6 } as const;
+const PLUME = { from: 0.024, grows: 0.055, lasts: [0.2, 0.85], smoke: 0.85, makesWay: 0.92, round: 0 } as const;
+const TORN = { from: 0.02, grows: 0.1, lasts: [0.35, 1.2], makesWay: 0.6, round: 0 } as const;
 
 /** Up to how far from a limb air sticks to it, in metres, how soon that air rolls round him, per second, and from what speed on it can't keep up, in metres a second. */
 const STICKS = { reach: 0.09, soon: 14, slips: 3.2 };
-/** How air that sticks to him goes round a limb and down it, in metres a second, and how soon it is back at the distance it should have, per second. */
-const ROLLS = { round: 0.34, along: 0.24, back: 5 };
+/** How air that sticks to him goes round a limb, back up it from his fist, and up as it is warm, in metres a second, and how soon it is back at the distance it should have, per second. */
+const ROLLS = { round: 0.3, upIt: 0.2, rises: 0.1, back: 5 };
 /** The share of its life after which a wisp lets go of him and drifts off. */
 const LETS_GO = { from: 0.55, to: 0.95 };
 /** How much of his speed goes on with what he leaves behind. */
@@ -51,12 +51,24 @@ const BURSTS = {
   through: { wisps: 300, speed: 9.5, onwards: [0.1, 1], aside: 0.32, round: 0.09, drawnOut: 0.022, smoke: 2.8, stops: 0 },
   guarded: { wisps: 520, speed: 2.6, onwards: [-0.3, 0.7], aside: 0.6, round: 0.17, drawnOut: 0.024, smoke: 0.95, stops: 0.95 },
 } as const;
+/** How a man breathes out: how many wisps a second, how fast the slowest and the fastest of them go, in metres a second, how far to the side and down against that, how many of them leave by his nose, and what they are like. One lets out a slow, full cloud, and the other blows a jet. */
+export const BREATHS = {
+  cloud: { perSecond: 460, speed: [0.45, 1.6], aside: 0.4, falls: 0.16, byNose: 0.4, drawnOut: 0.014, from: 0.015, grows: 0.085, lasts: [0.65, 1.3], smoke: 1.5, makesWay: 0.45, round: 0.6 },
+  jet: { perSecond: 950, speed: [1.3, 3.3], aside: 0.12, falls: 0.13, byNose: 0, drawnOut: 0.02, from: 0.011, grows: 0.06, lasts: [0.3, 0.8], smoke: 1.6, makesWay: 0.45, round: 0.6 },
+} as const;
+/** How far his nose is over his lips, in metres, and how steeply he breathes down out of it. */
+const NOSE = { over: 0.032, falls: 0.75 };
+
 /** How near where it lands smoke is torn along, in metres. */
 const TEARS = 0.55;
+/** How much shorter and sooner gone it is if it is driven straight down: it would hang from his head to his hip like a wing. */
+const DRIVEN_DOWN = 0.8;
 
 /** A wisp, and the limb it winds round until it lets go. */
 interface Clinging extends Wisp {
   limb: Limb | null;
+  /** Whether he has breathed it out: anything else keeps off his mouth. */
+  isBreath: boolean;
 }
 
 /** The smoke that stays with a man once he has smoked: it winds down what he strikes with, trails behind it, and bursts where it lands. */
@@ -66,10 +78,12 @@ export class Shroud {
   private readonly eddies = TURNS.map((_, i) => new Eddies(140 + i * 3));
   private readonly due: number[];
   private clock = 0;
+  private breathDue = 0;
   /** How many wisps there is time for, as a share of them all. Each has the more smoke in it. */
   wispiness = 1;
 
-  constructor(look: Pick<SmokeLook, 'thick' | 'colour'>, private readonly limbs: readonly Limb[], private readonly lips: () => Vector3, private readonly random: () => number) {
+  /** `clings` is how much smoke there is in what stays round him, as a share of what is usual. */
+  constructor(look: Pick<SmokeLook, 'thick' | 'colour'>, private readonly limbs: readonly Limb[], private readonly clings: number, private readonly lips: () => Vector3, private readonly random: () => number) {
     this.drawn = new Wisps(look, MOST);
     this.due = limbs.map(() => 0);
   }
@@ -79,7 +93,7 @@ export class Shroud {
   }
 
   clear(): void {
-    this.wisps.length = 0;
+    this.wisps.length = this.breathDue = 0;
     for (const limb of this.limbs) limb.settle();
     this.drawn.show(this.wisps);
   }
@@ -96,6 +110,21 @@ export class Shroud {
     this.drawn.show(this.wisps);
   }
 
+  /** He breathes out for so many `seconds`, so hard, from 0 to 1, towards one end of the stage. What gets near his arms stays with them. */
+  breathe(seconds: number, how: keyof typeof BREATHS, hard: number, towards: number): void {
+    const { perSecond, speed, aside, falls, byNose, drawnOut, ...wisp } = BREATHS[how];
+    const lips = this.lips();
+    this.breathDue += perSecond * hard * seconds * this.wispiness;
+    for (; this.breathDue >= 1; this.breathDue--) {
+      const isByNose = this.random() < byNose;
+      const out = this.anyWay();
+      const velocity = new Vector3(towards, -(isByNose ? NOSE.falls : falls), 0).addScaledVector(out, aside).multiplyScalar(this.oneOf(speed));
+      const at = lips.clone().addScaledVector(out, wisp.from * 0.5);
+      if (isByNose) at.y += NOSE.over;
+      this.add({ ...wisp, at, velocity, streak: velocity.clone().multiplyScalar(drawnOut), outwards: out, limb: this.limbs[Math.floor(this.random() * this.limbs.length)]!, isBreath: true }, this.random() * seconds);
+    }
+  }
+
   /** A blow of his has landed `at` a place on its `way`. All he has on him goes with it. */
   burst(at: Vec3, way: Vec3, how: keyof typeof BURSTS): void {
     const { wisps, speed, onwards: [slowest, fastest], aside, round, drawnOut, smoke, stops } = BURSTS[how];
@@ -108,7 +137,9 @@ export class Shroud {
     for (let i = 0; i < wisps * this.wispiness; i++) {
       const out = this.anyWay().projectOnPlane(on).normalize().multiplyScalar(this.random() ** 0.6);
       const velocity = on.clone().multiplyScalar(slowest + (fastest - slowest) * this.random() ** 1.6).addScaledVector(out, aside).multiplyScalar(speed);
-      this.add({ ...TORN, smoke, at: from.clone().addScaledVector(out, round).addScaledVector(velocity, 0.012), velocity, streak: velocity.clone().multiplyScalar(drawnOut), outwards: out, limb: null }, 0);
+      const stays = 1 - DRIVEN_DOWN * Math.max(0, -velocity.y / velocity.length());
+      const [least, most] = TORN.lasts;
+      this.add({ ...TORN, lasts: [least * stays, most * stays], smoke, at: from.clone().addScaledVector(out, round).addScaledVector(velocity, 0.012), velocity, streak: velocity.clone().multiplyScalar(drawnOut * stays), outwards: out, limb: null, isBreath: false }, 0);
     }
   }
 
@@ -126,7 +157,7 @@ export class Shroud {
       const out = isPlume ? this.anyWay().projectOnPlane(BESIDE.along).normalize() : this.windingAt(share, BESIDE.along);
       at.addScaledVector(out, thick * (isPlume ? 0.7 : 1) + this.oneOf(WINDS.away));
       const velocity = BESIDE.velocity.clone().multiplyScalar(this.oneOf(TAKES_ALONG) * fast);
-      this.add({ ...(isPlume ? { ...PLUME, smoke: PLUME.smoke * this.stretchAt(at) } : THREAD), at, velocity, streak: BESIDE.velocity.clone().multiplyScalar(DRAWN_OUT.by), outwards: out, limb }, isPlume ? ago * seconds : 0);
+      this.add({ ...(isPlume ? { ...PLUME, smoke: PLUME.smoke * this.stretchAt(at) } : { ...THREAD, smoke: THREAD.smoke * this.clings }), at, velocity, streak: BESIDE.velocity.clone().multiplyScalar(DRAWN_OUT.by), outwards: out, limb, isBreath: false }, isPlume ? ago * seconds : 0);
     }
   }
 
@@ -143,9 +174,9 @@ export class Shroud {
     return side.clone().multiplyScalar(Math.cos(angle)).addScaledVector(new Vector3().crossVectors(along, side), Math.sin(angle));
   }
 
-  private add({ lasts, ...wisp }: Pick<Clinging, 'at' | 'velocity' | 'streak' | 'outwards' | 'from' | 'grows' | 'smoke' | 'makesWay' | 'limb'> & { lasts: readonly [number, number] }, ago: number): void {
+  private add({ lasts, ...wisp }: Pick<Clinging, 'at' | 'velocity' | 'streak' | 'outwards' | 'from' | 'grows' | 'smoke' | 'makesWay' | 'round' | 'limb' | 'isBreath'> & { lasts: readonly [number, number] }, ago: number): void {
     if (this.wisps.length >= MOST) return;
-    const added = { ...wisp, smoke: wisp.smoke * (0.4 + 1.2 * this.random()) / this.wispiness ** FEWER.thicker, from: wisp.from * (0.7 + 0.7 * this.random()), age: 0, life: this.oneOf(lasts), seed: this.random() * 100 };
+    const added = { ...wisp, smoke: wisp.smoke * (0.55 + 0.9 * this.random()) / this.wispiness ** FEWER.thicker, from: wisp.from * (0.7 + 0.7 * this.random()), age: 0, life: this.oneOf(lasts), seed: this.random() * 100 };
     this.carry(added, ago);
     this.wisps.push(added);
   }
@@ -169,7 +200,8 @@ export class Shroud {
     const away = limb.beside(at, BESIDE);
     const { along, out, velocity: his } = BESIDE;
     const holds = Math.exp(-((Math.max(0, away) / STICKS.reach) ** 2)) * (1 - between(age / life, LETS_GO.from, LETS_GO.to)) / (1 + (Math.max(0, limb.thrownAt) / STICKS.slips) ** 2);
-    const rolls = ROLLING.crossVectors(along, out).multiplyScalar(ROLLS.round).addScaledVector(along, ROLLS.along);
+    const rolls = ROLLING.crossVectors(along, out).multiplyScalar(ROLLS.round).addScaledVector(along, -ROLLS.upIt);
+    rolls.y += ROLLS.rises;
     at.addScaledVector(his, holds * seconds);
     velocity.lerp(his.multiplyScalar(TAKES_ALONG[0]).add(rolls).addScaledVector(out, (WINDS.away[1] * 0.6 - away) * ROLLS.back), 1 - Math.exp(-STICKS.soon * holds * seconds));
     outwards.lerp(out, holds);
@@ -178,7 +210,7 @@ export class Shroud {
 
   private clearHisFace(seconds: number): void {
     const lips = this.lips();
-    for (const wisp of this.wisps) wisp.age += OFF_HIS_FACE.sooner * Math.exp(-wisp.at.distanceToSquared(lips) / OFF_HIS_FACE.reach ** 2) * seconds * wisp.life;
+    for (const wisp of this.wisps) if (!wisp.isBreath) wisp.age += OFF_HIS_FACE.sooner * Math.exp(-wisp.at.distanceToSquared(lips) / OFF_HIS_FACE.reach ** 2) * seconds * wisp.life;
   }
 
   private forgetTheOld(): void {

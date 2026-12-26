@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Burning } from '../../character/definition';
 import { MEN, isAt, matchOf, nobody, playing, toRound, type Plays } from '../../fighters/matches';
 import { no6tna, xiaoPang, type Man } from '../../fighters/men';
-import type { Corner } from '../../fight/presence';
+import { across, type Corner } from '../../fight/presence';
 import { Listener, type Happening } from '../../match/happenings';
 import type { Driver } from '../../match/driver';
 import type { Match } from '../../match/match';
@@ -75,6 +75,17 @@ describe.each(Object.entries(MEN))('the smoke round %s', (_, corner) => {
     const { goOn, until } = smoking(corner, { apart: 3 });
     expect(goOn((_match, news) => news.some(({ what }) => what === 'drew')).wisps).toHaveLength(0);
     expect(until(SMOKED).wisps.length).toBeGreaterThan(200);
+  });
+
+  it('leaves his lips as one breath as big as a head, and stays off the other man', () => {
+    const { goOn, him, match, until } = smoking(corner);
+    goOn((_match, news) => news.some(({ what }) => what === 'charged'));
+    const { wisps } = until(match.phase.time + 0.35);
+    const lips = new Vector3(...him.whereIs('lips'));
+    const ahead = wisps.filter((wisp) => (wisp.x - lips.x) * him.towards > 0.03 && Math.abs(wisp.y - lips.y) < 0.2);
+    expect(ahead.length).toBeGreaterThan(90);
+    const others = match.men[across(corner)].whereIs('lips')[0];
+    expect(shareOf(ahead, ({ x }) => (others - x) * him.towards < 0.2)).toBeLessThan(0.02);
   });
 
   it('stays round what he strikes with, and off his mouth', () => {
@@ -153,4 +164,17 @@ describe.each(Object.entries(MEN))('the smoke round %s', (_, corner) => {
     until(match.phase.time + FRAME);
     expect(glows.at(-1)).toBe(0);
   });
+});
+
+it('Xiao Pang lets it out as a slow cloud, and No6tna blows it out as a narrow jet', () => {
+  const [cloud, jet] = ([MEN['Xiao Pang'], MEN.No6tna] as const).map((corner) => {
+    const { goOn, him, match, until } = smoking(corner, { apart: 3 });
+    goOn((_match, news) => news.some(({ what }) => what === 'charged'));
+    const { wisps } = until(match.phase.time + 0.25);
+    const [x, y] = him.whereIs('lips');
+    const breath = wisps.map((wisp) => ({ ahead: (wisp.x - x) * him.towards, up: wisp.y - y })).filter(({ ahead, up }) => ahead > 0.05 && Math.abs(up) < 0.2);
+    return { reaches: Math.max(...breath.map(({ ahead }) => ahead)), wide: Math.max(...breath.map(({ up }) => up)) - Math.min(...breath.map(({ up }) => up)) };
+  }) as [{ reaches: number; wide: number }, { reaches: number; wide: number }];
+  expect(jet.reaches).toBeGreaterThan(cloud.reaches * 1.2);
+  expect(jet.wide / jet.reaches).toBeLessThan(cloud.wide / cloud.reaches * 0.8);
 });

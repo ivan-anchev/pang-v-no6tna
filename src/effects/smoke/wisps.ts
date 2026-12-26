@@ -25,6 +25,8 @@ export interface Wisp {
   smoke: number;
   /** How much it makes way for a man right behind it, from 0 to 1, so that he can be seen. */
   makesWay: number;
+  /** How round its ends are if it is drawn out, from 0 for a point to 1. */
+  round: number;
 }
 
 /** How soon one gets as wide as it does, per second. */
@@ -45,7 +47,7 @@ export class Wisps {
 
   constructor(look: Pick<SmokeLook, 'thick' | 'colour'>, most: number) {
     const perWisp = (numbers: number) => new InstancedBufferAttribute(new Float32Array(most * numbers), numbers);
-    [this.placed, this.drawnOut, this.faded, this.faces] = [perWisp(4), perWisp(4), perWisp(3), perWisp(3)];
+    [this.placed, this.drawnOut, this.faded, this.faces] = [perWisp(4), perWisp(4), perWisp(3), perWisp(4)];
     const quad = new PlaneGeometry(2, 2);
     this.geometry.setIndex(quad.getIndex());
     for (const [name, attribute] of [['position', quad.getAttribute('position')], ['normal', quad.getAttribute('normal')], ['aWisp', this.placed], ['aStreak', this.drawnOut], ['aFade', this.faded], ['aFaces', this.faces]] as const) this.geometry.setAttribute(name, attribute);
@@ -54,12 +56,12 @@ export class Wisps {
   }
 
   show(wisps: readonly Wisp[]): void {
-    wisps.forEach(({ at, streak, outwards, from, grows, age, life, seed, smoke, makesWay }, i) => {
+    wisps.forEach(({ at, streak, outwards, from, grows, age, life, seed, smoke, makesWay, round }, i) => {
       const radius = from + grows * (1 - Math.exp(-WIDENS * age));
       this.placed.setXYZW(i, at.x, at.y, at.z, radius);
       this.drawnOut.setXYZW(i, streak.x, streak.y, streak.z, makesWay);
       this.faded.setXYZ(i, age / life, seed, smoke * (from / radius) ** THINS);
-      this.faces.setXYZ(i, outwards.x, outwards.y, outwards.z);
+      this.faces.setXYZW(i, outwards.x, outwards.y, outwards.z, round);
     });
     for (const attribute of [this.placed, this.drawnOut, this.faded, this.faces]) attribute.needsUpdate = true;
     this.geometry.instanceCount = wisps.length;
@@ -72,19 +74,22 @@ function createWispMaterial({ thick, colour }: Pick<SmokeLook, 'thick' | 'colour
   const [age, seed, smoke] = [varying(fade.x), fade.y, varying(fade.z)];
   const corner = positionGeometry.xy;
   const centre = cameraViewMatrix.mul(vec4(wisp.xyz, 1));
-  const drawnOut = attribute('aStreak', 'vec4');
+  const [drawnOut, faces] = [attribute('aStreak', 'vec4'), attribute('aFaces', 'vec4')];
   const streak = cameraViewMatrix.mul(vec4(drawnOut.xyz, 0)).xy;
   const long = length(streak);
   const way = streak.add(vec2(1e-5, 0)).div(long.add(1e-5));
   const across = vec2(way.y.negate(), way.x);
   const reach = way.mul(corner.x.mul(long.add(wisp.w))).add(across.mul(corner.y.mul(wisp.w)));
 
+  const inWidths = varying(vec3(corner.x.mul(long.div(wisp.w).add(1)), corner.y, long.div(wisp.w)));
+  const fromMiddle = mix(length(varying(corner)), length(vec2(inWidths.x.abs().sub(inWidths.z).max(0), inWidths.y)), varying(faces.w));
+
   const { cloud, facing } = cloudAt(corner, seed, fade.x.mul(sin(seed.mul(7.1))).mul(1.2));
   const eaten = age.mul(0.5);
-  const ragged = smoothstep(eaten, eaten.add(0.6), cloud.b).mul(cloud.a.mul(0.5).add(0.7)).mul(smoothstep(0.3, 1, length(varying(corner))).oneMinus());
+  const ragged = smoothstep(eaten, eaten.add(0.6), cloud.b).mul(cloud.a.mul(0.5).add(0.7)).mul(smoothstep(0.3, 1, fromMiddle).oneMinus());
   const shows = smoothstep(0, 0.008, age).mul(age.oneMinus().pow(1.4));
   const bulges = varying(way).mul(facing.x).add(varying(across).mul(facing.y));
-  const outwards = varying(cameraViewMatrix.mul(vec4(attribute('aFaces', 'vec3'), 0)).xyz).add(vec3(bulges, 0).mul(0.7));
+  const outwards = varying(cameraViewMatrix.mul(vec4(faces.xyz, 0)).xyz).add(vec3(bulges, 0).mul(0.7));
 
   const material = createSmokeMaterial(colour, { depth: ragged.mul(smoke).mul(shows).mul(thick).mul(mix(float(1), inFront(CLEAR), varying(drawnOut.w))), outwards, shades: 1.05 });
   material.positionNode = wisp.xyz;
