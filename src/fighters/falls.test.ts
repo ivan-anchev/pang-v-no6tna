@@ -100,6 +100,32 @@ describe.each(MEN)('$name goes down', (man) => {
   });
 });
 
+describe.each(MEN)('$name on the floor', (man) => {
+  /** Seconds from the blow until his chest is on the floor, and until he can be hit again, or how long he was watched for. */
+  const downFor = (asks: boolean, effect: Effect = REELS_FROM_IT) => {
+    man.takePlace(0, 'right');
+    man.take({ by: 0, on: 1, zone: 'legs', force: 'heavy', height: 'low', way: [-1, 0, 0], at: [0, 0, 0] }, effect);
+    let [floored, time] = [0, 0];
+    for (; !man.presence.canBeHit && time < 3; time += FRAME) {
+      if (asks && Math.abs(time - 0.2) < FRAME / 2) man.press('light');
+      man.advance(FRAME);
+      if (!floored && bareFlesh(man, (bone) => bone === 'chest').some(({ from, fromRadius }) => from[1] - fromRadius < 0.03)) floored = time;
+    }
+    return { floored, up: time };
+  };
+
+  it('falls no faster if he asks for something meanwhile, but is up in two thirds of the time', () => {
+    const [waits, asks] = [downFor(false), downFor(true)];
+    expect(asks.floored).toBeCloseTo(waits.floored, 2);
+    expect((asks.up - asks.floored) / (waits.up - waits.floored)).toBeGreaterThan(0.6);
+    expect((asks.up - asks.floored) / (waits.up - waits.floored)).toBeLessThan(0.75);
+  });
+
+  it('stays down if he was knocked out, whatever he asks for', () => {
+    expect(downFor(true, { kind: 'beaten' }).up).toBeGreaterThan(2.9);
+  });
+});
+
 describe.each(PAIRS)('$name takes the other off his feet', (attacker, other) => {
   it.each(FACINGS)('goes over him while he is down, hits him again once he is up, and stays out of his way, facing %s', (facing) => {
     const { hits, pass: letPass } = standUp(attacker, other, facing, NEAREST + 0.1);

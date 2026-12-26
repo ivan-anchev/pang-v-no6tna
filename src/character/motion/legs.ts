@@ -120,7 +120,8 @@ export class LegsLayer {
   private readonly early = new Remembered<Leaving>();
   /** How he was held when he last struck or was struck. */
   private struckFrom: Stance = 'standing';
-  /** When he is back on his feet from the last blow that took him off them, in seconds from when it landed. */
+  /** When all of him lay on the floor from the last blow that took him off his feet, and when he is back on them, in seconds from when it landed. */
+  private liesFrom = 0;
   private downUntil = 0;
   /** When he can do something else again after that blow, in the same seconds. */
   private freeFrom = 0;
@@ -203,6 +204,11 @@ export class LegsLayer {
   /** Whether a blow has taken him off his feet and he isn't back on them. */
   get isDown(): boolean {
     return this.current === 'reel' && this.time < this.downUntil;
+  }
+
+  /** Whether he lies on the floor or is on his way up from it: he won't be if he has been knocked out. */
+  get getsUp(): boolean {
+    return this.isDown && this.time >= this.liesFrom;
   }
 
   /** Metres forward of where he was put. `poseIn` is relative to this. */
@@ -404,7 +410,10 @@ export class LegsLayer {
   /** Puts off when he can do something else again, or stands again, by so many seconds of what he goes through. */
   private recoversBy(seconds: number): void {
     this.freeFrom += seconds;
-    if (this.downUntil > 0) this.downUntil += seconds;
+    if (this.downUntil > 0) {
+      this.liesFrom += seconds;
+      this.downUntil += seconds;
+    }
   }
 
   advance(deltaSeconds: number): void {
@@ -521,6 +530,7 @@ export class LegsLayer {
   private reelingBack({ push, create }: Reel, way: Vec3, rise: number, stun?: number): Reeling {
     const thrown = this.other.place < this.standsAt ? push : -push;
     const reeling = create(thrown * this.shareOf(thrown, this.standsAt), way, Math.max(0, rise));
+    this.liesFrom = reeling.liesFrom;
     this.downUntil = reeling.downUntil;
     if (this.downUntil > 0) {
       this.freeFrom = this.downUntil - GUARDS_FIRST;

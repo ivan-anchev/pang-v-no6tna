@@ -26,11 +26,17 @@ export interface Blow {
 /** One that comes level from right in front of him. */
 export const STRAIGHT_AT_HIM: Vec3 = [0, 0, -1];
 
-/** What a blow does to him, all the way back to how he stood. */
-export interface Reeling extends Move {
-  /** When he is back on his feet, if it took him off them: nobody can hit him before. 0 if he kept them. */
+/** When all of him lies on the floor, from where he can hurry to get up, and when he is back on his feet, in seconds from the blow: nobody can hit him before. */
+export interface Down {
+  liesFrom: number;
   downUntil: number;
 }
+
+/** He keeps his feet. */
+const NEVER_DOWN: Down = { liesFrom: 0, downUntil: 0 };
+
+/** What a blow does to him, all the way back to how he stood. */
+export interface Reeling extends Move, Down {}
 
 export interface Reel {
   /** How far it throws him back, in metres. */
@@ -159,7 +165,7 @@ const RUNS_BACK: readonly Stagger[] = [
 /** The same for a blow that may send him anywhere: in these `steps`, or in more of them if it is far. */
 export const caughtUp = (base: Pose, travel: number, steps: readonly Stagger[]) => staggering(base, travel, Math.abs(travel) > FAR ? RUNS_BACK : steps);
 
-/** `move` with the hand he guards with going wherever his chest does, moved by `off` as his chest sees it. A blow that takes him off his feet has him back on them by `downUntil`. */
-export function withHandOnChest(base: Pose, move: Move, off: Course, downUntil = 0): Reeling {
-  return { ...move, sample: (time) => guardOnChest(move.sample(time), base, off(time)), downUntil };
+/** `move` with the hand he guards with going wherever his chest does, moved by `off` as his chest sees it. A blow that takes him off his feet says how long he is `down`. */
+export function withHandOnChest(base: Pose, move: Move, off: Course, down = NEVER_DOWN): Reeling {
+  return { ...move, sample: (time) => guardOnChest(move.sample(time), base, off(time)), ...down };
 }

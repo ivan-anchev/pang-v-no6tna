@@ -16,6 +16,9 @@ import { STRAIGHT_AT_HIM, reelFrom, reelNamed, type Blow, type ReelName } from '
 /** What plays once when asked for. */
 export type Press = ActName | 'jump' | 'leap';
 
+/** How much faster a man gets up off the floor who wants to. */
+const HURRIES = 1.5;
+
 /** What he is doing: his legs and his upper body each go their own way, in any pairing. */
 export interface Doing {
   legs: Legs;
@@ -50,6 +53,8 @@ export class Animator {
   private readonly idling: Idling;
   /** A dash asked for before he could. */
   private readonly dashes = new Remembered<Dashing>();
+  /** Whether he has asked for something since he was knocked down: he is up all the sooner. */
+  private hurries = false;
 
   constructor(private readonly moves: MoveSet) {
     this.idling = new Idling(moves.idle);
@@ -143,6 +148,7 @@ export class Animator {
 
   /** Starts a move at once, or as soon as he can if that is within a moment. */
   press(press: Press | Dashing): void {
+    this.hurries ||= this.isDown;
     if (press === 'jump' || press === 'leap') this.legs.takeOff(press);
     else if (press === 'dash-forward' || press === 'dash-back') {
       this.dashes.keep(press);
@@ -187,6 +193,7 @@ export class Animator {
   take(blow: Blow, effect: Effect, back?: number): void {
     const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect);
     this.dashes.forget();
+    this.hurries = false;
     if (effect.kind === 'reels') this.balance.take(blow.force, blow.way);
     this.hands.breakOff(() => this.legs.reel(back === undefined ? how : { ...how, push: back }, blow.way, 'stun' in effect ? effect.stun : undefined));
   }
@@ -277,13 +284,15 @@ export class Animator {
   }
 
   /** Undoes the end of the last `advance`: no more than all of it. How his weight swings is left as it is, as that hardly shows. */
-  takeBack(seconds: number): void {
+  takeBack(elapsed: number): void {
+    const seconds = elapsed * this.pace;
     this.idling.takeBack(seconds);
     this.legs.takeBack(seconds);
     this.hands.takeBack(seconds);
   }
 
-  advance(deltaSeconds: number): void {
+  advance(elapsed: number): void {
+    const deltaSeconds = elapsed * this.pace;
     this.legs.advance(deltaSeconds);
     this.hands.advance(deltaSeconds);
     this.dashes.advance(deltaSeconds);
@@ -291,6 +300,11 @@ export class Animator {
     this.idling.advance(deltaSeconds, this.isStriking);
     this.leanIn.advance(deltaSeconds);
     this.swing(deltaSeconds);
+  }
+
+  /** How fast his time goes by. */
+  private get pace(): number {
+    return this.hurries && this.legs.getsUp ? HURRIES : 1;
   }
 
   /** His weight follows what the rest of him does. */

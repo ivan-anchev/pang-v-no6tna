@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../../../geometry/sdf';
 import { add } from '../../../../geometry/vec';
 import { dropping, flungLegs, type FlungLeg } from '../../../../character/motion/fall';
-import { ON_HIS_FEET, withHandOnChest, type Reel, type Reeling } from '../../../../character/motion/reel';
+import { ON_HIS_FEET, withHandOnChest, type Down, type Reel, type Reeling } from '../../../../character/motion/reel';
 import { courseThrough, createRecoil, type Key } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
@@ -20,6 +20,7 @@ const TURNS = 0.45;
 /** How long he takes from the floor to his guard, in seconds, and how long before that he is steady on his feet. */
 const GETS_UP = 0.97;
 const STEADIES = 0.1;
+const downFrom = (floor: number): Down => ({ liesFrom: floor, downUntil: floor + GETS_UP - STEADIES });
 
 
 /** His free arm straight down to the floor beside him, his weight on the palm. */
@@ -85,7 +86,7 @@ function overHisBackFoot(travel: number, way: Vec3, steps: number, front: readon
     { time: 0.2, pose: { ...drops, ...legOf(drops, front[1]), ...planted(0, 0), ...REACHING_BACK, torsoTurn: [0.3, -0.25, 0.1], neckTurn: [0.3, 0.1, 0], headTurn: [0.15, 0.1, 0], kick: [1, 0, 0.3], face: [1.3, 0.6, 0] } },
     { time: seat, pose: { ...sits, ...legOf(sits, front[2]), ...planted(-0.25, 0.02), ...HANGING, ...ON_HIS_PALM, torsoTurn: [0.3, -0.15, 0.06], neckTurn: [0.35, 0, 0], headTurn: [0.25, 0, 0], kick: [1, 0.5, 0.3] } },
     ...liesAndRollsUp(down, travel, turned),
-  ], travel), handAsHeFalls(down), down + GETS_UP - STEADIES);
+  ], travel), handAsHeFalls(down), downFrom(down));
 }
 
 /** His front leg is taken away from under him. */
@@ -122,7 +123,7 @@ const aloft: Reel = {
   create: (travel, way, rise) => {
     if (rise <= ON_HIS_FEET) return knockedDown(travel, way);
     const { found, keys, down, turned } = turnedOver(travel, way, rise);
-    return withHandOnChest(GUARD, createRecoil(GUARD, down + GETS_UP, [...keys, ...liesAndRollsUp(down, travel, turned)], travel, {}, found), handAsHeFalls(down), down + GETS_UP - STEADIES);
+    return withHandOnChest(GUARD, createRecoil(GUARD, down + GETS_UP, [...keys, ...liesAndRollsUp(down, travel, turned)], travel, {}, found), handAsHeFalls(down), downFrom(down));
   },
 };
 

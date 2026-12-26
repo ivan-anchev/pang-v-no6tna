@@ -51,7 +51,7 @@ export function goesLimp(guard: Pose, { keys, travel, swerve, restsAt, shoulders
   }));
   const still: Key = { ...written.at(-1)!, time: restsAt };
   const move = createRecoil(seenFromChest(guard), restsAt + 1, [...written, still], travel, courses, seenFromChest(found));
-  return { ...stayingAt({ ...move, sample: (time: number) => backOnChest(move.sample(time)) }, restsAt), downUntil: Infinity };
+  return { ...stayingAt({ ...move, sample: (time: number) => backOnChest(move.sample(time)) }, restsAt), liesFrom: Infinity, downUntil: Infinity };
 }
 
 /** He has strayed as far as he will by this share of the way: one half. */
