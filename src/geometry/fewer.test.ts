@@ -45,3 +45,16 @@ test('each set is made of vertices of the one before', () => {
   expect([...new Set(more)]).toEqual(expect.arrayContaining([...new Set(fewer)]));
   expect([...new Set(fewer)]).toEqual(expect.arrayContaining([...new Set(fewest)]));
 });
+
+test('a hem that is turned in stays whole all the way round', () => {
+  // The last row of squares is turned under the rest, as close as the edge of a sleeve is.
+  const HEM = SIDE - 1;
+  const waved = (x: number, y: number) => 0.01 * Math.sin(x * 90) * (1 - y * 4);
+  const hemmed = bent((x, y) => (y * 100 > HEM ? [x, (HEM - 0.5) / 100, waved(x, y) - 0.002] : [x, y, waved(x, y)]));
+  const outside = sheet.filter((_, corner) => Math.max(...sheet.subarray(corner - (corner % 3), corner - (corner % 3) + 3)) < SIDE * (SIDE + 1));
+  const [few] = fewerTriangles(sheet, [hemmed], [90], outside);
+  const kept = few!.filter((_, corner) => few!.subarray(corner - (corner % 3), corner - (corner % 3) + 3).every((v) => vertices[v]![1] <= HEM));
+  const ends = [...collectEdges(kept).values()].filter(({ a, b, opposite }) => opposite.length === 1 && [a, b].every((v) => vertices[v]![0] % SIDE !== 0 || vertices[v]![1] === HEM));
+  const along = ends.filter(({ a, b }) => vertices[a]![1] === HEM && vertices[b]![1] === HEM);
+  expect(along.reduce((sum, { a, b }) => sum + Math.abs(vertices[a]![0] - vertices[b]![0]), 0)).toBe(SIDE);
+});
