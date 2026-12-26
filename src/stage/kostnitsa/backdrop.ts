@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, DataUtils, Mesh, Vector3, type DataTexture, type Texture } from 'three';
 import { MeshBasicNodeMaterial, type Node, type NodeBuilder } from 'three/webgpu';
-import { Break, Fn, If, Loop, acos, asin, atan, cameraPosition, float, max, min, mix, positionWorld, sin, step, texture, time, vec2, vec3, vec4 } from 'three/tsl';
+import { Break, Fn, If, Loop, acos, asin, atan, cameraPosition, dFdx, dFdy, float, max, min, mix, positionWorld, sin, step, texture, time, vec2, vec3, vec4 } from 'three/tsl';
 import { spots } from '../disc';
 import { spreadIn } from '../long-lens';
 import { behindAll } from './behind-all';
@@ -20,6 +20,8 @@ const STIR = { far: 0.0007, from: 0.12, wide: 0.012 };
 const WALK = { stride: 0.012, most: 16, closer: 2 };
 /** How far off the bare sky counts as being, in metres. */
 const SKY_AWAY = 900;
+/** With this little of what lies behind still to be seen, or this little of a layer there, nobody sees any. */
+const NOTHING = 1 / 512;
 /** Into how many points it spreads what the lens lets go of. */
 const POINTS = 12;
 /** Degrees between two corners of the shell round the square, and how many of them there are from straight down to straight up. */
@@ -103,39 +105,54 @@ function lookAt(of: Photographs, { ground, paving, sky }: Bare): Node<'vec4'> {
   return Fn((builder: NodeBuilder) => {
     const way = positionWorld.sub(cameraPosition).normalize().toVar();
     const moved = cameraPosition.sub(vec3(CENTRE.x, CENTRE.y, CENTRE.z)).toVar();
-    const seen = skyAlong(sky, way).toVar();
-    const floor = groundAlong(ground, paving, way);
-    seen.assign(mix(seen, floor.rgb, floor.a));
-    for (let layer = LAYERS.length - 1; layer >= 0; layer--) {
+    // How much of the pictures a pixel of the screen takes up. Within the branches below the graphics card can't tell by itself.
+    const plainly = placeIn(region, way);
+    const pixel = { across: dFdx(plainly).toVar(), up: dFdy(plainly).toVar() };
+    const floor = groundAlong(ground, paving, way).toVar();
+    // From the nearest layer to the furthest, and no further than there is something to be seen of it.
+    const seen = vec3(0).toVar();
+    const open = float(1).toVar();
+    LAYERS.forEach((name, layer) => If(open.greaterThan(NOTHING), () => {
       const met = metBy(way, moved, of, layer).toVar();
       const from = met.xyz.toVar();
-      if (LEAFY.includes(LAYERS[layer]!)) from.addAssign(stirred(from));
+      if (LEAFY.includes(name)) from.addAssign(stirred(from));
       const away = float(1).div(met.w).toVar();
       const at = placeIn(region, from).toVar();
-      const picture = spreadOut(layers[layer]!, at, region, spreadIn(builder, away));
-      seen.assign(mix(seen, hazy(picture.rgb.mul(WHITE), away), picture.a.mul(inside(at))));
-    }
-    return vec4(seen, 1);
+      const picture = spreadOut(layers[layer]!, at, region, spreadIn(builder, away), pixel).toVar();
+      const hides = picture.a.mul(inside(at)).toVar();
+      seen.addAssign(hazy(picture.rgb.mul(WHITE), away).mul(hides).mul(open));
+      open.mulAssign(hides.oneMinus());
+    }));
+    return vec4(seen.add(mix(skyAlong(sky, way), floor.rgb, floor.a).mul(open)), 1);
   })();
 }
 
+interface Pixel {
+  across: Node<'vec2'>;
+  up: Node<'vec2'>;
+}
+
 /** What a picture of a region has at a spot, with every point of it spread over a disc that reaches so many radians. Its colours go on past the edges of what is in it, so they count by how much of them there is. */
-const spreadOut = (picture: Texture, at: Node<'vec2'>, { eitherSide, spare, lowest, highest }: Region, reach: Node<'float'>): Node<'vec4'> => Fn(() => {
+const spreadOut = (picture: Texture, at: Node<'vec2'>, { eitherSide, spare, lowest, highest }: Region, reach: Node<'float'>, pixel: Pixel): Node<'vec4'> => Fn(() => {
   const { height } = picture.image as ImageBitmap;
-  const seen = texture(picture, at).toVar();
+  const seen = vec4(0).toVar();
   const finest = float((highest - lowest) / height).toVar();
   const far = reach.toVar();
   If(far.greaterThan(finest), () => {
     const across = vec2(1 / (2 * (eitherSide + spare)), 1 / (highest - lowest));
     // The points are this many pixels apart, and what lies between them is in the smaller copies of it.
-    const level = far.div(finest).mul(2 / Math.sqrt(POINTS)).log2().max(0);
-    const total = vec4(0).toVar();
-    for (const [right, up] of spots(POINTS)) {
-      const each = texture(picture, at.add(vec2(right, up).mul(far).mul(across))).level(level);
-      total.addAssign(vec4(each.rgb.mul(each.a), each.a));
-    }
-    seen.assign(vec4(total.rgb.div(total.a.max(1e-3)), total.a.div(POINTS)));
-  });
+    const level = far.div(finest).mul(2 / Math.sqrt(POINTS)).log2().max(0).toVar();
+    // One pixel of this copy is as wide as the whole disc, so if there is nothing in it and those next to it, none of the points has any.
+    const whole = texture(picture, at).level(far.div(finest).mul(2).log2().ceil()).a;
+    If(whole.greaterThan(NOTHING), () => {
+      const total = vec4(0).toVar();
+      for (const [right, up] of spots(POINTS)) {
+        const each = texture(picture, at.add(vec2(right, up).mul(far).mul(across))).level(level);
+        total.addAssign(vec4(each.rgb.mul(each.a), each.a));
+      }
+      seen.assign(vec4(total.rgb.div(total.a.max(1e-3)), total.a.div(POINTS)));
+    });
+  }).Else(() => { seen.assign(texture(picture, at).grad(pixel.across, pixel.up)); });
   return seen;
 })();
 

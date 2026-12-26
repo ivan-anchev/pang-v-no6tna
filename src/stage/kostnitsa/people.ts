@@ -36,11 +36,11 @@ export interface People {
 export async function createPeople(): Promise<People> {
   const [film, shadows] = await Promise.all([loadPicture('people', 'colours'), loadPicture('people-shadows', 'numbers')]);
   const startledAt = uniform(LONG_AGO);
-  const picture = seen(film, moments(startledAt));
+  const now = moments(startledAt);
 
   const them = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   them.positionNode = stirring(strolled);
-  them.outputNode = picture;
+  them.outputNode = seen(film, now, POINTS);
 
   const shade = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   shade.positionNode = stirring(strolled);
@@ -50,7 +50,8 @@ export async function createPeople(): Promise<People> {
   const trace = new MeshBasicNodeMaterial();
   trace.positionNode = stirring(strolled);
   trace.vertexNode = behindAll(1);
-  trace.maskNode = picture.a.greaterThan(TRACED);
+  // No lens spreads them there, so all points would be the same one.
+  trace.maskNode = seen(film, now, 1).a.greaterThan(TRACED);
 
   const objects = [new Mesh(layDown(PEOPLE), shade), new Mesh(hangUp(PEOPLE), them), new Mesh(hangUp(PEOPLE), trace)];
   objects.forEach((each, i) => {
@@ -61,17 +62,17 @@ export async function createPeople(): Promise<People> {
   return { objects, startle: () => { startledAt.value = time.value; } };
 }
 
-/** The two moments either side of now, with every point spread as far as the lens spreads it from where they are. */
-const seen = (film: Texture, { before, after, passed }: Moments): Node<'vec4'> => Fn((builder: NodeBuilder) => {
+/** The two moments either side of now, with every point spread over so many `points` as far as the lens spreads it from where they are. */
+const seen = (film: Texture, { before, after, passed }: Moments, points: number): Node<'vec4'> => Fn((builder: NodeBuilder) => {
   const away = positionWorld.sub(cameraPosition).length().toVar();
   const reach = spreadIn(builder, away).mul(away).mul(own.perMetre).toVar();
   const total = vec4(0).toVar();
-  for (const [right, up] of spots(POINTS)) {
+  for (const [right, up] of spots(points)) {
     const aside = vec2(right, up).mul(reach);
     const both = mix(covered(texture(film, before.add(aside))), covered(texture(film, after.add(aside))), passed);
     total.addAssign(both);
   }
-  const cover = total.a.div(POINTS);
+  const cover = total.a.div(points);
   return vec4(hazy(total.rgb.div(total.a.max(1e-3)).mul(WHITE), away), cover);
 })();
 
