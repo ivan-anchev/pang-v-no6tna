@@ -12,10 +12,12 @@ import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
 import type { Ending, MoveSet } from './motion/move-set';
 import type { Blow } from './motion/range';
+import { Tremor } from './motion/tremor';
 import type { Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
-import { blowsFacing, courseOf, type Blows } from './striking';
+import type { StrikeWindow } from './motion/strike-window';
+import { blowsFacing, courseOf, legOf, type Blows } from './striking';
 import { sufferedIn, type Suffered } from './suffered';
 import { TURN_TAKES, headingAt, postureTurning } from './turning';
 
@@ -54,6 +56,12 @@ export interface Thrown {
   flies: boolean;
 }
 
+/** What he strikes with, how far into that he is, in seconds, and when it is on its way out. */
+interface Striking extends Pick<Thrown, 'id' | 'force' | 'height' | 'with' | 'time'> {
+  when: StrikeWindow;
+  parts: readonly BodyPart[];
+}
+
 /** How a blow thrown in each stance has to be guarded against. */
 const HEIGHT_FROM: Record<Stance, Height> = { standing: 'high', low: 'low', airborne: 'flying' };
 
@@ -69,6 +77,7 @@ export class Figure implements Combatant {
   private readonly targets: readonly TargetPart[];
   private readonly shutGuard: readonly TargetPart[];
   private readonly lungs = new Lungs();
+  private readonly tremor = new Tremor();
   private readonly blows = new Map<Facing, Record<Blow, Blows>>();
   private faces: Facing;
   /** Where along the stage he would be if he hadn't gone forward or back, in metres. */
@@ -179,7 +188,7 @@ export class Figure implements Combatant {
   }
 
   get pose(): Pose {
-    this.isPosed ??= this.animator.pose();
+    this.isPosed ??= this.tremor.apply(this.animator.pose());
     return this.isPosed;
   }
 
@@ -219,16 +228,26 @@ export class Figure implements Combatant {
   }
 
   get isStriking(): boolean {
-    const { hands } = this.animator.underway;
-    return hands === 'light' || hands === 'heavy';
+    return this.striking !== null;
   }
 
   /** The blow he is in the middle of, if any. */
   get thrown(): Thrown | null {
+    if (!this.striking) return null;
+    const { id, force, height, with: what, time, when: { from, until } } = this.striking;
+    return { id, force, height, with: what, time, coming: time <= until, flies: time >= from && time <= until };
+  }
+
+  /** What he strikes with now: his fist or his kick, or in a leap the foot in front. */
+  private get striking(): Striking | null {
     const { hands, stance, time, id, turn } = this.animator.underway;
-    if (hands !== 'light' && hands !== 'heavy') return null;
-    const { from, until } = courseOf(this.blowsNow[hands], { turn, stance });
-    return { id, force: hands, height: HEIGHT_FROM[stance], with: this.moves.strikesWith[hands], time, coming: time <= until, flies: time >= from && time <= until };
+    if (hands === 'light' || hands === 'heavy') {
+      const blows = this.blowsNow[hands];
+      return { id, force: hands, height: HEIGHT_FROM[stance], with: this.moves.strikesWith[hands], time, when: courseOf(blows, { turn, stance }), parts: blows.parts };
+    }
+    const [{ leap }, { leaping }] = [this.moves, this.animator];
+    if (!leap || leaping === null) return null;
+    return { id, force: 'medium', height: 'flying', with: 'leg', time: leaping, when: leap.strikes, parts: legOf(this.body, LEADING_FOOT[this.faces]) };
   }
 
   /** How high each of his feet is off the floor, in metres. */
@@ -348,6 +367,7 @@ export class Figure implements Combatant {
   }
 
   advance(seconds: number): void {
+    this.tremor.stop();
     this.animator.advance(seconds);
     this.hurtBy &&= { ...this.hurtBy, ago: this.hurtBy.ago + seconds };
     this.turnsFor = Math.max(0, this.turnsFor - seconds);
@@ -375,16 +395,23 @@ export class Figure implements Combatant {
     this.hasMoved();
   }
 
-  /** A blow snaps back off the other man, except a heavy one thrown on his feet or in the air: that goes on through where he was. */
-  land(): void {
+  /** A blow snaps back off the other man, except a heavy one thrown on his feet or in the air that nothing has stopped: that goes on through where he was. */
+  land({ kind }: Effect): void {
     const { hands, stance, time, turn } = this.animator.underway;
-    if (hands !== 'light' && (hands !== 'heavy' || stance !== 'low')) return;
-    this.animator.pullBack(courseOf(this.blowsNow[hands], { turn, stance }).backFrom(time));
+    if (hands !== 'light' && hands !== 'heavy') this.animator.cutLeapShort(kind === 'guards');
+    else if (hands === 'light' || stance === 'low' || kind === 'guards') this.animator.pullBack(courseOf(this.blowsNow[hands], { turn, stance }).backFrom(time));
+    this.hasMoved();
+  }
+
+  wait(seconds: number): void {
+    this.tremor.wait(seconds);
     this.hasMoved();
   }
 
   take({ zone, force, height, way }: Hit, effect: Effect): void {
-    this.animator.take({ zone, force, height, way: this.asHisPosesSee(way) }, effect);
+    const blow = { zone, force, height, way: this.asHisPosesSee(way) };
+    this.animator.take(blow, effect);
+    this.tremor.start(force, blow.way);
     this.hurtBy = effect.kind === 'guards' ? null : { zone, force, way: this.asHeFeels(way), ago: 0, isOut: effect.kind === 'beaten' };
     this.hasMoved();
   }
@@ -409,11 +436,9 @@ export class Figure implements Combatant {
   }
 
   private strikeAs(placed: (part: BodyPart) => Capsule): Strike | null {
-    const { hands, stance, time, id, turn } = this.animator.underway;
-    if (hands !== 'light' && hands !== 'heavy') return null;
-    const blows = this.blowsNow[hands];
-    const { from, until } = courseOf(blows, { turn, stance });
-    return { id, force: hands, height: HEIGHT_FROM[stance], live: time >= from && time <= until, shapes: blows.parts.map(placed) };
+    if (!this.striking) return null;
+    const { id, force, height, time, when: { from, until }, parts } = this.striking;
+    return { id, force, height, live: time >= from && time <= until, shapes: parts.map(placed) };
   }
 
   /** From the space he moves about in to the stage. */

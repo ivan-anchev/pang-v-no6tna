@@ -117,7 +117,7 @@ const LOW_LUNGE = { ...LUNGE, thrown: 0.088, lands: 0.1, hips: 0.08, foot: 0.09,
 
 /** Down past his own ribs first, so that it goes in below the other man's elbows, and home the same way. */
 const UNDER_HIS_GUARD: readonly Key[] = [
-  { time: 0.045, pose: { upperArmR: [1.4, -0.5, 0.19], forearmR: [1.5, 0.59, 0] } },
+  { time: 0.045, pose: { upperArmR: [1.2, -0.6, 0.05], forearmR: [1.5, 0.59, 0] } },
   { time: 0.068, pose: { upperArmR: [1.21, -0.32, 0.51], forearmR: [1.05, 0.46, 0] } },
   { time: 0.18, pose: { upperArmR: [0.89, -0.81, 0.69], forearmR: [1.29, 0.53, 0] } },
 ];

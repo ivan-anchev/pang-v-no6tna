@@ -51,7 +51,7 @@ export const SHUT_LOW: Pose = {
 };
 
 const SHAKEN: Knock = {
-  straight: { hipsTurn: [-0.03, 0, 0], torsoTurn: [-0.09, 0, 0], neckTurn: [0.08, 0, 0], shoulderL: [0.08, -0.08, 0], shoulderR: [0.08, -0.08, 0], face: [0.6, 0.5, 0] },
+  straight: { hipsTurn: [-0.03, 0, 0], torsoTurn: [-0.09, 0, 0], neckTurn: [0.08, 0, 0], shoulderL: [0.1, -0.12, 0], shoulderR: [0.1, -0.12, 0], upperArmR: [-0.12, 0.05, 0], forearmR: [0.12, 0, 0], face: [0.6, 0.5, 0] },
   across: { torsoTurn: [0, 0.1, -0.07], hipsTurn: [0, 0.05, 0] },
   down: { torsoTurn: [0.12, 0, 0] },
 };
@@ -64,10 +64,10 @@ const takingIt = (base: Pose, share: number, push: number, seconds: number): Ree
     { time: seconds * 0.55, pose: { hips: add(base.hips, [0, -0.03 * share, travel]) } },
   ], travel, staggering(base, travel, [
     { foot: 'footR', from: 0.015, to: seconds * 0.5, share: 1, lift: 0.015 }, { foot: 'footL', from: seconds * 0.4, to: seconds * 0.9, share: 1, lift: 0.015 },
-  ])), courseThrough([[0, [0, 0, 0]], [0.05, [0, 0.01 * share, -0.05 * share]], [seconds, [0, 0, 0]]])),
+  ])), courseThrough([[0, [0, 0, 0]], [0.05, [0.01 * share, 0.015 * share, -0.075 * share]], [seconds, [0, 0, 0]]])),
 });
 
 export const SHUT_REELS = {
-  'shut-light': { standing: takingIt(SHUT, 0.85, 0.18, 0.3), low: takingIt(SHUT_LOW, 0.7, 0.18, 0.3) },
-  'shut-heavy': { standing: takingIt(SHUT, 1.6, 0.27, 0.42), low: takingIt(SHUT_LOW, 1.3, 0.27, 0.42) },
+  'shut-light': { standing: takingIt(SHUT, 0.85, 0.2, 0.3), low: takingIt(SHUT_LOW, 0.7, 0.18, 0.3) },
+  'shut-heavy': { standing: takingIt(SHUT, 1.6, 0.36, 0.42), low: takingIt(SHUT_LOW, 1.3, 0.28, 0.42) },
 };

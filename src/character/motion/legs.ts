@@ -81,6 +81,8 @@ export class LegsLayer {
   private downUntil = 0;
   /** When he can do something else again after that blow, in the same seconds. */
   private freeFrom = 0;
+  /** What came of the front foot of his leap: still on its way, on the other man, or caught on his guard. */
+  private leapt: 'out' | 'hit' | 'caught' = 'out';
 
   constructor(private readonly moves: MoveSet, private readonly onTakeOff: (how: Leaving) => void) {
     this.standing = holding(moves.guard);
@@ -107,6 +109,11 @@ export class LegsLayer {
   /** Seconds until he lands from a jump or leap: none once he has, or if he is in neither. */
   get untilLanding(): number {
     return isLeaving(this.current) ? Math.max(0, (this.moves[this.current]?.lands ?? 0) - this.time) : 0;
+  }
+
+  /** Seconds since he set out on a leap whose front foot hasn't hit anyone yet, if he is in one. */
+  get leaping(): number | null {
+    return this.current === 'leap' && this.leapt === 'out' && this.untilLanding > 0 ? this.time : null;
   }
 
   /** Where he comes down, forward of where he was put, while he is in the air over the other man. */
@@ -190,6 +197,17 @@ export class LegsLayer {
     this.transition.start(atRest(pose), motionOf((ahead) => this.move.sample(time + ahead)), CUTS);
   }
 
+  /** The foot of his leap has hit the other man, or been `caught` on his guard: he comes down where he is. Returns how much longer that takes him. */
+  cutLeapShort(caught: boolean): number {
+    const { leap } = this.moves;
+    if (!leap || this.leaping === null) return 0;
+    const from = motionOf((ahead) => this.poseIn(ahead));
+    this.leapt = caught ? 'caught' : 'hit';
+    this.move = leap.cutShort(this.move.travel, this.time, caught);
+    this.transition.start(from, motionOf((ahead) => this.move.sample(this.time + ahead)), CUTS);
+    return this.move.duration - this.time;
+  }
+
   /** All of him reels from a blow that goes `way`, out of whatever he was doing. He can do something else `stun` seconds from now, or once he is through it. Returns when that is, and when he is through it. */
   reel(how: Reel, way: Vec3, stun?: number): { free: number; over: number } {
     const [stance, rise] = [this.stance, this.rise];
@@ -209,7 +227,7 @@ export class LegsLayer {
     this.time += deltaSeconds;
     this.transition.advance(deltaSeconds);
     this.early.advance(deltaSeconds);
-    if (isLeaving(this.current) && this.untilLanding === 0 && (this.held.crouch || this.braced)) this.goOn(this.whatIsHeld());
+    if (isLeaving(this.current) && this.untilLanding === 0 && this.leapt !== 'caught' && (this.held.crouch || this.braced)) this.goOn(this.whatIsHeld());
     if (this.current === 'reel' && !this.isBusy) this.leaveIfAsked();
     while (this.time >= this.move.duration) this.finish();
   }
@@ -380,6 +398,7 @@ export class LegsLayer {
     this.current = legs;
     this.move = moveFrom();
     this.time = 0;
+    this.leapt = 'out';
     const to = motionOf((ahead) => this.asBlended(this.move.sample(ahead)));
     // A blow decides how fast he goes, whatever he was doing.
     const speed = legs === 'reel' ? to.speed : from.speed;

@@ -165,6 +165,8 @@ export class HandsLayer {
   /** Whether what he is in the middle of makes way for it. */
   private letsIn(act: ActName): boolean {
     if (this.current === 'guard' || this.current === 'reel') return this.isFree;
+    // The last of a string runs its course, landed or not: that is when the other man gets his turn.
+    if (this.current === 'light' && this.string.turn % this.moves.acts.light.length === this.moves.acts.light.length - 1) return false;
     const { [act]: from = Infinity } = this.landed && this.current === 'light' ? GIVES_WAY_ONCE_LANDED : GIVES_WAY[this.current];
     return this.time >= from;
   }

@@ -46,15 +46,29 @@ const THROWS: Record<Force, 'light' | 'heavy'> = { light: 'light', medium: 'heav
 
 const KNOCKED_OUT_BY = { head: 'knockout-high', chest: 'knockout-body', belly: 'knockout-body', legs: 'knockout-low' } as const satisfies Record<Zone, ReelName>;
 
-export function reelFrom(reels: Reels, { zone, force, height }: Blow, stance: Stance, effect: Effect['kind']): Reel {
+/** A light blow has too little behind it to throw a man who falls from it: he goes this share of the way, and drops where he is. */
+const DROPS = 0.2;
+const dropping = (reel: Reel): Reel => ({ ...reel, push: reel.push * DROPS });
+
+export function reelFrom(reels: Reels, blow: Blow, stance: Stance, effect: Effect): Reel {
+  const falls = fallFrom(reels, blow, stance, effect.kind);
+  if (falls) return blow.force === 'light' ? dropping(falls) : falls;
+  const { zone, force } = blow;
+  const held = stance === 'low' ? 'low' : 'standing';
+  const thrown = effect.kind === 'reels' && effect.shoves ? 'heavy' : THROWS[force];
+  if (effect.kind === 'guards') return reelNamed(reels, `shut-${thrown}`, held);
+  if (zone === 'legs') return reelNamed(reels, 'legs-light', held);
+  return reelNamed(reels, `${zone === 'head' ? 'head' : 'body'}-${thrown}`, held);
+}
+
+/** How it takes him off his feet, if it does. */
+function fallFrom(reels: Reels, { zone, force, height }: Blow, stance: Stance, effect: Effect['kind']): Reel | null {
   if (effect === 'beaten') return stance === 'airborne' ? reels['knockout-aloft'] : reels[KNOCKED_OUT_BY[zone]];
-  if (effect === 'falls') return zone === 'legs' ? reels.sweep : reels.aloft;
-  // A heavy one from down there lifts him off his feet, if it doesn't take them away.
-  if (stance === 'airborne' || (effect === 'reels' && force === 'heavy' && height === 'low' && zone !== 'legs')) return reels.aloft;
-  const thrown = THROWS[force];
-  if (effect === 'guards') return reelNamed(reels, `shut-${thrown}`, stance);
-  if (zone === 'legs') return reelNamed(reels, thrown === 'light' ? 'legs-light' : 'sweep', stance);
-  return reelNamed(reels, `${zone === 'head' ? 'head' : 'body'}-${thrown}`, stance);
+  if (stance === 'airborne') return reels.aloft;
+  if (effect === 'guards') return null;
+  if (zone === 'legs') return effect === 'falls' || force === 'heavy' ? reels.sweep : null;
+  // A heavy one from down there lifts him off his feet.
+  return effect === 'falls' || (force === 'heavy' && height === 'low') ? reels.aloft : null;
 }
 
 export function reelNamed(reels: Reels, name: ReelName, stance: Exclude<Stance, 'airborne'>): Reel {

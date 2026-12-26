@@ -1,5 +1,5 @@
 import { opposite, type Facing } from '../character/facing';
-import { across, type Corner, type Height } from '../fight/presence';
+import { across, type Corner, type Force, type Height } from '../fight/presence';
 import { NOTHING, type Held, type Orders, type Press } from './contestant';
 import type { Driver } from './driver';
 import type { MatchView } from './match';
@@ -19,6 +19,8 @@ interface Skill {
   readsHeight: number;
   /** How likely it is to go for a man who has left himself open. */
   punishes: number;
+  /** How much likelier each quick punch he has just thrown makes it to be ready for the next: nobody gets far with only one idea. */
+  learns: number;
   /** How likely each further blow of a string is. */
   strings: number;
   /** How long it stands about between two ideas, in seconds, at most. */
@@ -26,9 +28,9 @@ interface Skill {
 }
 
 const SKILLS: Record<Strength, Skill> = {
-  easy: { sees: 0.42, guards: 0.3, readsHeight: 0.55, punishes: 0.2, strings: 0.3, hesitates: 0.75 },
-  medium: { sees: 0.25, guards: 0.62, readsHeight: 0.75, punishes: 0.5, strings: 0.55, hesitates: 0.36 },
-  hard: { sees: 0.22, guards: 0.9, readsHeight: 0.9, punishes: 0.8, strings: 0.75, hesitates: 0.14 },
+  easy: { sees: 0.42, guards: 0.3, readsHeight: 0.55, punishes: 0.2, learns: 0, strings: 0.3, hesitates: 0.75 },
+  medium: { sees: 0.25, guards: 0.62, readsHeight: 0.75, punishes: 0.5, learns: 0.07, strings: 0.55, hesitates: 0.36 },
+  hard: { sees: 0.22, guards: 0.9, readsHeight: 0.9, punishes: 0.8, learns: 0.16, strings: 0.75, hesitates: 0.14 },
 };
 
 /** What sort of a fighter he is: how much he likes each idea next to the others. */
@@ -63,7 +65,7 @@ interface Sight {
   /** Which way along the stage is away from the other man. */
   away: Facing;
   /** The blow the other man has on its way, or is pulling back. */
-  thrown: { height: Height; coming: boolean } | null;
+  thrown: { force: Force; height: Height; coming: boolean } | null;
   smokes: boolean;
   isDown: boolean;
   isAloft: boolean;
@@ -73,6 +75,9 @@ interface Sight {
 const LOOKS_EVERY = 4;
 /** Distances it goes by, in metres: a quick punch lands from the first, a heavy one from the second, and past the third nothing does. */
 const [CLOSE, NEAR, SAFE] = [1.15, 1.62, 2.3];
+/** How much of what it remembers of his quick punches is left by the next look, and how long it covers up for a whole string of them, in seconds. */
+const FORGETS = 0.5 ** ((LOOKS_EVERY * STEP) / 1.5);
+const OUTLASTS = 0.5;
 /** It minds blows from no further off than this. */
 const MINDS = 1.9;
 
@@ -91,6 +96,8 @@ export class Computer implements Driver {
   /** What it has seen of the other man and already made up its mind about. */
   private sawBlow = false;
   private sawOpening = false;
+  /** How many quick punches it has seen of late: each counts for less as time goes by. */
+  private quickOnes = 0;
 
   constructor(strength: Strength, private readonly temper: Temper, seed: number) {
     this.random = randomFrom(seed);
@@ -112,7 +119,7 @@ export class Computer implements Driver {
     const other = match.men[across(corner)];
     this.sights.push({
       apart: Math.abs(match.men[corner].place - other.place), away: sideOf(corner, match.men) === 1 ? 'right' : 'left',
-      thrown: other.thrown && { height: other.thrown.height, coming: other.thrown.coming },
+      thrown: other.thrown && { force: other.thrown.force, height: other.thrown.height, coming: other.thrown.coming },
       smokes: other.doing.hands === 'trick', isDown: other.isDown, isAloft: other.isAloft,
     });
     const looksBehind = Math.ceil(this.skill.sees / (LOOKS_EVERY * STEP));
@@ -123,16 +130,27 @@ export class Computer implements Driver {
   /** Drops what it was about to do when it sees a blow coming, or the other man wide open. */
   private react({ thrown, apart, smokes }: Sight): void {
     const comes = !!thrown?.coming && apart < MINDS;
-    if (comes && !this.sawBlow && this.chance(this.skill.guards)) this.guard(thrown.height);
+    this.quickOnes *= FORGETS;
+    if (comes && !this.sawBlow) {
+      if (this.chance(this.skill.guards + this.expects)) this.guard(thrown.height);
+      if (thrown.force === 'light') this.quickOnes++;
+    }
     this.sawBlow = comes;
     const open = apart < NEAR && (smokes || (!!thrown && !thrown.coming));
     if (open && !this.sawOpening && this.chance(this.skill.punishes)) this.start(apart < CLOSE ? this.string() : [{ press: 'heavy', walk: 'in', lasts: 0.4 }]);
     this.sawOpening = open;
   }
 
+  /** How much more it reckons with another quick punch than it would with a stranger's. */
+  private get expects(): number {
+    return this.skill.learns * this.quickOnes;
+  }
+
+  /** Covers up. Whoever keeps throwing the same punch gets it back as soon as his string is over. */
   private guard(height: Height): void {
     const low = this.chance(this.skill.readsHeight) ? height === 'low' : height !== 'low';
-    this.start([{ walk: 'out', crouch: low, lasts: 0.3 + 0.15 * this.random() }]);
+    const covers: Beat = { walk: 'out', crouch: low, lasts: 0.3 + 0.15 * this.random() };
+    this.start(this.chance(this.expects) ? [{ ...covers, lasts: OUTLASTS }, { press: 'heavy', walk: 'in', lasts: 0.45 }] : [covers]);
   }
 
   /** Goes on with its plan, or makes a new one. Returns what it presses now. */

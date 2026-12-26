@@ -65,6 +65,11 @@ export class Animator {
     return this.hands.underway;
   }
 
+  /** Seconds since he set out on a leap whose front foot hasn't hit anyone yet, if he is in one. */
+  get leaping(): number | null {
+    return this.legs.leaping;
+  }
+
   /** Metres forward of where he was put. `pose` is relative to this, so it changes a step at a time. */
   get place(): number {
     return this.legs.place;
@@ -130,7 +135,7 @@ export class Animator {
 
   /** A blow breaks off whatever he is doing. */
   take(blow: Blow, effect: Effect): void {
-    const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect.kind);
+    const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect);
     if (effect.kind === 'reels') this.balance.take(blow.force, blow.way);
     this.hands.breakOff(this.legs.reel(how, blow.way, 'stun' in effect ? effect.stun : undefined));
   }
@@ -168,6 +173,12 @@ export class Animator {
   pullBack(time: number): void {
     this.legs.cutTo(time);
     this.hands.cutTo(time);
+  }
+
+  /** The foot of his leap has hit the other man, or been `caught` on his guard, which leaves him nothing to do but find his feet. */
+  cutLeapShort(caught: boolean): void {
+    const over = this.legs.cutLeapShort(caught);
+    if (caught) this.hands.breakOff({ free: over, over });
   }
 
   /** Undoes the end of the last `advance`: no more than all of it. How his weight swings is left as it is, as that hardly shows. */

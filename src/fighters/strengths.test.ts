@@ -1,7 +1,7 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CORNERS } from '../fight/presence';
 import { CHEEKY, Computer, PATIENT, STRENGTHS, type Strength } from '../match/computer';
-import { matchOf, until } from './matches';
+import { MEN, every, matchOf, playing, until } from './matches';
 
 /** How many matches each two strengths play. The same ones every time, so a few do; `VITE_MATCHES=200` plays more. */
 const MATCHES = Number(import.meta.env['VITE_MATCHES'] ?? 8);
@@ -22,3 +22,18 @@ it.each(STRENGTHS.slice(1).map((strength, i) => [strength, STRENGTHS[i]!] as con
   console.info(`${strength} won ${won} of ${MATCHES} against ${below}`);
   expect(won).toBeGreaterThan(MATCHES / 2);
 }, 30_000 + 20_000 * MATCHES);
+
+/** Someone with one idea: he walks at the other man and hammers at the quick punch. */
+const ONE_IDEA = playing((time) => ({ walk: 'towards', presses: every(time, 0.2) ? ['light'] : [] }));
+const TRIES = 10;
+
+describe.each([['medium', 6], ['hard', 9]] as const)('someone who only walks forward and punches', (strength, least) => {
+  it.each(Object.entries(MEN))(`as %s loses to ${strength} at least ${least} times in ${TRIES}`, (_, corner) => {
+    const lost = Array.from({ length: TRIES }, (_, seed) => {
+      const match = matchOf(corner, ONE_IDEA, new Computer(strength, corner === 0 ? CHEEKY : PATIENT, seed + 1));
+      until(match, () => match.phase.name === 'finished', LONGEST);
+      return !match.hasWon(corner);
+    }).filter(Boolean).length;
+    expect(lost).toBeGreaterThanOrEqual(least);
+  }, 30_000 + 20_000 * TRIES);
+});
