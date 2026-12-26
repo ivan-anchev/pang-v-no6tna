@@ -157,8 +157,8 @@ describe.each(FACINGS)('facing %s', (facing) => {
     };
     const drawing = samples.filter(({ pose }) => pose.stickToLips[0] > 0.999);
 
-    it('meets his lips within a quarter of a second, for one short draw', () => {
-      expect(drawing[0]!.time).toBeLessThan(0.26);
+    it('meets his lips within a fifth of a second, for one short draw', () => {
+      expect(drawing[0]!.time).toBeLessThan(0.2);
       expect(drawing.length / 240).toBeGreaterThan(0.2);
       expect(drawing.length / 240).toBeLessThan(0.35);
       expect(Math.max(...drawing.map(lipEnd))).toBeLessThan(0.004);
@@ -172,8 +172,8 @@ describe.each(FACINGS)('facing %s', (facing) => {
       }
     });
 
-    it('is over in 1.65 s, his hand home for most of the breath out', () => {
-      expect(lastsUntil(samples, { hands: 'trick' })).toBeCloseTo(1.65, 1);
+    it('is over in 1.85 s, his hand home for most of the breath out', () => {
+      expect(lastsUntil(samples, { hands: 'trick' })).toBeCloseTo(1.85, 1);
       const exhaling = samples.filter(({ pose }) => pose.mouth[2] > 0.05);
       const home = exhaling.filter(({ pose }) => Math.hypot(...GUARD.wristL.map((value, axis) => value - pose.wristL[axis]!)) < 0.05);
       expect(home.length / exhaling.length).toBeGreaterThan(0.7);
@@ -182,7 +182,7 @@ describe.each(FACINGS)('facing %s', (facing) => {
     it('takes his hand up in one movement and down in one', () => {
       const between = (from: number, to: number) => speedsOf(samples.filter(({ time }) => time > from && time < to), 'handR');
       expect(deepestLull(between(0, 0.35))).toBeLessThan(0.15);
-      expect(deepestLull(between(0.52, 0.95))).toBeLessThan(0.15);
+      expect(deepestLull(between(0.48, 0.85))).toBeLessThan(0.15);
     });
 
     it('is broken off by a straight, a kick or a jump', () => {

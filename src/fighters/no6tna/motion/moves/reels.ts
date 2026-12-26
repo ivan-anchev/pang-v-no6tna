@@ -1,6 +1,6 @@
 import { add } from '../../../../geometry/vec';
 import type { Pose } from '../../../../character/rig/pose';
-import { caughtUp, knocked, staggering, withHandOnChest, type Knock, type Reel, type Reels } from '../../../../character/motion/reel';
+import { caughtUp, knocked, staggering, withHandOnChest, OUT_OF_BREATH, type Knock, type Reel, type Reels } from '../../../../character/motion/reel';
 import { footsteps } from '../../../../character/motion/courses';
 import { courseThrough, createRecoil } from '../../../../character/motion/track';
 import { GUARD } from '../guard';
@@ -41,7 +41,7 @@ const headLight = (base: Pose): Reel => ({
 });
 
 const FLUNG: Knock = {
-  straight: { headTurn: [-0.6, 0, 0], neckTurn: [-0.42, 0, 0], face: [1.3, 1, 0], mouth: [0, 0.5, 0] },
+  straight: { headTurn: [-0.6, 0, 0], neckTurn: [-0.42, 0, 0], face: [1.3, 1, 0] },
   across: { headTurn: [0, 0.75, -0.2], neckTurn: [0, 0.36, -0.34] },
   down: { headTurn: [0.7, 0, 0], neckTurn: [0.42, 0, 0] },
 };
@@ -55,7 +55,7 @@ const ARCHED: Knock = {
 const headHeavy: Reel = {
   push: 0.62,
   create: (travel, way) => withHandOnChest(GUARD, createRecoil(GUARD, 0.6, [
-    { time: 0.055, pose: knocked(GUARD, FLUNG, way) },
+    { time: 0.055, pose: { ...knocked(GUARD, FLUNG, way), ...OUT_OF_BREATH } },
     { time: 0.115, pose: { ...knocked(GUARD, ARCHED, way), hips: add(GUARD.hips, [0, -0.015, travel * 0.3]) } },
     { time: 0.21, pose: { headTurn: [GUARD.headTurn[0] + 0.3 * way[2], GUARD.headTurn[1] + 0.3 * way[0], 0], neckTurn: [GUARD.neckTurn[0] + 0.12 * way[2], GUARD.neckTurn[1], 0] } },
     { time: 0.3, pose: { hips: add(GUARD.hips, [0, -0.085, travel * 0.85]), face: [0.7, 0.35, 0] } },

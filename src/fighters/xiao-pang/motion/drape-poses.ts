@@ -73,7 +73,7 @@ export const JACKET_DRAPES = {
   landing: written(during({ legs: 'jump', legsTime: JUMP.touches + 0.06 })),
   drawing: written(DRAWING),
   raising: written(during({ hands: 'trick', handsTime: 0.1 })),
-  lowering: written(during({ hands: 'trick', handsTime: 0.64 })),
+  lowering: written(during({ hands: 'trick', handsTime: 0.77 })),
   recoiling: written(during({ hands: 'light', handsTime: 0.19 })),
   recovering: written(overhand(0.62)),
   lowCoil: written(LOW_HEAVY_WINDUP),

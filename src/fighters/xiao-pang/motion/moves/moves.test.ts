@@ -209,15 +209,15 @@ describe('the smoke', () => {
   const lips = HEAD_SPACE.toCharacter(BETWEEN_HIS_LIPS);
   const drawing = smoking.filter(({ pose }) => pose.stickToLips[0] > 0.999);
 
-  it('takes 1.5 s and ends in his guard', () => {
-    expect(smoking.at(-1)!.time).toBeCloseTo(1.5, 1);
+  it('takes 2.05 s and ends in his guard', () => {
+    expect(smoking.at(-1)!.time).toBeCloseTo(2.05, 1);
     expect(furthestApart(samples.at(-1)!.joints, perform([], 2.6).at(-1)!.joints)).toBeLessThan(0.001);
   });
 
-  it('has the stick between his closed lips after 0.25 s, for one short draw', () => {
-    expect(drawing[0]!.time).toBeLessThan(0.26);
-    expect(drawing.length / 240).toBeGreaterThan(0.2);
-    expect(drawing.length / 240).toBeLessThan(0.35);
+  it('has the stick between his closed lips after 0.21 s, for one long draw', () => {
+    expect(drawing[0]!.time).toBeLessThan(0.23);
+    expect(drawing.length / 240).toBeGreaterThan(0.4);
+    expect(drawing.length / 240).toBeLessThan(0.55);
     for (const { pose } of drawing) {
       expect(stickEndTo(lips, pose)).toBeLessThan(0.004);
       expect(pose.mouth[0]).toBeGreaterThan(0.95);
@@ -236,7 +236,7 @@ describe('the smoke', () => {
   it('brings the hand up in one movement and takes it down in one', () => {
     const between = (from: number, to: number) => speedsOf(samples.filter(({ time }) => time > from && time < to), 'handL');
     expect(deepestLull(between(0, 0.4))).toBeLessThan(0.12);
-    expect(deepestLull(between(0.42, 0.95))).toBeLessThan(0.12);
+    expect(deepestLull(between(0.7, 1.05))).toBeLessThan(0.12);
   });
 });
 
