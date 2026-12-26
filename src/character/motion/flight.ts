@@ -20,3 +20,6 @@ export const trunkOf = ({ hips, wristL, hipsTurn, torsoTurn }: Pose) => (height:
 
 export const trunkSpeed = (up: number, along: number): PartialPose => ({ hips: [0, up, along], wristL: [0, up, along] });
 export const footAt = ([x, , z]: Vec3, height: number, along: number): Vec3 => [x, height, z + along];
+
+/** When he is as high as a jump takes him. */
+export const highestAt = ({ leaves, touches }: { leaves: number; touches: number }): number => (leaves + touches) / 2;

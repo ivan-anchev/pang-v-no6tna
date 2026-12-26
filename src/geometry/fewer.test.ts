@@ -26,10 +26,11 @@ test('a crease that only one of the shapes has is kept', () => {
   expect(used(few!)).toEqual(expect.arrayContaining([[SIDE / 2, 0], [SIDE / 2, SIDE]]));
 });
 
-test('there are as many triangles as asked for each time, and no holes or doubled ones among them', () => {
+test('there are no more triangles than asked for, and no holes or doubled ones among them', () => {
   const wavy = bent((x, y) => [x, y, 0.01 * Math.sin(x * 60) * Math.cos(y * 45)]);
   const sets = fewerTriangles(sheet, [wavy, creased], [300, 80]);
-  expect(sets.map(({ length }) => length / 3)).toEqual([300, 80]);
+  // Closing up an edge takes the two beside it.
+  expect(sets.map(({ length }, i) => [300, 80][i]! - length / 3)).toEqual([expect.toBeOneOf([0, 1]), expect.toBeOneOf([0, 1])]);
   for (const indices of sets) {
     const edges = [...collectEdges(indices).values()];
     expect(Math.max(...edges.map(({ opposite }) => opposite.length))).toBe(2);
