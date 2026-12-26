@@ -39,7 +39,7 @@ const GIVES_WAY_ONCE_LANDED: Partial<Record<ActName, number>> = { light: 0.18, h
 const IN_A_ROW = 0.6;
 
 /** How long he needs after the last of a string before he can do anything else, in seconds: from its start, or from when it sent the other man out of reach. */
-const CATCHES_BREATH = 0.45;
+const CATCHES_BREATH = 0.6;
 
 const GUARDING = nothingFor(Infinity);
 

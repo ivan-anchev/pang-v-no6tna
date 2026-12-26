@@ -57,6 +57,8 @@ interface Beat {
   crouch?: boolean;
   press?: Press;
   lasts: number;
+  /** Whether it is over as soon as the other man leaves himself open. */
+  untilOpen?: boolean;
 }
 
 /** What it knows of the two at one moment. */
@@ -78,9 +80,9 @@ const LOOKS_EVERY = 4;
 const [CLOSE, NEAR, SAFE] = [1.15, 1.62, 2.3];
 /** How much of what it remembers of his quick punches is left by the next look, and how long it covers up for a whole string of them, in seconds. */
 const FORGETS = 0.5 ** ((LOOKS_EVERY * STEP) / 1.5);
-const OUTLASTS = 0.5;
+const OUTLASTS = 0.9;
 /** How much it leans towards what beats quick punches once it expects nothing else. */
-const MEETS = 12;
+const MEETS = 30;
 /** It minds blows from no further off than this. */
 const MINDS = 1.9;
 
@@ -144,6 +146,7 @@ export class Computer implements Driver {
     const open = apart < NEAR && (isOpen || (!!thrown && !thrown.coming && !(this.isCovering && thrown.force === 'light')));
     if (open && !this.sawOpening && this.chance(this.skill.punishes + this.expects)) this.start(apart < CLOSE ? this.string() : [{ press: 'heavy', walk: 'in', lasts: 0.4 }]);
     this.sawOpening = open;
+    if (isOpen && this.beat.untilOpen) this.left = 0;
   }
 
   /** Whether it has its guard up against what it saw coming: it keeps it there for the rest of a string. */
@@ -165,7 +168,7 @@ export class Computer implements Driver {
 
   /** Covers up for a whole string, and hits back while he is out of breath. */
   private outlast(low = false): Beat[] {
-    this.cover = { walk: 'out', crouch: low, lasts: OUTLASTS };
+    this.cover = { walk: 'out', crouch: low, lasts: OUTLASTS, untilOpen: true };
     return [this.cover, { press: 'heavy', walk: 'in', lasts: 0.45 }];
   }
 
@@ -216,7 +219,8 @@ export class Computer implements Driver {
       return this.pick([
         [1.2, () => [{ walk: 'in', lasts: 0.1 + 0.12 * this.random() }]],
         // He has to come nearer for a quick one, so it meets him on his way.
-        [temper.heavy * 1.4 + this.expects * MEETS, () => [{ press: 'heavy', walk: 'in', lasts: 0.45 }, pause]],
+        [temper.heavy * 1.4 + (this.expects * MEETS) / 2, () => [{ press: 'heavy', walk: 'in', lasts: 0.45 }, pause]],
+        [(this.expects * MEETS) / 2, () => this.outlast()],
         [temper.sweep, () => [{ crouch: true, lasts: 0.08 }, { press: 'heavy', crouch: true, lasts: 0.35 }, pause]],
         [temper.jumpIn * 0.5, () => this.jumpIn()],
         [temper.backOff * 0.8, () => [{ walk: 'out', lasts: 0.2 + 0.25 * this.random() }]],
