@@ -40,6 +40,11 @@ export class Clothes implements Follower {
     return new Clothes(await LiveCloth.create(renderer, worn, BODY), closeness, await fabrics);
   }
 
+  /** Says whether they are looked at from near enough to tell every bend of the cloth. */
+  seenClose(close: boolean): void {
+    this.cloth.seenClose(close);
+  }
+
   advance(seconds: number, stance: Stance): void {
     this.cloth.advance(seconds, this.wearer(stance));
   }

@@ -47,6 +47,8 @@ export interface GarmentCloth {
 /** What is seen. Its vertices blend those of the cloth; the ones that stand off it, in turned-in edges and in what is sewn on, come last. */
 export interface GarmentSurface {
   indices: Uint32Array;
+  /** The same in a quarter of the triangles, those the cloth was cut in, for when it is too far off to tell. */
+  fromAfar: Uint32Array;
   /** The triangles made of metal. */
   metal: Uint32Array;
   /** Where each vertex lies on the cloth, or the place on it that one standing off it belongs to. */
@@ -250,8 +252,10 @@ function finishSurface(pattern: GarmentPattern, fabric: Fabric): GarmentSurface 
   const trims = buildTrims(pattern, { positions: flat, indices: fine.indices });
   const { turned } = lip;
   const sewnOn = (corner: number) => outerCount + turned.length + corner;
+  const added = [...lip.indices.subarray(fine.indices.length), ...trims.cloth.map(sewnOn)];
   return {
-    indices: Uint32Array.from([...lip.indices, ...trims.cloth.map(sewnOn)]),
+    indices: Uint32Array.from([...fine.indices, ...added]),
+    fromAfar: Uint32Array.from([...fabric.indices, ...added]),
     metal: Uint32Array.from(trims.metal, sewnOn),
     outerCount,
     stencil: createStencil([
@@ -274,7 +278,7 @@ function describeCloth(pattern: GarmentPattern, flat: Float32Array, { turned }: 
   const place = (v: number): Vec3 => [flat[v * 3]!, flat[v * 3 + 1]!, flat[v * 3 + 2]!];
   const places = [
     ...onCloth.map((v) => ({ at: place(v), inside: 0, sewnOn: false })),
-    ...turned.map(({ edge, depth }) => ({ at: place(edge), inside: depth, sewnOn: false })),
+    ...turned.map(({ flat: at, depth }) => ({ at, inside: depth, sewnOn: false })),
     ...vertices.map(({ at, inside }) => ({ at, inside, sewnOn: true })),
   ];
   const each = (size: number, of: (each: (typeof places)[number]) => readonly number[]) => ({ size, array: Float32Array.from(places.flatMap(of)) });

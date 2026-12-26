@@ -1,4 +1,4 @@
-import { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Object3D, type Texture } from 'three';
+import { MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Texture } from 'three';
 import { MeshPhysicalNodeMaterial } from 'three/webgpu';
 import { BendingSkin } from '../../character/body/bending-skin';
 import type { Fitting, Outfit } from '../../character/definition';
@@ -11,7 +11,7 @@ import { createSockKnitMaterial } from '../../character/materials/sock-knit';
 import { skinRelief } from '../../character/materials/textures';
 import { createTrainerKnitMaterial } from '../../character/materials/trainer-knit';
 import type { SkinnedPart } from '../../character/skinned-part';
-import { toBufferGeometry } from '../../character/to-buffer-geometry';
+import { Sunglasses } from '../../character/props/sunglasses';
 import { Clothes } from './cloth/clothes';
 import type { Parts } from './parts';
 import { Joint } from './props/joint';
@@ -33,17 +33,15 @@ export async function dress(parts: Parts, { renderer, rig, wear }: Fitting): Pro
     await letPageDraw();
     wear(part, material);
   }
-  const [joint, smoke, breath] = [new Joint(), createSmoke(), createBreath()];
+  const [joint, smoke, breath, sunglasses] = [new Joint(), createSmoke(), createBreath(), new Sunglasses(parts, materials)];
   rig.bones.handR.add(joint.object);
   return {
     loose: [...onSkin.map(({ object }) => object), clothes.object, smoke.object, breath.object],
     followers: [...onSkin, clothes, joint, smoke, breath],
-    sunglasses: createSunglasses(parts, materials),
-    seenClose: (close) => skin.seenClose(close),
+    sunglasses: sunglasses.object,
+    seenClose: (close) => [skin, clothes, sunglasses].forEach((each) => each.seenClose(close)),
   };
 }
-
-type Materials = ReturnType<typeof createMaterials>;
 
 function createMaterials(grain: Texture) {
   return {
@@ -58,10 +56,4 @@ function createMaterials(grain: Texture) {
     // Dark glass, polished: what shows on it is the sky and the square.
     lens: new MeshPhysicalMaterial({ color: 0x080909, roughness: 0.03, ior: 1.65, envMapIntensity: 1.3 }),
   };
-}
-
-function createSunglasses(parts: Parts, materials: Materials): Object3D {
-  const frame = new Mesh(toBufferGeometry(parts.frame), materials.frame);
-  frame.castShadow = frame.receiveShadow = true;
-  return new Group().add(frame, new Mesh(toBufferGeometry(parts.lenses), materials.lens));
 }

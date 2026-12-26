@@ -1,11 +1,11 @@
 import { BufferAttribute, BufferGeometry } from 'three';
-import type { WebGPURenderer } from 'three/webgpu';
+import type { ComputeNode, WebGPURenderer } from 'three/webgpu';
 import type { BodyPart } from '../body/body-part';
 import { toClothGeometry } from '../to-buffer-geometry';
 import { aside } from '../aside';
 import { letPageDraw } from '../let-page-draw';
 import { ClothMemory } from './buffers';
-import type { ClothesLayout } from './layout';
+import type { ClothesLayout, Run, Seen } from './layout';
 import { ClothMotion, type Wearer } from './motion';
 import { ClothSurface } from './surface';
 import type { WornGarment } from './worn-garment';
@@ -31,13 +31,19 @@ export class LiveCloth {
   readonly surface: ClothSurface;
   private readonly motion: ClothMotion;
   private readonly memory = new ClothMemory();
+  private close = true;
+  /** Every geometry that shows some of the cloth, with what is drawn of it. */
+  private readonly seen: { geometry: BufferGeometry; triangles: Seen }[];
 
   private constructor(private readonly renderer: WebGPURenderer, { cloth, hanging, surface, flat, extras }: ClothesLayout, body: readonly BodyPart[]) {
     this.motion = new ClothMotion(hanging, cloth, body, this.memory);
     this.surface = new ClothSurface(this.motion, cloth.count, surface, flat, this.memory);
     this.geometry = toClothGeometry(surface.count, surface.indices, extras);
-    this.pieces = surface.pieces.map(({ from, count }) => partOf(this.geometry, from, count));
+    this.pieces = surface.pieces.map(() => sharing(this.geometry));
     this.metal = this.geometry.clone().setIndex(new BufferAttribute(surface.metal, 1));
+    const all = { close: endToEnd(surface.pieces.map(({ close }) => close)), afar: endToEnd(surface.pieces.map(({ afar }) => afar)) };
+    this.seen = [{ geometry: this.geometry, triangles: all }, ...this.pieces.map((geometry, i) => ({ geometry, triangles: surface.pieces[i]! }))];
+    this.draw(true);
   }
 
   /** The garments he wears, laid out and ready on the graphics card. He has to be settled before they are seen. */
@@ -49,18 +55,37 @@ export class LiveCloth {
 
   /** Runs every pass once, each by itself: the first time they take long to get ready. */
   private async warmUp(): Promise<void> {
-    for (const pass of [...this.motion.everyPass(SETTLING.steps), ...this.surface.passes]) {
+    for (const pass of [...this.motion.everyPass(SETTLING.steps), ...this.surface.passes.close, ...this.surface.passes.afar]) {
       this.renderer.compute(pass);
       await letPageDraw();
+    }
+  }
+
+  /** Says whether they are looked at from near enough to tell all of their triangles. */
+  seenClose(close: boolean): void {
+    if (close === this.close) return;
+    if (close) this.renderer.compute(this.surface.closeOnly);
+    this.draw(close);
+  }
+
+  private get passes(): ComputeNode[] {
+    return this.surface.passes[this.close ? 'close' : 'afar'];
+  }
+
+  private draw(close: boolean): void {
+    this.close = close;
+    for (const { geometry, triangles } of this.seen) {
+      const { from, count } = close ? triangles.close : triangles.afar;
+      geometry.setDrawRange(from, count);
     }
   }
 
   /** Moves the clothes on by `seconds`, in which his body went to where `wearer` says. */
   advance(seconds: number, wearer: Wearer): void {
     // When no time has gone by they stay where they are, but where they were before is there too by now: else they would smear for as long as time stands still.
-    if (seconds === 0) return void this.renderer.compute(this.surface.passes);
+    if (seconds === 0) return void this.renderer.compute(this.passes);
     const steps = Math.max(1, Math.ceil(seconds / LONGEST_STEP - 1e-6));
-    this.renderer.compute([...this.motion.advance(wearer, seconds, steps), ...this.surface.passes]);
+    this.renderer.compute([...this.motion.advance(wearer, seconds, steps), ...this.passes]);
   }
 
   /** Lets the clothes hang still on him where he is now, for when he has been put there in one jump. */
@@ -68,7 +93,7 @@ export class LiveCloth {
     this.renderer.compute(this.motion.hangStill(wearer));
     for (let round = 0; round < SETTLING.rounds; round++) this.renderer.compute(this.motion.goOn(SETTLING.steps * LONGEST_STEP, SETTLING.steps));
     // Twice, so that the frame before this one also shows him here, and nothing trails behind the jump.
-    for (let frame = 0; frame < 2; frame++) this.renderer.compute(this.surface.passes);
+    for (let frame = 0; frame < 2; frame++) this.renderer.compute(this.passes);
   }
 
   dispose(): void {
@@ -76,11 +101,12 @@ export class LiveCloth {
   }
 }
 
-/** Some of a geometry's triangles, on the same vertices. */
-function partOf(whole: BufferGeometry, from: number, count: number): BufferGeometry {
+const endToEnd = (runs: readonly Run[]): Run => ({ from: runs[0]!.from, count: runs.reduce((sum, { count }) => sum + count, 0) });
+
+/** A geometry with the same vertices and triangles, to draw others of them than `whole` does. */
+function sharing(whole: BufferGeometry): BufferGeometry {
   const part = new BufferGeometry();
   for (const [name, attribute] of Object.entries(whole.attributes)) part.setAttribute(name, attribute);
   part.setIndex(whole.index);
-  part.setDrawRange(from, count);
   return part;
 }

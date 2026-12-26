@@ -1,6 +1,6 @@
 import { Mesh, type BufferGeometry } from 'three';
 import type { MeshStandardNodeMaterial, Node } from 'three/webgpu';
-import { Fn, normalLocal, normalWorldGeometry, positionWorld, varying, vertexIndex } from 'three/tsl';
+import { Fn, attribute, normalLocal, normalWorldGeometry, positionWorld, smoothstep, varying, vertexIndex } from 'three/tsl';
 import type { Hang } from '../materials/creases';
 import { movedFrom } from '../materials/moved-from';
 import { beforeSetBack, setBack } from '../materials/set-back';
@@ -11,6 +11,11 @@ import type { ClothSurface } from './surface';
  * that was made smooth lie in each other's shadow, and it would be speckled and frayed there.
  */
 const CLEAR_OF_ITSELF = 0.006;
+/**
+ * On the narrow rim of an edge that is turned in, which goes between the light and its shadow at every fold and would be frayed by
+ * them, it is looked up from inside the hem instead, where it is always dark. By how far in from the edge it is, from 0 to 1.
+ */
+const onRim = (inside: Node<'float'>) => smoothstep(0.02, 0.2, inside).mul(smoothstep(0.6, 0.4, inside));
 
 /** What a fabric needs to know about how the clothes hang at each point. */
 export function hangOf({ facing, squeezed }: ClothSurface): Hang {
@@ -25,7 +30,7 @@ export function showCloth(surface: ClothSurface, geometry: BufferGeometry, mater
     return seen(surface.at.element(vertexIndex).xyz.add(normalLocal.mul(out)));
   })();
   material.positionNode = movedFrom(seen(surface.before.element(vertexIndex).xyz), now);
-  material.receivedShadowPositionNode = (under ? beforeSetBack(under) : positionWorld).add(normalWorldGeometry.mul(CLEAR_OF_ITSELF));
+  material.receivedShadowPositionNode = (under ? beforeSetBack(under) : positionWorld).add(normalWorldGeometry.mul(onRim(attribute<'vec3'>('aFinish', 'vec3').z).mul(-2).add(1).mul(CLEAR_OF_ITSELF)));
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;

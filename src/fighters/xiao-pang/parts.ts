@@ -14,15 +14,15 @@ import { buildFrame, buildLenses } from './props/sunglasses';
 
 /** Every piece of geometry that takes real time to make. Each can be made in a worker of its own. */
 export const PART_BUILDERS = {
-  handL: () => withCoarse(buildHeldHand('grip'), 0.0032),
-  handR: () => withCoarse(buildFist(), 0.0032),
+  handL: () => withCoarse(buildHeldHand('grip'), 0.0045),
+  handR: () => withCoarse(buildFist(), 0.0045),
   jacket: () => buildGarment(JACKET),
   trousers: () => buildGarment(TROUSERS),
   ...drapeBuilders('jacket', JACKET, createCharacterRig, BASE_DRAPE, JACKET_DRAPES),
   ...drapeBuilders('trousers', TROUSERS, createCharacterRig, BASE_DRAPE, TROUSER_DRAPES),
   collar: () => withCoarse(buildCollar(), 0.005),
   zipSlider: buildZipSlider,
-  tShirt: buildTShirt,
+  tShirt: () => withCoarse(buildTShirt(), 0.006),
   shoeUpperL: () => withCoarse(buildShoe('L', 'upper'), 0.0055),
   shoeUpperR: () => withCoarse(buildShoe('R', 'upper'), 0.0055),
   shoeMidsoleL: () => withCoarse(buildShoe('L', 'midsole'), 0.0055),
@@ -34,8 +34,8 @@ export const PART_BUILDERS = {
   sockL: () => withCoarse(buildShoe('L', 'sock'), 0.012),
   sockR: () => withCoarse(buildShoe('R', 'sock'), 0.012),
   iqosShell: buildIqosShell,
-  frame: buildFrame,
-  lenses: buildLenses,
+  frame: () => withCoarse(buildFrame(), 0.25),
+  lenses: () => withCoarse(buildLenses(), 0.25),
 };
 
 export type Parts = BuiltParts<typeof PART_BUILDERS>;

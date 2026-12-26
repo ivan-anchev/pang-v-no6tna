@@ -38,9 +38,10 @@ export class Clothes implements Follower {
     return new Clothes(await LiveCloth.create(renderer, worn, BODY), closeness, await wool);
   }
 
-  /** Says whether he is looked at from near enough to see loose fibres: further off they are thinner than a pixel. */
+  /** Says whether he is looked at from near enough to see loose fibres, which are thinner than a pixel further off, and every bend of the cloth. */
   seenClose(close: boolean): void {
     this.nap.visible = close;
+    this.cloth.seenClose(close);
   }
 
   advance(seconds: number, stance: Stance): void {
