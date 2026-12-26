@@ -1,7 +1,7 @@
 import type { DepthTexture, DirectionalLight } from 'three';
 import type { Node } from 'three/webgpu';
 import {
-  Fn, If, Loop, clamp, cos, float, frameId, frontFacing, interleavedGradientNoise, ivec2, lightTargetDirection, max, mix, normalWorldGeometry, screenCoordinate, sin, texture, textureLoad, textureSize, vec2, vogelDiskSample,
+  Fn, If, Loop, clamp, cos, float, frameId, frontFacing, interleavedGradientNoise, ivec2, lightTargetDirection, max, mix, normalWorldGeometry, screenCoordinate, sin, smoothstep, texture, textureLoad, textureSize, vec2, vogelDiskSample,
 } from 'three/tsl';
 
 const LOOKS = 9;
@@ -10,6 +10,9 @@ const SAMPLES = 9;
 const FURTHEST = 2.4;
 /** Sharpest edge a shadow has, in texels of the shadow map: on what faces the lamp, and on what it only grazes, where each texel is drawn out into a long step. */
 const SHARPEST = { facing: 1.3, grazed: 4 };
+
+/** A limb held off the body throws a shadow at least this soft, in metres. The lamp alone would cut it out as if with scissors, and a small depth picture in steps. It starts so far `off` the surface and is there in full from the second distance on, so what touches keeps its sharp edge. */
+const LIMB = { softness: 0.007, off: [0.03, 0.09] } as const;
 
 /** Where a surface turns away from the lamp it would shade itself too soon. From this much light on, down to none, it is taken to be up to so many metres nearer. */
 const TURNING = { from: 0.5, nearer: 0.03 };
@@ -57,7 +60,8 @@ export function castSoftShadows(light: DirectionalLight, lamp: Node<'float'>, re
     const beside = vec2(cos(turn), sin(turn)).mul(sharpest.mul(0.7)).div(metres);
     const lit = texture(depthTexture, at.add(beside)).compare(depth).toVar();
     If(blocked.greaterThan(0), () => {
-      const blur = max(between.div(blocked).mul(deep).min(FURTHEST).mul(lamp), sharpest).toVar();
+      const off = between.div(blocked).mul(deep).toVar();
+      const blur = max(off.min(FURTHEST).mul(lamp), sharpest, smoothstep(...LIMB.off, off).mul(LIMB.softness)).toVar();
       lit.assign(0);
       Loop(SAMPLES, ({ i }) => {
         const offset = vogelDiskSample(i, SAMPLES, turn).mul(blur).toVar();
