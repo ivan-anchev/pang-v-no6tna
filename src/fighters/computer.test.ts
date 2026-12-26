@@ -46,7 +46,8 @@ describe.each(cases)('the computer as $name, $strength', ({ corner, strength }) 
   });
 
   it('never answers anything sooner than a person could', () => {
-    const [at, lasts] = [1.2, 1.3];
+    // Before anything it throws can have got to him: whoever reels does nothing there is to answer.
+    const [at, lasts] = [0.5, 1.3];
     // Easy lets most of what it sees go by, so it takes a good many tries to catch it answering at all.
     const answers = Array.from({ length: 20 }, (_, seed) => {
       const [still, moved] = [nobody, playing((time) => (time >= at ? { presses: isAt(time, at) ? ['trick'] : isAt(time, at + 0.02) ? ['heavy'] : [] } : {}))]

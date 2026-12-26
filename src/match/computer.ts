@@ -80,7 +80,7 @@ const MINDS = 1.9;
 /** How much likelier it is to guard against a man who has smoked for his blow. */
 const WARY = 0.15;
 /** And how much it leans towards keeping away from him, or covering up. */
-const KEEPS_OFF = 6;
+const KEEPS_OFF = 10;
 
 /** Plays a man by the same presses as anyone else. The same seed plays the same against the same. */
 export class Computer implements Driver {
