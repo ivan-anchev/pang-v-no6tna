@@ -2,7 +2,7 @@ import { Color, DoubleSide, type Texture } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
   abs, clamp, color, diffuseColor, dot, float, frontFacing, fwidth, length, materialColor, max, mix, normalView,
-  positionViewDirection, sin, smoothstep, step, vec2, vec3, vec4,
+  positionViewDirection, sin, smoothstep, step, tanh, vec2, vec3, vec4,
 } from 'three/tsl';
 import { SLEEVE_LEAN } from '../outfit/patterns';
 import { readCut, ribbing, sewing, type Cut } from '../../../character/materials/cut';
@@ -92,6 +92,22 @@ function zipper({ zip, flat }: Cut) {
   };
 }
 
+/**
+ * An arm held before his chest leaves the sky open all round it. What gathers the light between surfaces sees it only from
+ * the front and takes it for a wall, which shuts out nearly all of it: here no more than this share is lost.
+ */
+const LOST_BEHIND_HIS_ARM = 0.15;
+
+/** 1 on the front of the jacket where his fists and forearms come before it, fading out to its armholes, its collar and the overhang of his belly. */
+const onChest = ({ flat }: Cut): Node<'float'> =>
+  smoothstep(0.03, 0.09, flat.z).mul(smoothstep(0.2, 0.14, abs(flat.x))).mul(smoothstep(1.08, 1.17, flat.y)).mul(smoothstep(1.51, 1.48, flat.y));
+
+/** The light between surfaces, with how much of the sky is shut out as its fourth part, once the sky has come in past his arm. */
+function pastHisArm(between: Node<'vec4'>, cut: Cut): Node<'vec4'> {
+  const lost = tanh(between.a.div(LOST_BEHIND_HIS_ARM)).mul(LOST_BEHIND_HIS_ARM);
+  return vec4(between.rgb, mix(between.a, lost, onChest(cut)));
+}
+
 /** Light sinks into the nap and comes back out past the shadow line. */
 class WoolLighting extends PhysicalLightingModel {
   constructor(private readonly fuzz: Node<'float'>, private readonly foldDepth: Node<'float'>, private readonly cut: Cut) {
@@ -109,6 +125,8 @@ class WoolLighting extends PhysicalLightingModel {
   }
 
   override indirect(builder: NodeBuilder): void {
+    const lighting = builder.context as { indirectDiffuse?: Node<'vec4'> };
+    if (lighting.indirectDiffuse) lighting.indirectDiffuse = pastHisArm(lighting.indirectDiffuse, this.cut);
     super.indirect(builder);
     const { directDiffuse, indirectDiffuse, indirectSpecular } = reflected(builder.context);
     const inFold = lightBetweenFolds(this.foldDepth);
