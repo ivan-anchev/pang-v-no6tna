@@ -34,8 +34,8 @@ describe('sidesInSight', () => {
   });
 
   it('hides a hair in the middle of a thick lock from all round', () => {
-    const round = Array.from({ length: 4000 }, (_, i) => {
-      const out = 0.3 * Math.sqrt((i + 1) / 4000);
+    const round = Array.from({ length: 1500 }, (_, i) => {
+      const out = 0.3 * Math.sqrt((i + 1) / 1500);
       return [Math.cos(i * 2.4) * out, Math.sin(i * 2.4) * out] as const;
     });
     const hair = hairsAt([[0, 0, 0.3], ...round], { cover: 4 });
