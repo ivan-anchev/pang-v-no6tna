@@ -10,24 +10,24 @@ export interface Range {
   onTheSpot: number;
   /** How much further the steps he takes into it carry him. He stays that much further forward. */
   steps: number;
+  /** How much nearer than the furthest it reaches he wants the other man when he throws it, so that it lands well. */
+  sure: number;
 }
 
 /** The same for everyone: each man's blows are fitted to these, so that nobody outreaches anybody. Two men who stand up to each other get about as near as 1.05 m. */
 export const RANGE: Record<Blow, Record<Stance, Range>> = {
   light: {
-    standing: { onTheSpot: 1.255, steps: 0 },
-    low: { onTheSpot: 1.205, steps: 0 },
-    airborne: { onTheSpot: 1.19, steps: 0 },
+    standing: { onTheSpot: 1.255, steps: 0, sure: 0.05 },
+    low: { onTheSpot: 1.205, steps: 0, sure: 0.05 },
+    airborne: { onTheSpot: 1.19, steps: 0, sure: 0.05 },
   },
   heavy: {
-    standing: { onTheSpot: 1.335, steps: 0.42 },
-    low: { onTheSpot: 1.28, steps: 0.34 },
-    airborne: { onTheSpot: 1.28, steps: 0 },
+    // Enough to land on a man who leans back into a kick of his own.
+    standing: { onTheSpot: 1.335, steps: 0.42, sure: 0.1 },
+    low: { onTheSpot: 1.28, steps: 0.34, sure: 0.05 },
+    airborne: { onTheSpot: 1.28, steps: 0, sure: 0.05 },
   },
 };
 
-/** How much nearer than the furthest a blow reaches he wants the other man when he throws it, in metres, so that it lands well. */
-const SURE: Record<Blow, number> = { light: 0.05, heavy: 0.1 };
-
 /** How far off the other man has to be for a blow thrown on the spot to land well. */
-export const strikesFrom = (blow: Blow, stance: Stance): number => RANGE[blow][stance].onTheSpot - SURE[blow];
+export const strikesFrom = (blow: Blow, stance: Stance): number => RANGE[blow][stance].onTheSpot - RANGE[blow][stance].sure;

@@ -160,6 +160,7 @@ export class HandsLayer {
 
   seek(hands: Hands, time: number, turn: number): void {
     this.string = { act: hands, turn, ago: time };
+    this.breathless = 0;
     this.take(hands, time);
     this.transition.clear();
     this.early.forget();
