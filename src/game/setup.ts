@@ -1,5 +1,5 @@
 import type { Corner, Pair } from '../fight/presence';
-import type { Strength } from '../match/computer';
+import type { Strength } from '../match/skills';
 
 /** What is picked on the first screen. */
 export interface Setup {

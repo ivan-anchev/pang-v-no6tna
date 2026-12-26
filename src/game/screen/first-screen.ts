@@ -1,6 +1,6 @@
 import { ROSTER, type Contender } from '../../fighters';
 import { CORNERS, type Corner } from '../../fight/presence';
-import { STRENGTHS, type Strength } from '../../match/computer';
+import { STRENGTHS, type Strength } from '../../match/skills';
 import type { MenuMove } from '../menu-keys';
 import { PLAYER_KEYS, keyName, type KeyMap } from '../players/keys';
 import type { Setup } from '../setup';

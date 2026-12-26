@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CORNERS } from '../fight/presence';
-import { CHEEKY, Computer, PATIENT, STRENGTHS, type Strength } from '../match/computer';
+import { Computer } from '../match/computer';
+import { CHEEKY, PATIENT, STRENGTHS, type Strength } from '../match/skills';
 import { MEN, every, matchOf, playing, until } from './matches';
 
 /** How many matches each two strengths play. The same ones every time, so a few do; `VITE_MATCHES=200` plays more. */

@@ -38,4 +38,4 @@ export const OVER = { sinks: 0.17, sunk: 0.045, leaves: 0.083, touches: 0.77, ri
 export const DASH = { forward: { seconds: 0.37, metres: 1 }, back: { seconds: 0.42, metres: -0.7 } };
 
 /** What his weight does for him, as he is the slower of the two: how much of a heavy's damage his do, and how much of any he takes. */
-export const WEIGHT: Weight = { heavies: 1.1, takes: 0.95 };
+export const WEIGHT: Weight = { heavies: 1.15, takes: 0.9 };

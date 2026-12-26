@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { across } from '../fight/presence';
 import type { Orders } from '../match/contestant';
-import { CHEEKY, Computer, PATIENT, STRENGTHS, type Strength } from '../match/computer';
+import { Computer } from '../match/computer';
+import { CHEEKY, PATIENT, STRENGTHS, type Strength } from '../match/skills';
 import type { Driver } from '../match/driver';
 import { MEN, isAt, letPass, matchOf, nobody, playing, toRound } from './matches';
 
@@ -20,6 +21,10 @@ function noted(driver: Driver) {
 }
 
 const cases = Object.entries(MEN).flatMap(([name, corner]) => STRENGTHS.map((strength) => ({ name, corner, strength })));
+
+/** How many of so many tries, each from a seed of its own, something is so in. */
+const TRIES = 12;
+const timesOf = (isSo: (seed: number) => boolean): number => Array.from({ length: TRIES }, (_, seed) => isSo(seed + 1)).filter(Boolean).length;
 
 describe.each(cases)('the computer as $name, $strength', ({ corner, strength }) => {
   const computer = (seed: number, as: Strength = strength) => new Computer(as, TEMPERS[corner]!, seed);
@@ -51,5 +56,61 @@ describe.each(cases)('the computer as $name, $strength', ({ corner, strength }) 
     });
     expect(Math.min(...answers)).toBeGreaterThan(FASTEST);
     expect(Math.min(...answers)).toBeLessThan(Infinity);
+  }, 60_000);
+});
+
+describe.each(Object.entries(MEN))('the computer as %s and the smoke', (_name, corner) => {
+  const other = across(corner);
+  const computer = (strength: Strength, seed: number) => new Computer(strength, TEMPERS[corner]!, seed);
+
+  it('gets to a man who smokes in front of it before he has anything from it, and the better the surer', () => {
+    const stops = (strength: Strength) => timesOf((seed) => {
+      const match = matchOf(corner, computer(strength, seed), playing((time) => ({ presses: isAt(time, 0.4) ? ['trick'] : [] })));
+      toRound(match, corner, { apart: 1.9 });
+      letPass(match, 1.6);
+      return match.happenings.every(({ what }) => what !== 'charged');
+    });
+    const [easy, hard] = [stops('easy'), stops('hard')];
+    expect(hard).toBeGreaterThanOrEqual(TRIES * 0.75);
+    expect(hard).toBeGreaterThan(easy);
+  });
+
+  it('smokes itself, but only with the other man out of reach or on the floor', () => {
+    let drags = 0;
+    timesOf((seed) => {
+      const match = matchOf(corner, computer('hard', seed), new Computer('medium', TEMPERS[other]!, seed + 50));
+      toRound(match, corner, { apart: 2.8 });
+      let [seen, wasSafe] = [match.happenings.length, 0];
+      letPass(match, 12, () => {
+        const [man, him] = [match.men[corner], match.men[other]];
+        // It goes by what it saw a moment ago.
+        if (him.isDown || Math.abs(man.place - him.place) > 2) wasSafe = match.phase.time;
+        for (const news of match.happenings.slice(seen)) if (news.what === 'drew' && news.by === corner) {
+          drags++;
+          expect(match.phase.time - wasSafe, `seed ${seed}`).toBeLessThan(0.5);
+        }
+        seen = match.happenings.length;
+      });
+      return true;
+    });
+    expect(drags).toBeGreaterThan(TRIES / 2);
+  }, 60_000);
+
+  it('is more careful in front of a man who has smoked', () => {
+    /** Seconds it holds back from him who only stands there, if it takes him to have smoked. */
+    const holdsBack = (charged: boolean, seed: number) => {
+      const it = computer('hard', seed);
+      let steps = 0;
+      const match = matchOf(corner, { next: (view, mine) => {
+        const orders = it.next(Object.create(view, { charged: { value: charged ? [{ since: 0, left: 8 }, { since: 0, left: 8 }].map((charge, i) => (i === mine ? null : charge)) : [null, null] } }), mine);
+        if (orders.held.walk === (view.men[mine].place < view.men[across(mine)].place ? 'left' : 'right')) steps++;
+        return orders;
+      } });
+      toRound(match, corner, { apart: 1.4 });
+      letPass(match, 3);
+      return steps / 240;
+    };
+    const all = (charged: boolean) => Array.from({ length: TRIES }, (_, seed) => holdsBack(charged, seed + 1)).reduce((sum, seconds) => sum + seconds, 0);
+    expect(all(true)).toBeGreaterThan(all(false) * 1.25);
   }, 60_000);
 });
