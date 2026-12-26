@@ -250,7 +250,7 @@ Each pass of the picture has its shaders built after the one before it. The seco
 
 ### Light
 
-A picture takes two passes. The first records what is where and how it moved. From that and the last picture comes the light that surfaces throw onto each other, and how little of it reaches the corners. The second pass lights the scene with both. Shadows widen with distance, skin lets some light through, and small shadows close to whatever touches fill in what the key light's own are too coarse for.
+A picture takes two passes. The first records what is where and how it moved. From that and the last picture comes the light that surfaces throw onto each other, and how little of it reaches the corners. The second pass lights the scene with both. Shadows widen with distance, skin lets some light through, and small shadows close to whatever touches fill in what the key light's own are too coarse for. Dust and drops of water come last, over the finished picture: they are too thin and too fast for the light and the smoothing that go by what is where.
 
 The frames before make each picture sharp and smooth, in `settled.ts`. Every one looks at a slightly different spot within each pixel, and what moves is followed from one to the next. That is also why fewer pixels can be lit when there is no time for all of them: `pace.ts` goes down to 70% of the width and height while pictures run late, and up again once they have long been on time. What is where and how it moves is always seen in full, and what is written over the picture is never part of it.
 
