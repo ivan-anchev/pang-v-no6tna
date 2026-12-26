@@ -25,8 +25,8 @@ export const ENTRANCE: Move = startingAt(createMove(GUARD, at(1.95), [
   { time: at(0.44), pose: { shoulderR: [-0.05, -0.1, 0], upperArmR: [0.25, -1.05, 0.5], forearmR: [0.7, 0.7, 0], openR: [0.3, 0, 0] } },
   { time: at(0.72), pose: { ...ARM_UP, ...LOOKS_AT_IT, torsoTurn: [-0.05, -0.04, 0.04], face: [0.1, 0.1, 0] } },
   { time: at(0.9), pose: { ...FLEXED, ...LOOKS_AT_IT, torsoTurn: [-0.08, -0.06, 0.03], face: [0.35, 0.1, 0] } },
-  { time: at(1.05), pose: { ...FLEXED, ...LOOKS_AT_HIM, face: [-0.3, 0.1, 0] } },
-  { time: at(1.22), pose: { ...FLEXED, ...LOOKS_AT_HIM, hips: STANDS.hips, footL: STANDS.footL, knees: [1, 0, 0], face: [-0.4, 0, 0] } },
+  { time: at(1.05), pose: { ...FLEXED, ...LOOKS_AT_HIM, face: [0, 0.1, 0.8] } },
+  { time: at(1.22), pose: { ...FLEXED, ...LOOKS_AT_HIM, hips: STANDS.hips, footL: STANDS.footL, knees: [1, 0, 0], face: [0, 0.05, 0.9] } },
   { time: at(1.42), pose: { footL: [0.12, 0.05, 0.15], hips: [0, 1, -0.05] } },
-  { time: at(1.54), pose: { footL: GUARD.footL, knees: [0, 0, 0], hips: [0, GUARD.hips[1] - 0.04, 0.01] } },
+  { time: at(1.54), pose: { footL: GUARD.footL, knees: [0, 0, 0], hips: [0, GUARD.hips[1] - 0.04, 0.01], face: [0, 0.1, 0.8] } },
 ]), BEGINS);
