@@ -52,8 +52,8 @@ const aheadBy = Fn((builder: NodeBuilder) => {
   return (positionView.z as Node<'float'>).sub(perspectiveDepthToViewZ(solid.sample(screenUV).r, cameraNear, cameraFar));
 });
 
-/** For what floats: how much of it is in front of what is solid there, from 0 to 1. */
-export const inFront = (): Node<'float'> => smoothstep(0, MEETS, aheadBy());
+/** For what floats: how much of it is in front of what is solid there, from 0 to 1. It is all there from so many metres in front on. */
+export const inFront = (all = MEETS): Node<'float'> => smoothstep(0, all, aheadBy());
 
 /** For what flies: 1 in front of what is solid there, and 0 behind it. */
 export const unhidden = (): Node<'float'> => step(0, aheadBy());

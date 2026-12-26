@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh, Quaternion, Vector3 } from 'three';
+import type { Burning } from '../../../character/definition';
 import type { Follower, Stance } from '../../../character/following';
 import { seatInHand } from '../../../character/hands/placement';
 import { drawsOn } from '../../../character/lungs';
@@ -27,10 +28,11 @@ const TIPS = 0.22;
 const ACROSS_IT = new Vector3(0, 1, 0);
 
 /** The joint, in his right hand: white paper twisted round a slip of card, with a stub of ash on its end. */
-export class Joint implements Follower {
+export class Joint implements Follower, Burning {
   readonly object: Mesh;
   private readonly ember = new Ember();
   private readonly held: Quaternion;
+  private stoked = 0;
 
   constructor() {
     this.object = new Mesh(roll(), createJointMaterial({ lipEnd: FROM, burntTo: BURNT_TO, ember: this.ember }));
@@ -40,15 +42,28 @@ export class Joint implements Follower {
     this.held = this.object.quaternion.clone();
   }
 
+  get at(): Vector3 {
+    this.object.updateWorldMatrix(true, false);
+    return this.object.localToWorld(new Vector3(0, 0, BURNT_TO));
+  }
+
+  stoke(glow: number): void {
+    this.stoked = glow;
+  }
+
   settle(stance: Stance): void {
     this.tap(stance);
-    this.ember.settle(drawsOn(stance.pose));
+    this.ember.settle(this.glowIn(stance));
   }
 
   /** It flares up while he draws on it. */
   advance(seconds: number, stance: Stance): void {
     this.tap(stance);
-    this.ember.advance(seconds, drawsOn(stance.pose));
+    this.ember.advance(seconds, this.glowIn(stance));
+  }
+
+  private glowIn({ pose }: Stance): number {
+    return Math.max(this.stoked, drawsOn(pose));
   }
 
   /** It tips up as his finger lets go of it, and down again as that comes back. */

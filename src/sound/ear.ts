@@ -2,7 +2,7 @@ import { CORNERS, type Corner, type Pair } from '../fight/presence';
 import { Listener, type Happening } from '../match/happenings';
 import { LaidOut } from '../match/laid-out';
 import type { MatchView } from '../match/match';
-import { breathOf, callsOf, cuesOf, drawsOnce, lightsUp, type Cue } from './cues';
+import { breathOf, callsOf, cuesOf, lightsUp, type Cue } from './cues';
 
 /** From how tired on a man is heard to breathe, from 0 to 1, and how many seconds lie between two breaths then and when he can't go on. */
 const PANTS = { from: 0.3, every: { least: 1.15, most: 2.7 } };
@@ -20,7 +20,6 @@ export class Ear {
   private match: Heard | null = null;
   private waiting: Cue[] = [];
   private readonly smoking: [boolean, boolean] = [false, false];
-  private readonly drawing: [boolean, boolean] = [false, false];
   private readonly untilBreath: [number, number] = [0, 0];
 
   constructor(private readonly chance: () => number) {}
@@ -36,7 +35,6 @@ export class Ear {
     if (this.loserLies(match) && this.over) this.waiting.push(...callsOf(this.over, lips));
     for (const corner of CORNERS) {
       if (this.startsToSmoke(corner, match)) this.waiting.push(...lightsUp(corner, lips(corner)));
-      if (this.startsToDraw(corner, match)) this.waiting.push(drawsOnce(corner, lips(corner)));
       if (this.breathes(corner, match, seconds, tired[corner])) this.waiting.push(breathOf(corner, lips(corner), tired[corner]));
     }
     return this.takeDue(seconds);
@@ -54,13 +52,6 @@ export class Ear {
     const was = this.smoking[corner];
     this.smoking[corner] = men[corner].doing.hands === 'trick';
     return this.smoking[corner] && !was;
-  }
-
-  /** He also takes a draw once a round is his, without ado. The one in his trick is already heard. */
-  private startsToDraw(corner: Corner, { men }: Heard): boolean {
-    const was = this.drawing[corner];
-    this.drawing[corner] = men[corner].drawsIn > 0;
-    return this.drawing[corner] && !was && !this.smoking[corner];
   }
 
   private breathes(corner: Corner, { men }: Heard, seconds: number, tired: number): boolean {

@@ -9,6 +9,12 @@ export interface Charge {
   readonly left: number;
 }
 
+/** For how long before it is gone it can be seen to run out, in seconds, and how much of it still shows at the very end. */
+const RUNS_OUT = { in: 2, left: 0.25 };
+
+/** How much of it there is to be seen, from 0 without any to 1: whatever shows it shows it running out alike. */
+export const showing = (charge: Charge | null): number => (charge ? RUNS_OUT.left + (1 - RUNS_OUT.left) * Math.min(1, charge.left / RUNS_OUT.in) : 0);
+
 /** How he can lose it without having struck: taken off his feet, out of time, or with the round. */
 export type ChargeLost = 'floored' | 'time' | 'round';
 

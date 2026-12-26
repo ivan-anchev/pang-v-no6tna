@@ -15,6 +15,7 @@ export type Weight = 'light' | 'heavy';
 /** Every sound there is, by the name its takes have in `takes/`. */
 export type Sound =
   | `${Struck | 'swing'}-${Weight}` | 'last-blow'
+  | 'rush' | 'smoke-burst'
   | 'swing-leg' | 'cloth'
   | `step-${Man}` | 'push-off' | 'landing' | 'fall-body' | 'fall-limb'
   | `${'effort' | 'pain' | 'out' | 'laugh' | 'breath'}-${Man}`

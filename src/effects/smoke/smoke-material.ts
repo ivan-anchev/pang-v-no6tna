@@ -20,6 +20,8 @@ export interface SmokeLook {
 const ONWARD = 0.55;
 /** How much of the light of the sun comes off it at all, against a white wall that faces it. */
 const SCATTERS = 0.95;
+/** How much of that is left at its darkest. */
+const DARKEST = 0.12;
 /** The light of a clear sky from all round. It is what makes thin smoke blue. */
 const SKY = [0.55, 0.78, 1.15] as const;
 /** What share of the picture's height a metre at its distance takes up from where on it is seen from near, and from where on it is as near as it gets. A fight is always filmed from further off. */
@@ -37,7 +39,7 @@ class SmokeLighting extends LightingModel {
   override direct(input: LightingModelDirectInput): void {
     const onward = dot((input.lightDirection as Node<'vec3'>).negate(), positionViewDirection);
     const along = float(1 - ONWARD ** 2).div(pow(float(1 + ONWARD ** 2).sub(onward.mul(2 * ONWARD)), 1.5));
-    const shaded = dot(this.outwards, input.lightDirection as Node<'vec3'>).mul(this.shades).add(0.78);
+    const shaded = dot(this.outwards, input.lightDirection as Node<'vec3'>).mul(this.shades).add(0.78).max(DARKEST);
     reflected(input).directDiffuse.addAssign((input.lightColor as Node<'vec3'>).mul(diffuseColor.rgb).mul(mix(float(1), along, 0.4).mul(shaded).mul(SCATTERS / Math.PI)));
   }
 
