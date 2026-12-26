@@ -1,7 +1,7 @@
 import { Euler } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACINGS, TOWARDS, type Facing } from '../character/facing';
-import { FREEZE, REELS_FROM_IT } from '../fight/exchange';
+import { REELS_FROM_IT } from '../fight/exchange';
 import { FRAME, NEAREST, bareFlesh, no6tna, standUp, xiaoPang, type Man } from './men';
 
 const MEN = [xiaoPang, no6tna];
@@ -96,7 +96,7 @@ describe.each(PAIRS)('$name takes the other off his feet', (attacker, other) => 
     attacker.steer({ walk: facing, crouch: false });
     pass(0.4);
     attacker.press('light');
-    pass(FREEZE.heavy + 0.25);
+    pass(REELS_FROM_IT.held + 0.25);
     expect(hits.length).toBe(1);
     pass(0.75);
     attacker.press('light');

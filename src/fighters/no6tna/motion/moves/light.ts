@@ -1,10 +1,12 @@
 import { additionTo, leansInto, type Act } from '../../../../character/motion/act';
 import { createLunge } from '../../../../character/motion/lunge';
+import { atPace, atTempo } from '../../../../character/motion/pace';
 import { strikesFrom } from '../../../../character/motion/range';
 import type { Combination } from '../../../../character/motion/move-set';
 import { createMove, throughTheChain, type Key } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
+import { LAST_LIGHT, LIGHT } from '../timing';
 import { CROUCHED, TUCKED } from './stances';
 
 /** A quick straight into the other man's face with his free hand: hips through, shoulder up by his chin, and the fist last. */
@@ -95,14 +97,12 @@ export const AIRBORNE_LIGHT_REACH: Pose = {
   face: [0.45, 0, 0],
 };
 
-const COCKED = 0.03;
 /** When his hips are through, and how long each further link of the arm takes after the one before. */
 const [HIPS_THROUGH, LINK] = [0.087, 0.004];
-const DURATION = 0.3;
 
 const punchFrom = (base: Pose, reach: Pose, onTheWay: readonly Key[] = []) => {
   const cocked: PartialPose = { hipsTurn: [base.hipsTurn[0], base.hipsTurn[1] - 0.06, base.hipsTurn[2]] };
-  return additionTo(base, createMove(base, DURATION, [{ time: COCKED, pose: cocked }, ...throughTheChain(HIPS_THROUGH, LINK, reach), ...onTheWay].sort((a, b) => a.time - b.time)));
+  return { lands: LIGHT.lands, ...additionTo(base, createMove(base, LIGHT.over, [{ time: LIGHT.cocked, pose: cocked }, ...throughTheChain(HIPS_THROUGH, LINK, reach), ...onTheWay].sort((a, b) => a.time - b.time))) };
 };
 
 /** From his cheek to the other man's face and back, his fist stays on its own side of the other's guard. */
@@ -112,7 +112,7 @@ const ON_ITS_SIDE: readonly Key[] = [
   { time: 0.152, pose: { upperArmR: [1.1, 0.12, 0.64], forearmR: [0.5, -0.6, 0] } },
 ];
 
-const LUNGE = { thrown: 0.085, lands: 0.09, leaves: 0.13, over: DURATION, hips: 0.14, foot: 0.15, heel: 0.12 };
+const LUNGE = { thrown: 0.085, lands: 0.09, leaves: 0.13, over: LIGHT.over, hips: 0.14, foot: 0.15, heel: 0.12 };
 const LOW_LUNGE = { ...LUNGE, thrown: 0.088, lands: 0.1, hips: 0.08, foot: 0.09, heel: 0 };
 
 /** Down past his own ribs first, so that it goes in below the other man's elbows, and home the same way. */
@@ -136,12 +136,13 @@ const STRAIGHT: Act = {
   footwork: { standing: leansInto(createLunge(GUARD, LUNGE), LUNGE.hips, strikesFrom('light', 'standing') - LUNGE.hips), low: leansInto(createLunge(CROUCHED, LOW_LUNGE), LOW_LUNGE.hips, strikesFrom('light', 'low') - LOW_LUNGE.hips) },
 };
 
-/** It lands as it swings across him, a little after his arm is as long as it gets, in seconds from its start. */
-const HOOK_IS_THROUGH = 0.145;
-
 /** A straight at his face, one to the body as his guard goes up, and a hook as it comes down. Only on his feet: elsewhere they are all the same. */
 export const LIGHTS: Combination = [
   STRAIGHT,
   { ...STRAIGHT, standing: punchFrom(GUARD, BODY_REACH, UNDER_HIS_GUARD) },
-  { ...STRAIGHT, standing: { ...punchFrom(GUARD, HOOK_REACH, ROUND_HIS_GUARD), spentBy: HOOK_IS_THROUGH } },
+  {
+    ...STRAIGHT,
+    standing: atTempo(LAST_LIGHT, punchFrom(GUARD, HOOK_REACH, ROUND_HIS_GUARD)),
+    footwork: { ...STRAIGHT.footwork, standing: leansInto((...how) => atPace(LAST_LIGHT.pace, createLunge(GUARD, LUNGE)(...how)), LUNGE.hips, strikesFrom('light', 'standing') - LUNGE.hips) },
+  },
 ];

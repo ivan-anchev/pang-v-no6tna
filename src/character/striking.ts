@@ -68,7 +68,8 @@ export function* blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: rea
       for (const stance of STANCES) {
         const course = strikeWindow(reachIn(turn, stance), lasts(act, stance));
         // One that comes down on him goes on doing so after it is as far out as it gets.
-        courses[stance] = { ...course, until: act[stance].spentBy ?? course.until };
+        const until = act[stance].spentBy ?? course.until;
+        courses[stance] = { ...course, until, recovers: act[stance].duration - (act[stance].lands ?? until) };
         yield;
       }
       when.push(courses as Record<Stance, StrikeCourse>);

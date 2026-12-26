@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
-import { Exchange, FREEZE, REELS_FROM_IT, type Combatant, type Effect } from './exchange';
+import { Exchange, REELS_FROM_IT, type Combatant, type Verdict } from './exchange';
 import type { Force, Presence, Zone } from './presence';
 import type { Hit } from './referee';
 
@@ -53,7 +53,7 @@ class Dummy implements Combatant {
 
 const punch = (over: Partial<Punch> = {}): Punch => ({ from: 0.1, until: 0.3, force: 'light', height: HEIGHTS.chest, speed: 10, ...over });
 
-const noting = (hits: Hit[]) => (hit: Hit): Effect => {
+const noting = (hits: Hit[]) => (hit: Hit): Verdict => {
   hits.push(hit);
   return REELS_FROM_IT;
 };
@@ -143,12 +143,12 @@ it('has the earlier of two blows break off the later one', () => {
   expect(fight(one, other).map(({ by }) => by)).toEqual([0]);
 });
 
-it.each(['light', 'heavy'] as const)('freezes both for a moment as a %s one lands, and says how long they moved', (force) => {
-  const [one, other] = [new Dummy(0, 1, [punch({ force })]), new Dummy(1, -1)];
-  const exchange = new Exchange([one, other], () => REELS_FROM_IT);
+it.each([0.05, 0.2])('freezes both for as long as it is told a blow holds them, %s s, and says how long they moved', (held) => {
+  const [one, other] = [new Dummy(0, 1, [punch()]), new Dummy(1, -1)];
+  const exchange = new Exchange([one, other], () => ({ ...REELS_FROM_IT, held }));
   let moved = 0;
   for (let i = 0; i < 60; i++) moved += exchange.advance(1 / 60);
-  expect(1 - one.time).toBeCloseTo(FREEZE[force], 5);
+  expect(1 - one.time).toBeCloseTo(held, 5);
   expect(other.time).toBeCloseTo(one.time, 10);
   expect(moved).toBeCloseTo(one.time, 10);
 });

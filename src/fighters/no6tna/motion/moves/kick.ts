@@ -3,13 +3,15 @@ import { combinePoses, type Pose } from '../../../../character/rig/pose';
 import { further } from '../../../../character/rig/pose-space';
 import { nothingFor, stepsInto, type Act, type Addition } from '../../../../character/motion/act';
 import { footsteps } from '../../../../character/motion/courses';
+import { atPace, atTempo } from '../../../../character/motion/pace';
 import { RANGE, strikesFrom } from '../../../../character/motion/range';
 import { ThrownLeg, guardOnChest } from '../../../../character/motion/thrown-leg';
 import { courseThrough, createMove, type Key, type Move } from '../../../../character/motion/track';
 import { GUARD } from '../guard';
+import { FLYING_KICK, HIGH_KICK, SWEEP } from '../timing';
 import { CROUCHED, TUCKED } from './stances';
 
-/** When his foot lands on the other man, and when he is back in his guard, in seconds. */
+/** When his foot lands on the other man, and when he is back in his guard, in seconds, as both kicks are drawn. How fast they go is in `timing.ts`. */
 const LANDS = 0.4;
 const DURATION = 0.8;
 
@@ -82,35 +84,28 @@ function createSweep(distance: number): Move {
   return { ...trunk, sample: (time) => LOW.throwIn(guardOnChest(trunk.sample(time), CROUCHED, [0, 0, 0]), time) };
 }
 
-/** In the air there is nothing to step on, so it is out sooner. */
-const FLYING_LANDS = 0.17;
-/** He keeps it out as he comes down behind it. */
-const FLYING_LEAVES = 0.33;
-const FLYING_DURATION = 0.54;
+/** In the air there is nothing to step on, so it is out sooner, and he keeps it out as he comes down behind it. */
 
 const FLYING = new ThrownLeg([
   { time: 0, share: 0, ankle: [-0.12, -0.6, -0.2], turn: [0.9, -0.5, 0] },
   { time: 0.085, share: 1, ankle: [-0.34, -0.03, 0.24], turn: [0.95, 0.2, 0] },
-  { time: FLYING_LANDS, share: 1, ankle: [0.02, 0.2, 0.825], turn: [1.1, 1.05, 0] },
+  { time: FLYING_KICK.lands, share: 1, ankle: [0.02, 0.2, 0.825], turn: [1.1, 1.05, 0] },
   { time: 0.22, share: 1, ankle: [0.06, 0.18, 0.81], turn: [1.1, 1.1, 0] },
-  { time: FLYING_LEAVES, share: 1, ankle: [0.06, 0.1, 0.8], turn: [1.1, 1.1, 0] },
+  { time: FLYING_KICK.leaves, share: 1, ankle: [0.06, 0.1, 0.8], turn: [1.1, 1.1, 0] },
   { time: 0.42, share: 0.9, ankle: [-0.14, -0.25, 0.22], turn: [0.9, 0.3, 0] },
   { time: 0.52, share: 0, ankle: [-0.12, -0.6, -0.1], turn: [0.9, -0.5, 0] },
 ]);
 
 const FLYING_TRUNK: readonly Key[] = [
   { time: 0.075, pose: { hipsTurn: [0, -0.05, -0.12], torsoTurn: [0.12, -0.05, -0.1], neckTurn: [0, 0.15, 0.05], headTurn: [-0.04, 0.05, 0.05], face: [0.7, 0, 0] } },
-  { time: FLYING_LANDS, pose: {
+  { time: FLYING_KICK.lands, pose: {
     hipsTurn: [-0.07, 0.84, -0.28], torsoTurn: [0.06, 0.04, -0.28], neckTurn: [0, -0.4, 0.14], headTurn: [-0.04, -0.45, 0.12], face: [1, 0.1, 0],
   } },
   { time: 0.22, pose: { hipsTurn: [-0.08, 0.95, -0.28], torsoTurn: [0.06, 0.06, -0.28] } },
   { time: 0.25, pose: { shoulderR: [0, -0.1, 0], upperArmR: [-0.6, -1.1, 0.1], forearmR: [0.4, 0.2, 0] } },
-  { time: FLYING_LEAVES, pose: { hipsTurn: [-0.06, 0.85, -0.24], torsoTurn: [0.12, 0.04, -0.22] } },
+  { time: FLYING_KICK.leaves, pose: { hipsTurn: [-0.06, 0.85, -0.24], torsoTurn: [0.12, 0.04, -0.22] } },
   { time: 0.47, pose: { hipsTurn: [0.02, 0.1, -0.06], torsoTurn: [0.2, -0.05, -0.06], upperArmR: [0.95, -0.85, 0.65], forearmR: [1.35, 0.5, 0] } },
 ];
-
-/** Started later than this before he lands, in seconds, his foot would have to come down before it is out. */
-const FLYING_AIR_TIME = 0.33;
 
 /** From where to where up from the floor his foot becomes free to kick, in metres. */
 const FREE = { from: 0, to: 0.42 };
@@ -119,10 +114,11 @@ const THROWS = { from: -0.25, to: 0.42 };
 
 /** Thrown from wherever the jump has him by then. It gives way as his foot has to come down. */
 function flyingKick(): Addition {
-  const trunk = createMove(TUCKED, FLYING_DURATION, FLYING_TRUNK);
+  const trunk = createMove(TUCKED, FLYING_KICK.over, FLYING_TRUNK);
   const difference = (a: Pose, b: Pose) => combinePoses([a, b], (x, y) => x - y);
   return {
-    duration: FLYING_DURATION,
+    duration: FLYING_KICK.over,
+    lands: FLYING_KICK.lands,
     sample: (time, carried) => {
       const free = smoothstep(FREE.from, FREE.to, carried.footR[1]);
       const thrown = smoothstep(THROWS.from, THROWS.to, carried.footR[1]);
@@ -132,14 +128,11 @@ function flyingKick(): Addition {
   };
 }
 
-/** A kick needs room to unfold: with the other man right in front of him he hops back this far at the most for it, in metres. */
-const MAKES_ROOM = 0.32;
-
 /** Two quick steps with the front foot, and out of them the back leg goes up into a kick at head height. */
 export const KICK: Act = {
-  standing: nothingFor(DURATION),
-  low: nothingFor(DURATION),
+  standing: atTempo(HIGH_KICK, nothingFor(DURATION)),
+  low: atTempo(SWEEP, nothingFor(DURATION)),
   airborne: flyingKick(),
-  airTime: FLYING_AIR_TIME,
-  footwork: { standing: stepsInto(createHighKick, RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing'), MAKES_ROOM), low: stepsInto(createSweep, RANGE.heavy.low.steps, strikesFrom('heavy', 'low'), MAKES_ROOM) },
+  airTime: FLYING_KICK.airTime,
+  footwork: { standing: stepsInto((distance) => atPace(HIGH_KICK.pace, createHighKick(distance)), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')), low: stepsInto((distance) => atPace(SWEEP.pace, createSweep(distance)), RANGE.heavy.low.steps, strikesFrom('heavy', 'low')) },
 };

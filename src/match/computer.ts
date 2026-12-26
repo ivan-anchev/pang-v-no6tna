@@ -68,7 +68,7 @@ interface Sight {
   away: Facing;
   /** The blow the other man has on its way, or is pulling back. */
   thrown: { force: Force; height: Height; coming: boolean } | null;
-  /** Whether he can do nothing just now: he is on his smoke, or out of breath after a string. */
+  /** Whether he can do nothing just now: he is on his smoke, or on his way back from the last of a string. */
   isOpen: boolean;
   isDown: boolean;
   isAloft: boolean;
@@ -127,7 +127,7 @@ export class Computer implements Driver {
     this.sights.push({
       apart: Math.abs(match.men[corner].place - other.place), away: sideOf(corner, match.men) === 1 ? 'right' : 'left',
       thrown: other.thrown && { force: other.thrown.force, height: other.thrown.height, coming: other.thrown.coming },
-      isOpen: other.doing.hands === 'trick' || (other.isSpent && !other.isReeling), isDown: other.isDown, isAloft: other.isAloft,
+      isOpen: other.doing.hands === 'trick' || (!!other.thrown?.endsString && !other.thrown.coming), isDown: other.isDown, isAloft: other.isAloft,
     });
     const looksBehind = Math.ceil(this.skill.sees / (LOOKS_EVERY * STEP));
     if (this.sights.length > looksBehind + 1) this.sights.shift();

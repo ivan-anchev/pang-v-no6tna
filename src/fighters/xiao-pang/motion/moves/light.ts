@@ -1,10 +1,12 @@
 import { additionTo, leansInto, type Act } from '../../../../character/motion/act';
 import { createLunge } from '../../../../character/motion/lunge';
 import type { Combination } from '../../../../character/motion/move-set';
+import { atPace, atTempo } from '../../../../character/motion/pace';
 import { strikesFrom } from '../../../../character/motion/range';
 import { createMove, throughTheChain, type Key } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
+import { LAST_LIGHT, LIGHT } from '../timing';
 import { CROUCHED, TUCKED } from './stances';
 
 /** A straight right into the other man's face: his shoulder turns in behind it, his back stays up, and his left hand stays home. */
@@ -95,13 +97,11 @@ export const AIRBORNE_LIGHT_REACH: Pose = {
   face: [0.6, 0, 0],
 };
 
-const LIGHT = { cocked: 0.027, lands: 0.095, link: 0.003, over: 0.32 };
-
 const lightFrom = (base: Pose, reach: Pose, onTheWay: readonly Key[] = []) => {
   const cocked: PartialPose = { hipsTurn: [base.hipsTurn[0], base.hipsTurn[1] - 0.05, base.hipsTurn[2]] };
-  return additionTo(base, createMove(base, LIGHT.over, [
+  return { lands: LIGHT.lands, ...additionTo(base, createMove(base, LIGHT.over, [
     { time: LIGHT.cocked, pose: cocked }, ...throughTheChain(LIGHT.lands, onTheWay.length > 0 ? LIGHT.link : 0, reach), ...onTheWay,
-  ].sort((a, b) => a.time - b.time)));
+  ].sort((a, b) => a.time - b.time))) };
 };
 
 /** From his cheek to the other man's face and back, his fist stays on its own side of the other's guard. */
@@ -135,12 +135,13 @@ const STRAIGHT: Act = {
   footwork: { standing: leansInto(createLunge(GUARD, LUNGE), LUNGE.hips, strikesFrom('light', 'standing') - LUNGE.hips), low: leansInto(createLunge(CROUCHED, LOW_LUNGE), LOW_LUNGE.hips, strikesFrom('light', 'low') - LOW_LUNGE.hips) },
 };
 
-/** It lands as it swings across him, a little after his arm is as long as it gets, in seconds from its start. */
-const HOOK_IS_THROUGH = 0.145;
-
 /** A straight at his face, one to the body as his guard goes up, and a hook as it comes down. Only on his feet: elsewhere they are all the same. */
 export const LIGHTS: Combination = [
   STRAIGHT,
   { ...STRAIGHT, standing: lightFrom(GUARD, BODY_REACH, UNDER_HIS_GUARD) },
-  { ...STRAIGHT, standing: { ...lightFrom(GUARD, HOOK_REACH, ROUND_HIS_GUARD), spentBy: HOOK_IS_THROUGH } },
+  {
+    ...STRAIGHT,
+    standing: atTempo(LAST_LIGHT, lightFrom(GUARD, HOOK_REACH, ROUND_HIS_GUARD)),
+    footwork: { ...STRAIGHT.footwork, standing: leansInto((...how) => atPace(LAST_LIGHT.pace, createLunge(GUARD, LUNGE)(...how)), LUNGE.hips, strikesFrom('light', 'standing') - LUNGE.hips) },
+  },
 ];

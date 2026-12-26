@@ -1,11 +1,12 @@
 import type { Vec3 } from '../../geometry/sdf';
 import type { Pose } from '../rig/pose';
 import { movedForward } from '../rig/pose-space';
-import type { Footwork, Stance } from './act';
+import type { Footwork, Stance, WayBack } from './act';
 import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
 import type { Step } from './box-step';
 import type { Ending, MoveSet } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
+import { withTheRestIn } from './pace';
 import { drawnOut, fromLower, type Reel, type Reeling } from './reel';
 import { Remembered } from './remembered';
 import { shuffleBack } from './shuffle';
@@ -41,6 +42,9 @@ const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === '
 const isEnding = (legs: Legs): legs is Ending => legs === 'won' || legs === 'lost' || legs === 'drawn';
 /** How long before he can be hit again a man who gets up can do something about it, in seconds. */
 const GUARDS_FIRST = 0.05;
+
+/** How long after he has landed from a jump he can walk or jump again, in seconds. He can strike and guard at once. */
+const FINDS_HIS_FEET = 0.03;
 
 /** What he does in one place for as long as it lasts, with either foot where his guard has it. */
 const isInPlace = (legs: Legs) => legs === 'stand' || legs === 'crouch' || legs === 'shut' || legs === 'shut-low';
@@ -112,9 +116,24 @@ export class LegsLayer {
     return !this.isBusy;
   }
 
+  /** Whether they hold him up well enough for him to guard himself, or to strike. That is a little sooner after a jump. */
+  get isSteady(): boolean {
+    return this.isFree || this.hasLanded;
+  }
+
+  /** Whether he is back on the floor from a jump or leap, and not off balance. */
+  private get hasLanded(): boolean {
+    return isLeaving(this.current) && this.untilLanding === 0 && this.leapt !== 'caught';
+  }
+
   /** Seconds until he lands from a jump or leap: none once he has, or if he is in neither. */
   get untilLanding(): number {
     return isLeaving(this.current) ? Math.max(0, (this.moves[this.current]?.lands ?? 0) - this.time) : 0;
+  }
+
+  /** How far up the jump or leap he is in takes his hips, in metres: 0 once he has landed, or if he is in neither. */
+  get risesTo(): number {
+    return isLeaving(this.current) && this.untilLanding > 0 ? (this.moves[this.current]?.rises ?? 0) : 0;
   }
 
   /** Seconds since he set out on a leap whose front foot hasn't hit anyone yet, if he is in one. */
@@ -172,6 +191,11 @@ export class LegsLayer {
     else this.leave(how);
   }
 
+  /** Has him stand where whatever he is getting over has taken him, before he turns round there. */
+  settle(): void {
+    if (this.current === 'reel' || isLeaving(this.current)) this.enter('stand');
+  }
+
   /** Plays how a round ends for him, and stays in that. */
   end(how: Ending): void {
     this.enter(how);
@@ -200,12 +224,13 @@ export class LegsLayer {
     else if (this.current === 'walk-back' || this.current === 'walk-forward') this.play('stand', () => this.steppingInto(footwork), nearerEndOf(this.move.travel));
   }
 
-  /** Stops the steps of a strike where they are, and goes on with them from `time`. */
-  cutTo(time: number): void {
+  /** Stops the steps of a strike where they are, and has only those left that go with its way back. */
+  cutTo(back: WayBack): void {
     if (this.current !== 'strike' && !this.isOutOnAStep) return;
     const { pose } = motionOf((ahead) => this.poseIn(ahead));
-    this.time = time;
-    this.transition.start(atRest(pose), motionOf((ahead) => this.move.sample(time + ahead)), CUTS);
+    this.time = back.from;
+    this.move = withTheRestIn(this.move, back);
+    this.transition.start(atRest(pose), motionOf((ahead) => this.move.sample(back.from + ahead)), CUTS);
   }
 
   /** The foot of his leap has hit the other man, or been `caught` on his guard: he comes down where he is. Returns how much longer that takes him. */
@@ -238,8 +263,8 @@ export class LegsLayer {
     this.time += deltaSeconds;
     this.transition.advance(deltaSeconds);
     this.early.advance(deltaSeconds);
-    if (isLeaving(this.current) && this.untilLanding === 0 && this.leapt !== 'caught' && (this.held.crouch || this.braced)) this.goOn(this.whatIsHeld());
-    if (this.current === 'reel' && !this.isBusy) this.leaveIfAsked();
+    if (this.hasLanded && (this.held.crouch || this.braced)) this.goOn(this.whatIsHeld());
+    if ((this.current === 'reel' || isLeaving(this.current)) && !this.isBusy) this.leaveIfAsked();
     while (this.time >= this.move.duration) this.finish();
   }
 
@@ -285,14 +310,15 @@ export class LegsLayer {
   /** Whether he is in the middle of something his legs see through. */
   private get isBusy(): boolean {
     if (this.current === 'reel') return this.time < this.freeFrom;
-    return this.current === 'strike' || isLeaving(this.current) || isEnding(this.current) || this.current === 'enters';
+    if (isLeaving(this.current)) return !this.hasLanded || this.time < (this.moves[this.current]?.lands ?? 0) + FINDS_HIS_FEET;
+    return this.current === 'strike' || isEnding(this.current) || this.current === 'enters';
   }
 
-  /** Turns to what is held, unless there is something to see through first. A blow he could shake off he gets over in his own time, if nothing is held. */
+  /** Turns to what is held, unless there is something to see through first. A blow he could shake off he gets over in his own time, if nothing is held, and a landing as well. */
   private doWhatIsHeld(): void {
     const wanted = this.whatIsHeld();
     if (this.isBusy || (this.isOutOnAStep && !this.braced) || wanted === this.current) return;
-    if (this.current !== 'reel' || wanted !== 'stand') this.enter(wanted);
+    if ((this.current !== 'reel' && !isLeaving(this.current)) || wanted !== 'stand') this.enter(wanted);
   }
 
   /** Does what was asked for a little early, or else `otherwise`. */
@@ -372,9 +398,9 @@ export class LegsLayer {
     return this.goingBy(this.distanceHeld(reach), create);
   }
 
-  /** As far as it takes to have the other man where he can strike him best, or a little back from him. If that one is on his way in or out for a blow of his own, he goes by where that ends. */
-  private steppingInto({ create, reach, strikesFrom, givesWay }: Footwork): Move {
-    const missing = Math.max(this.other.headsFor - this.standsAt - strikesFrom, -givesWay);
+  /** As far as it takes to have the other man where he can strike him best. If that one is on his way in or out for a blow of his own, he goes by where that ends. */
+  private steppingInto({ create, reach, strikesFrom }: Footwork): Move {
+    const missing = Math.max(0, this.other.headsFor - this.standsAt - strikesFrom);
     return this.goingBy(Math.min(this.distanceHeld(reach), missing), create);
   }
 

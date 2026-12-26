@@ -36,16 +36,16 @@ export interface Contestant extends Combatant {
   readonly canGuard: boolean;
   /** Whether a blow keeps him from doing anything. */
   readonly isReeling: boolean;
-  /** Whether he has just thrown a whole string of quick punches and can do nothing until he has got his breath back. */
-  readonly isSpent: boolean;
   /** Whether he is off the floor, or about to be. */
   readonly isAloft: boolean;
   /** Whether a blow has taken him off his feet and he isn't back on them. */
   readonly isDown: boolean;
   /** Where he will come down, while he goes over the other man. */
   readonly landsAt: number | null;
-  /** The blow he is throwing, what with, whether it can still land, and whether it is on its way out. Its `id` tells it from the next. */
-  readonly thrown: { id: number; force: Force; height: Height; with: 'fist' | 'leg'; coming: boolean; flies: boolean } | null;
+  /** How far up the jump he is in takes him, in metres, from when he sets off until he lands: 0 on the floor. */
+  readonly risesTo: number;
+  /** The blow he is throwing, what with, whether it can still land, and whether it is on its way out, and whether it is the last of his string. Its `id` tells it from the next. */
+  readonly thrown: { id: number; force: Force; height: Height; with: 'fist' | 'leg'; coming: boolean; flies: boolean; endsString: boolean } | null;
   /** What his legs and his hands are busy with. */
   readonly doing: { legs: string; hands: string };
   /** How far above where he stands in his guard he is, in metres; negative when he is down. */

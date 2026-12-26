@@ -23,10 +23,12 @@ export type Combination = readonly [Act, ...Act[]];
 export interface Flight extends Stride {
   /** When he is back on the floor and may stay down instead of getting up, in seconds from its start. */
   lands: number;
+  /** How far up it takes his hips, in metres. */
+  rises: number;
 }
 
 /** A jump that takes him over the other man, to land `distance` metres further forward. */
-export type Vault = Pick<Flight, 'create' | 'lands'>;
+export type Vault = Pick<Flight, 'create' | 'lands' | 'rises'>;
 
 /** A jump no other fighter does. */
 export interface Leap extends Flight {

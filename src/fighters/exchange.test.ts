@@ -4,7 +4,7 @@ import { FACINGS, TOWARDS, opposite, type Facing } from '../character/facing';
 import { AT_REST, type Moment } from '../character/motion/animator';
 import { RANGE, type Blow } from '../character/motion/range';
 import { FINGERS, PHALANGES, type BoneName, type Side } from '../character/rig/skeleton';
-import { Exchange, FREEZE, REELS_FROM_IT, type Combatant } from '../fight/exchange';
+import { Exchange, REELS_FROM_IT, type Combatant } from '../fight/exchange';
 import type { Force, Zone } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { nearness, type Capsule } from '../geometry/capsule';
@@ -223,7 +223,7 @@ describe.each(FACINGS)('a kick to the other man, going %s', (facing) => {
     const seconds = 1.6;
     for (let i = 0; i < seconds * 60; i++) moved += exchange.advance(FRAME);
     expect(hits).toMatchObject([{ by: 0, on: 1, force: 'heavy' }]);
-    expect(seconds - moved).toBeCloseTo(FREEZE.heavy, 5);
+    expect(seconds - moved).toBeCloseTo(REELS_FROM_IT.held, 5);
     expect(Math.abs(no6tna.place - xiaoPang.place)).toBeGreaterThan(NEAREST);
     expect(xiaoPang.doing).toEqual({ legs: 'stand', hands: 'guard' });
   });
@@ -238,7 +238,7 @@ describe.each(FACINGS)('a man who has just been hit, facing %s', (facing) => {
     while (hits.length === 0) exchange.advance(STEP);
     const [struck, striking, place] = [xiaoPang.pose.hips, no6tna.pose.hips, xiaoPang.place];
     const off: number[] = [];
-    for (let held = 0; held < FREEZE.heavy - 2 * STEP; held += STEP) {
+    for (let held = 0; held < REELS_FROM_IT.held - 2 * STEP; held += STEP) {
       expect(exchange.advance(STEP)).toBeLessThan(STEP);
       off.push(Math.hypot(...struck.map((at, axis) => xiaoPang.pose.hips[axis]! - at)));
       expect(no6tna.pose.hips).toEqual(striking);

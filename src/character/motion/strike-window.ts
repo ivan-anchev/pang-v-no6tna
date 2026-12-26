@@ -6,6 +6,8 @@ export interface StrikeWindow {
 
 /** What a strike does, as its reach has it. */
 export interface StrikeCourse extends StrikeWindow {
+  /** How long he needs to get over it once it has landed, in seconds. */
+  recovers: number;
   /** When it is as far out on its way back as it was at `time` on its way there. */
   backFrom: (time: number) => number;
 }
@@ -20,7 +22,7 @@ const HALF_WAY = 0.2;
 const ALL_THE_WAY = 0.03;
 
 /** Finds it in the move itself: `reachAt` says how far out from him his fist or foot is, less than 0 when it is behind him, at each moment of an act that lasts `duration`. */
-export function strikeWindow(reachAt: (time: number) => number, duration: number): StrikeCourse {
+export function strikeWindow(reachAt: (time: number) => number, duration: number): Omit<StrikeCourse, 'recovers'> {
   const reach = Array.from({ length: Math.floor(duration / LOOK) }, (_, i) => reachAt(i * LOOK));
   const speed = reach.map((ahead, i) => ahead - (reach[i - 1] ?? ahead));
   const until = reach.findLastIndex((ahead) => ahead > Math.max(...reach) - ALL_THE_WAY);

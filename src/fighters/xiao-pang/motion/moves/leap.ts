@@ -3,7 +3,7 @@ import { addPose, type PartialPose, type Pose } from '../../../../character/rig/
 import { additionTo, type Act } from '../../../../character/motion/act';
 import { GUARD } from '../guard';
 import { createMove, type Key, type Move } from '../../../../character/motion/track';
-import { footAt, riseOver, takeOffSpeed, trunkOf, trunkSpeed } from '../../../../character/motion/flight';
+import { footAt, trunkOf, trunkSpeed } from '../../../../character/motion/flight';
 
 /** How far a split leap carries him, in metres. */
 export const LEAP_FORWARD = 1.4;
@@ -21,8 +21,9 @@ const DURATION = 0.82;
 /** From here on the front foot carries him and he may stay down instead of getting up. */
 export const LEAP_LANDED = TOUCHDOWN + 0.045;
 
-const TAKE_OFF_SPEED = takeOffSpeed(TOUCHDOWN - OFF_THE_FLOOR);
-const RISE = riseOver(TOUCHDOWN - OFF_THE_FLOOR);
+/** How fast he leaves the floor, in metres a second, and how high that takes his hips, in metres. */
+const TAKE_OFF_SPEED = 2.53;
+export const LEAP_RISES = 0.407;
 
 /** Where his feet are from his hips in the split: legs straight and all but level, toes in line with them. */
 const SPLIT_FEET = { footL: [0.09, -0.21, 1.0], footR: [-0.09, -0.123, -1.02] } satisfies PartialPose;
@@ -52,7 +53,7 @@ export function createLeap(distance: number): Move {
     { time: DIPPED, pose: trunkAt(0.935, 0), speed: trunkSpeed(0, drift(DIPPED) * 0.4) },
     { time: OFF_THE_FLOOR, pose: { ...trunkAt(0.985, along(OFF_THE_FLOOR)), hipsTurn: [0.1, hipsTurn[1], 0], torsoTurn: [0.02, torsoTurn[1], 0] }, speed: trunkSpeed(TAKE_OFF_SPEED, drift(OFF_THE_FLOOR)) },
     { time: OPEN, pose: SPLIT_TRUNK },
-    { time: TOP, pose: trunkAt(0.985 + RISE, along(TOP)), speed: trunkSpeed(0, drift(TOP)) },
+    { time: TOP, pose: trunkAt(0.985 + LEAP_RISES, along(TOP)), speed: trunkSpeed(0, drift(TOP)) },
     { time: CLOSING, pose: SPLIT_TRUNK },
     { time: TOUCHDOWN, pose: { ...trunkAt(0.92, along(TOUCHDOWN), 0.2), hipsTurn: [0.12, hipsTurn[1], 0], torsoTurn: [0.06, torsoTurn[1], 0], neckTurn, headTurn: [-0.1, headTurn[1], 0] }, speed: trunkSpeed(-TAKE_OFF_SPEED, drift(TOUCHDOWN)) },
     // All of him arrives on one bent leg, then the other foot takes its share.
@@ -109,11 +110,11 @@ export function cutShort(distance: number, time: number, caught: boolean): Move 
   const stands = Math.max(0, at[2] - GUARD.hips[2] + CARRIED_ON);
   const duration = caught ? TOUCHDOWN + OFF_BALANCE : DURATION;
   const [topAt, folded] = [Math.max(TOP, time + 0.02), time + FOLDS];
-  const heightAt = (when: number) => 0.985 + RISE * (1 - ((when - TOP) / (TOUCHDOWN - TOP)) ** 2);
+  const heightAt = (when: number) => 0.985 + LEAP_RISES * (1 - ((when - TOP) / (TOUCHDOWN - TOP)) ** 2);
   const sinks = caught ? 0.7 : 0.775;
   const trunk = createMove(GUARD, duration, [
     { time, pose: { hips: at, wristL, hipsTurn: tipped, torsoTurn: against } },
-    ...(time < TOP ? [{ time: topAt, pose: trunkAt(0.985 + RISE, stands - CARRIED_ON / 2) }] : []),
+    ...(time < TOP ? [{ time: topAt, pose: trunkAt(0.985 + LEAP_RISES, stands - CARRIED_ON / 2) }] : []),
     { time: TOUCHDOWN, pose: { ...trunkAt(0.92, stands, 0.2), hipsTurn: [0.12, hipsTurn[1], 0], torsoTurn: [0.06, torsoTurn[1], 0], neckTurn, headTurn: [-0.1, headTurn[1], 0] }, speed: trunkSpeed(-TAKE_OFF_SPEED, 0) },
     { time: ABSORBED, pose: {
       ...trunkAt(sinks, stands + (caught ? 0.07 : 0.02), caught ? 0.72 : 0.5), hipsTurn: [0.2, hipsTurn[1], 0], torsoTurn: [caught ? 0.52 : 0.3, torsoTurn[1], 0.02], headTurn: [-0.2, headTurn[1], 0], face: [0.6, 0.1, 0],

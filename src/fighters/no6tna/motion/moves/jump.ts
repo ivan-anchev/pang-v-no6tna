@@ -1,20 +1,18 @@
-import { footAt, riseOver, takeOffSpeed, trunkOf, trunkSpeed } from '../../../../character/motion/flight';
+import { FEELS_THE_FLOOR, footAt, takeOffSpeed, trunkOf, trunkSpeed } from '../../../../character/motion/flight';
 import type { Flight } from '../../../../character/motion/move-set';
 import { createMove, type Move } from '../../../../character/motion/track';
 import { GUARD } from '../guard';
+import { JUMP as TIMES } from '../timing';
 import { TUCKED } from './stances';
 
 const trunkAt = trunkOf(GUARD);
 
-const DIPPED = 0.022;
-const OFF_THE_FLOOR = 0.055;
-const TOP = 0.28;
-const TOUCHDOWN = 0.505;
-const ABSORBED = 0.57;
-const DURATION = 0.65;
-
-const TAKE_OFF_SPEED = takeOffSpeed(TOUCHDOWN - OFF_THE_FLOOR);
-const RISE = riseOver(TOUCHDOWN - OFF_THE_FLOOR);
+const { dipped: DIPPED, leaves: OFF_THE_FLOOR, touches: TOUCHDOWN, rises: RISE } = TIMES;
+const TOP = (OFF_THE_FLOOR + TOUCHDOWN) / 2;
+/** When his knees have taken all of his weight, and when he stands in his guard again. */
+const ABSORBED = TOUCHDOWN + 0.07;
+const DURATION = TOUCHDOWN + 0.19;
+const TAKE_OFF_SPEED = takeOffSpeed(RISE, TOUCHDOWN - OFF_THE_FLOOR);
 
 /** Straight off his toes, his lead knee snapped up under him and the other foot left behind, and down on his toes again. */
 function createJump(distance: number): Move {
@@ -29,7 +27,7 @@ function createJump(distance: number): Move {
       ...trunkAt(0.985, along(OFF_THE_FLOOR), 0.1), hipsTurn: [0.02 + lean * 0.5, hipsTurn[1], 0], torsoTurn: [0.08 + lean * 0.3, torsoTurn[1], 0.02], headTurn: [-0.04 - lean * 0.7, headTurn[1], headTurn[2]],
       footTurnL: [0.75, footTurnL[1], 0.05], footTurnR: [0.8, footTurnR[1], 0],
     }, speed: trunkSpeed(TAKE_OFF_SPEED, drift) },
-    { time: 0.18, pose: { upperArmR: [upperArmR[0] - 0.1, upperArmR[1] + 0.2, upperArmR[2]] } },
+    { time: (OFF_THE_FLOOR + TOP) / 2, pose: { upperArmR: [upperArmR[0] - 0.1, upperArmR[1] + 0.2, upperArmR[2]] } },
     { time: TOP, pose: {
       ...trunkAt(0.995 + RISE, along(TOP), 0.3), hipsTurn: TUCKED.hipsTurn, torsoTurn: TUCKED.torsoTurn, headTurn: TUCKED.headTurn,
       footL: footAt(footL, RISE + 0.26, along(TOP) - 0.08), footR: footAt(footR, RISE + 0.1, along(TOP) - 0.03), footTurnL: TUCKED.footTurnL, footTurnR: TUCKED.footTurnR,
@@ -47,4 +45,4 @@ function createJump(distance: number): Move {
   ], distance);
 }
 
-export const JUMP: Flight = { create: createJump, reach: { held: { forward: 1.2, back: -1.05 }, free: 0 }, lands: TOUCHDOWN + 0.035 };
+export const JUMP: Flight = { create: createJump, reach: { held: { forward: TIMES.forward, back: TIMES.back }, free: 0 }, lands: TOUCHDOWN + FEELS_THE_FLOOR, rises: RISE };

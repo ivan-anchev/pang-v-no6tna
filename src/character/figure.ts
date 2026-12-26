@@ -55,10 +55,12 @@ export interface Thrown {
   coming: boolean;
   /** Whether it is on its way out. */
   flies: boolean;
+  /** Whether it is the last of a string: nothing follows it before he is through with it. */
+  endsString: boolean;
 }
 
 /** What he strikes with, how far into that he is, in seconds, and when it is on its way out. */
-interface Striking extends Pick<Thrown, 'id' | 'force' | 'height' | 'with' | 'time'> {
+interface Striking extends Pick<Thrown, 'id' | 'force' | 'height' | 'with' | 'time' | 'endsString'> {
   when: StrikeWindow;
   parts: readonly BodyPart[];
 }
@@ -205,7 +207,7 @@ export class Figure implements Combatant {
 
   /** Whether he could guard against a blow that lands now. He can while he turns round. */
   get canGuard(): boolean {
-    return this.animator.isFree;
+    return this.animator.canGuard;
   }
 
   /** The blow that hurts him now, if any: one he hasn't got over yet, or never will this round. */
@@ -218,10 +220,6 @@ export class Figure implements Combatant {
     return this.animator.doing.legs === 'reel' && !this.animator.isFree;
   }
 
-  get isSpent(): boolean {
-    return this.animator.isSpent;
-  }
-
   get isAloft(): boolean {
     return this.animator.isAloft;
   }
@@ -230,6 +228,11 @@ export class Figure implements Combatant {
   get landsAt(): number | null {
     const { landsAt } = this.animator;
     return landsAt === null ? null : this.stood + TOWARDS[this.faces] * landsAt * this.skeleton.stature;
+  }
+
+  /** How far up the jump or leap he is in takes him, in metres, from when he sets off until he lands: 0 on the floor. */
+  get risesTo(): number {
+    return this.animator.risesTo * this.skeleton.stature;
   }
 
   /** Whether a blow has taken him off his feet and he isn't back on them. */
@@ -244,20 +247,20 @@ export class Figure implements Combatant {
   /** The blow he is in the middle of, if any. */
   get thrown(): Thrown | null {
     if (!this.striking) return null;
-    const { id, force, height, with: what, time, when: { from, until } } = this.striking;
-    return { id, force, height, with: what, time, coming: time <= until, flies: time >= from && time <= until };
+    const { id, force, height, with: what, time, endsString, when: { from, until } } = this.striking;
+    return { id, force, height, with: what, time, endsString, coming: time <= until, flies: time >= from && time <= until };
   }
 
   /** What he strikes with now: his fist or his kick, or in a leap the foot in front. */
   private get striking(): Striking | null {
-    const { hands, stance, time, id, turn } = this.animator.underway;
+    const { hands, stance, time, id, turn, endsString } = this.animator.underway;
     if (hands === 'light' || hands === 'heavy') {
       const blows = this.blowsNow[hands];
-      return { id, force: hands, height: HEIGHT_FROM[stance], with: this.moves.strikesWith[hands], time, when: courseOf(blows, { turn, stance }), parts: blows.parts };
+      return { id, force: hands, height: HEIGHT_FROM[stance], with: this.moves.strikesWith[hands], time, endsString, when: courseOf(blows, { turn, stance }), parts: blows.parts };
     }
     const [{ leap }, { leaping }] = [this.moves, this.animator];
     if (!leap || leaping === null) return null;
-    return { id, force: 'medium', height: 'flying', with: 'leg', time: leaping, when: leap.strikes, parts: legOf(this.body, LEADING_FOOT[this.faces]) };
+    return { id, force: 'medium', height: 'flying', with: 'leg', time: leaping, endsString: false, when: leap.strikes, parts: legOf(this.body, LEADING_FOOT[this.faces]) };
   }
 
   /** How high each of his feet is off the floor, in metres. */
@@ -315,6 +318,7 @@ export class Figure implements Combatant {
 
   /** Turns round to face the other way. */
   turnRound(): void {
+    this.animator.settle();
     // As far forward as he had gone one way he now counts as having gone the other.
     this.stood += 2 * TOWARDS[this.faces] * this.ahead * this.skeleton.stature;
     this.faces = opposite(this.faces);
@@ -410,8 +414,11 @@ export class Figure implements Combatant {
     const { kind } = effect;
     const { hands, stance, time, turn } = this.animator.underway;
     if (hands !== 'light' && hands !== 'heavy') this.animator.cutLeapShort(kind === 'guards');
-    else if (hands === 'light' || stance === 'low' || kind === 'guards') this.animator.pullBack(courseOf(this.blowsNow[hands], { turn, stance }).backFrom(time));
-    if (kind === 'reels' && effect.shoves) this.animator.catchBreath();
+    else {
+      const { backFrom, recovers } = courseOf(this.blowsNow[hands], { turn, stance });
+      const snapsBack = hands === 'light' || stance === 'low' || kind === 'guards';
+      this.animator.hasLanded(kind !== 'guards', snapsBack ? { from: backFrom(time), takes: recovers } : null);
+    }
     this.hasMoved();
   }
 
@@ -422,7 +429,8 @@ export class Figure implements Combatant {
 
   take({ zone, force, height, way }: Hit, effect: Effect): void {
     const blow = { zone, force, height, way: this.asHisPosesSee(way) };
-    this.animator.take(blow, effect);
+    const back = 'back' in effect && effect.back !== undefined ? effect.back / this.skeleton.stature : undefined;
+    this.animator.take(blow, effect, back);
     this.tremor.start(force, blow.way);
     this.hurtBy = effect.kind === 'guards' ? null : { zone, force, way: this.asHeFeels(way), ago: 0, isOut: effect.kind === 'beaten' };
     this.hasMoved();

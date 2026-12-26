@@ -1,5 +1,6 @@
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { addPose, type Pose } from '../rig/pose';
+import type { WayBack } from './act';
 import { HandsLayer, type Underway } from './hands';
 import { drawnIn } from './drawn-in';
 import { Balance } from './balance';
@@ -90,6 +91,11 @@ export class Animator {
     return this.legs.landsAt;
   }
 
+  /** How far up the jump or leap he is in takes his hips, in metres, from when he sets off until he lands. */
+  get risesTo(): number {
+    return this.legs.risesTo;
+  }
+
   /** Whether a blow has taken him off his feet and he isn't back on them. */
   get isDown(): boolean {
     return this.legs.isDown;
@@ -100,9 +106,9 @@ export class Animator {
     return this.legs.isFree && this.hands.isFree;
   }
 
-  /** Whether he has to get his breath back after a string before he can do anything else. */
-  get isSpent(): boolean {
-    return this.hands.isSpent;
+  /** Whether he could shut his guard at once. */
+  get canGuard(): boolean {
+    return this.legs.isSteady && this.hands.isFree;
   }
 
   /** Whether he is off the floor, or about to be. */
@@ -143,11 +149,11 @@ export class Animator {
     this.legs.brace(braced);
   }
 
-  /** A blow breaks off whatever he is doing. */
-  take(blow: Blow, effect: Effect): void {
+  /** A blow breaks off whatever he is doing and sends him `back` so many metres, or as far as it comes to him. */
+  take(blow: Blow, effect: Effect, back?: number): void {
     const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect);
     if (effect.kind === 'reels') this.balance.take(blow.force, blow.way);
-    this.hands.breakOff(this.legs.reel(how, blow.way, 'stun' in effect ? effect.stun : undefined));
+    this.hands.breakOff(this.legs.reel(back === undefined ? how : { ...how, push: back }, blow.way, 'stun' in effect ? effect.stun : undefined));
   }
 
   /** Says how weary he is, from 0 to 1. It shows in how he stands. */
@@ -171,6 +177,11 @@ export class Animator {
     this.legs.end(how);
   }
 
+  /** Has him stand where he has got to, before he turns round there. */
+  settle(): void {
+    this.legs.settle();
+  }
+
   /** Shows himself before a match, from however he stands about to his guard. */
   showIn(): void {
     const standing = this.pose();
@@ -179,15 +190,12 @@ export class Animator {
     this.legs.showIn(standing);
   }
 
-  /** His blow has landed and goes no further: he goes on from where it is on its way back, `time` seconds into it. */
-  pullBack(time: number): void {
-    this.legs.cutTo(time);
-    this.hands.cutTo(time);
-  }
-
-  /** His string has sent the other man out of reach: he has to get his breath back before he can do anything else. */
-  catchBreath(): void {
-    this.hands.catchBreath();
+  /** His blow has landed, `clean` or on a guard. One that goes no further has him on its way back at once. */
+  hasLanded(clean: boolean, back: WayBack | null): void {
+    this.hands.hasLanded(clean);
+    if (!back) return;
+    this.legs.cutTo(back);
+    this.hands.cutTo(back);
   }
 
   /** The foot of his leap has hit the other man, or been `caught` on his guard, which leaves him nothing to do but find his feet. */

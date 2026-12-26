@@ -6,7 +6,7 @@ import type { MoveSet } from '../character/motion/move-set';
 import type { Rig } from '../character/rig/rig';
 import type { BodyBone } from '../character/rig/skeleton';
 import { keepApart, nearestApart } from '../character/standing-apart';
-import { Exchange, REELS_FROM_IT, type Effect } from '../fight/exchange';
+import { Exchange, REELS_FROM_IT, type Verdict } from '../fight/exchange';
 import type { Zone } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import type { Capsule } from '../geometry/capsule';
@@ -63,7 +63,7 @@ export function faceOff(one: Man, other: Man, facing: Facing, apart: number): vo
 }
 
 /** Notes each hit down, and has him reel from it. */
-export const noting = (hits: Hit[]) => (hit: Hit): Effect => {
+export const noting = (hits: Hit[]) => (hit: Hit): Verdict => {
   hits.push(hit);
   return REELS_FROM_IT;
 };
