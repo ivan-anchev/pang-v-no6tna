@@ -97,7 +97,7 @@ describe.each(FACINGS)('two weary men facing each other, %s', (facing) => {
 
 /** Where each man's blows are meant to land on one who stands in his guard. */
 const LANDS_ON: Record<string, Record<Blow, Record<Down, readonly Zone[]>>> = {
-  'Xiao Pang': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['belly', 'legs'] } },
+  'Xiao Pang': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['belly', 'chest', 'head'] } },
   // Right up close his fist can catch the shoulder in front on its way.
   'No6tna': { light: { standing: ['head', 'chest'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['legs'] } },
 };
@@ -133,6 +133,17 @@ describe.each(PAIRS)('$name strikes', (attacker, other) => {
           pass(0.6);
           expect(Math.abs(attacker.place - other.place), where).toBeGreaterThan(NEAREST);
           expect(gapBetween(bareFlesh(attacker), bareFlesh(other)), where).toBeGreaterThan(0);
+        }
+      });
+
+      it('lands out of a crouch however the other man sways meanwhile', () => {
+        for (let wait = 0.3; wait < A_WHILE; wait += 0.45) {
+          const { hits, pass } = standUp(attacker, other, facing, 1.4);
+          STANCES.low(attacker);
+          pass(wait);
+          attacker.press('heavy');
+          pass(0.5);
+          expect(hits, `after ${wait.toFixed(2)} s`).toMatchObject([{ by: 0, on: 1, force: 'heavy' }]);
         }
       });
 

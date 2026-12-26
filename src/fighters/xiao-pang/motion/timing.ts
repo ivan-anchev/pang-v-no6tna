@@ -19,7 +19,7 @@ export const OVERHAND: Tempo = {
   pace: [[0, 0], [0.11, 0.17], [0.205, 0.284], [0.267, 0.345], [0.31, 0.3945], [0.38, 0.484], [0.45, 0.566], [0.56, 0.69], [0.7, 0.84]],
 };
 
-/** Up out of a crouch into the ribs. */
+/** Up out of a crouch, under the chin. */
 export const UPPERCUT: Tempo = {
   lands: 0.217, spentBy: 0.295,
   pace: [[0, 0], [0.1, 0.18], [0.163, 0.29], [0.198, 0.345], [0.217, 0.375], [0.28, 0.445], [0.6, 0.75], [0.7, 0.84]],

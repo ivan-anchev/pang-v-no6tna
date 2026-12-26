@@ -89,6 +89,8 @@ const STAYS_ON: Record<Thrown['with'], Record<Blow, StaysOn>> = {
   leg: { light: { leans: 0.05, kicks: true }, heavy: { leans: 0.08, kicks: true } },
 };
 const GUARDED = 0.5;
+/** How much further a fist goes that comes up from down there, in metres: the other man's head snaps back further from it. */
+const DRIVES_ON = 0.03;
 /** All the way out, his fist in a light counts so much further than it is, in metres, which sets in over the last hundredth of a second: whatever looks as if it landed has. As it lands he brings it the rest of the way. */
 const NEARLY = { by: 0.05, within: 0.012 };
 /** What he has struck with gets this far into the other man before anything stops it, in metres. */
@@ -479,18 +481,19 @@ export class Figure implements Combatant {
     this.hasMoved();
   }
 
-  /** A blow snaps back off the other man, except a heavy one thrown on his feet or in the air that nothing has stopped: that goes on through where he was. */
+  /** A blow snaps back off the other man, except a heavy one that goes on through where he was: one from down there on its way up, whatever it meets, and one thrown on his feet or in the air that nothing has stopped. */
   land(effect: Effect): void {
     const { kind } = effect;
     const { hands, stance, time, turn } = this.animator.underway;
     if (hands !== 'light' && hands !== 'heavy') this.animator.cutLeapShort(kind === 'guards');
     else {
       const { backFrom, recovers } = courseOf(this.blowsNow[hands], { turn, stance });
-      const snapsBack = hands === 'light' || stance === 'low' || kind === 'guards';
+      const rises = this.heightOf(hands, stance) === 'rising';
+      const snapsBack = !rises && (hands === 'light' || stance === 'low' || kind === 'guards');
       const limb = this.moves.strikesWith[hands];
       const { leans, kicks } = STAYS_ON[limb][hands];
       const back = { from: snapsBack ? backFrom(time) : time, runsOn: snapsBack ? 0 : RUNS_ON[limb], takes: recovers, getsGoing: snapsBack ? GETS_GOING : PRESSES_ON };
-      this.animator.hasLanded(kind !== 'guards', back, { leans: leans * (kind === 'guards' ? GUARDED : 1), kicks });
+      this.animator.hasLanded(kind !== 'guards', back, { leans: (rises ? leans + DRIVES_ON : leans) * (kind === 'guards' ? GUARDED : 1), kicks });
       this.hasYetToReach = true;
     }
     this.hasMoved();

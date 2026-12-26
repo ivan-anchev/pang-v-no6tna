@@ -24,7 +24,8 @@ export const RANGE: Record<Blow, Record<Stance, Range>> = {
   heavy: {
     // Enough to land on a man who leans back into a kick of his own.
     standing: { onTheSpot: 1.335, steps: 0.42, sure: 0.1 },
-    low: { onTheSpot: 1.28, steps: 0.34, sure: 0.05 },
+    // Enough to land on a man who sways back as it comes up at his chin.
+    low: { onTheSpot: 1.28, steps: 0.34, sure: 0.09 },
     airborne: { onTheSpot: 1.315, steps: 0, sure: 0.05 },
   },
 };

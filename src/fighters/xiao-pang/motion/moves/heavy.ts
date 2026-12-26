@@ -126,36 +126,53 @@ export const LOW_HEAVY_WINDUP: Pose = {
   face: [0.45, 0, 0],
 };
 
-/** Driven up out of his legs into the ribs: hips through, elbow under the fist, palm up. */
+/** Up out of his legs under the other man's chin: he is most of the way to standing over his front foot, hips and belly through, his shoulder up behind an elbow that is under the fist, palm to himself. */
 export const LOW_HEAVY_REACH: Pose = {
   ...CROUCHED,
-  hips: [0.02, 0.645, 0.06],
-  hipsTurn: [0.22, 0.2, -0.05],
-  torsoTurn: [0.28, 0.42, -0.08],
-  neckTurn: [-0.1, -0.22, 0.03],
-  headTurn: [-0.24, -0.25, 0.04],
-  shoulderR: [0.05, 0.2, 0],
-  upperArmR: [0.85, -0.64, 1.4],
-  forearmR: [1.46, 1.21, 0],
+  hips: [-0.08, 0.87, 0.03],
+  hipsTurn: [0, 0.35, -0.03],
+  torsoTurn: [0.09, 0.63, -0.05],
+  neckTurn: [0, -0.32, 0.03],
+  headTurn: [-0.06, -0.35, 0.05],
+  shoulderR: [0.22, 0.21, 0],
+  upperArmR: [0.2, -0.82, 0.97],
+  forearmR: [1.77, 1.45, 0],
   handR: [0, 0, 0],
-  shoulderL: [0.1, -0.05, 0],
-  wristL: [0.3, 1.06, 0.48],
-  footTurnR: [0.75, -0.45, -0.1],
+  shoulderL: [0.06, -0.08, 0],
+  wristL: [0.27, 1.27, 0.38],
+  footTurnL: [0, -0.06, 0.1],
+  footTurnR: [0.7, -0.4, -0.05],
   face: [1, 0.12, 0],
 };
 
-/** His elbow comes past his hip with the fist still over it, or it would swing in at the other man's knees. */
-const LOW_HEAVY_GATHERED: PartialPose = { upperArmR: [1.31, -1.1, 0.7], forearmR: [1.96, 0.2, 0] };
-/** The elbow stays bent under it until it is on its way up. */
-const LOW_HEAVY_DRIVEN: PartialPose = { upperArmR: [0.91, -0.92, 1.07], forearmR: [1.89, 0.19, 0] };
+/** His legs have begun to straighten, and the elbow comes past his hip with the fist still over it, or it would swing in at the other man's knees. */
+const LOW_HEAVY_GATHERED: PartialPose = {
+  hips: [0, 0.64, -0.06],
+  hipsTurn: [0.25, -0.45, 0],
+  torsoTurn: [0.36, 0.19, 0],
+  upperArmR: [0.65, -1.46, -0.22],
+  forearmR: [1.81, 1.05, 0],
+  wristL: [0.13, 1.09, 0.47],
+};
+/** The elbow stays bent under it while his legs drive it up. */
+const LOW_HEAVY_DRIVEN: PartialPose = {
+  hips: [-0.06, 0.78, -0.05],
+  hipsTurn: [0.12, 0.12, -0.03],
+  torsoTurn: [0.28, 0.53, -0.05],
+  upperArmR: [0.23, -1.3, 0.59],
+  forearmR: [2.1, 1.15, 0],
+  wristL: [0.19, 1.19, 0.4],
+};
 
-/** It goes on up past his ribs, in front of a chin that is as low as that. */
+/** All but on his feet, and the fist goes on up past where the chin was, over his own brow. */
 const LOW_HEAVY_RISEN: PartialPose = {
-  hips: [0.02, 0.69, 0.09],
-  hipsTurn: [0.14, 0.2, -0.05],
-  torsoTurn: [0.18, 0.42, -0.1],
-  upperArmR: [0.76, -0.42, 1.4],
-  forearmR: [1.38, 0.57, 0],
+  hips: [-0.09, 0.92, 0.1],
+  hipsTurn: [-0.08, 0.5, -0.03],
+  torsoTurn: [-0.09, 0.7, -0.05],
+  shoulderR: [0.35, 0.17, 0],
+  upperArmR: [0.17, -0.35, 1.07],
+  forearmR: [1.68, 1.42, 0],
+  wristL: [0.28, 1.27, 0.34],
 };
 
 /** Reared back in the air, the fist cocked above his ear. */
@@ -230,7 +247,7 @@ export const HEAVY: Act = {
   low: atTempo(TEMPO.UPPERCUT, heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH, UPPERCUT, [{ time: UPPERCUT.gathers, pose: LOW_HEAVY_GATHERED }, { time: UPPERCUT.drives, pose: LOW_HEAVY_DRIVEN }, { time: UPPERCUT.risen, pose: LOW_HEAVY_RISEN }])),
   airborne: atTempo(TEMPO.HAMMER, heavyFrom(TUCKED, AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HAMMER)),
   footwork: {
-    standing: stepsInto(stridesAtPace(TEMPO.OVERHAND.pace, stepIn(GUARD, { over: OVERHAND.over, foot: 0.15, hips: 0 })), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')),
-    low: stepsInto(stridesAtPace(TEMPO.UPPERCUT.pace, stepIn(CROUCHED, { over: UPPERCUT.over, foot: 0.32, hips: 0.255 })), RANGE.heavy.low.steps, strikesFrom('heavy', 'low')),
+    standing: stepsInto(stridesAtPace(TEMPO.OVERHAND.pace, stepIn(GUARD, { over: OVERHAND.over, foot: 0.15, back: 0, hips: 0 })), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')),
+    low: stepsInto(stridesAtPace(TEMPO.UPPERCUT.pace, stepIn(CROUCHED, { over: UPPERCUT.over, foot: 0.32, back: 0.34, hips: 0.415 })), RANGE.heavy.low.steps, strikesFrom('heavy', 'low')),
   },
 };

@@ -54,22 +54,28 @@ function liesAndGetsUp(down: number, travel: number, turned: number): Key[] {
   ];
 }
 
-/** The leg he stands on goes from under him and the other after it, and he sits down on nothing. */
+/** How long it takes him to come down on his seat once his feet are swept away, in seconds, and how fast his weight is on its way as they go, in metres a second: nothing that heavy hangs in the air. */
+const SWEPT = { seat: 0.25, sinks: 1.4 };
+
+/** Both feet go from under him and all his weight straight down between them: he hits the floor with his seat before he has got a hand to it. */
 const sweep: Reel = {
   push: 0.45,
   create: (travel, way) => {
     const turned = way[0] * TURNS;
     const [x, y, z] = GUARD.hips;
-    const seat = 0.32;
+    const { seat, sinks } = SWEPT;
     const down = seat + BACK_FOLLOWS;
-    const tipping = { hips: [x, y - 0.08, z + (travel - LIES_BEHIND) * 0.16], hipsTurn: [-0.4, -0.35 + turned * 0.4, 0] } satisfies PartialPose;
-    const falling = { hips: lyingAt(travel, turned, 0.62, 0.55), hipsTurn: [-0.9, turned * 0.9 - 0.1, 0] } satisfies PartialPose;
-    const seated = { hips: lyingAt(travel, turned, HIPS.seated, 0.93), hipsTurn: [-1.12, turned, 0] } satisfies PartialPose;
+    const pull = (2 * (y - HIPS.seated - sinks * seat)) / seat ** 2;
+    const heightAt = (time: number) => y - sinks * time - (pull * time ** 2) / 2;
+    const speedAt = (time: number) => ({ hips: [0, -sinks - pull * time, (0.93 * (travel - LIES_BEHIND) - z) / seat] } satisfies PartialPose);
+    const tipping = { hips: [x, heightAt(0.08), z + (travel - LIES_BEHIND) * 0.24], hipsTurn: [-0.2, -0.4 + turned * 0.4, 0] } satisfies PartialPose;
+    const falling = { hips: lyingAt(travel, turned, heightAt(0.165), 0.6), hipsTurn: [-0.55, turned * 0.9 - 0.1, 0] } satisfies PartialPose;
+    const seated = { hips: lyingAt(travel, turned, HIPS.seated, 0.93), hipsTurn: [-0.95, turned, 0] } satisfies PartialPose;
     return withHandOnChest(GUARD, createRecoil(GUARD, down + GETS_UP, [
       { time: 0.05, pose: { face: [1.2, 0.2, 0], mouth: [0, 0.6, 0], headTurn: [0.2, 0.2, 0] } },
-      { time: 0.095, pose: { ...tipping, ...flungLegs(tipping, { L: [0.7, 0.45, 0.1 + way[0] * 0.65], R: [0.25, 0.75, 0.05] }), kick: [0.75, 0.4, 0.1], upperArmR: [0.9, -0.3, 0.3], forearmR: [1.1, 0.4, 0], openR: [0.8, 0, 0] } },
-      { time: 0.2, pose: { ...falling, ...flungLegs(falling, { L: [1.35, 0.3, 0.12], R: [1.0, 0.75, 0.12] }), torsoTurn: [0.3, 0, 0], neckTurn: [0.25, 0, 0], headTurn: [0.2, 0, 0], kick: [1, 1, 1], upperArmR: [0.1, -0.35, 0.2], forearmR: [0.5, 0.3, 0] } },
-      { time: seat, pose: { ...seated, ...flungLegs(seated, { L: [1.15, 0.4, 0.14], R: [1.25, 0.9, 0.14] }), ...HANGING, torsoTurn: [0.35, 0, 0], neckTurn: [0.35, 0, 0], headTurn: [0.25, 0, 0], upperArmR: [-0.25, -0.75, 0.1], forearmR: [0.4, 0.4, 0] } },
+      { time: 0.08, speed: speedAt(0.08), pose: { ...tipping, ...flungLegs(tipping, { L: [0.85, 0.7, 0.1 + way[0] * 0.65], R: [0.6, 1.25, 0.08] }), torsoTurn: [0.4, 0, 0], kick: [0.8, 0.6, 0.2], upperArmR: [0.9, -0.3, 0.3], forearmR: [1.1, 0.4, 0], openR: [0.8, 0, 0] } },
+      { time: 0.165, speed: speedAt(0.165), pose: { ...falling, ...flungLegs(falling, { L: [1.1, 0.35, 0.14], R: [1.05, 0.95, 0.14] }), torsoTurn: [0.5, 0, 0], neckTurn: [0.15, 0, 0], headTurn: [0.1, 0, 0], kick: [1, 1, 1], upperArmR: [0.2, -0.2, 0.2], forearmR: [0.6, 0.3, 0] } },
+      { time: seat, pose: { ...seated, ...flungLegs(seated, { L: [0.95, 0.35, 0.16], R: [1.05, 0.8, 0.16] }), ...HANGING, torsoTurn: [0.5, 0, 0], neckTurn: [0.4, 0, 0], headTurn: [0.3, 0, 0], upperArmR: [-0.2, -0.75, 0.1], forearmR: [0.4, 0.4, 0] } },
       ...liesAndGetsUp(down, travel, turned),
     ], travel), handAsHeFalls(down), down + GETS_UP - STEADIES);
   },
