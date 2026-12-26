@@ -6,7 +6,7 @@ import { across, type Corner, type Pair } from '../fight/presence';
 import { CHEEKY, Computer, PATIENT, type Temper } from '../match/computer';
 import type { Driver } from '../match/driver';
 import { Match } from '../match/match';
-import { AFTERMATH, STEP } from '../match/rules';
+import { AFTERMATH, HURRIES_ON, STEP } from '../match/rules';
 import { Steps } from '../match/steps';
 import { Sound } from '../sound';
 import type { Moment } from '../stage/pace';
@@ -34,7 +34,7 @@ import { Venue } from './venue';
 /** How each of them plays when the computer has him. */
 const TEMPERS: Pair<Temper> = [PATIENT, CHEEKY];
 /** How long the picture is dark at either end of a round, in seconds. */
-const DARK = { before: 0.4, after: 0.45 };
+const DARK = { before: 0.4, after: HURRIES_ON.takes };
 /** How far into showing how the last round ended the result comes up, in seconds. */
 const RESULT_AFTER = 3.6;
 
@@ -320,14 +320,19 @@ export class Game {
     } else if (going.on === 'result') going.overlay.move(move);
     else if (!going.standstill) {
       if (move === 'back') this.pause();
-      else this.skipEntrances();
+      else this.skipWhatIsShown();
     } else if (!going.standstill.isOver) going.standstill.overlay.move(move);
+  }
+
+  private skipWhatIsShown(): void {
+    this.skipEntrances();
+    this.match.hurryOn();
   }
 
   /** Any key takes them past what there is only to watch. */
   private skip(): void {
     if (this.going.on === 'opening') this.toFirstScreen();
-    if (this.going.on === 'fighting' && !this.going.standstill) this.skipEntrances();
+    if (this.going.on === 'fighting' && !this.going.standstill) this.skipWhatIsShown();
   }
 
   private turnSoundOffOrOn(): void {

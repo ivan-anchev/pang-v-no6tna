@@ -7,7 +7,7 @@ import { NOTHING, type Contestant, type Orders, type Press } from './contestant'
 import type { Driver } from './driver';
 import type { Happening, News } from './happenings';
 import {
-  AFTERMATH, CHIPPED, COUNTER, DAMAGE, ENTRANCE, FREEZE, FULL_HEALTH, GUARD_STUN, HEAVY_TO_THE_HEAD, IN_A_ROW, KNOCKED_OUT, KNOCKS_BACK, LOW_LIGHT_DAMAGE, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STRING, STUN, TOGETHER, WEARY_FROM, WINS_NEEDED,
+  AFTERMATH, CHIPPED, COUNTER, DAMAGE, ENTRANCE, FREEZE, FULL_HEALTH, GUARD_STUN, HEAVY_TO_THE_HEAD, HURRIES_ON, IN_A_ROW, KNOCKED_OUT, KNOCKS_BACK, LOW_LIGHT_DAMAGE, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STRING, STUN, TOGETHER, WEARY_FROM, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 import { Witness } from './witness';
@@ -109,6 +109,13 @@ export class Match implements MatchView {
     if (this.phase.name !== 'entering') return;
     this.exchange = this.takePlaces();
     this.callRound();
+  }
+
+  /** Goes on to the next round, once there has been enough to see of how this one ended. */
+  hurryOn(): void {
+    if (this.phase.name !== 'over' || CORNERS.some((corner) => this.hasWon(corner))) return;
+    const from = HURRIES_ON.from + (this.phase.how === 'knockout' ? KNOCKED_OUT.lasts : 0);
+    if (this.phase.time >= from) this.phase.time = Math.max(this.phase.time, AFTERMATH - HURRIES_ON.takes);
   }
 
   /** Whether a step now goes by slower than on a clock. */

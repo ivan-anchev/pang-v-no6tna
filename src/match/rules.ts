@@ -94,5 +94,7 @@ export const KNOCKED_OUT = { pace: 0.24, lasts: FREEZE.knockout + 1.25 };
 export const CALLS = { knockout: { end: 0, winner: 1.7 }, time: { end: 0.35, winner: 1.9 } };
 /** How long the end of a round is shown before the next one starts, and the end of the last one before the match is over. */
 export const AFTERMATH = 6;
+/** Nobody has to wait for all of that: any key ends it once so long has gone by since the clock ran out, or since time went on as always after a knock-out. It then takes so long to go dark. */
+export const HURRIES_ON = { from: 1.5, takes: 0.45 };
 /** Two men who are both on their feet as a round ends step back to this far from each other, for so many seconds, before they show what they make of it. */
 export const STEPS_BACK = { to: 1.6, takes: 0.27 };

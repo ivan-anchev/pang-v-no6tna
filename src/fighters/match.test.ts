@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { across, type Corner } from '../fight/presence';
 import { Match } from '../match/match';
-import { AFTERMATH, CHIPPED, DAMAGE, ENTRANCE, FULL_HEALTH, HEAVY_TO_THE_HEAD, LOW_LIGHT_DAMAGE, MARKED_FOR, READY, ROUND_TIME, STEP } from '../match/rules';
+import { AFTERMATH, CHIPPED, DAMAGE, ENTRANCE, FULL_HEALTH, HEAVY_TO_THE_HEAD, HURRIES_ON, KNOCKED_OUT, LOW_LIGHT_DAMAGE, MARKED_FOR, READY, ROUND_TIME, STEP } from '../match/rules';
 import { Steps } from '../match/steps';
 import { FLOOR, MEN, every, isAt, letPass, matchOf, nobody, playing, skipTo, toRound, until, type Plays } from './matches';
 import { no6tna, xiaoPang } from './men';
@@ -249,6 +249,31 @@ describe('a round nobody wins', () => {
     until(match, () => match.phase.name === 'fighting', 3);
     match.health = [0, 0];
     expectDrawn(match);
+  });
+});
+
+describe('the wait after a round', () => {
+  /** How long the end of a round is shown to someone who presses keys all the time from when it is over. */
+  const shownFor = (health: [number, number]): number => {
+    const match = matchOf(0, nobody);
+    until(match, () => match.phase.name === 'fighting', 3);
+    if (health.includes(0)) match.health = health;
+    else {
+      skipTo(match, 0.1);
+      match.health = health;
+    }
+    until(match, () => match.phase.name === 'over', 1);
+    let shown = 0;
+    letPass(match, AFTERMATH + 1, () => {
+      match.hurryOn();
+      if (match.round === 1) shown += STEP;
+    });
+    return shown;
+  };
+
+  it('is over soon after a key, but never before there has been enough to see of it', () => {
+    expect(shownFor([20, 40])).toBeCloseTo(HURRIES_ON.from + HURRIES_ON.takes, 1);
+    expect(shownFor([0, 40])).toBeCloseTo(KNOCKED_OUT.lasts + HURRIES_ON.from + HURRIES_ON.takes, 1);
   });
 });
 
