@@ -1,7 +1,7 @@
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
 import { additionTo, stepsInto, type Act } from '../../../../character/motion/act';
-import { atPace, atTempo } from '../../../../character/motion/pace';
+import { atTempo, stridesAtPace } from '../../../../character/motion/pace';
 import { RANGE, strikesFrom } from '../../../../character/motion/range';
 import { createMove, throughTheChain, type Key } from '../../../../character/motion/track';
 import * as TEMPO from '../timing';
@@ -230,7 +230,7 @@ export const HEAVY: Act = {
   low: atTempo(TEMPO.UPPERCUT, heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH, UPPERCUT, [{ time: UPPERCUT.gathers, pose: LOW_HEAVY_GATHERED }, { time: UPPERCUT.drives, pose: LOW_HEAVY_DRIVEN }, { time: UPPERCUT.risen, pose: LOW_HEAVY_RISEN }])),
   airborne: atTempo(TEMPO.HAMMER, heavyFrom(TUCKED, AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HAMMER)),
   footwork: {
-    standing: stepsInto((distance) => atPace(TEMPO.OVERHAND.pace, stepIn(GUARD, { over: OVERHAND.over, foot: 0.15, hips: 0 })(distance)), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')),
-    low: stepsInto((distance) => atPace(TEMPO.UPPERCUT.pace, stepIn(CROUCHED, { over: UPPERCUT.over, foot: 0.32, hips: 0.255 })(distance)), RANGE.heavy.low.steps, strikesFrom('heavy', 'low')),
+    standing: stepsInto(stridesAtPace(TEMPO.OVERHAND.pace, stepIn(GUARD, { over: OVERHAND.over, foot: 0.15, hips: 0 })), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')),
+    low: stepsInto(stridesAtPace(TEMPO.UPPERCUT.pace, stepIn(CROUCHED, { over: UPPERCUT.over, foot: 0.32, hips: 0.255 })), RANGE.heavy.low.steps, strikesFrom('heavy', 'low')),
   },
 };

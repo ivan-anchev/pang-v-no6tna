@@ -29,5 +29,8 @@ export const RANGE: Record<Blow, Record<Stance, Range>> = {
   },
 };
 
+/** How far off the other man has to be for a blow to have room to go out, in metres: a quick one on the floor always has. */
+export const roomFor = (blow: Blow, stance: Stance): number => (blow === 'heavy' || stance === 'airborne' ? strikesFrom(blow, stance) : 0);
+
 /** How far off the other man has to be for a blow thrown on the spot to land well. */
 export const strikesFrom = (blow: Blow, stance: Stance): number => RANGE[blow][stance].onTheSpot - RANGE[blow][stance].sure;

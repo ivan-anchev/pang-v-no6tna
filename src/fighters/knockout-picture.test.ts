@@ -14,8 +14,8 @@ const LAST_BLOWS: Record<string, { apart: number; blow: (time: number) => Plays;
   'a high one': { apart: 1.02, blow: (time) => ({ presses: isAt(time, 0.2) ? ['heavy'] : [] }) },
   'a quick one': { apart: 1.02, blow: (time) => ({ presses: isAt(time, 0.2) ? ['light'] : [] }) },
   'a low one': { apart: 1.02, blow: (time) => ({ crouch: true, presses: isAt(time, 0.3) ? ['heavy'] : [] }) },
-  'one from the air': { apart: 1.58, blow: (time) => ({ walk: 'towards', presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.35) ? ['heavy'] : [] }) },
-  'one that finds him in the air': { apart: 1.1, blow: (time) => ({ presses: time > 0.1 && every(time, 0.2) ? ['light'] : [] }), answer: (time) => ({ presses: isAt(time, 0.05) ? ['jump'] : [] }), aloft: true },
+  'one from the air': { apart: 1.7, blow: (time) => ({ walk: 'towards', presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.35) ? ['heavy'] : [] }) },
+  'one that finds him in the air': { apart: 1.1, blow: (time) => ({ presses: time > 0.1 && every(time, 0.15) ? ['light'] : [] }), answer: (time) => ({ presses: isAt(time, 0.11) ? ['jump'] : [] }), aloft: true },
 };
 /** Where along the stage they are, in metres from its middle. */
 const PLACES = [-3.2, 0, 3.2];

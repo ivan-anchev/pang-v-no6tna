@@ -21,7 +21,7 @@ export const atRest = (pose: Pose): Motion => ({ pose, speed: mapPose(pose, () =
 export const CUTS = 0.07;
 
 /** How high a foot is lifted to get where it should be, and how far off it may be without needing that. */
-const STEP_HEIGHT = 0.035;
+const STEP_HEIGHT = 0.045;
 const STEP_WORTH_TAKING = 0.004;
 /** A step takes this long, and longer the further it goes: seconds, and seconds per metre. */
 const STEP_TAKES = { least: 0.07, perMetre: 0.16 };
@@ -122,17 +122,17 @@ const bump = (share: number): number => 64 * (share * (1 - share)) ** 3;
 const strideOf = ([x, , z]: Vec3) => Math.hypot(x, z);
 
 function stepUp(stride: number, share: number): number {
-  return stride < STEP_WORTH_TAKING ? 0 : Math.min(STEP_HEIGHT, stride * 0.6) * bump(share);
+  return stride < STEP_WORTH_TAKING ? 0 : Math.min(STEP_HEIGHT, stride * 0.6) * 16 * (share * (1 - share)) ** 2;
 }
 
 /** Between these heights over where it belongs a foot goes from gripping the floor to swinging freely, in metres. */
-const GRIP = { full: 0.004, none: 0.014 };
+const GRIP = { full: 0.01, none: 0.05 };
 
 /** The speed a foot keeps of its own: never so much downwards that it goes through the floor, nor so much along it that it skids past its place. */
 function footSpeed([x, height, z]: Vec3, [sideways, up, along]: Vec3, duration: number): Vec3 {
   const free = smoothstep(GRIP.full, GRIP.none, height);
   const gripped = (offset: number, speed: number) => lerp(withoutPassing(offset, speed, duration), speed, free);
-  return [gripped(x, sideways), height > 0 ? Math.max(up, (-MOST_SPEED * height) / duration) : up, gripped(z, along)];
+  return [gripped(x, sideways), Math.max(up, (-MOST_SPEED * Math.max(0, height)) / duration), gripped(z, along)];
 }
 
 /** Settling from an offset passes 0 when it starts out towards it faster than this many offsets per duration. */

@@ -1,16 +1,17 @@
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import type { Pose } from '../rig/pose';
 import { movedForward } from '../rig/pose-space';
-import type { Footwork, Stance, WayBack } from './act';
+import { outIn, steadied, type Addition, type Footwork, type Stance, type WayBack } from './act';
 import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
 import type { Step } from './box-step';
+import { MakingRoom } from './making-room';
 import type { Ending, MoveSet } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
 import { GETS_GOING, goneIn, withTheRestIn } from './pace';
 import { drawnOut, fromLower, type Reel, type Reeling } from './reel';
 import { Remembered } from './remembered';
 import { shuffleBack } from './shuffle';
-import type { Stride } from './stride';
+import type { Planted, Stride } from './stride';
 import type { Move } from './track';
 
 /** Everything that can be asked of his legs. */
@@ -32,11 +33,26 @@ export interface Held {
 /** How long his legs take to pass into each from whatever they were doing. His guard is shut before the quickest blow gets there. */
 const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3, drawn: 0.3, enters: 0.3 };
 
+/** How far what he strikes hard with takes him on out of a walk at full speed, in metres: further in, or still away. The walk runs out into it over so many seconds. */
+const CARRIES_ON = { forward: 0.35, back: 0.2, runsOut: 0.2 };
+
+/** How much further he steps into something quick on his way back, for how far that still takes him, in metres. */
+const MAKES_UP = 0.05;
+
+/** How long he takes to hold himself still above a walk, in seconds. */
+const STEADIES = 0.05;
+
+/** How much further off than he would like the other man may be for something quick to land, in metres. */
+const STILL_LANDS = 0.04;
+
 /** How much further back a man's head is than the rest of him after a blow, in metres. */
 const HEAD_GOES_BACK = 0.05;
 
 /** Too little of a step to be worth taking. */
 const LEAST_STEP = 0.004;
+
+/** When a punch is as far out as it gets, in seconds. */
+const outAt = ({ duration, lands = duration / 2 }: Addition): number => lands * 1.4;
 
 const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'over' || legs === 'leap';
 const isEnding = (legs: Legs): legs is Ending => legs === 'won' || legs === 'lost' || legs === 'drawn';
@@ -88,6 +104,7 @@ export class LegsLayer {
   /** Where a jump over the other man would land him, forward of where he was put, if there is one to be had. */
   beyond: number | null = null;
   private readonly transition = new Transition();
+  private readonly makingRoom = new MakingRoom();
   private readonly early = new Remembered<Leaving>();
   /** How he was held when he last struck or was struck. */
   private struckFrom: Stance = 'standing';
@@ -97,6 +114,10 @@ export class LegsLayer {
   private freeFrom = 0;
   /** Seconds since a blow that he gives way to let go of him. */
   private letGoFor = GETS_GOING;
+  /** When what he throws is as far out as it gets, if the steps he is taking are those of something quick from where he stood, in seconds. A walk may break them off, one back only then, unless that has landed or goes after a man he has just hit. */
+  private lungesUntil: number | null = null;
+  /** What his hands do on a walk that goes on under it, and how long they have been at it, in seconds. */
+  private under: { does: Addition; since: number } | null = null;
   /** What came of the front foot of his leap: still on its way, on the other man, or caught on his guard. */
   private leapt: 'out' | 'hit' | 'caught' = 'out';
 
@@ -174,13 +195,13 @@ export class LegsLayer {
 
   /** How far forward his weight is, in the same metres. A man who is down still takes up the place where he will get up. */
   get whereabouts(): number {
-    const gone = this.poseIn(0).hips[2] - this.moves.guard.hips[2];
+    const gone = this.bearingIn(0).hips[2] - this.moves.guard.hips[2];
     return this.standsAt + (this.isDown ? Math.max(gone, this.move.travel) : gone);
   }
 
   /** How far his hips are above where they are in his guard, in metres; below it is negative. */
   get rise(): number {
-    return this.poseIn(0).hips[1] - this.moves.guard.hips[1];
+    return this.bearingIn(0).hips[1] - this.moves.guard.hips[1];
   }
 
   steer(held: Held): void {
@@ -215,7 +236,7 @@ export class LegsLayer {
   /** Shows himself before a match, out of `standing`: however he stood about. */
   showIn(standing: Pose): void {
     this.seek('enters', 0);
-    this.transition.start(atRest(standing), motionOf((ahead) => this.poseIn(ahead)), EASE_IN.enters);
+    this.transition.start(atRest(standing), motionOf((ahead) => this.bearingIn(ahead)), EASE_IN.enters);
   }
 
   /** Gives `metres` of ground in two quick steps, unless he is in the middle of something his legs see through. */
@@ -225,20 +246,64 @@ export class LegsLayer {
     this.play(low ? 'crouch' : 'stand', () => shuffleBack(low ? this.moves.crouched : this.moves.guard, metres * this.shareOf(-metres, this.standsAt)));
   }
 
-  /** Puts his feet through the steps that go with what his hands do, starting `from` seconds into them if he sees them through. */
-  stepAlong(footwork: Footwork, followsUp = false, from = 0): void {
-    if (footwork.seenThrough) {
-      this.struckFrom = this.stance;
-      this.play('strike', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)), plantedShift, from);
-    } else if (isInPlace(this.current) || this.current === 'reel') this.play(this.stance === 'low' ? 'crouch' : 'stand', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)));
-    // Walking, he stops for it, at whichever end of the step he is nearer to.
-    else if (this.current === 'walk-back' || this.current === 'walk-forward') this.play('stand', () => this.steppingInto(footwork), nearerEndOf(this.move.travel));
+  /** Has the other man move him `metres` back for a blow that needs the room, whatever he is doing. */
+  makeRoom(metres: number): void {
+    if (this.walks === 'forward') this.enter('stand');
+    this.makingRoom.start(metres * this.shareOf(-metres, this.standsAt));
   }
 
-  /** His blow has landed: his steps go on with it, from rest if it goes no further. */
+  /** Puts his feet through the steps that go with what his hands do, starting `from` seconds into them if he sees them through. */
+  stepAlong(footwork: Footwork, followsUp: boolean, from: number, does: Addition): void {
+    if (footwork.seenThrough) {
+      this.struckFrom = this.stance;
+      if (this.walks) this.strideInto(footwork);
+      else this.play('strike', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)), plantedShift, from);
+    } else if (isInPlace(this.current) || this.current === 'reel') {
+      this.play(this.stance === 'low' ? 'crouch' : 'stand', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)));
+      this.lungesUntil = followsUp ? null : outAt(does);
+    } else if (this.walksOnUnder(footwork)) this.goOnUnder(does);
+    else if (this.walks) {
+      this.stopFor(footwork);
+      this.lungesUntil = outAt(does);
+    }
+  }
+
+  /** Which way he goes on walking under something quick, if he does: on his way back he stops for a man in reach. */
+  walksOnUnder(footwork: Footwork): 'forward' | 'back' | null {
+    return this.walks === 'back' && this.isInReachOf(footwork) ? null : this.walks;
+  }
+
+  /** Out of a walk he goes on from where his hips are. A foot that is down stays there until it is its turn to step. */
+  private strideInto(footwork: Footwork): void {
+    const { carriesOn, whereabouts, standsAt } = this;
+    const { pose, speed } = motionOf((ahead) => this.bearingIn(ahead));
+    this.play('strike', () => this.steppingInto(footwork, carriesOn, setOutFrom({ pose: movedForward(pose, standsAt - this.standsAt), speed })), () => whereabouts - standsAt, 0, CARRIES_ON.runsOut);
+  }
+
+  /** Walks on under what his hands do, holding himself still for that from however still he did before. */
+  private goOnUnder(does: Addition): void {
+    const from = motionOf((ahead) => this.bearingIn(ahead));
+    this.under = { does, since: 0 };
+    this.transition.start(from, motionOf((ahead) => this.steady(this.move.sample(this.time + ahead), ahead)), STEADIES);
+  }
+
+  /** Whether something quick would land well from here if he stepped into it. */
+  private isInReachOf({ strikesFrom, reach }: Footwork): boolean {
+    return this.other.headsFor - this.whereabouts <= strikesFrom + reach.free + STILL_LANDS;
+  }
+
+  /** Stops where he is on his way back to step into something quick. */
+  private stopFor(footwork: Footwork): void {
+    const { whereabouts, standsAt } = this;
+    this.play('stand', () => this.steppingInto(footwork, MAKES_UP), () => whereabouts - standsAt);
+  }
+
+  /** His blow has landed: his steps go on with it, from rest if it goes no further. One thrown as he walks has him stand, at whichever end of the step he is nearer to. */
   cutTo(back: WayBack): void {
+    this.lungesUntil = null;
+    if (this.walks) return this.play('stand', () => this.standing, nearerEndOf(this.move.travel));
     if (this.current !== 'strike' && !this.isOutOnAStep) return;
-    const [{ pose }, goesOn] = [motionOf((ahead) => this.poseIn(ahead)), back.from === this.time];
+    const [{ pose }, goesOn] = [motionOf((ahead) => this.bearingIn(ahead)), back.from === this.time];
     this.time = back.from;
     this.move = withTheRestIn(this.move, back);
     if (goesOn) return;
@@ -249,7 +314,7 @@ export class LegsLayer {
   cutLeapShort(caught: boolean): number {
     const { leap } = this.moves;
     if (!leap || this.leaping === null) return 0;
-    const from = motionOf((ahead) => this.poseIn(ahead));
+    const from = motionOf((ahead) => this.bearingIn(ahead));
     this.leapt = caught ? 'caught' : 'hit';
     this.move = leap.cutShort(this.move.travel, this.time, caught);
     this.transition.start(from, motionOf((ahead) => this.move.sample(this.time + ahead)), CUTS);
@@ -291,6 +356,8 @@ export class LegsLayer {
     this.letGoFor += seconds;
     this.time += gone;
     this.transition.advance(gone);
+    this.standsAt -= this.makingRoom.pass(seconds);
+    if (this.under) this.under.since += seconds;
     this.recoversBy(gone - seconds);
   }
 
@@ -312,11 +379,13 @@ export class LegsLayer {
   /** Puts him at one moment of something, where he was put and with nothing left of what came before. */
   seek(legs: AskedLegs, time: number): void {
     this.standsAt = 0;
+    this.under = null;
     this.current = legs === 'leap' && !this.moves.leap ? 'stand' : legs;
     this.move = this.moveFor(this.current);
     this.time = time;
     this.letGoFor = GETS_GOING;
     this.transition.clear();
+    this.makingRoom.settle();
     this.early.forget();
   }
 
@@ -340,8 +409,18 @@ export class LegsLayer {
   }
 
   poseIn(ahead: number): Pose {
-    const blended = this.transition.apply(this.asBlended(this.move.sample(this.time + ahead)), ahead);
+    return this.makingRoom.apply(this.bearingIn(ahead), ahead);
+  }
+
+  /** The same, but for the room he makes. */
+  private bearingIn(ahead: number): Pose {
+    const blended = this.transition.apply(this.asBlended(this.steady(this.move.sample(this.time + ahead), ahead)), ahead);
     return this.current === 'reel' ? backOnChest(blended) : blended;
+  }
+
+  /** On a walk under a punch he keeps the rest of himself as still as he can. */
+  private steady(pose: Pose, ahead: number): Pose {
+    return this.under && this.walks ? steadied(pose, this.moves.guard, outIn(this.under.does, this.under.since + ahead)) : pose;
   }
 
   /** A blow throws his trunk about, and wherever he had his guard, it goes along. */
@@ -359,8 +438,14 @@ export class LegsLayer {
   /** Turns to what is held, unless there is something to see through first. A blow he could shake off he gets over in his own time, if nothing is held, and a landing as well. */
   private doWhatIsHeld(): void {
     const wanted = this.whatIsHeld();
-    if (this.isBusy || (this.isOutOnAStep && !this.braced) || wanted === this.current) return;
+    if (this.isBusy || (this.isOutOnAStep && !this.braced && !this.makesWayFor(wanted)) || wanted === this.current) return;
     if ((this.current !== 'reel' && !isLeaving(this.current)) || wanted !== 'stand') this.enter(wanted);
+  }
+
+  /** Whether the steps he is taking let him walk off instead. */
+  private makesWayFor(wanted: Grounded): boolean {
+    if (this.lungesUntil === null) return false;
+    return wanted === 'walk-forward' || (wanted === 'walk-back' && this.time >= this.lungesUntil);
   }
 
   /** Does what was asked for a little early, or else `otherwise`. */
@@ -378,6 +463,11 @@ export class LegsLayer {
   /** Leaves the floor. A jump towards the other man goes over him if it can. */
   private leave(how: Leaving): void {
     this.enter(how === 'jump' && this.held.walk === 'forward' && this.beyond !== null ? 'over' : how);
+  }
+
+  /** Which way he walks, if he does. */
+  get walks(): 'forward' | 'back' | null {
+    return this.current === 'walk-forward' ? 'forward' : this.current === 'walk-back' ? 'back' : null;
   }
 
   /** Whether there is room to go on from the step he is on with another whole one. */
@@ -448,9 +538,18 @@ export class LegsLayer {
   }
 
   /** As far as it takes to have the other man where he can strike him best. If that one is on his way in or out for a blow of his own, he goes by where that ends. */
-  private steppingInto({ create, reach, strikesFrom }: Footwork): Move {
+  private steppingInto({ create, reach, strikesFrom }: Footwork, carriesOn = 0, planted?: Planted): Move {
     const missing = Math.max(0, this.other.headsFor - this.standsAt - strikesFrom);
-    return this.goingBy(Math.min(this.distanceHeld(reach), missing), create);
+    return this.goingBy(Math.min(this.distanceHeld(reach) + carriesOn, missing), (distance) => create(distance, planted));
+  }
+
+  /** How far the speed of his walk takes him on into what he throws out of it, in metres. */
+  private get carriesOn(): number {
+    const { walks } = this;
+    if (!walks) return 0;
+    const { duration, travel } = this.moves.walk[walks];
+    const share = (motionOf((ahead) => this.bearingIn(ahead)).speed.hips[2] * duration) / travel;
+    return Math.min(1, Math.max(0, share)) * (walks === 'forward' ? CARRIES_ON.forward : -CARRIES_ON.back);
   }
 
   /** The other man has just been knocked back, his head furthest of all, so he goes on nearer than he would have to otherwise. */
@@ -476,8 +575,8 @@ export class LegsLayer {
   }
 
   /** Passes into a move, which may depend on where he will be standing by then. */
-  private play(legs: Legs, moveFrom: () => Move, shiftFrom = plantedShift, time = 0): void {
-    const from = motionOf((ahead) => this.poseIn(ahead));
+  private play(legs: Legs, moveFrom: () => Move, shiftFrom = plantedShift, time = 0, easesIn = EASE_IN[legs]): void {
+    const from = motionOf((ahead) => this.bearingIn(ahead));
     const planted = shiftFrom(from, this.moves.guard);
     const shift = planted * this.shareOf(planted, this.standsAt);
     this.standsAt += shift;
@@ -485,10 +584,11 @@ export class LegsLayer {
     this.move = moveFrom();
     this.time = time;
     this.leapt = 'out';
-    const to = motionOf((ahead) => this.asBlended(this.move.sample(time + ahead)));
+    this.lungesUntil = null;
+    const to = motionOf((ahead) => this.asBlended(this.steady(this.move.sample(time + ahead), ahead)));
     // A blow decides how fast he goes, whatever he was doing.
     const speed = legs === 'reel' ? to.speed : from.speed;
-    this.transition.start({ pose: this.asBlended(movedForward(from.pose, -shift)), speed }, to, EASE_IN[legs]);
+    this.transition.start({ pose: this.asBlended(movedForward(from.pose, -shift)), speed }, to, easesIn);
   }
 
   /** Stands him where the move took him, then goes on with whatever is held. */
@@ -531,6 +631,15 @@ function plantedShift({ pose, speed }: Motion, guard: Pose): number {
 
 /** The same for one end of a step back that carries him `travel` metres, or the other: whichever his back foot is nearer to. */
 const nearerEndOf = (travel: number) => ({ pose }: Motion, guard: Pose): number => (shiftsOf(pose, guard)[1] / travel > 0.5 ? travel : 0);
+
+/** This near to the floor a foot has all but come down where it goes, or has yet to leave where it was, in metres. */
+const AS_GOOD_AS_DOWN = 0.012;
+
+/** Where his feet set out from into a heavy: the front one goes on from wherever it is, as it steps at once, and the back one from where it stands, if it does. */
+const setOutFrom = ({ pose: { footL, footR: [x, height, z] }, speed }: Motion): Planted => ({
+  footL: footL[1] < AS_GOOD_AS_DOWN ? [footL[0], 0, footL[2]] : { at: footL, speed: speed.footL },
+  ...(height < AS_GOOD_AS_DOWN && { footR: [x, 0, z] }),
+});
 
 /** How far his left foot and his right one are ahead of where his guard has them. */
 const shiftsOf = ({ footL, footR }: Pose, guard: Pose) => [footL[2] - guard.footL[2], footR[2] - guard.footR[2]] as const;

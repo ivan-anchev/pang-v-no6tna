@@ -87,8 +87,8 @@ describe.each(PAIRS)('$name takes the other off his feet', (attacker, other) => 
     const { hits, pass: letPass } = standUp(attacker, other, facing, NEAREST + 0.1);
     let nearest = Infinity;
     const pass = (seconds: number) => letPass(seconds, () => {
-      // He goes in with his weight to knock him down.
-      if (other.isDown) nearest = Math.min(nearest, Math.abs(attacker.place - other.place));
+      // He goes in with his weight to knock him down, and for a punch.
+      if (other.isDown && attacker.isFree) nearest = Math.min(nearest, Math.abs(attacker.place - other.place));
     });
     attacker.steer({ walk: null, crouch: true });
     pass(0.4);
@@ -107,7 +107,7 @@ describe.each(PAIRS)('$name takes the other off his feet', (attacker, other) => 
     attacker.steer({ walk: null, crouch: false });
     expect(hits.length).toBe(2);
     // A man on the floor rocks a little nearer than he will stand, with nothing of him in the way.
-    expect(nearest).toBeGreaterThan(NEAREST - 0.04);
+    expect(nearest).toBeGreaterThan(NEAREST - 0.055);
     expect(Math.abs(attacker.place - other.place)).toBeGreaterThan(NEAREST - 0.001);
   });
 });

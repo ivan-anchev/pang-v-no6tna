@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { fastest, furthestSlide, worstPop, type Sample } from './performance';
+import { fastest, furthestSlide, SAMPLE_RATE, worstPop, type Sample } from './performance';
 
 /** Metres a foot may creep while it touches the floor: less than can be seen from across the ring. */
 export const PLANTED = 0.008;
@@ -30,6 +30,8 @@ export function expectToReelCleanly(samples: readonly Sample[], struckAt: readon
   expectToBeClean(between(-1, struckAt[0]!));
   struckAt.forEach((at, i) => {
     const next = struckAt[i + 1] ?? Infinity;
+    const { speed } = fastest(samples.filter(({ time }) => Math.abs(time - at) < 1.5 / SAMPLE_RATE));
+    expect(speed.value, `${speed.joint} as he is struck at ${at}`).toBeLessThan(LIMITS.speed);
     expectToBeClean(between(at, Math.min(at + JOLT, next)), JOLTED);
     if (at + JOLT < next) expectToBeClean(between(at + JOLT, next));
   });

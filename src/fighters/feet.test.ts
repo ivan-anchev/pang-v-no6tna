@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FACINGS, TOWARDS, type Facing } from '../character/facing';
-import { BIND_JOINTS, type Side } from '../character/rig/skeleton';
-import type { Vec3 } from '../geometry/sdf';
+import type { Side } from '../character/rig/skeleton';
 import { A_WHILE, no6tna, standUp, xiaoPang, type Man } from './men';
+import { ballOf, heelOf, slides } from './soles';
 
 const MEN = [xiaoPang, no6tna] as const;
-const SIDES = ['L', 'R'] as const satisfies readonly Side[];
 const FAR_APART = 2.4;
-
-/** The ends of his sole on the stage. */
-const heelOf = (man: Man, side: Side): Vec3 => man.onStage(`foot${side}`, [BIND_JOINTS[`toes${side}`][0], 0, -0.075]);
-const ballOf = (man: Man, side: Side): Vec3 => man.onStage(`toes${side}`, [BIND_JOINTS[`toes${side}`][0], 0, 0.11]);
 
 /** His foot nearer the other man, and the one behind it. */
 function feetOf(man: Man): { front: Side; back: Side } {
@@ -20,24 +15,8 @@ function feetOf(man: Man): { front: Side; back: Side } {
 
 /** How far off the floor the heel of a man on his toes comes as he sways, in metres. */
 const RAISED = 0.055;
-/** Metres an end of a sole may be off the floor and still touch it, and slide along it before anyone sees. */
-const [TOUCHES, CREEPS] = [0.002, 0.008];
-
-/** The furthest any end of his soles slides while it is on the floor, picture by picture. */
-function slides(man: Man) {
-  const put = new Map<string, Vec3>();
-  let furthest = 0;
-  return {
-    see: () => SIDES.forEach((side) => [heelOf, ballOf].forEach((endOf) => {
-      const [key, at] = [`${side} ${endOf.name}`, endOf(man, side)];
-      if (at[1] > TOUCHES) return void put.delete(key);
-      const from = put.get(key) ?? at;
-      put.set(key, from);
-      furthest = Math.max(furthest, Math.hypot(at[0] - from[0], at[2] - from[2]));
-    })),
-    get furthest() { return furthest; },
-  };
-}
+/** How far the soles of a man may creep on the floor before anyone sees, in metres. */
+const CREEPS = 0.008;
 
 describe.each(MEN)('the feet of $name', (man) => {
   describe.each(FACINGS)('facing %s', (facing) => {

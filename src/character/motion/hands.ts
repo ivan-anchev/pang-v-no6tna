@@ -1,5 +1,5 @@
 import type { Pose } from '../rig/pose';
-import { nothingFor, type Act, type Footwork, type Stance, type WayBack } from './act';
+import { nothingFor, onAWalk, type Act, type Addition, type Footwork, type Stance, type WayBack } from './act';
 import { CUTS, Transition, atRest, motionOf, type FromHisLips } from './blend';
 import type { Leaving } from './legs';
 import type { ActName, Hands, MoveSet } from './move-set';
@@ -20,6 +20,8 @@ export interface Underway {
   turn: number;
   /** Whether it is the last of that. */
   endsString: boolean;
+  /** Whether it has landed on the other man, or on his guard. */
+  hasLanded: boolean;
 }
 
 /** How long his upper body takes to pass into each from whatever it was doing. */
@@ -47,14 +49,16 @@ const IN_A_ROW = 0.6;
 const GUARDING = nothingFor(Infinity);
 
 interface Surroundings {
+  /** Which way they go on walking him under something quick, if they do. */
+  walksOnUnder: (footwork: Footwork) => 'forward' | 'back' | null;
   /** How his legs hold him now. An act is thrown for that stance, and stays so whatever they do next. */
   stance: () => Stance;
   /** Seconds until he lands: none when he is on the floor. */
   untilLanding: () => number;
   /** The pose they hold him in, `ahead` seconds from now. */
   carried: (ahead: number) => Pose;
-  /** Hears of the steps that go with an act, whether it follows up on a clean blow that has just landed, and how far into it he starts, in seconds. */
-  onFootwork: (footwork: Footwork, followsUp: boolean, from: number) => void;
+  /** Hears of the steps that go with an act, whether it follows up on a clean blow that has just landed, how far into it he starts, in seconds, and what his hands do meanwhile. */
+  onFootwork: (footwork: Footwork, followsUp: boolean, from: number, does: Addition) => void;
 }
 
 /** His trunk, arms and head, as what they add to the pose his legs hold him in. */
@@ -82,13 +86,13 @@ export class HandsLayer {
   }
 
   get underway(): Underway {
-    return { hands: this.current, stance: this.stance, time: this.time, id: this.started, turn: this.string.turn, endsString: this.endsString };
+    return { hands: this.current, stance: this.stance, time: this.time, id: this.started, turn: this.string.turn, endsString: this.endsString, hasLanded: this.landed !== null };
   }
 
   /** Starts an act, or remembers to when he can't yet: he is in the middle of another one, or about to land. */
   start(act: ActName): void {
-    if (this.canStart(act)) this.enter(act);
-    else this.early.keep(act);
+    this.early.keep(act);
+    this.startWhatWaits();
   }
 
   /** A jump or a leap breaks off a trick, and a leap opens his arms unless they are busy with a punch. */
@@ -123,11 +127,13 @@ export class HandsLayer {
     this.landed = { clean, ago: 0 };
   }
 
-  /** Lets go of whatever he is doing. He is `over` it in so many seconds, and `free` to start something else in so many. */
-  breakOff({ free, over }: { free: number; over: number }): void {
+  /** Lets go of whatever he is doing as his legs are taken over by something else, which says how soon he is `over` it and how soon `free` to start something, in seconds. */
+  breakOff(takesHisLegs: () => { free: number; over: number }): void {
     this.early.forget();
-    this.freeFrom = free;
+    // Where his hands are depends on what his legs are doing: they have to be seen before that changes.
     this.pass('reel', () => {
+      const { free, over } = takesHisLegs();
+      this.freeFrom = free;
       this.string = { act: 'reel', turn: 0, ago: 0 };
       this.take('reel', 0);
       this.addition = nothingFor(over);
@@ -179,6 +185,11 @@ export class HandsLayer {
     if (!this.early.has((act) => this.letsIn(act) && this.isTooLateInTheAir(act))) this.early.advance(deltaSeconds);
     // Every act ends in the guard it began in, so there is nothing to pass through.
     if (this.time >= this.addition.duration) this.take('guard', this.time - this.addition.duration);
+    this.startWhatWaits();
+  }
+
+  /** Starts what was asked for last, if he can by now. */
+  private startWhatWaits(): void {
     const next = this.early.take((act) => this.canStart(act));
     if (next) this.enter(next);
   }
@@ -222,8 +233,10 @@ export class HandsLayer {
     const act = this.actOf(hands);
     this.current = act || hands === 'reel' ? hands : 'guard';
     this.stance = stance;
-    this.addition = act?.[stance] ?? GUARDING;
+    const addition = act?.[stance] ?? GUARDING;
     this.footwork = stance === 'airborne' ? undefined : act?.footwork?.[stance];
+    const walks = this.footwork && !this.footwork.seenThrough ? this.around.walksOnUnder(this.footwork) : null;
+    this.addition = walks ? onAWalk(addition, walks) : addition;
     this.time = time;
     this.landed = null;
   }
@@ -243,7 +256,7 @@ export class HandsLayer {
       this.string = { act: hands, turn: goesOn ? this.string.turn + 1 : 0, ago: 0 };
       this.take(hands, from);
     });
-    if (this.footwork) this.around.onFootwork(this.footwork, followsUp, from);
+    if (this.footwork) this.around.onFootwork(this.footwork, followsUp, from, this.addition);
   }
 
   /** Passes smoothly from whatever he was doing into what `change` has him do. */

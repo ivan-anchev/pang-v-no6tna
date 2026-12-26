@@ -31,6 +31,8 @@ export interface Combatant {
   hold: (seconds: number) => void;
   /** A blow of his has landed, and did that to the other man. */
   land: (effect: Effect) => void;
+  /** The other man is there: what he struck him with stops at him, and doesn't go through. */
+  stopAt: (other: Pick<Combatant, 'presence'>) => void;
   /** He has been hit. */
   take: (hit: Hit, effect: Effect) => void;
 }
@@ -58,7 +60,8 @@ export class Exchange {
       left -= still;
       if (still > 0) {
         for (const man of this.men) man.hold(still);
-        if (this.frozen === 0) this.seen = this.look();
+        const seen = this.look();
+        if (this.frozen === 0) this.seen = seen;
       }
       if (left <= 1e-9) break;
       const step = left / Math.max(1, Math.ceil(left / LOOK - 1e-6));
@@ -92,7 +95,11 @@ export class Exchange {
     this.men[hit.on].take(hit, effect);
   }
 
+  /** Both as they are, with what either has struck with stopped at the other. */
   private look(): Pair<Presence> {
-    return [this.men[0].presence, this.men[1].presence];
+    const [one, other] = this.men;
+    other.stopAt(one);
+    one.stopAt(other);
+    return [one.presence, other.presence];
   }
 }

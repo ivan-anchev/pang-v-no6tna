@@ -37,15 +37,15 @@ describe('a leap', () => {
   });
 
   it('can be asked for a little before a jump is over, and passes into a held crouch as he lands', () => {
-    expect(doingAt([press(0, 'jump'), press(0.55, 'leap')], 0.7).legs).toBe('leap');
+    expect(doingAt([press(0, 'jump'), press(0.75, 'leap')], 0.95).legs).toBe('leap');
     expect(doingAt([press(0, 'leap'), hold(0.3, { crouch: true })], 0.65).legs).toBe('crouch');
   });
 });
 
 describe('a light punch', () => {
-  it.each(['light', 'heavy'] as const)('chains into a %s once it has landed', (next) => {
-    const samples = perform([press(0, 'light'), press(0.05, next)], 0.6);
-    const second = samples.findIndex(({ time }) => time >= 0.15);
+  it.each(['light', 'heavy'] as const)('chains into a %s once it is out', (next) => {
+    const samples = perform([press(0, 'light'), press(0.1, next)], 0.6);
+    const second = samples.findIndex(({ time }) => time >= 0.2);
     expect(samples[second - 2]!.doing.hands).toBe('light');
     // Before the first punch would have been over, the second is on its way out.
     const late = samples.find(({ time }) => time >= 0.4)!;
@@ -54,9 +54,9 @@ describe('a light punch', () => {
 });
 
 describe('a press that comes a little early', () => {
-  it('is kept for 0.15 s and plays as soon as the move before is over', () => {
-    const [start] = startsOf([press(0, 'heavy'), press(0.7, 'light')], 1.3, 'light');
-    expect(start).toBeCloseTo(0.84, 2);
+  it('is kept for 0.2 s and plays as soon as the move before is over', () => {
+    const [start] = startsOf([press(0, 'heavy'), press(0.56, 'light')], 1.3, 'light');
+    expect(start).toBeCloseTo(0.7, 2);
   });
 
   it('is forgotten when he is busy for longer than that', () => {
@@ -64,37 +64,39 @@ describe('a press that comes a little early', () => {
   });
 
   it('is replaced by a later one', () => {
-    const inputs = [press(0, 'heavy'), press(0.74, 'light'), press(0.79, 'trick')];
+    const inputs = [press(0, 'heavy'), press(0.6, 'light'), press(0.65, 'trick')];
     expect(startsOf(inputs, 1.4, 'light')).toEqual([]);
     expect(startsOf(inputs, 1.4, 'trick')).toHaveLength(1);
   });
 
   it('makes him jump again as soon as he has recovered', () => {
-    const samples = perform([press(0, 'jump'), press(0.55, 'jump')], 0.9);
-    expect(samples.find(({ time }) => time > 0.75)!.pose.footL[1]).toBeGreaterThan(0.02);
+    const samples = perform([press(0, 'jump'), press(0.65, 'jump')], 1.2);
+    expect(samples.find(({ time }) => time > 0.95)!.pose.footL[1]).toBeGreaterThan(0.02);
   });
 });
 
 describe('what is held', () => {
-  it('stops for a light, which steps in as from a stand, and goes on after it', () => {
+  it('goes on under a light that he walks into', () => {
     const samples = perform([hold(0, { walk: 'forward' }), press(0.2, 'light')], 1.4);
-    expect(new Set(samples.filter(({ doing }) => doing.hands === 'light').map(({ doing }) => doing.legs))).toEqual(new Set(['stand']));
-    expect(samples.at(-1)!.doing.legs).toBe('walk-forward');
+    expect(new Set(samples.map(({ doing }) => doing.legs))).toEqual(new Set(['walk-forward']));
   });
 
-  it('waits for the step into a heavy, which goes nowhere when he is held back', () => {
-    for (const [walk, metres] of [['forward', RANGE.heavy.standing.steps], ['back', 0]] as const) {
-      const strike = perform([hold(0, { walk }), press(0.002, 'heavy')], 1).filter(({ doing }) => doing.legs === 'strike');
-      expect(strike.at(-1)!.time).toBeCloseTo(0.84, 1);
-      expect(strike.at(-1)!.joints.footR.z - perform([], 0.01)[0]!.joints.footR.z).toBeCloseTo(metres, 2);
+  it('is carried into a heavy, further in or still away', () => {
+    for (const [walk, metres] of [['forward', RANGE.heavy.standing.steps + 0.35], ['back', -0.2]] as const) {
+      const samples = perform([hold(0, { walk }), press(0.3, 'heavy')], 1.2);
+      const strike = samples.filter(({ doing }) => doing.legs === 'strike');
+      const from = samples.find(({ time }) => time >= 0.3)!.joints.hips.z;
+      expect(strike.at(-1)!.time - 0.3).toBeCloseTo(0.7, 1);
+      expect(strike.at(-1)!.joints.hips.z - from, walk).toBeGreaterThan(metres - 0.06);
+      expect(strike.at(-1)!.joints.hips.z - from, walk).toBeLessThan(metres + 0.06);
     }
   });
 
   it('takes him straight from landing into a crouch', () => {
     const samples = perform([press(0, 'jump'), hold(0.3, { crouch: true })], 1);
     const crouched = samples.find(({ doing }) => doing.legs === 'crouch')!;
-    expect(crouched.time).toBeLessThan(0.56);
-    const heights = samples.filter(({ time }) => time > 0.5).map(({ pose }) => pose.hips[1]);
+    expect(crouched.time).toBeLessThan(0.76);
+    const heights = samples.filter(({ time }) => time > 0.7).map(({ pose }) => pose.hips[1]);
     expect(Math.max(...heights.slice(1).map((height, i) => height - heights[i]!))).toBeLessThan(0.0005);
   });
 

@@ -16,7 +16,7 @@ const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
 const FRAME = 1 / 60;
 
 /** Someone held at one moment, whom nothing moves. */
-const holding = (man: Man): Combatant => ({ get presence() { return man.presence; }, isStriking: false, advance() {}, takeBack() {}, hold() {}, land() {}, take() {} });
+const holding = (man: Man): Combatant => ({ get presence() { return man.presence; }, isStriking: false, advance() {}, takeBack() {}, stopAt() {}, hold() {}, land() {}, take() {} });
 
 const ATTACKS = {
   standing: () => {},

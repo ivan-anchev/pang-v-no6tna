@@ -108,7 +108,7 @@ export function turnedOver(travel: number, way: Vec3, rise: number): { found: Po
   const [found, hit, over] = [along(0, 0), along(0.25, -0.5), along(0.62, -1.12)];
   return { down, turned, found: { ...GUARD, ...found, ...flungLegs(found, { L: [0.9, 1.4, 0.08], R: [0.4, 1.4, 0.08] }), kick: [1, 1, 0.3] }, keys: [
     { time: 0.05, pose: { neckTurn: [0.1 + 0.4 * way[2], 0.25 + 0.25 * way[0], 0], headTurn: [0.5 * way[2], 0.28 + 0.35 * way[0], 0], face: [1.3, 1, 0], mouth: [0, 0.8, 0] } },
-    { time: 0.25 * down, speed: speedAt(0.25), pose: { ...hit, ...flungLegs(hit, { L: [0.9, 1, 0.08], R: [0.3, 1.2, 0.08] }), torsoTurn: [-0.25, 0, 0], kick: [1, 1, 0.9], openR: [1, 0, 0] } },
+    { time: 0.25 * down, speed: speedAt(0.25), pose: { ...hit, ...flungLegs(hit, { L: [0.9, 1, 0.08], R: [0.3, 1.2, 0.08] }), torsoTurn: [-0.23, 0, 0], kick: [1, 1, 0.9], openR: [1, 0, 0] } },
     { time: 0.38 * down, pose: { upperArmR: [0.65, 0.2, 0.3], forearmR: [0.8, 0.5, 0] } },
     { time: 0.62 * down, speed: speedAt(0.62), pose: { ...over, ...flungLegs(over, { L: [1.1, 0.55, 0.14], R: [0.65, 0.95, 0.14] }), torsoTurn: [0.22, 0, 0], neckTurn: [0.3, 0, 0], headTurn: [0.2, 0, 0], kick: [1, 1, 1], upperArmR: [0.1, 0.05, 0.2], forearmR: [0.4, 0.4, 0] } },
   ] };

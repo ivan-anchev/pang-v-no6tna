@@ -45,6 +45,7 @@ class Dummy implements Combatant {
   takeBack = (seconds: number) => void (this.time -= seconds);
   land = () => {};
   hold = () => {};
+  stopAt = () => {};
   take = (hit: Hit) => {
     this.taken.push(hit);
     this.brokenOff = true;
@@ -125,6 +126,7 @@ it('counts the zone it reaches first when it goes through two', () => {
       return { targets: man.presence.targets.map((target) => (target.zone === 'head' ? { ...target, shape: ball([0.8, 1.45, 0], 0.12) } : target)), canBeHit: true, strike: null };
     },
     isStriking: false,
+    stopAt: () => {},
     advance: man.advance, takeBack: man.takeBack, hold: man.hold, land: man.land, take: man.take,
   };
   const hits: Hit[] = [];

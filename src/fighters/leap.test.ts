@@ -39,7 +39,7 @@ describe.each(['left', 'right'] as const)('a leap from the %s', (side) => {
   });
 
   it('is stopped by the guard of a man on his feet, and leaves him who leapt open when he comes down', () => {
-    const match = leapAt(playing(() => GUARDING), 1.4, side);
+    const match = leapAt(playing(() => GUARDING), 1.25, side);
     until(match, () => match.blows.length > 0, 1);
     expect(match.blows[0]).toMatchObject({ guarded: true });
     until(match, () => !match.men[LEAPER].isAloft, 1);
@@ -50,7 +50,7 @@ describe.each(['left', 'right'] as const)('a leap from the %s', (side) => {
   });
 
   it('is paid for then', () => {
-    const match: Match = leapAt(playing(() => (match.blows.length > 0 && match.men[OTHER].isFree ? { walk: 'towards', presses: ['heavy'] } : GUARDING)), 1.4, side);
+    const match: Match = leapAt(playing(() => (match.blows.length > 0 && match.men[OTHER].isFree ? { walk: 'towards', presses: ['heavy'] } : GUARDING)), 1.25, side);
     until(match, () => match.blows.some(({ by }) => by === OTHER), 1.6);
     expect(match.blows.find(({ by }) => by === OTHER)).toMatchObject({ guarded: false });
   });

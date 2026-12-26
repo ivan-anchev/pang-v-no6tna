@@ -1,4 +1,7 @@
+import { scale } from '../../geometry/vec';
 import type { Addition, WayBack } from './act';
+import type { Planted } from './stride';
+import type { Move } from './track';
 
 /** When each moment of something comes instead of when it was drawn: `[at, was]` pairs in seconds, from its start to its end. In between, it speeds up and slows down smoothly. */
 export type Pace = readonly (readonly [at: number, was: number])[];
@@ -14,6 +17,13 @@ export function atPace<Kind extends Timed>(pace: Pace, movement: Kind): Kind {
   const drawnAt = throughPairs(pace);
   return { ...movement, duration: pace.at(-1)![0], sample: (time: number, ...rest: never[]) => movement.sample(drawnAt(time), ...rest) };
 }
+
+/** The steps that go with a blow at its pace, out of the speed his front foot has on its way. */
+export const stridesAtPace = (pace: Pace, create: (distance: number, planted?: Planted) => Move) => (distance: number, planted?: Planted): Move => {
+  const { footL } = planted ?? {};
+  const [at, was] = pace[1]!;
+  return atPace(pace, create(distance, footL && 'speed' in footL ? { ...planted, footL: { ...footL, speed: scale(footL.speed, at / was) } } : planted));
+};
 
 /** When a moment of a movement comes at `pace`, of which only is known when it was drawn. */
 export function nowAt(pace: Pace, was: number): number {
@@ -41,13 +51,13 @@ export const atTempo = ({ pace, ...when }: Tempo, blow: Addition): Addition => (
 export const GETS_GOING = 0.08;
 
 /** How far something gets in so many seconds after a blow that held it lets go of it, in seconds of its own: it starts from rest. */
-export const goneIn = (seconds: number): number => (seconds < GETS_GOING ? seconds ** 2 / (2 * GETS_GOING) : seconds - GETS_GOING / 2);
+export const goneIn = (seconds: number, getsGoing = GETS_GOING): number => (seconds < getsGoing ? seconds ** 2 / (2 * getsGoing) : seconds - getsGoing / 2);
 
 /** `movement` as it is once it has landed at `from`: it goes `runsOn` further while that holds him, and from rest through all the rest of it in `takes` seconds. */
-export function withTheRestIn<Kind extends Timed>(movement: Kind, { from, runsOn, takes }: WayBack): Kind {
+export function withTheRestIn<Kind extends Timed>(movement: Kind, { from, runsOn, takes, getsGoing }: WayBack): Kind {
   const held = from + runsOn;
-  const rate = (movement.duration - held) / goneIn(takes);
-  return { ...movement, duration: held + takes, sample: (time: number, ...rest: never[]) => movement.sample(time < held ? time : held + goneIn(time - held) * rate, ...rest) };
+  const rate = (movement.duration - held) / goneIn(takes, getsGoing);
+  return { ...movement, duration: held + takes, sample: (time: number, ...rest: never[]) => movement.sample(time < held ? time : held + goneIn(time - held, getsGoing) * rate, ...rest) };
 }
 
 /** A smooth way through the pairs that never turns back. */

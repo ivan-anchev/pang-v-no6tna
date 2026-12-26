@@ -87,7 +87,7 @@ describe.each(CORNERS)('%s', (_, corner) => {
     const high = (press: 'light' | 'heavy') => (time: number): Plays => ({ presses: isAt(time, 0.3) ? [press] : [] });
     const low = (press: 'light' | 'heavy') => (time: number): Plays => ({ crouch: time < 0.7, presses: isAt(time, 0.3) ? [press] : [] });
     /** From far enough off to come down on him and not over him. */
-    const flying = (time: number): Plays => ({ walk: time < 1 ? 'towards' : undefined, presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.42) ? ['heavy'] : [] });
+    const flying = (time: number): Plays => ({ walk: time < 1 ? 'towards' : undefined, presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.4) ? ['heavy'] : [] });
 
     it.each([['light', high('light'), DAMAGE.light], ['heavy', high('heavy'), DAMAGE.heavy * HEAVY_TO_THE_HEAD], ['light', low('light'), LOW_LIGHT_DAMAGE], ['heavy', low('heavy'), DAMAGE.heavy]] as const)('a clean %s costs what it does there, once', (force, blow, costs) => {
       const { blows, health } = strike(blow);
@@ -102,7 +102,7 @@ describe.each(CORNERS)('%s', (_, corner) => {
       { blow: high('light'), name: 'a high light', guard: 'standing', stops: true }, { blow: high('heavy'), name: 'a high heavy', guard: 'standing', stops: true },
       { blow: low('light'), name: 'a low light', guard: 'standing', stops: false }, { blow: low('heavy'), name: 'a low heavy', guard: 'standing', stops: false },
       { blow: low('light'), name: 'a low light', guard: 'crouching', stops: true }, { blow: low('heavy'), name: 'a low heavy', guard: 'crouching', stops: true },
-      { blow: flying, name: 'a flying heavy', guard: 'standing', stops: true, apart: 1.58 }, { blow: flying, name: 'a flying heavy', guard: 'crouching', stops: false, apart: 1.58 },
+      { blow: flying, name: 'a flying heavy', guard: 'standing', stops: true, apart: 1.7 }, { blow: flying, name: 'a flying heavy', guard: 'crouching', stops: false, apart: 1.7 },
     ] as const)('$name against a $guard guard is stopped: $stops', ({ blow, guard, stops, ...from }) => {
       // On his feet he starts to hold back only once it comes, or he would have walked out of its reach.
       const { blows, health } = strike(blow, (time) => (time > 0.31 || guard === 'crouching' ? GUARDS[guard] : {}), 'apart' in from ? from.apart : undefined);

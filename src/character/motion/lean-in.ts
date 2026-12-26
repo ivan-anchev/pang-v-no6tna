@@ -5,9 +5,12 @@ import type { Pose } from '../rig/pose';
 /** How soon he is most of the way into it, and out of it again, in seconds. */
 const [GOES_IN, LETS_GO] = [0.02, 0.1];
 
+/** How far what he struck with can be held back at the most, in metres. */
+const MOST_BACK = 0.16;
+
 /** How he who struck stays on the other man while his blow holds them both. */
 export interface StaysOn {
-  /** How far his weight goes on forward, in metres, or back when it is less than nothing. */
+  /** How far his weight goes on forward, in metres. */
   leans: number;
   /** Whether it was his rear foot that got there, which goes with him. */
   kicks: boolean;
@@ -20,13 +23,20 @@ export class LeanIn {
   private runsOn = 0;
   /** How much of it he has done, from 0 to 1. */
   private share = 0;
+  /** How far what he struck with is held back, so that it stays out of the other man, in metres. */
+  private back = 0;
 
   start(stays: StaysOn, runsOn: number): void {
     [this.stays, this.runsOn, this.share] = [stays, runsOn, 0];
   }
 
   settle(): void {
-    this.share = 0;
+    [this.share, this.back] = [0, 0];
+  }
+
+  /** Holds it back so many metres further. */
+  holdBack(metres: number): void {
+    this.back = Math.min(MOST_BACK, this.back + metres);
   }
 
   /** The blow holds them for so many seconds more. Returns how much further into it he gets meanwhile, in seconds. */
@@ -38,12 +48,14 @@ export class LeanIn {
 
   advance(seconds: number): void {
     this.share *= Math.exp(-seconds / LETS_GO);
+    this.back *= Math.exp(-seconds / LETS_GO);
   }
 
   apply(pose: Pose): Pose {
-    const metres = this.share * this.stays.leans;
-    if (Math.abs(metres) < 1e-4) return pose;
-    const on: Vec3 = [0, 0, metres];
-    return { ...pose, hips: add(pose.hips, on), wristL: add(pose.wristL, on), ...(this.stays.kicks && { footR: add(pose.footR, on) }) };
+    const { kicks, leans } = this.stays;
+    if (Math.max(this.share, this.back) < 1e-4) return pose;
+    // A leg bends at the knee for that. Behind a fist it is his weight that goes back.
+    const [weight, foot]: [Vec3, Vec3] = [[0, 0, this.share * leans - (kicks ? 0 : this.back)], [0, 0, this.share * leans - this.back]];
+    return { ...pose, hips: add(pose.hips, weight), wristL: add(pose.wristL, weight), ...(kicks && { footR: add(pose.footR, foot) }) };
   }
 }

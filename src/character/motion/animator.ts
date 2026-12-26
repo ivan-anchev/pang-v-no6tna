@@ -50,10 +50,11 @@ export class Animator {
     this.idling = new Idling(moves.idle);
     this.legs = new LegsLayer(moves, (how) => this.hands.onTakeOff(how));
     this.hands = new HandsLayer(moves, {
+      walksOnUnder: (footwork) => this.legs.walksOnUnder(footwork),
       stance: () => this.legs.stance,
       untilLanding: () => this.legs.untilLanding,
       carried: (ahead) => this.legs.poseIn(ahead),
-      onFootwork: (footwork, followsUp, from) => this.legs.stepAlong(footwork, followsUp, from),
+      onFootwork: (...how) => this.legs.stepAlong(...how),
     });
     this.leanIn.settle();
     this.heft.settle(this.bearing(), this.place);
@@ -166,7 +167,7 @@ export class Animator {
   take(blow: Blow, effect: Effect, back?: number): void {
     const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect);
     if (effect.kind === 'reels') this.balance.take(blow.force, blow.way);
-    this.hands.breakOff(this.legs.reel(back === undefined ? how : { ...how, push: back }, blow.way, 'stun' in effect ? effect.stun : undefined));
+    this.hands.breakOff(() => this.legs.reel(back === undefined ? how : { ...how, push: back }, blow.way, 'stun' in effect ? effect.stun : undefined));
   }
 
   /** Says how weary he is, from 0 to 1. It shows in how he stands. */
@@ -182,6 +183,11 @@ export class Animator {
   /** Steps back so many metres to make room, if his legs are free to. */
   giveGround(metres: number): void {
     this.legs.giveGround(metres);
+  }
+
+  /** Has the other man move him so many metres back for a blow that needs the room, whatever he is doing. */
+  makeRoom(metres: number): void {
+    this.legs.makeRoom(metres);
   }
 
   /** Drops whatever he is doing for how the round ends for him, and stays in that. */
@@ -213,8 +219,11 @@ export class Animator {
 
   /** The foot of his leap has hit the other man, or been `caught` on his guard, which leaves him nothing to do but find his feet. */
   cutLeapShort(caught: boolean): void {
-    const over = this.legs.cutLeapShort(caught);
-    if (caught) this.hands.breakOff({ free: over, over });
+    if (!caught) return void this.legs.cutLeapShort(caught);
+    this.hands.breakOff(() => {
+      const over = this.legs.cutLeapShort(caught);
+      return { free: over, over };
+    });
   }
 
   /** He gives way to a blow while that still holds him, `seconds` further into how he reels from it. */
@@ -229,6 +238,11 @@ export class Animator {
     const further = this.leanIn.hold(seconds);
     this.legs.runOn(further);
     this.hands.runOn(further);
+  }
+
+  /** Holds what he has struck with so many metres further back from the other man. */
+  holdBack(metres: number): void {
+    this.leanIn.holdBack(metres);
   }
 
   /** Undoes the end of the last `advance`: no more than all of it. How his weight swings is left as it is, as that hardly shows. */
