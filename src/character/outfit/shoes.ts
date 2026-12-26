@@ -1,6 +1,7 @@
 import { length, clamp, lerp, roundedBox, smax, smin, smoothstep, taperedCapsule, type Sdf, type Vec3 } from '../../geometry/sdf';
 import { ambientLight } from '../../geometry/occlusion';
 import { fbm3 } from '../../geometry/noise';
+import { cross, dot } from '../../geometry/vec';
 import { meshSdf } from '../../geometry/surface-nets';
 import { BIND_JOINTS, BONE_INDEX, type Side } from '../rig/skeleton';
 import type { SkinnedPart } from '../skinned-part';
@@ -274,24 +275,16 @@ function ribbon(from: Vec3, to: Vec3): Sdf {
   const along = scaled(run, 1 / long);
   // Flat on a shoe that slopes down towards the toe and off to the sides.
   const middle = (from[0] + to[0]) / 2;
-  const across = crossed(along, [16 * middle, 1, 0.45]);
+  const across = cross(along, [16 * middle, 1, 0.45]);
   const side = scaled(across, 1 / Math.hypot(...across));
-  const up = crossed(side, along);
+  const up = cross(side, along);
   return (x, y, z) => {
     const at: Vec3 = [x - from[0], y - from[1], z - from[2]];
-    const t = dotted(at, along);
-    return roundedBox(t - long / 2, dotted(at, up), dotted(at, side), long / 2 + LACE.thickness, LACE.thickness, LACE.width, LACE.thickness * 0.9);
+    const t = dot(at, along);
+    return roundedBox(t - long / 2, dot(at, up), dot(at, side), long / 2 + LACE.thickness, LACE.thickness, LACE.width, LACE.thickness * 0.9);
   };
 }
 
 function scaled([x, y, z]: Vec3, by: number): Vec3 {
   return [x * by, y * by, z * by];
-}
-
-function dotted(a: Vec3, b: Vec3): number {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
-function crossed(a: Vec3, b: Vec3): Vec3 {
-  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }

@@ -54,7 +54,8 @@ async function makeAll(code: string, fighter: string, key: string): Promise<void
   const script = join(KEPT, `${fighter}-${key}.mjs`);
   await writeFile(script, code);
   const started = performance.now();
-  const parts = await makeInWorkers(script);
+  const made = await makeInWorkers(script, null);
+  const parts = { ...made, ...(await makeInWorkers(script, made)) };
   const file = join(KEPT, fileOf(fighter, key));
   // Whoever finds the file has all of it.
   const unfinished = `${file}.${process.pid}`;
@@ -68,11 +69,12 @@ async function makeAll(code: string, fighter: string, key: string): Promise<void
 const slowestFirst = (names: readonly string[]) => [...names].sort((a, b) => slowness(b) - slowness(a));
 const slowness = (name: string) => (/^(jacket|trousers|shirt|shorts)/.test(name) ? 1 : 0) + (/^hand/.test(name) ? 2 : 0);
 
-async function makeInWorkers(script: string): Promise<Record<string, unknown>> {
+/** Makes the parts that need no others, or, once those are `made`, the ones that do. */
+async function makeInWorkers(script: string, made: Record<string, unknown> | null): Promise<Record<string, unknown>> {
   const parts: Record<string, unknown> = {};
   let queue: string[] | undefined;
   const run = () => new Promise<void>((resolve, reject) => {
-    const worker = new Worker(script);
+    const worker = new Worker(script, { workerData: made });
     let making: string | undefined;
     worker.on('message', (message: string[] | Uint8Array<ArrayBuffer>) => {
       if (Array.isArray(message)) queue ??= slowestFirst(message);

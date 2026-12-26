@@ -40,8 +40,8 @@ export interface Fighter {
   settle: () => void;
   /** Shows him as his figure is now, `seconds` after he was last shown: his clothes, hair and face take that long to follow. */
   show: (seconds: number) => void;
-  /** Says how far off he is looked at from, in metres: some of him is too fine to draw from far away. From there only this share of his `hairs` is drawn, or all that show. */
-  seenFrom: (distance: number, hairs?: number) => void;
+  /** Says how far off he is looked at from, in metres: some of him is too fine to draw from far away. From there only this share of his `hairs` is drawn, or all that show, and his clothes can be `sparse`: a third of the triangles, for computers that are too slow for more. */
+  seenFrom: (distance: number, hairs?: number, sparse?: boolean) => void;
   /** Puts him at an exact moment, for stills and frame-by-frame checks. */
   seek: (moment: Moment) => void;
   /** Gives back what he takes up on the graphics card. He can't be shown again. */
@@ -82,7 +82,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     return mesh;
   };
 
-  const [{ loose, followers: worn, sunglasses, seenClose }, head] = await Promise.all([
+  const [{ loose, followers: worn, sunglasses, showAt }, head] = await Promise.all([
     definition.dress(parts, { renderer, rig, wear }),
     likeness && createHead(likeness, definition.head, bind),
   ]);
@@ -147,9 +147,9 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     set wearsSunglasses(worn) {
       sunglasses.visible = worn;
     },
-    seenFrom: (distance, hairs = 1) => {
+    seenFrom: (distance, hairs = 1, sparse = false) => {
       const close = distance < CLOSE;
-      seenClose(close);
+      showAt(close ? 'close' : sparse ? 'sparse' : 'afar');
       for (const detail of details) detail.show(close);
       head?.thinHair(close ? 1 : hairs);
     },

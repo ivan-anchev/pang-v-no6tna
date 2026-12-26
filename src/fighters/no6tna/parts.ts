@@ -1,9 +1,12 @@
 import { withCoarse, type BuiltParts } from '../../character/build/parts';
 import { buildShoe } from '../../character/outfit/shoes';
 import { buildGarment } from '../../character/outfit/garment';
+import { hangingIn } from '../../character/cloth/worn-garment';
+import { thinOut } from '../../character/outfit/thinned';
 import { buildSocks } from '../../character/outfit/sock';
 import { buildBareSkin, SOCK_TOP } from './body/bare';
 import { standingBody } from './body/standing';
+import { BASE_DRAPE, SHIRT_DRAPES, SHORTS_DRAPES } from './cloth/drape-poses';
 import { DRAPE_BUILDERS } from './cloth/drapes';
 import { SHORTS } from './outfit/shorts';
 import { T_SHIRT } from './outfit/t-shirt';
@@ -18,7 +21,7 @@ export const PART_BUILDERS = {
   shirt: () => buildGarment(T_SHIRT),
   shorts: () => buildGarment(SHORTS),
   ...DRAPE_BUILDERS,
-  socks: () => buildSocks(standingBody(), SOCK_TOP),
+  socks: () => withCoarse(buildSocks(standingBody(), SOCK_TOP), 0.006),
   shoeUpperL: () => withCoarse(shoe('L', 'upper'), 0.0055),
   shoeUpperR: () => withCoarse(shoe('R', 'upper'), 0.0055),
   shoeMidsoleL: () => withCoarse(shoe('L', 'midsole'), 0.0055),
@@ -32,4 +35,12 @@ export const PART_BUILDERS = {
   lenses: () => withCoarse(buildLenses(), 0.25),
 };
 
-export type Parts = BuiltParts<typeof PART_BUILDERS>;
+type FirstParts = BuiltParts<typeof PART_BUILDERS>;
+
+/** What can only be made out of those, once all of them are there. */
+export const PART_FINISHERS = {
+  'shirt thinned': (made: FirstParts) => thinOut(made.shirt, hangingIn(made, 'shirt', BASE_DRAPE, SHIRT_DRAPES).drapes),
+  'shorts thinned': (made: FirstParts) => thinOut(made.shorts, hangingIn(made, 'shorts', BASE_DRAPE, SHORTS_DRAPES).drapes),
+};
+
+export type Parts = FirstParts & BuiltParts<typeof PART_FINISHERS>;

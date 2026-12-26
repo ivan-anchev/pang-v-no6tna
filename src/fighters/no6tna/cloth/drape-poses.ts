@@ -1,8 +1,11 @@
 import type { Drapes } from '../../../character/cloth/worn-garment';
 import { FACINGS, postureFacing, type Facing } from '../../../character/facing';
 import { AT_REST, Animator, type Moment } from '../../../character/motion/animator';
+import { highestAt } from '../../../character/motion/flight';
+import { nowAt } from '../../../character/motion/pace';
 import { addPose, type Pose, type Posture } from '../../../character/rig/pose';
 import { MOVES } from '../motion';
+import { FLYING_KICK, HIGH_KICK, JUMP, LAST_LIGHT, LIGHT, OVER, SWEEP } from '../motion/timing';
 
 /** The pose garments are stored in. Every drape starts from it, so folds stay where they were as he moves. */
 export const BASE_DRAPE = MOVES.guard;
@@ -28,7 +31,10 @@ const passingTime = (time: number): Pose => addPose(MOVES.guard, MOVES.idle.easy
 const ON_BACK_LEG = passingTime(0);
 
 const DOWN: Partial<Moment> = { legs: 'crouch', legsTime: 0 };
-const ALOFT: Partial<Moment> = { legs: 'jump', legsTime: 0.28 };
+const ALOFT: Partial<Moment> = { legs: 'jump', legsTime: highestAt(JUMP) };
+/** Partway through his kicks, by when each moment was drawn, so that how fast they go now makes no difference. */
+const highKick = (drawn: number): Partial<Moment> => ({ hands: 'heavy', handsTime: nowAt(HIGH_KICK.pace, drawn) });
+const sweep = (drawn: number): Partial<Moment> => ({ ...DOWN, hands: 'heavy', handsTime: nowAt(SWEEP.pace, drawn) });
 /** From when he is swept off his feet until he rolls up onto them again. */
 const ON_HIS_BACK = {
   falling: { reel: { name: 'sweep', time: 0.22 } },
@@ -42,7 +48,7 @@ const ON_HIS_BACK = {
 const AT_EASE: Partial<Moment> = { legs: 'won', legsTime: 2.2 };
 const LONG_HIT: Partial<Moment> = { legs: 'won', legsTime: 1.6 };
 const BLOWING_OUT: Partial<Moment> = { legs: 'won', legsTime: 2.9 };
-const OVER_HIM: Partial<Moment> = { legs: 'over', legsTime: 0.55 };
+const OVER_HIM: Partial<Moment> = { legs: 'over', legsTime: highestAt(OVER) };
 /** Knocked out: down on his seat, down on one knee, and lying there on his back or on his side. */
 const OUT_COLD = {
   seated: { reel: { name: 'knockout-high', time: 0.57 } },
@@ -55,18 +61,18 @@ const OUT_COLD = {
 export const SHIRT_DRAPES = {
   ...bothWays({
     ...partway({
-      punching: { hands: 'light', handsTime: 0.095 },
-      punchingHisBody: { hands: 'light', handsTime: 0.095, turn: 1 },
-      hooking: { hands: 'light', handsTime: 0.095, turn: 2 },
-      chambered: { hands: 'heavy', handsTime: 0.325 },
-      kicking: { hands: 'heavy', handsTime: 0.42 },
+      punching: { hands: 'light', handsTime: LIGHT.lands },
+      punchingHisBody: { hands: 'light', handsTime: LIGHT.lands, turn: 1 },
+      hooking: { hands: 'light', handsTime: LAST_LIGHT.lands, turn: 2 },
+      chambered: highKick(0.325),
+      kicking: highKick(0.42),
       down: DOWN,
-      punchingLow: { ...DOWN, hands: 'light', handsTime: 0.095 },
-      sweeping: { ...DOWN, hands: 'heavy', handsTime: 0.41 },
+      punchingLow: { ...DOWN, hands: 'light', handsTime: LIGHT.lands },
+      sweeping: sweep(0.41),
       aloft: ALOFT,
-      punchingAloft: { ...ALOFT, hands: 'light', handsTime: 0.095 },
-      kickingAloft: { ...ALOFT, hands: 'heavy', handsTime: 0.19 },
-      landing: { legs: 'jump', legsTime: 0.57 },
+      punchingAloft: { ...ALOFT, hands: 'light', handsTime: LIGHT.lands },
+      kickingAloft: { ...ALOFT, hands: 'heavy', handsTime: FLYING_KICK.lands + 0.02 },
+      landing: { legs: 'jump', legsTime: JUMP.touches + 0.07 },
       drawing: { hands: 'trick', handsTime: 0.4 },
       shut: { legs: 'shut' },
       shutLow: { legs: 'shut-low' },
@@ -94,25 +100,27 @@ export const SHIRT_DRAPES = {
 export const SHORTS_DRAPES = {
   ...bothWays({
     ...partway({
-      trailing: { hands: 'heavy', handsTime: 0.2 },
-      chambered: { hands: 'heavy', handsTime: 0.325 },
-      snapping: { hands: 'heavy', handsTime: 0.36 },
-      kicking: { hands: 'heavy', handsTime: 0.42 },
-      folding: { hands: 'heavy', handsTime: 0.505 },
+      trailing: highKick(0.2),
+      chambered: highKick(0.325),
+      snapping: highKick(0.36),
+      kicking: highKick(0.42),
+      folding: highKick(0.505),
       down: DOWN,
-      reachingOut: { ...DOWN, hands: 'heavy', handsTime: 0.29 },
-      sweeping: { ...DOWN, hands: 'heavy', handsTime: 0.39 },
-      sweptPast: { ...DOWN, hands: 'heavy', handsTime: 0.52 },
+      reachingOut: sweep(0.29),
+      sweeping: sweep(0.39),
+      sweptPast: sweep(0.52),
       aloft: ALOFT,
       snappingAloft: { ...ALOFT, hands: 'heavy', handsTime: 0.12 },
-      kickingAloft: { ...ALOFT, hands: 'heavy', handsTime: 0.19 },
-      foldingAloft: { ...ALOFT, hands: 'heavy', handsTime: 0.28 },
+      kickingAloft: { ...ALOFT, hands: 'heavy', handsTime: FLYING_KICK.lands + 0.02 },
+      foldingAloft: { ...ALOFT, hands: 'heavy', handsTime: FLYING_KICK.leaves + 0.06 },
+      comingDown: { legs: 'jump', legsTime: JUMP.touches - 0.06, hands: 'heavy', handsTime: FLYING_KICK.leaves },
       curled: OVER_HIM,
       atEase: AT_EASE,
       longHit: LONG_HIT,
       thrownBack: { reel: { name: 'head-heavy', time: 0.14 } },
       foldedOver: { reel: { name: 'body-heavy', time: 0.18 } },
       thrownBackLow: { ...DOWN, reel: { name: 'head-heavy', time: 0.24 } },
+      buckling: { reel: { name: 'knockout-body', time: 0.38 } },
       ...ON_HIS_BACK,
       ...OUT_COLD,
     }),

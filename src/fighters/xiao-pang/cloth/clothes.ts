@@ -1,6 +1,7 @@
 import { Group } from 'three';
 import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import type { Parts } from '../parts';
+import type { Level } from '../../../character/detail';
 import type { Follower, Stance } from '../../../character/following';
 import { createCashmereMaterial, createNapMaterial, napHeight } from './cashmere';
 import type { Fabric } from '../../../character/materials/fabric';
@@ -38,10 +39,10 @@ export class Clothes implements Follower {
     return new Clothes(await LiveCloth.create(renderer, worn, BODY), closeness, await wool);
   }
 
-  /** Says whether he is looked at from near enough to see loose fibres, which are thinner than a pixel further off, and every bend of the cloth. */
-  seenClose(close: boolean): void {
-    this.nap.visible = close;
-    this.cloth.seenClose(close);
+  /** Says how much of them there is any use in drawing. Loose fibres are thinner than a pixel unless he is close. */
+  showAt(level: Level): void {
+    this.nap.visible = level === 'close';
+    this.cloth.showAt(level);
   }
 
   advance(seconds: number, stance: Stance): void {

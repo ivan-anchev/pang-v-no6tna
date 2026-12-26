@@ -1,6 +1,6 @@
 import type { Sdf, Vec3 } from '../../geometry/sdf';
 import type { Bounds } from '../../geometry/surface-nets';
-import type { BodyPart } from '../body/body-part';
+import type { FleshPart } from '../body/body-part';
 import type { SkinWeights } from '../rig/skinning';
 import type { PushedUp } from './pushed-up';
 import type { Strip, Teeth } from './trims';
@@ -8,7 +8,7 @@ import type { Strip, Teeth } from './trims';
 /** How a garment is cut: its shape around the cutting stance, its openings, and where fabric is spare or sewn. */
 export interface GarmentPattern {
   /** The body it is cut round and draped over, in the bind pose. */
-  body: readonly BodyPart[];
+  body: readonly FleshPart[];
   shape: Sdf;
   bounds: Bounds;
   /** How far apart the vertices of the cloth are, in metres: a thin fabric folds finer than a thick one. */
@@ -23,6 +23,11 @@ export interface GarmentPattern {
   hold: Sdf;
   /** How far the cloth can swing from the way it hangs, in metres, where nothing holds it. */
   give: Sdf;
+  /**
+   * How far the cloth gets from where his body carries it, in metres. Beyond that it isn't loose, but has come off over the end of a
+   * limb. A leg of his shorts gets less far, or it would slide back to his hip as his knee comes up, and stand open round his thigh.
+   */
+  strays: number;
   /** 1 where another garment covers it and it lies flat on his hips. */
   tucked: Sdf;
   /** How much of an opening's edge is turned back inside: 1 where it shows, less where another piece covers it. */

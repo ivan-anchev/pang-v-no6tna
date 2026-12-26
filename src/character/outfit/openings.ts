@@ -30,7 +30,7 @@ export interface TurnedVertex {
   nearest: number;
   /** How far behind the cloth it lies, in metres. */
   inward: number;
-  /** The next vertex up the cloth, for the very rim, which faces away from it. Further in, it faces against the cloth. */
+  /** A vertex straight up the cloth, for the very rim, which faces away from it. Further in, it faces against the cloth. */
   rimBelow: number | null;
   /** From just over 0 at the rim to 1 up inside the opening. */
   depth: number;
@@ -49,7 +49,7 @@ export function foldOpenings({ positions: flat, indices }: Fabric, { hem, hemThi
   const turned = EDGE_FOLD.flatMap(({ inward, back }, level) => rim.map((v, i): TurnedVertex => {
     const showing = hem(flat[v * 3]!, flat[v * 3 + 1]!, flat[v * 3 + 2]!);
     const { behind, nearest } = walk(paths[i]!, flat, back * showing);
-    const above = paths[i]![1]![0]!;
+    const above = straightAbove(paths[i]!, flat);
     return { flat: pastEdge(flat, v, above, lengthTo(level, showing, hemThickness)), behind, nearest, inward: inward * hemThickness, rimBelow: level === 0 ? above : null, depth: (level + 1) / EDGE_FOLD.length };
   }));
   const strip: number[] = [];
@@ -87,6 +87,13 @@ function walk(path: readonly number[][], flat: Float32Array, distance: number): 
   }
   const last = path.at(-1)!;
   return { behind: evenly(last, 1), nearest: last[0]! };
+}
+
+/** The vertex most nearly straight up the cloth from an edge, as far up as the path goes. One right next to the edge may lie well to the side, and then every other bit of the rim would face its own way, and catch the sun or not. */
+function straightAbove(path: readonly number[][], flat: Float32Array): number {
+  const [x, y, z] = average(flat, path[0]!);
+  const far = (v: number) => Math.hypot(flat[v * 3]! - x, flat[v * 3 + 1]! - y, flat[v * 3 + 2]! - z);
+  return path.at(-1)!.reduce((nearest, v) => (far(v) < far(nearest) ? v : nearest));
 }
 
 const evenly = (vertices: readonly number[], total: number) => vertices.map((v): Share => [v, total / vertices.length]);

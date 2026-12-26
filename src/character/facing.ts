@@ -22,10 +22,10 @@ export type Foot = (typeof FEET)[number];
 
 /**
  * A pose for a man who faces that way, and guards with the hand on side `guards`. As written, it puts the foot in front that goes
- * with that hand. `guard` is how he stands ready.
+ * with that hand. `guard` is how he stands ready, and `easily` how far he is through with fighting, from 0 to 1.
  */
-export function postureFacing(facing: Facing, guards: Side, pose: Pose, guard: Pose): Posture {
-  return LEADING_FOOT[facing] === guards ? { pose, arms: pose } : { pose: switchFeet(pose, guard), arms: loosened(pose) };
+export function postureFacing(facing: Facing, guards: Side, pose: Pose, guard: Pose, easily = 0): Posture {
+  return LEADING_FOOT[facing] === guards ? { pose, arms: pose } : { pose: switchFeet(pose, guard, easily), arms: loosened(pose) };
 }
 
 /** Whichever arm hangs loose does what is written for that side of him, not for that hand. */

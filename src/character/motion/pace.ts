@@ -25,6 +25,19 @@ export const stridesAtPace = (pace: Pace, create: (distance: number, planted?: P
   return atPace(pace, create(distance, footL && 'speed' in footL ? { ...planted, footL: { ...footL, speed: scale(footL.speed, at / was) } } : planted));
 };
 
+/** When a moment of a movement comes at `pace`, of which only is known when it was drawn. */
+export function nowAt(pace: Pace, was: number): number {
+  const drawnAt = throughPairs(pace);
+  let [from, to] = [pace[0]![0], pace.at(-1)![0]];
+  // Half as far apart each time: a hair's breadth of a second after thirty.
+  for (let halving = 0; halving < 30; halving++) {
+    const middle = (from + to) / 2;
+    if (drawnAt(middle) < was) from = middle;
+    else to = middle;
+  }
+  return to;
+}
+
 /** How a blow goes: when it lands and when it has lost its weight, in seconds, and its pace. What is left of it once it has landed is what he pays for it. */
 export interface Tempo {
   lands: number;

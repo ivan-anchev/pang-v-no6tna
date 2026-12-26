@@ -1,13 +1,13 @@
 import type { Matrix4 } from 'three';
 import type { Sdf } from '../../geometry/sdf';
-import type { BodyPart } from '../body/body-part';
+import type { FleshPart } from '../body/body-part';
 import { posed, slopeOf } from '../body/posed';
 
 /** How far off his skin tucked-in cloth lies, in metres. */
 const THICKNESS = 0.006;
 
 /** Lays cloth flat on his hips by each vertex's `share`, where another garment covers it: left loose there it would poke out through that. */
-export function tuckIn(positions: Float32Array, share: Float32Array, body: readonly BodyPart[], matrices: readonly Matrix4[]): Float32Array {
+export function tuckIn(positions: Float32Array, share: Float32Array, body: readonly FleshPart[], matrices: readonly Matrix4[]): Float32Array {
   const parts = posed(body.filter(({ bone }) => /^(hips|spine|belly|paunch|thigh)/.test(bone)), matrices);
   const toHips: Sdf = (x, y, z) => parts.reduce((nearest, { distance }) => Math.min(nearest, distance(x, y, z)), Infinity);
   const outward = slopeOf(toHips);

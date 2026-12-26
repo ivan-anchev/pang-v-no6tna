@@ -7,11 +7,13 @@ export function wornGarments(parts: Parts): WornGarment[] {
   return [
     {
       garment: parts.shirt,
+      thinned: parts['shirt thinned'],
       ...hangingIn(parts, 'shirt', BASE_DRAPE, SHIRT_DRAPES),
       movedBy: ['spine', 'belly', 'chest', 'clavicleL', 'clavicleR', 'upperArmL', 'upperArmR'],
     },
     {
       garment: parts.shorts,
+      thinned: parts['shorts thinned'],
       ...hangingIn(parts, 'shorts', BASE_DRAPE, SHORTS_DRAPES),
       movedBy: ['spine', 'thighL', 'thighR', 'shinL', 'shinR'],
     },

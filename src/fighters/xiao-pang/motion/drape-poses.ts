@@ -10,7 +10,10 @@ import { GUARD } from './guard';
 import { LEAPING_UP, OPENING_OUT, SPLIT } from './moves/leap';
 import { DRAWING } from './moves/smoke';
 import { CROUCHED, TUCKED } from './moves/stances';
+import { JUMP, OVER, OVERHAND } from './timing';
 import { AT_REST, Animator, type Moment } from '../../../character/motion/animator';
+import { highestAt } from '../../../character/motion/flight';
+import { nowAt } from '../../../character/motion/pace';
 
 /** The pose garments are stored in. Every drape starts from it, so folds stay where they were as he moves. */
 export const BASE_DRAPE = GUARD;
@@ -21,6 +24,9 @@ export function during(moment: Partial<Moment>): Pose {
   animator.seek({ ...AT_REST, ...moment });
   return animator.pose();
 }
+
+/** Partway through his overhand, by when that moment was drawn. */
+const overhand = (drawn: number): Pose => during({ hands: 'heavy', handsTime: nowAt(OVERHAND.pace, drawn) });
 
 const written = (...poses: Pose[]) => poses.map(asWritten);
 
@@ -47,23 +53,25 @@ const TO_THE_FLOOR = {
 export const JACKET_DRAPES = {
   reaching: written(LIGHT_REACH, HEAVY_REACH),
   followingUp: written(BODY_REACH, HOOK_REACH),
+  /** His fist on its way back and then up. Without these it would borrow the way it hangs when he is curled up in the air. */
+  windingUp: written(overhand(0.08), overhand(0.235)),
   swinging: written(HEAVY_WINDUP, HEAVY_OVER),
-  foldedAfterIt: written(during({ hands: 'heavy', handsTime: 0.46 })),
+  foldedAfterIt: written(overhand(0.46)),
   low: written(CROUCHED),
   walking: written(during({ legs: 'walk-forward', legsTime: 0.14 })),
-  jumping: written(during({ legs: 'jump', legsTime: 0.275 })),
-  landing: written(during({ legs: 'jump', legsTime: 0.55 })),
+  jumping: written(during({ legs: 'jump', legsTime: highestAt(JUMP) })),
+  landing: written(during({ legs: 'jump', legsTime: JUMP.touches + 0.06 })),
   drawing: written(DRAWING),
   raising: written(during({ hands: 'trick', handsTime: 0.1 })),
   lowering: written(during({ hands: 'trick', handsTime: 0.64 })),
   recoiling: written(during({ hands: 'light', handsTime: 0.19 })),
-  recovering: written(during({ hands: 'heavy', handsTime: 0.62 })),
+  recovering: written(overhand(0.62)),
   lowCoil: written(LOW_HEAVY_WINDUP),
   lowPunches: written(LOW_LIGHT_REACH, LOW_HEAVY_REACH),
   fromAbove: written(AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH),
   openArms: written(SPLIT),
   shut: written(during({ legs: 'shut' }), during({ legs: 'shut-low' })),
-  curled: written(during({ legs: 'over', legsTime: 0.55 })),
+  curled: written(during({ legs: 'over', legsTime: highestAt(OVER) })),
   atEase: written(during({ legs: 'won', legsTime: 0.6 }), during({ legs: 'won', legsTime: 1.6 })),
   shrugging: written(during({ legs: 'drawn', legsTime: 2.5 })),
   outOfBreath: written(during({ legs: 'lost', legsTime: 1.1 })),
@@ -75,7 +83,7 @@ export const JACKET_DRAPES = {
 export const TROUSER_DRAPES = {
   lunging: written(HEAVY_WINDUP, HEAVY_REACH),
   low: written(CROUCHED, TUCKED),
-  curled: written(during({ legs: 'over', legsTime: 0.55 })),
+  curled: written(during({ legs: 'over', legsTime: highestAt(OVER) })),
   leaping: written(LEAPING_UP, OPENING_OUT, SPLIT),
   staggering: written(during({ reel: { name: 'head-heavy', time: 0.2 } }), during({ reel: { name: 'body-heavy', time: 0.2 } })),
   ...TO_THE_FLOOR,

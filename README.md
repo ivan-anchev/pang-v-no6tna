@@ -103,9 +103,9 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `match.ts` plays rounds between two `Contestant`s. `rules.ts` has every number.
   - `happenings.ts` is all that happens in a match that can be heard, felt or seen: blows thrown, landed and guarded, steps, jumps, landings, falls, smoke, knockouts, and rounds. Each says when, who, where on the stage, and how hard. `Match.happenings` is the list and `Listener` hands out what is new in it. Sounds and effects hang on it, and it never changes the fight. `witness.ts` works out what the men themselves do.
   - `driver.ts` is all it knows of a player: something that says what is held and what was pressed, once for each step. `computer.ts` is one that plays by the same presses as anybody else, sees the fight with a person's delay, and decides by a seed.
-- `src/game/` is the game around it: `game.ts` goes from the first screen to the result, `match-camera.ts` films, `players/` reads keyboard and gamepads, and `screen/` is what is written over the picture. They read the match and never change it.
+- `src/game/` is the game around it: `game.ts` goes from the first screen to the result, `match-camera.ts` films (it goes a little up and back with a jump, so that no head gets behind the health bars, and comes down again too slowly to bob; from the last blow it follows the fall and then moves in on whoever has won, from the side as ever and with the other man still in the picture), `players/` reads keyboard and gamepads, and `screen/` is what is written over the picture. They read the match and never change it.
   - `title/` is the film the title screen is. `cuts.ts` has its cuts, each a plain account of where the camera is at every moment, how far open its lens is, where both men stand and who is smoking: the opening, both men, and each man for when he is chosen. `title-film.ts` plays them. `shot.ts` says what a shot is, for these and for the match.
-  - `impact.ts` says how hard a blow is felt by whoever watches: light, medium, heavy, a `big` one (`Blow.big`, which the match says of a blow), or the last of a round, and a guard leaves 30% of it. `recoil.ts` shoves and shakes the camera by that, and `sway.ts` has him who was hit tremble, and the other lean on into him, for as long as the blow holds them. Both begin in the picture that shows it land and only change the picture. For whoever's computer asks for less motion the camera stays still and the men tremble a third as much.
+  - `impact.ts` says how hard a blow is felt by whoever watches: light, medium, heavy, a `big` one (`Blow.big`, which the match says of a blow), or the last of a round, and a guard leaves 30% of it. `recoil.ts` shoves and shakes the camera by that from the picture that shows it land, and `sway.ts` has him who was hit tremble off what struck him, never into it, for as long as the blow holds them, on top of how he gives way to it himself. Both only change the picture. For whoever's computer asks for less motion the camera stays still and the men tremble a third as much.
   - `venue.ts` is the square and the picture taken of it, and `arena.ts` puts both men in it. `readiness.ts` says how much of all that is ready, from how long each step usually takes. See [Loading](#loading).
 - `src/sound/` is all that can be heard.
   - `cues.ts` is one table from what happens in a match to what is heard of it: which sound, how loud, and from where. Its test fails when something new happens in silence. `ear.ts` follows a match and says what is due now, and `square.ts` does the same for the birds, the wind and the clock.
@@ -131,7 +131,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/fight/` holds the rules of a hit, for any two men. See [Hits](#hits).
 - `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them.
 - `src/ring.ts` puts one fighter or both on the page, keeps two of them from walking into each other (`src/character/standing-apart.ts` works out how near their bodies let them), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
-- `src/stage/` is the places they can be in, the lights, the cameras, the picture and the on-screen controls. `stage/places.ts` lists the places, and each has a folder: `studio` and `kostnitsa`. See [Stages](#stages). `stage/picture.ts` is how a picture is taken, `stage/long-lens.ts` how what is far off gets softer, and `stage/lens.ts` what is sharp in the title film and behind the winner: only what it is focused on. None of it knows how a fighter is made.
+- `src/stage/` is the places they can be in, the lights, the cameras, the picture and the on-screen controls. `stage/places.ts` lists the places, and each has a folder: `studio` and `kostnitsa`. See [Stages](#stages). `stage/picture.ts` is how a picture is taken, `stage/long-lens.ts` how what is far off gets softer, and `stage/lens.ts` what is sharp in the title film, as each man shows himself and while a match is paused: only what it is focused on. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
 - `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair. `tooling/kostnitsa/` is Python for Blender: it builds the square and photographs it.
 
@@ -156,7 +156,7 @@ Xiao Pang's folder shows a complete one. `motion/moves` has one file per move, w
 
 ### Facing
 
-Poses are written once, for a man who guards with his left hand and has his left foot in front. The rig mirrors them for someone who holds something in his right hand. Facing left or right, a man turns his chest to the camera, so the foot away from it leads. When that isn't the foot of his guarding hand, `rig/switched.ts` makes the same moment with the other foot in front and leaves his arms as they were. So whatever he holds stays in the same hand either way round.
+Poses are written once, for a man who guards with his left hand and has his left foot in front. The rig mirrors them for someone who holds something in his right hand. Facing left or right, a man turns his chest to the camera, so the foot away from it leads. When that isn't the foot of his guarding hand, `rig/switched.ts` makes the same moment with the other foot in front and leaves his arms as they were. It keeps little of what he turns into a blow, but once a round is over he turns just as far either way round, so that he is side-on to the camera as he wins or loses. So whatever he holds stays in the same hand either way round.
 
 ### Hits
 
@@ -172,7 +172,7 @@ A blow breaks off whatever a man is doing. Which reaction he plays depends on th
 
 ### Clothes
 
-Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in the fighter's `motion/drape-poses.ts`. He is draped facing each way, as his front foot, his arms and the camera's side of him change with it. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. It remembers which side of his arms and legs it is worn on as well, and never gets further than 18 cm from where his bones alone would carry it, so a hip folded shut can't press his shorts through his thigh or pull them off it. The floor holds cloth up as well, there and during play. If a move shows a sleeve passing into the jacket, or shorts coming through a shirt, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
+Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in the fighter's `motion/drape-poses.ts`. He is draped facing each way, as his front foot, his arms and the camera's side of him change with it. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. It remembers which side of his arms and legs it is worn on as well, and never gets further from where his bones alone would carry it than its garment's `strays`, so a hip folded shut can't press his shorts through his thigh or pull them off it: 18 cm for a loose sleeve, 8 cm for a leg of his shorts, which would slide up to his hip otherwise. It lies on the round shapes of its garment's `body`. No6tna's T-shirt is too thin for that round his shoulders, where round shapes come apart as he lifts an arm: there it lies on his bare skin (`WEARER` in his `cloth/drapes.ts`), and the shapes under his clothes (`UNDER_CLOTHES` in his `body/build.ts`) keep inside that. The floor holds cloth up as well, there and during play. If a move shows a sleeve passing into the jacket, or shorts coming through a shirt, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
 
 The simulation gives cloth its full weight and keeps no memory of the shape it was cut in, so it falls straight and folds only where it is pushed together: behind the knee, and where a long leg lies on the shoe. Folds come from the cut: `slack` in a garment's pattern says how much longer the cloth is than what it covers. To make a garment calmer, give it less slack, or raise its `firmness` so that it folds less often and larger. Too firm, and it looks inflated. `outfit/finishing.ts` then presses out ripples too small to be folds, as often as `pressed` says.
 
@@ -191,6 +191,15 @@ No6tna's ponytail is a chain of ten points hanging from the tie. Each is pulled 
 ### Detail by distance
 
 From further than 2.4 m, which every whole-body view is, his head, hands, shoes and collar are drawn with coarser triangles, his hair with fewer, straighter strands, and his loose fibres, teeth and gums not at all: they would be smaller than a pixel. `Fighter.seenFrom()` decides. On [slower computers](#slower-computers) some of the hairs are left out as well.
+
+His clothes have two sets of fewer triangles, over the same cloth, so it moves and folds as it does close up:
+
+| Set | Triangles | Drawn |
+|---|---|---|
+| `afar` | 15% | From further than 2.4 m |
+| `sparse` | 5% | From there as well, when `seenFrom()` is told so by its third argument. Meant for slower computers: hems get a little angular |
+
+`outfit/thinned.ts` picks them when the clothes are baked, once every drape is there. `src/geometry/fewer.ts` takes away the vertices that change the least in any of the drapes, so calm cloth loses most, and hems, collars, seams and folds keep theirs.
 
 ### Stages
 

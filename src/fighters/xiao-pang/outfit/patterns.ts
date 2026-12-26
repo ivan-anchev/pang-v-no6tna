@@ -87,6 +87,7 @@ export const JACKET: GarmentPattern = {
   },
   // Sleeves have the most room; over his shoulders the cloth lies on him.
   give: (x, y, z) => lerp(lerp(0.012, 0.034, smoothstep(1.44, 1.2, y)), 0.034, smoothstep(0.02, 0.2, downSleeve(x, y, z))),
+  strays: 0.18,
   tucked: () => 0,
   hem: (x, y, z) => 1 - atNeckline(x, y, z),
   hemThickness: 1,
@@ -174,6 +175,7 @@ export const TROUSERS: GarmentPattern = {
   hold: (_x, y, z) => grippedWaist(y, z) + CUFFS_GRIP * smoothstep(0.12, 0.02, aboveCuff(y, z)),
   // The seat has little room, the legs have plenty, and what is under the jacket and the drawn-in hem have next to none.
   give: (_x, y, z) => 0.004 + 0.012 * smoothstep(0.98, 0.93, y) + 0.016 * smoothstep(0.93, 0.8, y) + 0.013 * smoothstep(0.8, 0.55, y) - 0.033 * smoothstep(0.14, 0.02, aboveCuff(y, z)),
+  strays: 0.18,
   tucked: (_x, y) => smoothstep(0.88, 0.95, y),
   hem: () => 1,
   hemThickness: 1,

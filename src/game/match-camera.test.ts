@@ -13,11 +13,11 @@ const PICTURE = [1920, 1080] as const;
 interface Man {
   place: number;
   rise: number;
-  landsAt: number | null;
+  risesTo: number;
   farEnd: number;
   bounds: { left: number; right: number; top: number };
 }
-const standing = (place: number): Man => ({ place, rise: 0, landsAt: null, farEnd: place, bounds: { left: place - 0.35, right: place + 0.35, top: TALL } });
+const standing = (place: number): Man => ({ place, rise: 0, risesTo: 0, farEnd: place, bounds: { left: place - 0.35, right: place + 0.35, top: TALL } });
 
 const during = (phase: Phase, at = 0): MatchView => ({
   men: [] as never, phase, round: 1, clock: 40, health: [100, 0], wins: [0, 0], inARow: [0, 0], marked: false,
@@ -65,7 +65,7 @@ describe('the camera of a match', () => {
     for (let time = 0; time < 1.2; time += 1 / pictures) {
       const share = Math.min(1, Math.max(0, (time - 0.15) / 0.8));
       const place = -0.5 + 2.1 * share;
-      men[0] = { place, rise: 1.5 * 4 * share * (1 - share), landsAt: share < 1 ? 1.6 : null, farEnd: place, bounds: standing(place).bounds };
+      men[0] = { place, rise: 1.5 * 4 * share * (1 - share), risesTo: share < 1 ? 1.5 : 0, farEnd: place, bounds: standing(place).bounds };
       camera.follow(men, FIGHTING, 1 / pictures);
       men.forEach(expectWhole);
     }
@@ -104,16 +104,14 @@ describe('the camera of a match', () => {
       expect(Math.sign(endOf('knockout').head.x)).toBe(Math.sign(place));
     });
 
-    it('has room behind him, his hands in the picture and none of the other man, if that one still stands', () => {
+    it('has the other man in the picture as well, if that one still stands, and is as near to both', () => {
       const { head, seen } = endOf('time');
-      expect(Math.sign(head.x)).toBe(-Math.sign(place));
-      const REACHES = 0.55;
-      expect(Math.abs(seen(place - Math.sign(place) * REACHES, 1.2).x)).toBeLessThan(1);
-      expect(Math.abs(seen(-place + Math.sign(place) * REACHES, 1.2).x)).toBeGreaterThan(1);
+      expect(seen(-place, 1.6).x).toBeCloseTo(-head.x, 2);
+      expect(Math.abs(seen(-place * 1.6, 1.2).x)).toBeLessThan(1);
     });
   });
 
-  it('shows whoever has been knocked out whole or not at all, never cut off by the edge of the picture', () => {
+  it('has all of whoever has been knocked out in the picture, from when time picks up until the round is left', () => {
     for (const [winner, way] of [[0, 1], [1, -1]] as const) {
       const [stands, lies] = [standing(-0.5 * way), { ...standing(0.6 * way), farEnd: 2.6 * way, bounds: { left: Math.min(0.75 * way, 2.6 * way), right: Math.max(0.75 * way, 2.6 * way), top: TALL } }];
       const men: [Man, Man] = winner === 0 ? [stands, lies] : [lies, stands];
@@ -122,17 +120,13 @@ describe('the camera of a match', () => {
         { time: 0, what: 'round-over', round: 1, how: 'knockout', winner },
         { time: 1.9, what: 'hit-the-floor', by: across(winner), at: [way, 0, 0], zone: 'chest', speed: 4 },
       ];
-      // Until time picks up the camera is close to them, and he hasn't gone down yet.
       const parts = [0.75, 1.4, 2, 2.6].flatMap((along) => [0.02, 0.4].map((height) => [along * way, height] as const));
-      const showsHim = new Set<boolean>();
       for (let time = 0; time < 5; time += 1 / 60) {
-        camera.follow(men, { ...during({ name: 'over', time, how: 'knockout', winner }), happenings: happenings.filter((news) => news.time <= time) }, 1 / 60);
+        const health: [number, number] = winner === 0 ? [60, 0] : [0, 60];
+        camera.follow(men, { ...during({ name: 'over', time, how: 'knockout', winner }), health, happenings: happenings.filter((news) => news.time <= time) }, 1 / 60);
         if (time < KNOCKED_OUT.lasts + 0.05) continue;
-        const inPicture = parts.filter(([x, y]) => { const at = seen(x, y); return Math.abs(at.x) < 1 && Math.abs(at.y) < 1; }).length;
-        expect([0, parts.length], `${time} s after the blow`).toContain(inPicture);
-        showsHim.add(inPicture > 0);
+        for (const [x, y] of parts) for (const at of [seen(x, y).x, seen(x, y).y]) expect(Math.abs(at), `${time} s after the blow`).toBeLessThan(1);
       }
-      expect(showsHim.size).toBe(2);
     }
   });
 
@@ -177,7 +171,7 @@ describe('the camera of a match', () => {
     expect(camera.camera.position.distanceTo(new Vector3().setFromMatrixPosition(there))).toBeLessThan(1e-6);
   });
 
-  it.each([['on the way up', { rise: 0.9, landsAt: null }], ['as he sets off over the other', { rise: 0, landsAt: 1.6 }], ['over the other', { rise: 1.5, landsAt: 1.6 }]] as const)('has all of a man in the air as it goes round them: %s', (_, jump) => {
+  it.each([['on the way up', { rise: 0.7, risesTo: 0.8 }], ['as he sets off over the other', { rise: 0, risesTo: 1.5 }], ['over the other', { rise: 1.5, risesTo: 1.5 }]] as const)('has all of a man in the air as it goes round them: %s', (_, jump) => {
     const men: [Man, Man] = [{ ...standing(-0.4), ...jump }, standing(0.9)];
     const { camera, expectWhole } = film(men);
     for (const time of [4, 9, 14]) {

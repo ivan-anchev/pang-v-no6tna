@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { ComputeNode, WebGPURenderer } from 'three/webgpu';
-import type { BodyPart } from '../body/body-part';
+import type { FleshPart } from '../body/body-part';
+import type { Level } from '../detail';
 import { toClothGeometry } from '../to-buffer-geometry';
 import { aside } from '../aside';
 import { letPageDraw } from '../let-page-draw';
@@ -31,24 +32,25 @@ export class LiveCloth {
   readonly surface: ClothSurface;
   private readonly motion: ClothMotion;
   private readonly memory = new ClothMemory();
-  private close = true;
+  private level: Level = 'close';
   /** Every geometry that shows some of the cloth, with what is drawn of it. */
   private readonly seen: { geometry: BufferGeometry; triangles: Seen }[];
 
-  private constructor(private readonly renderer: WebGPURenderer, { cloth, hanging, surface, flat, extras }: ClothesLayout, body: readonly BodyPart[]) {
+  private constructor(private readonly renderer: WebGPURenderer, { cloth, hanging, surface, flat, extras }: ClothesLayout, body: readonly FleshPart[]) {
     this.motion = new ClothMotion(hanging, cloth, body, this.memory);
     this.surface = new ClothSurface(this.motion, cloth.count, surface, flat, this.memory);
     this.geometry = toClothGeometry(surface.count, surface.indices, extras);
     this.pieces = surface.pieces.map(() => sharing(this.geometry));
     this.metal = this.geometry.clone().setIndex(new BufferAttribute(surface.metal, 1));
-    const all = { close: endToEnd(surface.pieces.map(({ close }) => close)), afar: endToEnd(surface.pieces.map(({ afar }) => afar)) };
+    const wholeAt = (level: Level) => endToEnd(surface.pieces.map((piece) => piece[level]));
+    const all = { close: wholeAt('close'), afar: wholeAt('afar'), sparse: wholeAt('sparse') };
     this.seen = [{ geometry: this.geometry, triangles: all }, ...this.pieces.map((geometry, i) => ({ geometry, triangles: surface.pieces[i]! }))];
-    this.draw(true);
+    this.draw('close');
   }
 
   /** The garments he wears, laid out and ready on the graphics card. He has to be settled before they are seen. */
-  static async create(renderer: WebGPURenderer, worn: readonly WornGarment[], body: readonly BodyPart[]): Promise<LiveCloth> {
-    const cloth = new LiveCloth(renderer, await aside('layOutClothes', worn.map(({ garment, drapes }) => ({ garment, drapes }))), body);
+  static async create(renderer: WebGPURenderer, worn: readonly WornGarment[], body: readonly FleshPart[]): Promise<LiveCloth> {
+    const cloth = new LiveCloth(renderer, await aside('layOutClothes', worn.map(({ garment, drapes, thinned }) => ({ garment, drapes, thinned }))), body);
     await cloth.warmUp();
     return cloth;
   }
@@ -61,21 +63,21 @@ export class LiveCloth {
     }
   }
 
-  /** Says whether they are looked at from near enough to tell all of their triangles. */
-  seenClose(close: boolean): void {
-    if (close === this.close) return;
-    if (close) this.renderer.compute(this.surface.closeOnly);
-    this.draw(close);
+  /** Says how many of their triangles there is any use in drawing. */
+  showAt(level: Level): void {
+    if (level === this.level) return;
+    if (level === 'close') this.renderer.compute(this.surface.closeOnly);
+    this.draw(level);
   }
 
   private get passes(): ComputeNode[] {
-    return this.surface.passes[this.close ? 'close' : 'afar'];
+    return this.surface.passes[this.level === 'close' ? 'close' : 'afar'];
   }
 
-  private draw(close: boolean): void {
-    this.close = close;
+  private draw(level: Level): void {
+    this.level = level;
     for (const { geometry, triangles } of this.seen) {
-      const { from, count } = close ? triangles.close : triangles.afar;
+      const { from, count } = triangles[level];
       geometry.setDrawRange(from, count);
     }
   }

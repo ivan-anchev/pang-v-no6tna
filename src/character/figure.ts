@@ -506,8 +506,8 @@ export class Figure implements Combatant {
   /** He stands as his poses have him for the way he faces, or is still on his way round to that. */
   private posture(): Posture {
     const { guards } = this.skeleton;
-    if (this.turned < 1) return postureTurning(this.faces, guards, this.pose, this.moves.guard, this.turned);
-    return postureFacing(this.faces, guards, this.pose, this.moves.guard);
+    if (this.turned < 1) return postureTurning(this.faces, guards, this.pose, this.moves.guard, this.turned, this.animator.hasEnded);
+    return postureFacing(this.faces, guards, this.pose, this.moves.guard, this.animator.hasEnded);
   }
 
   /** How much of the way round he is, from 0 to 1. */

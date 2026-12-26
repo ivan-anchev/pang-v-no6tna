@@ -6,7 +6,7 @@ import type { Fold } from '../../../character/outfit/pushed-up';
 import { mixWeights } from '../../../character/rig/skinning';
 import { BIND_JOINTS } from '../../../character/rig/skeleton';
 import { clamp, length, lerp, smin, smoothstep, taperedCapsule, type Vec3 } from '../../../geometry/sdf';
-import { BODY } from '../body/build';
+import { BODY, UNDER_CLOTHES } from '../body/build';
 import { aboveCollar } from './collar';
 import { LEFT_SLEEVE, ROLL_END, ROLL_SLANT } from './sleeves';
 import { NECK } from '../head-seat';
@@ -69,13 +69,13 @@ function torso(x: number, y: number, z: number): number {
   d = smin(d, taperedCapsule(x, y, z, 0, 1.17, 0.021, 0.071, 1.17, 0.015, 0.115, 0.111), 0.08);
   d = smin(d, taperedCapsule(x, y, z, 0, 1.05, 0.025, 0.076, 1.05, 0.015, 0.121, 0.115), 0.07);
   d = smin(d, taperedCapsule(x, y, z, 0, 0.88, 0.024, 0.093, 0.88, 0.012, 0.135, 0.13), 0.06);
-  return smin(d, taperedCapsule(x, y, z, 0.045, 1.492, -0.034, 0.17, 1.448, -0.015, 0.051, 0.067), 0.05);
+  return smin(d, taperedCapsule(x, y, z, 0.045, 1.492, -0.034, 0.17, 1.436, -0.013, 0.051, 0.063), 0.05);
 }
 
 /** A loose sleeve widens towards its hem; a rolled one is pulled tight over the shoulder. */
 function sleeve(x: number, y: number, z: number, ofLeft: boolean): number {
   const [top, bottom] = ofLeft ? [0.065, 0.067] : [0.064, 0.058];
-  return taperedCapsule(x, y, z, 0.165, 1.44, -0.014, ELBOW[0], ELBOW[1], ELBOW[2], top, bottom);
+  return taperedCapsule(x, y, z, 0.165, 1.432, -0.013, ELBOW[0], ELBOW[1], ELBOW[2], top, bottom);
 }
 
 /** Distance past the seam a sleeve is set in with. */
@@ -96,7 +96,7 @@ const FOLDS: readonly Fold[] = [
 ];
 
 export const T_SHIRT: GarmentPattern = {
-  body: BODY,
+  body: UNDER_CLOTHES,
   shape: (x, y, z) => smin(smin(torso(Math.abs(x), y, z), sleeve(Math.abs(x), y, z, x > 0), 0.032), neckline(x, y, z) + Math.max(0, 1.45 - y), 0.012),
   mesh: 0.0084,
   bounds: { min: [-0.5, 0.8, -0.22], max: [0.62, 1.63, 0.22] },
@@ -113,6 +113,7 @@ export const T_SHIRT: GarmentPattern = {
     const onShoulders = smoothstep(1.42, 1.48, y) * smoothstep(0.1, 0, downSleeve(x, y, z));
     return lerp(lerp(0.018, 0.04, smoothstep(1.4, 1.0, y)), 0.008, onShoulders);
   },
+  strays: 0.18,
   tucked: () => 0,
   // Any wider, and the side turned in would come through such thin cloth where it ripples.
   hem: () => 0.35,
