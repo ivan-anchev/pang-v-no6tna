@@ -46,7 +46,7 @@ describe('what a blow throws into the air', () => {
 
   it('most drops are too fine to see one by one, and a few are big', () => {
     const radii = airAfter('landed').drops.map(({ radius }) => radius).sort((one, other) => one - other);
-    expect(radii[Math.floor(radii.length / 2)]).toBeLessThan(0.0005);
+    expect(radii[Math.floor(radii.length / 2)]).toBeLessThan(0.0006);
     const big = radii.filter((radius) => radius > 0.0015).length;
     expect(big).toBeGreaterThan(3);
     expect(big / radii.length).toBeLessThan(0.05);

@@ -24,9 +24,9 @@ const CHAFF: PuffLook = {
 /** The water a blow throws off a face: drops, of a man who is dry and how many more of one who is wet through, threads that break up, puffs of mist, and how fast the fastest go, in metres a second. */
 interface Splash { dry: number; wet: number; threads: number; mist: number; speed: number }
 const SPLASH: Record<Force | 'last', Splash> = {
-  light: { dry: 900, wet: 300, threads: 10, mist: 5, speed: 6 },
+  light: { dry: 1100, wet: 300, threads: 12, mist: 5, speed: 7 },
   medium: { dry: 1300, wet: 400, threads: 20, mist: 8, speed: 8 },
-  heavy: { dry: 2700, wet: 700, threads: 36, mist: 12, speed: 10 },
+  heavy: { dry: 3000, wet: 700, threads: 38, mist: 12, speed: 10 },
   last: { dry: 3300, wet: 700, threads: 48, mist: 18, speed: 11.5 },
 };
 /** What one to his body or his legs beats out of his clothes: puffs of haze, fibres, the little sweat it shakes off him, and how fast they go. */
@@ -62,7 +62,7 @@ const NEARER = 0.1;
 /** What comes out of cloth slides along it, and goes on with the blow by so much of that. */
 const GOES_ON = 0.45;
 /** So much of the way from its own colour to white is what comes out of cloth. */
-const PALER = 0.4;
+const PALER = 0.22;
 
 /** What a blow throws into the air where it lands: sweat and spit off a face, haze and fibres out of clothes, and next to nothing off a guard. */
 export class Bursts {
