@@ -12,7 +12,6 @@ import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
 import type { Ending, MoveSet } from './motion/move-set';
 import type { Blow } from './motion/range';
-import { Tremor } from './motion/tremor';
 import type { Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
@@ -77,7 +76,6 @@ export class Figure implements Combatant {
   private readonly targets: readonly TargetPart[];
   private readonly shutGuard: readonly TargetPart[];
   private readonly lungs = new Lungs();
-  private readonly tremor = new Tremor();
   private readonly blows = new Map<Facing, Record<Blow, Blows>>();
   private faces: Facing;
   /** Where along the stage he would be if he hadn't gone forward or back, in metres. */
@@ -188,7 +186,7 @@ export class Figure implements Combatant {
   }
 
   get pose(): Pose {
-    this.isPosed ??= this.tremor.apply(this.animator.pose());
+    this.isPosed ??= this.animator.pose();
     return this.isPosed;
   }
 
@@ -371,7 +369,6 @@ export class Figure implements Combatant {
   }
 
   advance(seconds: number): void {
-    this.tremor.stop();
     this.animator.advance(seconds);
     this.hurtBy &&= { ...this.hurtBy, ago: this.hurtBy.ago + seconds };
     this.turnsFor = Math.max(0, this.turnsFor - seconds);
@@ -409,15 +406,9 @@ export class Figure implements Combatant {
     this.hasMoved();
   }
 
-  wait(seconds: number): void {
-    this.tremor.wait(seconds);
-    this.hasMoved();
-  }
-
   take({ zone, force, height, way }: Hit, effect: Effect): void {
     const blow = { zone, force, height, way: this.asHisPosesSee(way) };
     this.animator.take(blow, effect);
-    this.tremor.start(force, blow.way);
     this.hurtBy = effect.kind === 'guards' ? null : { zone, force, way: this.asHeFeels(way), ago: 0, isOut: effect.kind === 'beaten' };
     this.hasMoved();
   }

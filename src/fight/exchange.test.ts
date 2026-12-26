@@ -119,7 +119,7 @@ it('counts the zone it reaches first when it goes through two', () => {
       return { targets: man.presence.targets.map((target) => (target.zone === 'head' ? { ...target, shape: ball([0.8, 1.45, 0], 0.12) } : target)), canBeHit: true, strike: null };
     },
     isStriking: false,
-    advance: man.advance, takeBack: man.takeBack, land: man.land, wait: man.wait, take: man.take,
+    advance: man.advance, takeBack: man.takeBack, land: man.land, take: man.take,
   };
   const hits: Hit[] = [];
   const exchange = new Exchange([new Dummy(0, 1, [punch()]), leaning], noting(hits));

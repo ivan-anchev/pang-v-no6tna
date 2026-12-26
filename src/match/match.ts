@@ -30,6 +30,8 @@ export interface Blow extends Hit {
   inARow: number;
   /** How long it holds both of them where it landed, in seconds. */
   held: number;
+  /** Whether there is more to it than to others as hard, so that the picture makes more of it. */
+  big: boolean;
 }
 
 /** What a match shows of itself to players, cameras and screens. */
@@ -182,7 +184,7 @@ export class Match implements MatchView {
     this.health[on] -= damage;
     this.men[on].tire(Math.max(0, 1 - this.health[on] / WEARY_FROM));
     this.inARow[on] = guarded ? 0 : further + 1;
-    const blow: Blow = { ...hit, damage, guarded, inARow: this.inARow[on], held: FREEZE[force] };
+    const blow: Blow = { ...hit, damage, guarded, inARow: this.inARow[on], held: FREEZE[force], big: false };
     this.blows.push(blow);
     this.tell({ what: guarded ? 'guarded' : 'landed', ...blow });
     const shoves = !guarded && force === 'light' && blow.inARow >= STRING;

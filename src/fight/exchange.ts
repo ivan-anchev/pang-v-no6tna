@@ -24,8 +24,6 @@ export interface Combatant {
   advance: (seconds: number) => void;
   /** Undoes the end of the last `advance`: no more than all of it. */
   takeBack: (seconds: number) => void;
-  /** Time goes by while a blow holds him where he is. */
-  wait: (seconds: number) => void;
   /** A blow of his has landed, and did that to the other man. */
   land: (effect: Effect) => void;
   /** He has been hit. */
@@ -55,7 +53,6 @@ export class Exchange {
       const still = Math.min(this.frozen, left);
       this.frozen -= still;
       left -= still;
-      if (still > 0) for (const man of this.men) man.wait(still);
       if (left <= 1e-9) break;
       const step = left / Math.ceil(left / LOOK - 1e-6);
       const went = this.step(step);
