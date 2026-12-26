@@ -55,8 +55,6 @@ type Going =
   | { on: 'opening' }
   /** `time` is how long nobody has asked for anything. */
   | { on: 'choosing'; time: number }
-  /** The camera is on its way to the fight. */
-  | { on: 'arriving'; time: number }
   | { on: 'fighting'; standstill: Standstill | null }
   | { on: 'result'; overlay: Overlay };
 
@@ -68,7 +66,7 @@ export class Game {
   private readonly menuPads = new MenuPads();
   private readonly setup: Setup = { players: 'one', strength: 'medium', plays: 0 };
   private readonly first: FirstScreen;
-  private readonly fight = new FightScreen(ROSTER);
+  private readonly fight: FightScreen;
   private readonly film: TitleFilm;
   private going: Going = { on: 'opening' };
   private match: Match;
@@ -79,6 +77,7 @@ export class Game {
   private constructor(private readonly arena: Arena, private readonly camera: MatchCamera, private readonly screen: Screen, private readonly sound: Sound) {
     this.match = this.newMatch();
     this.film = new TitleFilm(this.figures, () => this.arena.settle());
+    this.fight = new FightScreen(ROSTER, this.setup, camera.camera);
     this.first = new FirstScreen(this.setup, () => this.start(), (corner) => this.film.lookAt(corner));
     this.listen();
   }
@@ -87,10 +86,10 @@ export class Game {
   static async open(renderer: WebGPURenderer, screen: Screen): Promise<void> {
     const ready = new Readiness((share, step) => screen.showLoading(share, step));
     const place = await usualPlace(ROSTER.length).load();
-    const camera = new MatchCamera(place.filming);
+    const standsStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const camera = new MatchCamera(place.filming, standsStill);
     camera.film(towerAt(0));
     const venue = await Venue.open(renderer, camera, place, ready);
-    const standsStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const overture = new Overture(venue, camera, standsStill);
     renderer.setAnimationLoop((now) => overture.show(now));
     screen.liftStill();
@@ -114,33 +113,45 @@ export class Game {
   /** The men stand ready, and nobody has started. */
   private toFirstScreen(): void {
     this.match = this.newMatch();
-    this.arena.showFight(this.match, 0);
+    this.arena.showFight(this.match, 0, 0);
     this.film.rest();
     this.first.goToStart();
     this.going = { on: 'choosing', time: 0 };
     this.screen.show('first', this.first.node);
   }
 
+  /** Both men show themselves before the first round. */
   private start(): void {
-    this.match = this.newMatch();
+    this.match = this.newMatch('entrances');
     this.arena.settle();
-    this.camera.leave();
-    this.going = { on: 'arriving', time: 0 };
-    this.screen.show('arriving');
+    this.screen.openFromDark();
+    this.beginFight();
   }
 
   private beginFight(): void {
-    for (const keyboard of this.keyboards) keyboard.letGo();
-    for (const pad of this.pads) pad.takePresses();
+    this.letGoOfKeys();
     this.going = { on: 'fighting', standstill: null };
     this.steps = new Steps();
     this.camera.settle(this.figures);
     this.screen.show('fight', this.fight.node);
   }
 
-  private newMatch(): Match {
+  private newMatch(opens?: 'entrances'): Match {
     this.shownRound = 0;
-    return new Match(this.figures, this.players(), this.arena.floor);
+    return new Match(this.figures, this.players(), this.arena.floor, opens);
+  }
+
+  private skipEntrances(): void {
+    if (this.match.phase.name !== 'entering') return;
+    this.match.skipEntrances();
+    this.takePlaces();
+    this.letGoOfKeys();
+  }
+
+  /** Nothing that was pressed before counts any more. */
+  private letGoOfKeys(): void {
+    for (const keyboard of this.keyboards) keyboard.letGo();
+    for (const pad of this.pads) pad.takePresses();
   }
 
   /** Who plays each man. Alone, a player has both halves of the keyboard and either gamepad. */
@@ -186,11 +197,6 @@ export class Game {
         going.time += seconds;
         if (going.time > PLAYS_AGAIN_AFTER) this.openWithFilm();
         break;
-      case 'arriving':
-        this.idle(seconds);
-        going.time += seconds;
-        if (this.camera.arrive(this.figures, going.time)) this.beginFight();
-        break;
       case 'fighting':
         if (going.standstill) {
           this.standStill(going.standstill, seconds);
@@ -225,7 +231,7 @@ export class Game {
     for (let steps = this.steps.take(seconds); steps > 0; steps--) moved += this.match.step();
     if (this.shownRound !== this.match.round) this.takePlaces();
     this.arena.show(moved);
-    this.arena.showFight(this.match, moved);
+    this.arena.showFight(this.match, moved, seconds * this.match.pace);
     this.camera.follow(this.figures, this.match, seconds);
     this.fight.show(this.match, seconds);
     this.sound.follow(this.match, seconds, this.arena.tired);
@@ -290,18 +296,20 @@ export class Game {
   private hearMenu(move: MenuMove): void {
     const { going } = this;
     if (going.on === 'opening') return this.toFirstScreen();
-    if (going.on === 'arriving') return this.beginFight();
     if (going.on === 'choosing') {
       going.time = 0;
       this.first.move(move);
     } else if (going.on === 'result') going.overlay.move(move);
     else if (!going.standstill) {
       if (move === 'back') this.pause();
+      else this.skipEntrances();
     } else if (!going.standstill.isOver) going.standstill.overlay.move(move);
   }
 
-  private skipFilm(): void {
+  /** Any key takes them past what there is only to watch. */
+  private skip(): void {
     if (this.going.on === 'opening') this.toFirstScreen();
+    if (this.going.on === 'fighting' && !this.going.standstill) this.skipEntrances();
   }
 
   private turnSoundOffOrOn(): void {
@@ -320,11 +328,11 @@ export class Game {
       if (type !== 'keydown' || event.repeat) return;
       if (event.code === MUTES) return this.turnSoundOffOrOn();
       if (move) this.hearMenu(move);
-      else this.skipFilm();
+      else this.skip();
     };
     addEventListener('keydown', hear);
     addEventListener('keyup', hear);
-    addEventListener('pointerdown', () => this.skipFilm());
+    addEventListener('pointerdown', () => this.skip());
     addEventListener('blur', () => this.keyboards.forEach((keyboard) => keyboard.letGo()));
     document.addEventListener('visibilitychange', () => document.hidden && this.pause());
   }

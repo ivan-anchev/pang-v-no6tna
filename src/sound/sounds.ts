@@ -1,4 +1,3 @@
-import type { Force } from '../fight/presence';
 
 /** Whose voice, steps and smoke are heard. */
 export type Man = 'xiao-pang' | 'no6tna';
@@ -10,10 +9,13 @@ export type Struck = 'face' | 'body' | 'legs' | 'guard';
 export const CALLS = ['say-round-one', 'say-round-two', 'say-round-three', 'say-fight', 'say-knock-out', 'say-time', 'say-draw'] as const;
 export type Call = (typeof CALLS)[number];
 
+/** How hard a blow sounds. */
+export type Weight = 'light' | 'heavy';
+
 /** Every sound there is, by the name its takes have in `takes/`. */
 export type Sound =
-  | `${Struck}-${Force}` | 'last-blow'
-  | 'swing-light' | 'swing-heavy' | 'swing-leg' | 'cloth'
+  | `${Struck | 'swing'}-${Weight}` | 'last-blow'
+  | 'swing-leg' | 'cloth'
   | `step-${Man}` | 'push-off' | 'landing' | 'fall-body' | 'fall-limb'
   | `${'effort' | 'pain' | 'out' | 'laugh' | 'breath'}-${Man}`
   | 'click-xiao-pang' | `${'draw' | 'smoke'}-${Man}`

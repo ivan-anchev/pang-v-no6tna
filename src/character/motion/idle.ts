@@ -82,6 +82,11 @@ export class Idling {
     this.isEasy = easy;
   }
 
+  /** Has him out of standing about at once, for what takes him from there itself. */
+  standReady(): void {
+    [this.isEasy, this.easing] = [false, 0];
+  }
+
   seek(time: number, striking: boolean): void {
     this.shows = this.weariness;
     this.easing = this.isEasy ? 1 : 0;

@@ -6,7 +6,7 @@ import { addPose, mixed, type PartialPose, type Pose } from '../rig/pose';
 import { backOnChest, seenFromChest } from './on-chest';
 
 /** How much of his balance a blow costs him. */
-const COSTS: Record<Force, number> = { light: 0.5, heavy: 0.95 };
+const COSTS: Record<Force, number> = { light: 0.5, medium: 0.8, heavy: 0.95 };
 /** How soon after a blow he starts to sway from it, and how long until most of that is over, in seconds. */
 const SWAYS = { after: 0.22, for: 0.62 };
 /** How often he rocks back and forth meanwhile, a second. */

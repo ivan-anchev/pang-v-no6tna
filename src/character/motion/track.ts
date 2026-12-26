@@ -66,6 +66,9 @@ export function createRecoil(base: Pose, duration: number, keys: readonly Key[],
   return playing(base, duration, travel, (channel) => courses[channel] ?? throughKeys(valuesOf(channel, framed)));
 }
 
+/** `move` from a moment of it on. */
+export const startingAt = (move: Move, moment: number): Move => ({ ...move, duration: move.duration - moment, sample: (time) => move.sample(time + moment) });
+
 /** `move` up to a moment of it, and him as he is by then ever after. */
 export const stayingAt = <Kind extends Move>(move: Kind, moment: number): Kind => ({ ...move, duration: Infinity, sample: (time) => move.sample(Math.min(time, moment)) });
 

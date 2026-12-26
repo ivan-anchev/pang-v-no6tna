@@ -1,5 +1,4 @@
 import { Vector3 } from 'three';
-import type { Force } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { BodyPart } from './body/body-part';
 import { LEADING_FOOT, postureFacing, type Facing } from './facing';
@@ -7,6 +6,7 @@ import { AT_REST, Animator, type Moment } from './motion/animator';
 import type { Act, Stance } from './motion/act';
 import type { Underway } from './motion/hands';
 import type { MoveSet } from './motion/move-set';
+import type { Blow } from './motion/range';
 import { strikeWindow, type StrikeCourse } from './motion/strike-window';
 import type { Rig } from './rig/rig';
 import { BIND_JOINTS, type BoneName, type Finger, type Side } from './rig/skeleton';
@@ -45,7 +45,7 @@ const HELD: Record<Stance, (time: number) => Partial<Moment>> = {
  * Works out from his moves what each of his blows lands with and when it is on its way, when he faces one way. That takes a
  * while, so it stops after each one for whoever has something better to do. The rig is left in one of them.
  */
-export function* blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: readonly BodyPart[]): Generator<void, Record<Force, Blows>> {
+export function* blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: readonly BodyPart[]): Generator<void, Record<Blow, Blows>> {
   const animator = new Animator(moves);
   const take = (moment: Moment) => {
     animator.seek(moment);
@@ -53,7 +53,7 @@ export function* blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: rea
   };
   // His fist is as big as it is in his guard, even if he has just opened it for something.
   take(AT_REST);
-  function* blows(force: Force): Generator<void, Blows> {
+  function* blows(force: Blow): Generator<void, Blows> {
     const parts = moves.strikesWith[force] === 'fist' ? fist(rig, rig.guards === 'L' ? 'R' : 'L') : leg(body, LEADING_FOOT[facing] === 'L' ? 'R' : 'L');
     const { bone, to } = parts.at(-1)!;
     const reachIn = (turn: number, stance: Stance) => (time: number) => {

@@ -1,9 +1,10 @@
-import { Vector3, type BufferGeometry, type Mesh, type Object3D } from 'three';
+import { Vector3 } from 'three';
 import { If, Fn, attribute, cross, dFdx, dFdy, float, length, mix, normalize, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
-import type { MeshPhysicalNodeMaterial, Node } from 'three/webgpu';
+import type { Node } from 'three/webgpu';
 import type { Fighter } from '../character';
 import { valueNoise } from '../character/materials/surface';
 import type { Zone } from '../fight/presence';
+import { clothOf } from './cloth-of';
 
 /** The dust of the paving, as it lies in cloth, and the most of the cloth's own colour that it ever takes. */
 const DUST = vec3(0.4, 0.375, 0.34);
@@ -22,7 +23,7 @@ export class Scuffs {
   private readonly taken = uniform(new Vector3());
 
   constructor(fighter: Fighter) {
-    for (const material of clothOf(fighter.object)) {
+    for (const material of new Set(clothOf(fighter).map((garment) => garment.material))) {
       const plain = material.colorNode as Node<'vec4'>;
       material.colorNode = vec4(mix(plain.rgb, DUST, scuffed(this.taken)), plain.a);
     }
@@ -55,12 +56,3 @@ const scuffed = Fn(([taken]: [Node<'vec3'>]) => {
   });
   return covers;
 });
-
-function clothOf(object: Object3D): Set<MeshPhysicalNodeMaterial> {
-  const found = new Set<MeshPhysicalNodeMaterial>();
-  object.traverse((part) => {
-    const { geometry, material } = part as Mesh<BufferGeometry, MeshPhysicalNodeMaterial>;
-    if (geometry?.hasAttribute('aCloth') && material.colorNode) found.add(material);
-  });
-  return found;
-}

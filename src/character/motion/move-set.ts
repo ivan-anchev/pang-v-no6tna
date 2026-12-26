@@ -1,8 +1,8 @@
-import type { Force } from '../../fight/presence';
 import type { Pose } from '../rig/pose';
 import type { Act, Stance } from './act';
 import type { Step } from './box-step';
 import type { Idle } from './idle';
+import type { Blow } from './range';
 import type { Reels } from './reel';
 import type { Stride } from './stride';
 import type { Move } from './track';
@@ -35,6 +35,7 @@ export interface Leap extends Flight {
   arms: Act;
 }
 
+
 /** Everything a fighter does, in his own way. Every move starts and ends in his guard. */
 export interface MoveSet {
   guard: Pose;
@@ -52,9 +53,11 @@ export interface MoveSet {
   leap?: Leap;
   acts: Record<ActName, Combination>;
   /** What each of his blows lands with: his free fist, or the leg behind him. */
-  strikesWith: Record<Force, 'fist' | 'leg'>;
+  strikesWith: Record<Blow, 'fist' | 'leg'>;
   /** How he takes a blow. */
   reels: Reels;
   /** What he does once a round is his, and once it is lost without his being knocked out. Each ends in a pose he keeps. */
   endings: Record<Ending, Move>;
+  /** How he comes to a match, from standing about to his guard. */
+  entrance: Move;
 }

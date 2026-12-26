@@ -27,7 +27,7 @@ try {
   const page = await browser.newPage({ viewport: SIZE, reducedMotion: 'reduce' });
   await page.route('**/local-assets/**', () => {});
   await page.goto(server.resolvedUrls.local[0]);
-  await page.addStyleTag({ content: '.screen { visibility: hidden }' });
+  await page.addStyleTag({ content: '.screen, .whose-fight { visibility: hidden }' });
   // First it shows the picture there was before.
   await page.waitForSelector('.still', { state: 'attached' });
   await page.waitForSelector('.still', { state: 'detached', timeout: 60_000 });

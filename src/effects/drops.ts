@@ -1,90 +1,115 @@
-import { DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Vector3 } from 'three';
-import { MeshBasicNodeMaterial, type NodeMaterial } from 'three/webgpu';
-import { attribute, cameraPosition, cameraProjectionMatrix, cross, length, max, mix, normalize, positionGeometry, screenSize, sin, varying, vec3, vec4 } from 'three/tsl';
-import { movedFrom } from '../character/materials/moved-from';
+import { Vector3 } from 'three';
+import { cameraViewMatrix, float, mix, normalize, smoothstep, vec3, vec4 } from 'three/tsl';
+import type { Node } from 'three/webgpu';
+import { SUN } from '../stage/kostnitsa/taken';
+import { Slivers, type Spot } from './slivers';
 
-const MOST = 160;
-/** How fast they fall, in metres a second each second, and how quickly air stops them, per second: it is thick for something so small. */
-const [GRAVITY, DRAG] = [9.8, 1.9];
-/** For how long the camera's eye is open, in seconds. Something fast is as long in the picture as it flies in that. */
-const SHUTTER = 1 / 320;
-const LASTS = 0.9;
-/** The least half of one's thickness takes up on the screen, in pixels. Thinner ones would come and go between the pixels. */
-const LEAST_PIXELS = 0.6;
+const MOST = 5200;
+/** How fast they fall, in metres a second each second, and how quickly air stops one that is a millimetre thick, per second. It stops a finer one sooner. */
+const [GRAVITY, DRAG] = [9.8, 3.4];
+/** For how much of each picture the camera's eye is open. A drop is as long in the picture as it flies in that, so in slow motion it is a bead. */
+const SHUTTER = 0.2;
+/** How long the finest are to be seen, and the thickest, in seconds, and for how much of that they go on fading. */
+const LASTS = { fine: 0.2, thick: 0.55, fades: 0.45 };
+/** Between two beads of a thread there is this much of their thickness left, less and less until it breaks. Drawn out further than this, in metres, it breaks at once. */
+const [WAIST, STRETCHES] = [0.55, 0.022];
 
-interface Drop {
+/** How it starts out. Once it flies, its vectors are its own. */
+export interface Drop {
   at: Vector3;
+  /** In metres a second. */
   velocity: Vector3;
   /** Half as thick as it is, in metres. */
   radius: number;
-  age: number;
-  /** How it tumbles, and so when it catches the sun. */
+  /** From 0 to 1: how it is turned, and so how much of the sun it throws back. */
   seed: number;
 }
 
-/** Drops of sweat and spit in the air, each a few millimetres of water with the sun in it. */
+interface Flying extends Drop {
+  age: number;
+  /** How long it is to be seen, in seconds. */
+  life: number;
+  /** The next bead of the same thread, and how long that holds, in seconds. */
+  thread?: { next: Flying; holds: number };
+}
+
+/** Sweat and spit in the air: clear drops, most of them too fine to see one by one, and threads that break up into beads. */
 export class Drops {
-  readonly object: Mesh;
-  private drops: Drop[] = [];
-  private readonly geometry = new InstancedBufferGeometry();
-  private readonly placed = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
-  private readonly before = new InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
-  private readonly flies = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
+  readonly object = new Slivers(MOST, water);
+  private drops: Flying[] = [];
+  private readonly reach = new Vector3();
 
   constructor() {
-    const quad = new PlaneGeometry(2, 2);
-    this.geometry.setIndex(quad.getIndex());
-    for (const name of ['position', 'normal']) this.geometry.setAttribute(name, quad.getAttribute(name));
-    this.geometry.setAttribute('aDrop', this.placed);
-    this.geometry.setAttribute('aBefore', this.before);
-    this.geometry.setAttribute('aFlies', this.flies);
-    this.geometry.instanceCount = 0;
-    this.object = new Mesh(this.geometry, createDropMaterial());
-    this.object.frustumCulled = false;
+    this.object.name = 'sweat';
   }
 
-  add(at: Vector3, velocity: Vector3, radius: number, seed: number): void {
-    if (this.drops.length < MOST) this.drops.push({ at: at.clone(), velocity: velocity.clone(), radius, seed, age: 0 });
+  add(drop: Drop): void {
+    this.fly(drop);
+  }
+
+  /** Beads in a row that hang together for `holds` seconds. */
+  addThread(beads: readonly Drop[], holds: number): void {
+    beads.reduce<Flying | null>((last, bead) => {
+      const next = this.fly(bead);
+      // It breaks in one place after another.
+      if (last) last.thread = { next, holds: holds * (0.6 + 0.8 * bead.seed) };
+      return next;
+    }, null);
   }
 
   clear(): void {
     this.drops = [];
+    this.object.show(0);
   }
 
   /** Lets them fly for so many seconds, and has the next picture show them. */
   advance(seconds: number): void {
-    this.drops = this.drops.filter(({ at, age }) => at.y > 0 && age < LASTS);
-    this.drops.forEach((drop, i) => {
-      this.before.setXYZ(i, ...drop.at.toArray());
+    this.drops = this.drops.filter(({ at, age, life }) => at.y > 0 && age + seconds < life);
+    for (const drop of this.drops) {
       drop.age += seconds;
       drop.velocity.y -= GRAVITY * seconds;
-      drop.velocity.multiplyScalar(Math.exp(-DRAG * seconds));
+      drop.velocity.multiplyScalar(Math.exp((-DRAG * 0.0005 * seconds) / drop.radius));
       drop.at.addScaledVector(drop.velocity, seconds);
-      const { at, velocity, radius, seed, age } = drop;
-      this.placed.setXYZW(i, at.x, at.y, at.z, radius);
-      this.flies.setXYZW(i, velocity.x * SHUTTER, velocity.y * SHUTTER, velocity.z * SHUTTER, seed + age * 55);
+    }
+    this.drops.forEach((drop, i) => {
+      const { at, velocity, radius, seed, age, life, thread } = drop;
+      const holds = thread && age < thread.holds && at.distanceTo(thread.next.at) < STRETCHES;
+      if (holds) this.reach.subVectors(thread.next.at, at);
+      else this.reach.copy(velocity).multiplyScalar(seconds * SHUTTER);
+      const there = Math.min(1, (1 - age / life) / LASTS.fades);
+      this.object.put(i, at, this.reach, { radius, waist: holds ? WAIST * (1 - age / thread.holds) : 1, own: [seed, there, holds ? 0 : 1, 0] });
     });
-    for (const each of [this.placed, this.before, this.flies]) each.needsUpdate = true;
-    this.geometry.instanceCount = this.drops.length;
+    this.object.show(this.drops.length);
+  }
+
+  private fly({ at, velocity, radius, seed }: Drop): Flying {
+    const drop = { at, velocity, radius, seed, age: 0, life: Math.min(LASTS.thick, LASTS.fine + radius * 200) };
+    if (this.drops.length < MOST) this.drops.push(drop);
+    return drop;
   }
 }
 
-/** The shade a drop lets through, and the sun in it when it is turned the right way. */
-const WATER = { dull: [0.42, 0.46, 0.5], sunlit: [3.4, 3.2, 2.9] } as const;
+/** Clear water shows what is behind it, bent away round its edge, which so is darker. */
+const WATER = { shade: [0.1, 0.14, 0.2], middle: 0.06, edge: 0.75 } as const;
+/** The sun in it: one small hard glint where it is thrown back, and across from there the light that came through. */
+const [GLINT, THROUGH] = [[34, 32, 28], [1.5, 1.45, 1.35]] as const;
+/** What a drop shines with that is too small to have a glint of its own: every other one, and how much more one in many. The rest are only a little darker than what is behind them. */
+const TWINKLE = { half: 0.95, few: 7 };
+/** From how many pixels to how many half its thickness takes for the glint to be a spot of its own. */
+const SPOT_SHOWS = { from: 1, to: 2.4 };
 
-/** Slivers that face the camera, as long as each drop flies while its eye is open. */
-function createDropMaterial(): NodeMaterial {
-  const material = new MeshBasicNodeMaterial({ side: DoubleSide });
-  const [drop, before, flies] = [attribute('aDrop', 'vec4'), attribute('aBefore', 'vec3'), attribute('aFlies', 'vec4')];
-  const long = max(length(flies.xyz), 1e-5);
-  const along = flies.xyz.div(long);
-  const across = normalize(cross(along, cameraPosition.sub(drop.xyz)));
-  const corner = positionGeometry.xy;
-  const pixel = length(cameraPosition.sub(drop.xyz)).mul(2).div(cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y.mul(screenSize.y));
-  const radius = max(drop.w, pixel.mul(LEAST_PIXELS));
-  const shape = along.mul(corner.y.mul(radius.add(long.mul(0.5)))).add(across.mul(corner.x.mul(radius)));
-  material.positionNode = movedFrom(before.add(shape), drop.xyz.add(shape));
-  const glints = varying(sin(flies.w).mul(0.5).add(0.5).pow(3));
-  material.colorNode = mix(vec3(...WATER.dull), vec3(...WATER.sunlit), glints);
-  return material;
+function water({ facing, pixels, along, slender, own }: Spot): Node<'vec4'> {
+  const sun = cameraViewMatrix.transformDirection(vec3(...SUN.towards.toArray()));
+  const halfway = normalize(sun.add(vec3(0, 0, 1)));
+  const spot = smoothstep(0.972, 0.99, facing.dot(halfway));
+  const through = smoothstep(0.35, 0.8, facing.xy.dot(normalize(sun.xy).negate()));
+  const [seed, there, flies] = [own.x, own.y, own.z];
+  // What light there is of one that flies is spread over its way, most of it where it was half way.
+  const blurred = mix(float(1), along.mul(2).sub(1).pow(2).oneMinus().max(0.05).div(slender.mul(0.25).add(1)), flies.mul(smoothstep(0.3, 1.5, slender)));
+  // Few of the finest are turned so that they flash.
+  const flashes = seed.pow(9).mul(TWINKLE.few).add(smoothstep(0.35, 0.8, seed).mul(TWINKLE.half));
+  const alone = smoothstep(SPOT_SHOWS.from, SPOT_SHOWS.to, pixels);
+  const light = vec3(...GLINT).mul(spot).add(vec3(...THROUGH).mul(through)).mul(alone).add(vec3(1, 0.96, 0.88).mul(flashes.mul(alone.oneMinus())));
+  const hides = smoothstep(0.35, 1, facing.z.oneMinus()).mul(WATER.edge).add(WATER.middle);
+  return vec4(vec3(...WATER.shade).mul(hides).add(light), hides).mul(there).mul(blurred);
 }

@@ -4,7 +4,7 @@ import type { Facing } from '../character/facing';
 import { across } from '../fight/presence';
 import { MatchCamera } from '../game/match-camera';
 import type { Match } from '../match/match';
-import { AFTERMATH, FULL_HEALTH, STEP } from '../match/rules';
+import { AFTERMATH, FULL_HEALTH, KNOCKED_OUT, STEP } from '../match/rules';
 import { MEN, every, isAt, matchOf, playing, toRound, until, type Plays } from './matches';
 import type { Man } from './men';
 
@@ -21,6 +21,8 @@ const PLACES = [-3.2, 0, 3.2];
 const PICTURES = 60;
 /** How far his clothes and hair stand off him, in metres. */
 const DRESSED = 0.05;
+/** While time goes slow the camera is close up, and by so long after that it has stepped back again, in seconds. */
+const STEPS_BACK = 0.05;
 
 /** Films what comes after the last blow, from where a camera that had followed the fight stood, for as long as `watch` wants to see more. */
 function film(match: Match, watch: (seen: (man: Man) => { x: number; y: number }, time: number) => boolean) {
@@ -44,7 +46,7 @@ function film(match: Match, watch: (seen: (man: Man) => { x: number; y: number }
 describe.each(Object.entries(MEN))('%s knocks the other man out', (_, corner) => {
   describe.each(['left', 'right'] as const satisfies readonly Facing[])('from the %s', (side) => {
     describe.each(Object.keys(LAST_BLOWS))('with %s', (name) => {
-      it.each(PLACES)('%d m along the stage: both are in the picture from head to foot until he lies there', (middle) => {
+      it.each(PLACES)('%d m along the stage: neither is cut off at the side, and both are there from head to foot from when time picks up until he lies there', (middle) => {
         const { apart, blow, answer, aloft = false } = LAST_BLOWS[name]!;
         const match = matchOf(corner, playing(blow), answer && playing(answer));
         toRound(match, corner, { apart, side, middle });
@@ -62,7 +64,8 @@ describe.each(Object.entries(MEN))('%s knocks the other man out', (_, corner) =>
         let [furthest, high, lies] = [0, 0, Infinity];
         film(match, (seen, time) => {
           const all = match.men.map((man) => seen(man as Man));
-          [furthest, high] = [Math.max(furthest, ...all.map(({ x }) => x)), Math.max(high, ...all.map(({ y }) => y))];
+          furthest = Math.max(furthest, ...all.map(({ x }) => x));
+          if (time > KNOCKED_OUT.lasts + STEPS_BACK) high = Math.max(high, ...all.map(({ y }) => y));
           if (isDown()) lies = time;
           return lies === Infinity;
         });

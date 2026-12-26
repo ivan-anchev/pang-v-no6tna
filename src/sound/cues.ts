@@ -2,7 +2,7 @@ import type { Corner, Force, Pair, Zone } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { Happening } from '../match/happenings';
 import { CALLS as CALLED } from '../match/rules';
-import { CALLS, type Call, type Man, type Sound, type Struck } from './sounds';
+import { CALLS, type Call, type Man, type Sound, type Struck, type Weight } from './sounds';
 
 /** A sound to be heard: how loud, in decibels against how it was cut, how high, in how many seconds, and how far the music goes down for it, in decibels. */
 export type Cue = { sound: Sound | Call; level: number; pitch: number; after: number; ducks: number } & From;
@@ -22,12 +22,18 @@ const WEIGHT: Record<Man, { level: number; pitch: number }> = { 'xiao-pang': { l
 
 const STRUCK: Record<Zone, Struck> = { head: 'face', chest: 'body', belly: 'body', legs: 'legs' };
 
+/** What each blow sounds like, and how much quieter than that. */
+const SOUNDS: Record<Force, { as: Weight; level: number }> = { light: { as: 'light', level: 0 }, medium: { as: 'heavy', level: -3 }, heavy: { as: 'heavy', level: 0 } };
+
 /** How often he is heard as he throws one, and as one gets through to him. */
-const GRUNTS: Record<Force, number> = { light: 0.3, heavy: 0.95 };
-const CRIES: Record<Force, number> = { light: 0.4, heavy: 1 };
+const GRUNTS: Record<Force, number> = { light: 0.3, medium: 0.5, heavy: 0.95 };
+const CRIES: Record<Force, number> = { light: 0.4, medium: 0.8, heavy: 1 };
 
 /** How far the music makes room for a blow. */
-const DUCKS = { landed: { light: 0, heavy: -5 }, guarded: { light: 0, heavy: -2.5 }, last: -16 };
+const DUCKS = { landed: { light: 0, medium: -3, heavy: -5 }, guarded: { light: 0, medium: -1.5, heavy: -2.5 }, last: -16 };
+
+/** How much quieter than at the start of a fight the drum is as a man shows himself, and when he sets about it and has got there, in seconds. No6tna can be heard to flex his arm; Xiao Pang draws on his smoke. */
+const ENTERS = { drum: -6, moves: 0.3, shows: 0.85 };
 
 /** The winner has a laugh so long after the other man lies there, or the clock ran out. */
 const LAUGHS_AFTER = { knockout: 1, time: 1.3 };
@@ -75,14 +81,15 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
   switch (news.what) {
     case 'thrown': {
       const { by, force, with: limb } = news;
-      const swing = limb === 'leg' ? cue('swing-leg', at(news.at), { level: force === 'light' ? -5 : 0 }) : cue(`swing-${force}`, at(news.at));
+      const swing = limb === 'leg' ? cue('swing-leg', at(news.at), { level: force === 'light' ? -5 : 0 }) : cue(`swing-${SOUNDS[force].as}`, at(news.at));
       return [swing, cue('cloth', at(news.at)), ...(chance() < GRUNTS[force] ? [voiceOf(by, 'effort', { level: force === 'light' ? -5 : 0 })] : [])];
     }
     case 'landed': {
       const { on, force } = news;
-      return [cue(`${STRUCK[news.zone]}-${force}`, at(news.at), { ducks: DUCKS.landed[force] }), ...(chance() < CRIES[force] ? [voiceOf(on, 'pain', { level: force === 'light' ? -4 : 0, after: 0.03 })] : [])];
+      const { as, level } = SOUNDS[force];
+      return [cue(`${STRUCK[news.zone]}-${as}`, at(news.at), { level, ducks: DUCKS.landed[force] }), ...(chance() < CRIES[force] ? [voiceOf(on, 'pain', { level: force === 'light' ? -4 : 0, after: 0.03 })] : [])];
     }
-    case 'guarded': return [cue(`guard-${news.force}`, at(news.at), { ducks: DUCKS.guarded[news.force] })];
+    case 'guarded': return [cue(`guard-${SOUNDS[news.force].as}`, at(news.at), { level: SOUNDS[news.force].level, ducks: DUCKS.guarded[news.force] })];
     case 'knocked-out': return [cue('last-blow', { from: 'last-blow', at: news.at }, { ducks: DUCKS.last }), voiceOf(news.on, 'out', { after: 0.06 })];
     case 'stepped': return [cue(`step-${MEN[news.by]}`, at(news.at), { level: byForce(news.speed, 1.1) })];
     case 'jumped': return [cue('push-off', at(news.at)), voiceOf(news.by, 'effort', { level: -3 })];
@@ -96,6 +103,8 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
       return [cue(isTrunk ? 'fall-body' : 'fall-limb', at(news.at), { level: level + byForce(news.speed, isTrunk ? 2.2 : 2.6), pitch })];
     }
     case 'smoked': return [cue(`smoke-${MEN[news.by]}`, { from: 'stage', at: news.at, mouth: news.by })];
+    // A drum as his name comes up, and then whatever he does.
+    case 'entered': return [tell('call-fight', { level: ENTERS.drum }), cue('swing-leg', at(news.at), { level: ENTERS.drum }), cue('cloth', at(news.at), { after: ENTERS.moves }), ...(MEN[news.by] === 'no6tna' ? [voiceOf(news.by, 'effort', { after: ENTERS.shows, level: -5 })] : [])];
     case 'round-called': {
       const strikes = Array.from({ length: Math.min(news.round, STRIKES.most) }, (_, i) => tell('call-round', { after: i * STRIKES.apart }));
       const call = CALLS[news.round - 1];
