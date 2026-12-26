@@ -3,10 +3,10 @@ import { Fn, If, Loop, convertToTexture, float, mix, step, textureSize, uv, vec2
 import { GOLDEN } from './disc';
 
 /** How far from its middle a point behind the men spreads, for each metre and over the difference in one over the distance: the lens is this open. As a share of the picture's height, as are the others. */
-const OPENING = 0.043;
+const OPENING = 0.0287;
 /** A point that spreads this far still counts as sharp, and none gets wider than the second. */
-const SHARP = 0.0012;
-const WIDEST = 0.0045;
+const SHARP = 0.0008;
+const WIDEST = 0.003;
 /** What is drawn this far off, in metres, is the backdrop, whatever it shows. */
 const BACKDROP = 800;
 const TAPS = 16;
