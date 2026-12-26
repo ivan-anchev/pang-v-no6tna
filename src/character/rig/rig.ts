@@ -35,7 +35,7 @@ const SOLE = { heel: -0.075, tip: 0.165 };
 const BALL_HEIGHT = 0.03;
 
 /** How much of the way his guarding hand goes along with a shoulder that is further back, or further forward, than his poses have it. */
-const HAND_FOLLOWS = 0.55;
+const HAND_FOLLOWS = 0.4;
 
 interface FootPlacement {
   /** Which way it points. */

@@ -1,5 +1,6 @@
 import { lerp, type Vec3 } from '../../geometry/sdf';
-import { outOfStance, type Pose } from './pose';
+import { blend } from '../../geometry/vec';
+import { outOfStance, type PartialPose, type Pose } from './pose';
 
 /** How much of a turn thrown into a blow he keeps: little when the arm that throws it is in front already, and all of it, the other way, with a leg or in a fall. */
 const KEEPS_TURNING = { withAnArm: 0.15, outOfStance: -1 };
@@ -8,7 +9,8 @@ const NECK_TAKES = 0.45;
 
 /**
  * The same moment with his other foot in front: hips, trunk and feet the other way round, and his eyes still ahead.
- * What it says of his arms is left as it is: hang those from the pose it was made from. `guard` is how he stands ready.
+ * What it says of his arms is left as it is: hang those from the pose it was made from. With his weight on his free hand, his trunk stays over that one.
+ * `guard` is how he stands ready.
  */
 export function switchFeet(pose: Pose, guard: Pose): Pose {
   const [kicksLeft, kicksRight, fallen] = pose.kick;
@@ -19,18 +21,33 @@ export function switchFeet(pose: Pose, guard: Pose): Pose {
   const looks = pose.hipsTurn[1] + pose.torsoTurn[1] + pose.neckTurn[1] + pose.headTurn[1];
   const above = -looks - hipsYaw - torsoYaw;
   const { hips: [x, y, z] } = pose;
-  return {
-    ...pose,
+  const trunk = {
     hips: [-x, y, z],
     hipsTurn: [pose.hipsTurn[0], hipsYaw, -pose.hipsTurn[2]],
     torsoTurn: [pose.torsoTurn[0], torsoYaw, -pose.torsoTurn[2]],
     neckTurn: [pose.neckTurn[0], above * NECK_TAKES, -pose.neckTurn[2]],
     headTurn: [pose.headTurn[0], above * (1 - NECK_TAKES), -pose.headTurn[2]],
+  } satisfies PartialPose;
+  return {
+    ...pose,
+    ...overHisHand(trunk, pose),
     footL: acrossFrom(pose.footR),
     footR: acrossFrom(pose.footL),
     footTurnL: turnedAcross(pose.footTurnR),
     footTurnR: turnedAcross(pose.footTurnL),
     kick: [kicksRight, kicksLeft, fallen],
+  };
+}
+
+/** `trunk` as `pose` has it itself, as far as his weight is on his free hand. */
+function overHisHand(trunk: Pick<Pose, 'hips' | 'hipsTurn' | 'torsoTurn' | 'neckTurn' | 'headTurn'>, pose: Pose): typeof trunk {
+  const share = pose.openR[2];
+  return {
+    hips: blend(trunk.hips, pose.hips, share),
+    hipsTurn: blend(trunk.hipsTurn, pose.hipsTurn, share),
+    torsoTurn: blend(trunk.torsoTurn, pose.torsoTurn, share),
+    neckTurn: blend(trunk.neckTurn, pose.neckTurn, share),
+    headTurn: blend(trunk.headTurn, pose.headTurn, share),
   };
 }
 

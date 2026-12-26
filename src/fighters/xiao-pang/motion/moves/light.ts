@@ -10,14 +10,14 @@ import { CROUCHED, TUCKED } from './stances';
 /** A straight right into the other man's face: his shoulder turns in behind it, his back stays up, and his left hand stays home. */
 export const LIGHT_REACH: Pose = {
   ...GUARD,
-  hips: [0.01, 0.965, 0.045],
+  hips: [0.01, 0.955, 0.035],
   hipsTurn: [0.03, -0.05, 0],
   torsoTurn: [0.2, 0.6, 0],
   neckTurn: [0, -0.18, 0],
   headTurn: [-0.1, -0.25, 0],
   shoulderR: [0.02, 0.16, 0],
-  upperArmR: [0.95, 0.42, 0.7],
-  forearmR: [0.3, -0.9, 0],
+  upperArmR: [0.94, 0.34, 0.57],
+  forearmR: [0.33, -0.9, 0],
   handR: [0, 0, 0],
   shoulderL: [0.09, 0.01, 0],
   wristL: [0.14, 1.35, 0.375],
@@ -28,17 +28,17 @@ export const LIGHT_REACH: Pose = {
 /** Under the other man's guard into his belly: he sinks into his knees and puts his weight behind a bent arm. */
 export const BODY_REACH: Pose = {
   ...GUARD,
-  hips: [0.03, 0.89, 0.04],
+  hips: [0.03, 0.845, 0.12],
   hipsTurn: [0.12, -0.08, 0.03],
   torsoTurn: [0.37, 0.49, 0.05],
   neckTurn: [-0.1, -0.24, -0.03],
   headTurn: [-0.26, -0.26, -0.03],
   shoulderR: [0, 0.17, 0],
-  upperArmR: [1, -0.1, 0.9],
+  upperArmR: [1, -0.16, 0.9],
   forearmR: [0.65, 0.44, 0],
   handR: [0, 0, 0],
   shoulderL: [0.1, 0.05, 0],
-  wristL: [0.12, 1.32, 0.4],
+  wristL: [0.12, 1.32, 0.425],
   footTurnR: [0.55, -0.45, 0.1],
   face: [0.65, 0, 0],
 };
@@ -46,7 +46,7 @@ export const BODY_REACH: Pose = {
 /** Round the other man's guard into the side of his jaw, short and level, with all of his back in it. */
 export const HOOK_REACH: Pose = {
   ...GUARD,
-  hips: [0.03, 0.96, 0.08],
+  hips: [0.03, 0.96, 0.1],
   hipsTurn: [0.05, -0.02, -0.02],
   torsoTurn: [0.11, 0.74, 0],
   neckTurn: [0.02, -0.38, 0],
@@ -64,13 +64,13 @@ export const HOOK_REACH: Pose = {
 /** Down behind his guard he drives the fist straight out at belt height, chest over his front knee. */
 export const LOW_LIGHT_REACH: Pose = {
   ...CROUCHED,
-  hips: [0.01, 0.6, 0.0],
+  hips: [0.01, 0.6, 0.04],
   hipsTurn: [0.32, -0.15, 0],
   torsoTurn: [0.46, 0.42, 0],
   neckTurn: [-0.16, -0.12, 0],
   headTurn: [-0.32, -0.14, 0],
   shoulderR: [0.02, 0.16, 0],
-  upperArmR: [1.27, 0.32, 0.7],
+  upperArmR: [1.27, 0.42, 0.7],
   forearmR: [0.3, -0.9, 0],
   handR: [0, 0, 0],
   shoulderL: [0.1, -0.02, 0],
@@ -91,7 +91,7 @@ export const AIRBORNE_LIGHT_REACH: Pose = {
   forearmR: [0.18, -0.9, 0],
   handR: [0, 0, 0],
   shoulderL: [0.1, 0.05, 0],
-  wristL: [0.22, 1.57, 0.66],
+  wristL: [0.27, 1.49, 0.66],
   face: [0.6, 0, 0],
 };
 
@@ -106,7 +106,7 @@ const lightFrom = (base: Pose, reach: Pose, onTheWay: readonly Key[] = []) => {
 
 /** From his cheek to the other man's face and back, his fist stays on its own side of the other's guard. */
 const ON_ITS_SIDE: readonly Key[] = [
-  { time: 0.046, pose: { upperArmR: [1.14, -0.23, 0.6], forearmR: [1.33, -0.195, 0] } },
+  { time: 0.046, pose: { upperArmR: [1.2, -0.08, 0.6], forearmR: [1.33, -0.195, 0] } },
   { time: 0.076, pose: { upperArmR: [0.85, 0.255, 0.695], forearmR: [0.713, -0.017, 0] } },
   { time: 0.187, pose: { upperArmR: [1.22, 0.3, 0.67], forearmR: [0.7, 0.24, 0] } },
 ];

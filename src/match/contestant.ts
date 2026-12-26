@@ -1,4 +1,5 @@
 import type { Facing, Foot } from '../character/facing';
+import type { Ending } from '../character/motion/move-set';
 import type { Combatant } from '../fight/exchange';
 import type { Force, Height } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
@@ -20,9 +21,6 @@ export interface Orders {
 }
 
 export const NOTHING: Orders = { held: { walk: null, crouch: false }, presses: [] };
-
-/** How a man may end a round. */
-export type Ending = 'won' | 'lost';
 
 /** A man in a match. */
 export interface Contestant extends Combatant {

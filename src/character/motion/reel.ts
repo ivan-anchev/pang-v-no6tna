@@ -1,5 +1,5 @@
 import type { Effect } from '../../fight/exchange';
-import type { Force, Zone } from '../../fight/presence';
+import type { Force, Height, Zone } from '../../fight/presence';
 import type { Vec3 } from '../../geometry/sdf';
 import type { Channel, PartialPose, Pose } from '../rig/pose';
 import type { Stance } from './act';
@@ -17,6 +17,7 @@ type FallName = Extract<ReelName, 'sweep' | 'aloft' | `knockout-${string}`>;
 export interface Blow {
   zone: Zone;
   force: Force;
+  height: Height;
   /** The way it was going, one metre long, as his poses see it: to his left, up, and the way he faces. */
   way: Vec3;
 }
@@ -45,10 +46,11 @@ const THROWS: Record<Force, 'light' | 'heavy'> = { light: 'light', medium: 'heav
 
 const KNOCKED_OUT_BY = { head: 'knockout-high', chest: 'knockout-body', belly: 'knockout-body', legs: 'knockout-low' } as const satisfies Record<Zone, ReelName>;
 
-export function reelFrom(reels: Reels, { zone, force }: Blow, stance: Stance, effect: Effect['kind']): Reel {
+export function reelFrom(reels: Reels, { zone, force, height }: Blow, stance: Stance, effect: Effect['kind']): Reel {
   if (effect === 'beaten') return stance === 'airborne' ? reels['knockout-aloft'] : reels[KNOCKED_OUT_BY[zone]];
   if (effect === 'falls') return zone === 'legs' ? reels.sweep : reels.aloft;
-  if (stance === 'airborne') return reels.aloft;
+  // A heavy one from down there lifts him off his feet, if it doesn't take them away.
+  if (stance === 'airborne' || (effect === 'reels' && force === 'heavy' && height === 'low' && zone !== 'legs')) return reels.aloft;
   const thrown = THROWS[force];
   if (effect === 'guards') return reelNamed(reels, `shut-${thrown}`, stance);
   if (zone === 'legs') return reelNamed(reels, thrown === 'light' ? 'legs-light' : 'sweep', stance);

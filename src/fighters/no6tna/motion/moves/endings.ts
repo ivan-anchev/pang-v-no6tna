@@ -51,4 +51,28 @@ const lost: Move = stayingAt(createMove(GUARD, 6, [
   { time: 5.5, pose: { ...SPENT, neckTurn: [0.1, 0.2, 0], headTurn: [0.06, 0.12, -0.04] } },
 ]), 5.5);
 
-export const ENDINGS: Record<Ending, Move> = { won, lost };
+/** He had him: he walks it off on the spot, blowing hard, his free arm shaken out from the shoulder and his neck rolled loose for another go. */
+const BLOWS: PartialPose = { torsoTurn: [0.1, 0.04, 0.05], neckTurn: [0.1, 0.24, 0], headTurn: [0.02, 0.16, -0.04], shoulderL: [-0.03, 0.03, 0], shoulderR: [-0.03, 0.02, 0], mouth: [0, 0.6, 0.6], face: [0, 0.4, 0] };
+const BREATHES: PartialPose = { torsoTurn: [-0.07, 0.04, 0.07], neckTurn: [0, 0.24, -0.02], headTurn: [-0.12, 0.16, -0.05], shoulderL: [0.09, -0.02, 0], shoulderR: [0.1, -0.04, 0], mouth: [0, 0.5, 0], face: [0.1, 0.6, 0] };
+const ON_FRONT_FOOT: PartialPose = { hips: [0.05, 0.965, 0.04], hipsTurn: [-0.02, -0.44, 0.05] };
+const ON_BACK_FOOT: PartialPose = { hips: [-0.05, 0.965, -0.09], hipsTurn: [-0.02, -0.54, -0.05] };
+const drawn: Move = stayingAt(createMove(GUARD, 5.4, [
+  { time: 0.4, pose: { ...AT_EASE, ...ON_BACK_FOOT, ...BREATHES } },
+  { time: 0.85, pose: { ...AT_EASE, ...ON_BACK_FOOT, ...BLOWS } },
+  { time: 1.3, pose: { ...AT_EASE, ...ON_FRONT_FOOT, ...BREATHES } },
+  // The arm hangs, and he shakes it from the shoulder down.
+  { time: 1.65, pose: { ...AT_EASE, ...ON_FRONT_FOOT, ...BLOWS, upperArmR: [0.5, -1.05, 0.1], forearmR: [0.5, 0.7, 0] } },
+  { time: 1.8, pose: { shoulderR: [0.06, 0.06, 0], upperArmR: [0.62, -1.12, 0.6], forearmR: [0.25, 0.1, 0], handR: [0.4, 0, 0], openR: [1, 0, 0] } },
+  { time: 1.95, pose: { shoulderR: [-0.04, 0, 0], upperArmR: [0.42, -1.02, -0.1], forearmR: [0.5, 0.9, 0], handR: [-0.4, 0, 0] } },
+  { time: 2.1, pose: { shoulderR: [0.05, 0.05, 0], upperArmR: [0.6, -1.12, 0.55], forearmR: [0.25, 0.1, 0], handR: [0.35, 0, 0] } },
+  { time: 2.3, pose: { ...AT_EASE, ...ON_BACK_FOOT, ...BREATHES } },
+  // Round with his neck.
+  { time: 2.75, pose: { ...AT_EASE, ...ON_BACK_FOOT, neckTurn: [0.12, 0.2, 0.2], headTurn: [0.08, 0.14, 0.2], shoulderR: [0.05, 0, 0] } },
+  { time: 3.1, pose: { neckTurn: [0.24, 0.2, 0], headTurn: [0.18, 0.14, 0], mouth: [0, 0.3, 0.3] } },
+  { time: 3.45, pose: { ...AT_EASE, ...ON_FRONT_FOOT, neckTurn: [0.1, 0.22, -0.2], headTurn: [0.04, 0.14, -0.2] } },
+  { time: 4, pose: { ...AT_EASE, ...ON_FRONT_FOOT, ...BREATHES } },
+  { time: 4.5, pose: { ...AT_EASE, ...ON_BACK_FOOT, ...BLOWS, mouth: [0, 0.3, 0.2] } },
+  { time: 5, pose: AT_EASE },
+]), 5);
+
+export const ENDINGS: Record<Ending, Move> = { won, lost, drawn };

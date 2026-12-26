@@ -259,8 +259,8 @@ export class Figure implements Combatant {
   /** Where he can be hit and what he strikes with, as he is posed. */
   get presence(): Presence {
     const placed = this.placing();
-    const targets = this.animator.isShut ? [...this.targets, ...this.shutGuard] : this.targets;
-    return { targets: targets.map(({ zone, part }) => ({ zone, shape: placed(part) })), canBeHit: !this.animator.isDown, strike: this.strikeAs(placed) };
+    const targets = [...this.targets, ...(this.animator.isShut ? this.shutGuard : [])].map(({ zone, part }) => ({ zone, shape: placed(part) }));
+    return { targets, canBeHit: !this.animator.isDown, strike: this.strikeAs(placed) };
   }
 
   /** Where he can be hit as he stands ready in the middle of the stage, and as he crouches there. He is left like that. */
@@ -383,8 +383,8 @@ export class Figure implements Combatant {
     this.hasMoved();
   }
 
-  take({ zone, force, way }: Hit, effect: Effect): void {
-    this.animator.take({ zone, force, way: this.asHisPosesSee(way) }, effect);
+  take({ zone, force, height, way }: Hit, effect: Effect): void {
+    this.animator.take({ zone, force, height, way: this.asHisPosesSee(way) }, effect);
     this.hurtBy = effect.kind === 'guards' ? null : { zone, force, way: this.asHeFeels(way), ago: 0, isOut: effect.kind === 'beaten' };
     this.hasMoved();
   }

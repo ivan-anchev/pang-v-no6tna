@@ -24,10 +24,10 @@ export interface Blows {
 /** When a blow that far into his combination is on its way. */
 export const courseOf = ({ when }: Blows, { turn, stance }: Pick<Underway, 'turn' | 'stance'>): StrikeCourse => when[turn % when.length]![stance];
 
-/** How thick a fist is round the line from the wrist to its front and round its knuckles, and a shoe round its sole, in metres. Both are given a finger's breadth more than they have, as a blow that all but touches should land. */
-const FIST = 0.028;
-const KNUCKLES = 0.024;
-const SHOE = 0.06;
+/** How thick a fist is round the line from the wrist to its front and round its knuckles, and a shoe round its sole, in metres. No more than they have: he is held where a blow lands, for everyone to see that it touches. */
+const FIST = 0.018;
+const KNUCKLES = 0.014;
+const SHOE = 0.05;
 /** How high the middle of its front is, in the bind pose. */
 const MID_SHOE = 0.045;
 
@@ -61,12 +61,14 @@ export function* blowsFacing(facing: Facing, rig: Rig, moves: MoveSet, body: rea
       return stretch(new Vector3(...to).applyMatrix4(rig.carriedBy(bone)), new Vector3().setFromMatrixPosition(rig.placement('hips')));
     };
     // Once he has landed, a strike from the air is over.
-    const lasts = (act: Act, stance: Stance) => Math.min(act[stance].duration, stance === 'airborne' ? moves.jump.lands - ALOFT_FOR : Infinity);
+    const lasts = (act: Act, stance: Stance) => Math.min(act[stance].spentBy ?? act[stance].duration, stance === 'airborne' ? moves.jump.lands - ALOFT_FOR : Infinity);
     const when: Blows['when'][number][] = [];
     for (const [turn, act] of moves.acts[force].entries()) {
       const courses: Partial<Record<Stance, StrikeCourse>> = {};
       for (const stance of STANCES) {
-        courses[stance] = strikeWindow(reachIn(turn, stance), lasts(act, stance));
+        const course = strikeWindow(reachIn(turn, stance), lasts(act, stance));
+        // One that comes down on him goes on doing so after it is as far out as it gets.
+        courses[stance] = { ...course, until: act[stance].spentBy ?? course.until };
         yield;
       }
       when.push(courses as Record<Stance, StrikeCourse>);

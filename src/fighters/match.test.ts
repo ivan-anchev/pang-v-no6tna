@@ -78,7 +78,7 @@ describe.each(CORNERS)('%s', (_, corner) => {
 
   describe.each(SIDES)('from the %s of the other man', (side) => {
     /** What a blow of his does to the other man, who does `answer` meanwhile. */
-    const strike = (blow: (time: number) => Plays, answer?: (time: number) => Plays, apart = 1.02) => {
+    const strike = (blow: (time: number) => Plays, answer?: (time: number) => Plays, apart = 1.1) => {
       const match = matchOf(corner, playing(blow), answer ? playing(answer) : nobody);
       toRound(match, corner, { apart, side });
       letPass(match, 1.2);
@@ -102,7 +102,7 @@ describe.each(CORNERS)('%s', (_, corner) => {
       { blow: high('light'), name: 'a high light', guard: 'standing', stops: true }, { blow: high('heavy'), name: 'a high heavy', guard: 'standing', stops: true },
       { blow: low('light'), name: 'a low light', guard: 'standing', stops: false }, { blow: low('heavy'), name: 'a low heavy', guard: 'standing', stops: false },
       { blow: low('light'), name: 'a low light', guard: 'crouching', stops: true }, { blow: low('heavy'), name: 'a low heavy', guard: 'crouching', stops: true },
-      { blow: flying, name: 'a flying heavy', guard: 'standing', stops: true, apart: 1.72 }, { blow: flying, name: 'a flying heavy', guard: 'crouching', stops: false, apart: 1.72 },
+      { blow: flying, name: 'a flying heavy', guard: 'standing', stops: true, apart: 1.58 }, { blow: flying, name: 'a flying heavy', guard: 'crouching', stops: false, apart: 1.58 },
     ] as const)('$name against a $guard guard is stopped: $stops', ({ blow, guard, stops, ...from }) => {
       // On his feet he starts to hold back only once it comes, or he would have walked out of its reach.
       const { blows, health } = strike(blow, (time) => (time > 0.31 || guard === 'crouching' ? GUARDS[guard] : {}), 'apart' in from ? from.apart : undefined);

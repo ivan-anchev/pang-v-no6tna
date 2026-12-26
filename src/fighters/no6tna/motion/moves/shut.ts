@@ -6,23 +6,23 @@ import { GUARD } from '../guard';
 import { CROUCHED } from './stances';
 
 /*
- * He never stands and takes it: he leans away behind his shoulder with his free arm up across his face, the joint safe behind it, and
+ * He never stands and takes it: he tucks himself in behind his shoulder with his free arm up across his face, the joint safe behind it, and
  * a blow on that sends him skipping back.
  */
 
 export const SHUT: Pose = {
   ...GUARD,
-  hips: [0, 0.93, -0.04],
-  hipsTurn: [-0.05, -0.5, 0],
-  torsoTurn: [0.1, 0.07, 0.06],
-  neckTurn: [0.14, 0.2, 0],
-  headTurn: [0.1, 0.14, -0.06],
+  hips: [0, 0.88, -0.055],
+  hipsTurn: [0.02, -0.5, 0],
+  torsoTurn: [0.42, 0.07, 0.03],
+  neckTurn: [0.2, 0.2, 0],
+  headTurn: [0.12, 0.14, -0.06],
   shoulderL: [0.12, 0.05, 0],
   shoulderR: [0.24, 0.23, 0],
-  wristL: [0.17, 1.27, 0.28],
+  wristL: [-0.045, 1.58, 0.33],
   elbowL: [0.5, -1, -0.4],
-  upperArmR: [1.59, -0.6, 1.35],
-  forearmR: [2.24, 0.5, 0],
+  upperArmR: [1.91, 0.15, 0.98],
+  forearmR: [2.16, 0.5, 0],
   handR: [0.15, 0, 0],
   openR: [0.35, 0, 0],
   footTurnL: [0, -0.16, 0.05],
@@ -33,15 +33,15 @@ export const SHUT: Pose = {
 export const SHUT_LOW: Pose = {
   ...CROUCHED,
   hips: [0, 0.57, -0.12],
-  hipsTurn: [0.14, -0.4, 0],
-  torsoTurn: [0.37, 0.03, 0.02],
-  neckTurn: [0, 0.14, 0],
-  headTurn: [-0.1, 0.16, -0.02],
-  shoulderR: [0.14, 0.2, 0],
-  wristL: [0.18, 1, 0.3],
-  elbowL: [0.6, -0.9, -0.3],
-  upperArmR: [1.45, -0.12, 1.22],
-  forearmR: [2.12, 0.5, 0],
+  hipsTurn: [0.1, -0.45, 0],
+  torsoTurn: [0.42, 0.07, 0.03],
+  neckTurn: [0.14, 0.18, 0],
+  headTurn: [0.02, 0.14, -0.06],
+  shoulderR: [0.2, 0.1, 0],
+  wristL: [0.05, 1.15, 0.3],
+  elbowL: [0.35, -1, 0],
+  upperArmR: [1.95, -0.13, 0.59],
+  forearmR: [1.87, 0.5, 0],
   handR: [0.15, 0, 0],
   openR: [0.5, 0, 0],
   face: [0.4, 0.4, 0],

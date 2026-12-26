@@ -68,6 +68,9 @@ export const noting = (hits: Hit[]) => (hit: Hit): Effect => {
   return REELS_FROM_IT;
 };
 
+/** Long enough to have seen every way a man sways, in seconds. */
+export const A_WHILE = 6;
+
 /** What passes between two looks at them, in seconds. */
 export const FRAME = 1 / 60;
 

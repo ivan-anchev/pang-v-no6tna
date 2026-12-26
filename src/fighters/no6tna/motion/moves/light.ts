@@ -10,7 +10,7 @@ import { CROUCHED, TUCKED } from './stances';
 /** A quick straight into the other man's face with his free hand: hips through, shoulder up by his chin, and the fist last. */
 export const LIGHT_REACH: Pose = {
   ...GUARD,
-  hips: [0.01, 0.962, 0.055],
+  hips: [0.01, 0.955, 0.043],
   hipsTurn: [0, -0.06, 0],
   torsoTurn: [0.12, 0.62, -0.03],
   neckTurn: [0.04, -0.22, 0],
@@ -28,17 +28,17 @@ export const LIGHT_REACH: Pose = {
 /** Under the other man's guard into his belly: he dips to it, and his hips and shoulder go in behind a bent arm. */
 export const BODY_REACH: Pose = {
   ...GUARD,
-  hips: [0.03, 0.9, 0.04],
+  hips: [0.03, 0.865, 0.1],
   hipsTurn: [0.1, -0.14, 0.04],
   torsoTurn: [0.33, 0.56, 0.1],
   neckTurn: [-0.08, -0.26, -0.04],
   headTurn: [-0.22, -0.28, -0.04],
   shoulderR: [0.02, 0.2, 0],
-  upperArmR: [1.02, -0.12, 0.9],
+  upperArmR: [1.02, -0.17, 0.9],
   forearmR: [0.6, 0.35, 0],
   handR: [0, 0, 0],
   shoulderL: [0.08, 0.02, 0],
-  wristL: [0.13, 1.36, 0.36],
+  wristL: [0.14, 1.36, 0.375],
   footTurnR: [0.5, -0.42, 0.1],
   face: [0.5, 0, 0],
 };
@@ -64,13 +64,13 @@ export const HOOK_REACH: Pose = {
 /** The same from down there, at the other man's belt. */
 export const LOW_LIGHT_REACH: Pose = {
   ...CROUCHED,
-  hips: [0.01, 0.6, 0.01],
+  hips: [0.01, 0.6, 0.04],
   hipsTurn: [0.22, -0.12, 0],
   torsoTurn: [0.38, 0.36, 0],
   neckTurn: [-0.14, -0.04, 0],
   headTurn: [-0.26, -0.14, 0],
   shoulderR: [0.1, 0.18, 0],
-  upperArmR: [1.38, 0.24, 0.72],
+  upperArmR: [1.38, 0.3, 0.72],
   forearmR: [0.24, -0.9, 0],
   handR: [0, 0, 0],
   shoulderL: [0.08, -0.02, 0],
@@ -91,7 +91,7 @@ export const AIRBORNE_LIGHT_REACH: Pose = {
   forearmR: [0.14, -0.9, 0],
   handR: [0, 0, 0],
   shoulderL: [0.08, 0.04, 0],
-  wristL: [0.2, 1.6, 0.56],
+  wristL: [0.23, 1.53, 0.59],
   face: [0.45, 0, 0],
 };
 

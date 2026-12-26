@@ -8,7 +8,7 @@ import type { Stride } from './stride';
 import type { Move } from './track';
 
 /** How a round ends for a man who is on his feet. */
-export type Ending = 'won' | 'lost';
+export type Ending = 'won' | 'lost' | 'drawn';
 
 /** What his upper body plays once when asked for. A trick is something no other fighter does. */
 export type ActName = 'light' | 'heavy' | 'trick';
