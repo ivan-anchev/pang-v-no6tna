@@ -43,7 +43,7 @@ const USUAL: Shot = { from: new Vector3(0, 0.95, 5.6), at: new Vector3(0, 1.15, 
 const REACH = { least: 4.7, most: 6.9, beside: 0.95 };
 /** How long it takes to close most of the way to where it wants to be, in seconds. It pulls back quicker than it goes in, and goes up with a jump quicker than it comes down after it, so that it doesn't bob with one jump after another. */
 const LAGS = { along: 0.16, back: 0.18, closer: 0.7, up: 0.18, down: 0.45 };
-/** What has to fit from top to bottom: a man's height with his hair and the floor below him, in metres, up to the health bars, which begin so far up from the middle of the picture, as a share of half its height. */
+/** What has to fit from top to bottom: a man's height with his hair and the floor below him, in metres, up to the lower edge of the health bars, which is so far up from the middle of the picture, as a share of half its height. */
 const FITS = { man: 1.87, floor: 0.36, bars: 0.86 };
 /** How much of that floor it gives up at most as it goes up with a jump, in metres, before it has to go further off as well. */
 const LIFTS = 0.2;
