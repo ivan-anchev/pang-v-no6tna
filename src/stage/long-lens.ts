@@ -1,6 +1,7 @@
 import type { Node, NodeBuilder, TextureNode } from 'three/webgpu';
-import { Break, Fn, If, Loop, float, ivec2, mix, rtt, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
+import { Fn, If, Loop, float, mix, rtt, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
 import { GOLDEN } from './disc';
+import { grid } from './grid';
 
 /** How far from its middle a point behind the men spreads, for each metre and over the difference in one over the distance: the lens is this open. As a share of the picture's height, as are the others. */
 const OPENING = 0.0287;
@@ -10,8 +11,8 @@ const WIDEST = 0.003;
 /** What is drawn this far off, in metres, is the backdrop or on it, whatever it shows. */
 const BACKDROP = 400;
 const TAPS = 16;
-/** The picture is cut into tiles this many pixels wide, and each knows whether there is anything for the lens to let go of. It looks for that at so many places across and up, which leaves out no pixel. */
-const TILE = { wide: 16, looks: 24 };
+/** The picture is cut into tiles this many pixels wide, and each knows whether there is anything in it for the lens to let go of. */
+const TILE = 4;
 
 /**
  * Lets go of what is far behind, as a long lens does: everything up to `sharpUpTo` metres off is sharp, and from there on ever softer.
@@ -65,19 +66,15 @@ export class LongLens {
   /** Tells whether something solid that spreads is near enough to a pixel to get there. */
   private nearSoft(size: Node<'vec2'>, awayAt: (at: Node<'vec2'>) => Node<'float'>): () => Node<'bool'> {
     const tiles = rtt(Fn(() => {
-      const wide = vec2(TILE.wide).div(size).add(vec2(size.y.div(size.x), 1).mul(2 * WIDEST)).toConst();
       const found = float(0).toVar();
-      Loop(TILE.looks ** 2, ({ i }: { i: Node<'int'> }) => {
-        const place = vec2(float(i.mod(TILE.looks)), float(i.div(TILE.looks))).add(0.5).div(TILE.looks);
-        const away = awayAt(uv().add(place.sub(0.5).mul(wide))).toConst();
-        If(away.lessThan(BACKDROP).and(this.spread(away).greaterThan(0)), () => {
-          found.assign(1);
-          Break();
-        });
-      });
+      for (const [x, y] of grid(TILE)) {
+        const away = awayAt(uv().add(vec2(x, y).div(size))).toConst();
+        found.addAssign(step(away, BACKDROP).mul(step(1e-6, this.spread(away))));
+      }
       return vec4(found);
-    })(), null, null, { resolutionScale: 1 / TILE.wide });
-    return () => tiles.load(ivec2(uv().mul(vec2(textureSize(tiles, 0))))).r.greaterThan(0);
+    })(), null, null, { resolutionScale: 1 / TILE });
+    // Between two tiles there is something of both, so these four looks reach a whole tile to every side, which is further than anything spreads.
+    return () => grid(2).map(([x, y]) => tiles.sample(uv().add(vec2(x, y).mul(TILE).div(size))).r).reduce<Node<'float'>>((sum, each) => sum.add(each), float(0)).greaterThan(0);
   }
 
   private spread(away: Node<'float'>): Node<'float'> {
