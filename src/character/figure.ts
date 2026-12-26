@@ -1,9 +1,9 @@
 import { Matrix4, Vector3 } from 'three';
 import type { Combatant, Effect } from '../fight/exchange';
-import type { Force, Height, Presence, Strike } from '../fight/presence';
+import type { Force, Height, Presence, Strike, Target } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { nearness, type Capsule } from '../geometry/capsule';
-import type { Vec3 } from '../geometry/sdf';
+import { clamp, smoothstep, type Vec3 } from '../geometry/sdf';
 import type { BodyPart } from './body/body-part';
 import { shutGuardOf, targetsOn, type TargetPart } from './body/targets';
 import { FACINGS, LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, type Foot } from './facing';
@@ -86,6 +86,8 @@ const STAYS_ON: Record<Thrown['with'], Record<Blow, StaysOn>> = {
   leg: { light: { leans: 0.05, kicks: true }, heavy: { leans: 0.08, kicks: true } },
 };
 const GUARDED = 0.5;
+/** All the way out, what he strikes with counts so much further than it is, in metres, which sets in over the last hundredth of a second: whatever looks as if it landed has. As it lands he brings it the rest of the way. */
+const NEARLY = { by: 0.05, within: 0.012 };
 /** What he has struck with gets this far into the other man before anything stops it, in metres. */
 const GIVES = 0.015;
 /** Between two looks at him it is held back by so much of what it is in too deep, which not all goes the way out, and by no more than so many metres, or he would jerk. */
@@ -119,6 +121,8 @@ export class Figure implements Combatant {
   private hurtBy: Suffered | null = null;
   /** Where his head was as a blow got to him that still holds him, how far it goes until that lets go, in metres, and whether it is his guard that holds it. */
   private givesWay: { from: Vector3; metres: number; onGuard: boolean } | null = null;
+  /** Whether what he strikes with has just landed, and has yet to be brought all the way to the other man. */
+  private hasYetToReach = false;
   /** Whether his skeleton is as he is now. It is only put there for whoever looks. */
   private posed = false;
   /** Where along the stage he is, once somebody has asked, for as long as he hasn't moved. */
@@ -454,18 +458,21 @@ export class Figure implements Combatant {
       const { leans, kicks } = STAYS_ON[limb][hands];
       const back = { from: snapsBack ? backFrom(time) : time, runsOn: snapsBack ? 0 : RUNS_ON[limb], takes: recovers, getsGoing: snapsBack ? GETS_GOING : PRESSES_ON };
       this.animator.hasLanded(kind !== 'guards', back, { leans: leans * (kind === 'guards' ? GUARDED : 1), kicks });
+      this.hasYetToReach = true;
     }
     this.hasMoved();
   }
 
-  /** What he has struck with goes no further into the other man than cloth and flesh give: his knee bends for the rest, or he takes his weight back. */
+  /** What he has struck with gets to the other man, and goes no further into him than cloth and flesh give: his knee bends for the rest, or he takes his weight back. */
   stopAt(other: Pick<Combatant, 'presence'>): void {
     if (!this.striking?.landed) return;
     const { limb, with: what } = this.striking;
-    const flesh = other.presence.targets.filter(({ isGuard }) => !isGuard);
-    const [first, ...others] = limb.map(this.placing()).flatMap((part) => flesh.map(({ shape }) => nearness(part, shape).apart));
-    const deepest = others.reduce((least, apart) => Math.min(least, apart), first!);
-    const tooDeep = -deepest - GIVES;
+    const { targets } = other.presence;
+    const parts = limb.map(this.placing());
+    const nearestOf = (some: readonly Target[]) => Math.min(...parts.flatMap((part) => some.map(({ shape }) => nearness(part, shape).apart)));
+    if (this.hasYetToReach) this.animator.leanFurther(clamp(nearestOf(targets), 0, NEARLY.by) / this.skeleton.stature);
+    this.hasYetToReach = false;
+    const tooDeep = -nearestOf(targets.filter(({ isGuard }) => !isGuard)) - GIVES;
     if (tooDeep <= 0) return;
     this.animator.holdBack(Math.min(HOLDS_BACK.atOnce[what], tooDeep * HOLDS_BACK.share) / this.skeleton.stature);
     this.hasMoved();
@@ -517,8 +524,9 @@ export class Figure implements Combatant {
 
   private strikeAs(placed: (part: BodyPart) => Capsule): Strike | null {
     if (!this.striking) return null;
-    const { id, force, height, time, when: { from, until }, parts } = this.striking;
-    return { id, force, height, live: time >= from && time <= until, shapes: parts.map(placed) };
+    const { id, force, height, time, when: { from, until, furthest }, parts } = this.striking;
+    const further = NEARLY.by * smoothstep(furthest - NEARLY.within, furthest, time);
+    return { id, force, height, live: time >= from && time <= until, shapes: parts.map(placed), further };
   }
 
   /** From the space he moves about in to the stage. */

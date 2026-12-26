@@ -94,7 +94,7 @@ const onLegs = (legs: Move, trunk: Move): Move => ({
 });
 
 /** When his front foot is on its way to whoever is in front of him: from when it is up until it goes down for the floor. */
-export const LEAP_STRIKES = { from: 0.15, until: 0.47 };
+export const LEAP_STRIKES = { from: 0.15, until: 0.47, furthest: 0.4 };
 /** How much further forward he comes down once it has hit someone, in metres, and how long his legs take to fold under him. */
 const CARRIED_ON = 0.14;
 const FOLDS = 0.09;

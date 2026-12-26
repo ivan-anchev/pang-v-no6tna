@@ -142,6 +142,17 @@ export function staggering(base: Pose, travel: number, steps: readonly Stagger[]
   return { footL: stepsOf('footL'), footR: stepsOf('footR') };
 }
 
+/** Thrown further than this, in metres, two steps would leave a leg behind: he runs back under himself. */
+const FAR = 0.68;
+const RUNS_BACK: readonly Stagger[] = [
+  { foot: 'footR', from: 0.02, to: 0.12, share: 0.6, lift: 0.04 }, { foot: 'footL', from: 0.06, to: 0.18, share: 0.62, lift: 0.045 },
+  { foot: 'footR', from: 0.16, to: 0.27, share: 1.06, lift: 0.04 }, { foot: 'footL', from: 0.22, to: 0.35, share: 1, lift: 0.045 },
+  { foot: 'footR', from: 0.4, to: 0.51, share: 1, lift: 0.02 },
+];
+
+/** The same for a blow that may send him anywhere: in these `steps`, or in more of them if it is far. */
+export const caughtUp = (base: Pose, travel: number, steps: readonly Stagger[]) => staggering(base, travel, Math.abs(travel) > FAR ? RUNS_BACK : steps);
+
 /** `move` with the hand he guards with going wherever his chest does, moved by `off` as his chest sees it. A blow that takes him off his feet has him back on them by `downUntil`. */
 export function withHandOnChest(base: Pose, move: Move, off: Course, downUntil = 0): Reeling {
   return { ...move, sample: (time) => guardOnChest(move.sample(time), base, off(time)), downUntil };

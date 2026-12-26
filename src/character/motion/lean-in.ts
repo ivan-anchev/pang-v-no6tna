@@ -34,6 +34,11 @@ export class LeanIn {
     [this.share, this.back] = [0, 0];
   }
 
+  /** What he struck with has so many metres left to go to the other man. */
+  further(metres: number): void {
+    this.stays = { ...this.stays, leans: this.stays.leans + metres };
+  }
+
   /** Holds it back so many metres further. */
   holdBack(metres: number): void {
     this.back = Math.min(MOST_BACK, this.back + metres);

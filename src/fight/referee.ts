@@ -1,4 +1,4 @@
-import { partWay } from '../geometry/capsule';
+import { grown, partWay } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
 import { blend, normalize } from '../geometry/vec';
 import { firstContact, wayOf, type Contact, type Moving } from './contact';
@@ -56,7 +56,7 @@ export class Referee {
 /** The zone it reaches first; of those it was in already, the one it is deepest in. */
 function firstReached(were: Pair<Presence>, are: Pair<Presence>, by: Corner, strike: Strike): Reached | null {
   const before = were[by].strike;
-  const limbs = strike.shapes.map((is, i): Moving => ({ was: before?.id === strike.id ? before.shapes[i]! : is, is }));
+  const limbs = strike.shapes.map((shape) => grown(shape, strike.further)).map((is, i): Moving => ({ was: before?.id === strike.id ? before.shapes[i]! : is, is }));
   const [stood, stands] = [were[across(by)].targets, are[across(by)].targets];
   const reached = stands.flatMap(({ zone, shape }, i) => limbs.flatMap((limb): Reached[] => {
     const contact = firstContact(limb, { was: stood[i]?.shape ?? shape, is: shape });

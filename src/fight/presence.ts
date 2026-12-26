@@ -38,6 +38,8 @@ export interface Strike {
   /** Whether it is on its way out. Before and after, it hurts nobody. */
   live: boolean;
   shapes: readonly Capsule[];
+  /** How much further than those it counts, in metres. */
+  further: number;
 }
 
 export interface Presence {

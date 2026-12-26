@@ -39,6 +39,9 @@ const CARRIES_ON = { forward: 0.35, back: 0.2, runsOut: 0.2 };
 /** How much further he steps into something quick on his way back, for how far that still takes him, in metres. */
 const MAKES_UP = 0.05;
 
+/** How long a walk in has to go on under something quick to carry it all the way out, in seconds. */
+const WALKS_IT_OUT = 0.13;
+
 /** How long he takes to hold himself still above a walk, in seconds. */
 const STEADIES = 0.05;
 
@@ -114,7 +117,7 @@ export class LegsLayer {
   private freeFrom = 0;
   /** Seconds since a blow that he gives way to let go of him. */
   private letGoFor = GETS_GOING;
-  /** When what he throws is as far out as it gets, if the steps he is taking are those of something quick from where he stood, in seconds. A walk may break them off, one back only then, unless that has landed or goes after a man he has just hit. */
+  /** When what he throws is as far out as it gets, if the steps he is taking are those of something quick from where he stood, in seconds. A walk may break them off, one back or right up to the other man only then, unless that has landed or goes after a man he has just hit. */
   private lungesUntil: number | null = null;
   /** What his hands do on a walk that goes on under it, and how long they have been at it, in seconds. */
   private under: { does: Addition; since: number } | null = null;
@@ -268,9 +271,15 @@ export class LegsLayer {
     }
   }
 
-  /** Which way he goes on walking under something quick, if he does: on his way back he stops for a man in reach. */
+  /** Which way he goes on walking under something quick, if he does: on his way back he stops for a man in reach, and on his way in for one he is about to walk into, who would take the walk out of his punch. */
   walksOnUnder(footwork: Footwork): 'forward' | 'back' | null {
-    return this.walks === 'back' && this.isInReachOf(footwork) ? null : this.walks;
+    return this.walks && (this.walks === 'back' ? this.isInReachOf(footwork) : this.isRunningOutOfRoom) ? null : this.walks;
+  }
+
+  /** Whether he would have to stop before something quick that he throws now is out. */
+  private get isRunningOutOfRoom(): boolean {
+    const { duration, travel } = this.moves.walk.forward;
+    return this.room[1] - this.whereabouts < (travel / duration) * WALKS_IT_OUT;
   }
 
   /** Out of a walk he goes on from where his hips are. A foot that is down stays there until it is its turn to step. */
@@ -292,10 +301,11 @@ export class LegsLayer {
     return this.other.headsFor - this.whereabouts <= strikesFrom + reach.free + STILL_LANDS;
   }
 
-  /** Stops where he is on his way back to step into something quick. */
+  /** Stops where he is to step into something quick. */
   private stopFor(footwork: Footwork): void {
     const { whereabouts, standsAt } = this;
-    this.play('stand', () => this.steppingInto(footwork, MAKES_UP), () => whereabouts - standsAt);
+    const makesUp = this.walks === 'back' ? MAKES_UP : 0;
+    this.play('stand', () => this.steppingInto(footwork, makesUp), () => whereabouts - standsAt);
   }
 
   /** His blow has landed: his steps go on with it, from rest if it goes no further. One thrown as he walks has him stand, at whichever end of the step he is nearer to. */
@@ -445,7 +455,8 @@ export class LegsLayer {
   /** Whether the steps he is taking let him walk off instead. */
   private makesWayFor(wanted: Grounded): boolean {
     if (this.lungesUntil === null) return false;
-    return wanted === 'walk-forward' || (wanted === 'walk-back' && this.time >= this.lungesUntil);
+    if (this.time >= this.lungesUntil) return wanted === 'walk-forward' || wanted === 'walk-back';
+    return wanted === 'walk-forward' && !this.isRunningOutOfRoom;
   }
 
   /** Does what was asked for a little early, or else `otherwise`. */

@@ -240,6 +240,11 @@ export class Animator {
     this.hands.runOn(further);
   }
 
+  /** What he has struck with has so many metres left to go to the other man, and he leans into it that much more. */
+  leanFurther(metres: number): void {
+    this.leanIn.further(metres);
+  }
+
   /** Holds what he has struck with so many metres further back from the other man. */
   holdBack(metres: number): void {
     this.leanIn.holdBack(metres);

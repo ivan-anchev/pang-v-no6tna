@@ -17,6 +17,8 @@ interface Punch {
   height: number;
   /** Metres a second. */
   speed: number;
+  /** How much further than it goes it counts, in metres. */
+  further: number;
 }
 
 /** A pile of balls that throws another one straight ahead. */
@@ -34,7 +36,7 @@ class Dummy implements Combatant {
     const punch = this.punches[id];
     if (!punch || this.brokenOff) return { targets, canBeHit: this.canBeHit, strike: null };
     const at: Vec3 = [this.x + this.towards * punch.speed * (this.time - punch.from), punch.height, 0];
-    return { targets, canBeHit: this.canBeHit, strike: { id, force: punch.force, height: 'high', live: true, shapes: [ball(at, 0.05)] } };
+    return { targets, canBeHit: this.canBeHit, strike: { id, force: punch.force, height: 'high', live: true, shapes: [ball(at, 0.05)], further: punch.further } };
   }
 
   get isStriking() {
@@ -52,7 +54,7 @@ class Dummy implements Combatant {
   };
 }
 
-const punch = (over: Partial<Punch> = {}): Punch => ({ from: 0.1, until: 0.3, force: 'light', height: HEIGHTS.chest, speed: 10, ...over });
+const punch = (over: Partial<Punch> = {}): Punch => ({ from: 0.1, until: 0.3, force: 'light', height: HEIGHTS.chest, speed: 10, further: 0, ...over });
 
 const noting = (hits: Hit[]) => (hit: Hit): Verdict => {
   hits.push(hit);
@@ -87,6 +89,13 @@ describe.each([['to the right', 1], ['to the left', -1]] as const)('a blow going
 
   it.each(['head', 'chest', 'belly', 'legs'] as const)('lands on the %s it goes for', (zone) => {
     expect(fight(striker(punch({ height: HEIGHTS[zone] })), other()).map((hit) => hit.zone)).toEqual([zone]);
+  });
+
+  it('lands on a man it falls short of by no more than it counts further', () => {
+    const short = 0.03;
+    const apart = 10 * 0.2 + 0.05 + 0.12 + short;
+    expect(fight(striker(punch({ further: short + 0.01 })), other(apart))).toHaveLength(1);
+    expect(fight(striker(punch({ further: short - 0.01 })), other(apart))).toEqual([]);
   });
 
   it.each([240, 60, 30, 12])('lands on the same spot at the same moment, %i pictures a second', (framesPerSecond) => {

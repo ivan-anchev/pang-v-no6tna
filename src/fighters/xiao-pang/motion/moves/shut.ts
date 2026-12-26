@@ -63,7 +63,7 @@ const takingIt = (base: Pose, share: number, push: number, seconds: number): Ree
     { time: 0.05, pose: { ...knocked(base, SHAKEN, [way[0] * share, way[1] * share, way[2] * share]), hips: add(base.hips, [0, -0.02 * share, travel * 0.35 - 0.02 * share]) } },
     { time: seconds * 0.55, pose: { hips: add(base.hips, [0, -0.03 * share, travel]) } },
   ], travel, staggering(base, travel, [
-    { foot: 'footR', from: 0.015, to: seconds * 0.5, share: 1, lift: 0.015 }, { foot: 'footL', from: seconds * 0.4, to: seconds * 0.9, share: 1, lift: 0.015 },
+    { foot: 'footR', from: 0.015, to: seconds * 0.5, share: 1, lift: 0.015 }, { foot: 'footL', from: seconds * 0.34, to: seconds * 0.9, share: 1, lift: 0.015 },
   ])), courseThrough([[0, [0, 0, 0]], [0.05, [0.01 * share, 0.015 * share, -0.075 * share]], [seconds, [0, 0, 0]]])),
 });
 
