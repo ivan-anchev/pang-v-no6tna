@@ -1,16 +1,17 @@
-import { DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Vector3 } from 'three';
+import { CircleGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector3 } from 'three';
 import { MeshBasicNodeMaterial, type NodeMaterial } from 'three/webgpu';
 import { attribute, cameraPosition, cameraProjectionMatrix, cross, length, max, mix, normalize, positionGeometry, screenSize, sin, varying, vec3, vec4 } from 'three/tsl';
 import { movedFrom } from '../character/materials/moved-from';
 
-const MOST = 160;
-/** How fast they fall, in metres a second each second, and how quickly air stops them, per second: it is thick for something so small. */
-const [GRAVITY, DRAG] = [9.8, 1.9];
+const MOST = 1800;
+/** How fast they fall, in metres a second each second, and how quickly air stops one that is a millimetre thick, per second. It stops a finer one sooner. */
+const [GRAVITY, DRAG] = [9.8, 3.4];
 /** For how long the camera's eye is open, in seconds. Something fast is as long in the picture as it flies in that. */
-const SHUTTER = 1 / 320;
-const LASTS = 0.9;
+const SHUTTER = 1 / 140;
+/** How long the finest are to be seen, and the thickest, in seconds. */
+const LASTS = { fine: 0.28, thick: 0.9 };
 /** The least half of one's thickness takes up on the screen, in pixels. Thinner ones would come and go between the pixels. */
-const LEAST_PIXELS = 0.6;
+const LEAST_PIXELS = 0.75;
 
 interface Drop {
   at: Vector3;
@@ -18,6 +19,8 @@ interface Drop {
   /** Half as thick as it is, in metres. */
   radius: number;
   age: number;
+  /** How long it is to be seen, in seconds. */
+  life: number;
   /** How it tumbles, and so when it catches the sun. */
   seed: number;
 }
@@ -32,9 +35,10 @@ export class Drops {
   private readonly flies = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
 
   constructor() {
-    const quad = new PlaneGeometry(2, 2);
-    this.geometry.setIndex(quad.getIndex());
-    for (const name of ['position', 'normal']) this.geometry.setAttribute(name, quad.getAttribute(name));
+    // Drawn out as long as it flies, a diamond is a sliver that comes to a point at both ends.
+    const diamond = new CircleGeometry(1, 4);
+    this.geometry.setIndex(diamond.getIndex());
+    for (const name of ['position', 'normal']) this.geometry.setAttribute(name, diamond.getAttribute(name));
     this.geometry.setAttribute('aDrop', this.placed);
     this.geometry.setAttribute('aBefore', this.before);
     this.geometry.setAttribute('aFlies', this.flies);
@@ -44,7 +48,7 @@ export class Drops {
   }
 
   add(at: Vector3, velocity: Vector3, radius: number, seed: number): void {
-    if (this.drops.length < MOST) this.drops.push({ at: at.clone(), velocity: velocity.clone(), radius, seed, age: 0 });
+    if (this.drops.length < MOST) this.drops.push({ at: at.clone(), velocity: velocity.clone(), radius, seed, age: 0, life: Math.min(LASTS.thick, LASTS.fine + radius * 200) });
   }
 
   clear(): void {
@@ -53,12 +57,12 @@ export class Drops {
 
   /** Lets them fly for so many seconds, and has the next picture show them. */
   advance(seconds: number): void {
-    this.drops = this.drops.filter(({ at, age }) => at.y > 0 && age < LASTS);
+    this.drops = this.drops.filter(({ at, age, life }) => at.y > 0 && age < life);
     this.drops.forEach((drop, i) => {
-      this.before.setXYZ(i, ...drop.at.toArray());
+      this.before.setXYZ(i, drop.at.x, drop.at.y, drop.at.z);
       drop.age += seconds;
       drop.velocity.y -= GRAVITY * seconds;
-      drop.velocity.multiplyScalar(Math.exp(-DRAG * seconds));
+      drop.velocity.multiplyScalar(Math.exp((-DRAG * 0.0005 * seconds) / drop.radius));
       drop.at.addScaledVector(drop.velocity, seconds);
       const { at, velocity, radius, seed, age } = drop;
       this.placed.setXYZW(i, at.x, at.y, at.z, radius);
@@ -70,7 +74,7 @@ export class Drops {
 }
 
 /** The shade a drop lets through, and the sun in it when it is turned the right way. */
-const WATER = { dull: [0.42, 0.46, 0.5], sunlit: [3.4, 3.2, 2.9] } as const;
+const WATER = { dull: [0.85, 0.9, 0.96], sunlit: [3.6, 3.4, 3.1] } as const;
 
 /** Slivers that face the camera, as long as each drop flies while its eye is open. */
 function createDropMaterial(): NodeMaterial {

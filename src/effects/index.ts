@@ -33,11 +33,11 @@ export class Effects {
     return [this.conditions[0].tired, this.conditions[1].tired];
   }
 
-  /** Shows what has happened in the match since it was last asked, `seconds` of the men's own time ago. */
-  follow(match: MatchView, seconds: number): void {
+  /** Shows what has happened in the match since it was last asked, `seconds` of the men's own time ago. A blow that freezes them doesn't hold up the air, for which `passed` seconds went by. */
+  follow(match: MatchView, seconds: number, passed: number): void {
     if (match !== this.match) this.startOver(match);
     const news = this.listener.hear(match);
-    this.air.advance(seconds);
+    this.air.advance(passed);
     for (const each of news) {
       if (each.what === 'landed') this.marks[each.on].strike(each.at, each.zone, each.force);
       if (each.what === 'hit-the-floor') this.scuffs[each.by].hitTheFloor(each.zone, each.speed);

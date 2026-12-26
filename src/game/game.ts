@@ -87,10 +87,10 @@ export class Game {
   static async open(renderer: WebGPURenderer, screen: Screen): Promise<void> {
     const ready = new Readiness((share, step) => screen.showLoading(share, step));
     const place = await usualPlace(ROSTER.length).load();
-    const camera = new MatchCamera(place.filming);
+    const standsStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const camera = new MatchCamera(place.filming, standsStill);
     camera.film(towerAt(0));
     const venue = await Venue.open(renderer, camera, place, ready);
-    const standsStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const overture = new Overture(venue, camera, standsStill);
     renderer.setAnimationLoop((now) => overture.show(now));
     screen.liftStill();
@@ -114,7 +114,7 @@ export class Game {
   /** The men stand ready, and nobody has started. */
   private toFirstScreen(): void {
     this.match = this.newMatch();
-    this.arena.showFight(this.match, 0);
+    this.arena.showFight(this.match, 0, 0);
     this.film.rest();
     this.first.goToStart();
     this.going = { on: 'choosing', time: 0 };
@@ -225,7 +225,7 @@ export class Game {
     for (let steps = this.steps.take(seconds); steps > 0; steps--) moved += this.match.step();
     if (this.shownRound !== this.match.round) this.takePlaces();
     this.arena.show(moved);
-    this.arena.showFight(this.match, moved);
+    this.arena.showFight(this.match, moved, seconds * this.match.pace);
     this.camera.follow(this.figures, this.match, seconds);
     this.fight.show(this.match, seconds);
     this.sound.follow(this.match, seconds, this.arena.tired);
