@@ -184,13 +184,13 @@ describe('the camera of a match', () => {
     const men: [Man, Man] = [standing(-0.5), standing(0.5)];
     const [blow] = FIGHTING.blows;
     /** How far a blow moves it along the stage, in metres, and turns it the same way, in degrees, and how far off it is, in each picture of a second. */
-    const shoved = (how: { force?: Force; guarded?: boolean; big?: boolean; way?: [number, number, number]; calm?: boolean } = {}) => {
-      const { force = 'heavy', guarded = false, big = false, way = [1, 0, 0], calm = false } = how;
+    const shoved = (how: { force?: Force; guarded?: boolean; big?: boolean; charged?: boolean; way?: [number, number, number]; calm?: boolean } = {}) => {
+      const { force = 'heavy', guarded = false, big = false, charged = false, way = [1, 0, 0], calm = false } = how;
       const camera = new MatchCamera(undefined, calm);
       camera.resize(...PICTURE);
       camera.settle(men);
       const { x: there, z: off } = camera.camera.position;
-      const match: MatchView = { ...FIGHTING, happenings: [{ time: 1, what: guarded ? 'guarded' : 'landed', ...blow!, force, guarded, big, way }] };
+      const match: MatchView = { ...FIGHTING, happenings: [{ time: 1, what: guarded ? 'guarded' : 'landed', ...blow!, force, guarded, big, charged, way }] };
       return Array.from({ length: 60 }, () => {
         camera.follow(men, match, 1 / 60);
         const looks = camera.camera.getWorldDirection(new Vector3());
@@ -215,6 +215,12 @@ describe('the camera of a match', () => {
       expect(medium).toBeLessThan(heavy!);
       expect(heavy).toBeLessThan(big!);
       expect(most(shoved({ guarded: true })) / heavy!).toBeCloseTo(0.3, 2);
+    });
+
+    it('leans in for a heavy one that was smoked for as it does for a counter', () => {
+      const leans = (blow: Parameters<typeof shoved>[0]) => Math.max(...shoved(blow).map(({ nearer }) => nearer));
+      expect(leans({ charged: true })).toBeCloseTo(leans({ big: true }), 5);
+      expect(leans({ charged: true })).toBeGreaterThan(leans({}) + 0.01);
     });
 
     it('leans in on a big one for a moment, and on no other', () => {
