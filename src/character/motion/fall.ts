@@ -15,12 +15,15 @@ export type FlungLeg = Vec3;
 
 type Trunk = Pick<Pose, 'hips' | 'hipsTurn'>;
 
-/** Legs off the floor, for a man whose hips are like that. `points` is how far he points each foot. */
-export function flungLegs(trunk: Trunk, legs: Record<Side, FlungLeg>, points: Record<Side, number> = { L: 0.3, R: 0.3 }): PartialPose {
+/**
+ * Legs off the floor, for a man whose hips are like that. `points` is how far he points each foot, and `rolls` how far each leg has
+ * rolled outwards about the line from his hip to his heel, knee and toes together, in radians.
+ */
+export function flungLegs(trunk: Trunk, legs: Record<Side, FlungLeg>, points: Record<Side, number> = { L: 0.3, R: 0.3 }, rolls: Record<Side, number> = { L: 0, R: 0 }): PartialPose {
   const yaw = trunk.hipsTurn[1];
   return {
-    footL: ankleOf(trunk, 'L', legs.L), footTurnL: [points.L, yaw, legs.L[2]],
-    footR: ankleOf(trunk, 'R', legs.R), footTurnR: [points.R, yaw, -legs.R[2]],
+    footL: ankleOf(trunk, 'L', legs.L), footTurnL: [points.L, yaw + rolls.L, legs.L[2]],
+    footR: ankleOf(trunk, 'R', legs.R), footTurnR: [points.R, yaw - rolls.R, -legs.R[2]],
   };
 }
 

@@ -16,6 +16,8 @@ export interface LimpKey {
   legs?: Record<Side, FlungLeg>;
   /** How far he points each foot. */
   points?: Record<Side, number>;
+  /** How far each leg has rolled outwards, knee and toes together, once nothing holds it straight. */
+  rolls?: Record<Side, number>;
 }
 
 /** How he strays from the way his keys are written, all of it well before he lies still: turned `about` the upright, in radians, and moved `aside` and `ahead`, in metres. */
@@ -55,12 +57,12 @@ export function goesLimp(guard: Pose, { keys, travel, swerve, restsAt, shoulders
 /** He has strayed as far as he will by this share of the way: one half. */
 const SWERVES_BY = 2;
 
-function posedAt({ pose, legs, points }: LimpKey, { about, aside, ahead }: Swerve, share: number): PartialPose {
+function posedAt({ pose, legs, points, rolls }: LimpKey, { about, aside, ahead }: Swerve, share: number): PartialPose {
   const { hips, hipsTurn, footL, footR } = pose;
   const feet = { ...(footL && { footL: add(footL, [0, 0, ahead * share]) }), ...(footR && { footR: add(footR, [0, 0, ahead * share]) }) };
   if (!hips || !hipsTurn) return { ...pose, ...feet };
   const trunk = { hips: add(hips, [aside * share, 0, ahead * share]), hipsTurn: add(hipsTurn, [0, about * share, 0]) } satisfies PartialPose;
-  return { ...pose, ...trunk, ...(legs ? flungLegs(trunk, legs, points) : feet) };
+  return { ...pose, ...trunk, ...(legs ? flungLegs(trunk, legs, points, rolls) : feet) };
 }
 
 /** Both arms as they are in a key, with less to write: the free one from his shoulder out, and where the hand he guards with is. */
