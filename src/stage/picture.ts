@@ -1,26 +1,26 @@
 import { HalfFloatType, Mesh, UnsignedByteType, Vector2, type Object3D, type PerspectiveCamera } from 'three';
-import { RenderPipeline, type Node, type PassNode, type RTTNode, type WebGPURenderer } from 'three/webgpu';
+import { RenderPipeline, type Node, type PassNode, type RTTNode, type TextureNode, type WebGPURenderer } from 'three/webgpu';
 import {
-  Fn, builtinIndirectDiffuseContext, builtinShadowContext, context, lightTargetDirection, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, screenUV, smoothstep, uniform, unpackRGBToNormal,
-  uv, vec3, vec4, velocity, velocityViewZ,
+  builtinIndirectDiffuseContext, builtinShadowContext, context, lightTargetDirection, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, screenUV, smoothstep, uniform, unpackRGBToNormal,
+  vec3, vec4, velocity, velocityViewZ,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
-import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { sss } from 'three/addons/tsl/display/SSSNode.js';
 import { AIR, AIR_SCALE, FLYING, SPREADS, filmAir, softened } from './air';
-import { develop } from './film';
+import { develop, developedToGoBack, undeveloped } from './film';
 import { grade } from './grade';
 import { filmed, type Focus } from './lens';
 import { LongLens } from './long-lens';
 import { smoothMovingEdges } from './moving-edges';
 import { Pace } from './pace';
 import { settle, type Settled } from './settled';
+import { sharpened } from './sharpened';
 import { smear } from './shutter';
 import type { Stage } from './stage';
-import { withTraces } from './traces';
+import { COLOURLESS, withTraces } from './traces';
 import { widened } from './widened';
 
 /** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before, and so does any screen while there is no time for this many. */
@@ -57,6 +57,7 @@ export class Picture {
   private readonly lit: PassNode;
   private readonly floating: PassNode;
   private readonly flying: PassNode;
+  private readonly air: RTTNode;
   private readonly gathered;
   private readonly noisy;
   private readonly settled: Settled;
@@ -77,6 +78,7 @@ export class Picture {
     seen.getTexture('velocity').type = HalfFloatType;
     seen.transparent = false;
     seen.setLayers(withTraces());
+    seen.contextNode = context(COLOURLESS);
     const [depth, movement] = [seen.getTextureNode('depth'), seen.getTextureNode('velocity')];
     const normal = sample((at) => unpackRGBToNormal(seen.getTextureNode().sample(at)));
 
@@ -84,9 +86,9 @@ export class Picture {
     const [floating, flying] = [filmAir(scene, camera, depth, AIR), filmAir(scene, camera, depth, FLYING)];
     const { distance, aperture, lens } = this.focus;
     const longLens = new LongLens(this.sharpUpTo, lens);
-    const air = softened(floating.getTextureNode(), lens.div(distance).mul(SPREADS)).toVar();
-    const specks = flying.getTextureNode().toVar();
-    [this.seen, this.lit, this.floating, this.flying] = [seen, lit, floating, flying];
+    const air = rtt(softened(floating.getTextureNode(), lens.div(distance).mul(SPREADS)));
+    const specks = flying.getTextureNode();
+    [this.seen, this.lit, this.floating, this.flying, this.air] = [seen, lit, floating, flying, air];
     this.gathered = ssgi(rtt(reprojectedBeauty(lit, seen)), depth, normal, camera);
     this.gathered.sliceCount.value = BOUNCE.slices;
     this.gathered.stepCount.value = BOUNCE.steps;
@@ -111,15 +113,14 @@ export class Picture {
     this.pipeline.outputColorTransform = false;
     const [near, far] = [uniform(camera.near), uniform(camera.far)];
     const awayAt = (at: Node<'vec2'>) => perspectiveDepthToViewZ(depth.sample(at).r, near, far).negate();
-    const film = filmed(longLens.soften(this.settled, awayAt), awayAt, lens, distance, aperture);
+    const film = filmed(longLens.soften(this.settled.picture, awayAt), awayAt, lens, distance, aperture);
     this.filming = film.passes;
-    const solid = smear(film.picture, movement, awayAt);
-    const hazy = solid.rgb.mul(air.a.oneMinus()).add(air.rgb);
-    const caught = vec4(hazy.mul(specks.a.oneMinus()).add(specks.rgb), 1);
-    const glowing = caught.add(bloom(caught, GLOW.strength, GLOW.reach, GLOW.from));
-    const edged = smoothMovingEdges(develop(glowing), movement);
-    const sharp = sharpen(edged, SHARPENING, true).getTextureNode();
-    this.pipeline.outputNode = Fn(() => grade(sharp.sample(uv().clamp(RIM, 1 - RIM))))();
+    const still = rtt(developedToGoBack(film.picture));
+    const inAir = (solid: Node<'vec4'>) => vec4(over(specks, over(air, solid.rgb)), 1);
+    // What shines is so wide that nobody sees whether it is smeared.
+    const glow = bloom(inAir(undeveloped(still)), GLOW.strength, GLOW.reach, GLOW.from);
+    const edged = rtt(smoothMovingEdges(develop(inAir(smear(still, movement, awayAt)).add(glow)), movement));
+    this.pipeline.outputNode = grade(sharpened(edged, SHARPENING, RIM));
   }
 
   /** Whether surfaces light each other. Off, every corner gets the same light from all round. */
@@ -186,6 +187,7 @@ export class Picture {
     this.seen.setResolutionScale(this.fullSize);
     this.floating.setResolutionScale(this.fullSize * AIR_SCALE);
     this.flying.setResolutionScale(this.fullSize);
+    this.air.setResolutionScale(this.fullSize * AIR_SCALE);
     this.gathered.resolutionScale = this.fullSize * BOUNCE_SCALE;
     this.noisy.setResolutionScale(this.fullSize * BOUNCE_SCALE);
   }
@@ -211,6 +213,9 @@ export class Picture {
     this.lit.setResolutionScale(this.fullSize * this.pace.size);
   }
 }
+
+/** A layer whose colours are already as strong as there is of it, in front of something. */
+const over = (layer: TextureNode<'vec4'>, behind: Node<'vec3'>): Node<'vec3'> => behind.mul(layer.a.oneMinus()).add(layer.rgb);
 
 function drawnPartsOf(object: Object3D): Object3D[] {
   const parts: Object3D[] = [];

@@ -1,5 +1,5 @@
 import type { Node, TextureNode } from 'three/webgpu';
-import { Fn, convertToTexture, float, mix, smoothstep, textureSize, uv, vec2 } from 'three/tsl';
+import { Fn, If, convertToTexture, float, mix, smoothstep, textureSize, uv, vec2 } from 'three/tsl';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 
 /** How many pixels something moves between two pictures before its edges need this, and from where on they get all of it. */
@@ -21,6 +21,10 @@ export function smoothMovingEdges(picture: Node<'vec4'>, movement: TextureNode<'
       const there = movement.sample(uv().add(vec2(x, y).mul(ROUND).div(size)));
       fastest.assign(fastest.max(there.xy.mul(size).mul(0.5).length()));
     }
-    return mix(taken.sample(uv()), fxaa(taken) as unknown as Node<'vec4'>, smoothstep(FAST.from, FAST.all, fastest));
+    const colour = taken.sample(uv()).toVar();
+    If(fastest.greaterThan(FAST.from), () => {
+      colour.assign(mix(colour, fxaa(taken) as unknown as Node<'vec4'>, smoothstep(FAST.from, FAST.all, fastest)));
+    });
+    return colour;
   })();
 }
