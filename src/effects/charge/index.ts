@@ -15,6 +15,8 @@ const EYES_TO_LIPS = new Vector3(0, -0.085, 0);
 /** The smoke of tobacco and of an IQOS alike, once it is all round him: thick enough to be seen from where a fight is filmed. */
 const SMOKE = { thick: 0.55, colour: [0.86, 0.91, 0.97] } as const;
 
+/** How many of the wisps are left where there is hardly time for any of what is fine, as a share of them all. */
+const LEAST = 0.4;
 /** How brightly it burns while he is charged, how many embers a blow knocks off it and how many go along in the smoke that bursts, and how fast they fly on the way of the blow and any other way, in metres a second. */
 const BURNS = { glow: 0.75, knockedOff: 7, inTheSmoke: 11, onwards: 5, astray: 1.5 };
 
@@ -33,6 +35,11 @@ export class ChargeSmoke {
     this.shroud = new Shroud(SMOKE, shapes.map((shape) => new Limb(him, shape)), () => him.eyes.add(EYES_TO_LIPS), this.random);
     this.embers = new Embers(this.random);
     this.object.add(this.shroud.object, this.embers.object);
+  }
+
+  /** Says how much of what is fine there is time to draw, as a share of all of it. */
+  set care(share: number) {
+    this.shroud.wispiness = LEAST + (1 - LEAST) * share;
   }
 
   clear(): void {

@@ -51,6 +51,7 @@ export class Arena {
 
   /** Shows what their match has just done to them and to whoever watches, over so many seconds, and to the air round them, over as many as `passed`. */
   showFight(match: MatchView, seconds: number, passed: number): void {
+    this.effects.care = this.venue.hairs;
     this.effects.follow(match, seconds, passed);
     this.sway.follow(match, passed);
     if (this.listener.hear(match).some(({ what }) => what === 'knocked-out')) this.venue.startle();

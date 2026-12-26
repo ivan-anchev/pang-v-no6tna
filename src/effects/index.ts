@@ -37,6 +37,11 @@ export class Effects {
     return [this.conditions[0].tired, this.conditions[1].tired];
   }
 
+  /** Says how much of what is fine there is time to draw, as a share of all of it. */
+  set care(share: number) {
+    for (const charge of this.charges) charge.care = share;
+  }
+
   /** Shows what has happened in the match since it was last asked, `seconds` of the men's own time ago. A blow that freezes them doesn't hold up the air, for which `passed` seconds went by. */
   follow(match: MatchView, seconds: number, passed: number): void {
     if (match !== this.match) this.startOver(match);
