@@ -129,7 +129,7 @@ export const LOW_HEAVY_WINDUP: Pose = {
 /** Up out of his legs under the other man's chin: he is most of the way to standing over his front foot, hips and belly through, his shoulder up behind an elbow that is under the fist, palm to himself. */
 export const LOW_HEAVY_REACH: Pose = {
   ...CROUCHED,
-  hips: [-0.04, 0.87, 0.03],
+  hips: [-0.08, 0.87, 0.03],
   hipsTurn: [0, 0.35, -0.03],
   torsoTurn: [0.09, 0.63, -0.05],
   neckTurn: [0, -0.32, 0.03],
@@ -156,7 +156,7 @@ const LOW_HEAVY_GATHERED: PartialPose = {
 };
 /** The elbow stays bent under it while his legs drive it up. */
 const LOW_HEAVY_DRIVEN: PartialPose = {
-  hips: [-0.02, 0.78, -0.05],
+  hips: [-0.06, 0.78, -0.05],
   hipsTurn: [0.12, 0.12, -0.03],
   torsoTurn: [0.28, 0.53, -0.05],
   upperArmR: [0.23, -1.3, 0.59],
@@ -166,7 +166,7 @@ const LOW_HEAVY_DRIVEN: PartialPose = {
 
 /** All but on his feet, and the fist goes on up past where the chin was, over his own brow. */
 const LOW_HEAVY_RISEN: PartialPose = {
-  hips: [-0.06, 0.92, 0.1],
+  hips: [-0.09, 0.92, 0.1],
   hipsTurn: [-0.08, 0.5, -0.03],
   torsoTurn: [-0.09, 0.7, -0.05],
   shoulderR: [0.35, 0.17, 0],

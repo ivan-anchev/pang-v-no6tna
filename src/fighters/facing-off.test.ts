@@ -136,6 +136,17 @@ describe.each(PAIRS)('$name strikes', (attacker, other) => {
         }
       });
 
+      it('lands out of a crouch however the other man sways meanwhile', () => {
+        for (let wait = 0.3; wait < A_WHILE; wait += 0.45) {
+          const { hits, pass } = standUp(attacker, other, facing, 1.4);
+          STANCES.low(attacker);
+          pass(wait);
+          attacker.press('heavy');
+          pass(0.5);
+          expect(hits, `after ${wait.toFixed(2)} s`).toMatchObject([{ by: 0, on: 1, force: 'heavy' }]);
+        }
+      });
+
       it('lands from a jump on the spot, right up close', () => {
         const { hits, pass } = standUp(attacker, other, facing, NEAREST);
         pass(0.1);
