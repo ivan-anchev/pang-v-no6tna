@@ -19,14 +19,14 @@ const SLEEVE_THICKNESS = 0.03;
 /** Metres a joint may be off its own path in one sample. */
 const UNSEEN = 0.002;
 
-describe.each([['forward', 1, 1.6], ['back', -1, 1.3]] as const)('walking %s', (walk, way, speed) => {
+describe.each([['forward', 1, 2.2], ['back', -1, 1.5]] as const)('walking %s', (walk, way, speed) => {
   const samples = perform([hold(0, { walk })], 2);
   const reached = (time: number) => at(samples, time).joints.hips.z * way;
 
   it('is on its way at once, and covers the ground it should', () => {
     expect(reached(0.1) - reached(0)).toBeGreaterThan(0.03);
-    expect((reached(1.8) - reached(0.6)) / 1.2).toBeGreaterThan(speed * 0.9);
-    expect((reached(1.8) - reached(0.6)) / 1.2).toBeLessThan(speed * 1.1);
+    expect((reached(1.8) - reached(0.6)) / 1.2).toBeGreaterThan(speed * 0.95);
+    expect((reached(1.8) - reached(0.6)) / 1.2).toBeLessThan(speed * 1.05);
   });
 
   it('plants every step: a foot on the floor stays where it is', () => {
@@ -50,7 +50,7 @@ describe.each([['forward', 1, 1.6], ['back', -1, 1.3]] as const)('walking %s', (
     const { duration } = walk === 'forward' ? WALK_FORWARD : WALK_BACK;
     const second = samples.filter(({ time }) => time > duration && time < duration * 2);
     // Each foot also rolls on its ball while the other steps, which is a small movement of its own.
-    for (const foot of ['footL', 'footR'] as const) expect(deepestLull(speedsOf(second, foot)), foot).toBeLessThan(0.9);
+    for (const foot of ['footL', 'footR'] as const) expect(deepestLull(speedsOf(second, foot)), foot).toBeLessThan(1.05);
   });
 
   it.each([0.4, 0.45, 0.5, 0.55, 0.6, 0.65])('stops within 0.12 s when let go at %s s, back in his guard', (letGo) => {

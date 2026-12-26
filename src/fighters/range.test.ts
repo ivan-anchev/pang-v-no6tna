@@ -52,12 +52,13 @@ describe.each(FACINGS)('with Xiao Pang facing %s and No6tna across from him', (f
     expectBoth(rangesOf(blow, ...inAJump(blow)), RANGE[blow].airborne.onTheSpot);
   }, 20_000);
 
-  it.each(ON_THE_FLOOR)('a %s is thrown on the spot when he is held back, and reaches as far from either: %s', (blow, stance) => {
+  // A quick punch on his way back is thrown on the walk: `on-the-move.test.ts` has that.
+  it.each(ON_THE_FLOOR.filter(([blow, stance]) => blow === 'heavy' || stance === 'low'))('a %s is thrown on the spot when he is held back, and reaches as far from either: %s', (blow, stance) => {
     expectBoth(rangesOf(blow, onTheFloor(blow, stance, 'back')), RANGE[blow][stance].onTheSpot);
   });
 
   it.each(BLOWS)('a standing %s touches the other man from as near as they get', (blow) => {
-    for (const range of rangesOf(blow, onTheFloor(blow, 'standing', 'back'))) expect(range).toBeGreaterThan(NEAREST);
+    for (const range of rangesOf(blow, onTheFloor(blow, 'standing', blow === 'heavy' ? 'back' : null))) expect(range).toBeGreaterThan(NEAREST);
   });
 });
 
@@ -75,6 +76,6 @@ describe.each(FACINGS)('facing %s', (facing) => {
   });
 
   it.each(['standing', 'low'] as const)('a light leaves either of them where he was: %s', (stance) => {
-    for (const walk of [null, 'back'] as const) for (const metres of gained('light', stance, walk)) expect(metres).toBeCloseTo(0, 2);
+    for (const walk of stance === 'low' ? [null, 'back'] as const : [null]) for (const metres of gained('light', stance, walk)) expect(metres).toBeCloseTo(0, 2);
   });
 });

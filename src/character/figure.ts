@@ -57,10 +57,12 @@ export interface Thrown {
   flies: boolean;
   /** Whether it is the last of a string: nothing follows it before he is through with it. */
   endsString: boolean;
+  /** Whether it has landed on the other man, or on his guard. */
+  landed: boolean;
 }
 
 /** What he strikes with, how far into that he is, in seconds, and when it is on its way out. */
-interface Striking extends Pick<Thrown, 'id' | 'force' | 'height' | 'with' | 'time' | 'endsString'> {
+interface Striking extends Pick<Thrown, 'id' | 'force' | 'height' | 'with' | 'time' | 'endsString' | 'landed'> {
   when: StrikeWindow;
   parts: readonly BodyPart[];
 }
@@ -262,20 +264,20 @@ export class Figure implements Combatant {
   /** The blow he is in the middle of, if any. */
   get thrown(): Thrown | null {
     if (!this.striking) return null;
-    const { id, force, height, with: what, time, endsString, when: { from, until } } = this.striking;
-    return { id, force, height, with: what, time, endsString, coming: time <= until, flies: time >= from && time <= until };
+    const { id, force, height, with: what, time, endsString, landed, when: { from, until } } = this.striking;
+    return { id, force, height, with: what, time, endsString, landed, coming: time <= until, flies: time >= from && time <= until };
   }
 
   /** What he strikes with now: his fist or his kick, or in a leap the foot in front. */
   private get striking(): Striking | null {
-    const { hands, stance, time, id, turn, endsString } = this.animator.underway;
+    const { hands, stance, time, id, turn, endsString, hasLanded } = this.animator.underway;
     if (hands === 'light' || hands === 'heavy') {
       const blows = this.blowsNow[hands];
-      return { id, force: hands, height: HEIGHT_FROM[stance], with: this.moves.strikesWith[hands], time, endsString, when: courseOf(blows, { turn, stance }), parts: blows.parts };
+      return { id, force: hands, height: HEIGHT_FROM[stance], with: this.moves.strikesWith[hands], time, endsString, landed: hasLanded, when: courseOf(blows, { turn, stance }), parts: blows.parts };
     }
     const [{ leap }, { leaping }] = [this.moves, this.animator];
     if (!leap || leaping === null) return null;
-    return { id, force: 'medium', height: 'flying', with: 'leg', time: leaping, endsString: false, when: leap.strikes, parts: legOf(this.body, LEADING_FOOT[this.faces]) };
+    return { id, force: 'medium', height: 'flying', with: 'leg', time: leaping, endsString: false, landed: false, when: leap.strikes, parts: legOf(this.body, LEADING_FOOT[this.faces]) };
   }
 
   /** How high each of his feet is off the floor, in metres. */

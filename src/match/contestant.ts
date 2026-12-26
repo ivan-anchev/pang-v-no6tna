@@ -44,8 +44,8 @@ export interface Contestant extends Combatant {
   readonly landsAt: number | null;
   /** How far up the jump he is in takes him, in metres, from when he sets off until he lands: 0 on the floor. */
   readonly risesTo: number;
-  /** The blow he is throwing, what with, whether it can still land, and whether it is on its way out, and whether it is the last of his string. Its `id` tells it from the next. */
-  readonly thrown: { id: number; force: Force; height: Height; with: 'fist' | 'leg'; coming: boolean; flies: boolean; endsString: boolean } | null;
+  /** The blow he is throwing, what with, whether it can still land, and whether it is on its way out, whether it is the last of his string, and whether it has landed. Its `id` tells it from the next. */
+  readonly thrown: { id: number; force: Force; height: Height; with: 'fist' | 'leg'; coming: boolean; flies: boolean; endsString: boolean; landed: boolean } | null;
   /** What his legs and his hands are busy with. */
   readonly doing: { legs: string; hands: string };
   /** How far above where he stands in his guard he is, in metres; negative when he is down. */

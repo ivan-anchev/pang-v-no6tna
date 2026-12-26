@@ -32,11 +32,8 @@ const overFrom = (act: ActName, legs: AskedLegs) => (act === 'heavy' && isLeavin
 const HEAVY_LANDS: Partial<Record<AskedLegs, number>> = { crouch: 0.217, jump: 0.18 };
 const ACT_NAMES = Object.keys(ACTS) as ActName[];
 
-/** What his legs do instead of what they were doing: he steps into a heavy, and stops walking for a light. */
-function legsStoppedBy(act: ActName, legs: AskedLegs): Legs | undefined {
-  if (act === 'heavy' && !isLeaving(legs)) return 'strike';
-  return act === 'light' && (legs === 'walk-back' || legs === 'walk-forward') ? 'stand' : undefined;
-}
+/** What his legs do instead of what they were doing: he steps into a heavy. */
+const legsStoppedBy = (act: ActName, legs: AskedLegs): Legs | undefined => (act === 'heavy' && !isLeaving(legs) ? 'strike' : undefined);
 
 function expectRoomForTheIqos(samples: readonly Sample[]): void {
   const now = samples.filter((_, i) => i % 4 === 0);
@@ -63,7 +60,7 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
     if (stops)
       it('stops his legs for as long as it takes', () => {
         expect(acting.every(({ doing }) => doing.legs === stops)).toBe(true);
-        expect(samples.at(-1)!.doing.legs).toBe(legs);
+        expect(samples.find(({ time }) => time > START + over + 0.05)!.doing.legs).toBe(legs);
       });
     else
       it('lets his legs carry on as they were', () => {

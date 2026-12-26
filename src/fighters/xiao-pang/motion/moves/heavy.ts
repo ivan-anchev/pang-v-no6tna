@@ -230,7 +230,7 @@ export const HEAVY: Act = {
   low: atTempo(TEMPO.UPPERCUT, heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH, UPPERCUT, [{ time: UPPERCUT.gathers, pose: LOW_HEAVY_GATHERED }, { time: UPPERCUT.drives, pose: LOW_HEAVY_DRIVEN }, { time: UPPERCUT.risen, pose: LOW_HEAVY_RISEN }])),
   airborne: atTempo(TEMPO.HAMMER, heavyFrom(TUCKED, AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HAMMER)),
   footwork: {
-    standing: stepsInto((distance) => atPace(TEMPO.OVERHAND.pace, stepIn(GUARD, { over: OVERHAND.over, foot: 0.15, hips: 0 })(distance)), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')),
+    standing: stepsInto((...how) => atPace(TEMPO.OVERHAND.pace, stepIn(GUARD, { over: OVERHAND.over, foot: 0.15, hips: 0 })(...how)), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')),
     low: stepsInto((distance) => atPace(TEMPO.UPPERCUT.pace, stepIn(CROUCHED, { over: UPPERCUT.over, foot: 0.32, hips: 0.255 })(distance)), RANGE.heavy.low.steps, strikesFrom('heavy', 'low')),
   },
 };

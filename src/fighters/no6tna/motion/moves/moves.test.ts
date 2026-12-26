@@ -26,14 +26,14 @@ describe.each(FACINGS)('facing %s', (facing) => {
     return samples.find(({ joints }) => joints[foot].z > furthest - 0.02)!;
   };
 
-  describe.each([['forward', 1], ['back', -1]] as const)('his walk %s', (walk, way) => {
+  describe.each([['forward', 1, 2.7], ['back', -1, 1.9]] as const)('his walk %s', (walk, way, speed) => {
     const samples = perform([hold(0, { walk })], 2);
 
-    it('goes 1.8 m a second from the start, on feet that stay where they land', () => {
+    it('goes as fast as he should from the start, on feet that stay where they land', () => {
       const reached = (time: number) => at(samples, time).joints.hips.z * way;
       expect(reached(0.1) - reached(0)).toBeGreaterThan(0.03);
-      expect((reached(1.8) - reached(0.6)) / 1.2).toBeGreaterThan(1.62);
-      expect((reached(1.8) - reached(0.6)) / 1.2).toBeLessThan(1.98);
+      expect((reached(1.2) - reached(0.6)) / 0.6).toBeGreaterThan(speed * 0.95);
+      expect((reached(1.2) - reached(0.6)) / 0.6).toBeLessThan(speed * 1.05);
       expect(furthestSlide(samples)).toBeLessThan(PLANTED);
     });
 

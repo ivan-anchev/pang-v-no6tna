@@ -50,10 +50,11 @@ export class Animator {
     this.idling = new Idling(moves.idle);
     this.legs = new LegsLayer(moves, (how) => this.hands.onTakeOff(how));
     this.hands = new HandsLayer(moves, {
+      walks: () => this.legs.walks,
       stance: () => this.legs.stance,
       untilLanding: () => this.legs.untilLanding,
       carried: (ahead) => this.legs.poseIn(ahead),
-      onFootwork: (footwork, followsUp, from) => this.legs.stepAlong(footwork, followsUp, from),
+      onFootwork: (...how) => this.legs.stepAlong(...how),
     });
     this.leanIn.settle();
     this.heft.settle(this.bearing(), this.place);
