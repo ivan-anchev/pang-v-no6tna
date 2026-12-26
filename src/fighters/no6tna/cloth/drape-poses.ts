@@ -35,6 +35,9 @@ const ALOFT: Partial<Moment> = { legs: 'jump', legsTime: highestAt(JUMP) };
 /** Partway through his kicks, by when each moment was drawn, so that how fast they go now makes no difference. */
 const highKick = (drawn: number): Partial<Moment> => ({ hands: 'heavy', handsTime: nowAt(HIGH_KICK.pace, drawn) });
 const sweep = (drawn: number): Partial<Moment> => ({ ...DOWN, hands: 'heavy', handsTime: nowAt(SWEEP.pace, drawn) });
+/** With a drag of smoke behind it, his leg goes round past him before he has it back, and a sweep turns him further still. */
+const CHARGED = { hands: 'heavy', charged: true } satisfies Partial<Moment>;
+const KICKED_PAST: Partial<Moment> = { ...CHARGED, handsTime: 0.34 };
 /** From when he is swept off his feet until he rolls up onto them again. */
 const ON_HIS_BACK = {
   falling: { reel: { name: 'sweep', time: 0.22 } },
@@ -71,7 +74,11 @@ export const SHIRT_DRAPES = {
       folding: highKick(0.505),
       down: DOWN,
       punchingLow: { ...DOWN, hands: 'light', handsTime: LIGHT.lands },
+      kickedPast: KICKED_PAST,
       sweeping: sweep(0.41),
+      sweptRound: { ...DOWN, ...CHARGED, handsTime: 0.35 },
+      backFromSweep: { ...DOWN, hands: 'heavy', handsTime: 0.5 },
+      backFromRound: { ...DOWN, ...CHARGED, handsTime: 0.5 },
       aloft: ALOFT,
       punchingAloft: { ...ALOFT, hands: 'light', handsTime: LIGHT.lands },
       kickingAloft: { ...ALOFT, hands: 'heavy', handsTime: FLYING_KICK.lands + 0.02 },
@@ -108,6 +115,8 @@ export const SHORTS_DRAPES = {
       snapping: highKick(0.36),
       kicking: highKick(0.42),
       folding: highKick(0.505),
+      kickedPast: KICKED_PAST,
+      backFromPast: { ...CHARGED, handsTime: 0.42 },
       stridingForward: { legs: 'walk-forward', legsTime: 0.13 },
       stridingBack: { legs: 'walk-back', legsTime: 0.12 },
       down: DOWN,

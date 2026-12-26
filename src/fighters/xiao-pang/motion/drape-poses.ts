@@ -1,6 +1,6 @@
 import type { Drapes } from '../../../character/cloth/worn-garment';
-import { postureFacing, type Facing } from '../../../character/facing';
-import { addPose, asWritten, type Pose, type Posture } from '../../../character/rig/pose';
+import { postureFacing } from '../../../character/facing';
+import { addPose, asWritten, type Pose } from '../../../character/rig/pose';
 import {
   AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LOW_HEAVY_REACH, LOW_HEAVY_WINDUP,
 } from './moves/heavy';
@@ -40,20 +40,33 @@ function walkingIntoIt(): Pose {
 
 const written = (...poses: Pose[]) => poses.map(asWritten);
 
-/** From when he is swept off his feet until he is back over them. On the floor he is another shape with the other foot in front. */
-const swept = (facing: Facing): Posture[] => [0.2, 0.63, 0.9, 1.04].map((time) => postureFacing(facing, 'L', during({ reel: { name: 'sweep', time } }), GUARD));
-/** As low as he goes when he is hit in a crouch: on his seat, and on one knee. */
-const knockedLow = (facing: Facing): Posture[] => (['head-heavy', 'body-heavy'] as const).map((name) => postureFacing(facing, 'L', during({ legs: 'crouch', reel: { name, time: 0.28 } }), GUARD));
-/** Knocked out: down on his seat, down on one knee, and lying there, by what put him there. */
-const outCold = (facing: Facing): Posture[] => ([['knockout-high', 0.5], ['knockout-high', 2], ['knockout-body', 0.55], ['knockout-body', 2], ['knockout-low', 2], ['knockout-aloft', 2]] as const)
-  .map(([name, time]) => postureFacing(facing, 'L', during({ reel: { name, time } }), GUARD));
+const WAYS = { FacingRight: 'right', FacingLeft: 'left' } as const;
+
+/** The same moments with either foot in front, which makes another shape of him: on the floor, and wherever he turns or folds far. */
+const eitherWay = <Name extends string>(name: Name, ...moments: Partial<Moment>[]) => Object.fromEntries(
+  Object.entries(WAYS).map(([suffix, facing]) => [`${name}${suffix}`, moments.map((moment) => postureFacing(facing, 'L', during(moment), GUARD))]),
+) as unknown as Drapes<`${Name}${keyof typeof WAYS}`>;
+
+/** Partway through a heavy with a drag of smoke behind it. */
+const charged = (handsTime: number, legs: Moment['legs'] = AT_REST.legs): Partial<Moment> => ({ legs, hands: 'heavy', handsTime, charged: true });
+const FOLDED_OVER_HIS_BLOW = charged(0.385);
+const COILED_LOW = charged(0.1, 'crouch');
+/** Up on his toes at the top of his uppercut, his fist over his brow. */
+const RISEN = charged(0.36, 'crouch');
+
 const TO_THE_FLOOR = {
-  sweptFacingRight: swept('right'),
-  sweptFacingLeft: swept('left'),
-  knockedLowFacingRight: knockedLow('right'),
-  knockedLowFacingLeft: knockedLow('left'),
-  outColdFacingRight: outCold('right'),
-  outColdFacingLeft: outCold('left'),
+  /** From when he is swept off his feet until he is back over them. */
+  ...eitherWay('swept', ...[0.2, 0.63, 0.9, 1.04].map((time) => ({ reel: { name: 'sweep', time } } as const))),
+  /** On his way down on his back, one arm flung out. */
+  ...eitherWay('knockedFlat', { reel: { name: 'aloft', time: 0.27 } }, { reel: { name: 'aloft', time: 0.4 } }),
+  /** As low as he goes when he is hit in a crouch: on his seat, and on one knee. */
+  ...eitherWay('knockedLow', { legs: 'crouch', reel: { name: 'head-heavy', time: 0.28 } }, { legs: 'crouch', reel: { name: 'body-heavy', time: 0.28 } }),
+  /** Knocked out: down on his seat, down on one knee, and lying there, by what put him there. */
+  ...eitherWay(
+    'outCold',
+    { reel: { name: 'knockout-high', time: 0.5 } }, { reel: { name: 'knockout-high', time: 2 } }, { reel: { name: 'knockout-body', time: 0.55 } },
+    { reel: { name: 'knockout-body', time: 2 } }, { reel: { name: 'knockout-low', time: 2 } }, { reel: { name: 'knockout-aloft', time: 2 } },
+  ),
 };
 
 /**
@@ -72,12 +85,17 @@ export const JACKET_DRAPES = {
   jumping: written(during({ legs: 'jump', legsTime: highestAt(JUMP) })),
   landing: written(during({ legs: 'jump', legsTime: JUMP.touches + 0.06 })),
   drawing: written(DRAWING),
+  /** His chest and belly full of smoke, both shoulders up. */
+  ...eitherWay('full', { hands: 'trick', handsTime: 0.62 }),
   raising: written(during({ hands: 'trick', handsTime: 0.1 })),
   lowering: written(during({ hands: 'trick', handsTime: 0.77 })),
   recoiling: written(during({ hands: 'light', handsTime: 0.19 })),
   recovering: written(overhand(0.62)),
   lowCoil: written(LOW_HEAVY_WINDUP),
   lowPunches: written(LOW_LIGHT_REACH, LOW_HEAVY_REACH),
+  ...eitherWay('chargedUp', charged(0.11), COILED_LOW),
+  ...eitherWay('foldedAfterMore', FOLDED_OVER_HIS_BLOW, charged(0.48)),
+  ...eitherWay('risen', RISEN),
   fromAbove: written(AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH),
   openArms: written(SPLIT),
   shut: written(during({ legs: 'shut' }), during({ legs: 'shut-low' })),
@@ -93,6 +111,8 @@ export const JACKET_DRAPES = {
 
 export const TROUSER_DRAPES = {
   lunging: written(HEAVY_WINDUP, HEAVY_REACH),
+  ...eitherWay('steppingUp', { legs: 'crouch', hands: 'heavy', handsTime: 0.217 }, RISEN),
+  ...eitherWay('bentForMore', COILED_LOW, FOLDED_OVER_HIS_BLOW),
   walkingIntoIt: written(walkingIntoIt()),
   walking: written(during({ legs: 'walk-forward', legsTime: 0.135 }), during({ legs: 'walk-back', legsTime: 0.13 })),
   low: written(CROUCHED, TUCKED),
