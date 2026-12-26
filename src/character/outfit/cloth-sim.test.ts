@@ -40,10 +40,13 @@ function trouserLeg() {
   return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
 }
 
+/** As far from him as a loose sleeve gets, in metres. */
+const STRAYS = 0.18;
+
 describe('cloth being draped', () => {
   it('comes to lie on the floor', () => {
     const sheets = facingSheets(0.05, 0.3);
-    const sim = new ClothSim({ ...sheets, links: linkCloth(sheets, { slack: () => 1, firmness: () => 0.3 }), hold: new Float32Array(PER_SHEET * 2), limb: new Uint8Array(PER_SHEET * 2) });
+    const sim = new ClothSim({ ...sheets, links: linkCloth(sheets, { slack: () => 1, firmness: () => 0.3 }), hold: new Float32Array(PER_SHEET * 2), limb: new Uint8Array(PER_SHEET * 2), strays: STRAYS });
     for (let i = 0; i < 400; i++) sim.step(sheets.positions, []);
     const heights = sim.positions.filter((_, i) => i % 3 === 1);
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(0);
@@ -57,6 +60,7 @@ describe('cloth being draped', () => {
       links: linkCloth(sheets, { slack: () => 1, firmness: () => 0.3 }),
       hold: new Float32Array(PER_SHEET * 2),
       limb: new Uint8Array(PER_SHEET * 2),
+      strays: STRAYS,
     });
     const nearerBy = (distance: number) => sim.carry(sheets.positions.map((value, i) => (i % 3 === 2 && i >= PER_SHEET * 3 ? value - distance : value)), sheets.positions);
     const settle = (steps: number) => {
@@ -72,7 +76,7 @@ describe('cloth being draped', () => {
 
   it('never comes off him, even where nothing holds it', () => {
     const sheets = facingSheets(0.05);
-    const sim = new ClothSim({ ...sheets, links: linkCloth(sheets, { slack: () => 1, firmness: () => 0.3 }), hold: new Float32Array(PER_SHEET * 2), limb: new Uint8Array(PER_SHEET * 2) });
+    const sim = new ClothSim({ ...sheets, links: linkCloth(sheets, { slack: () => 1, firmness: () => 0.3 }), hold: new Float32Array(PER_SHEET * 2), limb: new Uint8Array(PER_SHEET * 2), strays: STRAYS });
     for (let i = 0; i < 200; i++) sim.step(sheets.positions, []);
     sim.positions.forEach((value, i) => expect(Math.abs(value - sheets.positions[i]!)).toBeLessThan(0.2));
   });
@@ -85,8 +89,9 @@ describe('cloth being draped', () => {
       links: linkCloth(tube, { slack: () => 1, firmness: () => 0.3 }),
       hold: Float32Array.from({ length: AROUND * LONG }, (_, v) => (v < AROUND ? 1 : 0)),
       limb: new Uint8Array(AROUND * LONG).fill(LEG),
+      strays: STRAYS,
     });
-    const post = (from: Vec3, to: Vec3, radius: number, limb: number): Collider => ({ from: Float64Array.from(from), to: Float64Array.from(to), fromRadius: radius, toRadius: radius, limb, pushes: () => true, padding: 0 });
+    const post = (from: Vec3, to: Vec3, radius: number, limb: number): Collider => ({ from: Float64Array.from(from), to: Float64Array.from(to), fromRadius: radius, toRadius: radius, limbs: [limb, limb], pushes: () => true, padding: 0 });
     const leg = post([0, 1.2, 0], [0, 0.6, 0], 0.05, LEG);
     const belly = (z: number) => post([-0.3, 0.86, z], [0.3, 0.86, z], 0.1, 0);
     // It comes from the front until it reaches right through the leg.

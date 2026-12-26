@@ -2,7 +2,7 @@ import type { GarmentPattern } from '../../../character/outfit/pattern';
 import { bindTrousers } from '../../../character/outfit/trouser-binding';
 import { BIND_JOINTS } from '../../../character/rig/skeleton';
 import { lerp, smin, smoothstep, taperedCapsule } from '../../../geometry/sdf';
-import { BODY } from '../body/build';
+import { BODY, UNDER_CLOTHES } from '../body/build';
 import { aboveHem } from './hems';
 
 /** Over his hip joints by more than a thigh is thick, so that a raised knee never rides over it. The shirt covers it. */
@@ -36,7 +36,7 @@ const inTheMiddle = (x: number) => smoothstep(0.09, 0.04, Math.abs(x));
 const gusset = (x: number, y: number) => inTheMiddle(x) * smoothstep(0.92, 0.88, y);
 
 export const SHORTS: GarmentPattern = {
-  body: BODY,
+  body: UNDER_CLOTHES,
   shape: (x, y, z) => smin(seat(Math.abs(x), y, z), leg(Math.abs(x), y, z), 0.06),
   mesh: 0.0095,
   bounds: { min: [-0.32, 0.48, -0.2], max: [0.32, 1.1, 0.2] },
@@ -49,6 +49,7 @@ export const SHORTS: GarmentPattern = {
   firmness: (_x, y, z) => 0.08 + 0.12 * smoothstep(0.04, 0.02, aboveHem(y, z)) + 0.12 * smoothstep(WAIST - 0.06, WAIST - 0.03, y),
   hold: (_x, y) => smoothstep(WAIST - 0.06, WAIST - 0.03, y),
   give: (_x, y) => 0.004 + 0.01 * smoothstep(0.9, 0.82, y) + 0.018 * smoothstep(0.88, 0.62, y),
+  strays: 0.08,
   // In front the shirt lies over a raised thigh as well. It goes over from the one to the other gradually, or a step shows down his side. Between his legs it covers nothing, and there cloth laid against him would be stretched.
   tucked: (x, y, z) => lerp(lerp(smoothstep(0.86, 0.96, y), smoothstep(0.76, 0.88, y), smoothstep(-0.08, 0.08, z)), smoothstep(0.9, 1.03, y), inTheMiddle(x)),
   hem: () => 1,

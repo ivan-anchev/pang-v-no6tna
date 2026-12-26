@@ -1,5 +1,6 @@
 import { clamp, smoothstep } from '../../geometry/sdf';
 import { vertexNormals } from '../../geometry/topology';
+import type { PosedSkin } from './bare-skin';
 import type { ClothLinks, Links } from './cloth-links';
 import { keepOffFloor } from './contact';
 
@@ -9,8 +10,8 @@ export interface Collider {
   to: Float64Array;
   fromRadius: number;
   toRadius: number;
-  /** Which limb this is; cloth of another limb keeps extra clearance for that limb's own sleeve. */
-  limb: number;
+  /** Which limb each of its ends is on; cloth of any other keeps extra clearance for that limb's own sleeve. */
+  limbs: readonly [number, number];
   /** Whether it keeps cloth of a limb out. */
   pushes: (limb: number) => boolean;
   /** Room taken by another garment worn underneath. */
@@ -25,6 +26,8 @@ interface ClothSetup {
   /** 0 = free, 1 = sewn to the body, per vertex. */
   hold: Float32Array;
   limb: Uint8Array;
+  /** How far cloth gets from where the body carries it, in metres. */
+  strays: number;
 }
 
 /** How cloth lay and moved at a moment, to go on from later. */
@@ -51,14 +54,15 @@ const VELOCITY_KEPT_PER_SUBSTEP = VELOCITY_KEPT ** (1 / SUBSTEPS);
 const FRICTION = 0.03;
 const CLEARANCE = 0.005;
 const OTHER_LIMB_CLEARANCE = 0.014;
-/** How far cloth gets from where the body carries it, in metres. Beyond that it isn't loose, but has come off over the end of a limb. */
-const STRAYS = 0.18;
 /** Cloth worn on his trunk that comes this near the floor, in metres, is under him, and his weight keeps it from sliding: from none of it to all. */
 const LAIN_ON = { from: 0.05, wholly: 0.02 };
 /** How firmly, as `hold`. */
 const WEIGHT = 0.5;
 /** Further than cloth ever moves against the body in one step, clearances included, in metres. */
 const STEP_REACH = 0.06;
+
+/** Cloth further inside him than this, in metres, is on its way out on some other side of him, which his round shapes see to. */
+const THROUGH_SKIN = 0.03;
 
 /** A collider with the vertices worth testing against it during one step. */
 interface Contact {
@@ -114,9 +118,11 @@ export class ClothSim {
     for (let i = 0; i < this.positions.length; i++) this.positions[i]! += anchors[i]! - previousAnchors[i]!;
   }
 
-  step(anchors: Float32Array, colliders: readonly Collider[]): void {
+  /** Goes on by one step, outside his body: `colliders`, and his `skin` where that is known better than they say. */
+  step(anchors: Float32Array, colliders: readonly Collider[], skin?: PosedSkin): void {
     const { stretch, bend, body, firmness } = this.setup.links;
     const contacts = colliders.map((collider): Contact => ({ collider, near: this.nearTo(collider) }));
+    const under = skin && this.skinUnder(skin);
     const meetings = this.meeting();
     const hold = this.heldNow(anchors);
     for (let i = 0; i < SUBSTEPS; i++) {
@@ -128,6 +134,7 @@ export class ClothSim {
       this.holdTo(anchors, hold);
       this.keepOn(anchors);
       this.collide(contacts, anchors);
+      if (skin && under) this.keepOffSkin(skin, under);
       this.updateVelocities();
     }
   }
@@ -155,14 +162,14 @@ export class ClothSim {
 
   /** Threads don't stretch, so a shirt hitched up by a raised arm would go on over the shoulder. */
   private keepOn(anchors: Float32Array): void {
-    const { positions } = this;
+    const { positions, setup: { strays } } = this;
     for (let i = 0; i < positions.length; i += 3) {
       const [x, y, z] = [positions[i]! - anchors[i]!, positions[i + 1]! - anchors[i + 1]!, positions[i + 2]! - anchors[i + 2]!];
       const strayed = Math.hypot(x, y, z);
-      if (strayed <= STRAYS) continue;
-      positions[i] = anchors[i]! + (x * STRAYS) / strayed;
-      positions[i + 1] = anchors[i + 1]! + (y * STRAYS) / strayed;
-      positions[i + 2] = anchors[i + 2]! + (z * STRAYS) / strayed;
+      if (strayed <= strays) continue;
+      positions[i] = anchors[i]! + (x * strays) / strayed;
+      positions[i + 1] = anchors[i + 1]! + (y * strays) / strayed;
+      positions[i + 2] = anchors[i + 2]! + (z * strays) / strayed;
     }
   }
 
@@ -238,11 +245,12 @@ export class ClothSim {
    * folded up against it, the front of his trousers would be pressed through the thigh and come out behind.
    */
   private keepOnItsSide({ collider: c, near }: Contact, anchors: Float32Array): void {
-    if (c.limb === 0) return;
+    const own = c.limbs[0];
+    if (own === 0) return;
     const { positions, setup: { limb } } = this;
     const across = acrossFrom(c);
     for (const v of near) {
-      if (limb[v] !== c.limb) continue;
+      if (limb[v] !== own) continue;
       const here = across(positions, v), worn = across(anchors, v);
       const along = here.x * worn.x + here.y * worn.y + here.z * worn.z;
       if (along >= 0) continue;
@@ -265,7 +273,7 @@ export class ClothSim {
       const along = (px * dx + py * dy + pz * dz) / lengthSquared;
       const t = along < 0 ? 0 : along > 1 ? 1 : along;
       const nx = px - dx * t, ny = py - dy * t, nz = pz - dz * t;
-      const clearance = setup.limb[v] === c.limb ? CLEARANCE : OTHER_LIMB_CLEARANCE;
+      const clearance = c.limbs.includes(setup.limb[v]!) ? CLEARANCE : OTHER_LIMB_CLEARANCE;
       const radius = c.fromRadius + (c.toRadius - c.fromRadius) * t + clearance + c.padding;
       const distanceSquared = nx * nx + ny * ny + nz * nz;
       if (distanceSquared >= radius * radius || distanceSquared === 0) continue;
@@ -276,6 +284,26 @@ export class ClothSim {
         positions[i + axis] = pushed - (pushed - previous[i + axis]!) * FRICTION;
       }
     }
+  }
+
+  /** For each vertex, the nearest place on his skin, or -1. */
+  private skinUnder({ nearest }: PosedSkin): Int32Array {
+    const { positions } = this;
+    return Int32Array.from({ length: positions.length / 3 }, (_, v) => nearest(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!) ?? -1);
+  }
+
+  private keepOffSkin({ points, normals }: PosedSkin, under: Int32Array): void {
+    const { positions, previous } = this;
+    under.forEach((at, v) => {
+      if (at < 0) return;
+      let off = -CLEARANCE;
+      for (let axis = 0; axis < 3; axis++) off += (positions[v * 3 + axis]! - points[at * 3 + axis]!) * normals[at * 3 + axis]!;
+      if (off >= 0 || off < -THROUGH_SKIN) return;
+      for (let i = v * 3, n = at * 3; i < v * 3 + 3; i++, n++) {
+        const pushed = positions[i]! - normals[n]! * off;
+        positions[i] = pushed - (pushed - previous[i]!) * FRICTION;
+      }
+    });
   }
 
   private updateVelocities(): void {

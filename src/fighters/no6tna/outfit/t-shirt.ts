@@ -6,7 +6,7 @@ import type { Fold } from '../../../character/outfit/pushed-up';
 import { mixWeights } from '../../../character/rig/skinning';
 import { BIND_JOINTS } from '../../../character/rig/skeleton';
 import { clamp, length, lerp, smin, smoothstep, taperedCapsule, type Vec3 } from '../../../geometry/sdf';
-import { BODY } from '../body/build';
+import { BODY, UNDER_CLOTHES } from '../body/build';
 import { aboveCollar } from './collar';
 import { LEFT_SLEEVE, ROLL_END, ROLL_SLANT } from './sleeves';
 import { NECK } from '../head-seat';
@@ -96,7 +96,7 @@ const FOLDS: readonly Fold[] = [
 ];
 
 export const T_SHIRT: GarmentPattern = {
-  body: BODY,
+  body: UNDER_CLOTHES,
   shape: (x, y, z) => smin(smin(torso(Math.abs(x), y, z), sleeve(Math.abs(x), y, z, x > 0), 0.032), neckline(x, y, z) + Math.max(0, 1.45 - y), 0.012),
   mesh: 0.0084,
   bounds: { min: [-0.5, 0.8, -0.22], max: [0.62, 1.63, 0.22] },
@@ -113,6 +113,7 @@ export const T_SHIRT: GarmentPattern = {
     const onShoulders = smoothstep(1.42, 1.48, y) * smoothstep(0.1, 0, downSleeve(x, y, z));
     return lerp(lerp(0.018, 0.04, smoothstep(1.4, 1.0, y)), 0.008, onShoulders);
   },
+  strays: 0.18,
   tucked: () => 0,
   // Any wider, and the side turned in would come through such thin cloth where it ripples.
   hem: () => 0.35,

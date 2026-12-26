@@ -12,14 +12,16 @@ import { withCoarse, type BuiltParts } from '../../character/build/parts';
 import { buildIqosShell } from './props/iqos';
 import { buildFrame, buildLenses } from './props/sunglasses';
 
+const WEARER = { createRig: createCharacterRig, base: BASE_DRAPE };
+
 /** Every piece of geometry that takes real time to make. Each can be made in a worker of its own. */
 export const PART_BUILDERS = {
   handL: () => withCoarse(buildHeldHand('grip'), 0.0045),
   handR: () => withCoarse(buildFist(), 0.0045),
   jacket: () => buildGarment(JACKET),
   trousers: () => buildGarment(TROUSERS),
-  ...drapeBuilders('jacket', JACKET, createCharacterRig, BASE_DRAPE, JACKET_DRAPES),
-  ...drapeBuilders('trousers', TROUSERS, createCharacterRig, BASE_DRAPE, TROUSER_DRAPES),
+  ...drapeBuilders('jacket', JACKET, WEARER, JACKET_DRAPES),
+  ...drapeBuilders('trousers', TROUSERS, WEARER, TROUSER_DRAPES),
   collar: () => withCoarse(buildCollar(), 0.005),
   zipSlider: buildZipSlider,
   tShirt: () => withCoarse(buildTShirt(), 0.006),

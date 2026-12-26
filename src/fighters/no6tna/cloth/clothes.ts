@@ -8,7 +8,7 @@ import { createCottonMaterial, type CottonLook } from '../../../character/materi
 import type { Fabric } from '../../../character/materials/fabric';
 import { PoseProximity } from '../../../character/rig/pose-proximity';
 import type { Rig } from '../../../character/rig/rig';
-import { BODY } from '../body/build';
+import { UNDER_CLOTHES } from '../body/build';
 import { SLEEVE_LEAN } from '../outfit/t-shirt';
 import type { Parts } from '../parts';
 import { wornGarments } from './worn';
@@ -37,7 +37,7 @@ export class Clothes implements Follower {
   static async create(renderer: WebGPURenderer, parts: Parts, rig: Rig, fabrics: Promise<readonly [Fabric, Fabric]>): Promise<Clothes> {
     const worn = wornGarments(parts);
     const closeness = worn.map(({ postures, movedBy }) => new PoseProximity(postures, movedBy, rig));
-    return new Clothes(await LiveCloth.create(renderer, worn, BODY), closeness, await fabrics);
+    return new Clothes(await LiveCloth.create(renderer, worn, UNDER_CLOTHES), closeness, await fabrics);
   }
 
   /** Says whether they are looked at from near enough to tell every bend of the cloth. */

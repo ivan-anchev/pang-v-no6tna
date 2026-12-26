@@ -3,7 +3,7 @@ import type { ComputeNode, Node, UniformArrayNode } from 'three/webgpu';
 import {
   Fn, If, Loop, abs, clamp, dot, exp, float, instanceIndex, length, log, max, min, mix, select, smoothstep, tanh, uint, uniform, uniformArray, vec3, vec4,
 } from 'three/tsl';
-import type { BodyPart } from '../body/body-part';
+import type { FleshPart } from '../body/body-part';
 import { OFF_THE_FLOOR } from '../outfit/contact';
 import { BONE_NAMES } from '../rig/skeleton';
 import { BodyShapes, PER_PART } from './body-shapes';
@@ -90,7 +90,7 @@ export class ClothMotion {
   private readonly drop: ComputeNode;
   private readonly steps: Step[] = [];
 
-  constructor(hanging: readonly HangingLayout[], private readonly cloth: ClothLayout, wearerBody: readonly BodyPart[], memory: ClothMemory) {
+  constructor(hanging: readonly HangingLayout[], private readonly cloth: ClothLayout, wearerBody: readonly FleshPart[], memory: ClothMemory) {
     const { count } = cloth;
     this.body = new BodyShapes(wearerBody);
     [this.bodyNow, this.bodyBefore] = [uniformArray<'vec4'>(this.body.now, 'vec4'), uniformArray<'vec4'>(this.body.before, 'vec4')];
@@ -231,9 +231,10 @@ export class ClothMotion {
     const slot = i.mul(PER_PART).toVar();
     const endAt = (offset: number) => mix(this.bodyBefore.element(slot.add(offset)), this.bodyNow.element(slot.add(offset)), moment).toVar();
     const [start, end] = [endAt(0), endAt(1)];
-    const { x: partLimb, y: underTrousers, z: sparesLegs } = this.bodyNow.element(slot.add(2));
+    const { x: partLimb, y: underTrousers, z: sparesLegs, w: toLimb } = this.bodyNow.element(slot.add(2));
     const axis = end.xyz.sub(start.xyz).toVar();
-    const clearance = select(abs(partLimb.sub(limb)).lessThan(0.5), float(CLEARANCE.own), float(CLEARANCE.other)).add(underTrousers.mul(float(underneath)).mul(1e-4));
+    const own = min(abs(partLimb.sub(limb)), abs(toLimb.sub(limb))).lessThan(0.5);
+    const clearance = select(own, float(CLEARANCE.own), float(CLEARANCE.other)).add(underTrousers.mul(float(underneath)).mul(1e-4));
     const from = (point: Node<'vec3'>): Contact => {
       const along = clamp(dot(point.sub(start.xyz), axis).div(dot(axis, axis)), 0, 1).toVar();
       const out = point.sub(start.xyz.add(axis.mul(along))).toVar();

@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { ComputeNode, WebGPURenderer } from 'three/webgpu';
-import type { BodyPart } from '../body/body-part';
+import type { FleshPart } from '../body/body-part';
 import { toClothGeometry } from '../to-buffer-geometry';
 import { aside } from '../aside';
 import { letPageDraw } from '../let-page-draw';
@@ -35,7 +35,7 @@ export class LiveCloth {
   /** Every geometry that shows some of the cloth, with what is drawn of it. */
   private readonly seen: { geometry: BufferGeometry; triangles: Seen }[];
 
-  private constructor(private readonly renderer: WebGPURenderer, { cloth, hanging, surface, flat, extras }: ClothesLayout, body: readonly BodyPart[]) {
+  private constructor(private readonly renderer: WebGPURenderer, { cloth, hanging, surface, flat, extras }: ClothesLayout, body: readonly FleshPart[]) {
     this.motion = new ClothMotion(hanging, cloth, body, this.memory);
     this.surface = new ClothSurface(this.motion, cloth.count, surface, flat, this.memory);
     this.geometry = toClothGeometry(surface.count, surface.indices, extras);
@@ -47,7 +47,7 @@ export class LiveCloth {
   }
 
   /** The garments he wears, laid out and ready on the graphics card. He has to be settled before they are seen. */
-  static async create(renderer: WebGPURenderer, worn: readonly WornGarment[], body: readonly BodyPart[]): Promise<LiveCloth> {
+  static async create(renderer: WebGPURenderer, worn: readonly WornGarment[], body: readonly FleshPart[]): Promise<LiveCloth> {
     const cloth = new LiveCloth(renderer, await aside('layOutClothes', worn.map(({ garment, drapes }) => ({ garment, drapes }))), body);
     await cloth.warmUp();
     return cloth;
