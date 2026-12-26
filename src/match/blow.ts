@@ -52,9 +52,9 @@ export function landing(finds: Finds): Verdict {
 /** What one does to a man who has shut his guard. Smoke or none, that leaves him as free to answer. */
 export function stopped(finds: Finds): Verdict & { kind: 'guards' } {
   const { hit: { force, height }, charged } = finds;
-  const as = isLast(finds) ? 'last' : force;
+  const as = isLast(finds) ? 'last' : force === 'heavy' && isFromBelow(height) ? 'fromBelow' : force;
   const back = charged ? CHARGED.pushes[force] : KNOCKS_BACK.guarded[as];
-  return { kind: 'guards', stun: GUARD_STUN[force === 'heavy' && isFromBelow(height) ? 'fromBelow' : as], back, held: FREEZE[charged ? HARDER[force] : force] };
+  return { kind: 'guards', stun: GUARD_STUN[as], back, held: FREEZE[charged ? HARDER[force] : force] };
 }
 
 /** How far a clean one parts them, in metres, whether he keeps his feet or not. */

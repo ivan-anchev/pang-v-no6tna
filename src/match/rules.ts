@@ -46,14 +46,15 @@ export const COUNTER = { damage: 1.2, stun: 0.07, freeze: 0.35 };
 
 /** How long a clean blow keeps him from doing anything, from when they move again. More of it, and he who struck gets more turns in a row. */
 export const STUN: Record<Force | 'last', number> = { light: 0.28, medium: 0.38, heavy: 0.47, /** The last of a string of quick ones. */ last: 0.33 };
-/** The same for one he takes on his guard. Less of it, and guarding pays more. A heavy from below leaves him the most time to answer. */
+/** The same for one he takes on his guard. Less of it, and guarding pays more. A heavy from below leaves him the time to hit back: it goes under everything and takes him who doesn't stop it off his feet, so it has to cost something. `OFF_BALANCE` in `figure.ts` does the rest. */
 export const GUARD_STUN: Record<Force | 'last' | 'fromBelow', number> = { light: 0.17, medium: 0.25, heavy: 0.33, last: 0.2, fromBelow: 0.25 };
 
 /** How far a blow sends him back, in metres. More of it, and strings run out of reach sooner. What he has no room for behind him, he who struck gives. */
-export const KNOCKS_BACK: Record<'hit' | 'guarded', Record<Force | 'last', number>> = {
+export const KNOCKS_BACK = {
   hit: { light: 0.25, medium: 0.45, heavy: 0.6, last: 0.9 },
-  guarded: { light: 0.18, medium: 0.34, heavy: 0.45, last: 0.35 },
-};
+  /** One from below leaves him near enough to answer. */
+  guarded: { light: 0.18, medium: 0.34, heavy: 0.45, last: 0.35, fromBelow: 0.24 },
+} satisfies Record<'hit' | 'guarded', Partial<Record<Force | 'last' | 'fromBelow', number>>>;
 
 /** What a clean blow takes off, a quick one from down in a crouch, and how much more a heavy one does that comes down on his head: one from below knocks him over instead. */
 export const DAMAGE: Record<Force, number> = { light: 4, medium: 8, heavy: 12 };

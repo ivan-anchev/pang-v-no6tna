@@ -74,6 +74,9 @@ interface Striking extends Pick<Thrown, 'id' | 'force' | 'height' | 'with' | 'ti
   limb: readonly BodyPart[];
 }
 
+/** How much longer he takes to gather himself, down there with all his weight in it, when a guard stops a heavy blow of his from below, in seconds: time enough for the other man to hit back. */
+const OFF_BALANCE = 0.1;
+
 /** How a blow thrown in each stance has to be guarded against, unless it is a heavy from below. */
 const HEIGHT_FROM: Record<Stance, Height> = { standing: 'high', low: 'low', airborne: 'flying' };
 
@@ -91,7 +94,7 @@ const STAYS_ON: Record<Thrown['with'], Record<Blow, StaysOn>> = {
 const GUARDED = 0.5;
 /** How much further a fist goes that comes up from down there, in metres: the other man's head snaps back further from it. */
 const DRIVES_ON = 0.03;
-/** All the way out, his fist in a light counts so much further than it is, in metres, which sets in over the last hundredth of a second: whatever looks as if it landed has. As it lands he brings it the rest of the way. */
+/** All the way out, his fist in a light or up under a chin counts so much further than it is, in metres, which sets in over the last hundredth of a second: whatever looks as if it landed has. As it lands he brings it the rest of the way. */
 const NEARLY = { by: 0.05, within: 0.012 };
 /** What he has struck with gets this far into the other man before anything stops it, in metres. */
 const GIVES = 0.015;
@@ -496,7 +499,7 @@ export class Figure implements Combatant {
       const snapsBack = !rises && (hands === 'light' || way.stance === 'low' || kind === 'guards');
       const limb = this.moves.strikesWith[hands];
       const { leans, kicks } = STAYS_ON[limb][hands];
-      const back = { from: snapsBack ? backFrom(time) : time, runsOn: snapsBack ? 0 : RUNS_ON[limb], takes: recovers, getsGoing: snapsBack ? GETS_GOING : PRESSES_ON };
+      const back = { from: snapsBack ? backFrom(time) : time, runsOn: snapsBack ? 0 : RUNS_ON[limb], takes: recovers + (hands === 'heavy' && way.stance === 'low' && kind === 'guards' ? OFF_BALANCE : 0), getsGoing: snapsBack ? GETS_GOING : PRESSES_ON };
       this.animator.hasLanded(kind !== 'guards', back, { leans: (rises ? leans + DRIVES_ON : leans) * (kind === 'guards' ? GUARDED : 1), kicks });
       this.hasYetToReach = true;
     }
@@ -565,7 +568,7 @@ export class Figure implements Combatant {
   private strikeAs(placed: (part: BodyPart) => Capsule): Strike | null {
     if (!this.striking) return null;
     const { id, force, height, time, when: { from, until, furthest }, parts } = this.striking;
-    const further = force !== 'light' ? 0 : NEARLY.by * smoothstep(furthest - NEARLY.within, furthest, time);
+    const further = force !== 'light' && height !== 'rising' ? 0 : NEARLY.by * smoothstep(furthest - NEARLY.within, furthest, time);
     return { id, force, height, live: time >= from && time <= until, shapes: parts.map(placed), further };
   }
 

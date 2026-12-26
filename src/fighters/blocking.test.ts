@@ -46,3 +46,24 @@ describe.each(CASES)('$name blocks a $stance $force', ({ corner, stance, force }
     expect(back).toBeLessThan(KNOCKS_BACK.most);
   });
 });
+
+/** What reaches the other man from where a stopped heavy of his from below leaves the two. */
+const HITS_BACK = { 'Xiao Pang': { press: 'heavy', crouch: true }, No6tna: { press: 'light', crouch: false } } as const;
+
+it.each(Object.entries(MEN))('%s hits back at a man whose heavy from below he has stopped before that one can guard', (name, corner) => {
+  const { press, crouch } = HITS_BACK[name as keyof typeof HITS_BACK];
+  let isFree = false, hasAsked = false;
+  const match: Match = matchOf(corner,
+    playing(() => {
+      if (!isFree) return { crouch: true, walk: 'away' };
+      const presses = hasAsked ? [] : [press];
+      hasAsked = true;
+      return { crouch, presses };
+    }),
+    playing((time) => (time < THROWN + 0.2 ? { crouch: true, presses: isAt(time, THROWN) ? ['heavy'] : [] } : { crouch: true, walk: 'away' })));
+  toRound(match, corner, { apart: NEAREST + 0.05 });
+  until(match, () => match.blows.length > 0, 1.5);
+  letPass(match, 1.5, () => { isFree ||= match.men[corner].isFree; });
+  expect(match.blows[0]).toMatchObject({ guarded: true, on: corner });
+  expect(match.blows[1]).toMatchObject({ guarded: false, by: corner });
+});
