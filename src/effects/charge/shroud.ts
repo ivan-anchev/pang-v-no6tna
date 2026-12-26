@@ -46,10 +46,10 @@ const FEWER = { thicker: 0.8 };
 /** His breath keeps it off his mouth: how near, in metres, and how much sooner it is gone there. */
 const OFF_HIS_FACE = { reach: 0.13, sooner: 5 };
 
-/** What a blow does to the smoke: how many wisps burst out, how fast they go on, in metres a second, from the slowest to the fastest, how far to the side against that, from how far round where it lands, in metres, how drawn out they are, in seconds of the way they go, and how much smoke is in each. One that gets through tears it along with it. A guard has it roll round both forearms. */
+/** What a blow does to the smoke: how many wisps burst out, how fast they go on, in metres a second, from the slowest to the fastest, how far to the side against that, from how far round where it lands, in metres, how drawn out they are, in seconds of the way they go, how much smoke is in each, and how much of its speed it takes from what trails behind the blow. One that gets through tears it along with it. A guard has it roll round both forearms. */
 const BURSTS = {
-  through: { wisps: 300, speed: 9.5, onwards: [0.1, 1], aside: 0.32, round: 0.09, drawnOut: 0.022, smoke: 2.8 },
-  guarded: { wisps: 520, speed: 2.6, onwards: [-0.3, 0.7], aside: 0.6, round: 0.17, drawnOut: 0.024, smoke: 0.95 },
+  through: { wisps: 300, speed: 9.5, onwards: [0.1, 1], aside: 0.32, round: 0.09, drawnOut: 0.022, smoke: 2.8, stops: 0 },
+  guarded: { wisps: 520, speed: 2.6, onwards: [-0.3, 0.7], aside: 0.6, round: 0.17, drawnOut: 0.024, smoke: 0.95, stops: 0.95 },
 } as const;
 /** How near where it lands smoke is torn along, in metres. */
 const TEARS = 0.55;
@@ -98,12 +98,12 @@ export class Shroud {
 
   /** A blow of his has landed `at` a place on its `way`. All he has on him goes with it. */
   burst(at: Vec3, way: Vec3, how: keyof typeof BURSTS): void {
-    const { wisps, speed, onwards: [slowest, fastest], aside, round, drawnOut, smoke } = BURSTS[how];
+    const { wisps, speed, onwards: [slowest, fastest], aside, round, drawnOut, smoke, stops } = BURSTS[how];
     const [from, on] = [new Vector3(...at), new Vector3(...way)];
     for (const wisp of this.wisps) {
       wisp.limb = null;
       const near = Math.exp(-((wisp.at.distanceTo(from) / TEARS) ** 2));
-      wisp.velocity.addScaledVector(on, speed * near * (0.25 + 0.5 * this.random())).addScaledVector(this.anyWay().projectOnPlane(on), speed * aside * near * 0.5);
+      wisp.velocity.multiplyScalar(1 - stops * near).addScaledVector(on, speed * near * (0.25 + 0.5 * this.random())).addScaledVector(this.anyWay().projectOnPlane(on), speed * aside * near * 0.5);
     }
     for (let i = 0; i < wisps * this.wispiness; i++) {
       const out = this.anyWay().projectOnPlane(on).normalize().multiplyScalar(this.random() ** 0.6);
