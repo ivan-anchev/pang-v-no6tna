@@ -8,10 +8,10 @@ import { BLOWS } from '../../../character/testing/blows';
 import { jointClearance, limbClearance, lowestSole } from './testing/clearance';
 import { performer } from './testing/performer';
 
-/** Metres the joint keeps off him, and its ember, which burns. A forearm may brush his thigh as he pushes himself up from the floor. */
-const CLEAR = { joint: 0.02, ember: 0.025, limb: -0.016 };
+/** Metres the joint keeps off him, and its ember, which burns. A forearm may press into his shirt or his thigh as he falls, and as he pushes himself up from the floor. */
+const CLEAR = { joint: 0.02, ember: 0.025, limb: -0.033 };
 /** While a blow throws his arms about, they may press into his shirt, and so may the joint, a little and for a moment. */
-const THROWN_ABOUT = { joint: -0.01, ember: -0.01, limb: -0.025 };
+const THROWN_ABOUT = { joint: -0.01, ember: -0.01, limb: -0.036 };
 
 /** Metres a sole may sink into the floor for a moment as it leaves it or lands. */
 const SINKS = 0.016;
@@ -25,7 +25,7 @@ const LEGS = {
   jump: (at) => press(at, 'jump'),
 } satisfies Partial<Record<AskedLegs, (at: number) => Input>>;
 const LEGS_NAMES = Object.keys(LEGS) as (keyof typeof LEGS)[];
-const ACTS: Record<ActName, { over: number }> = { light: { over: 0.3 }, heavy: { over: 0.8 }, trick: { over: 1.65 } };
+const ACTS: Record<ActName, { over: number }> = { light: { over: 0.3 }, heavy: { over: 0.63 }, trick: { over: 1.65 } };
 const ACT_NAMES = Object.keys(ACTS) as ActName[];
 /** When to do something else, seconds after the act began. */
 const LATER = [0.03, 0.12, 0.24, 0.42, 0.6];

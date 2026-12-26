@@ -157,7 +157,7 @@ export const OPEN_ARMS: Act = { standing: OPENING, low: OPENING, airborne: OPENI
 
 function onTheSpotAt(time: number): Pose {
   const leaping = createLeap(0).sample(time);
-  return addPose(leaping, OPENING.sample(time, leaping));
+  return addPose(leaping, OPENING.sample(time, leaping, LEAP_LANDED - time));
 }
 /** On his way up, front knee high and the back leg just off the floor. */
 export const LEAPING_UP = onTheSpotAt(0.16);

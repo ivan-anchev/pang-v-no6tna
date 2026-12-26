@@ -53,7 +53,7 @@ export class Animator {
       stance: () => this.legs.stance,
       untilLanding: () => this.legs.untilLanding,
       carried: (ahead) => this.legs.poseIn(ahead),
-      onFootwork: (footwork, followsUp) => this.legs.stepAlong(footwork, followsUp),
+      onFootwork: (footwork, followsUp, from) => this.legs.stepAlong(footwork, followsUp, from),
     });
     this.leanIn.settle();
     this.heft.settle(this.bearing(), this.place);

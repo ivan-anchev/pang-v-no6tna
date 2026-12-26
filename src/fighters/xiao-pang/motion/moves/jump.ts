@@ -12,12 +12,14 @@ const { dipped: DIPPED, leaves: OFF_THE_FLOOR, touches: TOUCHDOWN, rises: RISE }
 const TOP = (OFF_THE_FLOOR + TOUCHDOWN) / 2;
 /** When his knees have taken all of his weight, and when he stands in his guard again. */
 const ABSORBED = TOUCHDOWN + 0.075;
+/** When a jump has carried him all the way: his weight is over his feet a moment after they are down. */
+const OVER_HIS_FEET = TOUCHDOWN + 0.03;
 const DURATION = TOUCHDOWN + 0.21;
 const TAKE_OFF_SPEED = takeOffSpeed(RISE, TOUCHDOWN - OFF_THE_FLOOR);
 
 /** A jump that lands him `distance` metres further forward, or back when it is negative. */
 function createJump(distance: number): Move {
-  const drift = distance / (ABSORBED - DIPPED);
+  const drift = distance / (OVER_HIS_FEET - DIPPED);
   const lean = 0.22 * Math.sign(distance) * Math.min(1, Math.abs(distance) / 0.5);
   const along = (time: number) => drift * (time - DIPPED);
   const { footL, footR, torsoTurn, hipsTurn, upperArmR, headTurn, footTurnL, footTurnR } = GUARD;

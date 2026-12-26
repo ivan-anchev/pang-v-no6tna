@@ -12,8 +12,8 @@ export interface Addition {
   lands?: number;
   /** When it has lost its weight, in seconds, if his fist goes on out after that. */
   spentBy?: number;
-  /** `carried` is that pose. Only what throws a leg in the air has to know it: everything else leaves his feet to his legs. */
-  sample: (time: number, carried: Pose) => Pose;
+  /** `carried` is that pose, and `untilLanding` how many seconds he is still in the air. Only what throws a leg there has to know them: everything else leaves his feet to his legs. */
+  sample: (time: number, carried: Pose, untilLanding: number) => Pose;
 }
 
 /** What is left of a blow that has landed: he goes on from the moment `from` of it, gets `runsOn` seconds further while it holds them both, and is through with it `takes` seconds after that. */

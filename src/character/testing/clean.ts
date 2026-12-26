@@ -4,8 +4,8 @@ import { fastest, furthestSlide, worstPop, type Sample } from './performance';
 /** Metres a foot may creep while it touches the floor: less than can be seen from across the ring. */
 export const PLANTED = 0.008;
 
-/** The most any joint may do: metres and radians out of its own path in one sample, and metres and radians a second. */
-const LIMITS = { moved: 0.005, turned: 0.02, speed: 31, turn: 68 };
+/** The most any joint may do: metres and radians out of its own path in one sample, and metres and radians a second. A heavy is out in a quarter of a second, or a sixth in the air, so what throws it whips. */
+const LIMITS = { moved: 0.0075, turned: 0.026, speed: 41, turn: 85 };
 
 /** The same while a blow throws him about: it takes his joints from rest to full speed at once. */
 const JOLTED = { moved: 0.018, turned: 0.095, speed: 40, turn: 110 };

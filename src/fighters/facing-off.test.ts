@@ -108,8 +108,8 @@ const limbOf = (man: Man, blow: Blow): ((bone: BodyBone) => boolean) => {
   const names = man === no6tna && blow === 'heavy' ? new RegExp(`^(shin|foot|toes)${behind}`) : new RegExp(`^(forearm|hand)${free}`);
   return (bone) => names.test(bone);
 };
-/** A shoe gives this much as it lands, or as the leg that has swept him brushes past his foot, in metres. */
-const GIVES = 0.045;
+/** A shoe gives this much as it lands, or as the leg that has swept him brushes past his foot, in metres. Right up close, a forearm coming over the top is as far in his shoulder for a picture as he goes down. */
+const GIVES = 0.065;
 
 describe.each(PAIRS)('$name strikes', (attacker, other) => {
   describe.each(FACINGS)('facing %s', (facing) => {

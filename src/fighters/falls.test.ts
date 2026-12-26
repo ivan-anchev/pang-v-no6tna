@@ -86,7 +86,10 @@ describe.each(PAIRS)('$name takes the other off his feet', (attacker, other) => 
   it.each(FACINGS)('goes over him while he is down, hits him again once he is up, and stays out of his way, facing %s', (facing) => {
     const { hits, pass: letPass } = standUp(attacker, other, facing, NEAREST + 0.1);
     let nearest = Infinity;
-    const pass = (seconds: number) => letPass(seconds, () => (nearest = Math.min(nearest, Math.abs(attacker.place - other.place))));
+    const pass = (seconds: number) => letPass(seconds, () => {
+      // He goes in with his weight to knock him down.
+      if (other.isDown) nearest = Math.min(nearest, Math.abs(attacker.place - other.place));
+    });
     attacker.steer({ walk: null, crouch: true });
     pass(0.4);
     attacker.press('heavy');

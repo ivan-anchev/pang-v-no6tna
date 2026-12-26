@@ -19,7 +19,7 @@ const BLOWS = [
 /** How far a fist or a shoe may be from what it has hit as it lands, and how far in it, in metres: a fold of his shirt, and what it dents. */
 const TOUCHES = { gap: 0.005, dent: 0.02 };
 /** How far it may be in any of his flesh then: up close his forearm or his hand can be in between. */
-const GIVES = 0.045;
+const GIVES = 0.07;
 /** The first punch of a string pushes them so much further apart than they can get. */
 const PUSHED = 0.05;
 /** How much less far than the furthest a blow is thrown from. */

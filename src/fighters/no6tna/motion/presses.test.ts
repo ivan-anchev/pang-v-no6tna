@@ -30,8 +30,8 @@ describe('a press in a jump', () => {
   });
 
   it('lets a later one take the place of a kick that waits for the floor', () => {
-    const samples = jumpingThen(0.35, [press(0.35, 'heavy'), press(0.45, 'light')]);
-    expect(firstOf(samples, 'light')).toBeLessThan(0.46);
+    const samples = jumpingThen(0.52, [press(0.52, 'heavy'), press(0.6, 'light')]);
+    expect(firstOf(samples, 'light')).toBeLessThan(0.61);
     expect(firstOf(samples, 'heavy')).toBe(Infinity);
   });
 

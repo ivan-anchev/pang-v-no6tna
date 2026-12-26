@@ -25,7 +25,7 @@ export const SWEEP: Tempo = {
 };
 
 /** Kept out in front of him in the air: the last he can start it before he lands is `airTime`. */
-export const FLYING_KICK = { lands: 0.17, leaves: 0.33, over: 0.54, airTime: 0.33 };
+export const FLYING_KICK = { lands: 0.17, leaves: 0.33, over: 0.57, airTime: 0.22 };
 
 /** A jump: when he is deepest in his knees, off the floor and down again, how high it takes his hips, and how far with a walk key held, in metres. */
 export const JUMP = { dipped: 0.028, leaves: 0.067, touches: 0.667, rises: 0.8, forward: 1.8, back: -1.5 };

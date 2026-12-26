@@ -24,7 +24,8 @@ describe.each(Object.entries(MEN))('a string of quick punches by %s', (_, corner
   });
 
   it.each([1.05, 1.2])('gives him his guard back before the next one, with nowhere to go and however he is pressed, from %s m', (apart) => {
-    const pressing = playing((time) => ({ walk: 'towards', presses: every(time, TAPS) ? ['light'] : [] }));
+    // He walks up to him again before he goes on: hammering away keeps his feet where they are.
+    const pressing = playing((time) => ({ walk: 'towards', presses: every(time, TAPS) && apartIn(match) < RANGE.light.standing.onTheSpot ? ['light'] : [] }));
     const match: Match = matchOf(corner, pressing, playing(() => (match.blows.length > 0 ? { walk: 'away' } : {})));
     toRound(match, corner, { apart, middle: corner === 0 ? 3.4 : -3.4, side: corner === 0 ? 'left' : 'right' });
     letPass(match, 4);

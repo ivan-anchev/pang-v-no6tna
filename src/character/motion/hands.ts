@@ -38,6 +38,9 @@ const GIVES_WAY: Record<Exclude<Hands, 'guard' | 'reel'>, Partial<Record<ActName
 /** A light that has landed, on a guard too, makes way so soon after it did, so that one blow runs into the next: for a heavy at once. */
 const GIVES_WAY_ONCE_LANDED: Partial<Record<ActName, number>> = { light: 0.07, heavy: 0 };
 
+/** A heavy that follows up on a light that has just landed is thrown out of that: he is this far into it at once, in seconds. */
+const RUNS_INTO = 0.05;
+
 /** Asked for again within this of when it last began, in seconds, it goes on to the next in his combination. */
 const IN_A_ROW = 0.6;
 
@@ -50,8 +53,8 @@ interface Surroundings {
   untilLanding: () => number;
   /** The pose they hold him in, `ahead` seconds from now. */
   carried: (ahead: number) => Pose;
-  /** Hears of the steps that go with an act, and whether it follows up on a clean blow that has just landed. */
-  onFootwork: (footwork: Footwork, followsUp: boolean) => void;
+  /** Hears of the steps that go with an act, whether it follows up on a clean blow that has just landed, and how far into it he starts, in seconds. */
+  onFootwork: (footwork: Footwork, followsUp: boolean, from: number) => void;
 }
 
 /** His trunk, arms and head, as what they add to the pose his legs hold him in. */
@@ -112,7 +115,7 @@ export class HandsLayer {
   /** Whether he is throwing the last of a string of quick punches. */
   private get endsString(): boolean {
     const { light } = this.moves.acts;
-    return this.current === 'light' && this.stance === 'standing' && this.string.turn % light.length === light.length - 1;
+    return this.current === 'light' && this.stance !== 'airborne' && this.string.turn % light.length === light.length - 1;
   }
 
   /** His blow has landed, `clean` or on a guard. */
@@ -211,7 +214,7 @@ export class HandsLayer {
 
   /** The act he is in the middle of, `time` seconds from its start and `ahead` seconds from now. */
   private sample(time: number, ahead: number): Pose {
-    return this.addition.sample(time, this.around.carried(ahead));
+    return this.addition.sample(time, this.around.carried(ahead), Math.max(0, this.around.untilLanding() - ahead));
   }
 
   private take(hands: Hands, time: number): void {
@@ -235,11 +238,12 @@ export class HandsLayer {
   private enter(hands: Hands): void {
     const followsUp = this.landed?.clean ?? false;
     const goesOn = this.string.act === hands && this.string.ago < IN_A_ROW;
+    const from = followsUp && hands === 'heavy' ? RUNS_INTO : 0;
     this.pass(hands, () => {
       this.string = { act: hands, turn: goesOn ? this.string.turn + 1 : 0, ago: 0 };
-      this.take(hands, 0);
+      this.take(hands, from);
     });
-    if (this.footwork) this.around.onFootwork(this.footwork, followsUp);
+    if (this.footwork) this.around.onFootwork(this.footwork, followsUp, from);
   }
 
   /** Passes smoothly from whatever he was doing into what `change` has him do. */
@@ -247,6 +251,6 @@ export class HandsLayer {
     const from = motionOf((ahead) => this.additionIn(ahead));
     change();
     this.started++;
-    this.transition.start(from, motionOf((ahead) => this.sample(ahead, ahead)), EASE_IN[hands], hands === 'reel' ? KNOCKED_AWAY : undefined);
+    this.transition.start(from, motionOf((ahead) => this.sample(this.time + ahead, ahead)), EASE_IN[hands], hands === 'reel' ? KNOCKED_AWAY : undefined);
   }
 }

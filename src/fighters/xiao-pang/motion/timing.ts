@@ -15,7 +15,7 @@ export const LAST_LIGHT: Tempo = { lands: 0.12, spentBy: 0.17, pace: [[0, 0], [0
 /** Over the top. The wind-up pays for being quick, the way down through the other man keeps its weight. */
 export const OVERHAND: Tempo = {
   lands: 0.267, spentBy: 0.315,
-  pace: [[0, 0], [0.11, 0.17], [0.205, 0.284], [0.267, 0.345], [0.31, 0.395], [0.38, 0.48], [0.45, 0.57], [0.56, 0.69], [0.7, 0.84]],
+  pace: [[0, 0], [0.11, 0.17], [0.205, 0.284], [0.267, 0.345], [0.31, 0.396], [0.38, 0.484], [0.45, 0.566], [0.56, 0.69], [0.7, 0.84]],
 };
 
 /** Up out of a crouch into the ribs. */
@@ -24,8 +24,8 @@ export const UPPERCUT: Tempo = {
   pace: [[0, 0], [0.1, 0.18], [0.163, 0.29], [0.198, 0.345], [0.217, 0.375], [0.28, 0.445], [0.6, 0.75], [0.7, 0.84]],
 };
 
-/** Down at whoever is under him in the air. */
-export const HAMMER: Tempo = { lands: 0.18, pace: [[0, 0], [0.075, 0.12], [0.18, 0.288], [0.26, 0.375], [0.5, 0.75]] };
+/** Down at whoever is under him in the air. He keeps it out as he comes down behind it. */
+export const HAMMER: Tempo = { lands: 0.18, spentBy: 0.32, pace: [[0, 0], [0.068, 0.12], [0.18, 0.288], [0.32, 0.375], [0.5, 0.75]] };
 
 /** A jump: when he is deepest in his knees, off the floor and down again, how high it takes his hips, and how far with a walk key held, in metres. */
 export const JUMP = { dipped: 0.035, leaves: 0.083, touches: 0.683, rises: 0.8, forward: 1.6, back: -1.3 };
