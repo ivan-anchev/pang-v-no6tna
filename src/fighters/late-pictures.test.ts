@@ -42,10 +42,10 @@ function play(pictures: readonly number[], taps: readonly Tap[], seconds: number
   return { clock: match.clock, landed: match.happenings.flatMap((news) => (news.what === 'landed' ? [{ force: news.force, height: news.height, at: news.time - since }] : [])) };
 }
 
-/** Some quick ones, far enough apart for each to land by itself, and a heavy one. */
+/** Two quick ones, far enough apart for each to land by itself but not to have him out of reach, and a heavy one. */
 const TAPS: readonly Tap[] = [
-  ...[0.5, 1.4, 2.313].map((at) => ({ code: KEYS.press.light, at })),
-  { code: KEYS.press.heavy, at: 3.507 },
+  ...[0.5, 1.413].map((at) => ({ code: KEYS.press.light, at })),
+  { code: KEYS.press.heavy, at: 2.507 },
 ];
 
 describe.each(Object.entries(LATE))('at %s', (_, pictures) => {

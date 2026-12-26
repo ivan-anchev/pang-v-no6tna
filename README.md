@@ -192,6 +192,15 @@ No6tna's ponytail is a chain of ten points hanging from the tie. Each is pulled 
 
 From further than 2.4 m, which every whole-body view is, his head, hands, shoes and collar are drawn with coarser triangles, his hair with fewer, straighter strands, and his loose fibres, teeth and gums not at all: they would be smaller than a pixel. `Fighter.seenFrom()` decides. On [slower computers](#slower-computers) some of the hairs are left out as well.
 
+His clothes have two sets of fewer triangles, over the same cloth, so it moves and folds as it does close up:
+
+| Set | Triangles | Drawn |
+|---|---|---|
+| `afar` | 15% | From further than 2.4 m |
+| `sparse` | 5% | From there as well, when `seenFrom()` is told so by its third argument. Meant for slower computers: hems get a little angular |
+
+`outfit/thinned.ts` picks them when the clothes are baked, once every drape is there. `src/geometry/fewer.ts` takes away the vertices that change the least in any of the drapes, so calm cloth loses most, and hems, collars, seams and folds keep theirs.
+
 ### Stages
 
 A stage is a `Place`, in `src/stage/place.ts`, and it is all that a stage can change:

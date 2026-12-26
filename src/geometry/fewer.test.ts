@@ -38,3 +38,10 @@ test('there are no more triangles than asked for, and no holes or doubled ones a
     for (const { a, b, opposite } of edges) if (opposite.length === 1) expect([0, SIDE]).toContain([0, 1].map((axis) => (vertices[a]![axis] === vertices[b]![axis] ? vertices[a]![axis] : -1)).find((at) => at === 0 || at === SIDE));
   }
 });
+
+test('each set is made of vertices of the one before', () => {
+  const crumpled = bent((x, y) => [x, y, 0.01 * Math.sin(x * 130) * Math.cos(y * 170)]);
+  const [more, fewer, fewest] = fewerTriangles(sheet, [crumpled], [400, 200, 60]);
+  expect([...new Set(more)]).toEqual(expect.arrayContaining([...new Set(fewer)]));
+  expect([...new Set(fewer)]).toEqual(expect.arrayContaining([...new Set(fewest)]));
+});

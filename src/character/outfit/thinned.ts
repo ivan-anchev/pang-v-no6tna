@@ -7,7 +7,7 @@ import type { Garment, GarmentSurface } from './garment';
 export interface Thinned {
   /** For further off than its single stitches can be told. */
   afar: Uint32Array;
-  /** No more than gives him his outline and his largest folds: for shadows, and for computers that are too slow for more. */
+  /** No more than gives him his outline and his largest folds: for computers that are too slow for more. */
   sparse: Uint32Array;
 }
 

@@ -91,7 +91,7 @@ const FLYING = new ThrownLeg([
   { time: 0.085, share: 1, ankle: [-0.34, -0.03, 0.24], turn: [0.95, 0.2, 0] },
   { time: FLYING_KICK.lands, share: 1, ankle: [0.02, -0.08, 0.828], turn: [1.1, 1.05, 0] },
   { time: 0.22, share: 1, ankle: [0.06, -0.12, 0.825], turn: [1.1, 1.1, 0] },
-  { time: FLYING_KICK.leaves, share: 1, ankle: [0.06, -0.19, 0.815], turn: [1.1, 1.1, 0] },
+  { time: FLYING_KICK.leaves, share: 1, ankle: [0.06, -0.19, 0.828], turn: [1.1, 1.1, 0] },
   { time: 0.43, share: 0.9, ankle: [-0.14, -0.25, 0.22], turn: [0.9, 0.3, 0] },
   { time: 0.55, share: 0, ankle: [-0.12, -0.6, -0.1], turn: [0.9, -0.5, 0] },
 ]);
