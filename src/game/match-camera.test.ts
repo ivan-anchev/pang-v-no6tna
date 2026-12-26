@@ -13,11 +13,11 @@ const PICTURE = [1920, 1080] as const;
 interface Man {
   place: number;
   rise: number;
-  landsAt: number | null;
+  risesTo: number;
   farEnd: number;
   bounds: { left: number; right: number; top: number };
 }
-const standing = (place: number): Man => ({ place, rise: 0, landsAt: null, farEnd: place, bounds: { left: place - 0.35, right: place + 0.35, top: TALL } });
+const standing = (place: number): Man => ({ place, rise: 0, risesTo: 0, farEnd: place, bounds: { left: place - 0.35, right: place + 0.35, top: TALL } });
 
 const during = (phase: Phase, at = 0): MatchView => ({
   men: [] as never, phase, round: 1, clock: 40, health: [100, 0], wins: [0, 0], inARow: [0, 0], marked: false,
@@ -65,7 +65,7 @@ describe('the camera of a match', () => {
     for (let time = 0; time < 1.2; time += 1 / pictures) {
       const share = Math.min(1, Math.max(0, (time - 0.15) / 0.8));
       const place = -0.5 + 2.1 * share;
-      men[0] = { place, rise: 1.5 * 4 * share * (1 - share), landsAt: share < 1 ? 1.6 : null, farEnd: place, bounds: standing(place).bounds };
+      men[0] = { place, rise: 1.5 * 4 * share * (1 - share), risesTo: share < 1 ? 1.5 : 0, farEnd: place, bounds: standing(place).bounds };
       camera.follow(men, FIGHTING, 1 / pictures);
       men.forEach(expectWhole);
     }
@@ -177,7 +177,7 @@ describe('the camera of a match', () => {
     expect(camera.camera.position.distanceTo(new Vector3().setFromMatrixPosition(there))).toBeLessThan(1e-6);
   });
 
-  it.each([['on the way up', { rise: 0.9, landsAt: null }], ['as he sets off over the other', { rise: 0, landsAt: 1.6 }], ['over the other', { rise: 1.5, landsAt: 1.6 }]] as const)('has all of a man in the air as it goes round them: %s', (_, jump) => {
+  it.each([['on the way up', { rise: 0.7, risesTo: 0.8 }], ['as he sets off over the other', { rise: 0, risesTo: 1.5 }], ['over the other', { rise: 1.5, risesTo: 1.5 }]] as const)('has all of a man in the air as it goes round them: %s', (_, jump) => {
     const men: [Man, Man] = [{ ...standing(-0.4), ...jump }, standing(0.9)];
     const { camera, expectWhole } = film(men);
     for (const time of [4, 9, 14]) {

@@ -6,9 +6,11 @@ import { lerp } from '../geometry/sdf';
 import type { Filming } from '../stage/cameras';
 import { LaidOut } from '../match/laid-out';
 import type { MatchView } from '../match/match';
+import { KNOCKED_OUT } from '../match/rules';
 import type { Focus } from '../stage/lens';
 import { besideWinner } from './beside-winner';
 import { entranceShot } from './entrance-shot';
+import { Glide } from './glide';
 import { Recoil } from './recoil';
 import { eased, sharpIn, towards, type Shot } from './shot';
 
@@ -16,8 +18,8 @@ import { eased, sharpIn, towards, type Shot } from './shot';
 interface Filmed {
   readonly place: number;
   readonly rise: number;
-  /** Where he will come down, while he is in the air over the other man. */
-  readonly landsAt: number | null;
+  /** How far up the jump he is in takes him, in metres, from when he sets off until he lands: 0 on the floor. */
+  readonly risesTo: number;
   /** The end of him that is furthest from the other man, as when he lies on his back. */
   readonly farEnd: number;
   /** All of him. */
@@ -28,6 +30,8 @@ interface Filmed {
 interface Framing {
   middle: number;
   distance: number;
+  /** How much higher than usual it is taken from, and looks. */
+  lift: number;
   /** How far up either of them is, or is about to be. */
   highest: number;
 }
@@ -37,16 +41,18 @@ const USUAL: Shot = { from: new Vector3(0, 0.95, 5.6), at: new Vector3(0, 1.15, 
 
 /** How near it goes and how far off, in metres, and how much it leaves free beside whoever is at the edge of the picture. */
 const REACH = { least: 4.7, most: 6.9, beside: 0.95 };
-/** How long it takes to close most of the way to where it wants to be, in seconds. It pulls back quicker than it goes in. */
-const LAGS = { along: 0.16, back: 0.15, closer: 0.7 };
-/** What has to fit from top to bottom: a man's height, the floor below him, and how high he is about to be when he sets off over the other man, in metres. */
-const FITS = { man: 1.95, floor: 0.36, over: 1.5 };
+/** How long it takes to close most of the way to where it wants to be, in seconds. It pulls back quicker than it goes in, and goes up with a jump quicker than it comes down after it, so that it doesn't bob with one jump after another. */
+const LAGS = { along: 0.16, back: 0.18, closer: 0.7, up: 0.18, down: 0.45 };
+/** What has to fit from top to bottom: a man's height with his hair and the floor below him, in metres, up to the health bars, which begin so far up from the middle of the picture, as a share of half its height. */
+const FITS = { man: 1.87, floor: 0.36, bars: 0.86 };
+/** How much of that floor it gives up at most as it goes up with a jump, in metres, before it has to go further off as well. */
+const LIFTS = 0.2;
 
 /**
  * It leans in on the last blow while time goes slow: how near, from how high and at what height, in metres, how much of the way over to
  * where it landed, across and up, how long that takes, and when it sets off back, in seconds. It is there again as time picks up.
  */
-const LEANS_IN = { distance: 2.9, from: 1, at: 1.24, over: { across: 0.6, up: 0.3 }, takes: 0.32, until: 0.92 };
+const LEANS_IN = { distance: 2.9, from: 1, at: 1.24, over: { across: 0.6, up: 0.3 }, takes: 0.32, until: KNOCKED_OUT.lasts - 0.33 };
 /**
  * How it films the other man's fall: from how high, and how long it takes to get there, in seconds. It is as near as it can be with all of both men in
  * the picture, `beside` and `above` them so much to spare, in metres, and `nearer` for what of them is nearer to it than the middle of the stage.
@@ -68,7 +74,9 @@ const LINGERS = { round: 0.62, near: 0.78, height: 0.85, at: 1.02, aperture: 0.0
 export class MatchCamera {
   readonly camera: PerspectiveCamera;
   private readonly base: Shot;
-  private framed: Framing = { middle: 0, distance: 5.6, highest: 0 };
+  private framed: Framing = { middle: 0, distance: 5.6, lift: 0, highest: 0 };
+  private readonly distance = new Glide({ up: LAGS.back, down: LAGS.closer });
+  private readonly lift = new Glide({ up: LAGS.up, down: LAGS.down });
   private readonly recoil = new Recoil();
   /** What both men take up of the picture once a round is over, as it follows it. */
   private both: Bounds | null = null;
@@ -100,6 +108,8 @@ export class MatchCamera {
   /** Cuts to where it wants to be. */
   settle(men: Pair<Filmed>): void {
     this.framed = this.framing(men);
+    this.distance.jumpTo(this.framed.distance);
+    this.lift.jumpTo(this.framed.lift);
     this.recoil.stop();
     this.both = null;
     this.ofFight = this.sideShot(this.framed);
@@ -109,9 +119,10 @@ export class MatchCamera {
   /** Follows the fight for `seconds` of the clock on the wall. */
   follow(men: Pair<Filmed>, match: MatchView, seconds: number): void {
     const wanted = this.framing(men);
-    const glide = (from: number, to: number, lag: number) => to + (from - to) * Math.exp(-seconds / lag);
-    const { middle, distance } = this.framed;
-    this.framed = { middle: glide(middle, wanted.middle, LAGS.along), distance: glide(distance, wanted.distance, wanted.distance > distance ? LAGS.back : LAGS.closer), highest: wanted.highest };
+    this.distance.follow(wanted.distance, seconds);
+    this.lift.follow(wanted.lift, seconds);
+    const middle = wanted.middle + (this.framed.middle - wanted.middle) * Math.exp(-seconds / LAGS.along);
+    this.framed = { middle, distance: this.distance.at, lift: this.lift.at, highest: wanted.highest };
     if (!this.calm) this.recoil.feel(match, seconds);
     this.both = match.phase.name === 'over' ? this.makingRoom(aroundBoth(men), seconds) : null;
     this.ofFight = this.shotOf(men, match);
@@ -143,10 +154,12 @@ export class MatchCamera {
   /** Where along the stage it has both of them in the picture, whole, and from how far off. */
   private framing([one, other]: Pair<Filmed>): Framing {
     const [least, most] = [Math.min(one.farEnd, other.farEnd, one.place, other.place), Math.max(one.farEnd, other.farEnd, one.place, other.place)];
-    const highest = Math.max(0, ...[one, other].map(({ rise, landsAt }) => (landsAt === null ? rise : FITS.over)));
+    const highest = Math.max(0, ...[one, other].flatMap(({ rise, risesTo }) => [rise, risesTo]));
     const wide = ((most - least) / 2 + REACH.beside) / (this.halfHeight * this.camera.aspect);
-    const high = (FITS.man + FITS.floor + highest) / (2 * this.halfHeight);
-    return { middle: (least + most) / 2, distance: Math.min(REACH.most, Math.max(REACH.least, wide, high)), highest };
+    const upToBars = (1 + FITS.bars) * this.halfHeight;
+    const needs = FITS.man + FITS.floor + highest;
+    const lift = Math.min(LIFTS, Math.max(0, needs - Math.max(REACH.least, wide) * upToBars));
+    return { middle: (least + most) / 2, distance: Math.min(REACH.most, Math.max(REACH.least, wide, (needs - lift) / upToBars)), lift, highest };
   }
 
   /** How much it takes in up from the middle of the picture, a metre away. */
@@ -154,17 +167,17 @@ export class MatchCamera {
     return Math.tan((this.base.lens * Math.PI) / 360);
   }
 
-  /** From the side, from as low as the place wants it, along the stage with the two and as far off as they need. However far that is, there is as much floor below them. */
-  private sideShot({ middle, distance }: Omit<Framing, 'highest'>): Shot {
+  /** From the side, from as low as the place wants it, along the stage with the two and as far off as they need. However far that is, there is as much floor below them, but for what it is lifted. */
+  private sideShot({ middle, distance, lift = 0 }: Pick<Framing, 'middle' | 'distance'> & Partial<Framing>): Shot {
     const { from, at, lens } = this.base;
-    const height = distance * this.halfHeight - FITS.floor;
-    return { from: new Vector3(from.x + middle, from.y, distance), at: new Vector3(at.x + middle, height, 0), lens, aperture: 0 };
+    const height = distance * this.halfHeight - FITS.floor + lift;
+    return { from: new Vector3(from.x + middle, from.y + lift, distance), at: new Vector3(at.x + middle, height, 0), lens, aperture: 0 };
   }
 
   /** From in front of them on one side, further off and looking up when one of them is in the air. */
   private roundBoth(time: number): Shot {
-    const { middle, distance, highest } = this.framed;
-    const away = distance * LINGERS.near + highest / (2 * this.halfHeight);
+    const { middle, distance, lift, highest } = this.framed;
+    const away = distance * LINGERS.near + (highest + lift) / (2 * this.halfHeight);
     const round = LINGERS.round + LINGERS.drifts * Math.sin((2 * Math.PI * time) / LINGERS.every);
     const beside = new Vector3(-Math.cos(round), 0, Math.sin(round)).multiplyScalar(LINGERS.aside);
     const at = new Vector3(middle, LINGERS.at + highest / 2, 0).add(beside);
