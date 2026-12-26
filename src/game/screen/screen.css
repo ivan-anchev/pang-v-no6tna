@@ -497,19 +497,23 @@ body[data-screen='opening'] {
 
 /* Between the clock and their heads. */
 .call .above {
-  margin-top: calc(-24 * var(--u));
+  margin-top: calc(-66 * var(--u));
+  font-size: calc(170 * var(--u));
+}
+
+/* Over the man on the floor. */
+.call .knockout,
+.call .verdict {
+  position: absolute;
+  top: calc(84 * var(--u));
 }
 
 .call .knockout {
-  position: absolute;
-  top: calc(56 * var(--u));
   font-size: calc(320 * var(--u));
 }
 
 .call .verdict {
-  position: absolute;
-  top: calc(640 * var(--u));
-  font-size: calc(170 * var(--u));
+  font-size: calc(180 * var(--u));
 }
 
 .call .left {
@@ -521,7 +525,7 @@ body[data-screen='opening'] {
 }
 
 .call .long {
-  font-size: calc(190 * var(--u));
+  font-size: calc(165 * var(--u));
 }
 
 @keyframes called {
@@ -687,19 +691,46 @@ body[data-screen='opening'] {
   }
 }
 
+/* The words stay where the referee's were. */
 .result {
-  background: linear-gradient(90deg, rgb(8 7 6 / 0.76), rgb(8 7 6 / 0.5) 34%, rgb(8 7 6 / 0) 62%);
+  justify-content: flex-start;
+  padding: calc(280 * var(--u)) calc(92 * var(--u)) 0;
   animation: appears 350ms ease-out;
 }
 
+.result.left {
+  background: radial-gradient(ellipse 62% 70% at 8% 46%, rgb(8 7 6 / 0.72), rgb(8 7 6 / 0));
+}
+
 .result.right {
-  background: linear-gradient(270deg, rgb(8 7 6 / 0.76), rgb(8 7 6 / 0.5) 34%, rgb(8 7 6 / 0) 62%);
+  background: radial-gradient(ellipse 62% 70% at 92% 46%, rgb(8 7 6 / 0.72), rgb(8 7 6 / 0));
   align-items: flex-end;
   text-align: right;
 }
 
+.result.right .score {
+  justify-content: flex-end;
+}
+
 .result.right .menu {
   justify-items: end;
+}
+
+.result.around {
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(130 * var(--u)) 0 calc(34 * var(--u));
+  background: linear-gradient(rgb(8 7 6 / 0.5), rgb(8 7 6 / 0) 34%, rgb(8 7 6 / 0) 66%, rgb(8 7 6 / 0.78));
+}
+
+.result.around :is(.next, .menu) {
+  display: flex;
+  align-items: center;
+  gap: calc(64 * var(--u));
+}
+
+.result.around .score {
+  margin: 0;
 }
 
 @keyframes appears {
@@ -715,6 +746,16 @@ body[data-screen='opening'] {
   font-weight: 900;
   line-height: 0.82;
   letter-spacing: -0.012em;
+}
+
+.overlay.result h2 {
+  font-size: calc(180 * var(--u));
+  line-height: 0.85;
+}
+
+.overlay.result.around h2 {
+  margin: 0;
+  font-size: calc(170 * var(--u));
 }
 
 .score {

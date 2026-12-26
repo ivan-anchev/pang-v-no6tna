@@ -4,8 +4,7 @@ import { CORNERS, across, type Corner, type Pair } from '../../fight/presence';
 import type { MatchView } from '../../match/match';
 import { LaidOut } from '../../match/laid-out';
 import { CALLS, FULL_HEALTH, READY, WINS_NEEDED } from '../../match/rules';
-import { besideWinner } from '../beside-winner';
-import { CUTS_TO_HIM } from '../match-camera';
+import { freeSide } from '../free-side';
 import type { Setup } from '../setup';
 import { element, say } from './element';
 import { Markers } from './markers';
@@ -94,12 +93,12 @@ export class FightScreen {
     hits.classList.toggle('shown', this.hitsSince[corner] < HITS_STAY);
   }
 
-  /** Who has won and that he did it by a knockout is written beside him, where the picture is free, and the rest above both their heads. */
+  /** Who has knocked out whom is written over the man on the floor, beside the one who stands, and the rest above both their heads. */
   private styleOf(call: string, match: MatchView): string {
     const { phase } = match;
     if (phase.name !== 'over') return call.length > 6 ? 'long' : '';
-    if (phase.winner === null || call === 'Time') return 'above';
-    return `${call === 'K.O.' ? 'knockout' : 'verdict'} ${besideWinner(match, phase.winner)}`;
+    const side = phase.winner === null ? null : freeSide(match, phase.winner);
+    return side === null ? 'above' : `${call === 'K.O.' ? 'knockout' : 'verdict'} ${side}`;
   }
 
   /** What the referee calls out now. */
@@ -112,16 +111,11 @@ export class FightScreen {
       case 'over': {
         const since = phase.how === 'knockout' ? phase.time - this.laidOut.in(match) : phase.time;
         if (since < CALLS[phase.how].end) return '';
-        if (since < CALLS[phase.how].winner) return phase.how === 'knockout' ? 'K.O.' : this.isInTheWay(phase) ? '' : 'Time';
+        if (since < CALLS[phase.how].winner) return phase.how === 'knockout' ? 'K.O.' : 'Time';
         return phase.winner === null ? 'Draw' : `${this.men[phase.winner].title} wins`;
       }
       case 'finished': return '';
     }
-  }
-
-  /** Whether the picture has cut to whoever has won: there is no room above his head once he fills it. */
-  private isInTheWay({ time, winner }: { time: number; winner: Corner | null }): boolean {
-    return winner !== null && time >= CUTS_TO_HIM.time;
   }
 
   private side(corner: Corner): Side {

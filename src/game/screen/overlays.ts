@@ -1,3 +1,4 @@
+import type { Facing } from '../../character/facing';
 import type { Contender } from '../../fighters';
 import type { Pair, Corner } from '../../fight/presence';
 import type { MenuMove } from '../menu-keys';
@@ -35,9 +36,11 @@ export function pauseScreen(sound: Pick<Sound, 'volume' | 'setVolume'>, venue: P
   return { node: element('section', 'overlay pause', element('h2', '', 'Paused'), menu.node, element('p', 'note', 'M turns the sound off and on.'), ...credits()), move: (how) => menu.move(how) };
 }
 
-/** Says who has won, on that side of the picture, and offers another one. */
-export function resultScreen(men: Pair<Contender>, winner: Corner, wins: Pair<number>, side: 'left' | 'right', again: () => void, leave: () => void): Overlay {
+/** Says who has won and offers another one: on the side of the picture that is free, or above their heads and at their feet if none is. */
+export function resultScreen(men: Pair<Contender>, winner: Corner, wins: Pair<number>, free: Facing | null, again: () => void, leave: () => void): Overlay {
   const menu = new Menu([action('Rematch', again), action('Back to the start', leave)], 0, { back: leave });
   const score = element('p', 'score', String(wins[0]), element('i', ''), String(wins[1]));
-  return { node: element('section', `overlay result ${side}`, element('h2', '', element('span', '', men[winner].title), ' wins'), score, menu.node), move: (how) => menu.move(how) };
+  const node = element('section', `overlay result ${free ?? 'around'}`, element('h2', '', `${men[winner].title} wins`), element('div', 'next', score, menu.node));
+  // Its two lines are side by side when they are at their feet.
+  return { node, move: (how) => menu.move(how === 'left' ? 'up' : how === 'right' ? 'down' : how) };
 }

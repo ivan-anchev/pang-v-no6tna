@@ -64,6 +64,11 @@ export class Animator {
     return { legs: this.legs.doing, hands: this.hands.doing };
   }
 
+  /** How far he is out of the fight as a round ends for him, from 0 to 1. */
+  get hasEnded(): number {
+    return this.legs.hasEnded;
+  }
+
   /** What his upper body is in the middle of. */
   get underway(): Underway {
     return this.hands.underway;

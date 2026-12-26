@@ -10,11 +10,11 @@ const NECK_TAKES = 0.45;
 /**
  * The same moment with his other foot in front: hips, trunk and feet the other way round, and his eyes still ahead.
  * What it says of his arms is left as it is: hang those from the pose it was made from. With his weight on his free hand, his trunk stays over that one.
- * `guard` is how he stands ready.
+ * `guard` is how he stands ready. `easily`, from 0 to 1, is how far he throws none of it into a blow: then he turns just as far the other way.
  */
-export function switchFeet(pose: Pose, guard: Pose): Pose {
+export function switchFeet(pose: Pose, guard: Pose, easily = 0): Pose {
   const [kicksLeft, kicksRight, fallen] = pose.kick;
-  const keeps = lerp(KEEPS_TURNING.withAnArm, KEEPS_TURNING.outOfStance, outOfStance(pose));
+  const keeps = lerp(KEEPS_TURNING.withAnArm, KEEPS_TURNING.outOfStance, Math.max(easily, outOfStance(pose)));
   const turned = (now: number, ready: number) => -ready + keeps * (now - ready);
   const hipsYaw = turned(pose.hipsTurn[1], guard.hipsTurn[1]);
   const torsoYaw = turned(pose.torsoTurn[1], guard.torsoTurn[1]);

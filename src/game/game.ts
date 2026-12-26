@@ -19,7 +19,7 @@ import { Person } from './players/controls';
 import { Pad } from './players/gamepad';
 import { Keyboard } from './players/keyboard';
 import { PLAYER_KEYS } from './players/keys';
-import { besideWinner } from './beside-winner';
+import { freeSide } from './free-side';
 import { FightScreen } from './screen/fight-screen';
 import { element } from './screen/element';
 import { FirstScreen } from './screen/first-screen';
@@ -276,7 +276,7 @@ export class Game {
   private showResult(): void {
     const { phase, wins } = this.match;
     if (phase.name !== 'over' || phase.winner === null) return;
-    const overlay = resultScreen(ROSTER, phase.winner, wins, besideWinner(this.match, phase.winner), () => this.rematch(), () => this.leaveMatch());
+    const overlay = resultScreen(ROSTER, phase.winner, wins, freeSide(this.match, phase.winner), () => this.rematch(), () => this.leaveMatch());
     this.going = { on: 'result', overlay };
     this.screen.show('result', overlay.node);
   }
