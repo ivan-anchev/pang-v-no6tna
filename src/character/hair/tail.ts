@@ -26,9 +26,9 @@ const away = (point: Vec3) => point[0] * AWAY[0] + point[1] * AWAY[1] + point[2]
 /** The longest it goes without looking where it is pulled, in seconds. */
 const LONGEST_STEP = 1 / 240;
 /** How often it swings a second when left alone, at the tie and at the end, and how soon it stops: at 1 it never swings past. */
-const SWINGS = { tied: 7, free: 1.35, damping: 0.3 };
+const SWINGS = { tied: 7, free: 1.35, damping: 0.5 };
 /** The share of his way over the ground that it goes along with instead of trailing after: a fighter's steps are far quicker than his hair was tied for. */
-const GOES_ALONG = 0.7;
+const GOES_ALONG = 0.82;
 /** How much of it hangs straight down however he holds his head. The rest goes along with the head. */
 const HANGS = 0.85;
 /** How strongly its middle line keeps the curve it has at rest, from 0 to 1, so that it lies over his back instead of folding up. */
