@@ -136,17 +136,22 @@ describe('the camera of a match', () => {
     }
   });
 
-  it('goes from wherever it was to where the fight is filmed from', () => {
+  it.each([0, 1] as const)('has %i to himself as he shows himself, from in front, and is back on both for the round', (who) => {
     const men: [Man, Man] = [standing(-0.95), standing(0.95)];
-    const { camera } = film(men);
-    const there = camera.camera.position.clone();
-    camera.film({ from: new Vector3(-9, 5, 14), at: new Vector3(3, 2, -9), lens: 20, aperture: 0.03 });
-    camera.leave();
-    expect(camera.arrive(men, 0)).toBe(false);
-    expect(camera.camera.position.distanceTo(there)).toBeGreaterThan(8);
-    expect(camera.arrive(men, 60)).toBe(true);
-    expect(camera.camera.position.distanceTo(there)).toBeLessThan(1e-6);
-    expect(camera.focus.aperture).toBe(0);
+    const { camera, seen, expectWhole } = film(men);
+    const ahead = who === 0 ? 1 : -1;
+    for (const time of [0, 0.5, 1.9]) {
+      camera.follow(men, during({ name: 'entering', time, who }), 1 / 60);
+      const face = seen(men[who].place, 1.65);
+      expect(Math.abs(face.y)).toBeLessThan(0.8);
+      // He looks into the picture, where his name is, and the other man is out of it.
+      expect(face.x * ahead).toBeLessThan(-0.1);
+      expect(face.x * ahead).toBeGreaterThan(-0.7);
+      expect(Math.abs(seen(men[across(who)].bounds[who === 0 ? 'left' : 'right'], 1.5).x)).toBeGreaterThan(1);
+      expect((camera.camera.position.x - men[who].place) * ahead).toBeGreaterThan(1);
+    }
+    camera.settle(men);
+    men.forEach(expectWhole);
   });
 
   it('goes round two who stand still, and is back where it was before they go on', () => {

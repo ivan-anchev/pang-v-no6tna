@@ -42,7 +42,7 @@ export function moodOf({ phase, clock, health, wins }: Pick<MatchView, 'phase' |
   if (phase.name === 'finished') return AT_REST;
   if (phase.name === 'over') return { loop: null, pitch: 1, ...OVER };
   const loop = Math.max(...wins) === WINS_NEEDED - 1 ? 'match-point' : 'fight';
-  if (phase.name === 'ready') return { loop, pitch: 1, ...HELD_BACK };
+  if (phase.name === 'ready' || phase.name === 'entering') return { loop, pitch: 1, ...HELD_BACK };
   const heat = inSteps(clamp(Math.max(1.25 * (1 - clock / ROUND_TIME), 1 - Math.min(...health) / FULL_HEALTH), 0, 1));
   const last = inSteps(smoothstep(LAST.seconds, LAST.seconds - 1.5, clock));
   return {

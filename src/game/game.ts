@@ -55,8 +55,6 @@ type Going =
   | { on: 'opening' }
   /** `time` is how long nobody has asked for anything. */
   | { on: 'choosing'; time: number }
-  /** The camera is on its way to the fight. */
-  | { on: 'arriving'; time: number }
   | { on: 'fighting'; standstill: Standstill | null }
   | { on: 'result'; overlay: Overlay };
 
@@ -68,7 +66,7 @@ export class Game {
   private readonly menuPads = new MenuPads();
   private readonly setup: Setup = { players: 'one', strength: 'medium', plays: 0 };
   private readonly first: FirstScreen;
-  private readonly fight = new FightScreen(ROSTER);
+  private readonly fight: FightScreen;
   private readonly film: TitleFilm;
   private going: Going = { on: 'opening' };
   private match: Match;
@@ -79,6 +77,7 @@ export class Game {
   private constructor(private readonly arena: Arena, private readonly camera: MatchCamera, private readonly screen: Screen, private readonly sound: Sound) {
     this.match = this.newMatch();
     this.film = new TitleFilm(this.figures, () => this.arena.settle());
+    this.fight = new FightScreen(ROSTER, this.setup, camera.camera);
     this.first = new FirstScreen(this.setup, () => this.start(), (corner) => this.film.lookAt(corner));
     this.listen();
   }
@@ -121,16 +120,11 @@ export class Game {
     this.screen.show('first', this.first.node);
   }
 
+  /** Both men show themselves before the first round. */
   private start(): void {
-    this.camera.leave();
-    this.going = { on: 'arriving', time: 0 };
-    this.screen.show('arriving');
-  }
-
-  /** Once the camera is there, both men show themselves before the first round. */
-  private beginMatch(): void {
     this.match = this.newMatch('entrances');
     this.arena.settle();
+    this.screen.openFromDark();
     this.beginFight();
   }
 
@@ -202,11 +196,6 @@ export class Game {
         this.camera.film(this.film.shot);
         going.time += seconds;
         if (going.time > PLAYS_AGAIN_AFTER) this.openWithFilm();
-        break;
-      case 'arriving':
-        this.idle(seconds);
-        going.time += seconds;
-        if (this.camera.arrive(this.figures, going.time)) this.beginMatch();
         break;
       case 'fighting':
         if (going.standstill) {
@@ -307,7 +296,6 @@ export class Game {
   private hearMenu(move: MenuMove): void {
     const { going } = this;
     if (going.on === 'opening') return this.toFirstScreen();
-    if (going.on === 'arriving') return this.beginMatch();
     if (going.on === 'choosing') {
       going.time = 0;
       this.first.move(move);

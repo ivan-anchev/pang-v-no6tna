@@ -51,11 +51,11 @@ export const towerAt = (time: number): Shot => towardsTheClock(1 - (1 + time / S
 
 const TOWER: Cut = { lasts: 4.6, places: [AWAY - 0.8, AWAY], shot: towerAt };
 
-/** Down to the two who stand about in the square, near enough from the start to see who they are. */
+/** Down to the two who stand about in the square, from between them, as it is only from there that both their faces are to be seen. */
 const SQUARE: Cut = {
   lasts: 5.4,
   places: FACING,
-  shot: onRails(5.4, { from: [4.3, 2, 6.1], at: [-0.85, 2, -2.47] }, { from: [3.2, 1.3, 4.6], at: [-1.95, 1.56, -3.97] }, { lens: [35, 34], aperture: 0 }),
+  shot: onRails(5.4, { from: [0.3, 1.5, 3.1], at: [0, 1.38, 0] }, { from: [-0.05, 1.42, 2.55], at: [0, 1.36, 0] }, { lens: [37, 36], aperture: 0.012 }),
 };
 
 /** Along the paving, from the one's trainers to the other man. */

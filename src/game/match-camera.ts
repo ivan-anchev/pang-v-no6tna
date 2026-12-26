@@ -8,6 +8,7 @@ import { LaidOut } from '../match/laid-out';
 import type { MatchView } from '../match/match';
 import type { Focus } from '../stage/lens';
 import { besideWinner } from './beside-winner';
+import { entranceShot } from './entrance-shot';
 import { Recoil } from './recoil';
 import { eased, sharpIn, towards, type Shot } from './shot';
 
@@ -60,8 +61,6 @@ export const CUTS_TO_HIM = { time: 1.7, lies: 0.95 };
 /** When the clock has run out it steps back so far, in metres, to leave room above their heads for what is called out, and takes so long, in seconds. */
 const TIME_IS_UP = { distance: 6.4, takes: 0.5 };
 
-/** How long it takes to get from wherever it was to where the fight is filmed from, in seconds. */
-const ARRIVES = 1;
 /** Round two who stand still in the middle of a fight: how far, in radians, how near, how low, what height it looks at and with how open a lens, how far to the right of the picture they are, in metres, how long it takes to get there, how long back, and how it drifts on from there. */
 const LINGERS = { round: 0.62, near: 0.78, height: 0.85, at: 1.02, aperture: 0.03, aside: 0.8, takes: 3.2, back: 0.4, drifts: 0.16, every: 19 };
 
@@ -115,7 +114,7 @@ export class MatchCamera {
     this.framed = { middle: glide(middle, wanted.middle, LAGS.along), distance: glide(distance, wanted.distance, wanted.distance > distance ? LAGS.back : LAGS.closer), highest: wanted.highest };
     if (!this.calm) this.recoil.feel(match, seconds);
     this.both = match.phase.name === 'over' ? this.makingRoom(aroundBoth(men), seconds) : null;
-    this.ofFight = this.ending(men, match);
+    this.ofFight = this.shotOf(men, match);
     this.put(this.ofFight);
   }
 
@@ -125,16 +124,9 @@ export class MatchCamera {
     this.put(shot);
   }
 
-  /** From where it is now it sets off for the fight. */
+  /** From where it is now it sets off back to the fight. */
   leave(): void {
     this.left = this.shown;
-  }
-
-  /** `time` seconds after it left for two men who are about to fight. Returns whether it is there. */
-  arrive(men: Pair<Filmed>, time: number): boolean {
-    this.framed = this.framing(men);
-    this.put(towards(this.left, this.sideShot(this.framed), eased(time, ARRIVES)));
-    return time >= ARRIVES;
   }
 
   /** Goes round the two while neither moves, for `time` seconds by now. */
@@ -178,6 +170,11 @@ export class MatchCamera {
     const at = new Vector3(middle, LINGERS.at + highest / 2, 0).add(beside);
     const from = new Vector3(middle + Math.sin(round) * away, LINGERS.height, Math.cos(round) * away).add(beside);
     return { from, at, sharpAt: new Vector3(middle, 1.15, 0), lens: this.base.lens, aperture: LINGERS.aperture };
+  }
+
+  private shotOf(men: Pair<Filmed>, match: MatchView): Shot {
+    const { phase } = match;
+    return phase.name === 'entering' ? entranceShot(men[phase.who].place, phase.who, this.calm ? Infinity : phase.time) : this.ending(men, match);
   }
 
   /**

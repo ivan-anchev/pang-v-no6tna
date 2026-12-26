@@ -65,6 +65,21 @@ describe('the film before a match', () => {
     expect(goneBetween(0, 0.5)).toBeLessThan(goneBetween(3, 3.5) / 5);
   });
 
+  it('shows both faces from in front and up close as soon as it gets to the men', () => {
+    const { film, run } = open();
+    film.play();
+    const isShown = (man: typeof xiaoPang) => faceIn(film.shot, man).isInPicture;
+    for (let time = 0; time < 10 && !isShown(xiaoPang); time += FRAME) run(FRAME);
+    run(1);
+    for (const man of [xiaoPang, no6tna]) {
+      expect(isShown(man)).toBe(true);
+      const { from } = film.shot;
+      const ahead = (from.x - man.place) * (man.facing === 'right' ? 1 : -1);
+      expect(ahead).toBeGreaterThan(0.3);
+      expect(Math.hypot(from.x - man.place, from.z)).toBeLessThan(3.8);
+    }
+  });
+
   it('goes on from where the picture has got to while they were being got ready', () => {
     const { film, run } = open();
     film.play(3);

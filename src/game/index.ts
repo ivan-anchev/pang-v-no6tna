@@ -1,5 +1,3 @@
-import '@fontsource-variable/sofia-sans-extra-condensed/wght.css';
-import '@fontsource-variable/sofia-sans-extra-condensed/wght-italic.css';
 import type { WebGPURenderer } from 'three/webgpu';
 import { Game } from './game';
 import './screen/screen.css';

@@ -5,9 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/stage/hud.css" />
+    <link rel="stylesheet" href="/src/game/screen/first-paint.css" />
     <title>Pang v No6tna</title>
   </head>
   <body>
+    <!-- All there is to see before anything has been loaded. It comes with the page itself, or it would show up late. -->
+    <div id="first-paint">
+      <img class="still" alt="" decoding="sync" src="/src/game/screen/still.webp?inline" />
+      <h1 class="whose-fight">Pang <small>v</small> No6tna</h1>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
