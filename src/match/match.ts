@@ -6,13 +6,15 @@ import { NOTHING, type Contestant, type Orders } from './contestant';
 import type { Driver } from './driver';
 import type { Happening, News } from './happenings';
 import {
-  AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, FALLS_AFTER, FULL_HEALTH, FURTHER, GUARD_STUN, KNOCKED_OUT, MINDS_FROM, PARTS, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STUN, WEARY_FROM, WINS_NEEDED,
+  AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, ENTRANCE, FALLS_AFTER, FULL_HEALTH, FURTHER, GUARD_STUN, KNOCKED_OUT, MARKED_FOR, MINDS_FROM, PARTS, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, STUN, WEARY_FROM, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 import { Witness } from './witness';
 
 /** Where a match is at. `time` is how long it has been there, in seconds. */
 export type Phase =
+  /** Before the first round, `who` shows himself, one after the other. */
+  | { name: 'entering'; time: number; who: Corner }
   | { name: 'ready'; time: number }
   | { name: 'fighting'; time: number }
   /** A round is over: `winner` took it, or nobody did. */
@@ -42,6 +44,8 @@ export interface MatchView {
   readonly blows: readonly Blow[];
   /** How many blows each man has taken in a row and still reels from. */
   readonly inARow: Pair<number>;
+  /** Whether it is to be shown who plays whom, as for the first seconds of every round. */
+  readonly marked: boolean;
   /** All that has happened in this match that can be heard, felt or seen, in order. */
   readonly happenings: readonly Happening[];
 }
@@ -73,9 +77,23 @@ export class Match implements MatchView {
   /** Seconds they still take to step back from each other before they do, or nothing if they have yet to. */
   private stepsBackFor: number | null = null;
 
-  constructor(readonly men: Pair<Contestant>, private readonly drivers: Pair<Driver>, private readonly floor: Floor) {
+  /** It opens with the first round, or with both men showing themselves before that. */
+  constructor(readonly men: Pair<Contestant>, private readonly drivers: Pair<Driver>, private readonly floor: Floor, opens: 'round' | 'entrances' = 'round') {
     this.witnesses = each((corner) => new Witness(corner, men[corner]));
-    this.exchange = this.startRound();
+    this.exchange = this.takePlaces(opens === 'entrances');
+    if (opens === 'entrances') this.showIn(0);
+    else this.callRound();
+  }
+
+  get marked(): boolean {
+    return this.phase.name === 'ready' || (this.phase.name === 'fighting' && this.phase.time < MARKED_FOR);
+  }
+
+  /** Has both in their guards at once, for the first round. */
+  skipEntrances(): void {
+    if (this.phase.name !== 'entering') return;
+    this.exchange = this.takePlaces();
+    this.callRound();
   }
 
   /** Whether a step now goes by slower than on a clock. */
@@ -101,19 +119,30 @@ export class Match implements MatchView {
     for (const each of news) this.happenings.push({ time: this.steps * STEP, ...each });
   }
 
-  private startRound(): Exchange {
+  private callRound(): void {
     this.tell({ what: 'round-called', round: this.round });
     this.phase = { name: 'ready', time: 0 };
+  }
+
+  private showIn(who: Corner): void {
+    this.phase = { name: 'entering', time: 0, who };
+    this.men[who].enter();
+    this.tell({ what: 'entered', by: who, at: this.men[who].whereIs('hips') });
+  }
+
+  /** Puts both where a round starts, fresh, in their guards or `easy` as before a match. */
+  private takePlaces(easy = false): Exchange {
     this.clock = ROUND_TIME;
     this.health = [FULL_HEALTH, FULL_HEALTH];
     [this.blows, this.inARow, this.guardedFor, this.yetToEnd, this.stepsBackFor] = [[], [0, 0], [0, 0], [], null];
+    if (easy) for (const man of this.men) man.standEasy(true);
     this.men[0].takePlace(-STARTS_AT, 'right');
     this.men[1].takePlace(STARTS_AT, 'left');
     for (const man of this.men) {
       man.brace(false);
       man.steer(NOTHING.held);
       man.tire(0);
-      man.standEasy(false);
+      if (!easy) man.standEasy(false);
     }
     return new Exchange(this.men, (hit) => this.judge(hit));
   }
@@ -187,6 +216,11 @@ export class Match implements MatchView {
   private goOn(): void {
     this.phase.time += STEP;
     switch (this.phase.name) {
+      case 'entering':
+        if (this.phase.time < ENTRANCE.lasts) break;
+        if (this.phase.who === 0) this.showIn(1);
+        else this.callRound();
+        break;
       case 'ready':
         if (this.phase.time >= READY.lasts) {
           this.phase = { name: 'fighting', time: 0 };
@@ -263,6 +297,7 @@ export class Match implements MatchView {
       return;
     }
     this.round++;
-    this.exchange = this.startRound();
+    this.exchange = this.takePlaces();
+    this.callRound();
   }
 }

@@ -9,7 +9,7 @@ import { BEDS } from './square';
 import sources from './takes/sources.json';
 import { filesOf } from './takes';
 
-const FORCES = ['light', 'heavy'] as const satisfies readonly Force[];
+const FORCES = ['light', 'medium', 'heavy'] as const satisfies readonly Force[];
 const HERE: Vec3 = [0.4, 1.2, 0];
 const lips = (corner: Corner): Vec3 => [corner, 1.6, 0];
 
@@ -18,6 +18,7 @@ const blows = deeds.flatMap(({ by, at }) => FORCES.flatMap((force) => ZONES.map(
 
 /** One of each kind of thing that can happen, for each man, each force and each part of him. A new kind has to be added before this compiles. */
 const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
+  entered: deeds.map((deed) => ({ what: 'entered', ...deed })),
   thrown: deeds.flatMap((deed) => FORCES.flatMap((force) => (['fist', 'leg'] as const).map((limb) => ({ what: 'thrown', ...deed, force, height: 'high', with: limb } as const)))),
   landed: blows.map((blow) => ({ what: 'landed', ...blow, guarded: false })),
   guarded: blows.map((blow) => ({ what: 'guarded', ...blow, guarded: true })),

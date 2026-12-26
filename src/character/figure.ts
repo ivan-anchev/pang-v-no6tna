@@ -11,6 +11,7 @@ import { Lungs, drawsOn } from './lungs';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
 import type { Ending, MoveSet } from './motion/move-set';
+import type { Blow } from './motion/range';
 import type { Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
@@ -68,7 +69,7 @@ export class Figure implements Combatant {
   private readonly targets: readonly TargetPart[];
   private readonly shutGuard: readonly TargetPart[];
   private readonly lungs = new Lungs();
-  private readonly blows = new Map<Facing, Record<Force, Blows>>();
+  private readonly blows = new Map<Facing, Record<Blow, Blows>>();
   private faces: Facing;
   /** Where along the stage he would be if he hadn't gone forward or back, in metres. */
   private stood = 0;
@@ -107,7 +108,7 @@ export class Figure implements Combatant {
   }
 
   /** What he strikes with as he faces now, worked out on the spot if nobody has yet. */
-  private get blowsNow(): Record<Force, Blows> {
+  private get blowsNow(): Record<Blow, Blows> {
     const known = this.blows.get(this.faces);
     if (known) return known;
     const learning = blowsFacing(this.faces, this.skeleton, this.moves, this.body);
@@ -316,6 +317,12 @@ export class Figure implements Combatant {
   /** Does what he does once a round is won or lost, and stays in that. */
   end(how: Ending): void {
     this.animator.end(how);
+  }
+
+  /** Shows himself before a match, from however he stands about to his guard. */
+  enter(): void {
+    this.animator.showIn();
+    this.hasMoved();
   }
 
   /** Says what is held: he walks or stays down for as long as it is. */

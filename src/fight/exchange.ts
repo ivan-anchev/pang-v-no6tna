@@ -1,4 +1,4 @@
-import type { Pair, Presence } from './presence';
+import type { Force, Pair, Presence } from './presence';
 import { Referee, type Hit } from './referee';
 
 /** What a blow does to the man it lands on. */
@@ -33,7 +33,7 @@ export interface Combatant {
 /** How often the men are looked at, in seconds: often enough that a limb goes straight in between. */
 const LOOK = 1 / 240;
 /** How long both men freeze as a blow lands, in seconds. */
-export const FREEZE = { light: 0.05, heavy: 0.11 };
+export const FREEZE: Record<Force, number> = { light: 0.05, medium: 0.08, heavy: 0.12 };
 
 /** Two men trading blows. It moves them on in small steps, and stops the clock at the very moment one lands. */
 export class Exchange {

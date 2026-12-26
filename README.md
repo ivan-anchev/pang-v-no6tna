@@ -245,7 +245,7 @@ blender -b --factory-startup -P tooling/kostnitsa/pack.py -- $SHOTS $SCANS src/s
 
 The title film starts before the men are there:
 
-1. `screen/still.webp` is on the page at once. It is the page's own picture of the first moment of the film, and the film sets off from a stand, so one gives way to the other unseen. `pnpm still` takes it again, which it needs whenever the square changes. The men are kept out of it, as they are private and it is in the repository, and so are the birds and whoever goes for a walk, who are never in the same place twice.
+1. `screen/still.webp` is on the page at once, with the game's name over it. Both, and the letters the name is written in, are in `index.html` and its styles, so nothing is waited for and no letter changes. The still is the page's own picture of the first moment of the film, and the film sets off from a stand, so one gives way to the other unseen. `pnpm still` takes it again, which it needs whenever the square changes. The men are kept out of it, as they are private and it is in the repository, and so are the birds and whoever goes for a walk, who are never in the same place twice.
 2. The square's files, its light and its shaders. Then `title/overture.ts` films the first shot of the title, which has nobody in it, and goes on for as long as it has to.
 3. Behind that both men, the sounds and the music. The shaders the men are lit with are built off the page's thread, and their shadows' one part at a time, so the picture hardly stops when they come in. Then the film cuts to them.
 
@@ -253,7 +253,7 @@ Each pass of the picture has its shaders built after the one before it. The seco
 
 ### Light
 
-A picture takes two passes. The first records what is where and how it moved. From that and the last picture comes the light that surfaces throw onto each other, and how little of it reaches the corners. The second pass lights the scene with both. Shadows widen with distance, skin lets some light through, and small shadows close to whatever touches fill in what the key light's own are too coarse for.
+A picture takes two passes. The first records what is where and how it moved. From that and the last picture comes the light that surfaces throw onto each other, and how little of it reaches the corners. The second pass lights the scene with both. Shadows widen with distance, skin lets some light through, and small shadows close to whatever touches fill in what the key light's own are too coarse for. Dust and drops of water come last, over the finished picture: they are too thin and too fast for the light and the smoothing that go by what is where.
 
 The frames before make each picture sharp and smooth, in `settled.ts`. Every one looks at a slightly different spot within each pixel, and what moves is followed from one to the next. That is also why fewer pixels can be lit when there is no time for all of them: `pace.ts` goes down to 70% of the width and height while pictures run late, and up again once they have long been on time. What is where and how it moves is always seen in full, and what is written over the picture is never part of it.
 

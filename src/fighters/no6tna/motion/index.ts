@@ -2,6 +2,7 @@ import type { MoveSet } from '../../../character/motion/move-set';
 import { DRAWN_IN, GUARD } from './guard';
 import { IDLE } from './idle';
 import { ENDINGS } from './moves/endings';
+import { ENTRANCE } from './moves/entrance';
 import { HIT } from './moves/hit';
 import { JUMP } from './moves/jump';
 import { KICK } from './moves/kick';
@@ -25,4 +26,5 @@ export const MOVES: MoveSet = {
   strikesWith: { light: 'fist', heavy: 'leg' },
   reels: REELS,
   endings: ENDINGS,
+  entrance: ENTRANCE,
 };

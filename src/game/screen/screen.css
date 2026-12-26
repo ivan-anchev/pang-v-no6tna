@@ -1,11 +1,3 @@
-/* Everything is measured in --u: one pixel of a picture 1080 high, or of one 1920 wide where that is the tighter fit. */
-:root {
-  --u: min(100vw / 1920, 100vh / 1080);
-  --bone: #f6f1e6;
-  --blood: #c42e22;
-  --amber: #e79a2c;
-}
-
 .screen,
 .dark {
   position: fixed;
@@ -24,13 +16,8 @@
   pointer-events: none;
 }
 
-body[data-screen='loading'] {
-  background: #0d0c0b;
-}
-
 body[data-screen='fight'],
-body[data-screen='opening'],
-body[data-screen='arriving'] {
+body[data-screen='opening'] {
   cursor: none;
 }
 
@@ -47,19 +34,7 @@ body[data-screen='arriving'] {
   cursor: pointer;
 }
 
-/* Getting ready. The still is wider than most windows and just as high as what the film starts with. */
-
-.still {
-  position: fixed;
-  inset: 0;
-  background: #7ea9d8 center / auto 100% no-repeat;
-}
-
-@media (min-aspect-ratio: 21 / 9) {
-  .still {
-    background-size: cover;
-  }
-}
+/* Getting ready */
 
 .getting-ready {
   position: absolute;
@@ -502,10 +477,11 @@ body[data-screen='arriving'] {
   }
 }
 
+/* Narrow enough to stand between the two markers. */
 .call {
   position: absolute;
   inset: calc(196 * var(--u)) 0 auto;
-  font-size: calc(270 * var(--u));
+  font-size: calc(220 * var(--u));
   font-style: italic;
   font-weight: 900;
   line-height: 0.85;
@@ -522,7 +498,6 @@ body[data-screen='arriving'] {
 /* Between the clock and their heads. */
 .call .above {
   margin-top: calc(-24 * var(--u));
-  font-size: calc(220 * var(--u));
 }
 
 .call .knockout {
@@ -554,6 +529,99 @@ body[data-screen='arriving'] {
     opacity: 0;
     transform: scale(1.35);
   }
+}
+
+/* Who has whom, cut like the bars. */
+
+.tag {
+  display: inline-block;
+  padding: calc(5 * var(--u)) calc(17 * var(--u)) calc(6 * var(--u));
+  background: linear-gradient(#fffaf0, #ddd3c0);
+  font-size: calc(54 * var(--u));
+  font-weight: 850;
+  line-height: 0.9;
+  color: #17130f;
+  transform: skewX(-20deg);
+}
+
+.tag span {
+  display: block;
+  transform: skewX(20deg);
+}
+
+.tag.computer {
+  background: rgb(12 11 10 / 0.72);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) rgb(246 241 230 / 0.42);
+  color: var(--bone);
+}
+
+.markers {
+  opacity: 0;
+  transition: opacity 260ms ease-in;
+}
+
+.markers.shown {
+  opacity: 1;
+  transition: none;
+}
+
+/* Its point is where it is put. */
+.marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.marker .tag {
+  position: absolute;
+  bottom: calc(24 * var(--u));
+}
+
+.marker::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  border: calc(13 * var(--u)) solid transparent;
+  border-top-color: var(--bone);
+  border-bottom: 0;
+}
+
+/* Before the first round each man has the picture to himself. */
+
+.fight.before :is(.top, .scrim) {
+  visibility: hidden;
+}
+
+.name-card {
+  position: absolute;
+  bottom: calc(120 * var(--u));
+}
+
+.name-card.left {
+  left: calc(120 * var(--u));
+}
+
+.name-card.right {
+  right: calc(120 * var(--u));
+  text-align: right;
+}
+
+.name-card p {
+  margin-top: calc(18 * var(--u));
+  font-size: calc(270 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.82;
+  letter-spacing: -0.012em;
+  text-shadow: 0 calc(4 * var(--u)) calc(46 * var(--u)) rgb(0 0 0 / 0.5);
+  animation: comes-in 420ms 60ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.name-card .tag {
+  animation: appears 260ms 260ms ease-out backwards;
 }
 
 /* In front of a match */

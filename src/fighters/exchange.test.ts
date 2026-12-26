@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FACINGS, TOWARDS, type Facing } from '../character/facing';
 import { AT_REST, type Moment } from '../character/motion/animator';
 import { IDLE_LOOP } from '../character/motion/idle';
-import { RANGE } from '../character/motion/range';
+import { RANGE, type Blow } from '../character/motion/range';
 import { FINGERS, PHALANGES, type BoneName, type Side } from '../character/rig/skeleton';
 import { Exchange, FREEZE, REELS_FROM_IT, type Combatant } from '../fight/exchange';
 import type { Force, Zone } from '../fight/presence';
@@ -29,7 +29,7 @@ const WAITS: Record<keyof typeof ATTACKS, number> = { standing: 0.05, crouched: 
 const VICTIMS = { standing: AT_REST, crouching: { ...AT_REST, legs: 'crouch', legsTime: 0.5 }, airborne: { ...AT_REST, legs: 'jump', legsTime: 0.3 } } satisfies Record<string, Moment>;
 
 /** What he strikes with: thin points inside his real fingers and wrist, or his bare shin and points inside his shoe. */
-function tips(man: Man, force: Force): Capsule[] {
+function tips(man: Man, force: Blow): Capsule[] {
   const free: Side = man.rig.guards === 'L' ? 'R' : 'L';
   const point = (at: Vector3, radius: number): Capsule => {
     const place = man.fromHisSpace(at);
@@ -49,7 +49,7 @@ function tips(man: Man, force: Force): Capsule[] {
 const gapBetween = (points: readonly Capsule[], flesh: readonly Capsule[]) => Math.min(...points.flatMap((point) => flesh.map((part) => nearness(point, part).apart)));
 
 /** Throws one attack at a man held still. Says what landed, and how near his bare fist or shoe came, in all and as it went out. */
-function strike(attacker: Man, other: Man, facing: Facing, from: keyof typeof ATTACKS, force: Force, victim: Moment, apart: number, framesPerSecond = 60) {
+function strike(attacker: Man, other: Man, facing: Facing, from: keyof typeof ATTACKS, force: Blow, victim: Moment, apart: number, framesPerSecond = 60) {
   faceOff(attacker, other, facing, apart);
   other.seek(victim);
   const flesh = bareFlesh(other);

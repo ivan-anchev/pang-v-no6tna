@@ -1,9 +1,9 @@
 import type { Contender } from '../../fighters';
 import { element, say } from './element';
-import still from './still.webp';
+import { firstPaint } from './first-paint';
 
 /** Which screen is on. The page says so, for its looks and for whoever drives it from outside. */
-export type ScreenName = 'loading' | 'opening' | 'first' | 'arriving' | 'fight' | 'paused' | 'result';
+export type ScreenName = 'loading' | 'opening' | 'first' | 'fight' | 'paused' | 'result';
 
 /** Before any match, when there is time to read what this copy lacks. */
 const NOBODY_FIGHTS: ReadonlySet<ScreenName> = new Set(['opening', 'first']);
@@ -17,7 +17,7 @@ export class Screen {
   private readonly dark = element('div', 'dark');
   private readonly shown = element('main', 'screen');
   /** What the film starts with, for as long as there is no picture yet. */
-  private readonly still = element('div', 'still');
+  private readonly still = firstPaint('.still');
   private readonly waitsFor = element('span', '');
   private readonly percent = element('span', 'percent');
   private readonly bar = element('i', '');
@@ -27,10 +27,8 @@ export class Screen {
 
   constructor() {
     this.waitsFor.setAttribute('role', 'status');
-    this.still.style.backgroundImage = `url(${still})`;
     this.mentioned.setAttribute('role', 'status');
-    document.body.append(this.still, this.dark, this.shown, this.mentioned);
-    document.title = 'Pang v No6tna';
+    document.body.append(this.dark, this.shown, this.mentioned);
   }
 
   /** Says how much is ready, from 0 to 1, and what it is still waiting for. */

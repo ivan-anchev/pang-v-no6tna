@@ -10,7 +10,7 @@ import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNod
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { sss } from 'three/addons/tsl/display/SSSNode.js';
-import { AIR_SCALE, SPREADS, filmAir, softened } from './air';
+import { AIR, AIR_SCALE, FLYING, SPREADS, filmAir, softened } from './air';
 import { develop } from './film';
 import { grade } from './grade';
 import { filmed, type Focus } from './lens';
@@ -55,6 +55,7 @@ export class Picture {
   private readonly seen: PassNode;
   private readonly lit: PassNode;
   private readonly floating: PassNode;
+  private readonly flying: PassNode;
   private readonly gathered;
   private readonly noisy;
   private readonly settled: Settled;
@@ -78,11 +79,12 @@ export class Picture {
     const normal = sample((at) => unpackRGBToNormal(seen.getTextureNode().sample(at)));
 
     const lit = pass(scene, camera, { type: HalfFloatType });
-    const floating = filmAir(scene, camera, depth);
+    const [floating, flying] = [filmAir(scene, camera, depth, AIR), filmAir(scene, camera, depth, FLYING)];
     const { distance, aperture, lens } = this.focus;
     const longLens = new LongLens(this.sharpUpTo, lens);
     const air = softened(floating.getTextureNode(), lens.div(distance).mul(SPREADS)).toVar();
-    [this.seen, this.lit, this.floating] = [seen, lit, floating];
+    const specks = flying.getTextureNode().toVar();
+    [this.seen, this.lit, this.floating, this.flying] = [seen, lit, floating, flying];
     this.gathered = ssgi(rtt(reprojectedBeauty(lit, seen)), depth, normal, camera);
     this.gathered.sliceCount.value = BOUNCE.slices;
     this.gathered.stepCount.value = BOUNCE.steps;
@@ -110,7 +112,8 @@ export class Picture {
     const film = filmed(longLens.soften(this.settled, awayAt), awayAt, lens, distance, aperture);
     this.filming = film.passes;
     const solid = smear(film.picture, movement, awayAt);
-    const caught = vec4(solid.rgb.mul(air.a.oneMinus()).add(air.rgb), 1);
+    const hazy = solid.rgb.mul(air.a.oneMinus()).add(air.rgb);
+    const caught = vec4(hazy.mul(specks.a.oneMinus()).add(specks.rgb), 1);
     const glowing = caught.add(bloom(caught, GLOW.strength, GLOW.reach, GLOW.from));
     const edged = smoothMovingEdges(develop(glowing), movement);
     const sharp = sharpen(edged, SHARPENING, true).getTextureNode();
@@ -161,7 +164,7 @@ export class Picture {
 
   /** In the order they are taken, each with what the ones before have seen. */
   private get passes(): readonly PassNode[] {
-    return [this.seen, this.lit, this.floating];
+    return [this.seen, this.lit, this.floating, this.flying];
   }
 
   /** Builds the shaders of all that is seen in one pass. Three.js forgets that a pass can have layers of its own. */
@@ -180,6 +183,7 @@ export class Picture {
     this.fullSize = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)));
     this.seen.setResolutionScale(this.fullSize);
     this.floating.setResolutionScale(this.fullSize * AIR_SCALE);
+    this.flying.setResolutionScale(this.fullSize);
     this.gathered.resolutionScale = this.fullSize * BOUNCE_SCALE;
     this.noisy.setResolutionScale(this.fullSize * BOUNCE_SCALE);
   }

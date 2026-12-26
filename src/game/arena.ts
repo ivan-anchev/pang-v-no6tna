@@ -45,9 +45,9 @@ export class Arena {
     return this.effects.tired;
   }
 
-  /** Shows what their match has just done to them, to the air round them and to whoever watches, over so many seconds. */
-  showFight(match: MatchView, seconds: number): void {
-    this.effects.follow(match, seconds);
+  /** Shows what their match has just done to them and to whoever watches, over so many seconds, and to the air round them, over as many as `passed`. */
+  showFight(match: MatchView, seconds: number, passed: number): void {
+    this.effects.follow(match, seconds, passed);
     if (this.listener.hear(match).some(({ what }) => what === 'knocked-out')) this.venue.startle();
   }
 
