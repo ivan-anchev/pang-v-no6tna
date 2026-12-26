@@ -2,7 +2,7 @@ import { standingEasy, type Sway } from '../../../../character/motion/idle';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
 
-/** Up to his full height, both arms down: there is nobody left to guard against. */
+/** Up to his full height, both arms down, and a grin on him: there is nobody left to guard against. */
 export const AT_EASE: Pose = {
   ...GUARD,
   hips: [0.01, 0.985, 0.01],
@@ -18,7 +18,7 @@ export const AT_EASE: Pose = {
   upperArmR: [0.55, -1.22, 0.2],
   forearmR: [0.35, 0.6, 0],
   openR: [0.7, 0, 0],
-  face: [0, 0.1, 0],
+  face: [0, 0.1, 0.75],
 };
 
 /** Seconds until he has been through all of it. */

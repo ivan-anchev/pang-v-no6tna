@@ -56,11 +56,11 @@ export class Countenance {
 const TAKES_OVER = ['aroundStick', 'pursed', 'clench', 'wince', 'gasp', 'slack'] as const satisfies readonly FaceMove[];
 
 /** The look a face takes on in the end, if nothing changes. */
-function lookOf({ pose: { mouth: [aroundStick, opens, breath], face: [strain, lids] }, doing: { hands }, suffers, drawsIn, breathesOut }: Actor): Expression {
+function lookOf({ pose: { mouth: [aroundStick, opens, breath], face: [strain, lids, grin] }, doing: { hands }, suffers, drawsIn, breathesOut }: Actor): Expression {
   // Under 0 there is no strain to give a reason for: his brows are up.
   const [hard, eased] = [Math.max(0, strain), Math.min(0, strain)];
   const look = suffers ? inPain(suffers, hard, opens) : { ...atWork(hands, hard), ...mouthOf(opens, hands === 'trick' ? 1 : smoothstep(0, 0.4, breath)) };
-  return { ...CALM, ...look, blink: lids, aroundStick, strain: (look.strain ?? 0) + eased, hollow: drawsIn - FILLED * breathesOut };
+  return { ...CALM, ...look, grin, blink: lids, aroundStick, strain: (look.strain ?? 0) + eased, hollow: drawsIn - FILLED * breathesOut };
 }
 
 /** How far his cheeks fill as he blows smoke out. */
