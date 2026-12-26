@@ -15,7 +15,8 @@ from mathutils import Vector
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from square import scene as lighting  # noqa: E402
-from square.layout import CAMERA  # noqa: E402
+from square.layout import CAMERA, spot  # noqa: E402
+from square.trees import BEHIND_THE_BUSH  # noqa: E402
 from square.views import CLOSE, FLOOR_LIGHT, FLOOR_SHEETS, GROUND_SHEET, LAYERS, LITTER, PAVING_TILE, PLANTS, POSTS, REGIONS, STONES, WHITE_STONE, Region, Sheet  # noqa: E402
 
 given = sys.argv[sys.argv.index("--") + 1:]
@@ -36,7 +37,13 @@ def layer_of(thing: bpy.types.Object, collection: str) -> str | None:
     """Which layer something is photographed on. The game draws the monument, the platform and the ground itself."""
     if collection in ("trees", "street"):
         middle = sum((thing.matrix_world @ Vector(corner) for corner in thing.bound_box), Vector()) / 8
+        # On one layer with the bush, what lies between them would be stretched as the camera moves.
+        if (middle - spot(BEHIND_THE_BUSH)).xy.length < 3:
+            return "trees"
         return "close" if (middle - CAMERA).xy.length < CLOSE else "trees"
+    # It stands behind the edge of the roof, and would bend towards that.
+    if thing.name.startswith("mast"):
+        return "far"
     # They stand in front of the taller hall, and the game shows more of that as the camera moves.
     if thing.name.startswith("horseman"):
         return "town"

@@ -12,10 +12,10 @@ from .materials import Nodes, linear
 
 NEAREST, FURTHEST = 330, 900
 # How far apart the trees stand, in metres.
-APART = 4.8
+APART = 4.2
 SPECIES = 6
 # How many clusters of leaves the crown of one has.
-CLUSTERS = 60
+CLUSTERS = 70
 
 
 def ridge(way: float) -> float:
@@ -48,8 +48,8 @@ def build(collection) -> None:
             at.z = height(at.x, at.y)
             # Trees of a kind stand together.
             kind = int((noise(at / 70) * 0.5 + 0.5) * SPECIES + chance.uniform(-1.2, 1.2)) % SPECIES
-            size = chance.uniform(0.42, 0.72) + 0.3 * chance.random() ** 3
-            stands.append((trees[kind * 2 + chance.randrange(2)], Matrix.Translation(at) @ Matrix.Rotation(chance.random() * 6.3, 4, "Z") @ Matrix.Diagonal((size, size, size * chance.uniform(0.85, 1.25), 1))))
+            size = chance.uniform(0.28, 0.6) + 0.5 * chance.random() ** 4
+            stands.append((trees[kind * 2 + chance.randrange(2)], Matrix.Translation(at) @ Matrix.Rotation(chance.random() * 6.3, 4, "Z") @ Matrix.Diagonal((size, size, size * chance.uniform(0.85, 1.5), 1))))
         x += APART
     scatter(collection, Vector((0, 0, 0)), stands)
 
@@ -66,11 +66,13 @@ def build_slopes(collection) -> None:
     mesh = bpy.data.meshes.new("slopes")
     mesh.from_pydata(points, [], faces)
     n = Nodes("undergrowth")
-    mesh.materials.append(n.shade(n.add("ShaderNodeBsdfDiffuse", {"Color": n.mix(n.noise(n.place(), 0.05), linear(0x35401F), linear(0x55562F))}).outputs[0]))
+    mesh.materials.append(n.shade(n.add("ShaderNodeBsdfDiffuse", {"Color": n.mix(n.noise(n.place(), 0.05), linear(0x1F2714), linear(0x3A4022))}).outputs[0]))
     collection.objects.link(bpy.data.objects.new("slopes", mesh))
 
 
-GREENS = ((0x68783A, 0x8C9A57), (0x768145, 0x99A264), (0x566839, 0x73834D), (0x727445, 0x92925C), (0x627243, 0x829057), (0x536239, 0x6D7D49))
+GREENS = ((0x6B7F35, 0x8FA250), (0x79883F, 0x9CAB5C), (0x586E34, 0x768A47), (0x757A3F, 0x959A54), (0x65783D, 0x859850), (0x556834, 0x708443))
+# What they turn to towards the top of the hill, by how much, and between which heights in metres.
+HIGH_UP, TURNS, FROM, TO = 0x6A7253, 0.42, 20, 90
 
 
 def woodland_tree(which: int) -> bpy.types.Mesh:
@@ -78,12 +80,14 @@ def woodland_tree(which: int) -> bpy.types.Mesh:
     chance = random.Random(which + 300)
     high = chance.uniform(11, 15)
     points, faces, of = [], [], []
+    # A few boughs that each hold up a part of the crown, so that none is round.
+    boughs = [Vector((chance.gauss(0, 0.13), chance.gauss(0, 0.13), chance.uniform(-0.2, 0.2))) * high for _ in range(5)]
     lumps = []
     for i in range(CLUSTERS):
         z = 1 - 2 * (i + 0.5) / CLUSTERS
         flat = math.sqrt(1 - z * z)
         way = Vector((math.cos(i * 2.4) * flat, math.sin(i * 2.4) * flat, z))
-        lumps.append((Vector((0, 0, high * 0.6)) + Vector((way.x * high * 0.25, way.y * high * 0.25, way.z * high * 0.38)) * chance.uniform(0.35, 1.12), high * chance.uniform(0.07, 0.15)))
+        lumps.append((Vector((0, 0, high * 0.6)) + boughs[i % len(boughs)] + Vector((way.x * 0.16, way.y * 0.16, way.z * 0.25)) * high * chance.uniform(0.35, 1.12), high * chance.uniform(0.04, 0.12)))
     for at, size in lumps:
         for _ in range(90):
             way = Vector((chance.gauss(0, 1), chance.gauss(0, 1), chance.gauss(0.3, 1))).normalized()
@@ -115,6 +119,8 @@ def woodland_leaves(species: int) -> bpy.types.Material:
     dark, light = GREENS[species]
     n = Nodes(name)
     tone = n.mix(n.math("ADD", n.math("MULTIPLY", n.island(), 0.4), n.math("MULTIPLY", n.add("ShaderNodeObjectInfo").outputs["Random"], 0.6)), linear(dark), linear(light))
+    up = n.add("ShaderNodeMapRange", {"Value": n.add("ShaderNodeSeparateXYZ", {"Vector": n.add("ShaderNodeNewGeometry").outputs["Position"]}).outputs["Z"], "From Min": FROM, "From Max": TO, "To Max": TURNS})
+    tone = n.mix(up.outputs[0], tone, linear(HIGH_UP))
     return n.shade(n.blend(0.48, n.add("ShaderNodeBsdfDiffuse", {"Color": tone}).outputs[0], n.add("ShaderNodeBsdfTranslucent", {"Color": tone}).outputs[0]))
 
 

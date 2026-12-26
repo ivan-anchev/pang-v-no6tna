@@ -1,10 +1,16 @@
 import { CREDITS } from '../../sound/music/loops';
 import { element } from './element';
 
-/** Whose the music is. Its licence asks for that to be said wherever it is played. */
-export function musicCredits(): HTMLElement {
+const BY = 'https://creativecommons.org/licenses/by/4.0/';
+const CLOTHES = 'https://static.makehumancommunity.org/assets/assetpacks.html';
+
+/** Whose the music and the clothes of the passers-by are. Their licences ask for that to be said wherever they are played and shown. */
+export function credits(): readonly HTMLElement[] {
   const pieces = CREDITS.flatMap(({ title, author, licence, source, terms }, i) => [i ? ', ' : '', link(title, source), ` by ${author}, `, link(licence, terms)]);
-  return element('p', 'note credits', 'Music: ', ...pieces, '.');
+  return [
+    element('p', 'note credits', 'Music: ', ...pieces, '.'),
+    element('p', 'note credits', link('Clothes of the people on the square', CLOTHES), ' by Elvaerwyn and Mindfront, ', link('CC BY', BY), ', recut and recoloured.'),
+  ];
 }
 
 function link(text: string, to: string): HTMLElement {

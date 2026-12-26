@@ -34,6 +34,11 @@ export class Venue {
     this.picture.keepsPace = true;
   }
 
+  /** A man has been knocked out in front of whoever watches there. */
+  startle(): void {
+    this.stage.startle();
+  }
+
   /** Takes the picture the camera sees, with the light on what is `middle` metres along the stage. */
   take(middle: number): void {
     this.stage.follow(middle);

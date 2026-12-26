@@ -1,7 +1,7 @@
 import { HalfFloatType, Mesh, UnsignedByteType, Vector2, type Object3D, type PerspectiveCamera } from 'three';
 import { RenderPipeline, type Node, type PassNode, type RTTNode, type WebGPURenderer } from 'three/webgpu';
 import {
-  Fn, builtinIndirectDiffuseContext, builtinShadowContext, lightTargetDirection, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, screenUV, smoothstep, uniform, unpackRGBToNormal,
+  Fn, builtinIndirectDiffuseContext, builtinShadowContext, context, lightTargetDirection, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, screenUV, smoothstep, uniform, unpackRGBToNormal,
   uv, vec3, vec4, velocity, velocityViewZ,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -13,11 +13,14 @@ import { sss } from 'three/addons/tsl/display/SSSNode.js';
 import { AIR, AIR_SCALE, FLYING, SPREADS, filmAir, softened } from './air';
 import { develop } from './film';
 import { grade } from './grade';
-import { filmed, focusOn, smear, type Focus } from './lens';
+import { filmed, type Focus } from './lens';
+import { LongLens } from './long-lens';
 import { smoothMovingEdges } from './moving-edges';
 import { Pace } from './pace';
 import { settle, type Settled } from './settled';
+import { smear } from './shutter';
 import type { Stage } from './stage';
+import { withTraces } from './traces';
 import { widened } from './widened';
 
 /** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before, and so does any screen while there is no time for this many. */
@@ -73,12 +76,14 @@ export class Picture {
     seen.setMRT(mrt({ output: packNormalToRGB(normalView), velocity: vec3(velocity, velocityViewZ) }));
     seen.getTexture('velocity').type = HalfFloatType;
     seen.transparent = false;
+    seen.setLayers(withTraces());
     const [depth, movement] = [seen.getTextureNode('depth'), seen.getTextureNode('velocity')];
     const normal = sample((at) => unpackRGBToNormal(seen.getTextureNode().sample(at)));
 
     const lit = pass(scene, camera, { type: HalfFloatType });
     const [floating, flying] = [filmAir(scene, camera, depth, AIR), filmAir(scene, camera, depth, FLYING)];
     const { distance, aperture, lens } = this.focus;
+    const longLens = new LongLens(this.sharpUpTo, lens);
     const air = softened(floating.getTextureNode(), lens.div(distance).mul(SPREADS)).toVar();
     const specks = flying.getTextureNode().toVar();
     [this.seen, this.lit, this.floating, this.flying] = [seen, lit, floating, flying];
@@ -99,16 +104,16 @@ export class Picture {
     // Where the light only grazes a surface, the surface itself would be in the way.
     const square = smoothstep(CONTACT.from, CONTACT.all, normalView.dot(lightTargetDirection(key)));
     const touched = builtinShadowContext(mix(1, contact.getTextureNode().sample(screenUV).r, square), key);
-    lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced), touched);
+    lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced), context(touched, longLens.told));
 
     this.settled = settle({ picture: lit.getTextureNode(), depth, movement, camera });
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     const [near, far] = [uniform(camera.near), uniform(camera.far)];
     const awayAt = (at: Node<'vec2'>) => perspectiveDepthToViewZ(depth.sample(at).r, near, far).negate();
-    const film = filmed(focusOn(this.settled, awayAt, this.sharpUpTo), awayAt, lens, distance, aperture);
+    const film = filmed(longLens.soften(this.settled, awayAt), awayAt, lens, distance, aperture);
     this.filming = film.passes;
-    const solid = smear(film.picture, movement);
+    const solid = smear(film.picture, movement, awayAt);
     const hazy = solid.rgb.mul(air.a.oneMinus()).add(air.rgb);
     const caught = vec4(hazy.mul(specks.a.oneMinus()).add(specks.rgb), 1);
     const glowing = caught.add(bloom(caught, GLOW.strength, GLOW.reach, GLOW.from));
@@ -190,7 +195,7 @@ export class Picture {
     this.keepPace();
     // Depth is kept as the graphics card has it, which changes ever less the further off things are.
     this.settled.uncovered.value = (UNCOVERED * this.camera.near) / distance;
-    this.sharpUpTo.value = aperture > 0 ? this.camera.far : distance + DEEP;
+    this.sharpUpTo.value = distance + DEEP;
     this.focus.distance.value = distance;
     this.focus.aperture.value = aperture;
     for (const each of this.filming) each.autoUpdate = aperture > 0;
