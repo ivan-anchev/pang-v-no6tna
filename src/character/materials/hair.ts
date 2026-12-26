@@ -110,7 +110,7 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
   const centre = modelViewMatrix.mul(vec4(now(point), 1)).xyz.toVar();
   const tangent = normalize(mat3(modelViewMatrix).mul(now(next).sub(now(before)))).toVar();
   const width = strand.width.mul(length(modelViewMatrix.mul(vec4(1, 0, 0, 0)).xyz)).toVar();
-  const thickness = width.mul(smoothstep(0.55, 1, along).mul(-0.75).add(1)).mul(mix(0.45, 1, smoothstep(0, 0.12, along)));
+  const thickness = width.mul(smoothstep(0.55, 1, along).mul(-0.75).add(1)).mul(mix(0.45, 1, smoothstep(0, 0.04, along)));
   const verticalZoom = cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y;
   const pixel = centre.z.mul(-2).div(verticalZoom.mul(screenSize.y)).toVar();
   const shown = max(thickness, pixel.mul(THINNEST_PIXELS)).toVar();
@@ -134,7 +134,7 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
   if (look.body === 'mass') {
     // Hairs in a mass end where they end, each a little sooner or later, instead of fading out.
     const lot = varying(fract(strand.shade.mul(91.7).add(strand.exposure.mul(47.3))));
-    material.maskNode = fibre.along.lessThan(mix(0.72, 1, lot)).and(fibre.along.greaterThan(lot.mul(0.08)));
+    material.maskNode = fibre.along.lessThan(mix(0.72, 1, lot)).and(fibre.along.greaterThan(lot.mul(0.015)));
     material.colorNode = vec4(tone, 1);
   } else {
     material.colorNode = vec4(tone, opacity.mul(smoothstep(0, 0.1, fibre.along)).mul(smoothstep(0.6, 1, fibre.along).oneMinus()));
@@ -192,7 +192,7 @@ class HairLighting extends PhysicalLightingModel {
     const { indirectDiffuse, indirectSpecular } = reflected(builder.context);
     const reached = mix(0.25, 1, this.fibre.exposure).mul(mix(0.65, 1, smoothstep(0, 0.5, this.fibre.along)));
     indirectDiffuse.mulAssign(reached);
-    indirectSpecular.mulAssign(reached.mul(0.2 * this.shine));
+    indirectSpecular.mulAssign(reached.mul(0.34 * this.shine));
   }
 }
 

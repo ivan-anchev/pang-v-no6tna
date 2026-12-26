@@ -20,10 +20,12 @@ export interface Actor {
 const SHOWS = 0.025;
 const FADES = 0.17;
 
-/** What his face does as he fights, never all at once: it takes a look on faster than it drops it, and he blinks on top. */
+/** What his face does as he fights, never all at once: it takes a look on faster than it drops it, and he blinks on top. `atRest` is the look he comes back to. */
 export class Countenance {
   private readonly blinking = new Blinking();
   private shown: Expression = CALM;
+
+  constructor(private readonly atRest: Partial<Expression> = {}) {}
 
   settle(actor: Actor): void {
     this.blinking.settle();
@@ -41,10 +43,17 @@ export class Countenance {
   }
 
   get expression(): Expression {
-    const { blink } = this.shown;
-    return { ...this.shown, blink: blink + (1 - blink) * this.blinking.closed };
+    const { shown, atRest } = this;
+    const resting = 1 - Math.min(1, TAKES_OVER.reduce((sum, move) => sum + Math.max(0, shown[move]), 0));
+    const face = eachMove((move) => shown[move] + resting * (atRest[move] ?? 0));
+    // His lids fall from where he holds them, so that they always meet.
+    const held = (atRest.blink ?? 0) + (1 - (atRest.blink ?? 0)) * shown.blink;
+    return { ...face, blink: held + (1 - held) * this.blinking.closed };
   }
 }
+
+/** What leaves nothing of the look he has at rest: his whole mouth is needed for it. */
+const TAKES_OVER = ['aroundStick', 'pursed', 'clench', 'wince', 'gasp', 'slack'] as const satisfies readonly FaceMove[];
 
 /** The look a face takes on in the end, if nothing changes. */
 function lookOf({ pose: { mouth: [aroundStick, opens, breath], face: [strain, lids] }, doing: { hands }, suffers, drawsIn, breathesOut }: Actor): Expression {

@@ -54,8 +54,9 @@ function createMaterials(grain: Texture) {
     laces: new MeshStandardMaterial({ color: 0xd9d9d6, roughness: 0.9, vertexColors: true }),
     foam: new MeshStandardMaterial({ color: 0xe6e4df, roughness: 0.78, vertexColors: true }),
     rubber: new MeshStandardMaterial({ color: 0x9a9b9c, roughness: 0.85, vertexColors: true }),
-    frame: new MeshPhysicalMaterial({ color: 0x4d5450, roughness: 0.6 }),
-    lens: new MeshPhysicalMaterial({ color: 0x0a0a0c, roughness: 0.34, ior: 1.5, envMapIntensity: 0.3 }),
+    frame: new MeshPhysicalMaterial({ color: 0x6d7068, roughness: 0.55 }),
+    // Dark glass, polished: what shows on it is the sky and the square.
+    lens: new MeshPhysicalMaterial({ color: 0x080909, roughness: 0.03, ior: 1.9 }),
   };
 }
 

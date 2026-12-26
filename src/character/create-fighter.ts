@@ -98,7 +98,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const figure = new Figure(rig, definition.moves, definition.body);
   await figure.learnBlows(letPageDraw);
   const flesh = new Flesh(() => figure.rig, definition.flesh);
-  const countenance = new Countenance();
+  const countenance = new Countenance(definition.head.atRest);
   const eyes = new Vector3();
   let gaze: Vector3 | null = null;
   const stance = (): Stance => {

@@ -19,6 +19,9 @@ const CORNEA_TILT = 1.7;
 /** How light bends as it goes in through the cornea. */
 const INTO_THE_EYE = 1 / 1.376;
 
+/** The share of what his eye mirrors that brow, lashes and lids leave of it: a wet spark, and no white patch. */
+const UNDER_HIS_BROW = 0.18;
+
 /** Where his lids leave the ball open, in centimetres above its middle. */
 export interface Lids {
   upper: number;
@@ -56,7 +59,7 @@ export function createEyeMaterial(radius: number, lids: Lids, paint: EyePaint, s
 
   const open = underLids(lids).toVar();
   material.colorNode = vec4(mix(white, iris, isIris), 1);
-  material.roughnessNode = mix(float(0.3), float(0.09), onCornea);
+  material.roughnessNode = mix(float(0.3), float(0.07), onCornea);
   material.normalNode = normalize(modelNormalMatrix.mul(straight.transpose().mul(domed)));
   // A dish catches light on the side away from the lamp.
   const dish = normalize(vec3(onIris.mul(-0.55), 1));
@@ -105,7 +108,7 @@ class EyeLighting extends PhysicalLightingModel {
     const lit = mix(soft.mul(soft), vec3(clamp(facing, 0, 1).mul(1.25)), isIris);
     directDiffuse.addAssign(colour.mul(lit).mul(open).mul(diffuseColor.rgb).mul(1 / Math.PI));
     const glint = shineOff(normalView, toLight, roughness).mul(clamp(dot(normalView, toLight), 0, 1));
-    directSpecular.addAssign(colour.mul(glint).mul(open));
+    directSpecular.addAssign(colour.mul(glint).mul(open).mul(UNDER_HIS_BROW));
   }
 
   override indirect(builder: NodeBuilder): void {
@@ -113,6 +116,6 @@ class EyeLighting extends PhysicalLightingModel {
     const { indirectDiffuse, indirectSpecular } = reflected(builder.context);
     const { open, isIris } = this.eye;
     indirectDiffuse.mulAssign(open);
-    indirectSpecular.mulAssign(mix(open.mul(0.3), open.mul(0.4).add(0.6), isIris).mul(pastHisBrow()));
+    indirectSpecular.mulAssign(mix(open.mul(0.3), open.mul(0.75).add(0.25), isIris).mul(pastHisBrow()).mul(UNDER_HIS_BROW));
   }
 }

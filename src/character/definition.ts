@@ -4,6 +4,7 @@ import type { BodyPart } from './body/body-part';
 import type { FleshLook } from './body/flesh';
 import type { NeckBend } from './body/neck';
 import type { Follower } from './following';
+import type { Expression } from './head/face-moves';
 import type { HeadSpace } from './head/head-space';
 import type { Swing, Swinging } from './head/swing';
 import type { HairLook } from './materials/hair';
@@ -35,6 +36,8 @@ export interface HeadLook {
   space: HeadSpace;
   neck: NeckBend;
   eyes: EyeLook;
+  /** What his face does when nothing is the matter, on top of how it was modelled. */
+  atRest: Partial<Expression>;
   /** What his cheeks do when his head moves. */
   cheeks: Swinging;
   /** How much smoother than dry skin the oil makes his forehead, nose and cheekbones, as roughness from 0. */
