@@ -59,7 +59,8 @@ const each = <T>(make: (corner: Corner) => T): [T, T] => [make(0), make(1)];
 
 /** What a clean blow takes off, as the last of so many in a row. */
 const damageOf = ({ by, on, force, height, zone }: Hit, men: Pair<Pick<Contestant, 'weight'>>, inARow: number, counters: boolean): number => {
-  const full = force === 'light' && height === 'low' ? LOW_LIGHT_DAMAGE : DAMAGE[force] * (force === 'heavy' && zone === 'head' ? HEAVY_TO_THE_HEAD : 1);
+  const fromAbove = force === 'heavy' && zone === 'head' && !isFromBelow(height);
+  const full = force === 'light' && height === 'low' ? LOW_LIGHT_DAMAGE : DAMAGE[force] * (fromAbove ? HEAVY_TO_THE_HEAD : 1);
   const weighs = (force === 'heavy' ? men[by].weight.heavies : 1) * men[on].weight.takes;
   return full * weighs * (counters ? COUNTER.damage : 1) * (IN_A_ROW[inARow - 1] ?? IN_A_ROW[IN_A_ROW.length - 1]!);
 };

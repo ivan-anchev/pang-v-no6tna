@@ -55,7 +55,7 @@ export const KNOCKS_BACK: Record<'hit' | 'guarded', Record<Force | 'last', numbe
   guarded: { light: 0.18, medium: 0.34, heavy: 0.45, last: 0.35 },
 };
 
-/** What a clean blow takes off, a quick one from down in a crouch, and how much more a heavy one does to his head. */
+/** What a clean blow takes off, a quick one from down in a crouch, and how much more a heavy one does that comes down on his head: one from below knocks him over instead. */
 export const DAMAGE: Record<Force, number> = { light: 4, medium: 8, heavy: 12 };
 export const LOW_LIGHT_DAMAGE = 3;
 export const HEAVY_TO_THE_HEAD = 1.4;

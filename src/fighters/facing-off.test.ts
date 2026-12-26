@@ -97,7 +97,7 @@ describe.each(FACINGS)('two weary men facing each other, %s', (facing) => {
 
 /** Where each man's blows are meant to land on one who stands in his guard. */
 const LANDS_ON: Record<string, Record<Blow, Record<Down, readonly Zone[]>>> = {
-  'Xiao Pang': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['belly', 'legs'] } },
+  'Xiao Pang': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['belly', 'chest', 'head'] } },
   // Right up close his fist can catch the shoulder in front on its way.
   'No6tna': { light: { standing: ['head', 'chest'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['legs'] } },
 };

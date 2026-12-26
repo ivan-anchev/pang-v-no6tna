@@ -50,7 +50,8 @@ function watch(corner: Corner, { press, crouch }: (typeof BLOWS)[keyof typeof BL
   const gone = () => headOf(other).distanceTo(from);
   const gaps: number[] = [];
   const by: number[] = [];
-  const pictures = Math.floor(blow!.held / PICTURE);
+  // One that comes just as it lets go shows what is after it.
+  const pictures = Math.ceil(blow!.held / PICTURE - 0.01) - 1;
   for (let i = 0; i < pictures; i++) {
     letPass(match, PICTURE);
     gaps.push(gapTo(corner, other));
