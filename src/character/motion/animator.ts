@@ -167,7 +167,7 @@ export class Animator {
   take(blow: Blow, effect: Effect, back?: number): void {
     const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect);
     if (effect.kind === 'reels') this.balance.take(blow.force, blow.way);
-    this.hands.breakOff(this.legs.reel(back === undefined ? how : { ...how, push: back }, blow.way, 'stun' in effect ? effect.stun : undefined));
+    this.hands.breakOff(() => this.legs.reel(back === undefined ? how : { ...how, push: back }, blow.way, 'stun' in effect ? effect.stun : undefined));
   }
 
   /** Says how weary he is, from 0 to 1. It shows in how he stands. */
@@ -219,8 +219,11 @@ export class Animator {
 
   /** The foot of his leap has hit the other man, or been `caught` on his guard, which leaves him nothing to do but find his feet. */
   cutLeapShort(caught: boolean): void {
-    const over = this.legs.cutLeapShort(caught);
-    if (caught) this.hands.breakOff({ free: over, over });
+    if (!caught) return void this.legs.cutLeapShort(caught);
+    this.hands.breakOff(() => {
+      const over = this.legs.cutLeapShort(caught);
+      return { free: over, over };
+    });
   }
 
   /** He gives way to a blow while that still holds him, `seconds` further into how he reels from it. */

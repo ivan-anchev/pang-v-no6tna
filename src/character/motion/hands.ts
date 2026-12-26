@@ -127,11 +127,13 @@ export class HandsLayer {
     this.landed = { clean, ago: 0 };
   }
 
-  /** Lets go of whatever he is doing. He is `over` it in so many seconds, and `free` to start something else in so many. */
-  breakOff({ free, over }: { free: number; over: number }): void {
+  /** Lets go of whatever he is doing as his legs are taken over by something else, which says how soon he is `over` it and how soon `free` to start something, in seconds. */
+  breakOff(takesHisLegs: () => { free: number; over: number }): void {
     this.early.forget();
-    this.freeFrom = free;
+    // Where his hands are depends on what his legs are doing: they have to be seen before that changes.
     this.pass('reel', () => {
+      const { free, over } = takesHisLegs();
+      this.freeFrom = free;
       this.string = { act: 'reel', turn: 0, ago: 0 };
       this.take('reel', 0);
       this.addition = nothingFor(over);
