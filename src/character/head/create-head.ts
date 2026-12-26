@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, Group, Matrix4, Mesh, Object3D, type BufferGeometry, type Material, type SkinnedMesh,
+  BufferAttribute, Group, Matrix4, Mesh, type BufferGeometry, type Material, type SkinnedMesh,
 } from 'three';
 import { bindNeck } from '../body/neck';
 import type { HeadLook } from '../definition';
@@ -23,8 +23,6 @@ import { Swing } from './swing';
 export interface Head {
   /** Everything on the head that isn't skin, in head space. */
   fittings: Group;
-  /** Teeth, gums and tongue, which only show from close by. */
-  insideMouth: Object3D;
   detail: Detail;
   followers: readonly Follower[];
 }
@@ -42,7 +40,6 @@ export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin
   const { enamel, gum } = createMouthMaterials(likeness.teeth);
   const [teeth, gums] = [new Mesh(likeness.teeth, enamel), new Mesh(likeness.gums, gum)];
   const tears = new Mesh(likeness.tears, createTearMaterial());
-  const insideMouth = new Group().add(teeth, gums);
   const { regions, worn, followers } = look.createHair(cheeks);
   const onFace = new HairOnFace();
   const hair: Mesh[] = [];
@@ -53,8 +50,7 @@ export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin
     await letPageDraw();
   }
   return {
-    fittings: new Group().add(...eyes.map(({ object }) => object), tears, insideMouth, ...hair, ...worn),
-    insideMouth,
+    fittings: new Group().add(...eyes.map(({ object }) => object), tears, teeth, gums, ...hair, ...worn),
     detail,
     followers: [new Face({ skin, behind: [teeth, gums, tears], eyes }), cheeks, onFace, ...followers],
   };

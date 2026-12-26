@@ -56,7 +56,7 @@ function createMaterials(grain: Texture) {
     rubber: new MeshStandardMaterial({ color: 0x747473, roughness: 0.85, vertexColors: true }),
     frame: new MeshPhysicalMaterial({ color: 0x5a5d56, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
     // Dark glass, polished: what shows on it is the sky and the square.
-    lens: new MeshPhysicalMaterial({ color: 0x080909, roughness: 0.03, ior: 2.2, envMapIntensity: 1.4 }),
+    lens: new MeshPhysicalMaterial({ color: 0x080909, roughness: 0.03, ior: 1.65, envMapIntensity: 1.3 }),
   };
 }
 

@@ -150,7 +150,6 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     seenFrom: (distance) => {
       const close = distance < CLOSE;
       seenClose(close);
-      if (head) head.insideMouth.visible = close;
       for (const detail of details) detail.show(close);
     },
     show: (seconds) => {

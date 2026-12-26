@@ -8,10 +8,10 @@ import type { Vec3 } from '../../geometry/sdf';
 import { BODY } from './body/build';
 import { HEAD_SPACE, NECK } from './head-seat';
 
-/** The middle of his ponytail when he stands still: from the tie at the nape, under his ears, down to its tip behind his right shoulder. The hair itself is grown round this line. */
+/** The middle of his ponytail when he stands still: from the tie at the nape, under his ears, down to its tip between his shoulder blades. The hair itself is grown round this line. */
 const TAIL: readonly [Vec3, Vec3, ...Vec3[]] = [
-  [-0.3, -5.7, -8], [-1.1, -6.88, -8.6], [-2, -8.25, -8.95], [-2.95, -9.69, -9.2], [-3.8, -11.17, -9.4],
-  [-4.5, -12.65, -9.6], [-5, -14.1, -9.85], [-5.4, -15.5, -10.15], [-5.65, -16.87, -10.5], [-5.8, -18.2, -10.9],
+  [-0.3, -5.7, -8], [-0.44, -6.88, -8.6], [-0.6, -8.25, -8.95], [-0.77, -9.69, -9.2], [-0.92, -11.17, -9.4],
+  [-1.04, -12.65, -9.6], [-1.13, -14.1, -9.85], [-1.2, -15.5, -10.15], [-1.24, -16.87, -10.5], [-1.27, -18.2, -10.9],
 ];
 /** What the ponytail can lie on. */
 export const NECK_AND_SHOULDERS = BODY.filter(({ bone }) => /^(neck|clavicle|chest|upperArm)/.test(bone));
