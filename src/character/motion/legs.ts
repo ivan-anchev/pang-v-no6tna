@@ -4,6 +4,7 @@ import { movedForward } from '../rig/pose-space';
 import { outIn, steadied, type Addition, type Footwork, type Stance, type WayBack } from './act';
 import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
 import type { Step } from './box-step';
+import type { OnItsWay } from './courses';
 import { MakingRoom } from './making-room';
 import { STRIKES_FROM } from './dash';
 import type { ActName, Ending, MoveSet } from './move-set';
@@ -11,7 +12,7 @@ import { backOnChest, seenFromChest } from './on-chest';
 import { GETS_GOING, goneIn, withTheRestIn } from './pace';
 import { drawnOut, fromLower, type Reel, type Reeling } from './reel';
 import { Remembered } from './remembered';
-import { shuffleBack } from './shuffle';
+import { shuffleBack, stopIn } from './shuffle';
 import type { Planted, Stride } from './stride';
 import type { Move } from './track';
 
@@ -65,6 +66,7 @@ const outAt = ({ duration, lands = duration / 2 }: Addition): number => lands * 
 
 const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'over' || legs === 'leap';
 const isDashing = (legs: Legs): legs is Dashing => legs === 'dash-forward' || legs === 'dash-back';
+const isShut = (legs: Legs): legs is 'shut' | 'shut-low' => legs === 'shut' || legs === 'shut-low';
 const isEnding = (legs: Legs): legs is Ending => legs === 'won' || legs === 'lost' || legs === 'drawn';
 /** How long before he can be hit again a man who gets up can do something about it, in seconds. */
 const GUARDS_FIRST = 0.05;
@@ -611,8 +613,16 @@ export class LegsLayer {
   }
 
   private enter(legs: AskedLegs): void {
+    if (this.walks && isShut(legs)) return this.shutOnTheWay(legs);
     this.play(legs, () => this.moveFor(legs));
     if (isLeaving(legs)) this.onTakeOff(legs);
+  }
+
+  /** Out of a walk he shuts his guard where his weight is, and his feet come after it. */
+  private shutOnTheWay(legs: 'shut' | 'shut-low'): void {
+    const { whereabouts, standsAt } = this;
+    const { pose, speed } = motionOf((ahead) => this.bearingIn(ahead));
+    this.play(legs, () => stopIn(this.moves.shut[legs === 'shut' ? 'standing' : 'low'], feetIn({ pose: movedForward(pose, standsAt - this.standsAt), speed })), () => whereabouts - standsAt);
   }
 
   /** Passes into a move, which may depend on where he will be standing by then. */
@@ -677,10 +687,19 @@ const nearerEndOf = (travel: number) => ({ pose }: Motion, guard: Pose): number 
 const AS_GOOD_AS_DOWN = 0.012;
 
 /** Where his feet set out from into a heavy: the front one goes on from wherever it is, as it steps at once, and the back one from where it stands, if it does. */
-const setOutFrom = ({ pose: { footL, footR: [x, height, z] }, speed }: Motion): Planted => ({
-  footL: footL[1] < AS_GOOD_AS_DOWN ? [footL[0], 0, footL[2]] : { at: footL, speed: speed.footL },
-  ...(height < AS_GOOD_AS_DOWN && { footR: [x, 0, z] }),
-});
+const setOutFrom = (motion: Motion): Planted => {
+  const { footL, footR } = feetIn(motion);
+  return { footL, ...('at' in footR ? {} : { footR }) };
+};
+
+/** Where each foot stands, or how it is on its way. */
+function feetIn({ pose, speed }: Motion): Record<'footL' | 'footR', Vec3 | OnItsWay> {
+  const footIn = (foot: 'footL' | 'footR'): Vec3 | OnItsWay => {
+    const [x, height, z] = pose[foot];
+    return height < AS_GOOD_AS_DOWN ? [x, 0, z] : { at: pose[foot], speed: speed[foot] };
+  };
+  return { footL: footIn('footL'), footR: footIn('footR') };
+}
 
 /** How far his left foot and his right one are ahead of where his guard has them. */
 const shiftsOf = ({ footL, footR }: Pose, guard: Pose) => [footL[2] - guard.footL[2], footR[2] - guard.footR[2]] as const;

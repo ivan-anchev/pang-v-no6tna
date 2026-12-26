@@ -167,6 +167,25 @@ describe.each(BOTH)('%s on the move', (name) => {
     expect((hipsOf(man) - from) * TOWARDS[man.facing]).toBeGreaterThan(0.04);
   });
 
+  it('stops where he is to shut his guard on his way back, and never comes forward for it', () => {
+    for (const at of PRESSES) {
+      const match = matchOf(MEN[name], playing(() => ({ walk: 'away' })), playing((time) => ({ presses: isAt(time, at) ? ['light'] : [] })));
+      toRound(match, MEN[name], { apart: 1.2 });
+      const man = match.men[MEN[name]] as Man;
+      letPass(match, 0.1);
+      let soles = slides(man, [ballOf]);
+      let was = hipsOf(man);
+      letPass(match, at + 0.2, () => {
+        const is = hipsOf(man);
+        if (man.doing.legs !== 'shut') soles = slides(man, [ballOf]);
+        soles.see();
+        expect(soles.furthest, `struck at ${at}`).toBeLessThan(CREEPS);
+        expect(((is - was) * TOWARDS[man.facing]) / STEP, `struck at ${at}, ${match.phase.time.toFixed(3)} s`).toBeLessThan(0.3);
+        was = is;
+      });
+    }
+  });
+
   it('goes on forward through light, light and heavy that hit nobody', () => {
     const match = matchOf(MEN[name], playing((time) => ({ walk: 'towards', presses: [0.1, 0.32].some((at) => isAt(time, at)) ? ['light'] : isAt(time, 0.54) ? ['heavy'] : [] })));
     toRound(match, MEN[name], { apart: 3.5 });
