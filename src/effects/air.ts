@@ -41,7 +41,7 @@ export class Air {
 
   /** A blow has got to somebody. */
   strike(news: Extract<Happening, { on: Corner }>, { wet, wears }: Struck): void {
-    if (news.what === 'guarded') this.bursts.guard(news);
+    if (news.what === 'guarded') this.bursts.guard(news, wears(news.zone));
     else this.bursts.land(news, news.what === 'landed' ? news.force : 'last', wet, wears(news.zone));
   }
 

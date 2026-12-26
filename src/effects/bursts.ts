@@ -15,10 +15,10 @@ const MIST: PuffLook = {
   most: 60, drag: 8, rises: -0.18, wanders: 0.01, lasts: [0.08, 0.24],
   size: { from: 0.03, grows: 0.16, perSecond: 14 }, high: 0.7, colour: [1.15, 1.25, 1.36], opacity: 0.15,
 };
-/** What a guard gives off: little, dull, and gone almost at once. */
+/** What a guard gives off: thicker than haze, as it stays where the fist is, and gone almost at once. */
 const CHAFF: PuffLook = {
   most: 40, drag: 9, rises: -0.04, wanders: 0.01, lasts: [0.24, 0.5],
-  size: { from: 0.04, grows: 0.1, perSecond: 8 }, high: 1, colour: [0.8, 0.77, 0.72], opacity: 0.78,
+  size: { from: 0.04, grows: 0.1, perSecond: 8 }, high: 1, colour: [1, 1, 1], opacity: 0.42,
 };
 
 /** The water a blow throws off a face: drops, of a man who is dry and how many more of one who is wet through, threads that break up, puffs of mist, and how fast the fastest go, in metres a second. */
@@ -43,7 +43,7 @@ const BRUSHED: Record<Force, { puffs: number; speed: number }> = { light: { puff
 /** The water leaves a head on its far side: how far behind where the blow landed that is, and how far round it, in metres. */
 const FAR_SIDE = { behind: 0.15, round: 0.1 };
 /** It goes on the way the blow went, in a cone: how far to the side what comes off the rim of the head goes, for each metre on. It leaves in jets, and what is in one strays from it so much. */
-const CONE = { opens: 0.55, rises: 0.16, jets: 9, strays: 0.13, loose: 0.3 };
+const CONE = { opens: 0.55, rises: 0.16, jets: 13, strays: 0.13, loose: 0.3 };
 /** A little of it is squeezed out sideways from under the fist, and how fast that goes for what flies off behind. */
 const SQUEEZED = { share: 0.09, slower: 0.35 };
 /** Half as thick as a drop is, in metres: most are next to nothing, and a few are what he had in his mouth. */
@@ -98,11 +98,12 @@ export class Bursts {
     else this.beat(blow, BEATEN[force], cloth);
   }
 
-  guard(blow: Blow): void {
+  guard(blow: Blow, cloth: Colour): void {
+    const colour = paler(cloth);
     const { puffs, speed } = BRUSHED[blow.force];
     for (let i = 0; i < puffs; i++) {
       const { from, aside } = this.outFromUnder(blow);
-      this.chaff.add(from, aside.addScaledVector(new Vector3(...blow.way), 0.35 - 0.8 * this.random()).multiplyScalar(speed * (0.25 + 0.75 * this.random())));
+      this.chaff.add(from, aside.addScaledVector(new Vector3(...blow.way), 0.35 - 0.8 * this.random()).multiplyScalar(speed * (0.25 + 0.75 * this.random())), { colour });
     }
   }
 
@@ -145,8 +146,7 @@ export class Bursts {
 
   /** What is loose in cloth is driven out sideways all round where the blow lands, slides along it, and goes on with the blow. */
   private beat(blow: Blow, { puffs, fibres, drops, speed }: Beaten, cloth: Colour): void {
-    const paler = (each: number) => each + (1 - each) * PALER;
-    const colour: Colour = [paler(cloth[0]), paler(cloth[1]), paler(cloth[2])];
+    const colour = paler(cloth);
     const thrown = (fast: number) => {
       const { from, aside } = this.outFromUnder(blow);
       return { at: from, velocity: aside.addScaledVector(new Vector3(...blow.way), GOES_ON).multiplyScalar(speed * fast) };
@@ -184,4 +184,10 @@ export class Bursts {
     const eitherWay = () => this.random() * 2 - 1;
     return new Vector3(eitherWay(), eitherWay(), eitherWay()).clampLength(0, 1);
   }
+}
+
+/** The colour of what comes out of cloth. */
+function paler([red, green, blue]: Colour): Colour {
+  const whiter = (each: number) => each + (1 - each) * PALER;
+  return [whiter(red), whiter(green), whiter(blue)];
 }
