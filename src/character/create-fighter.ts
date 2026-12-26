@@ -40,8 +40,8 @@ export interface Fighter {
   settle: () => void;
   /** Shows him as his figure is now, `seconds` after he was last shown: his clothes, hair and face take that long to follow. */
   show: (seconds: number) => void;
-  /** Says how far off he is looked at from, in metres: some of him is too fine to draw from far away. */
-  seenFrom: (distance: number) => void;
+  /** Says how far off he is looked at from, in metres: some of him is too fine to draw from far away. From there only this share of his `hairs` is drawn, or all that show. */
+  seenFrom: (distance: number, hairs?: number) => void;
   /** Puts him at an exact moment, for stills and frame-by-frame checks. */
   seek: (moment: Moment) => void;
   /** Gives back what he takes up on the graphics card. He can't be shown again. */
@@ -147,10 +147,11 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     set wearsSunglasses(worn) {
       sunglasses.visible = worn;
     },
-    seenFrom: (distance) => {
+    seenFrom: (distance, hairs = 1) => {
       const close = distance < CLOSE;
       seenClose(close);
       for (const detail of details) detail.show(close);
+      head?.thinHair(close ? 1 : hairs);
     },
     show: (seconds) => {
       countenance.advance(seconds, figure);

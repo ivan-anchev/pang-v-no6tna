@@ -25,6 +25,8 @@ export interface Head {
   fittings: Group;
   detail: Detail;
   followers: readonly Follower[];
+  /** Has only this share of his hairs drawn, always the same ones. */
+  thinHair: (share: number) => void;
 }
 
 /** Puts a head together, piece by piece so that the page never stands still for long. `wear` ties its skin to his bones. */
@@ -42,17 +44,19 @@ export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin
   const tears = new Mesh(likeness.tears, createTearMaterial());
   const { regions, worn, followers } = look.createHair(cheeks);
   const onFace = new HairOnFace();
+  const density = { share: 1 };
   const hair: Mesh[] = [];
   for (const [region, hairLook] of Object.entries(regions)) {
     const strands = likeness.strands[region];
     if (!strands?.inSight) throw new Error(`hair.pack has no "${region}", or an older one; run \`pnpm pack-hair\` again`);
-    hair.push(createHair(strands, likeness.swept[region], hairLook, onFace));
+    hair.push(createHair(strands, likeness.swept[region], hairLook, onFace, density));
     await letPageDraw();
   }
   return {
     fittings: new Group().add(...eyes.map(({ object }) => object), tears, teeth, gums, ...hair, ...worn),
     detail,
     followers: [new Face({ skin, behind: [teeth, gums, tears], eyes }), cheeks, onFace, ...followers],
+    thinHair: (share) => (density.share = share),
   };
 }
 

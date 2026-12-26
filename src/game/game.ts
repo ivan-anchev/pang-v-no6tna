@@ -9,6 +9,7 @@ import { Match } from '../match/match';
 import { AFTERMATH } from '../match/rules';
 import { Steps } from '../match/steps';
 import { Sound } from '../sound';
+import type { Moment } from '../stage/pace';
 import { usualPlace } from '../stage/places';
 import { Arena } from './arena';
 import { Readiness } from './readiness';
@@ -73,8 +74,10 @@ export class Game {
   private steps = new Steps();
   /** The round that is on the screen, to notice the next one by. */
   private shownRound = 0;
+  /** Whether the next picture has nothing to do with the one before. */
+  private hasCut = false;
 
-  private constructor(private readonly arena: Arena, private readonly camera: MatchCamera, private readonly screen: Screen, private readonly sound: Sound) {
+  private constructor(private readonly arena: Arena, private readonly venue: Venue, private readonly camera: MatchCamera, private readonly screen: Screen, private readonly sound: Sound) {
     this.match = this.newMatch();
     this.film = new TitleFilm(this.figures, () => this.arena.settle());
     this.fight = new FightScreen(ROSTER, this.setup, camera.camera);
@@ -96,7 +99,7 @@ export class Game {
     const [arena, sound] = await Promise.all([Arena.open(renderer, venue, ready), ready.once('sound', Sound.load(camera.camera))]);
     overture.end();
     screen.explainHeadless(ROSTER.filter((_, i) => !arena.fighters[i as Corner].hasHead));
-    const game = new Game(arena, camera, screen, sound);
+    const game = new Game(arena, venue, camera, screen, sound);
     if (standsStill || overture.isWaitedFor) game.toFirstScreen();
     else game.openWithFilm(overture.time);
     game.timer.connect(document);
@@ -132,6 +135,7 @@ export class Game {
     this.letGoOfKeys();
     this.going = { on: 'fighting', standstill: null };
     this.steps = new Steps();
+    this.hasCut = true;
     this.camera.settle(this.figures);
     this.screen.show('fight', this.fight.node);
   }
@@ -168,13 +172,22 @@ export class Game {
   }
 
   private show(now: number): void {
+    if (this.venue.isBehind) return;
     this.timer.update(now);
     const seconds = Math.min(this.timer.getDelta(), LONGEST_FRAME);
     for (const pad of this.pads) pad.look();
     for (const move of this.menuPads.look(navigator.getGamepads())) this.hearMenu(move);
     this.goOn(seconds);
     const { camera } = this.camera;
-    this.arena.take(camera, this.middle);
+    this.arena.take(camera, this.middle, this.moment);
+    this.hasCut = false;
+  }
+
+  /** What it would meet if the picture got better or worse now. */
+  private get moment(): Moment {
+    if (this.hasCut) return 'cut';
+    const isFightOn = this.going.on === 'fighting' && !this.going.standstill;
+    return isFightOn && this.match.men.some(({ isFree }) => !isFree) ? 'fighting' : 'calm';
   }
 
   /** What the light is on, in metres along the stage. */
@@ -241,6 +254,7 @@ export class Game {
   /** A new round has put both back in their places in one jump. */
   private takePlaces(): void {
     this.shownRound = this.match.round;
+    this.hasCut = true;
     this.arena.settle();
     this.camera.settle(this.figures);
   }
@@ -275,7 +289,7 @@ export class Game {
 
   private pause(): void {
     if (this.going.on !== 'fighting' || this.going.standstill) return;
-    const overlay = pauseScreen(this.sound, () => this.unpause(), () => this.leaveMatch());
+    const overlay = pauseScreen(this.sound, this.venue, () => this.unpause(), () => this.leaveMatch());
     this.going.standstill = { overlay, time: 0, isOver: false };
     this.sound.hold();
     this.screen.show('paused', overlay.node);

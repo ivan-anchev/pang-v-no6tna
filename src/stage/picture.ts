@@ -12,19 +12,25 @@ import { sss } from 'three/addons/tsl/display/SSSNode.js';
 import { AIR, AIR_SCALE, FLYING, SPREADS, filmAir, softened } from './air';
 import { develop, developedToGoBack, undeveloped } from './film';
 import { grade } from './grade';
+import { CARES, type Care } from './care';
 import { filmed, type Focus } from './lens';
 import { LongLens } from './long-lens';
 import { smoothMovingEdges } from './moving-edges';
-import { Pace } from './pace';
+import { Pace, type Moment } from './pace';
 import { settle, type Settled } from './settled';
 import { sharpened } from './sharpened';
+import type { Picked } from './picked';
 import { smear } from './shutter';
 import type { Stage } from './stage';
 import { COLOURLESS, withTraces } from './traces';
 import { widened } from './widened';
 
-/** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before, and so does any screen while there is no time for this many. */
+/** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before. */
 const MOST_PIXELS = 1920 * 1200;
+/** A screen with more pixels to a point of the page than this looks no sharper. */
+const MOST_TO_A_POINT = 2;
+/** A card that can't keep up gets no more than so many pictures at once: the one it draws, and the next. */
+const MOST_UNDERWAY = 2;
 /** The light between surfaces is worked out for one pixel in four, then spread over its neighbours. */
 const BOUNCE_SCALE = 0.5;
 /** How much further off something has to be than what the last picture shows in its place, to count as uncovered since: a share of its distance. */
@@ -64,15 +70,22 @@ export class Picture {
   private readonly filming: readonly RTTNode[];
   private readonly sharpUpTo = uniform(1);
   private readonly focus = { distance: uniform(1), aperture: uniform(0), lens: uniform(1) };
+  /** How large the picture is on the page. */
   private readonly size = new Vector2();
-  private readonly pace = new Pace();
-  /** Whether late pictures are taken for too large ones. Off while something else holds up the page, such as loading. */
+  private readonly shadows: Vector2;
+  private readonly fullShadows: number;
+  private readonly pace = new Pace(CARES.length);
+  private care: Care = CARES[0];
+  /** Whether late pictures are taken for too costly ones. Off while something else holds up the page, such as loading. */
   keepsPace = true;
   private takenAt = 0;
-  /** How much of the screen's width and height is lit when there is time for all of it. */
-  private fullSize = 1;
+  /** How long the graphics card took over the last picture that is done, in seconds, and how many it has yet to finish. */
+  private drawnIn = 0;
+  private underway = 0;
 
   constructor(private readonly renderer: WebGPURenderer, { scene, key }: Stage, private readonly camera: PerspectiveCamera) {
+    this.shadows = key.shadow.mapSize;
+    this.fullShadows = this.shadows.x;
     const seen = pass(scene, camera, { type: UnsignedByteType });
     seen.setMRT(mrt({ output: packNormalToRGB(normalView), velocity: vec3(velocity, velocityViewZ) }));
     seen.getTexture('velocity').type = HalfFloatType;
@@ -180,21 +193,48 @@ export class Picture {
     return built;
   }
 
-  /** Call when the canvas has changed size. */
-  resize(): void {
-    const { width, height } = this.renderer.getDrawingBufferSize(this.size);
-    this.fullSize = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)));
-    this.seen.setResolutionScale(this.fullSize);
-    this.floating.setResolutionScale(this.fullSize * AIR_SCALE);
-    this.flying.setResolutionScale(this.fullSize);
-    this.air.setResolutionScale(this.fullSize * AIR_SCALE);
-    this.gathered.resolutionScale = this.fullSize * BOUNCE_SCALE;
-    this.noisy.setResolutionScale(this.fullSize * BOUNCE_SCALE);
+  /** Makes the picture so large, in points of the page. */
+  resize(width: number, height: number): void {
+    this.size.set(width, height);
+    this.fit();
   }
 
-  /** Takes a picture with the lens set like that. */
-  take({ distance, aperture }: Focus): void {
-    this.keepPace();
+  get picked(): Picked {
+    return this.pace.picked;
+  }
+
+  /** How good it is to be from now on. */
+  set picked(picked: Picked) {
+    this.pace.picked = picked;
+  }
+
+  /** How many of the men's hairs are worth drawing from afar, as a share of them all. */
+  get hairs(): number {
+    return this.care.hairs;
+  }
+
+  /** Gives everything the size that the care taken over it allows. */
+  private fit(): void {
+    const { size, bounce, shadows } = this.care;
+    const { x: width, y: height } = this.size;
+    const sharpest = Math.min(devicePixelRatio, MOST_TO_A_POINT);
+    const litOf = (toAPoint: number) => Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)) / toAPoint);
+    // Only the best picture has more pixels than are lit.
+    const toAPoint = size === 1 ? sharpest : sharpest * litOf(sharpest) * size;
+    this.renderer.setPixelRatio(toAPoint);
+    this.renderer.setSize(width, height);
+    const lit = litOf(toAPoint);
+    for (const each of [this.seen, this.lit, this.flying]) each.setResolutionScale(lit);
+    for (const each of [this.floating, this.air]) each.setResolutionScale(lit * AIR_SCALE);
+    this.gathered.resolutionScale = lit * BOUNCE_SCALE * bounce;
+    this.noisy.setResolutionScale(lit * BOUNCE_SCALE * bounce);
+    this.shadows.setScalar(this.fullShadows * shadows);
+  }
+
+  /** Takes a picture with the lens set like that, at such a `moment`. */
+  take({ distance, aperture }: Focus, moment: Moment = 'calm'): void {
+    const from = performance.now();
+    this.keepPace(from, moment);
     // Depth is kept as the graphics card has it, which changes ever less the further off things are.
     this.settled.uncovered.value = (UNCOVERED * this.camera.near) / distance;
     this.sharpUpTo.value = distance + DEEP;
@@ -203,14 +243,30 @@ export class Picture {
     for (const each of this.filming) each.autoUpdate = aperture > 0;
     this.focus.lens.value = 1 / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.pipeline.render();
+    void this.time(from);
   }
 
-  /** Lights fewer pixels while pictures come too late. What is where, and how it moved, is still seen in full. */
-  private keepPace(): void {
-    const now = performance.now();
-    if (this.keepsPace && this.takenAt > 0) this.pace.tell((now - this.takenAt) / 1000);
+  /** Whether the graphics card can't keep up. Another picture now would only have to wait in line, and all that is done with the keys would show that much later. */
+  get isBehind(): boolean {
+    return this.pace.isBeaten && this.underway >= MOST_UNDERWAY;
+  }
+
+  /** Notes when the graphics card is done with a picture that was begun at `from`. */
+  private async time(from: number): Promise<void> {
+    this.underway++;
+    await drawn(this.renderer);
+    this.underway--;
+    this.drawnIn = (performance.now() - from) / 1000;
+  }
+
+  /** Takes less care over pictures while they come too late. */
+  private keepPace(now: number, moment: Moment): void {
+    if (this.keepsPace && this.takenAt > 0) this.pace.tell({ after: (now - this.takenAt) / 1000, drawnIn: this.drawnIn, moment });
     this.takenAt = now;
-    this.lit.setResolutionScale(this.fullSize * this.pace.size);
+    const care = CARES[this.pace.step]!;
+    if (care === this.care) return;
+    this.care = care;
+    this.fit();
   }
 }
 

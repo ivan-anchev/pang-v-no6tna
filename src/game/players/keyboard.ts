@@ -7,6 +7,9 @@ import type { KeyMap } from './keys';
 export class Keyboard implements Controls {
   /** Keys that are down, in the order they went. */
   private readonly down = new Set<string>();
+  /** Which of those nobody has asked about yet, and which came up again before anybody did. They stay down until then: with few pictures a second, a short tap can fall between two. */
+  private readonly unasked = new Set<string>();
+  private readonly tapped = new Set<string>();
   private pressed: Press[] = [];
   private readonly walks: ReadonlyMap<string, Facing>;
   private readonly presses: ReadonlyMap<string, Press>;
@@ -20,17 +23,26 @@ export class Keyboard implements Controls {
   hear(type: 'keydown' | 'keyup', code: string): boolean {
     const press = this.presses.get(code);
     if (!press && !this.walks.has(code) && code !== this.keys.crouch) return false;
-    if (type === 'keyup') this.down.delete(code);
-    else if (!this.down.has(code)) {
-      this.down.add(code);
-      if (press) this.pressed.push(press);
-    }
+    if (type === 'keyup') this.comeUp(code);
+    else this.goDown(code, press);
     return true;
+  }
+
+  private goDown(code: string, press: Press | undefined): void {
+    if (this.down.has(code) && !this.tapped.delete(code)) return;
+    this.down.add(code);
+    this.unasked.add(code);
+    if (press) this.pressed.push(press);
+  }
+
+  private comeUp(code: string): void {
+    if (this.unasked.has(code)) this.tapped.add(code);
+    else this.down.delete(code);
   }
 
   /** Keys let go of in another window are never reported, so none counts as down any more. */
   letGo(): void {
-    this.down.clear();
+    for (const each of [this.down, this.unasked, this.tapped]) each.clear();
     this.pressed = [];
   }
 
@@ -41,6 +53,8 @@ export class Keyboard implements Controls {
   }
 
   takePresses(): Press[] {
+    for (const code of this.tapped) this.down.delete(code);
+    for (const each of [this.unasked, this.tapped]) each.clear();
     return this.pressed.splice(0);
   }
 }
