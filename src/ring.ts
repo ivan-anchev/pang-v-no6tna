@@ -14,7 +14,6 @@ import { usualPlace, type PlaceChoice } from './stage/places';
 import { createStage } from './stage/stage';
 import { ZonesOverlay } from './stage/zones-overlay';
 
-const MAX_PIXEL_RATIO = 2;
 /** How far apart two men start, and the furthest they get, in metres. */
 const APART = { start: 1.6, most: 3.4 };
 
@@ -263,9 +262,7 @@ export class Ring {
   }
 
   private fitToWindow(): void {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
-    this.renderer.setSize(innerWidth, innerHeight);
-    this.picture.resize();
+    this.picture.resize(innerWidth, innerHeight);
     this.view.resize(innerWidth, innerHeight, this.hud.coveredHeight());
   }
 }

@@ -190,7 +190,7 @@ No6tna's ponytail is a chain of ten points hanging from the tie. Each is pulled 
 
 ### Detail by distance
 
-From further than 2.4 m, which every whole-body view is, his head, hands, shoes and collar are drawn with coarser triangles, his hair with fewer, straighter strands, and his loose fibres, teeth and gums not at all: they would be smaller than a pixel. `Fighter.seenFrom()` decides.
+From further than 2.4 m, which every whole-body view is, his head, hands, shoes and collar are drawn with coarser triangles, his hair with fewer, straighter strands, and his loose fibres, teeth and gums not at all: they would be smaller than a pixel. `Fighter.seenFrom()` decides. On [slower computers](#slower-computers) some of the hairs are left out as well.
 
 ### Stages
 
@@ -257,11 +257,31 @@ Each pass of the picture has its shaders built after the one before it. The seco
 
 A picture takes two passes. The first records what is where and how it moved. From that and the last picture comes the light that surfaces throw onto each other, and how little of it reaches the corners. The second pass lights the scene with both. Shadows widen with distance, skin lets some light through, and small shadows close to whatever touches fill in what the key light's own are too coarse for. Dust and drops of water come last, over the finished picture: they are too thin and too fast for the light and the smoothing that go by what is where.
 
-The frames before make each picture sharp and smooth, in `settled.ts`. Every one looks at a slightly different spot within each pixel, and what moves is followed from one to the next. That is also why fewer pixels can be lit when there is no time for all of them: `pace.ts` goes down to 70% of the width and height while pictures run late, and up again once they have long been on time. What is where and how it moves is always seen in full, and what is written over the picture is never part of it.
+The frames before make each picture sharp and smooth, in `settled.ts`. Every one looks at a slightly different spot within each pixel, and what moves is followed from one to the next. What is written over the picture is never part of it.
 
 The floor right under a sole gets less light than any of that can work out, so each man carries that shade with him: `outfit/contact-shadow.ts`.
 
 Then it goes through a lens: what is far behind the men is a little soft, what moves fast smears as far as it goes while the shutter is open, and the brightest spots glow. `film.ts` turns the light into colours for the screen.
+
+### Slower computers
+
+A fight needs its pictures on time more than it needs fine edges. So there are five steps in `care.ts`, what is seen least and costs most going first, and how bright anything is and what colour it has is the same in all of them:
+
+| Step | Width and height | Light between surfaces | Shadow picture | Hairs from afar | Fight view | Exchange of blows |
+|---|---|---|---|---|---|---|
+| 0, the best | 100% | 100% | 100% | 100% | 8.0 ms | 8.4 ms |
+| 1 | 100% | 50% | 50% | 60% | 80% of it | 7.0 ms |
+| 2 | 85% | 50% | 50% | 50% | 72% | 5.9 ms |
+| 3 | 70% | 50% | 50% | 35% | 63% | 5.1 ms |
+| 4 | 50% | 50% | 50% | 20% | 48% | 4.4 ms |
+
+That is the graphics card's time for one picture at 1920×1080 on an Apple M4 Max, each step taken by turns with the best one. The people on the square, the smear and the lenses are in all of them, as they cost 0.1 ms or less each. About 2.6 ms are the men's triangles, which no step takes away.
+
+`pace.ts` picks the step. It goes one down as soon as six of 24 pictures were late, though never while they are fighting, and one up only behind a cut, after 20 seconds without trouble. When that turns out to be too much, the next try waits twice as long. `settled.ts` carries the last picture over to the new size, so nothing starts anew. On a card that is too slow for the last step, pictures are left out rather than queued, so what is seen is never far behind the keys.
+
+Fighting time doesn't depend on any of that: it goes by in steps of its own, and `late-pictures.test.ts` holds it to the same length and the same blows at 30 pictures a second as at 60. Below ten a second it slows down.
+
+Whoever would rather choose has it in the pause menu: Automatic, Best or Fast. The browser keeps it for the next visit.
 
 The renderer is three.js's `WebGPURenderer`. We tried both in three.js 0.188, with this character at 1920×1080 on an Apple M4 Max:
 

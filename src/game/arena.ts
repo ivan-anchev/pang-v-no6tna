@@ -7,6 +7,7 @@ import type { Pair } from '../fight/presence';
 import { Listener } from '../match/happenings';
 import type { MatchView } from '../match/match';
 import type { Floor } from '../match/spacing';
+import type { Moment } from '../stage/pace';
 import type { Readiness } from './readiness';
 import { Sway } from './sway';
 import type { Venue } from './venue';
@@ -55,9 +56,9 @@ export class Arena {
     if (this.listener.hear(match).some(({ what }) => what === 'knocked-out')) this.venue.startle();
   }
 
-  /** Takes the picture from where the camera is, with the light on what is `middle` metres along the stage. */
-  take(camera: PerspectiveCamera, middle: number): void {
-    for (const { figure, seenFrom } of this.fighters) seenFrom(Math.max(0, camera.position.distanceTo({ x: figure.place, y: 1.2, z: 0 }) - 0.3));
-    this.venue.take(middle);
+  /** Takes the picture from where the camera is, with the light on what is `middle` metres along the stage, at such a `moment`. */
+  take(camera: PerspectiveCamera, middle: number, moment: Moment): void {
+    for (const { figure, seenFrom } of this.fighters) seenFrom(Math.max(0, camera.position.distanceTo({ x: figure.place, y: 1.2, z: 0 }) - 0.3), this.venue.hairs);
+    this.venue.take(middle, moment);
   }
 }

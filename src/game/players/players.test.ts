@@ -53,6 +53,19 @@ describe('two people at one keyboard', () => {
     expect(one.next().held.walk).toBe('left');
   });
 
+  it('lose no tap that is over before anybody asks, and what was held with a press counts for it', () => {
+    const { hear, people: [one] } = sitDown();
+    hear('keydown', ONE.crouch);
+    hear('keydown', ONE.press.heavy);
+    hear('keyup', ONE.press.heavy, ONE.crouch);
+    expect(one.next()).toEqual({ held: { walk: null, crouch: true }, presses: ['heavy'] });
+    expect(one.next()).toEqual({ held: { walk: null, crouch: false }, presses: [] });
+    hear('keydown', ONE.press.light);
+    hear('keyup', ONE.press.light);
+    hear('keydown', ONE.press.light);
+    expect(one.next().presses).toEqual(['light', 'light']);
+  });
+
   it('leave every other key to the page, and hold nothing once they look away', () => {
     const { hear, people: [one], keyboards } = sitDown();
     expect(hear('keydown', 'KeyZ', 'F5')).toEqual([false, false]);

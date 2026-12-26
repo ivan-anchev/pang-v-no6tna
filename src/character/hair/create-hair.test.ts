@@ -10,7 +10,7 @@ const POINTS = 6;
 const STRANDS = 40;
 
 /** Straight hairs 10 cm long, side by side, hanging down from the middle of the world. The first half of them can only be seen from the `sides` given. */
-function hanging(sides = EVERY_SIDE): Mesh {
+function hanging(sides = EVERY_SIDE, density = { share: 1 }): Mesh {
   const each = Array.from({ length: STRANDS * POINTS }, (_, i) => ({ strand: Math.floor(i / POINTS), step: i % POINTS }));
   const strands = mixedUp({
     pointsPerStrand: POINTS,
@@ -21,7 +21,7 @@ function hanging(sides = EVERY_SIDE): Mesh {
     moves: {},
   }, () => 0.5);
   const inSight = Uint32Array.from({ length: STRANDS }, (_, strand) => (strand < STRANDS / 2 ? sides : EVERY_SIDE));
-  const hair = createHair(packStrands(strands, inSight), undefined, { shine: 1, cover: 1, body: 'mass' }, new HairOnFace());
+  const hair = createHair(packStrands(strands, inSight), undefined, { shine: 1, cover: 1, body: 'mass' }, new HairOnFace(), density);
   hair.scale.setScalar(0.01);
   hair.updateMatrixWorld();
   return hair;
@@ -44,6 +44,16 @@ describe('createHair', () => {
     const hair = hanging();
     expect(drawnFrom(hair, [0, 0, 8])).toBeGreaterThan(0);
     expect(drawnFrom(hair, [0, 0, 0.5])).toBeGreaterThan(drawnFrom(hair, [0, 0, 8]));
+  });
+
+  it('draws only the share of it that is asked for, and all of it again after that', () => {
+    const density = { share: 1 };
+    const hair = hanging(EVERY_SIDE, density);
+    const all = drawnFrom(hair, [0, 0, 0.5]);
+    density.share = 0.5;
+    expect(drawnFrom(hair, [0, 0, 0.5])).toBe(all / 2);
+    density.share = 1;
+    expect(drawnFrom(hair, [0, 0, 0.5])).toBe(all);
   });
 
   it('draws none of it behind the camera or beside the picture, and all of it again once it is back', () => {
