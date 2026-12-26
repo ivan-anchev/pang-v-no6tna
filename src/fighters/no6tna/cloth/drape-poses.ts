@@ -113,6 +113,7 @@ export const SHORTS_DRAPES = {
       thrownBack: { reel: { name: 'head-heavy', time: 0.14 } },
       foldedOver: { reel: { name: 'body-heavy', time: 0.18 } },
       thrownBackLow: { ...DOWN, reel: { name: 'head-heavy', time: 0.24 } },
+      buckling: { reel: { name: 'knockout-body', time: 0.38 } },
       ...ON_HIS_BACK,
       ...OUT_COLD,
     }),
