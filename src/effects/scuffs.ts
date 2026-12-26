@@ -8,9 +8,9 @@ import { clothOf } from './cloth-of';
 
 /** The dust of the paving, as it lies in cloth, and the most of the cloth's own colour that it ever takes. */
 const DUST = vec3(0.4, 0.375, 0.34);
-const COVERS = 0.3;
+const COVERS = 0.24;
 /** How much of what is still clean one landing dirties, for each metre a second he comes down with, and at most. */
-const DIRTIES = { perSpeed: 0.16, most: 0.34 };
+const DIRTIES = { perSpeed: 0.14, most: 0.3 };
 
 /** Which part of his back each zone he lands on is: shoulder blades and elbows, then his seat, then the backs of his legs. His hair and his skin take none. */
 const PART: Record<Zone, 'x' | 'y' | 'z' | null> = { head: null, chest: 'x', belly: 'y', legs: 'z' };
@@ -49,8 +49,8 @@ const scuffed = Fn(([taken]: [Node<'vec3'>]) => {
   If(taken.x.add(taken.y).add(taken.z).greaterThan(0), () => {
     const [seat, shoulders] = [SEAT, SHOULDERS].map((from) => smoothstep(from - RUNS_INTO, from + RUNS_INTO, flat.y)) as [Node<'float'>, Node<'float'>];
     const here = mix(mix(taken.z, taken.y, seat), taken.x, shoulders);
-    const lainOn = smoothstep(0.35, 0.9, facing.z.negate());
-    const patches = smoothstep(0.32, 0.72, valueNoise(flat.mul(13).add(5)).mul(0.6).add(valueNoise(flat.mul(41)).mul(0.4)).add(here.mul(0.22)));
+    const lainOn = smoothstep(0.1, 1, facing.z.negate());
+    const patches = smoothstep(0.15, 0.8, valueNoise(flat.mul(13).add(5)).mul(0.4).add(valueNoise(flat.mul(41)).mul(0.3)).add(valueNoise(flat.mul(125)).mul(0.3)));
     const threads = mix(float(0.55), smoothstep(0.35, 0.75, valueNoise(flat.mul(vec3(1500, 420, 1500)))), smoothstep(0.0011, 0.0004, pixel));
     covers.assign(here.mul(lainOn).mul(patches).mul(threads).mul(COVERS / 0.55).min(COVERS));
   });
