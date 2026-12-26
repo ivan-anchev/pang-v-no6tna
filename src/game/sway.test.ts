@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Force } from '../fight/presence';
 import type { MatchView } from '../match/match';
@@ -58,5 +58,20 @@ describe('two men whom a blow holds', () => {
     expect(light).toBeLessThan(heavy);
     expect(heavy).toBeLessThan(big);
     expect(calm).toBeLessThan(heavy / 2);
+  });
+
+  it('trembles more under a light one that caught him on his way into his own, but less than under a heavy one', () => {
+    const [light, caught, heavy] = [swayed({ force: 'light' }), swayed({ force: 'light', big: true }), swayed()].map(most) as [number, number, number];
+    expect(light).toBeLessThan(caught);
+    expect(caught).toBeLessThan(heavy);
+  });
+
+  it('both tremble when each lands one at once', () => {
+    const sway = new Sway();
+    const landed = { time: 0, what: 'landed', zone: 'chest', force: 'light', height: 'high', at: [0, 1.3, 0], damage: 4, guarded: false, inARow: 1, held: HELD, big: false };
+    const match = { men: PLACES.map((place) => ({ place })), happenings: [{ ...landed, by: 0, on: 1, way: [1, 0, 0] }, { ...landed, by: 1, on: 0, way: [-1, 0, 0] }] } as unknown as MatchView;
+    sway.follow(match, 0);
+    sway.follow(match, 1 / 30);
+    for (const { quaternion } of sway.stands) expect(quaternion.angleTo(new Quaternion())).toBeGreaterThan(0.003);
   });
 });

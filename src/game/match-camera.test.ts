@@ -221,7 +221,7 @@ describe('the camera of a match', () => {
       const nearer = shoved({ big: true }).map((each) => each.nearer);
       expect(Math.max(...nearer)).toBeCloseTo(0.06, 2);
       expect(nearer.at(-1)).toBeCloseTo(0, 3);
-      expect(Math.max(...shoved().map((each) => each.nearer))).toBeLessThan(0.001);
+      for (const other of [shoved(), shoved({ force: 'light', big: true })]) expect(Math.max(...other.map((each) => each.nearer))).toBeLessThan(0.001);
     });
 
     it.each([1, FURTHEST_APART])('never cuts anybody off, %f m apart', (apart) => {

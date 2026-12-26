@@ -1,5 +1,5 @@
 import { Group, Vector3 } from 'three';
-import type { Pair } from '../fight/presence';
+import { CORNERS, type Corner, type Pair } from '../fight/presence';
 import { Listener } from '../match/happenings';
 import type { MatchView } from '../match/match';
 import { impactOf, type Impact, type Weight } from './impact';
@@ -14,6 +14,11 @@ const CALM = 0.3;
 
 const UP = new Vector3(0, 1, 0);
 
+interface Taken {
+  impact: Impact;
+  time: number;
+}
+
 /**
  * How he who took a blow trembles for as long as it holds him, hard at first and then less and less: off what struck him and back onto it,
  * never into it. That comes on top of how he gives way to it, which is his own doing. He is swayed as a whole about where he stands, with
@@ -23,36 +28,37 @@ export class Sway {
   /** Holds each man in the picture. */
   readonly stands: Pair<Group> = [new Group(), new Group()];
   private readonly listener = new Listener();
-  private impact: Impact | null = null;
-  /** Seconds since it landed. */
-  private time = 0;
+  /** What each man last took, and how many seconds ago. Two blows can land at once, one on each. */
+  private readonly taken: [Taken | null, Taken | null] = [null, null];
 
   constructor(private readonly calm = false) {}
 
   stop(): void {
-    this.impact = null;
-    for (const { position, quaternion } of this.stands) {
-      position.setScalar(0);
-      quaternion.identity();
-    }
+    for (const corner of CORNERS) this.standStill(corner);
   }
 
   /** Shows him as he is `seconds` of the match later. */
   follow(match: MatchView, seconds: number): void {
-    this.time += seconds;
+    for (const taken of this.taken) if (taken) taken.time += seconds;
     for (const news of this.listener.hear(match)) {
       const impact = impactOf(news);
       if (!impact) continue;
-      this.stop();
-      [this.impact, this.time] = [impact, 0];
+      this.standStill(impact.on);
+      this.taken[impact.on] = { impact, time: 0 };
     }
-    if (this.impact) this.tilt(this.impact, match.men[this.impact.on].place, this.tremble(this.impact));
+    for (const taken of this.taken) if (taken) this.tilt(taken.impact, match.men[taken.impact.on].place, this.tremble(taken));
+  }
+
+  private standStill(corner: Corner): void {
+    this.taken[corner] = null;
+    this.stands[corner].position.setScalar(0);
+    this.stands[corner].quaternion.identity();
   }
 
   /** How far off what struck him he is, in metres at his chest. */
-  private tremble({ weight, share, held }: Impact): number {
-    const off = (1 - Math.cos(2 * Math.PI * OFTEN * this.time)) / 2;
-    return TREMBLES[weight] * share * (this.calm ? CALM : 1) * Math.max(0, 1 - this.time / held) * off;
+  private tremble({ impact: { weight, share, held }, time }: Taken): number {
+    const off = (1 - Math.cos(2 * Math.PI * OFTEN * time)) / 2;
+    return TREMBLES[weight] * share * (this.calm ? CALM : 1) * Math.max(0, 1 - time / held) * off;
   }
 
   /** Leans him by so many metres at his chest, about where he stands, the way the blow went. */

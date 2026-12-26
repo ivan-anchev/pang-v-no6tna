@@ -432,13 +432,9 @@ body[data-screen='opening'] {
   text-shadow: 0 0 calc(20 * var(--u)) rgb(0 0 0 / 0.45);
 }
 
-.hits {
+.hits,
+.counter {
   position: absolute;
-  top: calc(270 * var(--u));
-  display: flex;
-  align-items: baseline;
-  gap: calc(12 * var(--u));
-  font-size: calc(54 * var(--u));
   font-style: italic;
   font-weight: 800;
   text-shadow: 0 calc(2 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 0.55);
@@ -446,17 +442,36 @@ body[data-screen='opening'] {
   transition: opacity 180ms ease-in;
 }
 
-.hits.shown {
+.hits.shown,
+.counter.shown {
   opacity: 1;
   transition: none;
 }
 
-.hits.left {
+.hits.left,
+.counter.left {
   left: calc(92 * var(--u));
 }
 
-.hits.right {
+.hits.right,
+.counter.right {
   right: calc(92 * var(--u));
+}
+
+.hits {
+  top: calc(270 * var(--u));
+  display: flex;
+  align-items: baseline;
+  gap: calc(12 * var(--u));
+  font-size: calc(54 * var(--u));
+}
+
+/* Between his name and the hits, which stay where they are when both are there. */
+.counter {
+  top: calc(172 * var(--u));
+  margin: 0;
+  font-size: calc(92 * var(--u));
+  line-height: 0.9;
 }
 
 .count {
@@ -465,8 +480,9 @@ body[data-screen='opening'] {
   line-height: 0.8;
 }
 
-/* A new number lands. */
-.count span {
+/* A new one lands. */
+.count span,
+.counter span {
   display: inline-block;
   animation: lands 130ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
