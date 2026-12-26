@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FLOOR_LIMIT } from '../character';
 import { across } from '../fight/presence';
 import type { MatchView, Phase } from '../match/match';
-import { FURTHEST_APART } from '../match/rules';
+import { FURTHEST_APART, KNOCKED_OUT } from '../match/rules';
 import { MatchCamera } from './match-camera';
 
 /** A man's height with his hair, in metres. */
@@ -120,12 +120,14 @@ describe('the camera of a match', () => {
       const { camera, seen } = film(men);
       const happenings: MatchView['happenings'] = [
         { time: 0, what: 'round-over', round: 1, how: 'knockout', winner },
-        { time: 0.8, what: 'hit-the-floor', by: across(winner), at: [way, 0, 0], zone: 'chest', speed: 4 },
+        { time: 1.9, what: 'hit-the-floor', by: across(winner), at: [way, 0, 0], zone: 'chest', speed: 4 },
       ];
+      // Until time picks up the camera is close to them, and he hasn't gone down yet.
       const parts = [0.75, 1.4, 2, 2.6].flatMap((along) => [0.02, 0.4].map((height) => [along * way, height] as const));
       const showsHim = new Set<boolean>();
       for (let time = 0; time < 5; time += 1 / 60) {
         camera.follow(men, { ...during({ name: 'over', time, how: 'knockout', winner }), happenings: happenings.filter((news) => news.time <= time) }, 1 / 60);
+        if (time < KNOCKED_OUT.lasts + 0.05) continue;
         const inPicture = parts.filter(([x, y]) => { const at = seen(x, y); return Math.abs(at.x) < 1 && Math.abs(at.y) < 1; }).length;
         expect([0, parts.length], `${time} s after the blow`).toContain(inPicture);
         showsHim.add(inPicture > 0);
@@ -134,17 +136,22 @@ describe('the camera of a match', () => {
     }
   });
 
-  it('goes from wherever it was to where the fight is filmed from', () => {
+  it.each([0, 1] as const)('has %i to himself as he shows himself, from in front, and is back on both for the round', (who) => {
     const men: [Man, Man] = [standing(-0.95), standing(0.95)];
-    const { camera } = film(men);
-    const there = camera.camera.position.clone();
-    camera.film({ from: new Vector3(-9, 5, 14), at: new Vector3(3, 2, -9), lens: 20, aperture: 0.03 });
-    camera.leave();
-    expect(camera.arrive(men, 0)).toBe(false);
-    expect(camera.camera.position.distanceTo(there)).toBeGreaterThan(8);
-    expect(camera.arrive(men, 60)).toBe(true);
-    expect(camera.camera.position.distanceTo(there)).toBeLessThan(1e-6);
-    expect(camera.focus.aperture).toBe(0);
+    const { camera, seen, expectWhole } = film(men);
+    const ahead = who === 0 ? 1 : -1;
+    for (const time of [0, 0.5, 1.9]) {
+      camera.follow(men, during({ name: 'entering', time, who }), 1 / 60);
+      const face = seen(men[who].place, 1.65);
+      expect(Math.abs(face.y)).toBeLessThan(0.8);
+      // He looks into the picture, where his name is, and the other man is out of it.
+      expect(face.x * ahead).toBeLessThan(-0.1);
+      expect(face.x * ahead).toBeGreaterThan(-0.7);
+      expect(Math.abs(seen(men[across(who)].bounds[who === 0 ? 'left' : 'right'], 1.5).x)).toBeGreaterThan(1);
+      expect((camera.camera.position.x - men[who].place) * ahead).toBeGreaterThan(1);
+    }
+    camera.settle(men);
+    men.forEach(expectWhole);
   });
 
   it('goes round two who stand still, and is back where it was before they go on', () => {
@@ -179,24 +186,61 @@ describe('the camera of a match', () => {
     }
   });
 
-  it('shakes the more the harder a blow is, and is still again soon after', () => {
+  describe('takes the blows', () => {
     const men: [Man, Man] = [standing(-0.5), standing(0.5)];
     const [blow] = FIGHTING.blows;
-    /** How far it is turned from where it would look without the blow, at most and half a second later, in radians. */
-    const shaken = (force: 'light' | 'heavy', guarded: boolean) => {
-      const [hit, calm] = [film(men).camera, film(men).camera];
-      const match: MatchView = { ...FIGHTING, happenings: [{ time: 1, what: guarded ? 'guarded' : 'landed', ...blow!, force, guarded }] };
-      const off = Array.from({ length: 30 }, () => {
-        hit.follow(men, match, 1 / 60);
-        calm.follow(men, FIGHTING, 1 / 60);
-        return hit.camera.quaternion.angleTo(calm.camera.quaternion);
+    /** How far a blow moves it along the stage, in metres, and turns it the same way, in degrees, picture by picture for half a second. */
+    const kicked = (how: { force?: 'light' | 'heavy'; guarded?: boolean; way?: [number, number, number]; calm?: boolean } = {}) => {
+      const { force = 'heavy', guarded = false, way = [1, 0, 0], calm = false } = how;
+      const camera = new MatchCamera(undefined, calm);
+      camera.resize(...PICTURE);
+      camera.settle(men);
+      const there = camera.camera.position.x;
+      const match: MatchView = { ...FIGHTING, happenings: [{ time: 1, what: guarded ? 'guarded' : 'landed', ...blow!, force, guarded, way }] };
+      return Array.from({ length: 60 }, () => {
+        camera.follow(men, match, 1 / 120);
+        const looks = camera.camera.getWorldDirection(new Vector3());
+        return { along: camera.camera.position.x - there, turned: (Math.atan2(looks.x, -looks.z) * 180) / Math.PI };
       });
-      return { most: Math.max(...off), after: off.at(-1)! };
     };
-    const [light, guarded, heavy] = [shaken('light', false), shaken('heavy', true), shaken('heavy', false)];
-    expect(heavy.most).toBeGreaterThan(guarded.most);
-    expect(guarded.most).toBeGreaterThan(light.most);
-    expect(light.most).toBeGreaterThan(0.0005);
-    expect(heavy.after).toBeLessThan(0.0002);
+    const most = (moves: { along: number }[]) => Math.max(...moves.map(({ along }) => Math.abs(along)));
+
+    it('a heavy one shoves it a few centimetres the way it went, turns it by less than half a degree, and it is back within a fifth of a second', () => {
+      for (const to of [1, -1]) {
+        const moves = kicked({ way: [to, 0, 0] });
+        const furthest = moves.reduce((one, other) => (Math.abs(other.along) > Math.abs(one.along) ? other : one));
+        expect(furthest.along * to).toBeGreaterThan(0.02);
+        expect(furthest.along * to).toBeLessThan(0.04);
+        expect(furthest.turned * to).toBeGreaterThan(0.1);
+        expect(furthest.turned * to).toBeLessThan(0.4);
+        for (const { along, turned } of moves.slice(24)) {
+          expect(Math.abs(along)).toBeLessThan(0.001);
+          expect(Math.abs(turned)).toBeLessThan(0.02);
+        }
+      }
+    });
+
+    it('hardly feels a light one, and one on the guard less than half as much as one that lands', () => {
+      expect(most(kicked({ force: 'light' }))).toBeLessThan(0.005);
+      expect(most(kicked({ guarded: true }))).toBeLessThan(most(kicked()) / 2);
+    });
+
+    it('feels nothing for whoever wants less motion', () => {
+      expect(most(kicked({ calm: true }))).toBe(0);
+    });
+  });
+
+  it('leans in on the last blow while time goes slow, but not for whoever wants less motion', () => {
+    const men: [Man, Man] = [standing(-0.5), standing(0.5)];
+    const nearest = (calm: boolean) => {
+      const camera = new MatchCamera(undefined, calm);
+      camera.resize(...PICTURE);
+      camera.settle(men);
+      const before = camera.focus.distance;
+      camera.follow(men, during({ name: 'over', time: 0.6, how: 'knockout', winner: 0 }), 1 / 60);
+      return before - camera.focus.distance;
+    };
+    expect(nearest(false)).toBeGreaterThan(1.2);
+    expect(Math.abs(nearest(true))).toBeLessThan(0.1);
   });
 });

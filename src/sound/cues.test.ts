@@ -44,8 +44,8 @@ const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news }
 const OFTEN = /^(face|body|legs|guard|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth)/;
 
 describe('what is heard of a match', () => {
-  /** A knockout is only called once the loser lies there, and nothing is heard yet of a man who shows himself. */
-  it.each(every.filter(([, news]) => news.what !== 'entered' && (news.what !== 'round-over' || news.how === 'time')))('%s is never silent', (_, news) => {
+  /** A knockout is only called once the loser lies there. */
+  it.each(every.filter(([, news]) => news.what !== 'round-over' || news.how === 'time'))('%s is never silent', (_, news) => {
     const cues = heard(news);
     expect(cues.length).toBeGreaterThan(0);
     expect(Math.max(...cues.map(({ level }) => level))).toBeGreaterThan(-20);

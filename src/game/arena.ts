@@ -42,9 +42,9 @@ export class Arena {
     return this.effects.tired;
   }
 
-  /** Shows what their match has just done to them and to the air round them, over so many seconds. */
-  showFight(match: MatchView, seconds: number): void {
-    this.effects.follow(match, seconds);
+  /** Shows what their match has just done to them, over so many seconds, and to the air round them, over as many as `passed`. */
+  showFight(match: MatchView, seconds: number, passed: number): void {
+    this.effects.follow(match, seconds, passed);
   }
 
   /** Takes the picture from where the camera is, with the light on what is `middle` metres along the stage. */

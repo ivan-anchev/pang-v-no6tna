@@ -32,6 +32,9 @@ const CRIES: Record<Force, number> = { light: 0.4, medium: 0.8, heavy: 1 };
 /** How far the music makes room for a blow. */
 const DUCKS = { landed: { light: 0, medium: -3, heavy: -5 }, guarded: { light: 0, medium: -1.5, heavy: -2.5 }, last: -16 };
 
+/** How much quieter than at the start of a fight the drum is as a man shows himself, and when he sets about it and has got there, in seconds. No6tna can be heard to flex his arm; Xiao Pang draws on his smoke. */
+const ENTERS = { drum: -6, moves: 0.3, shows: 0.85 };
+
 /** The winner has a laugh so long after the other man lies there, or the clock ran out. */
 const LAUGHS_AFTER = { knockout: 1, time: 1.3 };
 
@@ -100,8 +103,8 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
       return [cue(isTrunk ? 'fall-body' : 'fall-limb', at(news.at), { level: level + byForce(news.speed, isTrunk ? 2.2 : 2.6), pitch })];
     }
     case 'smoked': return [cue(`smoke-${MEN[news.by]}`, { from: 'stage', at: news.at, mouth: news.by })];
-    // His name is all there is to hear of that yet.
-    case 'entered': return [];
+    // A drum as his name comes up, and then whatever he does.
+    case 'entered': return [tell('call-fight', { level: ENTERS.drum }), cue('swing-leg', at(news.at), { level: ENTERS.drum }), cue('cloth', at(news.at), { after: ENTERS.moves }), ...(MEN[news.by] === 'no6tna' ? [voiceOf(news.by, 'effort', { after: ENTERS.shows, level: -5 })] : [])];
     case 'round-called': {
       const strikes = Array.from({ length: Math.min(news.round, STRIKES.most) }, (_, i) => tell('call-round', { after: i * STRIKES.apart }));
       const call = CALLS[news.round - 1];
