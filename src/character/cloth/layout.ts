@@ -1,4 +1,5 @@
 import { interleave, type Interleaved } from '../interleaved';
+import type { Level } from '../detail';
 import type { Links } from '../outfit/cloth-links';
 import { NOT_ON_RIM, type Garment, type GarmentCloth } from '../outfit/garment';
 import type { WornGarment } from './worn-garment';
@@ -23,7 +24,7 @@ export interface SurfaceLayout {
   count: number;
   /** Where each garment's surface starts. */
   starts: number[];
-  /** All triangles, garment by garment, and after them the fewer ones that show from afar. */
+  /** All triangles, garment by garment, and after them the fewer ones for each further level. */
   indices: Uint32Array;
   /** The vertices of the cloth itself that have to face the right way for what shows from afar. */
   seenFromAfar: Uint32Array;
@@ -41,11 +42,8 @@ export interface SurfaceLayout {
   off: Uint32Array;
 }
 
-/** Some of the triangles, from close by and from afar. */
-export interface Seen {
-  close: Run;
-  afar: Run;
-}
+/** What is drawn of some of the triangles at each level. */
+export type Seen = Record<Level, Run>;
 
 /** So many of a list, `from` one on. */
 export interface Run {
@@ -73,6 +71,8 @@ export interface ClothesLayout {
   extras: Interleaved;
 }
 
+/** In the order their triangles lie in. */
+const LEVELS = ['close', 'afar', 'sparse'] as const satisfies readonly Level[];
 /** Added to how far out a vertex stands, which can be less than nothing. */
 export const OUT_FROM = 1e5;
 
@@ -84,14 +84,14 @@ const LOOSEST_GIVE = 0.045;
 const THREAD = { pull: 1, push: 0.35 };
 const CREASE = { pull: 0.12, push: 0.2 };
 
-export function layOutClothes(worn: readonly Pick<WornGarment, 'garment' | 'drapes'>[]): ClothesLayout {
+export function layOutClothes(worn: readonly Pick<WornGarment, 'garment' | 'drapes' | 'thinned'>[]): ClothesLayout {
   const garments = worn.map(({ garment }) => garment);
   const cloth = layOutCloth(garments);
   const extras = garments.map(({ surface }) => surface.extras);
   return {
     cloth,
     hanging: worn.map(layOutHanging),
-    surface: layOutSurface(garments, cloth.starts),
+    surface: layOutSurface(worn, cloth.starts),
     flat: endToEnd(extras.map(({ aCloth }) => aCloth!.array)),
     extras: interleave(extras),
   };
@@ -160,14 +160,14 @@ function linksByVertex({ hold, links: { stretch, bend, body, firmness } }: Garme
   return byVertex;
 }
 
-function layOutSurface(garments: readonly Garment[], clothStarts: readonly number[]): SurfaceLayout {
-  const surfaces = garments.map(({ surface }) => surface);
+function layOutSurface(worn: readonly Pick<WornGarment, 'garment' | 'thinned'>[], clothStarts: readonly number[]): SurfaceLayout {
+  const surfaces = worn.map(({ garment: { surface } }) => surface);
   const counts = surfaces.map(({ stencil }) => stencil.start.length - 1);
   const starts = runningTotal(counts);
   const count = counts.reduce((sum, n) => sum + n, 0);
   const spans = new Uint32Array(count * 4);
-  const [close, afar, metal, blends, corners, off]: number[][] = [[], [], [], [], [], []];
-  surfaces.forEach(({ indices: cloth, fromAfar, metal: teeth, stencil, outerCount, off: standing }, g) => {
+  const [metal, blends, corners, off]: number[][] = [[], [], [], []];
+  surfaces.forEach(({ indices: cloth, metal: teeth, stencil, outerCount, off: standing }, g) => {
     const from = starts[g]!;
     const around = trianglesRound([cloth, teeth], outerCount, standing);
     for (let v = 0; v < counts[g]!; v++) {
@@ -176,20 +176,24 @@ function layOutSurface(garments: readonly Garment[], clothStarts: readonly numbe
       for (const corner of around[v] ?? []) corners!.push(from + corner);
       spans.set([blendAt, blends!.length / 2, cornersAt, corners!.length / 2], (from + v) * 4);
     }
-    for (const index of cloth) close!.push(from + index);
-    for (const index of fromAfar) afar!.push(from + index);
     for (const index of teeth) metal!.push(from + index);
     standing.nearest.forEach((nearest, i) => {
       const above = standing.rimBelow[i]!;
       off!.push(from + outerCount + i, from + nearest, above === NOT_ON_RIM ? NOT_ON_RIM : from + above, OUT_FROM + Math.round(standing.out[i]! * 1e6));
     });
   });
-  const [seenClose, seenAfar] = [runsOf(surfaces.map(({ indices }) => indices), 0), runsOf(surfaces.map(({ fromAfar }) => fromAfar), close!.length)];
+  const triangles = worn.map(({ garment: { surface }, thinned }, g) => {
+    const placed = (indices: Uint32Array) => indices.map((v) => starts[g]! + v);
+    return { close: placed(surface.indices), afar: placed(thinned.afar), sparse: placed(thinned.sparse) };
+  });
+  const lists = LEVELS.flatMap((level) => triangles.map((each) => each[level]));
+  const runs = runsOf(lists);
+  const runAt = (level: Level, garment: number) => runs[LEVELS.indexOf(level) * worn.length + garment]!;
   return {
     count, starts, spans,
-    seenFromAfar: Uint32Array.from(new Set([...afar!, ...off!.filter((_, i) => i % 4 === 1)])).sort(),
-    pieces: seenClose.map((run, g) => ({ close: run, afar: seenAfar[g]! })),
-    indices: Uint32Array.from([...close!, ...afar!]), metal: Uint32Array.from(metal!), blends: Float32Array.from(blends!), corners: Uint32Array.from(corners!), off: Uint32Array.from(off!),
+    seenFromAfar: Uint32Array.from(new Set([...triangles.flatMap(({ afar }) => [...afar]), ...off!.filter((_, i) => i % 4 === 1)])).sort(),
+    pieces: worn.map((_, g) => ({ close: runAt('close', g), afar: runAt('afar', g), sparse: runAt('sparse', g) })),
+    indices: Uint32Array.from(lists.flatMap((list) => [...list])), metal: Uint32Array.from(metal!), blends: Float32Array.from(blends!), corners: Uint32Array.from(corners!), off: Uint32Array.from(off!),
   };
 }
 
@@ -211,8 +215,8 @@ function trianglesRound(pieces: readonly Uint32Array[], outerCount: number, { ou
   return around;
 }
 
-/** Where each of several lists is once they lie end to end after the first `before`. */
-const runsOf = (lists: readonly Uint32Array[], before: number): Run[] => runningTotal(lists.map(({ length }) => length)).map((from, i) => ({ from: before + from, count: lists[i]!.length }));
+/** Where each of several lists is once they lie end to end. */
+const runsOf = (lists: readonly Uint32Array[]): Run[] => runningTotal(lists.map(({ length }) => length)).map((from, i) => ({ from, count: lists[i]!.length }));
 
 function runningTotal(counts: readonly number[]): number[] {
   let total = 0;

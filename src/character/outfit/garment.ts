@@ -48,8 +48,6 @@ export interface GarmentCloth {
 /** What is seen. Its vertices blend those of the cloth; the ones that stand off it, in turned-in edges and in what is sewn on, come last. */
 export interface GarmentSurface {
   indices: Uint32Array;
-  /** The same in a quarter of the triangles, those the cloth was cut in, for when it is too far off to tell. */
-  fromAfar: Uint32Array;
   /** The triangles made of metal. */
   metal: Uint32Array;
   /** Where each vertex lies on the cloth, or the place on it that one standing off it belongs to. */
@@ -260,10 +258,8 @@ function finishSurface(pattern: GarmentPattern, fabric: Fabric): GarmentSurface 
   const trims = buildTrims(pattern, { positions: flat, indices: fine.indices });
   const { turned } = lip;
   const sewnOn = (corner: number) => outerCount + turned.length + corner;
-  const added = [...lip.indices.subarray(fine.indices.length), ...trims.cloth.map(sewnOn)];
   return {
-    indices: Uint32Array.from([...fine.indices, ...added]),
-    fromAfar: Uint32Array.from([...fabric.indices, ...added]),
+    indices: Uint32Array.from([...lip.indices, ...trims.cloth.map(sewnOn)]),
     metal: Uint32Array.from(trims.metal, sewnOn),
     outerCount,
     stencil: createStencil([

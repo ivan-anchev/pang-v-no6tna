@@ -1,5 +1,6 @@
 import { clamp, smoothstep, type Sdf, type Vec3 } from '../../geometry/sdf';
 import type { Share } from '../../geometry/topology';
+import { cross, dot, subtract } from '../../geometry/vec';
 import type { Fabric } from './cloth-links';
 import type { GarmentPattern } from './pattern';
 import { pushUp } from './pushed-up';
@@ -76,7 +77,7 @@ function sewStrip(trims: Trims, { line, steps, profile, inside = 0 }: Strip, sid
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const middle = place(t);
-    const along = unit(minus(place(Math.min(1, t + 0.01)), place(Math.max(0, t - 0.01))));
+    const along = unit(subtract(place(Math.min(1, t + 0.01)), place(Math.max(0, t - 0.01))));
     const aside = cross(outwards(shape, middle), along);
     // It is sewn down at both ends.
     const raised = smoothstep(0, 1.6, Math.min(i, steps - i));
@@ -126,7 +127,7 @@ function createAttach({ positions, indices }: Fabric): Attach {
       const corners = [indices[t]!, indices[t + 1]!, indices[t + 2]!] as const;
       const shares = within(at, point(corners[0]), point(corners[1]), point(corners[2]));
       const placed = along3((axis) => corners.reduce((sum, corner, c) => sum + point(corner)[axis] * shares[c]!, 0));
-      return { on: corners.map((corner, c): Share => [corner, shares[c]!]), apart: Math.hypot(...minus(placed, at)) };
+      return { on: corners.map((corner, c): Share => [corner, shares[c]!]), apart: Math.hypot(...subtract(placed, at)) };
     });
     const { on } = candidates.reduce((best, next) => (next.apart < best.apart ? next : best));
     return { on, nearest };
@@ -135,7 +136,7 @@ function createAttach({ positions, indices }: Fabric): Attach {
 
 /** The shares of a triangle's corners in the point of it nearest to `at`, or near enough for one just off its edge. */
 function within(at: Vec3, a: Vec3, b: Vec3, c: Vec3): Vec3 {
-  const [ab, ac, ap] = [minus(b, a), minus(c, a), minus(at, a)];
+  const [ab, ac, ap] = [subtract(b, a), subtract(c, a), subtract(at, a)];
   const [d00, d01, d11, d20, d21] = [dot(ab, ab), dot(ab, ac), dot(ac, ac), dot(ap, ab), dot(ap, ac)];
   const area = d00 * d11 - d01 * d01;
   const v = clamp((d11 * d20 - d01 * d21) / area, 0, 1);
@@ -160,9 +161,6 @@ function outwards(shape: Sdf, [x, y, z]: Vec3): Vec3 {
 }
 
 const along3 = (of: (axis: 0 | 1 | 2) => number): Vec3 => [of(0), of(1), of(2)];
-const minus = (a: Vec3, b: Vec3): Vec3 => along3((axis) => a[axis] - b[axis]);
-const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 function unit(v: Vec3): Vec3 {
   const size = Math.hypot(...v);
