@@ -19,7 +19,7 @@ const WALK = { stride: 0.012, most: 16, closer: 2 };
 /** How far off the bare sky counts as being, in metres. */
 const SKY_AWAY = 900;
 /** What the sun lights up of the air in between, on a clear day in May, and after how many metres it is two thirds of what one sees. */
-const HAZE = { after: 4000, colour: [0.5, 0.53, 0.48] } as const;
+const HAZE = { after: 6000, colour: [0.5, 0.53, 0.46] } as const;
 /** Into how many points it spreads what the lens lets go of. */
 const POINTS = 12;
 /** As far off as anything can be drawn, as a share of how far the camera sees. */

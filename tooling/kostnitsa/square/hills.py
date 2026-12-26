@@ -66,11 +66,11 @@ def build_slopes(collection) -> None:
     mesh = bpy.data.meshes.new("slopes")
     mesh.from_pydata(points, [], faces)
     n = Nodes("undergrowth")
-    mesh.materials.append(n.shade(n.add("ShaderNodeBsdfDiffuse", {"Color": n.mix(n.noise(n.place(), 0.05), linear(0x35401F), linear(0x55562F))}).outputs[0]))
+    mesh.materials.append(n.shade(n.add("ShaderNodeBsdfDiffuse", {"Color": n.mix(n.noise(n.place(), 0.05), linear(0x37461A), linear(0x585E28))}).outputs[0]))
     collection.objects.link(bpy.data.objects.new("slopes", mesh))
 
 
-GREENS = ((0x68783A, 0x8C9A57), (0x768145, 0x99A264), (0x566839, 0x73834D), (0x727445, 0x92925C), (0x627243, 0x829057), (0x536239, 0x6D7D49))
+GREENS = ((0x6C8332, 0x91A74C), (0x7A8C3C, 0x9EB057), (0x597131, 0x778E43), (0x767E3C, 0x979F50), (0x667C3A, 0x879C4C), (0x566B31, 0x71883F))
 
 
 def woodland_tree(which: int) -> bpy.types.Mesh:
