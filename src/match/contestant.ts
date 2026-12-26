@@ -1,4 +1,5 @@
 import type { Facing, Foot } from '../character/facing';
+import type { Bearings } from '../character/motion/legs';
 import type { Ending } from '../character/motion/move-set';
 import type { Combatant } from '../fight/exchange';
 import type { Force, Height } from '../fight/presence';
@@ -27,22 +28,24 @@ export interface Contestant extends Combatant {
   readonly facing: Facing;
   /** Where along the stage he is, in metres. */
   readonly place: number;
+  /** Where along the stage the steps he is taking into a blow will leave him, in metres, or where he is if he is taking none. */
+  readonly headsFor: number;
   /** Whether he would do something else at once if it were asked of him. */
   readonly isFree: boolean;
   /** Whether he could shut his guard now. */
   readonly canGuard: boolean;
   /** Whether a blow keeps him from doing anything. */
   readonly isReeling: boolean;
-  /** Whether he has just thrown a whole string of quick punches and can do nothing until he has got his breath back. */
-  readonly isSpent: boolean;
   /** Whether he is off the floor, or about to be. */
   readonly isAloft: boolean;
   /** Whether a blow has taken him off his feet and he isn't back on them. */
   readonly isDown: boolean;
   /** Where he will come down, while he goes over the other man. */
   readonly landsAt: number | null;
-  /** The blow he is throwing, what with, whether it can still land, and whether it is on its way out. Its `id` tells it from the next. */
-  readonly thrown: { id: number; force: Force; height: Height; with: 'fist' | 'leg'; coming: boolean; flies: boolean } | null;
+  /** How far up the jump he is in takes him, in metres, from when he sets off until he lands: 0 on the floor. */
+  readonly risesTo: number;
+  /** The blow he is throwing, what with, whether it can still land, and whether it is on its way out, and whether it is the last of his string. Its `id` tells it from the next. */
+  readonly thrown: { id: number; force: Force; height: Height; with: 'fist' | 'leg'; coming: boolean; flies: boolean; endsString: boolean } | null;
   /** What his legs and his hands are busy with. */
   readonly doing: { legs: string; hands: string };
   /** How far above where he stands in his guard he is, in metres; negative when he is down. */
@@ -68,5 +71,5 @@ export interface Contestant extends Combatant {
   /** Shows himself before a match, from however he stands about to his guard. */
   enter: () => void;
   /** Between which places along the stage he has to stay, where the other man is, and where a jump over him would come down, if he may take it. */
-  keepWithin: (least: number, most: number, other: number, beyond?: number) => void;
+  keepWithin: (least: number, most: number, other: Bearings, beyond?: number) => void;
 }

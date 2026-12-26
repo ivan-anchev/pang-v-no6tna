@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Driver } from '../match/driver';
 import type { Match } from '../match/match';
-import { DAMAGE, DAMAGE_AT } from '../match/rules';
+import { DAMAGE } from '../match/rules';
 import { MEN, isAt, letPass, matchOf, nobody, playing, toRound, until, type Plays } from './matches';
 
 /** Xiao Pang's leap at the other man. No6tna has none. */
@@ -26,7 +26,7 @@ describe.each(['left', 'right'] as const)('a leap from the %s', (side) => {
     expect(match.blows).toHaveLength(1);
     const [blow] = match.blows;
     expect(blow).toMatchObject({ by: LEAPER, force: 'medium', height: 'flying', guarded: false });
-    expect(blow!.damage).toBe(DAMAGE.medium * DAMAGE_AT[blow!.zone]);
+    expect(blow!.damage).toBe(DAMAGE.medium);
     expect([DAMAGE.light, DAMAGE.medium, DAMAGE.heavy]).toEqual([...[DAMAGE.light, DAMAGE.medium, DAMAGE.heavy]].sort((a, b) => a - b));
   });
 

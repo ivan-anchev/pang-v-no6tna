@@ -44,9 +44,9 @@ add('body-light', -6, [[thump(i, 0.18, -2, below=900, pitch=1.15), slap(i + 2, 0
 add('body-heavy', -2, [[slap(i + 2, 0.12, -6, above=350, below=3400, pitch=0.72), weight(i, 0.2, -2, below=620, pitch=0.9), dict(of='395357', start=0.07, lasts=0.2, level=-7, below=1600, pitch=0.8 + 0.05 * i), cloth(i, 0.28, -14, above=400, below=5000), dict(of='133282', start=0.09, lasts=0.24, level=-6, below=520)] for i in range(5)], drive=1.4)
 add('legs-light', -7, [[slap(i + 1, 0.11, -4, above=180, below=3000, pitch=0.86), thump(i, 0.14, -4, below=600, pitch=1.3)] for i in range(4)])
 add('legs-heavy', -3, [[slap(i + 5, 0.15, -4, above=140, below=2700, pitch=0.7), weight(i, 0.17, -3, below=520), cloth(i, 0.2, -16, above=500, below=6000)] for i in range(4)], drive=1.3)
-# On a guard it is forearm and sleeve, with no smack to it, and over sooner.
-add('guard-light', -11, [[slap(i + 3, 0.06, -8, above=200, below=1300, pitch=0.7), fist(i, 0.07, -3, below=340), cloth(i, 0.09, -9, above=500, below=4500)] for i in range(4)])
-add('guard-heavy', -7.5, [[slap(i + 6, 0.08, -10, above=160, below=1200, pitch=0.62), weight(i, 0.1, -3, below=360, pitch=1.2), cloth(i, 0.13, -9, above=450, below=4200)] for i in range(4)])
+# On a guard it is forearm and sleeve, duller than any hit, with no smack to it, and over sooner.
+add('guard-light', -11, [[slap(i + 3, 0.06, -10, above=160, below=950, pitch=0.7), fist(i, 0.07, -3, below=300), cloth(i, 0.09, -12, above=400, below=2800)] for i in range(4)])
+add('guard-heavy', -7.5, [[slap(i + 6, 0.08, -12, above=140, below=850, pitch=0.62), weight(i, 0.1, -3, below=300, pitch=1.1), cloth(i, 0.13, -13, above=400, below=2600)] for i in range(4)])
 # The one that ends it goes on for longer, underneath.
 add('last-blow', -1, [[slap(i, 0.16, -4, above=200, below=4600, pitch=0.74), weight(i, 0.22, -2, below=520, pitch=0.8), dict(of='71274', start=0.10, lasts=0.45, level=-5, below=700, pitch=0.7), dict(of='207824', start=0.12, lasts=0.34, level=-3, below=120, pitch=0.9)] for i in range(3)], drive=1.6)
 

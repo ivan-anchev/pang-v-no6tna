@@ -1,8 +1,9 @@
 import type { Pose } from '../rig/pose';
-import { nothingFor, type Act, type Footwork, type Stance } from './act';
+import { nothingFor, type Act, type Footwork, type Stance, type WayBack } from './act';
 import { CUTS, Transition, atRest, motionOf, type FromHisLips } from './blend';
 import type { Leaving } from './legs';
 import type { ActName, Hands, MoveSet } from './move-set';
+import { withTheRestIn } from './pace';
 import { Remembered } from './remembered';
 
 export const HANDS = ['guard', 'light', 'heavy', 'trick', 'open-arms'] as const satisfies readonly Hands[];
@@ -17,6 +18,8 @@ export interface Underway {
   id: number;
   /** How far into his combination it is: what he strikes with first is 0. */
   turn: number;
+  /** Whether it is the last of that. */
+  endsString: boolean;
 }
 
 /** How long his upper body takes to pass into each from whatever it was doing. */
@@ -24,22 +27,22 @@ const EASE_IN: Record<Hands, number> = { guard: 0.08, light: 0.05, heavy: 0.06, 
 /** A blow does it for him: his hand doesn't follow his head as it flies back. */
 const KNOCKED_AWAY: FromHisLips = { follows: 0.05, takes: 0.09 };
 
-/** When each lets the others in before it is over, in seconds from its start. */
+/** When each lets the others in before it is over, in seconds from its start. The last of a string lets nothing in. */
 const GIVES_WAY: Record<Exclude<Hands, 'guard' | 'reel'>, Partial<Record<ActName, number>>> = {
-  light: { light: 0.18, heavy: 0.18 },
+  light: { light: 0.2, heavy: 0.2 },
   heavy: {},
   trick: { light: 0, heavy: 0 },
   'open-arms': { light: 0, heavy: 0, trick: 0 },
 };
 
-/** A light that has landed makes way sooner, so that one blow runs into the next: for a heavy at once. */
-const GIVES_WAY_ONCE_LANDED: Partial<Record<ActName, number>> = { light: 0.18, heavy: 0 };
+/** A light that has landed, on a guard too, makes way so soon after it did, so that one blow runs into the next: for a heavy at once. */
+const GIVES_WAY_ONCE_LANDED: Partial<Record<ActName, number>> = { light: 0.07, heavy: 0 };
+
+/** A heavy that follows up on a light that has just landed is thrown out of that: he is this far into it at once, in seconds. */
+const RUNS_INTO = 0.05;
 
 /** Asked for again within this of when it last began, in seconds, it goes on to the next in his combination. */
 const IN_A_ROW = 0.6;
-
-/** How long he needs after the last of a string before he can do anything else, in seconds: from its start, or from when it sent the other man out of reach. */
-const CATCHES_BREATH = 0.45;
 
 const GUARDING = nothingFor(Infinity);
 
@@ -50,8 +53,8 @@ interface Surroundings {
   untilLanding: () => number;
   /** The pose they hold him in, `ahead` seconds from now. */
   carried: (ahead: number) => Pose;
-  /** Hears of the steps that go with an act, and whether it follows up on a blow that has just landed. */
-  onFootwork: (footwork: Footwork, followsUp: boolean) => void;
+  /** Hears of the steps that go with an act, whether it follows up on a clean blow that has just landed, and how far into it he starts, in seconds. */
+  onFootwork: (footwork: Footwork, followsUp: boolean, from: number) => void;
 }
 
 /** His trunk, arms and head, as what they add to the pose his legs hold him in. */
@@ -65,10 +68,8 @@ export class HandsLayer {
   private started = 0;
   /** What he has started last, how far into his combination that was, and how long ago. */
   private string: { act: Hands; turn: number; ago: number } = { act: 'guard', turn: 0, ago: 0 };
-  /** Whether what he is in the middle of has landed on the other man. */
-  private landed = false;
-  /** Seconds until he has got his breath back after a whole string of quick punches: that is when the other man gets his turn. */
-  private breathless = 0;
+  /** What became of what he is in the middle of, if it has landed on the other man, and how long ago. */
+  private landed: { clean: boolean; ago: number } | null = null;
   /** When he can do something else after a blow, in seconds from when it landed. */
   private freeFrom = 0;
   private readonly transition = new Transition();
@@ -81,7 +82,7 @@ export class HandsLayer {
   }
 
   get underway(): Underway {
-    return { hands: this.current, stance: this.stance, time: this.time, id: this.started, turn: this.string.turn };
+    return { hands: this.current, stance: this.stance, time: this.time, id: this.started, turn: this.string.turn, endsString: this.endsString };
   }
 
   /** Starts an act, or remembers to when he can't yet: he is in the middle of another one, or about to land. */
@@ -97,25 +98,35 @@ export class HandsLayer {
     else if (this.current === 'trick') this.enter('guard');
   }
 
-  get isSpent(): boolean {
-    return this.breathless > 0;
-  }
-
   /** Whether he has his hands free for anything. In the middle of his trick he hasn't. */
   get isFree(): boolean {
-    return (this.current === 'guard' && !this.isSpent) || (this.current === 'reel' && this.time >= this.freeFrom);
+    return this.current === 'guard' || this.isOutOfTheAir || (this.current === 'reel' && this.time >= this.freeFrom);
   }
 
-  /** His string has sent the other man out of reach, and that is the end of it. */
-  catchBreath(): void {
-    this.breathless = CATCHES_BREATH;
+  /** Whether he is back on the floor from a jump in which he struck: that is the end of the blow. */
+  private get isOutOfTheAir(): boolean {
+    return this.isStriking && this.stance === 'airborne' && this.around.untilLanding() === 0;
+  }
+
+  private get isStriking(): boolean {
+    return this.current === 'light' || this.current === 'heavy';
+  }
+
+  /** Whether he is throwing the last of a string of quick punches. */
+  private get endsString(): boolean {
+    const { light } = this.moves.acts;
+    return this.current === 'light' && this.stance !== 'airborne' && this.string.turn % light.length === light.length - 1;
+  }
+
+  /** His blow has landed, `clean` or on a guard. */
+  hasLanded(clean: boolean): void {
+    this.landed = { clean, ago: 0 };
   }
 
   /** Lets go of whatever he is doing. He is `over` it in so many seconds, and `free` to start something else in so many. */
   breakOff({ free, over }: { free: number; over: number }): void {
     this.early.forget();
     this.freeFrom = free;
-    this.breathless = 0;
     this.pass('reel', () => {
       this.string = { act: 'reel', turn: 0, ago: 0 };
       this.take('reel', 0);
@@ -129,25 +140,39 @@ export class HandsLayer {
     if (this.current !== 'guard') this.enter('guard');
   }
 
-  /** His blow has landed: he stops where he is, and goes on with it from `time`. */
-  cutTo(time: number): void {
-    this.landed = true;
-    const { pose } = motionOf((ahead) => this.additionIn(ahead));
-    this.time = time;
-    this.transition.start(atRest(pose), motionOf((ahead) => this.sample(time + ahead, ahead)), CUTS);
+  /** His blow has landed: he goes on from there, at rest if it goes no further and he is on its way back at once. */
+  cutTo(back: WayBack): void {
+    const [{ pose }, goesOn] = [motionOf((ahead) => this.additionIn(ahead)), back.from === this.time];
+    this.time = back.from;
+    this.addition = withTheRestIn(this.addition, back);
+    if (goesOn) return;
+    this.transition.start(atRest(pose), motionOf((ahead) => this.sample(back.from + ahead, ahead)), CUTS);
+  }
+
+  /** The same as his legs do while a blow holds him. */
+  give(seconds: number): void {
+    this.time += seconds;
+    this.transition.advance(seconds);
+    this.freeFrom += seconds;
+    this.addition = { ...this.addition, duration: this.addition.duration + seconds };
+  }
+
+  /** Gets a little further into a blow while that holds him. */
+  runOn(seconds: number): void {
+    this.time += seconds;
+    this.transition.advance(seconds);
   }
 
   /** Undoes the end of the last `advance`. */
   takeBack(seconds: number): void {
     this.time -= seconds;
-    this.breathless += seconds;
     this.string.ago -= seconds;
     this.transition.advance(-seconds);
   }
 
   advance(deltaSeconds: number): void {
     this.time += deltaSeconds;
-    this.breathless -= deltaSeconds;
+    if (this.landed) this.landed.ago += deltaSeconds;
     this.string.ago += deltaSeconds;
     this.transition.advance(deltaSeconds);
     // What only waits for the floor is not forgotten: it is never far off.
@@ -181,15 +206,15 @@ export class HandsLayer {
 
   /** Whether what he is in the middle of makes way for it. */
   private letsIn(act: ActName): boolean {
-    if (this.isSpent) return false;
-    if (this.current === 'guard' || this.current === 'reel') return this.isFree;
-    const { [act]: from = Infinity } = this.landed && this.current === 'light' ? GIVES_WAY_ONCE_LANDED : GIVES_WAY[this.current];
-    return this.time >= from;
+    if (this.isFree) return true;
+    if (this.current === 'guard' || this.current === 'reel' || this.endsString) return false;
+    if (this.landed && this.current === 'light') return this.landed.ago >= (GIVES_WAY_ONCE_LANDED[act] ?? Infinity);
+    return this.time >= (GIVES_WAY[this.current][act] ?? Infinity);
   }
 
   /** The act he is in the middle of, `time` seconds from its start and `ahead` seconds from now. */
   private sample(time: number, ahead: number): Pose {
-    return this.addition.sample(time, this.around.carried(ahead));
+    return this.addition.sample(time, this.around.carried(ahead), Math.max(0, this.around.untilLanding() - ahead));
   }
 
   private take(hands: Hands, time: number): void {
@@ -200,7 +225,7 @@ export class HandsLayer {
     this.addition = act?.[stance] ?? GUARDING;
     this.footwork = stance === 'airborne' ? undefined : act?.footwork?.[stance];
     this.time = time;
-    this.landed = false;
+    this.landed = null;
   }
 
   private actOf(hands: Hands): Act | undefined {
@@ -211,15 +236,14 @@ export class HandsLayer {
   }
 
   private enter(hands: Hands): void {
-    const followsUp = this.landed;
+    const followsUp = this.landed?.clean ?? false;
     const goesOn = this.string.act === hands && this.string.ago < IN_A_ROW;
+    const from = followsUp && hands === 'heavy' ? RUNS_INTO : 0;
     this.pass(hands, () => {
       this.string = { act: hands, turn: goesOn ? this.string.turn + 1 : 0, ago: 0 };
-      this.take(hands, 0);
+      this.take(hands, from);
     });
-    const { light } = this.moves.acts;
-    if (hands === 'light' && this.string.turn % light.length === light.length - 1) this.catchBreath();
-    if (this.footwork) this.around.onFootwork(this.footwork, followsUp);
+    if (this.footwork) this.around.onFootwork(this.footwork, followsUp, from);
   }
 
   /** Passes smoothly from whatever he was doing into what `change` has him do. */
@@ -227,6 +251,6 @@ export class HandsLayer {
     const from = motionOf((ahead) => this.additionIn(ahead));
     change();
     this.started++;
-    this.transition.start(from, motionOf((ahead) => this.sample(ahead, ahead)), EASE_IN[hands], hands === 'reel' ? KNOCKED_AWAY : undefined);
+    this.transition.start(from, motionOf((ahead) => this.sample(this.time + ahead, ahead)), EASE_IN[hands], hands === 'reel' ? KNOCKED_AWAY : undefined);
   }
 }

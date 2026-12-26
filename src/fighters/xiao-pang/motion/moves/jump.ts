@@ -1,30 +1,25 @@
 import type { PartialPose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
+import type { Flight } from '../../../../character/motion/move-set';
 import { createMove, type Move } from '../../../../character/motion/track';
-import { footAt, riseOver, takeOffSpeed, trunkOf, trunkSpeed } from '../../../../character/motion/flight';
+import { FEELS_THE_FLOOR, footAt, takeOffSpeed, trunkOf, trunkSpeed } from '../../../../character/motion/flight';
+import { JUMP as TIMES } from '../timing';
 import { TUCKED } from './stances';
-
-/** How far a jump with a walk key held carries him, in metres. */
-export const JUMP_FORWARD = 1.1;
-export const JUMP_BACK = -0.9;
 
 const trunkAt = trunkOf(GUARD);
 
-const DIPPED = 0.022;
-const OFF_THE_FLOOR = 0.056;
-const TOP = 0.275;
-const TOUCHDOWN = 0.495;
-const ABSORBED = 0.565;
-const DURATION = 0.65;
-/** From here on he is on both feet and may stay down instead of getting up. */
-export const LANDED = TOUCHDOWN + 0.035;
-
-const TAKE_OFF_SPEED = takeOffSpeed(TOUCHDOWN - OFF_THE_FLOOR);
-const RISE = riseOver(TOUCHDOWN - OFF_THE_FLOOR);
+const { dipped: DIPPED, leaves: OFF_THE_FLOOR, touches: TOUCHDOWN, rises: RISE } = TIMES;
+const TOP = (OFF_THE_FLOOR + TOUCHDOWN) / 2;
+/** When his knees have taken all of his weight, and when he stands in his guard again. */
+const ABSORBED = TOUCHDOWN + 0.075;
+/** When a jump has carried him all the way: his weight is over his feet a moment after they are down. */
+const OVER_HIS_FEET = TOUCHDOWN + 0.03;
+const DURATION = TOUCHDOWN + 0.21;
+const TAKE_OFF_SPEED = takeOffSpeed(RISE, TOUCHDOWN - OFF_THE_FLOOR);
 
 /** A jump that lands him `distance` metres further forward, or back when it is negative. */
-export function createJump(distance: number): Move {
-  const drift = distance / (ABSORBED - DIPPED);
+function createJump(distance: number): Move {
+  const drift = distance / (OVER_HIS_FEET - DIPPED);
   const lean = 0.22 * Math.sign(distance) * Math.min(1, Math.abs(distance) / 0.5);
   const along = (time: number) => drift * (time - DIPPED);
   const { footL, footR, torsoTurn, hipsTurn, upperArmR, headTurn, footTurnL, footTurnR } = GUARD;
@@ -57,3 +52,5 @@ export function createJump(distance: number): Move {
     } },
   ], distance);
 }
+
+export const JUMP: Flight = { create: createJump, reach: { held: { forward: TIMES.forward, back: TIMES.back }, free: 0 }, lands: TOUCHDOWN + FEELS_THE_FLOOR, rises: RISE };

@@ -3,12 +3,11 @@ import type { PartialPose, Pose } from '../rig/pose';
 
 /** What anything that leaves the floor has in common: where his trunk and feet are while nothing holds him up. */
 
-const GRAVITY = 9.81;
+/** How long after his toes touch the floor it carries him well enough to strike or guard, in seconds. */
+export const FEELS_THE_FLOOR = 0.05;
 
-/** Metres a second upwards it takes to stay off the floor for `seconds`. */
-export const takeOffSpeed = (seconds: number) => (GRAVITY * seconds) / 2;
-/** Height gained by a body that leaves at that speed and lands at it again. */
-export const riseOver = (seconds: number) => 0.3125 * takeOffSpeed(seconds) * seconds;
+/** Metres a second upwards it takes to rise so many metres and be back on the floor after `seconds`. */
+export const takeOffSpeed = (metres: number, seconds: number) => (4 * metres) / seconds;
 
 /** How far forward and down the hand he guards with goes for every radian he leans. */
 const HAND_PER_LEAN = { ahead: 0.38, down: 0.3 };

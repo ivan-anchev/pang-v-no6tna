@@ -78,17 +78,17 @@ it('walks back differently from forward run in reverse', () => {
   expect(firstUp(back!).pose.footR[1]).toBeGreaterThan(0);
 });
 
-describe.each([['on the spot', null, 0], ['forward', 'forward', 1.1], ['back', 'back', -0.9]] as const)('a jump %s', (_, walk, distance) => {
+describe.each([['on the spot', null, 0], ['forward', 'forward', 1.6], ['back', 'back', -1.3]] as const)('a jump %s', (_, walk, distance) => {
   const samples = perform([hold(0, { walk }), press(0, 'jump'), hold(0.05, {})], 1.4);
   const jumping = during(samples, { legs: 'jump' });
   const lowestFoot = ({ pose }: Sample) => Math.min(pose.footL[1], pose.footR[1]);
 
-  it('takes 0.65 s from the press until he has recovered', () => {
-    expect(jumping.at(-1)!.time).toBeCloseTo(0.65, 1);
+  it('takes 0.89 s from the press until he has recovered', () => {
+    expect(jumping.at(-1)!.time).toBeCloseTo(0.89, 1);
   });
 
-  it('has both feet off the floor within 0.075 s of the press', () => {
-    expect(jumping.find((sample) => lowestFoot(sample) > 0.002)!.time).toBeLessThan(0.075);
+  it('has both feet off the floor within 0.1 s of the press', () => {
+    expect(jumping.find((sample) => lowestFoot(sample) > 0.002)!.time).toBeLessThan(0.1);
   });
 
   it('is well off the floor at the top, and lands into bent knees', () => {
@@ -97,14 +97,14 @@ describe.each([['on the spot', null, 0], ['forward', 'forward', 1.1], ['back', '
     expect(Math.min(...jumping.filter(({ time }) => time > top.time).map(({ joints }) => joints.hips.y))).toBeLessThan(GUARD.hips[1] - 0.1);
   });
 
-  it('rises and falls no faster than gravity allows', () => {
+  it('rises and falls quicker than a real man, but not by twice', () => {
     const airborne = jumping.filter((sample) => lowestFoot(sample) > 0.02);
     const seconds = airborne.at(-1)!.time - airborne[0]!.time;
     const middle = at(jumping, (airborne.at(-1)!.time + airborne[0]!.time) / 2);
     const rise = middle.pose.hips[1] - airborne[0]!.pose.hips[1];
     const free = (9.81 * seconds ** 2) / 8;
-    expect(rise).toBeGreaterThan(free * 0.8);
-    expect(rise).toBeLessThan(free * 1.5);
+    expect(rise).toBeGreaterThan(free);
+    expect(rise).toBeLessThan(free * 2);
   });
 
   it('carries him that far and leaves his feet planted where they land', () => {

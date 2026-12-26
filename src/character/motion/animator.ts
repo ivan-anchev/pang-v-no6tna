@@ -1,11 +1,13 @@
 import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import { addPose, type Pose } from '../rig/pose';
+import type { WayBack } from './act';
 import { HandsLayer, type Underway } from './hands';
 import { drawnIn } from './drawn-in';
 import { Balance } from './balance';
 import { Heft } from './heft';
 import { Idling } from './idle';
-import { LegsLayer, type AskedLegs, type Held, type Legs, type Room } from './legs';
+import { LeanIn, type StaysOn } from './lean-in';
+import { LegsLayer, NOBODY, type AskedLegs, type Bearings, type Held, type Legs, type Room } from './legs';
 import type { ActName, Ending, Hands, MoveSet } from './move-set';
 import type { Effect } from '../../fight/exchange';
 import { STRAIGHT_AT_HIM, reelFrom, reelNamed, type Blow, type ReelName } from './reel';
@@ -41,6 +43,7 @@ export class Animator {
   private readonly hands: HandsLayer;
   private readonly heft = new Heft();
   private readonly balance = new Balance();
+  private readonly leanIn = new LeanIn();
   private readonly idling: Idling;
 
   constructor(private readonly moves: MoveSet) {
@@ -50,8 +53,9 @@ export class Animator {
       stance: () => this.legs.stance,
       untilLanding: () => this.legs.untilLanding,
       carried: (ahead) => this.legs.poseIn(ahead),
-      onFootwork: (footwork, followsUp) => this.legs.stepAlong(footwork, followsUp),
+      onFootwork: (footwork, followsUp, from) => this.legs.stepAlong(footwork, followsUp, from),
     });
+    this.leanIn.settle();
     this.heft.settle(this.bearing(), this.place);
     this.balance.settle(this.bearing());
   }
@@ -80,9 +84,19 @@ export class Animator {
     return this.legs.whereabouts;
   }
 
+  /** Where the steps he is taking into a blow will leave him, in the same metres, or where he is if he is taking none. */
+  get headsFor(): number {
+    return this.legs.headsFor;
+  }
+
   /** Where he comes down, in the same metres as `place`, while he is in the air over the other man. */
   get landsAt(): number | null {
     return this.legs.landsAt;
+  }
+
+  /** How far up the jump or leap he is in takes his hips, in metres, from when he sets off until he lands. */
+  get risesTo(): number {
+    return this.legs.risesTo;
   }
 
   /** Whether a blow has taken him off his feet and he isn't back on them. */
@@ -95,9 +109,9 @@ export class Animator {
     return this.legs.isFree && this.hands.isFree;
   }
 
-  /** Whether he has to get his breath back after a string before he can do anything else. */
-  get isSpent(): boolean {
-    return this.hands.isSpent;
+  /** Whether he could shut his guard at once. */
+  get canGuard(): boolean {
+    return this.legs.isSteady && this.hands.isFree;
   }
 
   /** Whether he is off the floor, or about to be. */
@@ -117,7 +131,7 @@ export class Animator {
   }
 
   /** Says how far he may go, where the other man stands, if there is one, and where a jump over him would land, if there is one to be had. */
-  keepWithin(room: Room, other = Infinity, beyond: number | null = null): void {
+  keepWithin(room: Room, other: Bearings = NOBODY, beyond: number | null = null): void {
     this.legs.room = room;
     this.legs.other = other;
     this.legs.beyond = beyond;
@@ -126,6 +140,11 @@ export class Animator {
   /** Says what is held. */
   steer(held: Held): void {
     this.legs.steer(held);
+  }
+
+  /** How far off the other man is, in metres. */
+  get gap(): number {
+    return this.legs.other.place - this.whereabouts;
   }
 
   /** Whether his guard is shut. */
@@ -138,11 +157,11 @@ export class Animator {
     this.legs.brace(braced);
   }
 
-  /** A blow breaks off whatever he is doing. */
-  take(blow: Blow, effect: Effect): void {
+  /** A blow breaks off whatever he is doing and sends him `back` so many metres, or as far as it comes to him. */
+  take(blow: Blow, effect: Effect, back?: number): void {
     const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect);
     if (effect.kind === 'reels') this.balance.take(blow.force, blow.way);
-    this.hands.breakOff(this.legs.reel(how, blow.way, 'stun' in effect ? effect.stun : undefined));
+    this.hands.breakOff(this.legs.reel(back === undefined ? how : { ...how, push: back }, blow.way, 'stun' in effect ? effect.stun : undefined));
   }
 
   /** Says how weary he is, from 0 to 1. It shows in how he stands. */
@@ -166,6 +185,11 @@ export class Animator {
     this.legs.end(how);
   }
 
+  /** Has him stand where he has got to, before he turns round there. */
+  settle(): void {
+    this.legs.settle();
+  }
+
   /** Shows himself before a match, from however he stands about to his guard. */
   showIn(): void {
     const standing = this.pose();
@@ -174,21 +198,32 @@ export class Animator {
     this.legs.showIn(standing);
   }
 
-  /** His blow has landed and goes no further: he goes on from where it is on its way back, `time` seconds into it. */
-  pullBack(time: number): void {
-    this.legs.cutTo(time);
-    this.hands.cutTo(time);
-  }
-
-  /** His string has sent the other man out of reach: he has to get his breath back before he can do anything else. */
-  catchBreath(): void {
-    this.hands.catchBreath();
+  /** His blow has landed, `clean` or on a guard, and he goes on with it from there. While it holds them both he `stays` on the other man. */
+  hasLanded(clean: boolean, back: WayBack, stays: StaysOn): void {
+    this.hands.hasLanded(clean);
+    this.leanIn.start(stays, back.runsOn);
+    this.legs.cutTo(back);
+    this.hands.cutTo(back);
   }
 
   /** The foot of his leap has hit the other man, or been `caught` on his guard, which leaves him nothing to do but find his feet. */
   cutLeapShort(caught: boolean): void {
     const over = this.legs.cutLeapShort(caught);
     if (caught) this.hands.breakOff({ free: over, over });
+  }
+
+  /** He gives way to a blow while that still holds him, `seconds` further into how he reels from it. */
+  give(seconds: number): void {
+    this.legs.give(seconds);
+    this.hands.give(seconds);
+    this.swing(seconds);
+  }
+
+  /** He leans on into a blow of his while that holds them both. */
+  lean(seconds: number): void {
+    const further = this.leanIn.hold(seconds);
+    this.legs.runOn(further);
+    this.hands.runOn(further);
   }
 
   /** Undoes the end of the last `advance`: no more than all of it. How his weight swings is left as it is, as that hardly shows. */
@@ -202,9 +237,15 @@ export class Animator {
     this.legs.advance(deltaSeconds);
     this.hands.advance(deltaSeconds);
     this.idling.advance(deltaSeconds, this.isStriking);
+    this.leanIn.advance(deltaSeconds);
+    this.swing(deltaSeconds);
+  }
+
+  /** His weight follows what the rest of him does. */
+  private swing(seconds: number): void {
     const bearing = this.bearing();
-    this.heft.advance(deltaSeconds, bearing, this.place);
-    this.balance.advance(deltaSeconds, bearing);
+    this.heft.advance(seconds, bearing, this.place);
+    this.balance.advance(seconds, bearing);
   }
 
   /** Puts him at one moment of a pairing, where he was put and with nothing left of what came before. */
@@ -215,6 +256,7 @@ export class Animator {
     if (footwork) this.legs.seekAlong(footwork, handsTime);
     if (reel) this.legs.seekReel(reelNamed(this.moves.reels, reel.name, legs === 'crouch' ? 'low' : 'standing'), STRAIGHT_AT_HIM, reel.time);
     this.idling.seek(legs === 'stand' || legs === 'crouch' ? legsTime : 0, this.isStriking);
+    this.leanIn.settle();
     this.heft.settle(this.bearing(), this.place);
     this.balance.settle(this.bearing());
   }
@@ -222,7 +264,7 @@ export class Animator {
   pose(): Pose {
     const balanced = this.balance.apply(this.heft.weighDown(this.bearing()), this.idling.freely);
     // His hands sway where he has drawn them in to as well.
-    return this.idling.apply(drawnIn(balanced, this.moves.drawnIn, this.legs.other - this.whereabouts));
+    return this.idling.apply(drawnIn(this.leanIn.apply(balanced), this.moves.drawnIn, this.gap));
   }
 
   private get isStriking(): boolean {

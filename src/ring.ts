@@ -4,7 +4,7 @@ import type { Address } from './address';
 import { FLOOR_LIMIT, keepApart, meetEyes, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
 import { LONGEST_FRAME } from './frame';
 import { sameCast, type Cast, type Contender } from './fighters';
-import { Exchange, REELS_FROM_IT, type Effect } from './fight/exchange';
+import { Exchange, REELS_FROM_IT, type Verdict } from './fight/exchange';
 import type { Pair } from './fight/presence';
 import type { Hit } from './fight/referee';
 import { StageCamera, type View } from './stage/cameras';
@@ -208,7 +208,7 @@ export class Ring {
   }
 
   /** Here a blow does all it can, and nobody is ever beaten. */
-  private judge({ on, zone }: Hit): Effect {
+  private judge({ on, zone }: Hit): Verdict {
     this.zones.flash(on, zone);
     return REELS_FROM_IT;
   }

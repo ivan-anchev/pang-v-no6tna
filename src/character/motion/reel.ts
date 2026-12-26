@@ -82,7 +82,7 @@ const isFall = (name: ReelName): name is FallName => name === 'sweep' || name ==
 const THROWN_FOR = 0.1;
 
 /** The same reeling, taking longer to get over: `seconds` in all, if it takes less than that. The blow itself throws him no slower. */
-export function drawnOut(reeling: Reeling, seconds: number): Reeling {
+export function drawnOut<Kind extends Move>(reeling: Kind, seconds: number): Kind {
   if (seconds <= reeling.duration) return reeling;
   const rate = (reeling.duration - THROWN_FOR) / (seconds - THROWN_FOR);
   return { ...reeling, duration: seconds, sample: (time) => reeling.sample(time <= THROWN_FOR ? time : THROWN_FOR + (time - THROWN_FOR) * rate) };

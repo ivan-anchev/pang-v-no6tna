@@ -1,8 +1,10 @@
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
 import { additionTo, stepsInto, type Act } from '../../../../character/motion/act';
+import { atPace, atTempo } from '../../../../character/motion/pace';
 import { RANGE, strikesFrom } from '../../../../character/motion/range';
 import { createMove, throughTheChain, type Key } from '../../../../character/motion/track';
+import * as TEMPO from '../timing';
 import { CROUCHED, TUCKED } from './stances';
 import { stepIn } from './step-in';
 
@@ -189,6 +191,8 @@ export const AIRBORNE_HEAVY_REACH: Pose = {
   face: [1, 0.12, 0],
 };
 
+/* When each is where as it is drawn. How fast it goes is in `timing.ts`. */
+
 /** On his feet he takes his time to wind it up. */
 const OVERHAND = { woundUp: 0.17, passes: 0.284, lands: 0.345, comesDown: 0.395, through: 0.48, spent: 0.57, home: 0.69, over: 0.84 };
 /** Down behind his guard he drives it up instead. */
@@ -207,9 +211,6 @@ const heavyFrom = (base: Pose, windup: Pose, reach: Pose, { woundUp, lands, leav
   { time: folded, pose: { forearmR: base.forearmR } },
 ].sort((a, b) => a.time - b.time)));
 
-/** How far back he shifts at the most for a heavy when the other man is right in front of him, in metres, so that it still has a way to go. */
-const MAKES_ROOM = { standing: 0.22, low: 0.25 };
-
 /** Drawn out behind him, up past his ear, down on the other man's head and on through it, and his weight comes home before the hand does: it never stops on the way. */
 const OVER_THE_TOP = additionTo(GUARD, createMove(GUARD, OVERHAND.over, [
   // The hand drops past his ribs as he turns away.
@@ -225,12 +226,11 @@ const OVER_THE_TOP = additionTo(GUARD, createMove(GUARD, OVERHAND.over, [
 
 /** On his feet, down behind his guard and in the air. */
 export const HEAVY: Act = {
-  // Across at the height of his belt it has no weight behind it any more.
-  standing: { ...OVER_THE_TOP, spentBy: OVERHAND.comesDown + 0.02 },
-  low: { ...heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH, UPPERCUT, [{ time: UPPERCUT.gathers, pose: LOW_HEAVY_GATHERED }, { time: UPPERCUT.drives, pose: LOW_HEAVY_DRIVEN }, { time: UPPERCUT.risen, pose: LOW_HEAVY_RISEN }]), spentBy: UPPERCUT.leaves },
-  airborne: heavyFrom(TUCKED, AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HAMMER),
+  standing: atTempo(TEMPO.OVERHAND, OVER_THE_TOP),
+  low: atTempo(TEMPO.UPPERCUT, heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH, UPPERCUT, [{ time: UPPERCUT.gathers, pose: LOW_HEAVY_GATHERED }, { time: UPPERCUT.drives, pose: LOW_HEAVY_DRIVEN }, { time: UPPERCUT.risen, pose: LOW_HEAVY_RISEN }])),
+  airborne: atTempo(TEMPO.HAMMER, heavyFrom(TUCKED, AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HAMMER)),
   footwork: {
-    standing: stepsInto(stepIn(GUARD, { over: OVERHAND.over, foot: 0.15, hips: 0 }), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing'), MAKES_ROOM.standing),
-    low: stepsInto(stepIn(CROUCHED, { over: UPPERCUT.over, foot: 0.32, hips: 0.255 }), RANGE.heavy.low.steps, strikesFrom('heavy', 'low'), MAKES_ROOM.low),
+    standing: stepsInto((distance) => atPace(TEMPO.OVERHAND.pace, stepIn(GUARD, { over: OVERHAND.over, foot: 0.15, hips: 0 })(distance)), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing')),
+    low: stepsInto((distance) => atPace(TEMPO.UPPERCUT.pace, stepIn(CROUCHED, { over: UPPERCUT.over, foot: 0.32, hips: 0.255 })(distance)), RANGE.heavy.low.steps, strikesFrom('heavy', 'low')),
   },
 };

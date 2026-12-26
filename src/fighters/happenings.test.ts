@@ -78,7 +78,7 @@ describe.each(Object.entries(MEN))('what is told of %s', (_, corner) => {
   });
 
   it('a blow knocks out of him the smoke he has just drawn, and he has none left after it', () => {
-    const answer = playing((time) => ({ presses: isAt(time, 0.45) || isAt(time, 1.8) ? ['heavy'] : [] }));
+    const answer = playing((time) => ({ presses: isAt(time, 0.6) || isAt(time, 1.95) ? ['heavy'] : [] }));
     const match = play(corner, (time) => ({ presses: isAt(time, 0.1) ? ['trick'] : [] }), { answer, seconds: 3 });
     expect(only(match, 'landed').filter(({ on }) => on === corner).length).toBeGreaterThan(0);
     expect(only(match, 'smoked')).toHaveLength(1);

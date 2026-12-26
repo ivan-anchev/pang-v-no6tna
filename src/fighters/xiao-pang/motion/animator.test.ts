@@ -181,18 +181,18 @@ describe('the overhand', () => {
   const highest = fist.reduce((top, { y }, i) => (y > fist[top]!.y ? i : top), 0);
   /** From when it is as far out as it gets it is on its way through. */
   const furthest = fist.reduce((out, { z }, i) => (z > fist[out]!.z ? i : out), 0);
-  const home = at(0.57);
+  const home = at(0.45);
 
   it('goes up over his own head and comes down from there', () => {
     expect(fist[highest]!.y).toBeGreaterThan(samples[highest]!.joints.head.y + 0.15);
     expect(highest).toBeLessThan(furthest);
     expect(fist[furthest]!.y).toBeLessThan(fist[highest]!.y - 0.1);
-    expect(fist[at(0.48)]!.y).toBeLessThan(samples[at(0.48)]!.joints.upperArmR.y - 0.15);
+    expect(fist[at(0.38)]!.y).toBeLessThan(samples[at(0.38)]!.joints.upperArmR.y - 0.15);
   });
 
   it('turns his hips into it before his chest, and that before his arm', () => {
     const swing = Array.from({ length: 240 }, (_, i) => {
-      const joints = jointsAt({ hands: 'heavy', handsTime: 0.18 + i / 1500 });
+      const joints = jointsAt({ hands: 'heavy', handsTime: 0.12 + i / 1700 });
       return [heading(facing('hips')), heading(facing('chest')), heading(joints.forearmR.clone().sub(joints.upperArmR))];
     });
     const begins = swing[0]!.map((_, link) => {
@@ -204,7 +204,7 @@ describe('the overhand', () => {
   });
 
   it('never stops between the top and the end of it, and has all his speed as it lands', () => {
-    expect(Math.min(...speeds.slice(at(0.22), home))).toBeGreaterThan(1.5);
+    expect(Math.min(...speeds.slice(at(0.16), home))).toBeGreaterThan(1.5);
     expect(Math.max(...speeds)).toBe(Math.max(...speeds.slice(highest, furthest + 1)));
     // Once it is past him it only slows down.
     expect(deepestLull(speeds.slice(furthest, home))).toBeLessThan(0.7);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { across, type Corner } from '../fight/presence';
 import { Match } from '../match/match';
-import { AFTERMATH, CHIPPED, DAMAGE, DAMAGE_AT, ENTRANCE, FULL_HEALTH, MARKED_FOR, READY, ROUND_TIME, STEP } from '../match/rules';
+import { AFTERMATH, CHIPPED, DAMAGE, ENTRANCE, FULL_HEALTH, HEAVY_TO_THE_HEAD, LOW_LIGHT_DAMAGE, MARKED_FOR, READY, ROUND_TIME, STEP } from '../match/rules';
 import { Steps } from '../match/steps';
 import { FLOOR, MEN, every, isAt, letPass, matchOf, nobody, playing, skipTo, toRound, until, type Plays } from './matches';
 import { no6tna, xiaoPang } from './men';
@@ -87,13 +87,13 @@ describe.each(CORNERS)('%s', (_, corner) => {
     const high = (press: 'light' | 'heavy') => (time: number): Plays => ({ presses: isAt(time, 0.3) ? [press] : [] });
     const low = (press: 'light' | 'heavy') => (time: number): Plays => ({ crouch: time < 0.7, presses: isAt(time, 0.3) ? [press] : [] });
     /** From far enough off to come down on him and not over him. */
-    const flying = (time: number): Plays => ({ walk: time < 1 ? 'towards' : undefined, presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.2) ? ['heavy'] : [] });
+    const flying = (time: number): Plays => ({ walk: time < 1 ? 'towards' : undefined, presses: isAt(time, 0.05) ? ['jump'] : isAt(time, 0.42) ? ['heavy'] : [] });
 
-    it.each([['light', high('light')], ['heavy', high('heavy')], ['light', low('light')], ['heavy', low('heavy')]] as const)('a clean %s costs what it does there, once', (force, blow) => {
+    it.each([['light', high('light'), DAMAGE.light], ['heavy', high('heavy'), DAMAGE.heavy * HEAVY_TO_THE_HEAD], ['light', low('light'), LOW_LIGHT_DAMAGE], ['heavy', low('heavy'), DAMAGE.heavy]] as const)('a clean %s costs what it does there, once', (force, blow, costs) => {
       const { blows, health } = strike(blow);
       expect(blows).toHaveLength(1);
       expect(blows[0]).toMatchObject({ on: other, force, guarded: false });
-      expect(FULL_HEALTH - health[other]).toBeCloseTo(DAMAGE[force] * DAMAGE_AT[blows[0]!.zone], 6);
+      expect(FULL_HEALTH - health[other]).toBeCloseTo(costs, 6);
       expect(health[corner]).toBe(FULL_HEALTH);
     });
 
@@ -153,7 +153,7 @@ describe.each(CORNERS)('%s', (_, corner) => {
         });
         return struck;
       };
-      expect([0.4, 0.7, 1.05].map(thrown)).toEqual([false, false, true]);
+      expect([0.4, 0.6, 0.8].map(thrown)).toEqual([false, false, true]);
     });
   });
 

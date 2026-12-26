@@ -25,9 +25,11 @@ const LEGS_NAMES = Object.keys(LEGS) as AskedLegs[];
 /** What takes him off the floor breaks off a smoke, and waits until he is back on it. */
 const isLeaving = (legs: AskedLegs) => legs === 'jump' || legs === 'leap';
 const startOn = (legs: AskedLegs) => (isLeaving(legs) ? 0.08 : 0.5);
-const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.4, over: 0.84 }, trick: { lands: 0.25, over: 1.5 } };
+const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.27, over: 0.7 }, trick: { lands: 0.25, over: 1.5 } };
 /** He is through with a heavy sooner when he throws it off the floor, with no step to come back from. */
-const overFrom = (act: ActName, legs: AskedLegs) => (act === 'heavy' && isLeaving(legs) ? 0.75 : ACTS[act].over);
+const overFrom = (act: ActName, legs: AskedLegs) => (act === 'heavy' && isLeaving(legs) ? 0.5 : ACTS[act].over);
+/** When a heavy lands from each stance, in seconds. */
+const HEAVY_LANDS: Partial<Record<AskedLegs, number>> = { crouch: 0.217, jump: 0.18 };
 const ACT_NAMES = Object.keys(ACTS) as ActName[];
 
 /** What his legs do instead of what they were doing: he steps into a heavy, and stops walking for a light. */
@@ -130,7 +132,7 @@ describe('the punches of each stance', () => {
   const landed = (legs: AskedLegs, act: 'light' | 'heavy') => {
     const start = startOn(legs);
     const samples = perform([LEGS[legs](0), press(start, act)], 1.2);
-    return samples.find(({ time }) => time >= start + ACTS[act].lands)!.joints;
+    return samples.find(({ time }) => time >= start + (act === 'heavy' ? HEAVY_LANDS[legs] ?? ACTS.heavy.lands : ACTS[act].lands))!.joints;
   };
 
   it.each(['light', 'heavy'] as const)('sends a crouched %s at the body', (act) => {

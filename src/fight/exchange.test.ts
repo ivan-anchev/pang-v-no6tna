@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
-import { Exchange, FREEZE, REELS_FROM_IT, type Combatant, type Effect } from './exchange';
+import { Exchange, REELS_FROM_IT, type Combatant, type Verdict } from './exchange';
 import type { Force, Presence, Zone } from './presence';
 import type { Hit } from './referee';
 
@@ -44,7 +44,7 @@ class Dummy implements Combatant {
   advance = (seconds: number) => void (this.time += seconds);
   takeBack = (seconds: number) => void (this.time -= seconds);
   land = () => {};
-  wait = () => {};
+  hold = () => {};
   take = (hit: Hit) => {
     this.taken.push(hit);
     this.brokenOff = true;
@@ -53,7 +53,7 @@ class Dummy implements Combatant {
 
 const punch = (over: Partial<Punch> = {}): Punch => ({ from: 0.1, until: 0.3, force: 'light', height: HEIGHTS.chest, speed: 10, ...over });
 
-const noting = (hits: Hit[]) => (hit: Hit): Effect => {
+const noting = (hits: Hit[]) => (hit: Hit): Verdict => {
   hits.push(hit);
   return REELS_FROM_IT;
 };
@@ -65,6 +65,12 @@ function fight(one: Dummy, other: Dummy, framesPerSecond = 60): Hit[] {
   for (let i = 0; i < framesPerSecond; i++) exchange.advance(1 / framesPerSecond);
   return hits;
 }
+
+it('moves the two on by however little a pause leaves of a step', () => {
+  const men = [new Dummy(0, 1), new Dummy(1, -1)] as const;
+  new Exchange([...men], noting([])).advance(2e-9);
+  for (const { time } of men) expect(time).toBeCloseTo(2e-9, 12);
+});
 
 describe.each([['to the right', 1], ['to the left', -1]] as const)('a blow going %s', (_, towards) => {
   const striker = (...punches: Punch[]) => new Dummy(0, towards, punches);
@@ -119,7 +125,7 @@ it('counts the zone it reaches first when it goes through two', () => {
       return { targets: man.presence.targets.map((target) => (target.zone === 'head' ? { ...target, shape: ball([0.8, 1.45, 0], 0.12) } : target)), canBeHit: true, strike: null };
     },
     isStriking: false,
-    advance: man.advance, takeBack: man.takeBack, land: man.land, wait: man.wait, take: man.take,
+    advance: man.advance, takeBack: man.takeBack, hold: man.hold, land: man.land, take: man.take,
   };
   const hits: Hit[] = [];
   const exchange = new Exchange([new Dummy(0, 1, [punch()]), leaning], noting(hits));
@@ -137,12 +143,12 @@ it('has the earlier of two blows break off the later one', () => {
   expect(fight(one, other).map(({ by }) => by)).toEqual([0]);
 });
 
-it.each(['light', 'heavy'] as const)('freezes both for a moment as a %s one lands, and says how long they moved', (force) => {
-  const [one, other] = [new Dummy(0, 1, [punch({ force })]), new Dummy(1, -1)];
-  const exchange = new Exchange([one, other], () => REELS_FROM_IT);
+it.each([0.05, 0.2])('freezes both for as long as it is told a blow holds them, %s s, and says how long they moved', (held) => {
+  const [one, other] = [new Dummy(0, 1, [punch()]), new Dummy(1, -1)];
+  const exchange = new Exchange([one, other], () => ({ ...REELS_FROM_IT, held }));
   let moved = 0;
   for (let i = 0; i < 60; i++) moved += exchange.advance(1 / 60);
-  expect(1 - one.time).toBeCloseTo(FREEZE[force], 5);
+  expect(1 - one.time).toBeCloseTo(held, 5);
   expect(other.time).toBeCloseTo(one.time, 10);
   expect(moved).toBeCloseTo(one.time, 10);
 });

@@ -34,7 +34,7 @@ export const across = ({ x, y, z }: Vector3, apart: number) => new Vector3(-x, y
 
 /**
  * The furthest apart the two can stand before the first key is pressed for this blow to touch the other man, who stands in his guard.
- * As on the stage, no step takes him nearer than `nearest`.
+ * As on the stage, no step takes him nearer than `nearest`. 0 is for one that never touches him, as when it goes over his head.
  */
 export function rangeOf(blow: Blow, inputs: readonly Input[], seconds: number, facing: Facing, attacker: Opponent, other: Opponent, nearest: number): number {
   other.performer.perform([], 1 / SAMPLE_RATE, opposite(facing));
@@ -45,6 +45,7 @@ export function rangeOf(blow: Blow, inputs: readonly Input[], seconds: number, f
     ))) - THICKNESS[attacker.strikesWith[blow]];
     if (gap < TOUCHING) return apart;
     apart -= gap;
+    if (apart < 0) return 0;
   }
 }
 

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FLOOR_LIMIT } from '../character';
-import { across } from '../fight/presence';
+import { across, type Force } from '../fight/presence';
 import type { MatchView, Phase } from '../match/match';
 import { FURTHEST_APART, KNOCKED_OUT } from '../match/rules';
 import { MatchCamera } from './match-camera';
@@ -22,7 +22,7 @@ const standing = (place: number): Man => ({ place, rise: 0, landsAt: null, farEn
 const during = (phase: Phase, at = 0): MatchView => ({
   men: [] as never, phase, round: 1, clock: 40, health: [100, 0], wins: [0, 0], inARow: [0, 0], marked: false,
   happenings: [],
-  blows: [{ by: 0, on: 1, zone: 'head', force: 'heavy', height: 'high', way: [1, 0, 0], at: [at, 1.6, 0], damage: 15, guarded: false, inARow: 1, held: 0.12 }],
+  blows: [{ by: 0, on: 1, zone: 'head', force: 'heavy', height: 'high', way: [1, 0, 0], at: [at, 1.6, 0], damage: 15, guarded: false, inARow: 1, held: 0.12, big: false }],
 });
 const FIGHTING = during({ name: 'fighting', time: 1 });
 
@@ -189,44 +189,62 @@ describe('the camera of a match', () => {
   describe('takes the blows', () => {
     const men: [Man, Man] = [standing(-0.5), standing(0.5)];
     const [blow] = FIGHTING.blows;
-    /** How far a blow moves it along the stage, in metres, and turns it the same way, in degrees, picture by picture for half a second. */
-    const kicked = (how: { force?: 'light' | 'heavy'; guarded?: boolean; way?: [number, number, number]; calm?: boolean } = {}) => {
-      const { force = 'heavy', guarded = false, way = [1, 0, 0], calm = false } = how;
+    /** How far a blow moves it along the stage, in metres, and turns it the same way, in degrees, and how far off it is, in each picture of a second. */
+    const shoved = (how: { force?: Force; guarded?: boolean; big?: boolean; way?: [number, number, number]; calm?: boolean } = {}) => {
+      const { force = 'heavy', guarded = false, big = false, way = [1, 0, 0], calm = false } = how;
       const camera = new MatchCamera(undefined, calm);
       camera.resize(...PICTURE);
       camera.settle(men);
-      const there = camera.camera.position.x;
-      const match: MatchView = { ...FIGHTING, happenings: [{ time: 1, what: guarded ? 'guarded' : 'landed', ...blow!, force, guarded, way }] };
+      const { x: there, z: off } = camera.camera.position;
+      const match: MatchView = { ...FIGHTING, happenings: [{ time: 1, what: guarded ? 'guarded' : 'landed', ...blow!, force, guarded, big, way }] };
       return Array.from({ length: 60 }, () => {
-        camera.follow(men, match, 1 / 120);
+        camera.follow(men, match, 1 / 60);
         const looks = camera.camera.getWorldDirection(new Vector3());
-        return { along: camera.camera.position.x - there, turned: (Math.atan2(looks.x, -looks.z) * 180) / Math.PI };
+        return { along: camera.camera.position.x - there, turned: (Math.atan2(looks.x, -looks.z) * 180) / Math.PI, nearer: 1 - camera.camera.position.z / off };
       });
     };
     const most = (moves: { along: number }[]) => Math.max(...moves.map(({ along }) => Math.abs(along)));
 
-    it('a heavy one shoves it a few centimetres the way it went, turns it by less than half a degree, and it is back within a fifth of a second', () => {
+    it('a heavy one shoves it the way it went in the very picture that shows it land, and shakes it for longer than any blow holds the men, but not for half a second', () => {
       for (const to of [1, -1]) {
-        const moves = kicked({ way: [to, 0, 0] });
-        const furthest = moves.reduce((one, other) => (Math.abs(other.along) > Math.abs(one.along) ? other : one));
-        expect(furthest.along * to).toBeGreaterThan(0.02);
-        expect(furthest.along * to).toBeLessThan(0.04);
-        expect(furthest.turned * to).toBeGreaterThan(0.1);
-        expect(furthest.turned * to).toBeLessThan(0.4);
-        for (const { along, turned } of moves.slice(24)) {
-          expect(Math.abs(along)).toBeLessThan(0.001);
-          expect(Math.abs(turned)).toBeLessThan(0.02);
+        const moves = shoved({ way: [to, 0, 0] });
+        expect(moves[0]!.along * to).toBeCloseTo(0.05, 3);
+        expect(moves[0]!.turned * to).toBeGreaterThan(0.1);
+        expect(most(moves.slice(12))).toBeGreaterThan(0.005);
+        expect(most(moves.slice(30))).toBeLessThan(0.002);
+      }
+    });
+
+    it('feels a blow the more the harder it was, and one on the guard a third as much as one that lands', () => {
+      const [light, medium, heavy, big] = [shoved({ force: 'light' }), shoved({ force: 'medium' }), shoved(), shoved({ big: true })].map(most);
+      expect(light).toBeLessThan(medium!);
+      expect(medium).toBeLessThan(heavy!);
+      expect(heavy).toBeLessThan(big!);
+      expect(most(shoved({ guarded: true })) / heavy!).toBeCloseTo(0.3, 2);
+    });
+
+    it('leans in on a big one for a moment, and on no other', () => {
+      const nearer = shoved({ big: true }).map((each) => each.nearer);
+      expect(Math.max(...nearer)).toBeCloseTo(0.06, 2);
+      expect(nearer.at(-1)).toBeCloseTo(0, 3);
+      expect(Math.max(...shoved().map((each) => each.nearer))).toBeLessThan(0.001);
+    });
+
+    it.each([1, FURTHEST_APART])('never cuts anybody off, %f m apart', (apart) => {
+      for (const what of ['landed', 'knocked-out'] as const) for (const x of [1, -1]) {
+        const two: [Man, Man] = [standing(-apart / 2), standing(apart / 2)];
+        const { camera, expectWhole } = film(two);
+        const match: MatchView = { ...FIGHTING, happenings: [{ time: 1, what, ...blow!, guarded: false, big: true, way: [x, 0, 0] }] };
+        for (let picture = 0; picture < 40; picture++) {
+          camera.follow(two, match, 1 / 60);
+          two.forEach(expectWhole);
         }
       }
     });
 
-    it('hardly feels a light one, and one on the guard less than half as much as one that lands', () => {
-      expect(most(kicked({ force: 'light' }))).toBeLessThan(0.005);
-      expect(most(kicked({ guarded: true }))).toBeLessThan(most(kicked()) / 2);
-    });
-
     it('feels nothing for whoever wants less motion', () => {
-      expect(most(kicked({ calm: true }))).toBe(0);
+      expect(most(shoved({ big: true, calm: true }))).toBe(0);
+      expect(Math.max(...shoved({ big: true, calm: true }).map(({ nearer }) => nearer))).toBe(0);
     });
   });
 
