@@ -14,9 +14,6 @@ const ZONE_OF: Partial<Record<BodyBone, Zone>> = {
 /** How far his clothes stand off him, in metres: a blow that lands on those lands on him. There is nothing over his face. */
 const CLOTHED = 0.012;
 
-/** The same for forearms that are shut in front of him, with what they give and he leans behind them. */
-const IN_FRONT = 0.045;
-
 export interface TargetPart {
   zone: Zone;
   part: BodyPart;
@@ -33,15 +30,16 @@ const fistOf = (side: Side): BodyPart => {
   return { bone: `hand${side}`, from: wrist, to: add(wrist, scale(bindHandFrame(side).out.toArray(), FIST.long)), fromRadius: FIST.thick, toRadius: FIST.thick };
 };
 
-/** What he shuts in front of him, from his elbows to his knuckles: a blow that goes for him lands there first, however far he leans away behind it. */
-export const shutGuardOf = (body: readonly BodyPart[]): TargetPart[] => (
-  onBones([...body, ...SIDES.map(fistOf)], { forearmL: 'chest', forearmR: 'chest', wristTwistL: 'chest', wristTwistR: 'chest', handL: 'chest', handR: 'chest' }, IN_FRONT)
-);
+/** What he shuts in front of him: both arms, from his elbows to his knuckles. They are too close together for anything to get through between them. */
+export function shutGuardOf(body: readonly BodyPart[]): TargetPart[] {
+  const arms = SIDES.flatMap((side) => [...body.filter(({ bone }) => bone === `forearm${side}` || bone === `wristTwist${side}`), fistOf(side)]);
+  return arms.map((part) => ({ zone: 'chest', part }));
+}
 
-function onBones(body: readonly BodyPart[], zones: Partial<Record<BodyBone, Zone>>, clothed = CLOTHED): TargetPart[] {
+function onBones(body: readonly BodyPart[], zones: Partial<Record<BodyBone, Zone>>): TargetPart[] {
   return body.flatMap((part) => {
     const zone = zones[part.bone];
-    const over = zone === 'head' ? 0 : clothed;
+    const over = zone === 'head' ? 0 : CLOTHED;
     return zone ? [{ zone, part: { ...part, fromRadius: part.fromRadius + over, toRadius: part.toRadius + over } }] : [];
   });
 }

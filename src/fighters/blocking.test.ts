@@ -6,8 +6,8 @@ import { STEP } from '../match/rules';
 import { NEAREST, type Man } from './men';
 import { MEN, isAt, letPass, matchOf, playing, toRound, until } from './matches';
 
-/** How fast his fists may still be on their way up to a shut guard as the blow lands, in metres a second: they go at five or more as he shuts it, and he only draws them in a little further as the other comes near. */
-const SHUT_BY_THEN = 2;
+/** How fast his fists may still be on their way up to a shut guard as the blow lands, in metres a second: they go at five or more as he shuts it, and he only draws them in a little further as the other comes near. A light one from right up close he catches on their way there. */
+const SHUT_BY_THEN = { light: 14, heavy: 2 };
 /** How far a blow on his guard knocks him back, in metres: enough to be seen, and not as far as a clean one. */
 const KNOCKS_BACK = { least: 0.1, most: 0.4 };
 /** When the blow is thrown, and he holds back, in seconds. */
@@ -36,7 +36,7 @@ describe.each(CASES)('$name blocks a $stance $force', ({ corner, stance, force }
       return false;
     }, 1.5);
     expect(man.doing.legs).toBe('reel');
-    fists.forEach((fist, i) => expect(distance(fist, were[i]!) / STEP).toBeLessThan(SHUT_BY_THEN));
+    fists.forEach((fist, i) => expect(distance(fist, were[i]!) / STEP).toBeLessThan(SHUT_BY_THEN[force]));
     const stood = man.place;
     letPass(match, 0.6);
     const back = Math.abs(man.place - stood);

@@ -61,4 +61,26 @@ const lost: Move = stayingAt(createMove(GUARD, 6, [
   { time: 5.7, pose: SPENT },
 ]), 5.7);
 
-export const ENDINGS: Record<Ending, Move> = { won, lost };
+/** Nobody has won it: he is up on his back leg with his chest heaving, and never lets the other man out of his sight. */
+const WINDED: Pose = { ...AT_EASE, hips: [-0.03, 0.955, -0.09], hipsTurn: [0.06, -0.58, -0.03], torsoTurn: [0.12, 0, 0.03], neckTurn: [0.1, 0.14, 0], headTurn: [-0.06, 0.12, 0.02], upperArmR: [0.42, -1.2, 0.2], forearmR: [0.4, 0.4, 0], face: [0.1, 0.3, 0], mouth: [0, 0.4, 0] };
+const AIR_IN: PartialPose = { torsoTurn: [-0.05, 0, 0.03], neckTurn: [0.02, 0.14, 0], headTurn: [-0.14, 0.12, 0.02], shoulderL: [0.1, -0.03, 0], shoulderR: [0.11, -0.05, 0], mouth: [0, 0.8, 0.1] };
+const AIR_OUT: PartialPose = { torsoTurn: WINDED.torsoTurn, neckTurn: WINDED.neckTurn, headTurn: WINDED.headTurn, shoulderL: WINDED.shoulderL, shoulderR: WINDED.shoulderR, mouth: [0, 0.5, 0.4] };
+/** Both shoulders up by his ears and his empty hand turned up beside him: so what? */
+const SHRUGS: PartialPose = {
+  torsoTurn: [-0.03, 0, 0.06], neckTurn: [0.06, 0.12, 0.05], headTurn: [-0.02, 0.1, 0.12], shoulderL: [0.24, 0.03, 0], shoulderR: [0.26, 0.03, 0],
+  wristL: [0.36, 1.16, 0.3], elbowL: [0.6, -1, -0.5], upperArmR: [0.5, -1.08, 0.1], forearmR: [1.05, 1.4, 0], openR: [0.9, 0, 0], mouth: [0, 0, 0], face: [0.2, 0.1, 0],
+};
+const drawn: Move = stayingAt(createMove(GUARD, 5.4, [
+  { time: 0.45, pose: { ...WINDED, ...AIR_IN } },
+  { time: 0.95, pose: { ...WINDED, ...AIR_OUT } },
+  { time: 1.4, pose: { ...WINDED, ...AIR_IN } },
+  { time: 1.9, pose: { ...WINDED, ...AIR_OUT } },
+  { time: 2.35, pose: { ...WINDED, ...SHRUGS } },
+  { time: 2.75, pose: { ...WINDED, ...SHRUGS, headTurn: [-0.02, -0.06, 0.1] } },
+  { time: 3.2, pose: { ...WINDED, ...AIR_OUT, headTurn: [0, 0.2, 0] } },
+  { time: 3.75, pose: { ...WINDED, ...AIR_IN } },
+  { time: 4.35, pose: { ...WINDED, ...AIR_OUT, mouth: [0, 0.2, 0] } },
+  { time: 4.9, pose: AT_EASE },
+]), 4.9);
+
+export const ENDINGS: Record<Ending, Move> = { won, lost, drawn };

@@ -13,7 +13,7 @@ import type { Stride } from './stride';
 import type { Move } from './track';
 
 /** Everything that can be asked of his legs. */
-export const LEGS = ['stand', 'walk-forward', 'walk-back', 'crouch', 'shut', 'shut-low', 'jump', 'over', 'leap', 'won', 'lost', 'enters'] as const;
+export const LEGS = ['stand', 'walk-forward', 'walk-back', 'crouch', 'shut', 'shut-low', 'jump', 'over', 'leap', 'won', 'lost', 'drawn', 'enters'] as const;
 export type AskedLegs = (typeof LEGS)[number];
 /** What takes him off the floor. It runs its course before his legs do anything else. Over the other man is a jump too. */
 export type Leaving = Extract<AskedLegs, 'jump' | 'over' | 'leap'>;
@@ -29,7 +29,7 @@ export interface Held {
 }
 
 /** How long his legs take to pass into each from whatever they were doing. His guard is shut before the quickest blow gets there. */
-const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3, enters: 0.3 };
+const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3, drawn: 0.3, enters: 0.3 };
 
 /** How much further back a man's head is than the rest of him after a blow, in metres. */
 const HEAD_GOES_BACK = 0.12;
@@ -41,7 +41,7 @@ const FROM_BEHIND = 0.3;
 const LEAST_STEP = 0.004;
 
 const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'over' || legs === 'leap';
-const isEnding = (legs: Legs): legs is Ending => legs === 'won' || legs === 'lost';
+const isEnding = (legs: Legs): legs is Ending => legs === 'won' || legs === 'lost' || legs === 'drawn';
 /** How long before he can be hit again a man who gets up can do something about it, in seconds. */
 const GUARDS_FIRST = 0.05;
 
@@ -327,7 +327,8 @@ export class LegsLayer {
       case 'leap': return this.asHeld(this.moves[legs] ?? this.moves.jump);
       case 'over': return this.moves.over.create((this.beyond ?? this.standsAt) - this.standsAt);
       case 'won':
-      case 'lost': return this.moves.endings[legs];
+      case 'lost':
+      case 'drawn': return this.moves.endings[legs];
       case 'enters': return this.moves.entrance;
     }
   }

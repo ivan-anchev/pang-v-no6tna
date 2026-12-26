@@ -1,4 +1,4 @@
-import type { Pose } from '../../../../character/rig/pose';
+import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
 import { additionTo, stepsInto, type Act } from '../../../../character/motion/act';
 import { RANGE, strikesFrom } from '../../../../character/motion/range';
@@ -6,61 +6,106 @@ import { createMove, throughTheChain, type Key } from '../../../../character/mot
 import { CROUCHED, TUCKED } from './stances';
 import { stepIn } from './step-in';
 
-/** Coiled over the back leg: upper arm level out behind him, forearm folded forwards, left hand up in guard. */
+/** Turned away over the back leg, his right arm drawn out behind him at the height of his shoulder, left hand up in guard. */
 export const HEAVY_WINDUP: Pose = {
   ...GUARD,
-  hips: [-0.03, 0.92, -0.07],
-  hipsTurn: [-0.03, -0.85, 0.02],
-  torsoTurn: [-0.05, -0.42, 0.08],
+  hips: [-0.03, 0.915, -0.09],
+  hipsTurn: [-0.02, -0.85, 0.02],
+  torsoTurn: [0.05, -0.45, 0.08],
   neckTurn: [0.1, 0.5, -0.04],
-  headTurn: [-0.05, 0.48, 0],
-  shoulderR: [0.02, 0, 0],
-  upperArmR: [-0.05, 0.12, -0.3],
-  forearmR: [1.75, 0, 0],
-  handR: [0, 0, 0],
-  shoulderL: [0.14, 0.3, 0],
-  wristL: [0.06, 1.4, 0.36],
+  headTurn: [-0.1, 0.5, 0],
+  shoulderL: [0.18, 0.3, 0],
+  shoulderR: [0.08, -0.06, 0],
+  wristL: [0.06, 1.44, 0.36],
+  upperArmR: [0.72, 0.06, 0.01],
+  forearmR: [1, 0, 0],
+  handR: [0, 0.1, 0],
   footL: [0.14, 0, 0.42],
-  footTurnR: [0.05, -0.95, -0.05],
+  footTurnR: [0.08, -0.95, -0.05],
   face: [0.45, 0, 0],
 };
 
-/** Over the top: hips turned, elbow at its highest, the forearm still folded behind it. */
+/** Over the top: hips turned, his elbow up beside his head and the fist above his brow. */
 export const HEAVY_OVER: Pose = {
   ...GUARD,
-  hips: [0.0, 0.918, 0.05],
-  hipsTurn: [0.08, -0.12, 0],
-  torsoTurn: [0.14, 0.06, 0],
-  neckTurn: [0.05, 0.05, 0],
-  headTurn: [-0.05, 0, 0],
-  shoulderR: [0.15, 0.05, 0],
-  upperArmR: [0.4, 0.24, 0.12],
-  forearmR: [1.5, -0.5, 0],
-  shoulderL: [0.12, 0.1, 0],
-  wristL: [0.14, 1.33, 0.44],
+  hips: [0, 0.92, 0.06],
+  hipsTurn: [0.05, -0.1, 0],
+  torsoTurn: [0.1, 0.08, -0.05],
+  neckTurn: [0.06, 0.04, 0],
+  headTurn: [-0.04, 0, 0],
+  shoulderL: [0.14, 0.12, 0],
+  shoulderR: [0.2, 0.08, 0],
+  wristL: [0.14, 1.38, 0.38],
+  upperArmR: [0.25, 0.7, 0.86],
+  forearmR: [1.72, -0.5, 0],
+  handR: [0, 0, 0],
   footL: [0.14, 0, 0.42],
   footTurnR: [0.35, -0.65, 0.05],
   face: [0.8, 0, 0],
 };
 
-/** Weight driven onto the front foot, chin behind the punching shoulder, arm level and nearly straight from it. */
+/** The fist comes down on the crown of the other man's head from over his guard, with all of him already falling in behind it. */
 export const HEAVY_REACH: Pose = {
   ...GUARD,
-  hips: [0.03, 0.9, 0.163],
-  hipsTurn: [0.2, 0.3, -0.03],
-  torsoTurn: [0.3, 0.5, -0.06],
-  neckTurn: [0.06, -0.3, 0.05],
-  headTurn: [0, -0.36, 0.1],
-  shoulderR: [0.15, 0.1, 0],
-  upperArmR: [0.5, 0.18, 0],
-  forearmR: [0.35, -1.0, 0],
-  handR: [0, 0, 0],
-  shoulderL: [0.1, -0.1, 0],
-  wristL: [0.32, 1.15, 0.5],
+  hips: [0.02, 0.905, 0.158],
+  hipsTurn: [0.14, 0.18, -0.02],
+  torsoTurn: [0.22, 0.33, -0.05],
+  neckTurn: [0.06, -0.33, 0.04],
+  headTurn: [-0.12, -0.35, 0.08],
+  shoulderL: [0.1, -0.08, 0],
+  shoulderR: [0.2, 0.14, 0],
+  wristL: [0.27, 1.25, 0.44],
+  upperArmR: [0.82, 0.57, 1.34],
+  forearmR: [0.23, -1, 0],
+  handR: [-0.1, 0, 0],
   footL: [0.14, 0, 0.42],
   footTurnL: [0, -0.1, 0.1],
-  footTurnR: [0.6, -0.35, 0.15],
+  footTurnR: [0.55, -0.4, 0.12],
   face: [1, 0.12, 0],
+};
+
+/** The elbow folds as his weight goes in, so that the fist comes on down instead of out. */
+const HEAVY_DOWN: PartialPose = {
+  hips: [0.03, 0.885, 0.165],
+  hipsTurn: [0.22, 0.27, -0.03],
+  torsoTurn: [0.36, 0.44, -0.05],
+  shoulderR: [0.13, 0.15, 0],
+  upperArmR: [0.48, 0.05, 1.14],
+  forearmR: [1.27, -1, 0],
+};
+
+/** All of him has gone after it: folded over his front leg, the fist across him at the height of his belt. */
+const HEAVY_THROUGH: PartialPose = {
+  hips: [0.04, 0.865, 0.18],
+  hipsTurn: [0.3, 0.34, -0.04],
+  torsoTurn: [0.5, 0.46, -0.06],
+  neckTurn: [0, -0.3, 0.05],
+  headTurn: [-0.34, -0.4, 0.08],
+  shoulderL: [0.06, -0.1, 0],
+  shoulderR: [0.08, 0.16, 0],
+  wristL: [0.3, 1.12, 0.44],
+  upperArmR: [0.55, -0.4, 0.6],
+  forearmR: [1.8, -0.75, 0],
+  footTurnR: [0.75, -0.3, 0.15],
+};
+const HEAVY_SPENT: PartialPose = {
+  hips: [0.03, 0.86, 0.17],
+  hipsTurn: [0.3, 0.26, 0],
+  torsoTurn: [0.52, 0.4, 0],
+  upperArmR: [0.45, -0.6, 0.35],
+  forearmR: [1.95, -0.45, 0],
+};
+/** The fist close by his own chest on its way back up to his cheek. */
+const HEAVY_HOME: PartialPose = {
+  hips: [0.01, 0.9, 0.05],
+  hipsTurn: [0.16, -0.2, 0],
+  torsoTurn: [0.42, 0.04, -0.04],
+  neckTurn: [0.08, 0.04, 0.02],
+  headTurn: [-0.32, 0.02, 0.04],
+  shoulderR: [0.06, 0.12, 0],
+  upperArmR: [1.2, -0.78, 0.6],
+  forearmR: [2.02, 0.35, 0],
+  face: [0.6, 0.05, 0],
 };
 
 /** Coiled low over the back leg, the fist down by his hip. */
@@ -88,13 +133,27 @@ export const LOW_HEAVY_REACH: Pose = {
   neckTurn: [-0.1, -0.22, 0.03],
   headTurn: [-0.24, -0.25, 0.04],
   shoulderR: [0.05, 0.2, 0],
-  upperArmR: [1.4, -0.16, 0.7],
-  forearmR: [0.45, 0.3, 0],
+  upperArmR: [0.85, -0.64, 1.4],
+  forearmR: [1.46, 1.21, 0],
   handR: [0, 0, 0],
   shoulderL: [0.1, -0.05, 0],
   wristL: [0.3, 1.06, 0.48],
   footTurnR: [0.75, -0.45, -0.1],
   face: [1, 0.12, 0],
+};
+
+/** His elbow comes past his hip with the fist still over it, or it would swing in at the other man's knees. */
+const LOW_HEAVY_GATHERED: PartialPose = { upperArmR: [1.31, -1.1, 0.7], forearmR: [1.96, 0.2, 0] };
+/** The elbow stays bent under it until it is on its way up. */
+const LOW_HEAVY_DRIVEN: PartialPose = { upperArmR: [0.91, -0.92, 1.07], forearmR: [1.89, 0.19, 0] };
+
+/** It goes on up past his ribs, in front of a chin that is as low as that. */
+const LOW_HEAVY_RISEN: PartialPose = {
+  hips: [0.02, 0.69, 0.09],
+  hipsTurn: [0.14, 0.2, -0.05],
+  torsoTurn: [0.18, 0.42, -0.1],
+  upperArmR: [0.76, -0.42, 1.4],
+  forearmR: [1.38, 0.57, 0],
 };
 
 /** Reared back in the air, the fist cocked above his ear. */
@@ -131,35 +190,47 @@ export const AIRBORNE_HEAVY_REACH: Pose = {
 };
 
 /** On his feet he takes his time to wind it up. */
-const OVERHAND = { woundUp: 0.18, passes: 0.276, lands: 0.37, leaves: 0.457, folded: 0.75, over: 0.84 };
+const OVERHAND = { woundUp: 0.17, passes: 0.284, lands: 0.345, comesDown: 0.395, through: 0.48, spent: 0.57, home: 0.69, over: 0.84 };
+/** Down behind his guard he drives it up instead. */
+const UPPERCUT = { woundUp: 0.18, gathers: 0.29, drives: 0.345, lands: 0.375, risen: 0.445, leaves: 0.46, folded: 0.75, over: 0.84 };
 /** In the air he has none to lose. */
 const HAMMER = { woundUp: 0.12, lands: 0.288, leaves: 0.375, folded: 0.66, over: 0.75 };
 
 /** One chain from the hips out: wound up, driven to its reach, and folded home elbow first. */
-const heavyFrom = (base: Pose, windup: Pose, reach: Pose, { woundUp, lands, leaves, folded, over }: typeof HAMMER, onTheWay: readonly Key[] = []) => additionTo(base, createMove(base, over, [
+const heavyFrom = (base: Pose, windup: Pose, reach: Pose, { woundUp, lands, leaves, folded, over }: typeof HAMMER, through: readonly Key[] = []) => additionTo(base, createMove(base, over, [
   ...throughTheChain(woundUp, 0.017, windup),
-  ...onTheWay,
   ...throughTheChain(lands, 0.008, reach),
   // Every joint makes one movement of the way back and they settle together. The forearm starts folding
   // before the upper arm leaves, so the elbow stays up and leads.
-  { time: leaves, pose: { upperArmR: reach.upperArmR } },
+  ...through,
+  { time: leaves, pose: { upperArmR: (through.at(-1)?.pose ?? reach).upperArmR } },
   { time: folded, pose: { forearmR: base.forearmR } },
 ].sort((a, b) => a.time - b.time)));
 
 /** How far back he shifts at the most for a heavy when the other man is right in front of him, in metres, so that it still has a way to go. */
 const MAKES_ROOM = { standing: 0.22, low: 0.25 };
 
+/** Drawn out behind him, up past his ear, down on the other man's head and on through it, and his weight comes home before the hand does: it never stops on the way. */
+const OVER_THE_TOP = additionTo(GUARD, createMove(GUARD, OVERHAND.over, [
+  // The hand drops past his ribs as he turns away.
+  { time: 0.08, pose: { upperArmR: [1.35, -0.7, 0.5], forearmR: [1.5, 0.4, 0] } } satisfies Key,
+  ...throughTheChain(OVERHAND.woundUp, 0.006, HEAVY_WINDUP),
+  ...throughTheChain(OVERHAND.passes, 0.006, HEAVY_OVER),
+  ...throughTheChain(OVERHAND.lands, 0.006, HEAVY_REACH),
+  { time: OVERHAND.comesDown, pose: HEAVY_DOWN },
+  { time: OVERHAND.through, pose: HEAVY_THROUGH },
+  { time: OVERHAND.spent, pose: HEAVY_SPENT },
+  { time: OVERHAND.home, pose: HEAVY_HOME },
+].sort((a, b) => a.time - b.time)));
+
 /** On his feet, down behind his guard and in the air. */
 export const HEAVY: Act = {
-  standing: heavyFrom(GUARD, HEAVY_WINDUP, HEAVY_REACH, OVERHAND, [
-    // The hand drops past his ribs with the elbow behind him, and only the arm is steered over the top.
-    { time: 0.12, pose: { upperArmR: [0.7, -0.76, 0.2] } },
-    ...throughTheChain(OVERHAND.passes, 0.013, { shoulderR: HEAVY_OVER.shoulderR, upperArmR: HEAVY_OVER.upperArmR, forearmR: HEAVY_OVER.forearmR }),
-  ]),
-  low: heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH, OVERHAND),
+  // Across at the height of his belt it has no weight behind it any more.
+  standing: { ...OVER_THE_TOP, spentBy: OVERHAND.comesDown },
+  low: { ...heavyFrom(CROUCHED, LOW_HEAVY_WINDUP, LOW_HEAVY_REACH, UPPERCUT, [{ time: UPPERCUT.gathers, pose: LOW_HEAVY_GATHERED }, { time: UPPERCUT.drives, pose: LOW_HEAVY_DRIVEN }, { time: UPPERCUT.risen, pose: LOW_HEAVY_RISEN }]), spentBy: UPPERCUT.leaves },
   airborne: heavyFrom(TUCKED, AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HAMMER),
   footwork: {
     standing: stepsInto(stepIn(GUARD, { over: OVERHAND.over, foot: 0.15, hips: 0 }), RANGE.heavy.standing.steps, strikesFrom('heavy', 'standing'), MAKES_ROOM.standing),
-    low: stepsInto(stepIn(CROUCHED, { over: OVERHAND.over, foot: 0.32, hips: 0.255 }), RANGE.heavy.low.steps, strikesFrom('heavy', 'low'), MAKES_ROOM.low),
+    low: stepsInto(stepIn(CROUCHED, { over: UPPERCUT.over, foot: 0.32, hips: 0.255 }), RANGE.heavy.low.steps, strikesFrom('heavy', 'low'), MAKES_ROOM.low),
   },
 };

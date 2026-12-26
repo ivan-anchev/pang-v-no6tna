@@ -11,8 +11,8 @@ const LONG_ENOUGH = 20;
 const HAS_SUNK = 1;
 const IS_READY = 0.75;
 
-/** Metres his fists may be from where he guards with them, and the furthest any part of him goes from one picture to the next. */
-const [IN_GUARD, GLIDES] = [0.06, 0.09];
+/** Metres his fists may be from where he guards with them, as he sways, and the furthest any part of him goes from one picture to the next. */
+const [IN_GUARD, GLIDES] = [0.095, 0.09];
 
 const fistsOf = (man: Man) => (['handL', 'handR'] as const).map((hand) => man.onStage(hand, BIND_JOINTS[hand]));
 const highest = (man: Man) => Math.max(...fistsOf(man).map(([, y]) => y));

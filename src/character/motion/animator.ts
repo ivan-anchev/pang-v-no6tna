@@ -199,7 +199,9 @@ export class Animator {
   }
 
   pose(): Pose {
-    return drawnIn(this.idling.apply(this.balance.apply(this.heft.weighDown(this.bearing()), this.idling.freely)), this.moves.drawnIn, this.legs.other - this.whereabouts);
+    const balanced = this.balance.apply(this.heft.weighDown(this.bearing()), this.idling.freely);
+    // His hands sway where he has drawn them in to as well.
+    return this.idling.apply(drawnIn(balanced, this.moves.drawnIn, this.legs.other - this.whereabouts));
   }
 
   private get isStriking(): boolean {

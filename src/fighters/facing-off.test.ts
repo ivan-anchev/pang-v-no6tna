@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../character/facing';
-import { IDLE_LOOP } from '../character/motion/idle';
 import { RANGE, strikesFrom, type Blow } from '../character/motion/range';
 import type { BodyBone, Side } from '../character/rig/skeleton';
 import type { Zone } from '../fight/presence';
 import { nearness, type Capsule } from '../geometry/capsule';
 import { FISTS_PASS } from '../match/rules';
-import { NEAREST, bareFlesh, faceOff, no6tna, standUp, xiaoPang, type Man } from './men';
+import { A_WHILE, NEAREST, bareFlesh, faceOff, no6tna, standUp, xiaoPang, type Man } from './men';
 
 const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
 
@@ -41,7 +40,7 @@ describe.each([['each on his side of the stage', 'right'], ['with their sides sw
     STANCES[others](no6tna);
     const [hands, bodies] = [least(), least()];
     pass(0.4);
-    pass(IDLE_LOOP / 2, () => {
+    pass(A_WHILE / 2, () => {
       hands.see(gapBetween(handsOf(xiaoPang), handsOf(no6tna)));
       bodies.see(gapBetween(handsOf(xiaoPang), bareFlesh(no6tna)));
       bodies.see(gapBetween(handsOf(no6tna), bareFlesh(xiaoPang)));
@@ -71,7 +70,7 @@ describe.each(FACINGS)('two weary men facing each other, %s', (facing) => {
     for (const man of men) man.tire(1);
     const [others, own] = [least(), least()];
     pass(1);
-    pass(IDLE_LOOP, () => {
+    pass(A_WHILE, () => {
       others.see(gapBetween(handsOf(xiaoPang), handsOf(no6tna)));
       for (const [man, other] of [men, [no6tna, xiaoPang] as const]) {
         others.see(gapBetween(handsOf(man), bareFlesh(other)));
@@ -98,8 +97,9 @@ describe.each(FACINGS)('two weary men facing each other, %s', (facing) => {
 
 /** Where each man's blows are meant to land on one who stands in his guard. */
 const LANDS_ON: Record<string, Record<Blow, Record<Down, readonly Zone[]>>> = {
-  'Xiao Pang': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['chest', 'belly'], low: ['belly', 'legs'] } },
-  'No6tna': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['legs'] } },
+  'Xiao Pang': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['belly', 'legs'] } },
+  // Right up close his fist can catch the shoulder in front on its way.
+  'No6tna': { light: { standing: ['head', 'chest'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['legs'] } },
 };
 /** What goes out to the other man: his free arm, or his leg from the knee down. */
 const limbOf = (man: Man, blow: Blow): ((bone: BodyBone) => boolean) => {

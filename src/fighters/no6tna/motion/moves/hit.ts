@@ -7,7 +7,7 @@ import { GUARD } from '../guard';
 export const DRAWING: Pose = {
   ...GUARD,
   hipsTurn: [-0.04, -0.4, 0],
-  torsoTurn: [0.01, -0.06, 0],
+  torsoTurn: [0.12, -0.06, 0],
   neckTurn: [0.06, 0.24, 0],
   headTurn: [-0.02, 0.18, 0.03],
   shoulderL: [-0.02, 0.02, 0],
@@ -27,12 +27,12 @@ const BLOWN_OUT = 1.5;
 
 /** A quick pull: up, in, and his hand is home before he lets it all out over the other man's head. */
 const PULL = additionTo(GUARD, createMove(GUARD, 1.65, [
-  { time: 0.06, pose: { wristL: [0.085, 1.36, 0.39], stickToLips: [0.08, 0, 0] } },
+  { time: 0.06, pose: { wristL: [0.083, 1.4, 0.37], stickToLips: [0.08, 0, 0] } },
   { time: AT_HIS_LIPS, pose: DRAWING },
-  { time: DRAWN, pose: { ...DRAWING, face: [0.08, 0.6, 0], torsoTurn: [-0.07, -0.06, 0], shoulderL: [0.05, 0.02, 0], shoulderR: [0.05, -0.05, 0] } },
+  { time: DRAWN, pose: { ...DRAWING, face: [0.08, 0.6, 0], torsoTurn: [0.04, -0.06, 0], shoulderL: [0.05, 0.02, 0], shoulderR: [0.05, -0.05, 0] } },
   { time: DRAWN + 0.15, pose: { mouth: [0, 0.4, 0] } },
-  { time: BACK_IN_GUARD, pose: { ...GUARD, torsoTurn: [-0.03, -0.17, 0.02], shoulderR: [0.03, -0.06, 0], headTurn: [-0.16, 0.24, 0.03], neckTurn: [-0.02, 0.44, 0], mouth: [0, 1, 1], face: [0, 0.4, 0] } },
-  { time: BLOWN_OUT - 0.25, pose: { mouth: [0, 1, 0.8], headTurn: [-0.14, 0.24, 0.02], torsoTurn: [0.07, -0.18, 0.02] } },
+  { time: BACK_IN_GUARD, pose: { ...GUARD, torsoTurn: [0.15, -0.17, 0.02], shoulderR: [0.03, -0.06, 0], headTurn: [-0.16, 0.24, 0.03], neckTurn: [-0.02, 0.44, 0], mouth: [0, 1, 1], face: [0, 0.4, 0] } },
+  { time: BLOWN_OUT - 0.25, pose: { mouth: [0, 1, 0.8], headTurn: [-0.14, 0.24, 0.02], torsoTurn: [0.21, -0.18, 0.02] } },
   { time: BLOWN_OUT, pose: { mouth: [0, 0.2, 0], face: [0, 0.12, 0] } },
 ]));
 

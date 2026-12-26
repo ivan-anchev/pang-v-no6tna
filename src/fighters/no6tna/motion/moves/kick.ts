@@ -91,9 +91,9 @@ const FLYING_DURATION = 0.54;
 const FLYING = new ThrownLeg([
   { time: 0, share: 0, ankle: [-0.12, -0.6, -0.2], turn: [0.9, -0.5, 0] },
   { time: 0.085, share: 1, ankle: [-0.34, -0.03, 0.24], turn: [0.95, 0.2, 0] },
-  { time: FLYING_LANDS, share: 1, ankle: [0.02, 0.2, 0.79], turn: [1.1, 1.05, 0] },
-  { time: 0.22, share: 1, ankle: [0.06, 0.18, 0.775], turn: [1.1, 1.1, 0] },
-  { time: FLYING_LEAVES, share: 1, ankle: [0.06, 0.1, 0.77], turn: [1.1, 1.1, 0] },
+  { time: FLYING_LANDS, share: 1, ankle: [0.02, 0.2, 0.825], turn: [1.1, 1.05, 0] },
+  { time: 0.22, share: 1, ankle: [0.06, 0.18, 0.81], turn: [1.1, 1.1, 0] },
+  { time: FLYING_LEAVES, share: 1, ankle: [0.06, 0.1, 0.8], turn: [1.1, 1.1, 0] },
   { time: 0.42, share: 0.9, ankle: [-0.14, -0.25, 0.22], turn: [0.9, 0.3, 0] },
   { time: 0.52, share: 0, ankle: [-0.12, -0.6, -0.1], turn: [0.9, -0.5, 0] },
 ]);
@@ -106,14 +106,16 @@ const FLYING_TRUNK: readonly Key[] = [
   { time: 0.22, pose: { hipsTurn: [-0.08, 0.95, -0.28], torsoTurn: [0.06, 0.06, -0.28] } },
   { time: 0.25, pose: { shoulderR: [0, -0.1, 0], upperArmR: [-0.6, -1.1, 0.1], forearmR: [0.4, 0.2, 0] } },
   { time: FLYING_LEAVES, pose: { hipsTurn: [-0.06, 0.85, -0.24], torsoTurn: [0.12, 0.04, -0.22] } },
-  { time: 0.45, pose: { hipsTurn: [0.02, 0.1, -0.06], torsoTurn: [0.2, -0.05, -0.06] } },
+  { time: 0.47, pose: { hipsTurn: [0.02, 0.1, -0.06], torsoTurn: [0.2, -0.05, -0.06], upperArmR: [0.95, -0.85, 0.65], forearmR: [1.35, 0.5, 0] } },
 ];
 
 /** Started later than this before he lands, in seconds, his foot would have to come down before it is out. */
 const FLYING_AIR_TIME = 0.33;
 
-/** From where to where up from the floor his foot becomes free to kick, and his hips to throw it, in metres. */
+/** From where to where up from the floor his foot becomes free to kick, in metres. */
 const FREE = { from: 0, to: 0.42 };
+/** The same for his hips, which throw it, and still unwind for a moment once he has landed. */
+const THROWS = { from: -0.25, to: 0.42 };
 
 /** Thrown from wherever the jump has him by then. It gives way as his foot has to come down. */
 function flyingKick(): Addition {
@@ -123,8 +125,9 @@ function flyingKick(): Addition {
     duration: FLYING_DURATION,
     sample: (time, carried) => {
       const free = smoothstep(FREE.from, FREE.to, carried.footR[1]);
+      const thrown = smoothstep(THROWS.from, THROWS.to, carried.footR[1]);
       const turned = difference(guardOnChest(trunk.sample(time), TUCKED, [0, 0, 0]), TUCKED);
-      return difference(FLYING.throwIn(combinePoses([carried, turned], (at, added) => at + free * added), time, free), carried);
+      return difference(FLYING.throwIn(combinePoses([carried, turned], (at, added) => at + thrown * added), time, free), carried);
     },
   };
 }

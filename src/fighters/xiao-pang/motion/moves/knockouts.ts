@@ -3,7 +3,7 @@ import { STRAIGHT, arms, goesLimp, type LimpKey, type Swerve } from '../../../..
 import { knocked, type Knock, type Reel } from '../../../../character/motion/reel';
 import type { PartialPose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
-import { lyingAt, tippedOver } from './falls';
+import { HANGING, lyingAt, tippedOver } from './falls';
 
 /*
  * He is out before he is down, and all his weight goes straight to the floor: whatever takes it is pressed flat and comes up
@@ -33,7 +33,7 @@ const ON_HIS_BACK = { hips: [-0.02, 0.165, -0.66], hipsTurn: [-1.6, -0.22, 0], t
 /** His head goes back and nobody is home: both knees give where he stands, he sits down hard, and his back, his arms and his head slam down after. */
 const high: Reel = {
   push: PUSH,
-  create: (travel, way) => goesLimp(GUARD, {
+  create: (travel, way) => goesLimp(GUARD, { shoulders: HANGING,
     travel, swerve: swerving(travel, way, 0.24), restsAt: 1.6,
     keys: [
       { time: 0.06, pose: knocked(GUARD, OUT_COLD, way) },
@@ -67,15 +67,15 @@ const ON_HIS_SIDE = { hips: [-0.05, 0.206, -0.5], hipsTurn: [0.021, -1.25, 1.52]
 /** It takes his breath. He stands bent over it for a moment, both hands on his belly, sinks onto one knee and keels over like a tree. */
 const body: Reel = {
   push: PUSH,
-  create: (travel, way) => goesLimp(GUARD, {
+  create: (travel, way) => goesLimp(GUARD, { shoulders: HANGING,
     travel, swerve: swerving(travel, way, 0.12), restsAt: 1.75,
     keys: [
       { time: 0.09, pose: { ...knocked(GUARD, DOUBLED_UP, way), ...arms([1.4, -0.9, 0.2], [1.65, 0.5, 0], [0.14, -0.18, 0.35]) } },
       { time: 0.15, pose: { footR: [-0.14, 0.04, -0.27] } },
       { time: 0.26, pose: { hips: [0, 0.88, -0.26], hipsTurn: [0.3, -0.5, 0], torsoTurn: [0.5, -0.1, 0.04], neckTurn: [0.4, 0.15, 0], headTurn: [0.3, 0.1, 0], footL: [0.12, 0, 0.27], footR: [-0.14, 0, -0.36], footTurnL: [0.1, -0.2, 0.05], footTurnR: [0.5, -0.7, 0], ...arms([1.2, -0.95, 0.1], [1.5, 0.4, 0], [0.1, -0.24, 0.33]), ...HOLDS_HIS_BELLY, kick: [0, 0, 0.1], face: [1, 1, 0], mouth: [0, 0.8, 0] } },
       { time: 0.33, pose: { footL: [0.12, 0, 0.27], footR: [-0.14, 0, -0.36] } },
-      { time: 0.53, pose: { hips: [-0.03, 0.45, -0.28], hipsTurn: [0.12, -0.55, 0.08], torsoTurn: [0.55, -0.05, 0.08], neckTurn: [0.45, 0.1, 0.1], headTurn: [0.35, 0.1, 0.1], ...arms([1.2, -0.95, 0.1], [1.45, 0.4, 0], [0.1, -0.25, 0.33]), kick: [1, 1, 0.35], face: [0.6, 1, 0] }, legs: { L: [1.641, 1.924, 0.1], R: [0.91, 2.218, 0.05] }, points: { L: 0.5, R: -0.3 } },
-      { time: 0.6, pose: { hips: [-0.03, 0.47, -0.29], hipsTurn: [0.14, -0.6, 0.14] }, legs: { L: [1.62, 1.9, 0.1], R: [0.89, 2.2, 0.05] }, points: { L: 0.5, R: -0.2 } },
+      { time: 0.53, pose: { hips: [-0.03, 0.456, -0.28], hipsTurn: [0.12, -0.55, 0.08], torsoTurn: [0.55, -0.05, 0.08], neckTurn: [0.45, 0.1, 0.1], headTurn: [0.35, 0.1, 0.1], ...arms([1.2, -0.95, 0.1], [1.45, 0.4, 0], [0.1, -0.25, 0.33]), kick: [1, 1, 0.35], face: [0.6, 1, 0] }, legs: { L: [1.641, 1.924, 0.1], R: [0.91, 2.218, 0.05] }, points: { L: 0.5, R: -0.3 } },
+      { time: 0.6, pose: { hips: [-0.03, 0.474, -0.29], hipsTurn: [0.14, -0.6, 0.14] }, legs: { L: [1.62, 1.9, 0.1], R: [0.89, 2.2, 0.05] }, points: { L: 0.5, R: -0.2 } },
       { time: 0.8, pose: { hips: [-0.05, 0.229, -0.44], hipsTurn: [-0.1, -0.95, 0.7], torsoTurn: [0.55, 0, 0.1], neckTurn: [0.35, 0, -0.15], headTurn: [0.3, 0, -0.1], ...arms([0.724, -0.398, 0.1], [0.8, 0.4, 0], [0.1, -0.25, 0.33]), ...GONE }, legs: { L: [1.25, 1.6, 0.15], R: [1.15, 1.7, 0] }, points: { L: 0.6, R: 0.7 } },
       { time: 0.875, pose: { hips: [-0.05, 0.222, -0.465], hipsTurn: [-0.04, -1.07, 1.03], torsoTurn: [0.57, 0, 0.02], ...arms([0.943, 0, -0.201], [0.928, 0.4, 0], [0.1, -0.25, 0.33]) } },
       { time: 0.95, pose: { ...ON_HIS_SIDE, neckTurn: [0.35, 0, 0.25], headTurn: [0.3, 0, 0.15], ...arms([1.49, 0.653, -1.2], [0.09, 0.4, 0], [0.1, -0.25, 0.33]) }, legs: { L: [1.25, 1.5, 0.12], R: [1.05, 1.4, 0.3] }, points: { L: 0.6, R: 0.7 } },
@@ -90,7 +90,7 @@ const body: Reel = {
 /** His legs go from under him and he sits down on nothing, his hand no help. The floor shakes him from his seat to his chin, and over he goes. */
 const low: Reel = {
   push: PUSH,
-  create: (travel, way) => goesLimp(GUARD, {
+  create: (travel, way) => goesLimp(GUARD, { shoulders: HANGING,
     travel, swerve: swerving(travel, way, 0.2), restsAt: 1.5,
     keys: [
       { time: 0.05, pose: { face: [1.2, 0.4, 0], mouth: [0, 0.8, 0], headTurn: [0.2, 0.2, 0] } },
@@ -131,7 +131,7 @@ const aloft: Reel = {
   push: 0.5,
   create: (travel, way, rise) => {
     const { found, keys, down, turned } = tippedOver(travel, way, rise);
-    return goesLimp(GUARD, { travel, swerve: STRAIGHT, restsAt: down + 1, found, keys: [...keys, ...slams(down, travel, turned)] });
+    return goesLimp(GUARD, { shoulders: HANGING, travel, swerve: STRAIGHT, restsAt: down + 1, found, keys: [...keys, ...slams(down, travel, turned)] });
   },
 };
 

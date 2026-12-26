@@ -259,7 +259,7 @@ export class Match implements MatchView {
     if (this.pace < 1 || !this.haveSteppedBack()) return;
     this.yetToEnd = this.yetToEnd.filter((corner) => {
       if (!this.men[corner].isFree) return true;
-      this.men[corner].end(corner === winner ? 'won' : 'lost');
+      this.men[corner].end(winner === null ? 'drawn' : corner === winner ? 'won' : 'lost');
       return false;
     });
   }

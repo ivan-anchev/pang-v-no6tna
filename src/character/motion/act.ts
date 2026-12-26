@@ -8,6 +8,8 @@ export type Stance = 'standing' | 'low' | 'airborne';
 /** What an act adds, moment by moment, to the pose his legs hold him in. */
 export interface Addition {
   duration: number;
+  /** When a blow has lost its weight, in seconds, if his fist goes on out after that. */
+  spentBy?: number;
   /** `carried` is that pose. Only what throws a leg in the air has to know it: everything else leaves his feet to his legs. */
   sample: (time: number, carried: Pose) => Pose;
 }

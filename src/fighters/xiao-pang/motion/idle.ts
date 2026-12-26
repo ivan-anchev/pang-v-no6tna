@@ -1,4 +1,4 @@
-import { wave, type Idle, type Sway } from '../../../character/motion/idle';
+import { swing, type Idle, type Sway } from '../../../character/motion/idle';
 import type { PartialPose } from '../../../character/rig/pose';
 import { EASY } from './moves/at-ease';
 
@@ -7,49 +7,48 @@ const STILL: PartialPose = {
   shoulderL: [0, 0.009, 0], shoulderR: [0, -0.009, 0], wristL: [0.005, 0.006, 0.01], upperArmR: [0.011, 0.013, 0], knucklesL: [0, 0.027, 0],
 };
 
-/** He breathes from the belly, leans his weight on one leg and then the other, and feels for his distance with the hand in front. */
+/** He breathes from the belly, rocks his weight from one leg to the other, gives in his knees, and feels for his distance with the hand in front. None of it keeps time with the rest. */
 const fresh: Sway = (time) => {
-  const breath = wave(time, 2);
-  const shift = wave(time, 1) + 0.25 * wave(time, 2, 2.1);
-  const bounce = wave(time, 4, 0.6);
-  const settle = wave(time, 3, 1.1);
-  const feels = Math.max(0, wave(time, 2, 2.4)) ** 2;
+  const [breath, bounce, late] = [swing(time, 2.9), swing(time, 0.94, 0.6) * (0.75 + 0.25 * swing(time, 5.3)), swing(time, 0.94, -0.4)];
+  const shift = 0.75 * swing(time, 3.7) + 0.35 * swing(time, 6.1, 2.1);
+  const [side, turn] = [swing(time, 4.6, 1.2), swing(time, 4.1, 0.5)];
+  const feels = Math.max(0, swing(time, 3.3, 2.4)) ** 3;
   return {
-    hips: [0.012 * wave(time, 1, 1.2), -0.008 + 0.007 * bounce - 0.01 * shift * shift, 0.032 * shift],
-    hipsTurn: [0.01 * bounce, 0.045 * wave(time, 1, 0.5), 0.022 * wave(time, 1, 1.2)],
-    torsoTurn: [0.024 * breath - 0.024 * shift, 0.04 * wave(time, 1, 1.2), -0.014 * wave(time, 1, 1.2) + 0.01 * settle],
-    neckTurn: [-0.02 * breath, -0.03 * wave(time, 1, 1.0), 0],
-    headTurn: [0.018 * settle, -0.035 * wave(time, 1, 0.8), 0.02 * wave(time, 2, 2)],
-    shoulderL: [0.055 * breath, 0.015 * settle + 0.03 * feels, 0],
-    shoulderR: [0.055 * breath, -0.015 * settle, 0],
-    wristL: [0.012 * settle, 0.018 * breath - 0.012 * feels, 0.022 * shift + 0.035 * feels],
-    upperArmR: [0.035 * bounce, 0.03 * breath + 0.025 * settle, 0],
-    forearmR: [0.05 * shift + 0.03 * wave(time, 3), 0, 0],
-    knucklesL: [0, 0.06 * settle, 0],
-    footTurnL: [0, 0, 0.03 * wave(time, 1, 1.2)],
-    footTurnR: [0.04 * shift, 0, 0.03 * wave(time, 1, 1.2)],
+    hips: [0.022 * side, -0.006 + 0.011 * bounce - 0.012 * shift * shift, 0.04 * shift],
+    hipsTurn: [0.012 * bounce, 0.06 * turn, 0.03 * side],
+    torsoTurn: [-0.04 * breath - 0.035 * shift, 0.05 * swing(time, 4.1, -0.3), -0.024 * side + 0.012 * late],
+    neckTurn: [0.02 * breath, -0.05 * turn, 0],
+    headTurn: [0.02 * breath + 0.022 * late, -0.05 * turn, 0.025 * swing(time, 2.6, 2)],
+    shoulderL: [0.07 * breath + 0.02 * late, 0.03 * swing(time, 2.6) + 0.04 * feels, 0],
+    shoulderR: [0.07 * breath + 0.02 * late, -0.03 * swing(time, 2.6), 0],
+    wristL: [0.02 * swing(time, 2.6, 1.1), 0.02 * breath + 0.013 * late - 0.012 * feels, 0.026 * shift + 0.05 * feels],
+    upperArmR: [0.045 * swing(time, 2.2, 0.4), 0.05 * breath + 0.03 * late, 0.05 * swing(time, 3.1)],
+    forearmR: [0.06 * shift + 0.07 * swing(time, 1.9, 2), 0.06 * swing(time, 3.1), 0],
+    knucklesL: [0.05 * swing(time, 2.2), 0.07 * swing(time, 1.9), 0],
+    footTurnL: [0.012 - 0.02 * Math.min(0.6, shift), 0, 0.05 * side],
+    footTurnR: [0.03 + 0.05 * shift, 0, 0.05 * side],
   };
 };
 
 /** He has sunk into his knees with his chin on his chest, his whole back heaves, and his hands have grown heavy. */
 const weary: Sway = (time) => {
-  const breath = wave(time, 3) + 0.2 * wave(time, 6, 0.5);
-  const late = wave(time, 3, -0.7);
-  const roll = wave(time, 1, 0.4);
+  const breath = swing(time, 1.6) + 0.2 * swing(time, 0.8, 0.5);
+  const late = swing(time, 1.6, -0.7);
+  const roll = 0.8 * swing(time, 4.8, 0.4) + 0.3 * swing(time, 3.1);
   return {
-    hips: [0.034 * roll, -0.09 + 0.014 * breath, -0.02 + 0.014 * wave(time, 1, 1.8)],
-    hipsTurn: [0.03, 0.02 * roll, 0.03 * roll],
-    torsoTurn: [0.19 - 0.05 * breath, 0.02 * wave(time, 1, 1.2), 0.025 * wave(time, 1, 1)],
-    neckTurn: [0.06 + 0.04 * late, -0.02 * roll, 0],
-    headTurn: [-0.02 + 0.03 * late, -0.02 * roll, -0.04 * roll],
-    shoulderL: [0.03 + 0.11 * breath, 0.06, 0],
-    shoulderR: [0.03 + 0.11 * breath, 0.05, 0],
-    wristL: [0.015 + 0.01 * roll, -0.14 + 0.03 * late, 0.015],
-    upperArmR: [-0.02, -0.26 + 0.06 * late, 0],
-    forearmR: [-0.48 + 0.05 * late, 0, 0],
-    knucklesL: [0, -0.12, 0],
+    hips: [0.034 * roll, -0.075 + 0.014 * breath, -0.005 + 0.02 * swing(time, 4.1, 1.8)],
+    hipsTurn: [0.03, 0.03 * roll, 0.03 * roll],
+    torsoTurn: [0.07 - 0.06 * breath, 0.03 * swing(time, 4.1, 1.2), 0.025 * swing(time, 4.8, 1)],
+    neckTurn: [0.05 + 0.04 * late, -0.02 * roll, 0],
+    headTurn: [0.02 + 0.03 * late, -0.02 * roll, -0.04 * roll],
+    shoulderL: [0.11 * breath, 0.04, 0],
+    shoulderR: [0.11 * breath, 0.02, 0],
+    wristL: [0.04 + 0.012 * roll, -0.19 + 0.03 * late, 0.08],
+    upperArmR: [-0.4, -0.26 + 0.06 * late, 0],
+    forearmR: [0.3 + 0.05 * late, 0, 0],
+    knucklesL: [0.2, -0.5, 0.1],
     footTurnL: [0, 0, 0.06 * roll],
-    footTurnR: [-0.06, 0, 0.06 * roll],
+    footTurnR: [-0.08, 0, 0.06 * roll],
     mouth: [0, 0.34 + 0.18 * late, 0],
     face: [0.3, 0.2, 0],
   };

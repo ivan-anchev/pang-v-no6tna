@@ -2,12 +2,11 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { BodyBone } from '../../../character/rig/skeleton';
 import { AT_REST, Animator, type Moment } from '../../../character/motion/animator';
-import { IDLE_LOOP } from '../../../character/motion/idle';
 import { RANGE, type Blow } from '../../../character/motion/range';
 import { MOVES } from '.';
 import { deviceClearance } from './testing/clearance';
-import { SAMPLE_RATE, deepestLull, elbowBend, furthestApart, type Joints } from '../../../character/testing/performance';
-import { jointsOf, rig } from './testing/performance';
+import { SAMPLE_RATE, deepestLull, elbowBend, furthestApart, press, speedsOf, type Joints } from '../../../character/testing/performance';
+import { jointsOf, perform, rig } from './testing/performance';
 
 const FRAME = 1 / 60;
 /** How far clothes stand off the body. */
@@ -35,15 +34,19 @@ const reachOf = (frames: Joints[]) => Math.max(...frames.map(({ handR }) => hand
 const pathOf = (frames: Joints[]) => frames.slice(1).reduce((sum, { handR }, i) => sum + handR.distanceTo(frames[i]!.handR), 0);
 
 describe('idle', () => {
-  it('ends its loop exactly where it began', () => {
-    expect(furthestApart(jointsAt({}), jointsAt({ legsTime: IDLE_LOOP }))).toBeLessThan(1e-6);
+  const frames = Array.from({ length: Math.ceil(15 / FRAME) }, (_, i) => jointsAt({ legsTime: i * FRAME }));
+
+  it('keeps moving without ever jumping', () => {
+    const steps = frames.slice(1).map((joints, i) => furthestApart(frames[i]!, joints));
+    expect(Math.max(...steps)).toBeLessThan(0.01);
+    expect(Math.min(...steps)).toBeGreaterThan(0.0001);
   });
 
-  it('keeps moving without ever jumping, across the loop point too', () => {
-    const steps = Array.from({ length: Math.ceil((IDLE_LOOP * 2) / FRAME) }, (_, i) =>
-      furthestApart(jointsAt({ legsTime: i * FRAME }), jointsAt({ legsTime: (i + 1) * FRAME })));
-    expect(Math.max(...steps)).toBeLessThan(0.004);
-    expect(furthestApart(jointsAt({}), jointsAt({ legsTime: IDLE_LOOP / 4 }))).toBeGreaterThan(0.01);
+  it('never has him the same way twice', () => {
+    const later = Math.ceil(0.5 / FRAME);
+    let closest = Infinity;
+    frames.forEach((joints, i) => frames.slice(i + later).forEach((again) => (closest = Math.min(closest, furthestApart(joints, again)))));
+    expect(closest).toBeGreaterThan(0.002);
   });
 });
 
@@ -115,8 +118,8 @@ describe('heavy compared with light', () => {
   });
 });
 
-describe.each(['light', 'heavy'] as const)('the punching arm in the %s attack', (attack) => {
-  const frames = play(attack);
+describe('the punching arm in the light attack', () => {
+  const frames = play('light');
   const straightest = frames.reduce((best, frame, i) => (elbowBend(frame) < elbowBend(frames[best]!) ? i : best), 0);
 
   it('keeps the shoulder well above the chest joint all the way', () => {
@@ -139,50 +142,85 @@ describe.each(['light', 'heavy'] as const)('the punching arm in the %s attack', 
     expect(Math.max(...jerks)).toBeLessThan(0.17);
   });
 
-  it('reaches out from the shoulder: level into his body, or up at his face', () => {
+  it('reaches out from the shoulder, up at his face', () => {
     const { upperArmR: shoulder, forearmR: elbow, handR: fist } = frames[straightest]!;
-    const [lowest, highest] = attack === 'light' ? [0.15, 0.25] : [-0.15, 0];
-    expect(fist.y - shoulder.y).toBeGreaterThan(lowest);
-    expect(fist.y - shoulder.y).toBeLessThan(highest);
+    expect(fist.y - shoulder.y).toBeGreaterThan(0.1);
+    expect(fist.y - shoulder.y).toBeLessThan(0.25);
     // The elbow stays in line between the two.
     expect(Math.abs(elbow.y - (shoulder.y + fist.y) / 2)).toBeLessThan(0.08);
   });
 });
 
 /** The most he may slow down and speed up again on the way back, in radians and in metres a second, and how suddenly a joint may be turned. A light throws his weight out and back in a third of a second, so his guarding arm is shaken a little, and his fist comes back round the other man's guard, at up to 6 m a second. */
-const WAYS_BACK = [['light', { turning: 0.75, jolt: 180, moving: 0.4 }], ['heavy', { turning: 0.55, jolt: 60, moving: 0.2 }]] as const;
+const MOST = { turning: 0.75, jolt: 180, moving: 0.45 };
 
-describe.each(WAYS_BACK)('the way back from the %s attack', (attack, most) => {
-  const { joints, points } = speedsAfterReach(attack);
+describe('the way back from the light attack', () => {
+  const { joints, points } = speedsAfterReach('light');
 
   it.each(joints)('turns the $bone in one movement, never stopping and starting again', ({ speeds }) => {
     // His weight still settles once he is home and he starts to sway again, at up to half a radian a second.
-    expect(deepestLull(speeds)).toBeLessThan(most.turning);
+    expect(deepestLull(speeds)).toBeLessThan(MOST.turning);
   });
 
   it.each(joints)('turns the $bone without a jolt', ({ speeds }) => {
     const accelerations = speeds.slice(1).map((speed, i) => (speed - speeds[i]!) * SAMPLE_RATE);
     const jolts = accelerations.slice(1).map((acceleration, i) => Math.abs(acceleration - accelerations[i]!));
-    expect(Math.max(...jolts)).toBeLessThan(most.jolt);
+    expect(Math.max(...jolts)).toBeLessThan(MOST.jolt);
   });
 
   it.each(points)('brings the $bone home in one movement', ({ speeds }) => {
-    expect(deepestLull(speeds)).toBeLessThan(most.moving);
+    expect(deepestLull(speeds)).toBeLessThan(MOST.moving);
   });
 });
 
-it('starts the heavy swing in the hips, then chest, upper arm and elbow, each a little ahead of the next', () => {
-  const swing = Array.from({ length: 300 }, (_, i) => {
-    const joints = jointsAt({ hands: 'heavy', handsTime: 0.19 + i / 1500 });
-    const upperArm = joints.forearmR.clone().sub(joints.upperArmR);
-    return [heading(facing('hips')), heading(facing('chest')), heading(upperArm), -elbowBend(joints)];
+describe('the overhand', () => {
+  const samples = perform([press(0, 'heavy')], 1.2);
+  const fist = samples.map(({ joints }) => joints.handR);
+  const speeds = speedsOf(samples, 'handR');
+  const at = (time: number) => Math.round(time * SAMPLE_RATE);
+  const highest = fist.reduce((top, { y }, i) => (y > fist[top]!.y ? i : top), 0);
+  /** From when it is as far out as it gets it is on its way through. */
+  const furthest = fist.reduce((out, { z }, i) => (z > fist[out]!.z ? i : out), 0);
+  const home = at(0.57);
+
+  it('goes up over his own head and comes down from there', () => {
+    expect(fist[highest]!.y).toBeGreaterThan(samples[highest]!.joints.head.y + 0.15);
+    expect(highest).toBeLessThan(furthest);
+    expect(fist[furthest]!.y).toBeLessThan(fist[highest]!.y - 0.1);
+    expect(fist[at(0.48)]!.y).toBeLessThan(samples[at(0.48)]!.joints.upperArmR.y - 0.15);
   });
-  const begins = swing[0]!.map((_, link) => {
-    const turned = swing.map((links) => links[link]!);
-    const [least, most] = [Math.min(...turned), Math.max(...turned)];
-    return turned.findIndex((turn) => turn > least + (most - least) / 10);
+
+  it('turns his hips into it before his chest, and that before his arm', () => {
+    const swing = Array.from({ length: 240 }, (_, i) => {
+      const joints = jointsAt({ hands: 'heavy', handsTime: 0.18 + i / 1500 });
+      return [heading(facing('hips')), heading(facing('chest')), heading(joints.forearmR.clone().sub(joints.upperArmR))];
+    });
+    const begins = swing[0]!.map((_, link) => {
+      const turned = swing.map((links) => links[link]!);
+      const [least, most] = [Math.min(...turned), Math.max(...turned)];
+      return turned.findIndex((turn) => turn > least + (most - least) / 10);
+    });
+    expect(begins).toEqual([...begins].sort((a, b) => a - b));
   });
-  expect(begins).toEqual([...new Set(begins)].sort((a, b) => a - b));
+
+  it('never stops between the top and the end of it, and has all his speed as it lands', () => {
+    expect(Math.min(...speeds.slice(at(0.22), home))).toBeGreaterThan(1.5);
+    expect(Math.max(...speeds)).toBe(Math.max(...speeds.slice(highest, furthest + 1)));
+    // Once it is past him it only slows down.
+    expect(deepestLull(speeds.slice(furthest, home))).toBeLessThan(0.7);
+  });
+
+  it('brings the fist home without a stop', () => {
+    expect(deepestLull(speeds.slice(home))).toBeLessThan(1.6);
+  });
+
+  it('has his shoulder up over his chest all the way', () => {
+    expect(Math.min(...samples.map(({ joints: { upperArmR, chest } }) => upperArmR.y - chest.y))).toBeGreaterThan(0.045);
+  });
+
+  it('keeps the fist shut until his guard is up again', () => {
+    for (const { pose } of samples) expect(pose.openR[0]).toBeLessThan(0.01);
+  });
 });
 
 function facing(bone: BodyBone): Vector3 {

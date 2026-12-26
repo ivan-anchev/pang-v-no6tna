@@ -12,16 +12,16 @@ export interface Range {
   steps: number;
 }
 
-/** The same for everyone: each man's blows are fitted to these, so that nobody outreaches anybody. Two men who stand up to each other get about as near as 0.95 m. */
+/** The same for everyone: each man's blows are fitted to these, so that nobody outreaches anybody. Two men who stand up to each other get about as near as 1.05 m. */
 export const RANGE: Record<Blow, Record<Stance, Range>> = {
   light: {
-    standing: { onTheSpot: 1.175, steps: 0 },
-    low: { onTheSpot: 1.15, steps: 0 },
-    airborne: { onTheSpot: 1.21, steps: 0 },
+    standing: { onTheSpot: 1.255, steps: 0 },
+    low: { onTheSpot: 1.205, steps: 0 },
+    airborne: { onTheSpot: 1.19, steps: 0 },
   },
   heavy: {
-    standing: { onTheSpot: 1.3, steps: 0.42 },
-    low: { onTheSpot: 1.3, steps: 0.34 },
+    standing: { onTheSpot: 1.335, steps: 0.42 },
+    low: { onTheSpot: 1.28, steps: 0.34 },
     airborne: { onTheSpot: 1.28, steps: 0 },
   },
 };
