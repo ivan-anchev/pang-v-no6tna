@@ -62,6 +62,8 @@ export interface MoveSet {
   acts: Record<ActName, Combination>;
   /** What each of his blows lands with: his free fist, or the leg behind him. */
   strikesWith: Record<Blow, 'fist' | 'leg'>;
+  /** How the heavy out of his crouch comes: along the floor, or up at the other man. */
+  heavyFromBelow: 'low' | 'rising';
   /** How he takes a blow. */
   reels: Reels;
   /** What he does once a round is his, and once it is lost without his being knocked out. Each ends in a pose he keeps. */

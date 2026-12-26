@@ -1,6 +1,6 @@
 import { TOWARDS } from '../character/facing';
 import { Exchange, type Verdict } from '../fight/exchange';
-import { CORNERS, across, type Corner, type Pair } from '../fight/presence';
+import { CORNERS, across, isFromBelow, type Corner, type Pair } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { Remembered } from '../character/motion/remembered';
 import { NOTHING, type Contestant, type Orders, type Press } from './contestant';
@@ -233,7 +233,7 @@ export class Match implements MatchView {
     // Once one is down for good there is nobody to be parted from.
     if (!isBeaten) this.part(hit, back);
     if (guarded) {
-      const stun = GUARD_STUN[force === 'heavy' && height === 'low' ? 'lowHeavy' : as];
+      const stun = GUARD_STUN[force === 'heavy' && isFromBelow(height) ? 'fromBelow' : as];
       this.guardedFor[on] = stun;
       return { kind: 'guards', stun, back, held };
     }

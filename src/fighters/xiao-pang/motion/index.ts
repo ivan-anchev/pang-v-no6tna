@@ -32,6 +32,7 @@ export const MOVES: MoveSet = {
   over: OVER,
   acts: { light: LIGHTS, heavy: [HEAVY], trick: [SMOKE] },
   strikesWith: { light: 'fist', heavy: 'fist' },
+  heavyFromBelow: 'rising',
   reels: REELS,
   endings: ENDINGS,
   entrance: ENTRANCE,

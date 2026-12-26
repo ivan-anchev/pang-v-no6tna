@@ -46,8 +46,8 @@ export const COUNTER = { damage: 1.2, stun: 0.07, freeze: 0.35 };
 
 /** How long a clean blow keeps him from doing anything, from when they move again. More of it, and he who struck gets more turns in a row. */
 export const STUN: Record<Force | 'last', number> = { light: 0.28, medium: 0.38, heavy: 0.47, /** The last of a string of quick ones. */ last: 0.33 };
-/** The same for one he takes on his guard. Less of it, and guarding pays more. A low heavy goes for his feet and leaves him the most time to answer. */
-export const GUARD_STUN: Record<Force | 'last' | 'lowHeavy', number> = { light: 0.17, medium: 0.25, heavy: 0.33, last: 0.2, lowHeavy: 0.25 };
+/** The same for one he takes on his guard. Less of it, and guarding pays more. A heavy from below leaves him the most time to answer. */
+export const GUARD_STUN: Record<Force | 'last' | 'fromBelow', number> = { light: 0.17, medium: 0.25, heavy: 0.33, last: 0.2, fromBelow: 0.25 };
 
 /** How far a blow sends him back, in metres. More of it, and strings run out of reach sooner. What he has no room for behind him, he who struck gives. */
 export const KNOCKS_BACK: Record<'hit' | 'guarded', Record<Force | 'last', number>> = {
@@ -68,7 +68,7 @@ export const CHIPPED: Record<Force, number> = { light: 0, medium: 1, heavy: 2 };
 export const STRING = 3;
 
 /** Which blows the guard of a man on his feet stops, and that of a crouching one. */
-export const STOPS: Record<'standing' | 'crouching', readonly Height[]> = { standing: ['high', 'flying'], crouching: ['high', 'low'] };
+export const STOPS: Record<'standing' | 'crouching', readonly Height[]> = { standing: ['high', 'flying', 'rising'], crouching: ['high', 'low', 'rising'] };
 /** Someone who holds back shuts his guard once a blow is on its way to him from no further off than this. */
 export const MINDS_FROM = 1.95;
 

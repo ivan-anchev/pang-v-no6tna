@@ -139,7 +139,7 @@ describe.each(BOTH)('%s on the move', (name) => {
       toRound(match, MEN[name], { apart: 3 });
       const man = match.men[MEN[name]];
       letPass(match, at + late + 2 * PICTURE);
-      expect(man.thrown, `${force} at ${at}, ${walk}`).toMatchObject({ force, height: 'low' });
+      expect(man.thrown, `${force} at ${at}, ${walk}`).toMatchObject({ force, height: force === 'heavy' && name === 'Xiao Pang' ? 'rising' : 'low' });
     }
   });
 

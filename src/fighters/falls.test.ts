@@ -94,7 +94,8 @@ describe.each(PAIRS)('$name takes the other off his feet', (attacker, other) => 
     pass(0.4);
     attacker.press('heavy');
     pass(0.75);
-    expect(hits).toMatchObject([{ force: 'heavy', height: 'low' }]);
+    expect(hits).toMatchObject([{ force: 'heavy' }]);
+    expect(other.isDown).toBe(true);
     // Walks up to where he fell, and punches down at him.
     attacker.steer({ walk: facing, crouch: false });
     pass(0.4);

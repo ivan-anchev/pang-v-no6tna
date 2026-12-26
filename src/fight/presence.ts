@@ -19,8 +19,11 @@ export type Zone = (typeof ZONES)[number];
 /** How hard. In between is a foot that lands with a whole man in the air behind it. */
 export type Force = 'light' | 'medium' | 'heavy';
 
-/** How it comes, which decides the guard that stops it: a man on his feet stops a high one and one from the air, a crouching man a low one. */
-export type Height = 'high' | 'low' | 'flying';
+/** How it comes, which decides the guard that stops it: a man on his feet stops a high one and one from the air, a crouching man a high one and a low one. One rising out of a crouch either stops. */
+export type Height = 'high' | 'low' | 'flying' | 'rising';
+
+/** Thrown out of a crouch. */
+export const isFromBelow = (height: Height): boolean => height === 'low' || height === 'rising';
 
 export interface Target {
   zone: Zone;

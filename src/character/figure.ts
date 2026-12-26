@@ -74,7 +74,7 @@ interface Striking extends Pick<Thrown, 'id' | 'force' | 'height' | 'with' | 'ti
   limb: readonly BodyPart[];
 }
 
-/** How a blow thrown in each stance has to be guarded against. */
+/** How a blow thrown in each stance has to be guarded against, unless it is a heavy from below. */
 const HEIGHT_FROM: Record<Stance, Height> = { standing: 'high', low: 'low', airborne: 'flying' };
 
 /** About where a man's lips are, in the bind pose. */
@@ -289,12 +289,16 @@ export class Figure implements Combatant {
     return { id, force, height, with: what, time, endsString, landed, needs, coming: time <= until, flies: time >= from && time <= until };
   }
 
+  private heightOf(hands: 'light' | 'heavy', stance: Stance): Height {
+    return hands === 'heavy' && stance === 'low' ? this.moves.heavyFromBelow : HEIGHT_FROM[stance];
+  }
+
   /** What he strikes with now: his fist or his kick, or in a leap the foot in front. */
   private get striking(): Striking | null {
     const { hands, stance, time, id, turn, endsString, hasLanded } = this.animator.underway;
     if (hands === 'light' || hands === 'heavy') {
       const blows = this.blowsNow[hands];
-      return { id, force: hands, height: HEIGHT_FROM[stance], with: this.moves.strikesWith[hands], time, endsString, landed: hasLanded, needs: roomFor(hands, stance), when: courseOf(blows, { turn, stance }), parts: blows.parts, limb: blows.limb };
+      return { id, force: hands, height: this.heightOf(hands, stance), with: this.moves.strikesWith[hands], time, endsString, landed: hasLanded, needs: roomFor(hands, stance), when: courseOf(blows, { turn, stance }), parts: blows.parts, limb: blows.limb };
     }
     const [{ leap }, { leaping }] = [this.moves, this.animator];
     if (!leap || leaping === null) return null;

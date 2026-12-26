@@ -100,7 +100,7 @@ describe.each(CORNERS)('%s', (_, corner) => {
     const GUARDS = { standing: { walk: 'away' }, crouching: { walk: 'away', crouch: true } } as const satisfies Record<string, Plays>;
     it.each([
       { blow: high('light'), name: 'a high light', guard: 'standing', stops: true }, { blow: high('heavy'), name: 'a high heavy', guard: 'standing', stops: true },
-      { blow: low('light'), name: 'a low light', guard: 'standing', stops: false }, { blow: low('heavy'), name: 'a low heavy', guard: 'standing', stops: false },
+      { blow: low('light'), name: 'a low light', guard: 'standing', stops: false }, { blow: low('heavy'), name: 'a low heavy', guard: 'standing', stops: corner === MEN['Xiao Pang'] },
       { blow: low('light'), name: 'a low light', guard: 'crouching', stops: true }, { blow: low('heavy'), name: 'a low heavy', guard: 'crouching', stops: true },
       { blow: flying, name: 'a flying heavy', guard: 'standing', stops: true, apart: 1.7 }, { blow: flying, name: 'a flying heavy', guard: 'crouching', stops: false, apart: 1.7 },
     ] as const)('$name against a $guard guard is stopped: $stops', ({ blow, guard, stops, ...from }) => {

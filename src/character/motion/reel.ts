@@ -1,5 +1,5 @@
 import type { Effect } from '../../fight/exchange';
-import type { Force, Height, Zone } from '../../fight/presence';
+import { isFromBelow, type Force, type Height, type Zone } from '../../fight/presence';
 import type { Vec3 } from '../../geometry/sdf';
 import { add } from '../../geometry/vec';
 import type { Channel, PartialPose, Pose } from '../rig/pose';
@@ -69,7 +69,7 @@ function fallFrom(reels: Reels, { zone, force, height }: Blow, stance: Stance, e
   if (effect === 'guards') return null;
   if (zone === 'legs') return effect === 'falls' || force === 'heavy' ? reels.sweep : null;
   // A heavy one from down there lifts him off his feet.
-  return effect === 'falls' || (force === 'heavy' && height === 'low') ? reels.aloft : null;
+  return effect === 'falls' || (force === 'heavy' && isFromBelow(height)) ? reels.aloft : null;
 }
 
 export function reelNamed(reels: Reels, name: ReelName, stance: Exclude<Stance, 'airborne'>): Reel {

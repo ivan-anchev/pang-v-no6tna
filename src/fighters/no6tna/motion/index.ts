@@ -26,6 +26,7 @@ export const MOVES: MoveSet = {
   over: OVER,
   acts: { light: LIGHTS, heavy: [KICK], trick: [HIT] },
   strikesWith: { light: 'fist', heavy: 'leg' },
+  heavyFromBelow: 'low',
   reels: REELS,
   endings: ENDINGS,
   entrance: ENTRANCE,
