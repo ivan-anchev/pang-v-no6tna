@@ -4,10 +4,13 @@ import type { Facing } from '../character/facing';
 import { type Corner } from '../fight/presence';
 import { MatchCamera } from '../game/match-camera';
 import { STEP } from '../match/rules';
+import { usualPlace } from '../stage/places';
 import { MEN, every, isAt, matchOf, playing, toRound, type Plays } from './matches';
 import type { Man } from './men';
 
 const PICTURES = 60;
+/** How the place they fight in is filmed. */
+const { filming: FILMING } = await usualPlace(2).load();
 /** Where the health bars end, up from the middle of the picture as a share of half its height: `screen.css` has them from 38 to 68 of 1080. */
 const BARS = 1 - (2 * 68) / 1080;
 /** How far his hair stands off his head, in metres. */
@@ -27,7 +30,7 @@ function film(corner: Corner, side: Facing, apart: number, plays: (time: number)
   const match = matchOf(corner, playing(plays));
   toRound(match, corner, { apart, side });
   const men = match.men as readonly [Man, Man];
-  const camera = new MatchCamera();
+  const camera = new MatchCamera(FILMING);
   camera.resize(1920, 1080);
   camera.settle(men);
   return Array.from({ length: seconds * PICTURES }, () => {
