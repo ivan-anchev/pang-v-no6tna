@@ -2,7 +2,7 @@ import type { Force, Height } from '../fight/presence';
 
 /** What someone may keep doing: quick punches, heavy blows on his feet, ones from down in a crouch, and ones out of the air. */
 const HABITS = ['quick', 'heavy', 'low', 'flying'] as const;
-type Habit = (typeof HABITS)[number];
+export type Habit = (typeof HABITS)[number];
 
 /** How long it takes to forget half of what was seen of each, in seconds: quick punches come thick and fast. */
 const REMEMBERS: Record<Habit, number> = { quick: 1.5, heavy: 5, low: 5, flying: 5 };
@@ -30,6 +30,33 @@ export class Habits {
   expects(habit: Habit): number {
     const all = HABITS.reduce((sum, each) => sum + this.seen[each], 0);
     return all === 0 ? 0 : this.learns * this.seen[habit] * Math.max(0, this.seen[habit] / all - FROM) / (1 - FROM);
+  }
+}
+
+/** Whoever does the same again and again looks like a machine: how much of the wish for one more is left after it came once, or twice and more, running. */
+const LEFT_AFTER = [1, 0.4, 0.04];
+
+/** What a man himself has thrown last, and how many times running. A string of quick punches is one thing. */
+export class Lately {
+  private last: Habit | null = null;
+  private times = 0;
+  /** The blow he was in the middle of when last looked at. */
+  private id: number | null = null;
+
+  /** Takes in what he is throwing now, if anything. */
+  watch(thrown: { id: number; force: Force; height: Height } | null): void {
+    const before = this.id;
+    this.id = thrown?.id ?? null;
+    if (!thrown || thrown.id === before) return;
+    const habit = habitOf(thrown);
+    const goesOn = habit === 'quick' && before !== null;
+    if (habit !== this.last) [this.last, this.times] = [habit, 1];
+    else if (!goesOn) this.times++;
+  }
+
+  /** How much he feels like that one now, from 0 to 1. */
+  wants(next: Habit): number {
+    return next === this.last ? LEFT_AFTER[Math.min(this.times, LEFT_AFTER.length - 1)]! : 1;
   }
 }
 
