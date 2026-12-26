@@ -26,12 +26,16 @@ WHITE = 1.4
 # How far one sees through the air, in metres, for red, green and blue, and the light it adds in place of what it takes.
 CLEAR = numpy.array([26000.0, 21000.0, 17000.0])
 AIR = numpy.array([0.32, 0.52, 0.90])
-# Pixels to a side of each patch of a layer whose distance is kept as one number: fewer where one looks in every fight.
-PATCHES = {"ahead": 4, "left": 8, "right": 8, "behind": 8}
+# Pixels to a side of each patch of a layer whose distance is kept as one number: few enough for the end wall of a house that is seen aslant.
+PATCH = 4
 # The distance of what is in front is kept for a square of pixels this large.
 FRONT = 16
 # The distances of leaves are smoothed over this many pixels, more or less: every leaf has its own, and the picture would tear between them.
-SMOOTHED = {"close": 20, "trees": 20, "town": 4, "far": 4}
+SMOOTHED = {"close": 20, "trees": 20, "far": 4}
+# What is all walls and roofs. One over the distance of a flat wall changes evenly across a picture, so each goes on past its edge as it was going.
+BUILT = "town"
+# Patches to go on for like that, then patches to go on for at the same distance, and by how much three in a row may be out of line in one wall.
+STRAIGHT_ON, LEVEL_ON, IN_LINE = 3, 2, 6e-5
 
 
 def read(name: str, part: str) -> numpy.ndarray:
@@ -94,6 +98,36 @@ def nearness(distance: numpy.ndarray, cover: numpy.ndarray, patch: int, smoothed
     return near
 
 
+def nearness_of_walls(distance: numpy.ndarray, cover: numpy.ndarray, patch: int) -> numpy.ndarray:
+    """The same for a layer that is `BUILT`. Between two houses it is never something between the two, which would bend the end wall of one towards the other."""
+    seen = cover * (distance < 1e6)
+    total, weight = patched(seen / numpy.maximum(distance, 1), patch), patched(seen, patch)
+    average = numpy.where(weight > 0.02 * patch**2, total / numpy.maximum(weight, 1e-9), numpy.inf)
+    near = numpy.where(weight >= 0.9 * patch**2, average, numpy.inf)
+    for _ in range(STRAIGHT_ON):
+        near = numpy.where(numpy.isinf(near), furthest_round(near, straight_on), near)
+    near = numpy.where(numpy.isinf(near), average, near)
+    for _ in range(LEVEL_ON):
+        near = numpy.where(numpy.isinf(near), furthest_round(near, lambda one, *_: one), near)
+    # So that the bars of a window don't bend where a balcony stands in front of it. What is flat stays as it is.
+    return blurred(numpy.where(numpy.isinf(near), filled(total, weight), near))
+
+
+def straight_on(one: numpy.ndarray, two: numpy.ndarray, three: numpy.ndarray) -> numpy.ndarray:
+    """What comes before three patches in a row, if they are in one wall."""
+    known = numpy.isfinite(one + two + three)
+    one, two, three = (numpy.where(known, each, 0) for each in (one, two, three))
+    return numpy.where(known & (abs(one - 2 * two + three) < IN_LINE), numpy.maximum(2 * one - two, 1 / 5000), numpy.inf)
+
+
+def furthest_round(near: numpy.ndarray, going_on) -> numpy.ndarray:
+    """For every patch the furthest of what is `going_on` there from the three patches that lie in each direction. Infinite is unknown."""
+    high, wide = near.shape
+    padded = numpy.pad(near, 3, constant_values=numpy.inf)
+    along = lambda y, x: (padded[3 + y * i:3 + y * i + high, 3 + x * i:3 + x * i + wide] for i in (1, 2, 3))
+    return numpy.min([going_on(*along(y, x)) for y in (-1, 0, 1) for x in (-1, 0, 1) if y or x], 0)
+
+
 def filled(total: numpy.ndarray, weight: numpy.ndarray) -> numpy.ndarray:
     """The average of each patch. One without anything on it gets that of the least square round it which has something, and so on up to the whole picture."""
     average = total / numpy.maximum(weight, 1e-9)
@@ -123,22 +157,22 @@ def pack_layers() -> dict:
     """Every layer in its colours, and for each region how near all four are, and how near whatever is in front."""
     patches, fronts = {}, {}
     for region in REGIONS:
-        nearnesses, front, patch = [], None, PATCHES[region.name]
+        nearnesses, front = [], None
         for layer in LAYERS:
             name = f"{region.name}-{layer}"
             picture, distance = read(name, "Combined"), read(name, "Depth")[:, :, 0]
             cover = picture[:, :, 3:]
-            near = nearness(distance, cover[:, :, 0], patch, SMOOTHED[layer])
-            through = numpy.exp(-1 / numpy.maximum(whole(near, patch, distance.shape), 1 / 5000)[:, :, None] / CLEAR)
+            near = nearness_of_walls(distance, cover[:, :, 0], PATCH) if layer == BUILT else nearness(distance, cover[:, :, 0], PATCH, SMOOTHED[layer])
+            through = numpy.exp(-1 / numpy.maximum(whole(near, PATCH, distance.shape), 1 / 5000)[:, :, None] / CLEAR)
             hazy = picture[:, :, :3] * through + AIR * (1 - through) * cover
-            write(name, numpy.concatenate([for_screen(spread(hazy, cover, patch)), cover], 2), 97 if region.name == "ahead" else 92)
-            shown = patched(cover[:, :, 0], patch) > 0.35 * patch**2
+            write(name, numpy.concatenate([for_screen(spread(hazy, cover, PATCH)), cover], 2), 97 if region.name == "ahead" else 92)
+            shown = patched(cover[:, :, 0], PATCH) > 0.35 * PATCH**2
             front = numpy.where(shown, near, 0) if front is None else numpy.where((front == 0) & shown, near, front)
             nearnesses.append(near)
         keep(f"{region.name}-nearness", numpy.stack(nearnesses, 2))
         patches[region.name] = [front.shape[1], front.shape[0]]
         # The shell needs no more than a corner for every few of them.
-        every = FRONT // patch
+        every = FRONT // PATCH
         front = front[every // 2::every, every // 2::every]
         keep(f"{region.name}-front", front)
         fronts[region.name] = [front.shape[1], front.shape[0]]

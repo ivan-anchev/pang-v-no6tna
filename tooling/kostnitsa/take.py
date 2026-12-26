@@ -37,6 +37,9 @@ def layer_of(thing: bpy.types.Object, collection: str) -> str | None:
     if collection in ("trees", "street"):
         middle = sum((thing.matrix_world @ Vector(corner) for corner in thing.bound_box), Vector()) / 8
         return "close" if (middle - CAMERA).xy.length < CLOSE else "trees"
+    # They stand in front of the taller hall, and the game shows more of that as the camera moves.
+    if thing.name.startswith("horseman"):
+        return "town"
     return {"town": "town", "culture": "far", "hills": "far"}.get(collection)
 
 
