@@ -81,8 +81,8 @@ export class Match implements MatchView {
   private steps = 0;
   private exchange: Exchange;
   private orders: [Orders, Orders] = [NOTHING, NOTHING];
-  /** Seconds until each lets go of the guard his last blow was stopped by. As long as that lasts, he can stop another. */
-  private guardedFor: [number, number] = [0, 0];
+  /** Whether the last blow each has taken was stopped by his guard. As long as he reels from that, he can stop another. */
+  private reelsOnGuard: [boolean, boolean] = [false, false];
   /** Who has asked to leave the floor and has yet to be let. */
   private readonly takesOff: Pair<Remembered<Press>> = each(() => new Remembered<Press>());
   /** The last blow of each that the other man has made room for, by its `id`. */
@@ -130,7 +130,7 @@ export class Match implements MatchView {
     for (const corner of CORNERS) this.obey(corner);
     for (const corner of CORNERS) this.makeRoomFor(corner);
     const moved = this.exchange.advance(STEP * this.pace);
-    for (const corner of CORNERS) this.recover(corner, moved);
+    for (const corner of CORNERS) this.recover(corner);
     for (const witness of this.witnesses) this.tell(...witness.watch(moved));
     this.goOn();
     this.steps++;
@@ -156,7 +156,7 @@ export class Match implements MatchView {
   private takePlaces(easy = false): Exchange {
     this.clock = ROUND_TIME;
     this.health = [FULL_HEALTH, FULL_HEALTH];
-    [this.blows, this.inARow, this.guardedFor, this.yetToEnd, this.stepsBackFor] = [[], [0, 0], [0, 0], [], null];
+    [this.blows, this.inARow, this.reelsOnGuard, this.yetToEnd, this.stepsBackFor] = [[], [0, 0], [false, false], [], null];
     if (easy) for (const man of this.men) man.standEasy(true);
     this.men[0].takePlace(-STARTS_AT, 'right');
     this.men[1].takePlace(STARTS_AT, 'left');
@@ -221,6 +221,7 @@ export class Match implements MatchView {
     this.health[on] -= damage;
     this.men[on].tire(Math.max(0, 1 - this.health[on] / WEARY_FROM));
     this.inARow[on] = inARow;
+    this.reelsOnGuard[on] = guarded;
     const isBeaten = this.health[on] <= 0;
     const held = isBeaten ? FREEZE.knockout : counters && force === 'heavy' ? COUNTER.freeze : FREEZE[force];
     const blow: Blow = { ...hit, damage, guarded, inARow, held, big: counters };
@@ -234,7 +235,6 @@ export class Match implements MatchView {
     if (!isBeaten) this.part(hit, back);
     if (guarded) {
       const stun = GUARD_STUN[force === 'heavy' && isFromBelow(height) ? 'fromBelow' : as];
-      this.guardedFor[on] = stun;
       return { kind: 'guards', stun, back, held };
     }
     if (isBeaten) {
@@ -253,7 +253,7 @@ export class Match implements MatchView {
 
   private stops({ on, height }: Hit): boolean {
     const man = this.men[on];
-    if (!this.holdsBack(on) || man.isAloft || !(man.canGuard || this.guardedFor[on] > 0)) return false;
+    if (!this.holdsBack(on) || man.isAloft || !(man.canGuard || (man.isReeling && this.reelsOnGuard[on]))) return false;
     return STOPS[this.orders[on].held.crouch ? 'crouching' : 'standing'].includes(height);
   }
 
@@ -263,8 +263,7 @@ export class Match implements MatchView {
     if (short > 0) this.men[by].giveGround(Math.min(short, roomBehind(by, this.men, this.floor)));
   }
 
-  private recover(corner: Corner, seconds: number): void {
-    this.guardedFor[corner] = Math.max(0, this.guardedFor[corner] - seconds);
+  private recover(corner: Corner): void {
     if (!this.men[corner].isReeling) this.inARow[corner] = 0;
   }
 
