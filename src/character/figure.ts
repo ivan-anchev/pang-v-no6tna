@@ -87,7 +87,7 @@ const STAYS_ON: Record<Thrown['with'], Record<Blow, StaysOn>> = {
 };
 const GUARDED = 0.5;
 /** What he has struck with gets this far into the other man before anything stops it, in metres. */
-const GIVES = 0.02;
+const GIVES = 0.015;
 /** Between two looks at him it is held back by so much of what it is in too deep, which not all goes the way out, and by no more than so many metres, or he would jerk. */
 const HOLDS_BACK = { share: 1, atOnce: { fist: 0.012, leg: 0.025 } };
 /** How much further into a heavy that nothing stops he gets meanwhile, in seconds. */

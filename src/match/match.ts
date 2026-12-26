@@ -225,7 +225,8 @@ export class Match implements MatchView {
     const isLast = force === 'light' && (inARow >= STRING || !!this.men[by].thrown?.endsString);
     const as = isLast ? 'last' : force;
     const back = KNOCKS_BACK[guarded ? 'guarded' : 'hit'][as];
-    this.part(hit, back);
+    // Once one is down for good there is nobody to be parted from.
+    if (!isBeaten) this.part(hit, back);
     if (guarded) {
       const stun = GUARD_STUN[force === 'heavy' && height === 'low' ? 'lowHeavy' : as];
       this.guardedFor[on] = stun;

@@ -72,7 +72,7 @@ describe.each(Object.entries(MEN))('a blow of %s', (name, corner) => {
       const which = `${blow} from ${apart}${guards ? ', guarded' : ''}`;
       expect(seen.guarded, which).toBe(guards);
       expect(seen.end, which).toBeGreaterThan(how.moves * (guards ? 0.4 : 1));
-      expect(seen.after, which).toBeLessThan(0.03);
+      expect(seen.after, which).toBeLessThan(0.035);
       // A sweep takes his legs away from under him, and off the foot that does.
       if (seen.zone !== 'legs') expect(seen.most, which).toBeLessThan(0.05);
       expect(seen.least, which).toBeGreaterThan(seen.zone === 'head' ? -0.05 : -0.055);

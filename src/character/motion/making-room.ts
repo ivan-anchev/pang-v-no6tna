@@ -2,7 +2,7 @@ import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import type { Pose } from '../rig/pose';
 
 /** How long it takes him, in seconds: he is out of the way before a heavy gets there. */
-const TAKES = 0.18;
+const TAKES = 0.15;
 
 /** When either foot goes after the rest of him, as a share of that: the back one makes room and the front one follows. */
 const STEPS = { footR: { from: 0, to: 0.66 }, footL: { from: 0.36, to: 1 } } as const;
