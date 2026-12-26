@@ -1,5 +1,6 @@
 import type { Node, TextureNode } from 'three/webgpu';
 import { Fn, If, Loop, convertToTexture, deltaTime, dot, float, interleavedGradientNoise, ivec2, max, min, mix, rtt, screenCoordinate, smoothstep, textureSize, uv, vec2, vec4 } from 'three/tsl';
+import { developedToGoBack, undeveloped } from './film';
 
 /** How long the shutter is open in seconds, at most as a share of the time between two pictures, and how much less light it lets in at either end of that than in the middle: it opens and closes gently, so that what moves keeps its shape. */
 const SHUTTER = { open: 1 / 200, most: 0.5, ends: 0.75 };
@@ -19,10 +20,11 @@ const EIGHT = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1,
 
 /**
  * Smears what moves while the shutter is open, fists and feet above all. For every moment of that, each pixel asks what was in front of it then.
+ * Light itself is not what it adds up: as light, half of a tanned arm and half of the sky is violet, and the sky drowns dark hair that covers it for just as long. It adds up colours as they look.
  * `movement` says how far everything has gone since the picture before, and `awayAt` how far off things are at a spot of the picture.
  */
 export function smear(picture: Node<'vec4'>, movement: TextureNode<'vec4'>, awayAt: (at: Node<'vec2'>) => Node<'float'>): Node<'vec4'> {
-  const still = convertToTexture(picture);
+  const still = convertToTexture(developedToGoBack(picture));
   const size = vec2(textureSize(movement, 0));
   // Slow pictures lie further apart, but none is exposed for longer.
   const open = min(float(SHUTTER.open).div(deltaTime.max(1e-3)), SHUTTER.most);
@@ -42,6 +44,7 @@ export function smear(picture: Node<'vec4'>, movement: TextureNode<'vec4'>, away
       const along = (each: Node<'vec2'>) => dot(each, way).abs();
       const itself = along(own).toVar();
       const total = vec4(0).toVar();
+      const light = float(0).toVar();
       Loop(MOMENTS, ({ i }: { i: Node<'int'> }) => {
         const apart = float(i).add(noise).div(MOMENTS).mul(2).sub(1).mul(long).toVar();
         const at = uv().add(way.mul(apart).div(size)).toVar();
@@ -52,18 +55,15 @@ export function smear(picture: Node<'vec4'>, movement: TextureNode<'vec4'>, away
         const isInFront = smoothstep(BEHIND.from, BEHIND.surely, further.negate());
         // It passes in front of this pixel, or this one's own thing has gone on and leaves what is behind it to be seen.
         const passes = max(gets(along(pathAt(at))).mul(isBehind.oneMinus()), gets(itself).mul(isInFront.oneMinus()));
-        const light = apart.abs().div(long).mul(SHUTTER.ends).oneMinus();
-        total.addAssign(vec4(evenly(mix(colour.rgb, still.sample(at).rgb, passes)), 1).mul(light));
+        const lets = apart.abs().div(long).mul(SHUTTER.ends).oneMinus().toVar();
+        total.addAssign(mix(colour, still.sample(at), passes).mul(lets));
+        light.addAssign(lets);
       });
-      colour.rgb.assign(back(total.rgb.div(total.a)));
+      colour.assign(total.div(light));
     });
-    return colour;
+    return undeveloped(colour);
   })();
 }
-
-/** Bright sky would drown dark hair that covers it for just as long, so light is added up more like eyes see it. */
-const evenly = (light: Node<'vec3'>): Node<'vec3'> => light.max(0).sqrt();
-const back = (seen: Node<'vec3'>): Node<'vec3'> => seen.mul(seen);
 
 /** How whatever moves the furthest in each tile or next to it moves. */
 function fastestAround(pathAt: (at: Node<'vec2'>) => Node<'vec2'>, size: Node<'vec2'>): TextureNode<'vec4'> {
