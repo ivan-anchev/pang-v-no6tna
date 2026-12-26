@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FACINGS, TOWARDS, type Facing } from '../character/facing';
+import { BIND_JOINTS } from '../character/rig/skeleton';
+import { skinPositions } from '../character/rig/skinning';
+import type { SkinnedPart } from '../character/skinned-part';
 import { nearness, type Capsule } from '../geometry/capsule';
 import type { Hit } from '../fight/referee';
 import { FRAME, bareFlesh, no6tna, xiaoPang, type Man } from './men';
+import { PART_BUILDERS as buildNo6tnas } from './no6tna/parts';
+import { PART_BUILDERS as buildXiaoPangs } from './xiao-pang/parts';
 
 /** What can knock a man out, and what it does to him. */
 const BLOWS = {
@@ -51,6 +56,22 @@ const GIVES = 0.04;
 /** What counts as lying on something, with his clothes in between. */
 const RESTS = 0.03;
 
+/** What a shoe gives on the floor, and the most air there may be under it, in metres. */
+const TOUCHES = 0.015;
+
+const SHOES = new Map([
+  [xiaoPang, { L: buildXiaoPangs.shoeOutsoleL(), R: buildXiaoPangs.shoeOutsoleR() }],
+  [no6tna, { L: buildNo6tnas.shoeOutsoleL(), R: buildNo6tnas.shoeOutsoleR() }],
+]);
+
+/** How high over the floor the lowest of a shoe is as he wears it, or the lowest of what is behind his ankle, in metres. */
+function lowestOf({ positions, skinIndices, skinWeights }: SkinnedPart, { rig }: Man, part: 'sole' | 'heel'): number {
+  const worn = new Float32Array(positions.length);
+  skinPositions(positions, { indices: skinIndices, weights: skinWeights }, rig.skinMatrices(), worn);
+  const heights = [...worn.keys()].filter((i) => i % 3 === 1 && (part === 'sole' || positions[i + 1]! < BIND_JOINTS.footL[2])).map((i) => worn[i]!);
+  return rig.stature * heights.reduce((lowest, height) => Math.min(lowest, height));
+}
+
 describe.each([xiaoPang, no6tna])('$name is knocked out', (man) => {
   describe.each(NAMES)('%s', (name) => {
     it.each(FACINGS)('never goes through the floor, wherever it comes from, facing %s', (facing) => {
@@ -62,11 +83,16 @@ describe.each([xiaoPang, no6tna])('$name is knocked out', (man) => {
       const still = knockOut(man, facing, name).at(-1)!;
       for (const part of [/^head/, /^hips/, /^(chest|clavicle|upperArm)/]) expect(still.lowest(part), String(part)).toBeLessThan(RESTS);
       for (const side of ['L', 'R']) {
-        // Whatever isn't on the floor lies on the rest of him. A heel is as far below his ankle as his shoe is high.
-        const [arm, foot] = [new RegExp(`^(forearm|wristTwist)${side}`), new RegExp(`^(foot|toes)${side}`)];
+        // Whatever isn't on the floor lies on the rest of him.
+        const arm = new RegExp(`^(forearm|wristTwist)${side}`);
         expect(Math.min(still.lowest(arm), still.gap(arm, /^(hips|spine|belly|chest|paunch|thigh)/)), `arm ${side}`).toBeLessThan(RESTS);
-        expect(Math.min(still.lowest(foot), still.gap(foot, new RegExp(`^(foot|toes|shin)${side === 'L' ? 'R' : 'L'}`))), `foot ${side}`).toBeLessThan(0.07);
       }
+    });
+
+    it.each(FACINGS)('rests both feet on the floor in his shoes, on his heels if he lies on his back, facing %s', (facing) => {
+      knockOut(man, facing, name);
+      for (const [side, shoe] of Object.entries(SHOES.get(man)!))
+        expect(Math.abs(lowestOf(shoe, man, name === 'hit in the body' ? 'sole' : 'heel')), side).toBeLessThan(TOUCHES);
     });
 
     it('has his seat or his shoulders on the floor before his head', () => {
