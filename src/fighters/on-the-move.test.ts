@@ -4,7 +4,8 @@ import { RANGE } from '../character/motion/range';
 import { across, type Force } from '../fight/presence';
 import type { Press } from '../match/contestant';
 import type { Match } from '../match/match';
-import { MEN, every, isAt, letPass, matchOf, playing, toRound, until } from './matches';
+import { STEP } from '../match/rules';
+import { MEN, every, isAt, letPass, matchOf, playing, toRound, until, type Plays } from './matches';
 import type { Man } from './men';
 import { ballOf, slides } from './soles';
 
@@ -129,6 +130,41 @@ describe.each(BOTH)('%s on the move', (name) => {
     until(match, () => match.men[across(MEN[name])].isFree, 1);
     expect(match.blows.every(({ guarded }) => guarded)).toBe(true);
     expect(apartIn(match)).toBeGreaterThan(RANGE.light.standing.onTheSpot);
+  });
+
+  it('keeps an attack that comes with the crouch he ends his walk in, or right after it', { timeout: 30_000 }, () => {
+    for (const walk of WAYS) for (const force of ['light', 'heavy'] as const) for (const at of PRESSES) for (const late of [0, PICTURE]) {
+      const crouches = (time: number) => time > at - STEP / 2;
+      const match = matchOf(MEN[name], playing((time) => ({ walk: crouches(time) ? undefined : walk, crouch: crouches(time), presses: isAt(time, at + late) ? [force] : [] })));
+      toRound(match, MEN[name], { apart: 3 });
+      const man = match.men[MEN[name]];
+      letPass(match, at + late + 2 * PICTURE);
+      expect(man.thrown, `${force} at ${at}, ${walk}`).toMatchObject({ force, height: 'low' });
+    }
+  });
+
+  /** What keeps him from walking, and what the two do for it. */
+  const BUSY: Record<string, { apart: number; before: (time: number) => Plays; others?: (time: number) => Plays }> = {
+    'a light': { apart: 3, before: (time) => ({ presses: isAt(time, 0.1) ? ['light'] : [] }) },
+    'a heavy': { apart: 3, before: (time) => ({ presses: isAt(time, 0.1) ? ['heavy'] : [] }) },
+    'a jump': { apart: 3, before: (time) => ({ presses: isAt(time, 0.1) ? ['jump'] : [] }) },
+    'a light on his guard': { apart: 1.1, before: () => ({ walk: 'away' }), others: (time) => ({ presses: isAt(time, STEP) ? ['light'] : [] }) },
+    'a heavy on his guard': { apart: 1.1, before: () => ({ walk: 'away' }), others: (time) => ({ presses: isAt(time, STEP) ? ['heavy'] : [] }) },
+  };
+  it.each(Object.entries(BUSY))('walks off in the first picture after %s when the key is down by then', (_, { apart, before, others }) => {
+    let isAsked = false;
+    const match = matchOf(MEN[name], playing((time) => (isAsked ? { walk: 'towards' } : before(time))), others && playing(others));
+    toRound(match, MEN[name], { apart });
+    const man = match.men[MEN[name]] as Man;
+    until(match, () => !man.isFree, 1);
+    letPass(match, 0.1);
+    isAsked = true;
+    until(match, () => man.isFree, 2);
+    const from = hipsOf(man);
+    letPass(match, PICTURE);
+    expect(man.doing.legs).toBe('walk-forward');
+    letPass(match, 2 * PICTURE);
+    expect((hipsOf(man) - from) * TOWARDS[man.facing]).toBeGreaterThan(0.04);
   });
 
   it('goes on forward through light, light and heavy that hit nobody', () => {
