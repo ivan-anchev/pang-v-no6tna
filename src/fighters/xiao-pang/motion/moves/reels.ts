@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../../../geometry/sdf';
 import { add } from '../../../../geometry/vec';
 import type { Pose } from '../../../../character/rig/pose';
-import { caughtUp, knocked, staggering, withHandOnChest, type Knock, type Reel, type Reels } from '../../../../character/motion/reel';
+import { caughtUp, knocked, staggering, withHandOnChest, OUT_OF_BREATH, type Knock, type Reel, type Reels } from '../../../../character/motion/reel';
 import { courseThrough, createRecoil } from '../../../../character/motion/track';
 import { GUARD } from '../guard';
 import { FALLS } from './falls';
@@ -39,7 +39,7 @@ const headLight = (base: Pose): Reel => ({
 });
 
 const KNOCKED_BACK: Knock = {
-  straight: { headTurn: [-0.5, 0, 0], neckTurn: [-0.34, 0, 0], face: [1.3, 1, 0], mouth: [0, 0.5, 0] },
+  straight: { headTurn: [-0.5, 0, 0], neckTurn: [-0.34, 0, 0], face: [1.3, 1, 0] },
   across: { headTurn: [0, 0.62, -0.16], neckTurn: [0, 0.3, -0.3] },
   down: { headTurn: [0.62, 0, 0], neckTurn: [0.4, 0, 0] },
 };
@@ -53,7 +53,7 @@ const THROWN_OPEN: Knock = {
 const headHeavy: Reel = {
   push: 0.42,
   create: (travel, way) => withHandOnChest(GUARD, createRecoil(GUARD, 0.6, [
-    { time: 0.065, pose: knocked(GUARD, KNOCKED_BACK, way) },
+    { time: 0.065, pose: { ...knocked(GUARD, KNOCKED_BACK, way), ...OUT_OF_BREATH } },
     { time: 0.13, pose: { ...knocked(GUARD, THROWN_OPEN, way), hips: add(GUARD.hips, [0, -0.01, travel * 0.38]) } },
     { time: 0.2, pose: { headTurn: [GUARD.headTurn[0] - 0.22 * -way[2], GUARD.headTurn[1] + 0.25 * way[0], GUARD.headTurn[2]] } },
     // He sinks onto the foot that catches him, chin coming down again, and rocks up into his guard.

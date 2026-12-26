@@ -9,8 +9,8 @@ type What = Happening['what'];
 const only = <W extends What>(match: Match, what: W) => match.happenings.filter((news): news is Extract<Happening, { what: W }> => news.what === what);
 
 /** When the smoke he has drawn is out, in seconds from the press, and when he is long done with it all. */
-const SMOKED_BY = 1;
-const DONE_BY = 1.9;
+const SMOKED_BY = 1.12;
+const DONE_BY = 2.25;
 
 type Press = NonNullable<Plays['presses']>[number];
 /** Does one thing after another, each at its time. */
@@ -45,6 +45,14 @@ describe.each(Object.entries(MEN))('%s smokes', (_, corner) => {
     };
     expect(guards(0.15)).toBe(false);
     expect(guards(SMOKED_BY)).toBe(true);
+  });
+
+  it.each([['light', false, 1.1], ['light', true, 1.1], ['heavy', false, 1.5], ['heavy', true, 1.5]] as const)('and gets out of the way of nothing meanwhile: a %s, crouching %s', (blow, crouch, apart) => {
+    for (const side of ['left', 'right'] as const)
+      for (let at = 0.2; at < 0.75; at += 0.13) {
+        const against = playing((time) => ({ crouch, presses: isAt(time, at) ? [blow] : [] }));
+        expect(only(play({ 0.1: 'trick' }, { against, apart, side }), 'landed'), `at ${at.toFixed(2)} s, on the ${side}`).toMatchObject([{ on: corner }]);
+      }
   });
 
   it.each([['a blow of his own', { 0.1: 'trick', 0.4: 'heavy' }], ['a jump', { 0.1: 'trick', 0.4: 'jump' }]] as const)('for nothing if %s breaks it off', (_what, script) => {

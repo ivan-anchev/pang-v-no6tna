@@ -114,6 +114,9 @@ export interface Knock {
   down?: PartialPose;
 }
 
+/** Whichever way a heavy sends his head, it knocks the breath out of him, and any smoke he has in him with it. */
+export const OUT_OF_BREATH: PartialPose = { mouth: [0, 0.8, 0.3] };
+
 /** `base` as a blow that goes `way` leaves it. Only what the knock names is in it. */
 export function knocked(base: Pose, { straight, across = {}, down = {} }: Knock, [toLeft, up, ahead]: Vec3): PartialPose {
   const parts = [[straight, -ahead], [across, toLeft], [down, -up]] as const;

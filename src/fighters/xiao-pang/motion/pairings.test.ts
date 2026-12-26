@@ -25,7 +25,7 @@ const LEGS_NAMES = Object.keys(LEGS) as AskedLegs[];
 /** What takes him off the floor breaks off a smoke, and waits until he is back on it. */
 const isLeaving = (legs: AskedLegs) => legs === 'jump' || legs === 'leap';
 const startOn = (legs: AskedLegs) => (isLeaving(legs) ? 0.08 : 0.5);
-const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.27, over: 0.7 }, trick: { lands: 0.25, over: 1.5 } };
+const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.27, over: 0.7 }, trick: { lands: 0.21, over: 2.05 } };
 /** He is through with a heavy sooner when he throws it off the floor, with no step to come back from. */
 const overFrom = (act: ActName, legs: AskedLegs) => (act === 'heavy' && isLeaving(legs) ? 0.5 : ACTS[act].over);
 /** When a heavy lands from each stance, in seconds. */
