@@ -1,6 +1,6 @@
 import { Mesh, Texture, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Place } from './place';
 import { createStage } from './stage';
 
@@ -36,5 +36,17 @@ describe('a place that is new to the game', () => {
 
     expect(stage.scene.children).toContain(meadow.grass);
     expect(stage.scene.children).not.toContain(other.grass);
+  });
+
+  it('hears of a knock-out only if somebody watches there', async () => {
+    const startle = vi.fn();
+    const [empty, watched] = [createMeadow(), createMeadow()];
+    const stage = createStage(renderer, 5);
+    await stage.moveTo(empty);
+    stage.startle();
+    await stage.moveTo({ ...watched, build: async (...given) => ({ ...(await watched.build(...given)), startle }) });
+    stage.startle();
+
+    expect(startle).toHaveBeenCalledOnce();
   });
 });

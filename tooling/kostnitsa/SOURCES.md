@@ -1,6 +1,6 @@
 # Where Костницата's materials come from
 
-The buildings, the monument, the trees but for the firs, the hills and the light were made by the scripts in this folder. What was scanned from real things is listed here. All of it is [CC0](https://creativecommons.org/publicdomain/zero/1.0/): free to use, change and sell in a game, with nobody to name. `fetch.py` downloads it.
+The buildings, the monument, the trees but for the firs, the hills and the light were made by the scripts in this folder. What was scanned from real things or made by others is listed here. All of it is [CC0](https://creativecommons.org/publicdomain/zero/1.0/): free to use, change and sell in a game, with nobody to name. `fetch.py` downloads it.
 
 | Scan | From | Where it is |
 |---|---|---|
@@ -16,6 +16,9 @@ The buildings, the monument, the trees but for the firs, the hills and the light
 | [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02) | Poly Haven | Roofs |
 | [concrete_pavement](https://polyhaven.com/a/concrete_pavement), [asphalt_04](https://polyhaven.com/a/asphalt_04), [leafy_grass](https://polyhaven.com/a/leafy_grass) | Poly Haven | The square, the streets and the lawns |
 | [bark_brown_02](https://polyhaven.com/a/bark_brown_02) | Poly Haven | Trunks |
+| [MakeHuman's system assets](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) | [MakeHuman](https://static.makehumancommunity.org) | The bodies, skin, hair and clothes of the people on the square |
 | [grass_medium_01](https://polyhaven.com/a/grass_medium_01), [dandelion_01](https://polyhaven.com/a/dandelion_01) | Poly Haven | What grows in the joints of the steps |
+
+The people were made up from sliders by [MPFB 2](https://extensions.blender.org/add-ons/mpfb/), an add-on for Blender under the GPL that is a tool here and not in the game. Nobody is modelled on anybody. The prints on the shirts are painted over, and how they stand, sit and walk was written for this, in `crowd/moves.py`.
 
 Sizes and colours were measured from photos of the square. No photo, nor any piece of one, is in the repository or in what the page loads.

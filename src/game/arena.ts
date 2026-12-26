@@ -4,6 +4,7 @@ import { FLOOR_LIMIT, meetEyes, nearestApart, type Fighter } from '../character'
 import { ROSTER } from '../fighters';
 import { Effects } from '../effects';
 import type { Pair } from '../fight/presence';
+import { Listener } from '../match/happenings';
 import type { MatchView } from '../match/match';
 import type { Floor } from '../match/spacing';
 import type { Readiness } from './readiness';
@@ -11,6 +12,8 @@ import type { Venue } from './venue';
 
 /** Both men in the place they fight in, and the picture that is taken of them. */
 export class Arena {
+  private readonly listener = new Listener();
+
   private constructor(private readonly venue: Venue, readonly fighters: Pair<Fighter>, private readonly effects: Effects, readonly floor: Floor) {}
 
   /** Gets both men ready to be seen there. Whatever is there already can be filmed meanwhile. */
@@ -42,9 +45,10 @@ export class Arena {
     return this.effects.tired;
   }
 
-  /** Shows what their match has just done to them and to the air round them, over so many seconds. */
+  /** Shows what their match has just done to them, to the air round them and to whoever watches, over so many seconds. */
   showFight(match: MatchView, seconds: number): void {
     this.effects.follow(match, seconds);
+    if (this.listener.hear(match).some(({ what }) => what === 'knocked-out')) this.venue.startle();
   }
 
   /** Takes the picture from where the camera is, with the light on what is `middle` metres along the stage. */

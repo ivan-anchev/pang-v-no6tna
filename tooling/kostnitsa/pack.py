@@ -11,6 +11,7 @@ import numpy
 import OpenImageIO as oiio
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
+from crowd.sheet import manifest as people, side_by_side  # noqa: E402
 from square.floor import rows  # noqa: E402
 from square.ground import PAVED  # noqa: E402
 from square.lawns import BEDS  # noqa: E402
@@ -311,6 +312,21 @@ def pack_floors() -> None:
     pack_floor_light()
 
 
+def pack_people() -> dict:
+    """Everybody at every moment on one sheet, and their shadows on another half as large."""
+    filmed = lambda name, which, moment: oiio.ImageBuf(str(took / "people" / f"{name}-{which}-{moment:02d}.exr")).get_pixels(oiio.FLOAT)
+
+    def shown(name: str, moment: int) -> numpy.ndarray:
+        picture = filmed(name, "person", moment)
+        cover = picture[:, :, 3:]
+        return numpy.concatenate([for_screen(spread(picture[:, :, :3], cover, PATCH)), cover], 2)
+
+    write("people", side_by_side(shown), 90)
+    shadows = side_by_side(lambda name, moment: filmed(name, "shadow", moment)[:, :, 3:].repeat(3, 2))
+    write("people-shadows", shadows.reshape(shadows.shape[0] // 2, 2, shadows.shape[1] // 2, 2, 3).mean((1, 3)), 80)
+    return people()
+
+
 # What each part writes about its files for the game to read.
 PARTS = {
     "layers": pack_layers,
@@ -319,6 +335,7 @@ PARTS = {
     "floor": pack_floors,
     "stones": lambda: {"stones": [pack_stones(name) for name in STONES]} | (pack_grain() or {}),
     "posts": lambda: {"posts": pack_coloured(POSTS, "light")},
+    "people": pack_people,
     "plants": lambda: {"plants": [pack_plants(name, scan) for name, scan in PLANTS.items()], "litter": pack_coloured(LITTER, "own")},
 }
 written = into / "taken.json"
