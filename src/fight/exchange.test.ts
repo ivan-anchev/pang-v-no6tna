@@ -66,6 +66,12 @@ function fight(one: Dummy, other: Dummy, framesPerSecond = 60): Hit[] {
   return hits;
 }
 
+it('moves the two on by however little a pause leaves of a step', () => {
+  const men = [new Dummy(0, 1), new Dummy(1, -1)] as const;
+  new Exchange([...men], noting([])).advance(2e-9);
+  for (const { time } of men) expect(time).toBeCloseTo(2e-9, 12);
+});
+
 describe.each([['to the right', 1], ['to the left', -1]] as const)('a blow going %s', (_, towards) => {
   const striker = (...punches: Punch[]) => new Dummy(0, towards, punches);
   const other = (apart = 1, zones?: readonly Zone[]) => new Dummy(towards * apart, -towards as 1 | -1, [], zones);

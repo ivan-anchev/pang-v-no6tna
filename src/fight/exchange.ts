@@ -57,7 +57,7 @@ export class Exchange {
       left -= still;
       if (still > 0) for (const man of this.men) man.wait(still);
       if (left <= 1e-9) break;
-      const step = left / Math.ceil(left / LOOK - 1e-6);
+      const step = left / Math.max(1, Math.ceil(left / LOOK - 1e-6));
       const went = this.step(step);
       left -= went;
       moved += went;

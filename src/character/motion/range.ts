@@ -27,7 +27,7 @@ export const RANGE: Record<Blow, Record<Stance, Range>> = {
 };
 
 /** How much nearer than the furthest a blow reaches he wants the other man when he throws it, in metres, so that it lands well. */
-const SURE = 0.05;
+const SURE: Record<Blow, number> = { light: 0.05, heavy: 0.1 };
 
 /** How far off the other man has to be for a blow thrown on the spot to land well. */
-export const strikesFrom = (blow: Blow, stance: Stance): number => RANGE[blow][stance].onTheSpot - SURE;
+export const strikesFrom = (blow: Blow, stance: Stance): number => RANGE[blow][stance].onTheSpot - SURE[blow];
