@@ -164,6 +164,11 @@ export class Figure implements Combatant {
     return step.value;
   }
 
+  /** Whether he kicks as well as punches. */
+  get kicks(): boolean {
+    return Object.values(this.moves.strikesWith).includes('leg');
+  }
+
   /** His skeleton, as he is posed. */
   get rig(): Rig {
     if (!this.posed) {
