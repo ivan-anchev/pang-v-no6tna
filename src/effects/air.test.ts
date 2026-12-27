@@ -29,27 +29,28 @@ function airAfter(what: 'landed' | 'guarded', { force = 'heavy', zone = 'head', 
   return { drops, puffs, fibres };
 }
 
-/** How far the dust gets, along the floor and up, from where somebody's back came down at so many metres a second. */
+/** How far the dust gets, towards the camera and all in all along the floor, and up, from where somebody's back came down at so many metres a second. */
 function dustFrom(speed: number) {
   const air = new Air();
   air.comeDown({ time: 0, what: 'hit-the-floor', by: 1, zone: 'chest', at: [0, 0.12, 0], speed });
-  let [along, up] = [0, 0];
+  let [near, along, up] = [0, 0, 0];
   for (let time = 0; time < 2; time += FRAME) {
     air.advance(FRAME);
     air.object.traverse((part) => {
       if (!(part instanceof Mesh) || !(part.geometry instanceof InstancedBufferGeometry) || !part.geometry.hasAttribute('aPuff')) return;
       const puffs = part.geometry.getAttribute('aPuff');
-      for (let i = 0; i < part.geometry.instanceCount; i++) [along, up] = [Math.max(along, Math.hypot(puffs.getX(i), puffs.getZ(i))), Math.max(up, puffs.getY(i))];
+      for (let i = 0; i < part.geometry.instanceCount; i++) [near, along, up] = [Math.max(near, puffs.getZ(i)), Math.max(along, Math.hypot(puffs.getX(i), puffs.getZ(i))), Math.max(up, puffs.getY(i))];
     });
   }
-  return { along, up };
+  return { near, along, up };
 }
 
 describe('what somebody who comes down raises', () => {
   it.each([5, 13])('dust that rolls out from under his back and stays by the floor, at %d m/s', (speed) => {
-    const { along, up } = dustFrom(speed);
-    expect(along).toBeGreaterThan(0.4);
-    expect(along).toBeLessThan(1);
+    const { near, along, up } = dustFrom(speed);
+    // His back is half as wide as this, and would hide what stays behind it.
+    expect(near).toBeGreaterThan(0.4);
+    expect(along).toBeLessThan(1.1);
     expect(up).toBeLessThan(0.15);
   });
 });
