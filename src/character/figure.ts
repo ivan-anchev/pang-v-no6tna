@@ -17,7 +17,7 @@ import { GETS_GOING } from './motion/pace';
 import type { Ending, MoveSet } from './motion/move-set';
 import { roomFor, type Blow } from './motion/range';
 import { STRAIGHT_AT_HIM } from './motion/reel';
-import { GRAB, type Throw } from './motion/throw';
+import { GRAB, type Throw, type ThrowCourse } from './motion/throw';
 import type { Hold, Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
@@ -447,8 +447,8 @@ export class Figure implements Combatant, Holdable {
     this.other = other;
   }
 
-  /** Throws the other man, whom he has got hold of. What he has no room for behind him the other man has to go. Returns when that one's back hits the floor, in seconds. */
-  throwDown({ behind, behindHim }: { behind: number; behindHim: number }): number {
+  /** Throws the other man, whom he has got hold of. What he has no room for behind him the other man has to go. Returns the course of that. */
+  throwDown({ behind, behindHim }: { behind: number; behindHim: number }): ThrowCourse {
     const { throws } = this.moves;
     const { stature } = this.skeleton;
     const other = this.other!;
@@ -457,7 +457,7 @@ export class Figure implements Combatant, Holdable {
     other.goDown(throws, Math.max(-behindHim, throws.comesNearer - (throws.stepsBack - back)));
     this.animator.throwDown((TOWARDS[this.faces] * (standsAt - this.stood)) / stature, back);
     this.hasMoved();
-    return throws.floor;
+    return throws;
   }
 
   goDown(by: Throw, nearer: number): void {

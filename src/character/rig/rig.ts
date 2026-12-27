@@ -36,8 +36,10 @@ const BALL_HEIGHT = 0.03;
 
 /** How far his wrist is from the cloth he has in his fist, in metres: his knuckles just press into it. */
 const FIST_ON_CLOTH = 0.115;
-/** How far that fist turns from pointing straight into the other man towards where the arm behind it comes from, from 0 to 1: a wrist only bends so far. */
-const FIST_FOLLOWS_ARM = 0.5;
+/** How far that fist turns from pointing straight into the other man towards where the forearm behind it comes from, from 0 to 1: a wrist only bends so far. */
+const FIST_FOLLOWS_ARM = 0.75;
+/** How much the weight of that arm says about which way its elbow goes, next to where the pose has it. */
+const ELBOW_HANGS = 0.5;
 
 /** How much of the way his guarding hand goes along with a shoulder that is further back, or further forward, than his poses have it. */
 const HAND_FOLLOWS = 0.4;
@@ -300,9 +302,16 @@ export class Rig {
     const shoulder = new Vector3().setFromMatrixPosition(this.placement('upperArmR'));
     const elbow = shoulder.clone().addScaledVector(upper, upperLength);
     const cloth = new Vector3(...at);
-    const behind = new Vector3(...out).lerp(shoulder.clone().sub(cloth).normalize(), FIST_FOLLOWS_ARM).normalize();
-    const wrist = elbow.clone().addScaledVector(lower, lowerLength).lerp(cloth.addScaledVector(behind, FIST_ON_CLOTH), share);
-    const forearm = this.reachLimb(this.arms.R, wrist, elbow.sub(shoulder));
+    const free = elbow.clone().addScaledVector(lower, lowerLength);
+    /** Which way the fist is off the cloth, and his forearm once it is there, if that comes from `from`. */
+    const reachFrom = (from: Vector3) => {
+      const behind = new Vector3(...out).lerp(from.sub(cloth).normalize(), FIST_FOLLOWS_ARM).normalize();
+      const wrist = free.clone().lerp(cloth.clone().addScaledVector(behind, FIST_ON_CLOTH), share);
+      return { behind, forearm: this.reachLimb(this.arms.R, wrist, new Vector3(0, -ELBOW_HANGS, 0).add(upper)) };
+    };
+    // Where his elbow ends up depends on his fist, and the other way round: twice is near enough.
+    reachFrom(shoulder.clone());
+    const { behind, forearm } = reachFrom(new Vector3().setFromMatrixPosition(this.placement('forearmR')));
     this.poseHand('R', forearm, knuckles.lerp(behind.negate(), share).normalize(), back.lerp(new Vector3(...up), share).normalize());
   }
 

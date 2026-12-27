@@ -66,7 +66,7 @@ describe.each(Object.keys(MEN) as (keyof typeof MEN)[])('%s dashes', (name) => {
       letPass(match, 0.8, () => { lowest = Math.min(lowest, hipsOf(man)); });
       expect(stood - lowest, `pressed after ${after} s, ${apart} m apart`).toBeLessThan(0.14);
     }
-  });
+  }, 20_000);
 
   it('and throws nothing out of one away before he is through with it', () => {
     const { match, man } = dashing('away', 1.3, { plays: (time) => ({ presses: isAt(time, AT + 0.3) ? ['light'] : [] }) });

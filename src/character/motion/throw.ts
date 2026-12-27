@@ -13,15 +13,21 @@ export interface Grip {
   out: Vec3;
 }
 
+/** What there is to know of a throw for whoever follows it, in seconds from the grab. */
+export interface ThrowCourse {
+  /** When he who throws takes all the weight on himself, or puts all of his into it, and when the other's back is on the floor. */
+  heaves: number;
+  floor: number;
+}
+
 /**
  * How one man throws the other, from the moment he has him by the cloth. It is written for the two of them together: they start so
  * far `apart`, and either half only looks right with the other. Times are in seconds, places in metres.
  */
-export interface Throw {
+export interface Throw extends ThrowCourse {
   apart: number;
-  /** When his hand lets go of the other man, and when that one's back is on the floor. */
+  /** When his hand lets go of the other man. */
   letsGo: number;
-  floor: number;
   /** By when that one lies still, if he won't get up again. */
   still: number;
   /** All of him as his hand closes. */

@@ -1,3 +1,4 @@
+import type { ThrowCourse } from '../character/motion/throw';
 import type { Facing, Foot } from '../character/facing';
 import type { Bearings } from '../character/motion/legs';
 import type { Ending } from '../character/motion/move-set';
@@ -76,8 +77,8 @@ export interface Contestant extends Combatant, Holdable {
   whereIs: (part: Foot | 'hips' | 'lips' | 'free-hand') => Vec3;
   /** Says who the other man is. */
   meets: (other: Holdable) => void;
-  /** Throws the other man, whom he has got hold of. Returns when that one's back hits the floor, in seconds. */
-  throwDown: (room: RoomToThrow) => number;
+  /** Throws the other man, whom he has got hold of. Returns the course of that. */
+  throwDown: (room: RoomToThrow) => ThrowCourse;
   /** That has just happened to him. He gets up again, unless it has beaten him. */
   hitTheFloor: (beaten: boolean) => void;
   /** Breaks a hold on him, or has his own broken: either goes so many metres back. */

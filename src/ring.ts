@@ -246,7 +246,7 @@ export class Ring {
     const pass = () => both.forEach((figure) => figure.advance(THROWS.step));
     thrower.press('grab');
     while (!thrower.reachesHim) pass();
-    const floor = thrower.throwDown(ROOM);
+    const { floor } = thrower.throwDown(ROOM);
     for (let time = 0; time < seconds; time += THROWS.step) {
       pass();
       if (time < floor && time + THROWS.step >= floor) other.hitTheFloor(false);

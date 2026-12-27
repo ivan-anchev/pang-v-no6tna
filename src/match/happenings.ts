@@ -39,6 +39,8 @@ export type News =
   | ({ what: 'reached' } & Deed)
   /** He has got hold of him, `at` that place on his clothes. */
   | ({ what: 'grabbed'; on: Corner } & Deed)
+  /** He takes all the other man's weight on himself to throw him, or puts all of his own into it: it is too late to break it by then. */
+  | ({ what: 'heaved'; on: Corner } & Deed)
   /** `by` was held and has shoved off `on`, who held him. */
   | ({ what: 'broke-free'; on: Corner } & Deed)
   /** The man who was thrown is on his back. What hits the floor when can be heard of besides, as in any fall. */

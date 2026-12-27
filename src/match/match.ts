@@ -241,7 +241,12 @@ export class Match implements MatchView {
 
   /** Has a hand that gets there close on the other man, and a man who is held hit the floor when it is time. */
   private followHold(moved: number): void {
-    if (this.hold?.pass(moved)) this.slam(this.hold.by);
+    if (this.hold) {
+      const { by } = this.hold;
+      const { heaves, hitsTheFloor } = this.hold.pass(moved);
+      if (heaves) this.tell({ what: 'heaved', by, on: across(by), at: this.men[by].whereIs('hips') });
+      if (hitsTheFloor) this.slam(by);
+    }
     if (this.hold && !this.hold.canBeBroken && this.men[across(this.hold.by)].isFree) this.hold = null;
     if (this.hold || moved === 0 || this.phase.name !== 'fighting' || !this.exchange.isOpen) return;
     const by = CORNERS.find((corner) => this.men[corner].reachesHim && this.canBeHeld(across(corner)));

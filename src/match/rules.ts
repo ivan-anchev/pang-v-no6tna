@@ -74,8 +74,8 @@ export const CHARGED = { lasts: 8, damage: 1.5, onACounter: 0.1, freeze: 0.3, ch
 
 /** Light and heavy count as pressed together with no more than this between them, whichever goes down first. */
 export const TOGETHER_WITHIN = 0.05;
-/** What it costs a man to be thrown, whoever throws him, and how long both are held as his back hits the floor. */
-export const THROWN = { damage: 12, freeze: 0.12 };
+/** What it costs a man to be thrown, whoever throws him, and how long both are held as his back hits the floor: as long as by a heavy, and no longer, as nobody can guard against it and it comes often. */
+export const THROWN = { damage: 12, freeze: FREEZE.heavy };
 /** How soon he has to press both himself to break a hold, and how far apart that leaves the two. */
 export const BREAKS = { within: 0.2, apart: 1.5 };
 /** Nobody gets hold of a man who has been on his feet and over the last blow for less than this. */
