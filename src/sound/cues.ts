@@ -34,7 +34,12 @@ const CRIES: Record<Force, number> = { light: 0.4, medium: 0.8, heavy: 1 };
 const CHARGED = { rush: { light: -6, medium: -3, heavy: 0 }, burst: { through: 0, guarded: -7 } };
 
 /** How far the music makes room for a blow. */
-const DUCKS = { landed: { light: 0, medium: -3, heavy: -5 }, guarded: { light: 0, medium: -1.5, heavy: -2.5 }, burst: { through: -8, guarded: -4 }, last: -16 };
+const DUCKS = { landed: { light: 0, medium: -3, heavy: -5 }, guarded: { light: 0, medium: -1.5, heavy: -2.5 }, burst: { through: -8, guarded: -4 }, slam: -7, last: -16 };
+
+/** A hand that goes out for a hold makes next to no sound, so that one that catches nothing is only a faint swish, in decibels. */
+const REACHES = { air: -7, cloth: -5 };
+/** A slam that ends a round rings on, so much quieter than it is as he lands, in decibels. */
+const RINGS_ON = -4;
 
 /** How much quieter than at the start of a fight the drum is as a man shows himself, and when he sets about it and has got there, in seconds. No6tna can be heard to flex his arm; Xiao Pang draws on his smoke. */
 const ENTERS = { drum: -6, moves: 0.3, shows: 0.85 };
@@ -55,7 +60,7 @@ const STRIKES = { most: 3, apart: 0.52 };
 
 /** Where each man's lips are. */
 type Lips = (corner: Corner) => Vec3;
-const outOf = (corner: Corner, what: 'effort' | 'pain' | 'out' | 'laugh', lips: Lips, how?: Tuning) => cue(`${what}-${MEN[corner]}`, { from: 'stage', at: lips(corner), mouth: corner }, how);
+const outOf = (corner: Corner, what: 'effort' | 'pain' | 'out' | 'laugh' | 'huff' | 'winded', lips: Lips, how?: Tuning) => cue(`${what}-${MEN[corner]}`, { from: 'stage', at: lips(corner), mouth: corner }, how);
 
 /** What can be heard as he starts on his smoke, before he draws on it: only one of them has a button to press. */
 export const lightsUp = (corner: Corner, lips: Vec3): Cue[] => (MEN[corner] === 'xiao-pang' ? [cue('click-xiao-pang', at(lips), { after: 0.05 })] : []);
@@ -79,7 +84,7 @@ const soundsLike = ({ force, charged }: { force: Force; charged: boolean }): For
 
 /** What can be heard of something that has happened. `chance` goes from 0 to 1, and `lips` says where each man's are. */
 export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[] {
-  const voiceOf = (corner: Corner, what: 'effort' | 'pain' | 'out', how?: Tuning) => outOf(corner, what, lips, how);
+  const voiceOf = (corner: Corner, what: 'effort' | 'pain' | 'out' | 'huff' | 'winded', how?: Tuning) => outOf(corner, what, lips, how);
   switch (news.what) {
     case 'thrown': {
       const { by, charged, with: limb } = news;
@@ -101,13 +106,16 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
       const how = news.guarded ? 'guarded' : 'through';
       return [cue('smoke-burst', at(news.at), { level: CHARGED.burst[how], ducks: DUCKS.burst[how] })];
     }
-    case 'knocked-out': return [cue('last-blow', { from: 'last-blow', at: news.at }, { ducks: DUCKS.last }), voiceOf(news.on, 'out', { after: 0.06 })];
-    // His clothes as he goes for the other man and as his hand closes on them, and both forearms as one shoves the other off.
-    case 'reached': return [cue('swing-light', at(news.at), { level: -4 }), cue('cloth', at(news.at)), voiceOf(news.by, 'effort', { level: -5 })];
-    case 'grabbed': return [cue('guard-light', at(news.at), { level: -4 }), cue('cloth', at(news.at), { level: 3 })];
-    case 'broke-free': return [cue('guard-heavy', at(news.at)), cue('cloth', at(news.at)), voiceOf(news.by, 'effort')];
-    // His fall can be heard by itself.
-    case 'slammed': return [voiceOf(news.on, 'pain', { after: 0.03 })];
+    case 'knocked-out': {
+      const rings: From = { from: 'last-blow', at: news.at };
+      const ends = 'force' in news ? cue('last-blow', rings, { ducks: DUCKS.last }) : cue(`slam-${MEN[news.on]}`, rings, { level: RINGS_ON, ducks: DUCKS.last });
+      return [ends, voiceOf(news.on, 'out', { after: 0.06 })];
+    }
+    case 'reached': return [cue('swing-light', at(news.at), { level: REACHES.air }), cue('cloth', at(news.at), { level: REACHES.cloth })];
+    // It is what the held man wears that is heard, and a little of his breath.
+    case 'grabbed': return [cue(`grab-${MEN[news.on]}`, at(news.at)), voiceOf(news.on, 'huff', { after: 0.04 })];
+    case 'broke-free': return [cue('shove-off', at(news.at)), voiceOf(news.by, 'effort', { level: -6 })];
+    case 'slammed': return [cue(`slam-${MEN[news.on]}`, at(news.at), { ducks: DUCKS.slam }), voiceOf(news.on, 'winded', { after: 0.05 })];
     case 'stepped': return [cue(`step-${MEN[news.by]}`, at(news.at), { level: byForce(news.speed, 1.1) })];
     case 'jumped': return [cue('push-off', at(news.at)), voiceOf(news.by, 'effort', { level: -3 })];
     case 'came-down': {

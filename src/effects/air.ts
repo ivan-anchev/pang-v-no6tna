@@ -11,8 +11,8 @@ const DUST: PuffLook = {
   most: 90, drag: 3.6, rises: -0.012, wanders: 0.03, lasts: [0.9, 2.1],
   size: { from: 0.05, grows: 0.24, perSecond: 1.7 }, high: 0.4, colour: [0.62, 0.59, 0.54], opacity: 0.17,
 };
-/** How fast something has to come down for the dust to rise, in metres a second, and how many puffs each metre a second more is good for. */
-const RAISES = { from: 0.5, perSpeed: 4 };
+/** How fast something has to come down for the dust to rise, in metres a second, and how many puffs each metre a second more is good for. Above `most` it rolls out no faster, however hard he lands: it is dust and not a blast. */
+const RAISES = { from: 0.5, perSpeed: 4, most: 8 };
 
 /** A man as the air knows him: how wet he is, from 0 to 1, and what colour he wears where. */
 export interface Struck { wet: number; wears: (zone: Zone) => Colour }
@@ -58,7 +58,7 @@ export class Air {
     for (let i = 0; i < puffs; i++) {
       const round = this.random() * Math.PI * 2;
       const out = new Vector3(Math.cos(round), 0.04 + 0.08 * this.random(), Math.sin(round) * 0.7);
-      this.dust.add(new Vector3(x, 0.03, z).addScaledVector(out, reach * this.random()), out.multiplyScalar(0.35 + 0.22 * speed * this.random()), { thick: Math.min(1, 0.35 + speed / 5) });
+      this.dust.add(new Vector3(x, 0.03, z).addScaledVector(out, reach * this.random()), out.multiplyScalar(0.35 + 0.22 * Math.min(speed, RAISES.most) * this.random()), { thick: Math.min(1, 0.35 + speed / 5) });
     }
   }
 }

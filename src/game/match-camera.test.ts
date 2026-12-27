@@ -230,6 +230,25 @@ describe('the camera of a match', () => {
       for (const other of [shoved(), shoved({ force: 'light', big: true })]) expect(Math.max(...other.map((each) => each.nearer))).toBeLessThan(0.001);
     });
 
+    it('makes as much of a throw as of a counter: it goes down with his back, and leans in', () => {
+      const throws = (calm: boolean) => {
+        const two: [Man, Man] = [standing(-0.5), standing(0.5)];
+        const camera = new MatchCamera(undefined, calm);
+        camera.resize(...PICTURE);
+        camera.settle(two);
+        const there = camera.camera.position.clone();
+        const match: MatchView = { ...FIGHTING, happenings: [{ time: 1, what: 'slammed', by: 0, on: 1, at: [0.8, 0, 0], way: [0, -1, 0], zone: 'chest', damage: 12, held: 0.12 }] };
+        return Array.from({ length: 20 }, () => {
+          camera.follow(two, match, 1 / 60);
+          return camera.camera.position.clone().sub(there);
+        });
+      };
+      const moves = throws(false);
+      expect(moves[0]!.y).toBeCloseTo(-0.08, 2);
+      expect(Math.min(...moves.map(({ z }) => z))).toBeLessThan(-0.1);
+      expect(Math.max(...throws(true).map((move) => move.length()))).toBeLessThan(0.001);
+    });
+
     it.each([1, FURTHEST_APART])('never cuts anybody off, %f m apart', (apart) => {
       for (const what of ['landed', 'knocked-out'] as const) for (const x of [1, -1]) {
         const two: [Man, Man] = [standing(-apart / 2), standing(apart / 2)];

@@ -60,6 +60,22 @@ add('cloth', -20, [[cloth(i, 0.34, 0, above=350, below=6500)] for i in range(5)]
 add('rush', -10, [[dict(of=of, start=start, lasts=0.3, level=0, above=55, below=520, pitch=0.45, fade_in=0.09), dict(of='318090', start=0.85 + 0.12 * i, lasts=0.5, level=-15, above=250, below=2200, pitch=0.9, fade_in=0.12, fade_out=0.3)] for i, (of, start) in enumerate([('60003', 0.01), ('60007', 0.01), ('60009', 0.01)])])
 add('smoke-burst', -5, [[weight(i, 0.24, 0, above=70, below=480, pitch=0.66), dict(of='207824', start=0.12, lasts=0.3, level=-10, below=120, pitch=0.8), dict(of='71274', start=0.10, lasts=0.4, level=-5, above=70, below=600, pitch=0.6), dict(of=of, start=start, lasts=0.5, level=-9, above=350, below=5000, late=0.03, fade_in=0.01, fade_out=0.42)] for i, (of, start) in enumerate([('318081', 1.7), ('318083', 2.1), ('340984', 0.32)])], drive=1.3)
 
+# A throw. A hand closes on what he wears: the wool of a jacket is thick and dull, the cotton of a shirt thin and dry, and there is hardly a hand in it.
+add('grab-xiao-pang', -11, [[dict(of=of, start=start, lasts=0.13, level=0, above=380, below=2600, pitch=0.85, fade_in=0.004, fade_out=0.09), fist(i, 0.05, -10, below=340, pitch=1.1)] for i, (of, start) in enumerate([('60380', 2.59), ('60380', 3.46), ('60380', 6.06), ('60381', 2.62)])])
+add('grab-no6tna', -13, [[dict(of=of, start=start, lasts=0.1, level=0, above=650, below=8500, pitch=1.12, fade_in=0.003, fade_out=0.07), fist(i + 2, 0.04, -13, below=420, pitch=1.4)] for i, (of, start) in enumerate([('60380', 5.64), ('60380', 2.60), ('60381', 3.26), ('60381', 2.62)])])
+# He shoves the hold off: soles that scuff and sleeves that slide, and no knock anywhere in it.
+add('shove-off', -13, [[dict(of='273384', start=start, lasts=0.24, level=0, above=320, below=7000, fade_in=0.012, fade_out=0.16, late=0.03), dict(of=of, start=at, lasts=0.22, level=-3, above=300, below=4500, pitch=0.9, fade_in=0.015, fade_out=0.15), thump(i, 0.09, -11, below=420, pitch=1.3)] for i, (start, of, at) in enumerate([(5.64, '381656', 23.42), (1.9, '60380', 3.1), (8.05, '381656', 12.38), (4.22, '97171', 12.9)])])
+# His back on stone, all of him at once: the slap of it, the bulk, and what the ground makes of that. Xiao Pang is a good third heavier, and goes deeper.
+FLAT = [('389665', 0.515), ('187136', 0.345), ('346692', 0.46)]
+
+
+def flat(name, peak, pitch, below, sub):
+    add(name, peak, [[dict(of=of, start=start, lasts=0.32, level=0, below=below, pitch=pitch), dict(of='187136', start=0.345, lasts=0.12, level=-4, above=600, below=below * 1.6), weight(i, 0.24, -5, below=420, pitch=pitch * 0.85), dict(of='207824', start=0.12, lasts=0.34, level=sub, below=140, pitch=pitch), cloth(i, 0.35, -17, above=400, below=5000)] for i, (of, start) in enumerate(FLAT)], drive=1.5)
+
+
+flat('slam-xiao-pang', -1, 0.76, 2400, -6)
+flat('slam-no6tna', -2.5, 1.02, 3000, -8)
+
 # Trainers on paving. Xiao Pang's come down with more on them.
 add('step-no6tna', -14, [[dict(of='273113', start=start - 0.01, lasts=0.2, level=0, above=90, below=8000)] for start in [4.74, 7.85, 9.40, 11.77, 13.37, 15.73]])
 add('step-xiao-pang', -13, [[dict(of='273108', start=start - 0.01, lasts=0.2, level=0, above=70, below=6000, pitch=0.88), thump(i, 0.12, -9, below=260)] for i, start in enumerate([2.63, 3.47, 8.95, 11.85, 13.48, 14.35])])
@@ -85,6 +101,11 @@ add('laugh-xiao-pang', -9, [[dict(of=of, start=start, lasts=lasts, level=0, abov
 add('laugh-no6tna', -9, [[dict(of=of, start=start, lasts=lasts, level=0, above=140, fade_in=0.02, fade_out=0.12)] for of, start, lasts in [('382906', 0.02, 2.36), ('119459', 0.08, 2.1), ('119459', 2.86, 2.1)]])
 add('breath-xiao-pang', -19, [[dict(of=of, start=start, lasts=lasts, level=0, above=250, below=6000, pitch=0.92, fade_in=0.04)] for of, start, lasts in [('317478', 0.05, 0.4), ('317478', 2.50, 0.42), ('317439', 1.37, 0.32)]])
 add('breath-no6tna', -20, [[dict(of='317477', start=start, lasts=lasts, level=0, above=350, below=7000, fade_in=0.04)] for start, lasts in [(4.17, 0.42), (3.00, 0.5), (5.28, 0.45)]])
+# A small breath that a hand on his chest gets out of him, and all the air he has as he lands on his back, with only a little voice in it.
+add('huff-xiao-pang', -19, [[dict(of=of, start=start, lasts=lasts, level=0, above=150, below=4200, pitch=0.9, fade_in=0.015, fade_out=lasts * 0.6)] for of, start, lasts in [('340985', 0.09, 0.2), ('363629', 1.34, 0.2), ('409853', 0.03, 0.2)]])
+add('huff-no6tna', -20, [[dict(of=of, start=start, lasts=lasts, level=0, above=280, below=6500, pitch=1.12, fade_in=0.015, fade_out=lasts * 0.6)] for of, start, lasts in [('340984', 0.31, 0.22), ('409793', 0.1, 0.22), ('318083', 2.1, 0.22)]])
+add('winded-xiao-pang', -8, [[dict(of='218895', start=start, lasts=0.2, level=-3, above=80, below=1900, pitch=0.84, fade_in=0.006, fade_out=0.14), dict(of=of, start=at, lasts=0.42, level=0, above=170, below=3800, pitch=0.92, late=0.02, fade_in=0.01, fade_out=0.36)] for start, of, at in [(4.2, '340985', 0.1), (1.22, '318090', 0.82), (8.35, '363629', 0.06)]])
+add('winded-no6tna', -8.5, [[dict(of='427972', start=start, lasts=0.17, level=-3, above=100, below=2400, pitch=0.94, fade_in=0.006, fade_out=0.12), dict(of=of, start=at, lasts=0.38, level=0, above=260, below=5500, pitch=1.08, late=0.02, fade_in=0.01, fade_out=0.32)] for start, of, at in [(3.26, '340984', 0.33), (0.59, '318083', 2.08), (9.24, '318081', 1.69)]])
 
 # A smoke.
 add('click-xiao-pang', -21, [[dict(of='317851', start=start, lasts=0.1, level=0, above=500, fade_in=0.001), dict(of='317851', start=start + 0.17, lasts=0.08, level=-5, above=500, fade_in=0.001, late=0.07)] for start in [0.055, 1.055, 4.505]])

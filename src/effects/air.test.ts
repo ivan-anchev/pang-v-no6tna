@@ -29,6 +29,31 @@ function airAfter(what: 'landed' | 'guarded', { force = 'heavy', zone = 'head', 
   return { drops, puffs, fibres };
 }
 
+/** How far the dust gets, along the floor and up, from where somebody's back came down at so many metres a second. */
+function dustFrom(speed: number) {
+  const air = new Air();
+  air.comeDown({ time: 0, what: 'hit-the-floor', by: 1, zone: 'chest', at: [0, 0.12, 0], speed });
+  let [along, up] = [0, 0];
+  for (let time = 0; time < 2; time += FRAME) {
+    air.advance(FRAME);
+    air.object.traverse((part) => {
+      if (!(part instanceof Mesh) || !(part.geometry instanceof InstancedBufferGeometry) || !part.geometry.hasAttribute('aPuff')) return;
+      const puffs = part.geometry.getAttribute('aPuff');
+      for (let i = 0; i < part.geometry.instanceCount; i++) [along, up] = [Math.max(along, Math.hypot(puffs.getX(i), puffs.getZ(i))), Math.max(up, puffs.getY(i))];
+    });
+  }
+  return { along, up };
+}
+
+describe('what somebody who comes down raises', () => {
+  it.each([5, 13])('dust that rolls out from under his back and stays by the floor, at %d m/s', (speed) => {
+    const { along, up } = dustFrom(speed);
+    expect(along).toBeGreaterThan(0.4);
+    expect(along).toBeLessThan(1);
+    expect(up).toBeLessThan(0.15);
+  });
+});
+
 describe('what a blow throws into the air', () => {
   it('a heavy one to the face throws some three times as much sweat as a light one', () => {
     const [light, heavy] = [airAfter('landed', { force: 'light' }), airAfter('landed')].map(({ drops }) => drops.length);
