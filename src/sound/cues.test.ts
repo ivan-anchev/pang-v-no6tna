@@ -33,6 +33,7 @@ const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   stepped: deeds.map((deed) => ({ what: 'stepped', ...deed, foot: 'front', speed: 0.3 })),
   jumped: deeds.flatMap((deed) => (['jump', 'over', 'leap'] as const).map((how) => ({ what: 'jumped', ...deed, how } as const))),
   'came-down': deeds.map((deed) => ({ what: 'came-down', ...deed, speed: 4 })),
+  scraped: deeds.map((deed) => ({ what: 'scraped', ...deed, zone: 'chest', speed: 1 })),
   'hit-the-floor': deeds.flatMap((deed) => ZONES.map((zone) => ({ what: 'hit-the-floor', ...deed, zone, speed: 1 } as const))),
   smoked: deeds.map((deed) => ({ what: 'smoked', ...deed })),
   drew: deeds.map((deed) => ({ what: 'drew', ...deed })),
@@ -49,8 +50,8 @@ const every = Object.entries(ALL).flatMap(([what, all]) => all.map((news) => [wh
 const [quiet, talkative] = [() => 0.999, () => 0];
 /** Nobody has recorded the calls yet, so nothing may depend on them to be heard. */
 const isCall = (sound: Cue['sound']): sound is Call => (CALLS as readonly string[]).includes(sound);
-/** The one comes with his breath, which is heard, and the other is smoke that thins out. */
-const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost']);
+/** The first comes with his breath, which is heard, and the second is smoke that thins out. The last is told many times a second as he slides, and has no sound of its own yet. */
+const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost', 'scraped']);
 const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance).filter(({ sound }) => !isCall(sound));
 
 /** These come so often that the same one again would be noticed. */

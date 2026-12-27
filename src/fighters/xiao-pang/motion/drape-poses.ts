@@ -1,4 +1,5 @@
 import type { Drapes } from '../../../character/cloth/worn-garment';
+import type { Vec3 } from '../../../geometry/sdf';
 import { postureFacing, type Facing } from '../../../character/facing';
 import { addPose, asWritten, type Pose, type Posture } from '../../../character/rig/pose';
 import {
@@ -11,8 +12,8 @@ import { LEAPING_UP, OPENING_OUT, SPLIT } from './moves/leap';
 import { MOVES as NO6TNAS } from '../../no6tna/motion';
 import { STATURE as NO6TNAS_STATURE } from '../../no6tna/stature';
 import { throwing } from '../../throws/at-grips';
-import { FLOOR as ON_HIS_BACK, BEHIND, BESIDE, LEG_FROM_BEHIND, REAPED, SEATED } from '../../throws/leg-from-behind';
-import { FLOOR, LIFTED, ON_HIS_BELLY, ONTO_HIS_BELLY, OVER as TURNED_OVER, PULLED } from '../../throws/onto-his-belly';
+import { ANKLES_THROWN } from '../../throws/round-by-the-ankles';
+import { BELLY_THROWS } from '../../throws/up-and-belly';
 import { STATURE } from '../stature';
 import { DRAWING } from './moves/smoke';
 import { CROUCHED, TUCKED } from './moves/stances';
@@ -64,7 +65,21 @@ function posedEitherWay<Name extends string>(name: Name, ...postures: ((facing: 
 /** So many seconds into the throw he does, his hand on the other man, and into the one that is done to him. */
 const throwingHim = (time: number) => (facing: Facing): Posture =>
   throwing({ moves: MOVES, guards: 'L', stature: STATURE }, { moves: NO6TNAS, guards: 'R', stature: NO6TNAS_STATURE }, time, facing);
-const thrown = (time: number) => turned(LEG_FROM_BEHIND.goesDown(0).sample(time));
+const thrownPose = (time: number): Pose => NO6TNAS.throws.goesDown(0).sample(time);
+const thrown = (time: number) => turned(thrownPose(time));
+
+/** How far his head hangs down as he is draped for being swung round, in radians. It pulls his clothes towards his head, as swinging does, and his jacket rides up. */
+const HANGS_DOWN = 0.7;
+/** How high his hips are for that, in metres. */
+const HIGH = 1.5;
+const swungRound = turned(tippedBack(thrownPose(ANKLES_THROWN.swung), HANGS_DOWN));
+
+/** All of him tipped back about his hips, head down and feet up, high enough off the floor for that. */
+function tippedBack({ hips: [x, y, z], hipsTurn, footL, footR, footTurnL, footTurnR, ...rest }: Pose, by: number): Pose {
+  const about = ([fx, fy, fz]: Vec3): Vec3 => [fx, HIGH + (fy - y) * Math.cos(by) + (fz - z) * Math.sin(by), z + (fz - z) * Math.cos(by) - (fy - y) * Math.sin(by)];
+  const back = ([pitch, yaw, roll]: Vec3): Vec3 => [pitch - by, yaw, roll];
+  return { ...rest, hips: [x, HIGH, z], hipsTurn: back(hipsTurn), footL: about(footL), footR: about(footR), footTurnL: back(footTurnL), footTurnR: back(footTurnR) };
+}
 
 /** Partway through his shoulder charge. */
 const charging = (drawn: number) => turned(atFullReach(SHOULDER_CHARGE, CHARGE_TEMPO, drawn));
@@ -129,18 +144,19 @@ export const JACKET_DRAPES = {
   thrownBack: written(during({ reel: { name: 'head-heavy', time: 0.13 } })),
   foldedOver: written(during({ reel: { name: 'body-heavy', time: 0.2 } })),
   /** His hand on its way to the other man, who isn't there. */
-  ...posedEitherWay('reachingForHim', turned(ONTO_HIS_BELLY.reaches)),
+  ...posedEitherWay('reachingForHim', turned(MOVES.throws.reaches)),
   /** Each by itself: his arms go so far from one to the next that a sleeve crushed in one would stay so in all that follow. */
   /** The other way round the cloth tears on top of the arm he holds on with, and hangs whole when it is left to blend. */
   takingHoldFacingLeft: [throwingHim(0)('left')],
-  ...posedEitherWay('pulling', throwingHim(PULLED / 3)),
-  ...posedEitherWay('pulledHim', throwingHim(PULLED)),
-  ...posedEitherWay('onHisBelly', throwingHim(ON_HIS_BELLY)),
-  ...posedEitherWay('liftingHim', throwingHim(LIFTED)),
-  ...posedEitherWay('turningHimOver', throwingHim(TURNED_OVER)),
-  ...posedEitherWay('dumpingHim', throwingHim(FLOOR)),
-  ...posedEitherWay('straighteningUp', throwingHim(FLOOR + 0.4)),
-  ...posedEitherWay('thrown', ...[BESIDE, BEHIND, REAPED, SEATED, ON_HIS_BACK].map(thrown)),
+  ...posedEitherWay('sinking', throwingHim(BELLY_THROWS.sinks)),
+  ...posedEitherWay('hurlingHim', throwingHim(BELLY_THROWS.hurls)),
+  ...posedEitherWay('lookingUp', throwingHim(BELLY_THROWS.looksUp)),
+  ...posedEitherWay('windingUpBelly', throwingHim(BELLY_THROWS.windsUp)),
+  ...posedEitherWay('bellyOut', throwingHim(BELLY_THROWS.meets)),
+  ...posedEitherWay('tuggingIt', throwingHim(BELLY_THROWS.tugs)),
+  ...posedEitherWay('thrown', ...[ANKLES_THROWN.topples, ANKLES_THROWN.held].map(thrown)),
+  ...posedEitherWay('swung', swungRound),
+  ...posedEitherWay('letGo', ...[ANKLES_THROWN.flies, ANKLES_THROWN.lands].map(thrown)),
   ...posedEitherWay('charging', ...[CHARGES.drives, CHARGES.hits].map(charging)),
   ...TO_THE_FLOOR,
 } satisfies Drapes;
@@ -154,8 +170,10 @@ export const TROUSER_DRAPES = {
   low: written(CROUCHED, TUCKED),
   curled: written(during({ legs: 'over', legsTime: highestAt(OVER) })),
   leaping: written(LEAPING_UP, OPENING_OUT, SPLIT),
-  ...posedEitherWay('throwing', throwingHim(PULLED)),
-  ...posedEitherWay('thrown', thrown(REAPED)),
+  ...posedEitherWay('throwing', ...[BELLY_THROWS.sinks, BELLY_THROWS.windsUp].map(throwingHim)),
+  ...posedEitherWay('bellyOut', throwingHim(BELLY_THROWS.meets)),
+  ...posedEitherWay('thrown', ...[ANKLES_THROWN.topples, ANKLES_THROWN.held].map(thrown)),
+  ...posedEitherWay('swung', swungRound),
   ...posedEitherWay('charging', ...[CHARGES.drives, CHARGES.hits].map(charging)),
   staggering: written(during({ reel: { name: 'head-heavy', time: 0.2 } }), during({ reel: { name: 'body-heavy', time: 0.2 } })),
   ...TO_THE_FLOOR,

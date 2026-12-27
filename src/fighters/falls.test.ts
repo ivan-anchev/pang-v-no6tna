@@ -135,18 +135,22 @@ describe.each(MEN)('$name goes down', (man) => {
   });
 });
 
+/** How long a man who was thrown bounces off the floor before he comes to lie on it, in seconds. */
+const BOUNCES = 0.25;
+
 describe.each(PAIRS)('$name throws the other', (_, other) => {
-  it.each(FACINGS)('onto all of his back: it lies on the floor from the slam until he starts to get up, facing %s', (side) => {
+  it.each(FACINGS)('onto his seat or his back with the slam, and after one bounce he lies on all of it until he starts to get up, facing %s', (side) => {
     const by = other === no6tna ? 0 : 1;
     const match = matchOf(by, playing((time) => ({ presses: isAt(time, 0.3) ? ['light', 'heavy'] : [] })), nobody);
     toRound(match, by, { apart: 1, side });
     until(match, () => match.happenings.some(({ what }) => what === 'slammed'), 3);
+    expect(lowestOf(other)(/^chest|^hips/)).toBeLessThan(TOUCHES);
     const moments: Pick<Moment, 'time' | 'lowest'>[] = [];
-    for (let time = 0; time < THROWN.freeze + LIES_FOR; time += STEP) {
+    for (let time = 0; time < THROWN.freeze + BOUNCES + LIES_FOR; time += STEP) {
       match.step();
       moments.push({ time, lowest: lowestOf(other) });
     }
-    for (const { time, lowest } of moments) for (const part of [/^chest/, /^hips/]) expect(lowest(part), `${part} ${time.toFixed(2)} s after the slam`).toBeLessThan(TOUCHES);
+    expectToLieFlat(moments.filter(({ time }) => time > THROWN.freeze + BOUNCES));
   });
 });
 

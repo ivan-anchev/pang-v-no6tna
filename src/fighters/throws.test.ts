@@ -4,7 +4,7 @@ import { TOWARDS } from '../character/facing';
 import { across, type Corner } from '../fight/presence';
 import type { News } from '../match/happenings';
 import type { Match } from '../match/match';
-import { BREAKS, FREEZE, FULL_HEALTH, STEADY_AFTER, STEP, STUN, THROWN, TOGETHER_WITHIN } from '../match/rules';
+import { BREAKS, FREEZE, FULL_HEALTH, FURTHEST_APART, STEADY_AFTER, STEP, STUN, THROWN, TOGETHER_WITHIN } from '../match/rules';
 import { sideOf } from '../match/spacing';
 import { FLOOR, MEN, isAt, letPass, matchOf, nobody, playing, skipTo, toRound, until, type Plays } from './matches';
 
@@ -16,7 +16,7 @@ const IN_REACH = 1.2;
 const OUT_OF_REACH = 1.5;
 /** When he goes for one, and by when that is over whatever comes of it, in seconds. */
 const GOES = 0.3;
-const ALL_OVER = GOES + 3.2;
+const ALL_OVER = GOES + 4.2;
 
 type Script = (time: number) => Plays | undefined;
 const both = (at: number): Script => (time) => (isAt(time, at) ? { presses: ['light', 'heavy'] } : undefined);
@@ -49,8 +49,8 @@ describe.each(CORNERS)('%s', (_, corner: Corner) => {
       expect(match.health[other]).toBe(FULL_HEALTH - THROWN.damage);
       expect(match.men.map(({ isFree }) => isFree)).toEqual([true, true]);
       for (const each of [corner, other]) expect(TOWARDS[match.men[each].facing]).toBe(-sideOf(each, match.men));
-      expect(apartOf(match)).toBeGreaterThan(1);
-      expect(apartOf(match)).toBeLessThan(1.9);
+      expect(apartOf(match)).toBeGreaterThan(2.5);
+      expect(apartOf(match)).toBeLessThan(FURTHEST_APART + 0.02);
     });
 
     it('does so whichever key goes down first, if the other follows at once, and not if it takes longer', () => {
@@ -155,9 +155,9 @@ describe.each(CORNERS)('%s', (_, corner: Corner) => {
     it('can win a round with it', () => {
       const match = meet(both(GOES));
       match.health[other] = THROWN.damage - 1;
-      until(match, () => match.phase.name === 'over', 3);
+      until(match, () => match.phase.name === 'over', 4);
       expect(match.phase).toMatchObject({ how: 'knockout', winner: corner });
-      expect(match.happenings.map(({ what }) => what).slice(-2 - 1)).toEqual(['slammed', 'knocked-out', 'round-over']);
+      expect(told(match, 'slammed', 'knocked-out', 'round-over')).toEqual(['slammed', 'knocked-out', 'round-over']);
       letPass(match, 3, () => expect(match.men[other].presence.targets.flatMap(({ shape }) => shape.to).every(Number.isFinite)).toBe(true));
       expect(match.men[other].isDown).toBe(true);
       expect(match.men[corner].doing.legs).toBe('won');
@@ -167,7 +167,7 @@ describe.each(CORNERS)('%s', (_, corner: Corner) => {
       const match = meet(both(GOES));
       until(match, () => told(match, 'grabbed').length > 0, 1);
       skipTo(match, 0.3);
-      until(match, () => told(match, 'slammed').length > 0, 1.5);
+      until(match, () => told(match, 'slammed').length > 0, 3);
       expect(match.phase).toMatchObject({ name: 'over', how: 'time', winner: null });
       expect(match.health).toEqual([FULL_HEALTH, FULL_HEALTH]);
       letPass(match, 4);
@@ -176,7 +176,7 @@ describe.each(CORNERS)('%s', (_, corner: Corner) => {
 
     it('neither spends what he has smoked for on it nor does more with it, and breaks off a drag', () => {
       const match = meet((time) => ({ presses: isAt(time, 0.1) ? ['trick'] : isAt(time, 3) ? ['light', 'heavy'] : [] }), (time) => ({ presses: isAt(time, 2.8) ? ['trick'] : [] }));
-      letPass(match, 5);
+      letPass(match, 7);
       expect(match.health[other]).toBe(FULL_HEALTH - THROWN.damage);
       expect(match.charged[corner]).not.toBeNull();
       expect(match.charged[other]).toBeNull();

@@ -1,7 +1,7 @@
 import { Group, type Vector3 } from 'three';
 import type { Stirs } from '../in-the-air';
 import { Billows } from './billows';
-import { Jet } from './jet';
+import { Jet, type Puffed } from './jet';
 import { Sheet } from './sheet';
 import type { SmokeLook } from './smoke-material';
 
@@ -23,14 +23,14 @@ export class Plume {
     this.show();
   }
 
-  /** Lets go of what is breathed out in so many `seconds`: `velocity` is how it leaves the lips, which were in the first place before and are in the second now, and `strength` how much of it there is, from 0 to 1. */
-  breathe(seconds: number, lips: readonly [Vector3, Vector3], velocity: Vector3, strength: number): void {
-    if (strength === 0) {
+  /** Lets go of what is breathed out in so many `seconds`: `velocity` is how it leaves the lips, which were in the first place before and are in the second now. */
+  breathe(seconds: number, lips: readonly [Vector3, Vector3], velocity: Vector3, puffed: Puffed): void {
+    if (puffed.strength === 0) {
       this.jet.endBreath();
       this.sheet.endBreath();
       return;
     }
-    for (const mouthful of this.jet.breathe(seconds, lips, velocity, strength)) {
+    for (const mouthful of this.jet.breathe(seconds, lips, velocity, puffed)) {
       this.sheet.add(mouthful);
       this.billows.add(mouthful);
     }

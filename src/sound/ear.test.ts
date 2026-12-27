@@ -65,7 +65,7 @@ describe('what is heard as a match goes on', () => {
       toRound(match, corner, { apart });
       const ear = new Ear(() => 0);
       ear.hear(match, FRAME, [0, 0]);
-      return sounds(listen(match, 1.6, [0, 0], ear)).filter((sound) => /^(slam|fall-body|grab|shove)/.test(sound));
+      return sounds(listen(match, 4, [0, 0], ear)).filter((sound) => /^(slam|fall-body|grab|shove)/.test(sound));
     };
     const [grab, slam, ...more] = falls(['light', 'heavy'], 1.1);
     expect([grab, slam]).toEqual([expect.stringMatching(/^grab/), expect.stringMatching(/^slam/)]);

@@ -55,6 +55,24 @@ describe('what somebody who comes down raises', () => {
   });
 });
 
+describe('what somebody who slides over the paving leaves behind', () => {
+  const puffsAt = (speed: number) => {
+    const air = new Air();
+    for (let i = 0; i < 6; i++) air.scrape({ time: 0, what: 'scraped', by: 1, zone: 'chest', at: [i * 0.05, 0, 0], speed });
+    air.advance(FRAME);
+    let puffs = 0;
+    air.object.traverse((part) => {
+      if (part instanceof Mesh && part.geometry instanceof InstancedBufferGeometry && part.geometry.hasAttribute('aPuff')) puffs += part.geometry.instanceCount;
+    });
+    return puffs;
+  };
+
+  it('is dust, and more of it the faster he goes', () => {
+    expect(puffsAt(0.8)).toBeGreaterThan(5);
+    expect(puffsAt(2)).toBeGreaterThan(puffsAt(0.8));
+  });
+});
+
 describe('what a blow throws into the air', () => {
   it('a heavy one to the face throws some three times as much sweat as a light one', () => {
     const [light, heavy] = [airAfter('landed', { force: 'light' }), airAfter('landed')].map(({ drops }) => drops.length);

@@ -15,9 +15,11 @@ interface Man {
   rise: number;
   risesTo: number;
   farEnd: number;
+  isDown: boolean;
+  swings: number;
   bounds: { left: number; right: number; top: number };
 }
-const standing = (place: number): Man => ({ place, rise: 0, risesTo: 0, farEnd: place, bounds: { left: place - 0.35, right: place + 0.35, top: TALL } });
+const standing = (place: number): Man => ({ place, rise: 0, risesTo: 0, farEnd: place, isDown: false, swings: 0, bounds: { left: place - 0.35, right: place + 0.35, top: TALL } });
 
 const during = (phase: Phase, at = 0): MatchView => ({
   floor: { limit: 4, nearest: 1 }, men: [] as never, phase, round: 1, clock: 40, health: [100, 0], wins: [0, 0], inARow: [0, 0], charged: [null, null], marked: false,
@@ -65,10 +67,32 @@ describe('the camera of a match', () => {
     for (let time = 0; time < 1.2; time += 1 / pictures) {
       const share = Math.min(1, Math.max(0, (time - 0.15) / 0.8));
       const place = -0.5 + 2.1 * share;
-      men[0] = { place, rise: 1.5 * 4 * share * (1 - share), risesTo: share < 1 ? 1.5 : 0, farEnd: place, bounds: standing(place).bounds };
+      men[0] = { ...standing(place), rise: 1.5 * 4 * share * (1 - share), risesTo: share < 1 ? 1.5 : 0 };
       camera.follow(men, FIGHTING, 1 / pictures);
       men.forEach(expectWhole);
     }
+  });
+
+  it('has all of the circle a man is swung round in, and holds still over it as he goes from one side to the other', () => {
+    const [reaches, thrower] = [1.9, { ...standing(0.4), swings: 1.9 }];
+    const { camera, seen } = film([thrower, standing(1.4)]);
+    const swungAt = (angle: number) => ({ ...standing(0.4 + 1.2 * Math.cos(angle)), rise: 0.3, isDown: true });
+    let furthest = 0;
+    for (let time = 0; time < 2; time += 1 / 60) {
+      const was = camera.camera.position.x;
+      camera.follow([thrower, swungAt(time * 12)], FIGHTING, 1 / 60);
+      if (time > 1.2) furthest = Math.max(furthest, Math.abs(camera.camera.position.x - was));
+    }
+    for (const x of [0.4 - reaches, 0.4 + reaches]) expect(Math.abs(seen(x, 1).x)).toBeLessThan(1);
+    expect(furthest).toBeLessThan(0.002);
+  });
+
+  it('stays with the man on the ground when he has thrown the other out of the top of the picture', () => {
+    const [thrower, thrown] = [standing(-0.4), { ...standing(0.4), rise: 2.6, isDown: true }];
+    const { camera, seen, expectWhole } = film([thrower, standing(0.4)]);
+    for (let time = 0; time < 1; time += 1 / 60) camera.follow([thrower, thrown], FIGHTING, 1 / 60);
+    expectWhole(thrower);
+    expect(seen(0.4, 2.6 + TALL / 2).y).toBeGreaterThan(1);
   });
 
   it('moves smoothly', () => {
@@ -113,7 +137,7 @@ describe('the camera of a match', () => {
 
   it('has all of whoever has been knocked out in the picture, from when time picks up until the round is left', () => {
     for (const [winner, way] of [[0, 1], [1, -1]] as const) {
-      const [stands, lies] = [standing(-0.5 * way), { ...standing(0.6 * way), farEnd: 2.6 * way, bounds: { left: Math.min(0.75 * way, 2.6 * way), right: Math.max(0.75 * way, 2.6 * way), top: TALL } }];
+      const [stands, lies] = [standing(-0.5 * way), { ...standing(0.6 * way), farEnd: 2.6 * way, isDown: true, bounds: { left: Math.min(0.75 * way, 2.6 * way), right: Math.max(0.75 * way, 2.6 * way), top: TALL } }];
       const men: [Man, Man] = winner === 0 ? [stands, lies] : [lies, stands];
       const { camera, seen } = film(men);
       const happenings: MatchView['happenings'] = [

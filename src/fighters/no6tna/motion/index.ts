@@ -1,5 +1,5 @@
 import type { MoveSet } from '../../../character/motion/move-set';
-import { LEG_FROM_BEHIND } from '../../throws/leg-from-behind';
+import { ROUND_BY_THE_ANKLES } from '../../throws/round-by-the-ankles';
 import { DRAWN_IN, GUARD } from './guard';
 import { IDLE } from './idle';
 import { DASH_BACK, DASH_FORWARD } from './moves/dash';
@@ -36,7 +36,7 @@ export const MOVES: MoveSet = {
   heavyFromBelow: 'low',
   weight: WEIGHT,
   reels: REELS,
-  throws: LEG_FROM_BEHIND,
+  throws: ROUND_BY_THE_ANKLES,
   // The front of his shirt, on the side across from the free hand of the other man.
   heldAt: { at: [0.044, 1.418, 0.103], out: [0.15, 0.38, 0.91] },
   endings: ENDINGS,

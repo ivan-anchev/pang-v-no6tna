@@ -135,8 +135,8 @@ export class LegsLayer {
   private downUntil = 0;
   /** From when on he counts as off his feet, in the same seconds. */
   private downAfter = 0;
-  /** By when he stands where a throw leaves him, in seconds from its start, if he is in one: his hips go all over the place in between. */
-  private settlesBy: number | null = null;
+  /** From when on a throw takes him away from where he stands, and by when he stands where it leaves him, in seconds from its start, if he is in one: his hips go all over the place in between. */
+  private settles: { from: number; by: number } | null = null;
   /** When he can do something else again after that blow, in the same seconds. */
   private freeFrom = 0;
   /** Seconds since a blow that he gives way to let go of him. */
@@ -233,7 +233,7 @@ export class LegsLayer {
 
   /** How far a throw has all of him, whoever throws, from 0 to 1. Who won't get up again it never gives back. */
   get givenOver(): number {
-    if (this.settlesBy === null) return 0;
+    if (!this.settles) return 0;
     const left = this.move.duration - this.time;
     return smoothstep(0, GIVEN_OVER.in, this.time) * smoothstep(0, GIVEN_OVER.out, left);
   }
@@ -255,7 +255,7 @@ export class LegsLayer {
 
   /** How far forward his weight is, in the same metres. A man who is down still takes up the place where he will get up. */
   get whereabouts(): number {
-    if (this.settlesBy !== null) return this.standsAt + this.move.travel * smoothstep(0, this.settlesBy, this.time);
+    if (this.settles) return this.standsAt + this.move.travel * smoothstep(this.settles.from, this.settles.by, this.time);
     const gone = this.bearingIn(0).hips[2] - this.moves.guard.hips[2];
     return this.standsAt + (this.isDown ? Math.max(gone, this.move.travel) : gone);
   }
@@ -439,7 +439,7 @@ export class LegsLayer {
     const shift = standsAt - this.standsAt;
     this.room = ALL_THE_ROOM;
     this.play('throw', () => this.moves.throws.throws(back), () => shift);
-    [this.settlesBy, this.letGoFor] = [this.move.duration, GETS_GOING];
+    [this.settles, this.letGoFor] = [{ from: 0, by: this.move.duration }, GETS_GOING];
     return this.move.duration;
   }
 
@@ -448,7 +448,7 @@ export class LegsLayer {
     this.early.forget();
     this.room = ALL_THE_ROOM;
     this.play('reel', () => this.fallingIn(goesDown(nearer)));
-    [this.struckFrom, this.downAfter, this.settlesBy, this.letGoFor] = ['standing', KEEPS_HIS_FEET, floor, GETS_GOING];
+    [this.struckFrom, this.downAfter, this.settles, this.letGoFor] = ['standing', KEEPS_HIS_FEET, { from: KEEPS_HIS_FEET, by: floor }, GETS_GOING];
     return { free: this.freeFrom, over: this.move.duration };
   }
 
@@ -518,7 +518,7 @@ export class LegsLayer {
   seek(legs: AskedLegs, time: number): void {
     this.standsAt = 0;
     this.under = null;
-    this.settlesBy = null;
+    this.settles = null;
     this.current = legs === 'leap' && !this.moves.leap ? 'stand' : legs;
     this.move = this.moveFor(this.current);
     this.time = time;
@@ -738,7 +738,7 @@ export class LegsLayer {
     this.time = time;
     this.leapt = 'out';
     this.lungesUntil = null;
-    this.settlesBy = null;
+    this.settles = null;
     const to = motionOf((ahead) => this.asBlended(this.steady(this.move.sample(time + ahead), ahead)));
     // A blow decides how fast he goes, whatever he was doing.
     const speed = legs === 'reel' ? to.speed : from.speed;
