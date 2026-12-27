@@ -2,10 +2,7 @@ import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { ROSTER } from '../fighters';
 import { LONGEST_FRAME } from '../frame';
-import { across, type Corner, type Pair } from '../fight/presence';
-import { Computer } from '../match/computer';
-import { CHEEKY, PATIENT, type Temper } from '../match/skills';
-import type { Driver } from '../match/driver';
+import type { Corner } from '../fight/presence';
 import { Match } from '../match/match';
 import { AFTERMATH, HURRIES_ON, STEP } from '../match/rules';
 import { Steps } from '../match/steps';
@@ -16,11 +13,8 @@ import { Arena } from './arena';
 import { BreatherScene } from './breather';
 import { Readiness } from './readiness';
 import { MatchCamera } from './match-camera';
-import { MenuPads, menuMoveOf, type MenuMove } from './menu-keys';
-import { Person } from './players/controls';
-import { Pad } from './players/gamepad';
-import { Keyboard } from './players/keyboard';
-import { PLAYER_KEYS } from './players/keys';
+import { MenuPads, counts, menuMoveOf, type MenuMove } from './menu-keys';
+import { Players, isShortcut } from './players/players';
 import { freeSide } from './free-side';
 import { FightScreen } from './screen/fight-screen';
 import { element } from './screen/element';
@@ -31,17 +25,13 @@ import type { Setup } from './setup';
 import { towerAt } from './title/cuts';
 import { Overture } from './title/overture';
 import { TitleFilm } from './title/title-film';
+import { Unattended } from './title/unattended';
 import { Venue } from './venue';
 
-/** How each of them plays when the computer has him. */
-const TEMPERS: Pair<Temper> = [PATIENT, CHEEKY];
 /** How long the picture is dark at either end of a round, in seconds. */
 const DARK = { before: 0.4, after: HURRIES_ON.takes };
 /** How far into showing how the last round ended the result comes up, in seconds. */
 const RESULT_AFTER = 3.6;
-
-/** How long nobody has to choose anything for the film to start again, in seconds. */
-const PLAYS_AGAIN_AFTER = 50;
 
 /** The key that turns the sound off and on. */
 const MUTES = 'KeyM';
@@ -56,17 +46,17 @@ interface Standstill {
 /** What is going on. */
 type Going =
   | { on: 'opening' }
-  /** `time` is how long nobody has asked for anything. */
-  | { on: 'choosing'; time: number }
+  | { on: 'choosing' }
   | { on: 'fighting'; standstill: Standstill | null }
-  | { on: 'result'; overlay: Overlay };
+  /** `time` is how long it has been up. */
+  | { on: 'result'; overlay: Overlay; time: number };
 
 /** The whole game, from the first screen to the last: it takes players' keys, lets the match go by in its steps, and shows it. */
 export class Game {
   private readonly timer = new Timer();
-  private readonly keyboards = [new Keyboard(PLAYER_KEYS[0]), new Keyboard(PLAYER_KEYS[1])] as const;
-  private readonly pads = [0, 1].map((number) => new Pad(() => navigator.getGamepads()[number])) as [Pad, Pad];
+  private readonly players = new Players(() => navigator.getGamepads());
   private readonly menuPads = new MenuPads();
+  private readonly unattended = new Unattended(window);
   private readonly setup: Setup = { players: 'one', strength: 'medium', plays: 0 };
   private readonly first: FirstScreen;
   private readonly fight: FightScreen;
@@ -123,7 +113,8 @@ export class Game {
     this.arena.showFight(this.match, 0, 0);
     this.film.rest();
     this.first.goToStart();
-    this.going = { on: 'choosing', time: 0 };
+    this.unattended.isSeenTo();
+    this.going = { on: 'choosing' };
     this.screen.show('first', this.first.node);
   }
 
@@ -136,7 +127,6 @@ export class Game {
   }
 
   private beginFight(): void {
-    this.letGoOfKeys();
     this.going = { on: 'fighting', standstill: null };
     this.steps = new Steps();
     this.hasCut = true;
@@ -147,29 +137,13 @@ export class Game {
   private newMatch(opens?: 'entrances'): Match {
     this.shownRound = 0;
     this.breather.startOver();
-    return new Match(this.figures, this.players(), this.arena.floor, opens);
+    return new Match(this.figures, this.players.sitDown(this.setup), this.arena.floor, opens);
   }
 
   private skipEntrances(): void {
     if (this.match.phase.name !== 'entering') return;
     this.match.skipEntrances();
     this.takePlaces();
-    this.letGoOfKeys();
-  }
-
-  /** Nothing that was pressed before counts any more. */
-  private letGoOfKeys(): void {
-    for (const keyboard of this.keyboards) keyboard.letGo();
-    for (const pad of this.pads) pad.takePresses();
-  }
-
-  /** Who plays each man. Alone, a player has both halves of the keyboard and either gamepad. */
-  private players(): Pair<Driver> {
-    const { players, plays, strength } = this.setup;
-    const [one, other]: Pair<Driver> = players === 'two'
-      ? [new Person([this.keyboards[0], this.pads[0]]), new Person([this.keyboards[1], this.pads[1]])]
-      : [new Person([...this.keyboards, ...this.pads]), new Computer(strength, TEMPERS[across(plays)], Math.floor(Math.random() * 2 ** 32))];
-    return plays === 0 ? [one, other] : [other, one];
   }
 
   private get figures() {
@@ -180,9 +154,11 @@ export class Game {
     if (this.venue.isBehind) return;
     this.timer.update(now);
     const seconds = Math.min(this.timer.getDelta(), LONGEST_FRAME);
-    for (const pad of this.pads) pad.look(now);
+    this.players.look(now);
     for (const move of this.menuPads.look(navigator.getGamepads())) this.hearMenu(move);
+    if (!this.isFought || !this.match.takesOrders) this.players.waitForOrders(now);
     this.goOn(seconds);
+    this.screen.askForSound(this.players.useAPad && this.sound.waitsForAKey);
     const { camera } = this.camera;
     this.venue.wetPillar(this.breather.wet);
     this.arena.take(camera, this.breather.now?.lit ?? { along: this.middle }, this.moment);
@@ -192,8 +168,12 @@ export class Game {
   /** What it would meet if the picture got better or worse now. */
   private get moment(): Moment {
     if (this.hasCut) return 'cut';
-    const isFightOn = this.going.on === 'fighting' && !this.going.standstill;
-    return isFightOn && this.match.men.some(({ isFree }) => !isFree) ? 'fighting' : 'calm';
+    return this.isFought && this.match.men.some(({ isFree }) => !isFree) ? 'fighting' : 'calm';
+  }
+
+  /** Whether the match goes on, and isn't only looked at. */
+  private get isFought(): boolean {
+    return this.going.on === 'fighting' && !this.going.standstill;
   }
 
   /** What the light is on, in metres along the stage. */
@@ -213,8 +193,7 @@ export class Game {
       case 'choosing':
         this.idle(seconds);
         this.camera.film(this.film.shot);
-        going.time += seconds;
-        if (going.time > PLAYS_AGAIN_AFTER) this.openWithFilm();
+        if (this.unattended.pass(seconds)) this.openWithFilm();
         break;
       case 'fighting':
         if (going.standstill) {
@@ -226,6 +205,7 @@ export class Game {
         if (this.match.phase.name === 'over' && this.isDecided && this.match.phase.time > RESULT_AFTER) this.showResult();
         break;
       case 'result':
+        going.time += seconds;
         this.play(seconds);
     }
   }
@@ -263,7 +243,7 @@ export class Game {
     this.screen.darken(this.darkness());
   }
 
-  /** One of them has walked off for a moment, or is back. Nothing that was pressed meanwhile counts. */
+  /** One of them has walked off for a moment, or is back. */
   private showBreather(seconds: number): void {
     const wasOn = this.breather.now !== null;
     if (this.breather.follow(this.match.breather, () => this.camera.side)) {
@@ -271,7 +251,6 @@ export class Game {
       this.arena.settle();
     }
     if (wasOn) this.sound.hearAside(this.breather, seconds);
-    if (wasOn && !this.breather.now) this.letGoOfKeys();
   }
 
   /** A new round has put both back in their places in one jump. */
@@ -300,7 +279,7 @@ export class Game {
     const { phase, wins } = this.match;
     if (phase.name !== 'over' || phase.winner === null) return;
     const overlay = resultScreen(ROSTER, phase.winner, wins, freeSide(this.match, phase.winner), () => this.rematch(), () => this.leaveMatch());
-    this.going = { on: 'result', overlay };
+    this.going = { on: 'result', overlay, time: 0 };
     this.screen.show('result', overlay.node);
   }
 
@@ -334,10 +313,11 @@ export class Game {
     const { going } = this;
     if (going.on === 'opening') return this.toFirstScreen();
     if (going.on === 'choosing') {
-      going.time = 0;
+      this.unattended.isSeenTo();
       this.first.move(move);
-    } else if (going.on === 'result') going.overlay.move(move);
-    else if (!going.standstill) {
+    } else if (going.on === 'result') {
+      if (counts(move, going.time)) going.overlay.move(move);
+    } else if (!going.standstill) {
       if (move === 'back') this.pause();
       else this.skipWhatIsShown();
     } else if (!going.standstill.isOver) going.standstill.overlay.move(move);
@@ -363,12 +343,11 @@ export class Game {
 
   private listen(): void {
     const hear = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const type = event.type as 'keydown' | 'keyup';
-      const isHis = this.keyboards.map((keyboard) => keyboard.hear(type, event.code, event.timeStamp)).includes(true);
+      const isTheirs = this.players.hear(event);
+      if (isShortcut(event)) return;
       const move = menuMoveOf(event.code);
-      if (isHis || move) event.preventDefault();
-      if (type !== 'keydown' || event.repeat) return;
+      if (isTheirs || move) event.preventDefault();
+      if (event.type !== 'keydown' || event.repeat) return;
       if (event.code === MUTES) return this.turnSoundOffOrOn();
       if (move) this.hearMenu(move);
       else this.skip();
@@ -376,7 +355,7 @@ export class Game {
     addEventListener('keydown', hear);
     addEventListener('keyup', hear);
     addEventListener('pointerdown', () => this.skip());
-    addEventListener('blur', () => this.keyboards.forEach((keyboard) => keyboard.letGo()));
+    addEventListener('blur', () => this.players.letGo());
     document.addEventListener('visibilitychange', () => document.hidden && this.pause());
   }
 }

@@ -12,10 +12,10 @@ const TOGETHER_WITHIN = 0.4;
 export class Keyboard implements Controls {
   /** Keys that are down, in the order they went. */
   private readonly down = new Set<string>();
-  /** Which of those nobody has asked about yet, and which came up again before anybody did. They stay down until then: with few pictures a second, a short tap can fall between two. */
-  private readonly unasked = new Set<string>();
+  /** Which of those nobody has asked about yet, with when they went in milliseconds, and which came up again before anybody did. They stay down until then: with few pictures a second, a short tap can fall between two. */
+  private readonly unasked = new Map<string, number>();
   private readonly tapped = new Set<string>();
-  private pressed: Orders['presses'][number][] = [];
+  private pressed: { press: Orders['presses'][number]; at: number }[] = [];
   private readonly walked = new DoubleTap();
   private readonly breather: Chord;
   private readonly walks: ReadonlyMap<string, Facing>;
@@ -27,23 +27,25 @@ export class Keyboard implements Controls {
     this.presses = new Map((Object.entries(keys.press) as [Press, string][]).map(([press, code]) => [code, press]));
   }
 
-  /** Hears a key go down or come up, `at` so many milliseconds. Returns whether it is one of his. */
-  hear(type: 'keydown' | 'keyup', code: string, at: number): boolean {
+  /** Hears a key go down or come up, `at` so many milliseconds. One that `repeats` has been down all along, whatever has been made of that. Returns whether it is one of his. */
+  hear(type: 'keydown' | 'keyup', code: string, at: number, repeats = false): boolean {
     const press = this.presses.get(code);
     const isHis = press !== undefined || this.walks.has(code) || code === this.keys.crouch;
     if (isHis && type === 'keyup') this.comeUp(code);
+    if (isHis && repeats) this.down.add(code);
+    if (repeats) return isHis;
     if (isHis && type === 'keydown') this.goDown(code, press, at);
-    if (this.breather.hear(type, code, at)) this.pressed.push('breather');
+    if (this.breather.hear(type, code, at)) this.pressed.push({ press: 'breather', at });
     return isHis;
   }
 
   private goDown(code: string, press: Press | undefined, at: number): void {
     if (this.down.has(code) && !this.tapped.delete(code)) return;
     this.down.add(code);
-    this.unasked.add(code);
+    this.unasked.set(code, at);
     const way = this.walks.get(code);
-    if (press) this.pressed.push(press);
-    if (way && this.walked.hear(way, at)) this.pressed.push(`dash-${way}`);
+    if (press) this.pressed.push({ press, at });
+    if (way && this.walked.hear(way, at)) this.pressed.push({ press: `dash-${way}`, at });
   }
 
   private comeUp(code: string): void {
@@ -66,8 +68,17 @@ export class Keyboard implements Controls {
   }
 
   takePresses(): Orders['presses'] {
-    for (const code of this.tapped) this.down.delete(code);
-    for (const each of [this.unasked, this.tapped]) each.clear();
-    return this.pressed.splice(0);
+    const presses = this.pressed.map(({ press }) => press);
+    this.forget(Infinity);
+    return presses;
+  }
+
+  forget(before: number): void {
+    this.pressed = this.pressed.filter(({ at }) => at >= before);
+    for (const [code, at] of this.unasked) {
+      if (at >= before) continue;
+      this.unasked.delete(code);
+      if (this.tapped.delete(code)) this.down.delete(code);
+    }
   }
 }

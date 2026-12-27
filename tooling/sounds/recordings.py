@@ -12,5 +12,5 @@ def address_of(name):
 
 
 def credit_of(name):
-    """What to write down of whoever made it."""
-    return {key: RECORDINGS[name][key] for key in ('title', 'author', 'source')}
+    """What to write down of whoever made it, and what else is known of where it is."""
+    return {key: value for key, value in RECORDINGS[name].items() if key != 'split'}
