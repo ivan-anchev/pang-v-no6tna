@@ -39,13 +39,15 @@ export function draw(layers: readonly Layer[], { yaw, pitch }: From, { middle, h
   // Whose corner each pixel has, of him and of his clothes: its layer's number and its own.
   const [ofHim, ofCloth] = [new Uint32Array(size * size), new Uint32Array(size * size)];
   const towards = facing(yaw, pitch);
+  const [, [, up], [, out]] = towards;
+  const height = (pixel: number, depth: number) => middle[1] + (half - Math.floor(pixel / size) * grain) * up + depth * out;
   layers.forEach((layer, number) => {
     const { positions, indices, setBack } = layer;
     const [across, down, near] = projected(positions, towards, middle, half, grain);
     const [outermost, corners] = layer.as === 'him' ? [him, ofHim] : [cloth, ofCloth];
     eachPixel(size, indices, across, down, near, (pixel, depth, corner, outside, slopeAcross, slopeDown) => {
       // Only cloth has an inside to be seen, and nothing is seen below the floor.
-      if ((layer.as !== 'clothes' && !outside) || positions[corner * 3 + 1]! < 0) return;
+      if ((layer.as !== 'clothes' && !outside) || height(pixel, depth) < 0) return;
       if (outside && layer.as !== 'in the way' && depth > outermost[pixel]!) {
         outermost[pixel] = depth;
         corners[pixel] = number * LAYER + corner;
