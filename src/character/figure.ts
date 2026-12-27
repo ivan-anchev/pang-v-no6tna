@@ -131,6 +131,9 @@ const HOLDS_BACK = { share: 1, atOnce: { fist: 0.012, leg: 0.025, knee: 0.025, s
 /** How much further into a heavy that nothing stops he gets meanwhile, in seconds. */
 const RUNS_ON: Record<Thrown['with'], number> = { fist: 0.003, leg: 0.005, knee: 0.006, shoulder: 0.01 };
 
+/** A knee comes with all of him going up behind it: for as long as it holds them both, a picture has it go on so far at the most, and take so long for most of that and to be back at where he is, in seconds. */
+const DRIVES_THROUGH = { most: 0.16, takes: 0.16 };
+
 /** How long a heavy that nothing stops takes to be up to its pace again after it has held them both, in seconds: it stays on the other man until that one is out of its way. */
 const PRESSES_ON = 0.16;
 
@@ -194,6 +197,8 @@ export class Figure implements Combatant, Holdable, Touchable {
   /** Whether his skeleton is as a picture has him, and how far that has him going in with his other shoulder, from 0 to 1. */
   private isDrawn = false;
   private overHisOther = 0;
+  /** How far a picture has him further on in a blow than he is, in seconds: his knee doesn't hang still where it lands. */
+  private drivenOn = 0;
   /** How he is posed, for as long. */
   private isPosed: Pose | null = null;
 
@@ -252,13 +257,13 @@ export class Figure implements Combatant, Holdable, Touchable {
   /** Has his skeleton as a picture shows him, until he is `backInTheFight`. */
   forThePicture(): void {
     this.isDrawn = true;
-    this.posed = false;
+    [this.posed, this.isPosed] = [false, null];
   }
 
   /** What a picture made of him is gone: his skeleton is as he is in the fight. */
   backInTheFight(): void {
     this.isDrawn = false;
-    this.posed = false;
+    [this.posed, this.isPosed] = [false, null];
   }
 
   /** Whether a blow holds him now. */
@@ -416,8 +421,12 @@ export class Figure implements Combatant, Holdable, Touchable {
   }
 
   get pose(): Pose {
-    this.isPosed ??= this.acting?.pose ?? this.animator.pose(this.foresees);
+    this.isPosed ??= this.acting?.pose ?? this.animator.pose(this.foresees + (this.isDrawn && this.isKneeing ? this.drivenOn : 0));
     return this.isPosed;
+  }
+
+  private get isKneeing(): boolean {
+    return this.animator.special?.strikesWith === 'knee';
   }
 
   /** Whether he would do something else at once if it were asked of him. In the middle of a blow, a jump or his trick he wouldn't. */
@@ -753,7 +762,7 @@ export class Figure implements Combatant, Holdable, Touchable {
   /** Puts him at an exact moment, where he was put. */
   seek(moment: Moment): void {
     this.animator.seek(moment);
-    [this.givesWay, this.taken, this.overHisOther] = [null, null, 0];
+    [this.givesWay, this.taken, this.overHisOther, this.drivenOn] = [null, null, 0, 0];
     this.lungs.clear();
     this.hurtBy = moment.reel ? sufferedIn(moment.reel) : null;
     this.hasMoved();
@@ -768,6 +777,7 @@ export class Figure implements Combatant, Holdable, Touchable {
     this.doWhatWasPressed(seconds);
     this.hasMoved();
     this.overHisOther = this.overHisOtherIn(seconds);
+    this.drivenOn *= Math.exp(-seconds / DRIVES_THROUGH.takes);
     this.lungs.follow(this.pose);
   }
 
@@ -841,7 +851,10 @@ export class Figure implements Combatant, Holdable, Touchable {
       const { from, metres } = this.givesWay;
       // All of a blow is in how he starts: the further he has gone, the slower he goes on.
       this.animator.give(seconds * (this.animator.leftToFold ?? Math.max(0, 1 - this.headAt.distanceTo(from) / metres)));
-    } else this.animator.lean(seconds);
+    } else {
+      this.animator.lean(seconds);
+      if (this.isKneeing) this.drivenOn += (DRIVES_THROUGH.most - this.drivenOn) * (1 - Math.exp(-seconds / DRIVES_THROUGH.takes));
+    }
     this.hasMoved();
   }
 
