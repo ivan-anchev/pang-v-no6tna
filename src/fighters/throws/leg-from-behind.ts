@@ -40,6 +40,8 @@ const THROWS: readonly Key[] = [
   { time: BEHIND, pose: { hips: [0.29, 1.092, 0.7], hipsTurn: [-0.238, -0.174, 0.542], footR: [0.326, 0, 0.522], footTurnR: [0.3, -0.35, 0], torsoTurn: [0.24, 0.314, -0.298], kick: [0, 1, 0], wristL: [0.575, 1.305, 0.972], elbowL: [-0.204, -0.121, -0.034] } },
   // Back it comes with that leg on it, and his own weight goes on over him.
   { time: REAPED, pose: { hips: [0.373, 1.072, 0.701], hipsTurn: [0.393, -0.562, 0.038], footR: [0.263, 0.406, -0.013], footTurnR: [0.3, -0.5, 0], torsoTurn: [0.142, 0.359, -0.186], upperArmR: [0.829, 2.851, 0.492], forearmR: [0.7, 0, 0], kick: [0, 1, 0], wristL: [0.429, 1.268, 1.401], face: [1, 0, 0], elbowL: [-0.043, -0.059, -0.352] } },
+  // His cigarette goes round the other's head as that one falls away under it.
+  { time: 0.47, pose: { wristL: [0.42, 1.36, 1.2] } },
   // The leg that took his comes down again at once, and he bends over him as he goes.
   { time: LETS_GO, pose: { hips: [0.257, 0.996, 0.666], hipsTurn: [0.359, -0.196, 0.204], footR: [0.557, 0.203, 0.027], footTurnR: [0.3, -0.6, 0], torsoTurn: [-0.185, 0.189, -0.185], upperArmR: [1.638, -0.866, 1.29], forearmR: [0.4, 0, 0], kick: [0, 0.5, 0], wristL: [0.096, 1.265, 1.267], elbowL: [0.259, -0.054, -0.599] } },
   { time: 0.6, pose: { elbowL: [0.943, -1.165, 0.05], hips: [0.265, 0.938, 0.599], footR: [0.31, 0, 0.2], footTurnR: [0.17, -0.74, 0], kick: [0, 0, 0] } },

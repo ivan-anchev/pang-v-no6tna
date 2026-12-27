@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { across, type Corner } from '../fight/presence';
-import { nearness } from '../geometry/capsule';
+import { BIND_JOINTS, bindHandFrame } from '../character/rig/skeleton';
+import { nearness, type Capsule } from '../geometry/capsule';
 import type { Match } from '../match/match';
 import { STEP } from '../match/rules';
 import { ballOf, slides } from './soles';
@@ -32,6 +33,13 @@ const LOOKS = Math.round(1 / 120 / STEP);
 
 /** How long after that one's back has hit the floor there is still something to see, in seconds. */
 const LIES_THERE = 0.3;
+
+/** Both his hands from the wrist to the knuckles, which are too small to be hit and so no part of his flesh. */
+const handsOf = (man: Man): Capsule[] => (['L', 'R'] as const).map((side) => {
+  const wrist = BIND_JOINTS[`hand${side}`];
+  const knuckles = new Vector3(...wrist).addScaledVector(bindHandFrame(side).out, 0.09).toArray();
+  return { from: man.onStage(`hand${side}`, wrist), to: man.onStage(`hand${side}`, knuckles), fromRadius: 0.035, toRadius: 0.04 };
+});
 
 const has = (match: Match, what: string) => match.happenings.some((news) => news.what === what);
 
@@ -96,6 +104,15 @@ describe.each(CORNERS)('%s throws the other man', (_, corner: Corner) => {
             expect(time - since.get(what)!, `${what} by ${by.toFixed(3)} m after ${time.toFixed(3)} s`).toBeLessThan(ARM.test(mine) && ARM.test(its) ? FLIES_PAST : 0);
           }));
           for (const what of since.keys()) if (!through.has(what)) since.delete(what);
+        });
+      });
+
+      it('without a hand going into the head of the other', () => {
+        watch(grab(), (time) => {
+          for (const [man, other] of [[thrower, thrown], [thrown, thrower]] as const) {
+            const heads = bareFlesh(other, (bone) => bone === 'head');
+            for (const hand of handsOf(man)) for (const head of heads) expect(-nearness(hand, head).apart, `after ${time.toFixed(3)} s`).toBeLessThan(GIVES);
+          }
         });
       });
 

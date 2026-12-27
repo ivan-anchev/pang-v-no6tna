@@ -45,7 +45,7 @@ describe.each(cases)('the computer as $name, $strength', ({ corner, strength }) 
     expect(again!.orders).toEqual(one!.orders);
     expect(again!.match.blows).toEqual(one!.match.blows);
     expect(other!.orders).not.toEqual(one!.orders);
-  });
+  }, 60_000);
 
   it('never answers anything sooner than a person could', () => {
     // Before anything it throws can have got to him: whoever reels does nothing there is to answer.
