@@ -28,7 +28,8 @@ function toPocket(x: number, y: number): number {
   const [dx, dy] = [x1 - x0, y1 - y0];
   const long = Math.hypot(dx, dy);
   const up = ((x - x0) * dx + (y - y0) * dy) / long;
-  return up > 0 && up < long ? ((x - x0) * dy - (y - y0) * dx) / long : 1;
+  const [beside, past] = [((x - x0) * dy - (y - y0) * dx) / long, Math.max(-up, up - long, 0)];
+  return Math.hypot(beside, past) * (Math.sign(beside) || 1);
 }
 
 const inTheMiddle = (x: number) => smoothstep(0.09, 0.04, Math.abs(x));

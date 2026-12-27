@@ -111,6 +111,12 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
     return pressedByFloor(look.carry ? look.carry(resting, float(at.sub(first)).div(pointsPerStrand - 1), frame) : resting);
   };
   const now = (at: Node<'uint'>) => placed(at, 'now');
+  // What hangs free turns as it swings, and the side of it that faces the sun with it.
+  const facing = () => {
+    const [resting, outwards] = [lines.position(point, face.now), lines.normal(point)];
+    if (!look.carry || !look.hangsFree) return outwards;
+    return look.carry(resting.add(outwards), along, 'now').sub(look.carry(resting, along, 'now'));
+  };
   const next = select(step.equal(uint(pointsPerStrand - 1)), point, point.add(uint(1)));
   const before = select(step.equal(uint(0)), point, point.sub(uint(1)));
 
@@ -136,7 +142,7 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
   const opacity = varying(max(min(1, width.mul(look.cover).div(shown).add(kept)), faintest).mul(onSky.mul(0.7).add(1)).min(1));
   const fibre: Fibre = {
     tangent: normalize(varying(tangent)),
-    massNormal: normalize(varying(mat3(modelViewMatrix).mul(lines.normal(point)))),
+    massNormal: normalize(varying(mat3(modelViewMatrix).mul(facing()))),
     side: varying(edge),
     along: varying(along),
     shade: varying(mix(strand.shade, 0.6, merged.mul(0.6))),

@@ -10,7 +10,7 @@ import type { Fabric } from '../../../character/materials/fabric';
 import { PoseProximity } from '../../../character/rig/pose-proximity';
 import type { Rig } from '../../../character/rig/rig';
 import { UNDER_CLOTHES } from '../body/build';
-import { SLEEVE_LEAN } from '../outfit/t-shirt';
+import { SLEEVE_LEAN } from '../outfit/sleeves';
 import type { Parts } from '../parts';
 import { wornGarments } from './worn';
 

@@ -19,7 +19,7 @@ const DEFINITION = 1.4;
 const SLIMMER = 0.1;
 
 /** In the video they fall away from his neck, and a shirt shows it: on square ones it stands up like a pad. */
-const SHOULDERS = { lower: 0.28, flatter: 0.32 };
+const SHOULDERS = { lower: 0.28, flatter: 0.65 };
 
 let made: StandingBody | undefined;
 

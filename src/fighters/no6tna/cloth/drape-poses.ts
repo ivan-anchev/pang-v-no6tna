@@ -88,6 +88,8 @@ const ON_HIS_BACK = {
   lying: floored(0.07),
   rockingBack: floored(0.36),
   sitting: floored(GETS_UP.sits),
+  /** One knee going down: the shirt that lay in his lap falls straight again. */
+  comingUp: floored(0.61),
   squatting: floored(GETS_UP.squats),
 } satisfies Record<string, Partial<Moment>>;
 

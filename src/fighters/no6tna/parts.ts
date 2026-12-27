@@ -1,5 +1,5 @@
 import { withCoarse, type BuiltParts } from '../../character/build/parts';
-import { buildShoe } from '../../character/outfit/shoes';
+import { buildShoe, type ShoeFit } from '../../character/outfit/shoes';
 import { buildGarment } from '../../character/outfit/garment';
 import { hangingIn } from '../../character/cloth/worn-garment';
 import { thinOut } from '../../character/outfit/thinned';
@@ -13,7 +13,8 @@ import { T_SHIRT } from './outfit/t-shirt';
 import { buildBracelet } from './props/bracelet';
 import { buildFrame, buildLenses } from './props/sunglasses';
 
-const shoe = (...[side, piece]: Parameters<typeof buildShoe>) => buildShoe(side, piece, { long: 0.95, forward: 0.013 });
+const SHOE_FIT: ShoeFit = { long: 0.95, forward: 0.013 };
+const shoe = (...[side, piece]: Parameters<typeof buildShoe>) => buildShoe(side, piece, SHOE_FIT);
 
 export const PART_BUILDERS = {
   hands: () => standingBody().hands,
@@ -21,7 +22,7 @@ export const PART_BUILDERS = {
   shirt: () => buildGarment(T_SHIRT),
   shorts: () => buildGarment(SHORTS),
   ...DRAPE_BUILDERS,
-  socks: () => withCoarse(buildSocks(standingBody(), SOCK_TOP), 0.006),
+  socks: () => withCoarse(buildSocks(standingBody(), SOCK_TOP, SHOE_FIT), 0.006),
   shoeUpperL: () => withCoarse(shoe('L', 'upper'), 0.0055),
   shoeUpperR: () => withCoarse(shoe('R', 'upper'), 0.0055),
   shoeMidsoleL: () => withCoarse(shoe('L', 'midsole'), 0.0055),
