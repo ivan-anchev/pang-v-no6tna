@@ -32,6 +32,14 @@ function inTheAirAfter(happenings: readonly Happening[]): number {
 
 const blow = (zone: Blow['zone'], guarded: boolean): Blow => ({ by: 0, on: 1, zone, force: 'heavy', height: 'high', at: [0.4, 1.4, 0], way: [1, 0, 0], damage: 12, guarded, inARow: 1, held: 0.2, big: false, charged: true });
 
+it('a throw raises dust once, where his back meets the floor, and shakes nothing off him', () => {
+  const back = { time: 1, what: 'hit-the-floor', by: 1, zone: 'chest', at: [0.4, 0.12, 0], speed: 5 } as const;
+  const { force, height, inARow, big, charged, guarded, ...slam } = blow('chest', false);
+  const alone = inTheAirAfter([back]);
+  expect(alone).toBeGreaterThan(0);
+  expect(inTheAirAfter([back, { time: 1, what: 'slammed', ...slam }])).toBe(alone);
+});
+
 describe.each(['head', 'chest'] as const)('a charged blow to the %s', (zone) => {
   it.each([['landed', false], ['guarded', true]] as const)('that is %s throws no more sweat, lint and dust into the air than any other', (what, guarded) => {
     const lands = { time: 1, what, ...blow(zone, guarded) };
