@@ -714,8 +714,8 @@ export class Figure implements Combatant, Holdable {
     const onGuard = effect.kind === 'guards';
     this.givesWay = { from: this.headAt, metres: GIVES_WAY[force] * (onGuard ? GUARDED : 1), onGuard };
     const blow = { zone, force, height, way: this.asHisPosesSee(way) };
-    const back = 'back' in effect && effect.back !== undefined ? effect.back / this.skeleton.stature : undefined;
-    this.animator.take(blow, effect, back);
+    const back = 'sends' in effect ? effect.sends : 'back' in effect ? effect.back : undefined;
+    this.animator.take(blow, effect, back && back / this.skeleton.stature);
     this.hurtBy = onGuard ? null : { zone, force, way: this.asHeFeels(way), ago: 0, isOut: effect.kind === 'beaten' };
     this.hasMoved();
   }

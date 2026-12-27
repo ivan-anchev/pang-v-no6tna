@@ -9,10 +9,10 @@ export type Effect =
   | { kind: 'guards'; stun: number; back?: number; behind?: number }
   /** It hurts him and doesn't stop him: he goes on with what he was at. */
   | { kind: 'shrugs' }
-  /** He goes down, whatever it was, and gets up again. */
-  | { kind: 'falls' }
-  /** He goes down and stays there. */
-  | { kind: 'beaten' };
+  /** He goes down, whatever it was, and gets up again. One that `sends` him flying carries him so many metres through the air first. */
+  | { kind: 'falls'; sends?: number }
+  /** The same, and he stays there. */
+  | { kind: 'beaten'; sends?: number };
 
 /** What a hit comes to. It holds both of them for `held` seconds where it lands. */
 export type Verdict = Effect & { held: number };

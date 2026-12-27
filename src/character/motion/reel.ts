@@ -1,8 +1,10 @@
+import { MathUtils } from 'three';
 import type { Effect } from '../../fight/exchange';
 import { isFromBelow, type Force, type Height, type Zone } from '../../fight/presence';
 import type { Vec3 } from '../../geometry/sdf';
 import { add } from '../../geometry/vec';
 import type { Channel, PartialPose, Pose } from '../rig/pose';
+import { movedForward } from '../rig/pose-space';
 import type { Stance } from './act';
 import { footsteps, type Course } from './courses';
 import { guardOnChest } from './thrown-leg';
@@ -41,8 +43,8 @@ export interface Reeling extends Move, Down {}
 export interface Reel {
   /** How far it throws him back, in metres. */
   push: number;
-  /** All of him, from the blow until he is back as he was, `travel` metres further on. `way` is the way the blow was going, and `rise` how high off the floor he was, in metres. */
-  create: (travel: number, way: Vec3, rise: number) => Reeling;
+  /** All of him, from the blow until he is back as he was, `travel` metres further on. `way` is the way the blow was going, `rise` how high off the floor he was, in metres, and `flies` whether it lifts him off it himself. */
+  create: (travel: number, way: Vec3, rise: number, flies?: boolean) => Reeling;
 }
 
 /** On his feet, and down. A fall is the same from either. */
@@ -56,8 +58,10 @@ const KNOCKED_OUT_BY = { head: 'knockout-high', chest: 'knockout-body', belly: '
 /** A light blow has too little behind it to throw a man who falls from it: he goes this share of the way, and drops where he is. */
 const DROPS = 0.2;
 const dropping = (reel: Reel): Reel => ({ ...reel, push: reel.push * DROPS });
+const flying = ({ push, create }: Reel): Reel => ({ push, create: (travel, way, rise) => create(travel, way, rise, true) });
 
 export function reelFrom(reels: Reels, blow: Blow, stance: Stance, effect: Effect): Reel {
+  if ('sends' in effect) return flying(reels[effect.kind === 'beaten' ? 'knockout-aloft' : 'aloft']);
   const falls = fallFrom(reels, blow, stance, effect.kind);
   if (falls) return blow.force === 'light' ? dropping(falls) : falls;
   const { zone, force } = blow;
@@ -112,6 +116,15 @@ export function fromLower(fall: Reeling, standing: number, lower: number): Reeli
     return { ...pose, hips: add(pose.hips, down), wristL: add(pose.wristL, down) };
   } };
 }
+
+/** How long a man who comes down on his back at full speed slides on over the stone, in seconds. */
+const SLIDES_FOR = 0.32;
+
+/** The same fall for a man who goes on for so many `metres` over the floor from when he hits it, at `down`. */
+export const slidingOn = (fall: Reeling, down: number, metres: number): Reeling => ({
+  ...fall, travel: fall.travel + metres,
+  sample: (time) => movedForward(fall.sample(time), metres * (1 - (1 - MathUtils.clamp((time - down) / SLIDES_FOR, 0, 1)) ** 2)),
+});
 
 /** What a blow of full strength adds to how he stands: one straight at him, one going to his left, and one from above. One the other way does the opposite. */
 export interface Knock {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FACINGS, TOWARDS, type Facing } from '../character/facing';
 import { REELS_FROM_IT, type Effect } from '../fight/exchange';
 import type { Hit } from '../fight/referee';
-import { STEP, THROWN } from '../match/rules';
+import { RUN_OVER, STEP, THROWN } from '../match/rules';
 import { isAt, matchOf, nobody, playing, toRound, until } from './matches';
 import { FRAME, NEAREST, bareFlesh, no6tna, standUp, xiaoPang, type Man } from './men';
 
@@ -20,9 +20,12 @@ interface Falls {
 const FALLS = {
   'swept': { rising: 0, blow: { zone: 'legs', force: 'heavy' } },
   'knocked down on his feet': { rising: 0, blow: { zone: 'head', force: 'heavy' }, effect: { kind: 'falls' } },
+  'sent flying': { rising: 0, blow: { zone: 'chest', force: 'heavy' }, effect: { kind: 'falls', sends: RUN_OVER.sends } },
   'hit in the air': { rising: 0.25, blow: { zone: 'head', force: 'heavy' } },
   'hit in the air just before he lands': { rising: 0.5, blow: { zone: 'chest', force: 'light' } },
 } as const satisfies Record<string, Falls>;
+/** Only Xiao Pang runs a man over, so nobody does it to him. */
+const fallsOf = (man: Man): (keyof typeof FALLS)[] => (Object.keys(FALLS) as (keyof typeof FALLS)[]).filter((name) => name !== 'sent flying' || man === no6tna);
 
 /** One moment of a fall, with him where he is. */
 interface Moment {
@@ -80,7 +83,7 @@ function expectToLieFlat(moments: Pick<Moment, 'time' | 'lowest'>[]): void {
 
 describe.each(MEN)('$name goes down', (man) => {
   describe.each(FACINGS)('facing %s', (facing) => {
-    it.each(Object.keys(FALLS) as (keyof typeof FALLS)[])('%s: lies on his back and gets up, never through the floor, his knees bending the right way', (name) => {
+    it.each(fallsOf(man))('%s: lies on his back and gets up, never through the floor, his knees bending the right way', (name) => {
       for (const across of [-0.7, 0, 0.7]) {
         const moments = fall(man, facing, FALLS[name], across);
         expect(Math.min(...moments.map(({ lowest }) => lowest(/./)))).toBeGreaterThan(-GIVES);
@@ -90,7 +93,7 @@ describe.each(MEN)('$name goes down', (man) => {
       }
     });
 
-    it.each(Object.keys(FALLS) as (keyof typeof FALLS)[])('%s: has something on the floor all the way from there to his feet, as if nothing held him up but that', (name) => {
+    it.each(fallsOf(man))('%s: has something on the floor all the way from there to his feet, as if nothing held him up but that', (name) => {
       for (const across of [-0.7, 0, 0.7]) {
         const moments = fall(man, facing, FALLS[name], across);
         const lies = moments.findIndex(({ lowest, rise }) => rise < -0.6 && lowest(/^(chest|hips)/) < TOUCHES);
@@ -98,7 +101,7 @@ describe.each(MEN)('$name goes down', (man) => {
       }
     });
 
-    it.each(Object.keys(FALLS) as (keyof typeof FALLS)[])('%s: has all of his back and his seat on the floor at once, and leaves them there until he starts to get up', (name) => {
+    it.each(fallsOf(man))('%s: has all of his back and his seat on the floor at once, and leaves them there until he starts to get up', (name) => {
       for (const across of [-0.7, 0, 0.7]) {
         const moments = fall(man, facing, FALLS[name], across);
         expectToLieFlat(moments.slice(moments.findIndex(({ lowest }) => lowest(/^chest/) < TOUCHES)));
@@ -110,6 +113,26 @@ describe.each(MEN)('$name goes down', (man) => {
       expect(Math.max(...moments.map(({ rise }) => rise))).toBeLessThan(0.05);
       for (const { rise, backFoot } of moments.filter(({ time }) => time < 0.3)) expect(backFoot, `with his hips ${rise} m up`).toBeLessThan(0.1);
     });
+  });
+
+  it.runIf(fallsOf(man).includes('sent flying')).each(FACINGS)('flies when a man runs him over, facing %s: well off the floor, flat onto his back, and on over the stone for a bit', (facing) => {
+    const back = (): number => -TOWARDS[facing] * man.place;
+    const hips = (): number => -TOWARDS[facing] * man.whereIs('hips')[0];
+    man.takePlace(0, facing);
+    man.take({ by: 0, on: 1, zone: 'chest', force: 'heavy', height: 'high', way: [-TOWARDS[facing], 0, 0], at: [0, 0, 0] }, { kind: 'falls', sends: RUN_OVER.sends });
+    const [seen, from] = [[] as { off: number; hips: number; lies: boolean }[], hips()];
+    while (man.doing.legs === 'reel') {
+      man.advance(FRAME);
+      const lowest = lowestOf(man);
+      seen.push({ off: lowest(/./), hips: hips() - from, lies: lowest(/^chest/) < TOUCHES });
+    }
+    const lands = seen.findIndex(({ lies }) => lies);
+    expect(seen.filter(({ off }) => off > 0.06).length * FRAME, 'seconds with all of him off the floor').toBeGreaterThan(0.2);
+    expect(seen[lands]!.hips, 'metres through the air').toBeGreaterThan(1.2);
+    const slides = Math.max(...seen.map((moment) => moment.hips)) - seen[lands]!.hips;
+    expect(slides, 'metres over the stone').toBeGreaterThan(0.15);
+    expect(slides, 'metres over the stone').toBeLessThan(0.6);
+    expect(back()).toBeCloseTo(RUN_OVER.sends, 1);
   });
 
   it('is up again in about 1.3 s when he is swept', () => {
@@ -126,7 +149,7 @@ describe.each(MEN)('$name goes down', (man) => {
     expect(Math.abs(man.farEnd - man.place)).toBeGreaterThan(0.8);
   });
 
-  it.each(Object.keys(FALLS) as (keyof typeof FALLS)[])('%s: can be hit again only once he is on his feet', (name) => {
+  it.each(fallsOf(man))('%s: can be hit again only once he is on his feet', (name) => {
     const moments = fall(man, 'left', FALLS[name]);
     const again = moments.findIndex(({ canBeHit }) => canBeHit);
     expect(moments.slice(0, again).at(-1)!.lowest(/^head/)).toBeGreaterThan(1);

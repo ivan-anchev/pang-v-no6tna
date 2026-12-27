@@ -4,7 +4,7 @@ import { CORNERS, across, type Corner, type Pair } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { Remembered } from '../character/motion/remembered';
 import { BothKeys } from './both-keys';
-import { chippedBy, damageOf, landing, partsBy, stopped, type Finds } from './blow';
+import { chippedBy, damageOf, finishing, landing, partsBy, stopped, type Finds } from './blow';
 import { Charging, type Charge, type ChargeLost } from './charge';
 import { NOTHING, type Contestant, type Orders } from './contestant';
 import type { Driver } from './driver';
@@ -333,7 +333,7 @@ export class Match implements MatchView {
     this.inARow[on] = finds.inARow;
     this.reelsOnGuard[on] = guarded;
     const isBeaten = this.health[on] <= 0;
-    const does: Verdict = guarded ? stopped(finds) : isBeaten ? { kind: 'beaten', held: FREEZE.knockout } : shrugs ? { kind: 'shrugs', held: SHRUGGED_OFF.freeze } : landing(finds);
+    const does: Verdict = guarded ? stopped(finds) : isBeaten ? finishing(finds) : shrugs ? { kind: 'shrugs', held: SHRUGGED_OFF.freeze } : landing(finds);
     this.note({ ...hit, damage, guarded, inARow: finds.inARow, held: does.held, big: finds.counters, charged: finds.charged });
     // Once one is down for good there is nobody to be parted from.
     if (does.kind === 'shrugs') this.tell({ what: 'shrugged-off', ...this.blows.at(-1)! });

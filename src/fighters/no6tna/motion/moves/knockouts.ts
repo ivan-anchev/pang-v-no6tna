@@ -1,9 +1,9 @@
 import type { Vec3 } from '../../../../geometry/sdf';
 import { STRAIGHT, arms, goesLimp, type LimpKey, type Swerve } from '../../../../character/motion/limp';
-import { knocked, type Knock, type Reel } from '../../../../character/motion/reel';
+import { knocked, slidingOn, type Knock, type Reel } from '../../../../character/motion/reel';
 import type { PartialPose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
-import { HANGING, lyingAt, turnedOver } from './falls';
+import { HANGING, lyingAt, partedOver, turnedOver } from './falls';
 
 /*
  * He is out before he is down, and falls as he is made, light and loose: his joints give one after the other, whatever is lowest
@@ -122,12 +122,14 @@ function slams(down: number, travel: number, turned: number): LimpKey[] {
   ];
 }
 
-/** Out of the air: it turns him right over, and he slams down on his back, shoulders first. */
+/** Out of the air, or lifted off his feet: it turns him right over, and he slams down on his back, shoulders first. */
 const aloft: Reel = {
   push: 0.8,
-  create: (travel, way, rise) => {
-    const { found, keys, down, turned } = turnedOver(travel, way, rise);
-    return goesLimp(GUARD, { shoulders: HANGING, travel, swerve: STRAIGHT, restsAt: down + 1, found, keys: [...keys, ...slams(down, travel, turned)] });
+  create: (travel, way, rise, flies = false) => {
+    const [flown, slid] = partedOver(travel, flies);
+    const { found, keys, down, turned } = turnedOver(flown, way, rise, flies);
+    const falls = goesLimp(GUARD, { shoulders: HANGING, travel: flown, swerve: STRAIGHT, restsAt: down + 1, found, keys: [...keys, ...slams(down, flown, turned)] });
+    return slidingOn(falls, down, slid);
   },
 };
 

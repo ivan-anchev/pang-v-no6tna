@@ -54,6 +54,9 @@ export const BEHIND: Partial<Record<SpecialName, number>> = { 'shoulder-charge':
 /** A blow that doesn't stop a man on his way in holds them both for no longer than this. */
 export const SHRUGGED_OFF = { freeze: 0.08 };
 
+/** What the shoulder charge does with all of a heavy man behind it: it sends the other so far through the air, or pushes his guard so far back, in metres, and holds them both for so long where it lands clean. */
+export const RUN_OVER = { sends: 1.5, pushes: 0.55, freeze: 0.3 };
+
 /** How far a blow sends him back, in metres. More of it, and strings run out of reach sooner. What he has no room for behind him, he who struck gives. */
 export const KNOCKS_BACK = {
   hit: { light: 0.25, medium: 0.45, heavy: 0.6, last: 0.9 },

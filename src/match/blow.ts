@@ -1,7 +1,7 @@
 import type { Verdict } from '../fight/exchange';
 import { isFromBelow, type Force, type SpecialName, type Weight } from '../fight/presence';
 import type { Hit } from '../fight/referee';
-import { BEHIND, CHARGED, CHIPPED, COUNTER, DAMAGE, FREEZE, GUARD_STUN, HEAVY_TO_THE_HEAD, IN_A_ROW, KNOCKS_BACK, LOW_LIGHT_DAMAGE, STRING, STUN } from './rules';
+import { BEHIND, CHARGED, CHIPPED, COUNTER, DAMAGE, FREEZE, GUARD_STUN, HEAVY_TO_THE_HEAD, IN_A_ROW, KNOCKS_BACK, LOW_LIGHT_DAMAGE, RUN_OVER, STRING, STUN } from './rules';
 
 /** How a blow finds the two of them, which decides what it does. */
 export interface Finds {
@@ -42,9 +42,15 @@ const gainOf = (counters: boolean, charged: boolean): number => (
 /** What one costs him who takes it on his guard. */
 export const chippedBy = ({ hit: { force }, charged }: Finds): number => (charged ? CHARGED.chips : CHIPPED[force]);
 
+const runsHimOver = ({ special }: Finds): boolean => special === 'shoulder-charge';
+
+/** What the one does that finishes him. */
+export const finishing = (finds: Finds): Verdict => ({ kind: 'beaten', ...(runsHimOver(finds) && { sends: RUN_OVER.sends }), held: FREEZE.knockout });
+
 /** What a clean one does to him, short of finishing him. */
 export function landing(finds: Finds): Verdict {
   const { hit: { force }, special, inARow, counters, charged } = finds;
+  if (runsHimOver(finds)) return { kind: 'falls', sends: RUN_OVER.sends, held: Math.max(RUN_OVER.freeze, counters ? COUNTER.freeze : 0) };
   const as = landsAs(finds);
   const held = force === 'heavy' && (counters || charged) ? Math.max(counters ? COUNTER.freeze : 0, charged ? CHARGED.freeze : 0) : FREEZE[as === 'last' ? force : as];
   if ((inARow >= STRING && as !== 'last') || (charged && force === 'heavy') || special) return { kind: 'falls', held };
@@ -55,7 +61,7 @@ export function landing(finds: Finds): Verdict {
 export function stopped(finds: Finds): Verdict & { kind: 'guards' } {
   const { hit: { force, height }, special, charged } = finds;
   const as = isLast(finds) ? 'last' : force === 'heavy' && isFromBelow(height) ? 'fromBelow' : force;
-  const back = charged ? CHARGED.pushes[force] : KNOCKS_BACK.guarded[as];
+  const back = Math.max(charged ? CHARGED.pushes[force] : KNOCKS_BACK.guarded[as], runsHimOver(finds) ? RUN_OVER.pushes : 0);
   return { kind: 'guards', stun: GUARD_STUN[as], ...(special && BEHIND[special] !== undefined && { behind: BEHIND[special] }), back, held: FREEZE[charged ? HARDER[force] : force] };
 }
 
