@@ -12,12 +12,31 @@ import { WORKERS } from './workers.ts';
 /** How large a patch may look before it is a fault, in square centimetres. */
 const PASSES: Record<Fault, number> = { through: 15, opening: 20, over: 40 };
 
+/** What has been looked at and may stay, in every move whose name starts like that, up to so many square centimetres. */
+const MAY_STAY: Record<string, readonly { fault: Fault; move: string; upTo: number }[]> = {
+  no6tna: [
+    // The arm he lies on, between its sleeve and the floor, from behind.
+    { fault: 'opening', move: 'knockout-body', upTo: 50 }, { fault: 'opening', move: 'knockout-low', upTo: 25 },
+    // Up into the sleeve of an arm he holds in front of him, from behind.
+    { fault: 'opening', move: 'body-heavy', upTo: 40 }, { fault: 'opening', move: 'body-light', upTo: 40 }, { fault: 'opening', move: 'knockout-high', upTo: 25 },
+  ],
+  'xiao-pang': [
+    // His trousers in his jacket, which are of one cloth, as he drops on his seat.
+    { fault: 'through', move: 'knockout-high', upTo: 35 },
+    // His trousers, through the collar of his jacket, as he lies on his back.
+    { fault: 'opening', move: 'aloft', upTo: 25 }, { fault: 'opening', move: 'run over', upTo: 25 }, { fault: 'opening', move: 'knockout-aloft', upTo: 25 },
+  ],
+};
+const passes = (fighter: string, { fault, name, area }: Seen): boolean => (
+  area <= Math.max(PASSES[fault], ...(MAY_STAY[fighter] ?? []).filter((each) => each.fault === fault && name.startsWith(each.move)).map(({ upTo }) => upTo))
+);
+
 const asked = process.argv.slice(2);
 let faults = 0;
 for (const fighter of asked.length ? asked : FIGHTERS) {
   const { file, name } = await findParts(fighter);
   const looks = await Promise.all(Array.from({ length: WORKERS }, (_, first) => lookIn({ fighter, file, first, of: WORKERS })));
-  const wrong = looks.flatMap(({ seen }) => seen).filter(({ fault, area }) => area > PASSES[fault]);
+  const wrong = looks.flatMap(({ seen }) => seen).filter((each) => !passes(fighter, each));
   console.log(`${name}: ${looks.reduce((sum, { moments }) => sum + moments, 0)} moments, ${wrong.length} with a fault`);
   for (const line of worstOfEach(wrong)) console.log(line);
   faults += wrong.length;
