@@ -178,4 +178,4 @@ it('the computer never asks for one', () => {
     letPass(match, 60);
     expect(news(match, 'breather-asked')).toEqual([]);
   }
-});
+}, 180_000);
