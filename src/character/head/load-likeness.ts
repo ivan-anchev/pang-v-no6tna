@@ -40,12 +40,13 @@ export async function loadLikeness(name: string): Promise<Likeness | null> {
     if (!address) throw new Error(`The likeness of ${name} has no ${file}`);
     return address;
   };
+  const files = { hair: beside('hair.pack'), acting: beside('acting.pack'), albedo: beside('albedo.jpg'), relief: beside('relief.png') };
   const [{ scene }, strands, { parts, hair: swept }, albedo, relief] = await Promise.all([
     downloadBytes(head).then(({ buffer }) => new GLTFLoader().parseAsync(buffer, '')),
-    loadPack<Record<string, PackedStrands>>(beside('hair.pack')),
-    loadPack<Acting>(beside('acting.pack')),
-    loadMap(beside('albedo.jpg')),
-    loadMap(beside('relief.png')),
+    loadPack<Record<string, PackedStrands>>(files.hair),
+    loadPack<Acting>(files.acting),
+    loadMap(files.albedo),
+    loadMap(files.relief),
   ]);
   albedo.colorSpace = SRGBColorSpace;
   const acts = (part: ActingPart) => {
