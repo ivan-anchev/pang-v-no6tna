@@ -78,7 +78,7 @@ describe('what is heard as a match goes on', () => {
 
     it('Xiao Pang lets go of him, has a smoke in peace, and stops him with his belly before the stone does', () => {
       const heard = hearThrow(MEN['Xiao Pang']);
-      expect(only(heard, /^(grab|hurl|draw|smoke|yell|belly|slam|fall-body)/)).toEqual(['grab-no6tna', 'hurl', 'draw-xiao-pang', 'smoke-xiao-pang', 'yell-no6tna', 'belly', 'slam-no6tna', 'grab-xiao-pang', 'fall-body']);
+      expect(only(heard, /^(grab|hurl|draw|smoke|yell|belly|slam|fall-body)/)).toEqual(['grab-no6tna', 'hurl', 'draw-xiao-pang', 'smoke-xiao-pang', 'yell-no6tna', 'belly', 'slam-no6tna', 'fall-body', 'grab-xiao-pang']);
     });
 
     it('No6tna has his legs away, takes him by them, and swings him round higher each time until he lets go', () => {
