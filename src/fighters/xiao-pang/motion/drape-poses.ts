@@ -16,10 +16,12 @@ import { FLOOR, LIFTED, ON_HIS_BELLY, ONTO_HIS_BELLY, OVER as TURNED_OVER, PULLE
 import { STATURE } from '../stature';
 import { DRAWING } from './moves/smoke';
 import { CROUCHED, TUCKED } from './moves/stances';
-import { JUMP, OVER, OVERHAND } from './timing';
+import { CHARGES, SHOULDER_CHARGE } from './moves/shoulder-charge';
+import { JUMP, OVER, OVERHAND, SHOULDER_CHARGE as CHARGE_TEMPO } from './timing';
 import { AT_REST, Animator, type Moment } from '../../../character/motion/animator';
 import { highestAt } from '../../../character/motion/flight';
 import { nowAt } from '../../../character/motion/pace';
+import { atFullReach } from '../../../character/motion/special';
 
 /** The pose garments are stored in. Every drape starts from it, so folds stay where they were as he moves. */
 export const BASE_DRAPE = GUARD;
@@ -63,6 +65,9 @@ function posedEitherWay<Name extends string>(name: Name, ...postures: ((facing: 
 const throwingHim = (time: number) => (facing: Facing): Posture =>
   throwing({ moves: MOVES, guards: 'L', stature: STATURE }, { moves: NO6TNAS, guards: 'R', stature: NO6TNAS_STATURE }, time, facing);
 const thrown = (time: number) => turned(LEG_FROM_BEHIND.goesDown(0).sample(time));
+
+/** Partway through his shoulder charge. */
+const charging = (drawn: number) => turned(atFullReach(SHOULDER_CHARGE, CHARGE_TEMPO, drawn));
 
 /** Partway through a heavy with a drag of smoke behind it. */
 const charged = (handsTime: number, legs: Moment['legs'] = AT_REST.legs): Partial<Moment> => ({ legs, hands: 'heavy', handsTime, charged: true });
@@ -136,6 +141,7 @@ export const JACKET_DRAPES = {
   ...posedEitherWay('dumpingHim', throwingHim(FLOOR)),
   ...posedEitherWay('straighteningUp', throwingHim(FLOOR + 0.4)),
   ...posedEitherWay('thrown', ...[BESIDE, BEHIND, REAPED, SEATED, ON_HIS_BACK].map(thrown)),
+  ...posedEitherWay('charging', ...[CHARGES.drives, CHARGES.hits].map(charging)),
   ...TO_THE_FLOOR,
 } satisfies Drapes;
 
@@ -150,6 +156,7 @@ export const TROUSER_DRAPES = {
   leaping: written(LEAPING_UP, OPENING_OUT, SPLIT),
   ...posedEitherWay('throwing', throwingHim(PULLED)),
   ...posedEitherWay('thrown', thrown(REAPED)),
+  ...posedEitherWay('charging', ...[CHARGES.drives, CHARGES.hits].map(charging)),
   staggering: written(during({ reel: { name: 'head-heavy', time: 0.2 } }), during({ reel: { name: 'body-heavy', time: 0.2 } })),
   ...TO_THE_FLOOR,
 } satisfies Drapes;

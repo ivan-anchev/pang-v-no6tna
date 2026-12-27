@@ -3,12 +3,16 @@ import { FACINGS, postureFacing, type Facing } from '../../../character/facing';
 import { AT_REST, Animator, type Moment } from '../../../character/motion/animator';
 import { highestAt } from '../../../character/motion/flight';
 import { nowAt } from '../../../character/motion/pace';
+import { atFullReach } from '../../../character/motion/special';
 import { addPose, type Pose, type Posture } from '../../../character/rig/pose';
 import { throwing } from '../../throws/at-grips';
 import { BEHIND, BESIDE, LEG_FROM_BEHIND, REAPED } from '../../throws/leg-from-behind';
 import { LIFTED, ON_HIS_BELLY, ONTO_HIS_BELLY, OVER as TURNED_OVER, PULLED } from '../../throws/onto-his-belly';
 import { MOVES } from '../motion';
-import { FLYING_KICK, HIGH_KICK, JUMP, LAST_LIGHT, LIGHT, OVER, SWEEP } from '../motion/timing';
+import { GETS_UP, OFF_HIS_FEET } from '../motion/moves/falls';
+import { LUNGES, LUNGING_KICK } from '../motion/moves/lunging-kick';
+import { RISES, RISING_KNEE } from '../motion/moves/rising-knee';
+import { FLYING_KICK, HIGH_KICK, JUMP, LAST_LIGHT, LIGHT, LUNGING_KICK as LUNGE_TEMPO, OVER, RISING_KNEE as KNEE_TEMPO, SWEEP } from '../motion/timing';
 import { STATURE } from '../stature';
 import { MOVES as XIAO_PANGS } from '../../xiao-pang/motion';
 import { STATURE as XIAO_PANGS_STATURE } from '../../xiao-pang/stature';
@@ -41,6 +45,10 @@ const throwingHim = (time: number) => (way: Facing): Posture =>
   throwing({ moves: MOVES, guards: 'R', stature: STATURE }, { moves: XIAO_PANGS, guards: 'L', stature: XIAO_PANGS_STATURE }, time, way);
 const thrown = (time: number): Pose => ONTO_HIS_BELLY.goesDown(0).sample(time);
 
+/** Partway through his lunging kick. */
+const lunging = (drawn: number): Pose => atFullReach(LUNGING_KICK, LUNGE_TEMPO, drawn);
+const KNEE_UP = atFullReach(RISING_KNEE, KNEE_TEMPO, RISES.top);
+
 const DOWN: Partial<Moment> = { legs: 'crouch', legsTime: 0 };
 const ALOFT: Partial<Moment> = { legs: 'jump', legsTime: highestAt(JUMP) };
 /** Partway through his kicks, by when each moment was drawn, so that how fast they go now makes no difference. */
@@ -51,13 +59,15 @@ const afterSweep = (seconds: number): Partial<Moment> => ({ ...DOWN, hands: 'hea
 /** With a drag of smoke behind it, his leg goes round past him before he has it back, and a sweep turns him further still. */
 const CHARGED = { hands: 'heavy', charged: true } satisfies Partial<Moment>;
 const KICKED_PAST: Partial<Moment> = { ...CHARGED, handsTime: 0.34 };
-/** From when he is swept off his feet until he rolls up onto them again. */
+/** So many seconds after a sweep has him flat on his back. */
+const floored = (seconds: number): Partial<Moment> => ({ reel: { name: 'sweep', time: OFF_HIS_FEET.down + seconds } });
+/** From when he is swept off his feet until he is over them again. */
 const ON_HIS_BACK = {
   falling: { reel: { name: 'sweep', time: 0.22 } },
-  lying: { reel: { name: 'sweep', time: 0.54 } },
-  rockingBack: { reel: { name: 'sweep', time: 0.74 } },
-  rollingUp: { reel: { name: 'sweep', time: 0.87 } },
-  offHisHand: { reel: { name: 'sweep', time: 1.02 } },
+  lying: floored(0.07),
+  rockingBack: floored(0.36),
+  sitting: floored(GETS_UP.sits),
+  squatting: floored(GETS_UP.squats),
 } satisfies Record<string, Partial<Moment>>;
 
 /** Smoking once he has won. */
@@ -122,6 +132,8 @@ export const SHIRT_DRAPES = {
     reaping: throwingHim(REAPED),
     pulledOver: thrown(PULLED),
     onHisBelly: thrown(ON_HIS_BELLY),
+    kneeUp: KNEE_UP,
+    lunging: lunging(LUNGES.hits),
     onBackLeg: ON_BACK_LEG,
     pulling: passingTime(6.6),
     headBack: passingTime(8.3),
@@ -164,6 +176,9 @@ export const SHORTS_DRAPES = {
     onHisBelly: thrown(ON_HIS_BELLY),
     lifted: thrown(LIFTED),
     turnedOver: thrown(TURNED_OVER),
+    kneeUp: KNEE_UP,
+    chamberedLow: lunging(LUNGES.chambers),
+    lunging: lunging(LUNGES.hits),
     onBackLeg: ON_BACK_LEG,
     onFrontLeg: passingTime(1.4),
   }),
