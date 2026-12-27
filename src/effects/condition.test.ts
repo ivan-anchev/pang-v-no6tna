@@ -3,7 +3,7 @@ import type { Happening } from '../match/happenings';
 import { FULL_HEALTH } from '../match/rules';
 import { Condition } from './condition';
 
-const swing = { time: 0, what: 'thrown', by: 0, at: [0, 1, 0], force: 'heavy', height: 'high', with: 'fist' , charged: false} as const satisfies Happening;
+const swing = { time: 0, what: 'thrown', by: 0, at: [0, 1, 0], force: 'heavy', height: 'high', with: 'fist', special: null, charged: false} as const satisfies Happening;
 /** Throws one heavy blow a second for so long. */
 const fight = (man: Condition, seconds: number, health = FULL_HEALTH) => {
   for (let i = 0; i < seconds; i++) man.advance(1, [swing], health);

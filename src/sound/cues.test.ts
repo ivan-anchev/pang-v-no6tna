@@ -19,9 +19,10 @@ const blows = deeds.flatMap(({ by, at }) => FORCES.flatMap((force) => ZONES.map(
 /** One of each kind of thing that can happen, for each man, each force and each part of him. A new kind has to be added before this compiles. */
 const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   entered: deeds.map((deed) => ({ what: 'entered', ...deed })),
-  thrown: deeds.flatMap((deed) => FORCES.flatMap((force) => (['fist', 'leg'] as const).map((limb) => ({ what: 'thrown', ...deed, force, height: 'high', with: limb, charged: true } as const)))),
+  thrown: deeds.flatMap((deed) => FORCES.flatMap((force) => (['fist', 'leg', 'knee', 'shoulder'] as const).map((limb) => ({ what: 'thrown', ...deed, force, height: 'high', with: limb, special: null, charged: true } as const)))),
   landed: blows.map((blow) => ({ what: 'landed', ...blow, guarded: false })),
   guarded: blows.map((blow) => ({ what: 'guarded', ...blow, guarded: true })),
+  'shrugged-off': blows.map((blow) => ({ what: 'shrugged-off', ...blow, guarded: false })),
   'knocked-out': blows.map((blow) => ({ what: 'knocked-out', ...blow, guarded: false })),
   reached: deeds.map((deed) => ({ what: 'reached', ...deed })),
   grabbed: deeds.map((deed) => ({ what: 'grabbed', ...deed, on: across(deed.by) })),

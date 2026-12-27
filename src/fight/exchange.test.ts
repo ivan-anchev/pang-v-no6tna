@@ -34,9 +34,9 @@ class Dummy implements Combatant {
     const targets = this.zones.map((zone) => ({ zone, shape: ball([this.x, HEIGHTS[zone], 0], 0.12) }));
     const id = this.punches.findIndex(({ from, until }) => this.time >= from && this.time <= until);
     const punch = this.punches[id];
-    if (!punch || this.brokenOff) return { targets, canBeHit: this.canBeHit, strike: null };
+    if (!punch || this.brokenOff) return { targets, canBeHit: this.canBeHit, slips: null, strike: null };
     const at: Vec3 = [this.x + this.towards * punch.speed * (this.time - punch.from), punch.height, 0];
-    return { targets, canBeHit: this.canBeHit, strike: { id, force: punch.force, height: 'high', live: true, shapes: [ball(at, 0.05)], further: punch.further } };
+    return { targets, canBeHit: this.canBeHit, slips: null, strike: { id, force: punch.force, height: 'high', live: true, shapes: [ball(at, 0.05)], further: punch.further } };
   }
 
   get isStriking() {
@@ -132,7 +132,7 @@ it('counts the zone it reaches first when it goes through two', () => {
   const man = new Dummy(1, -1);
   const leaning: Combatant = {
     get presence() {
-      return { targets: man.presence.targets.map((target) => (target.zone === 'head' ? { ...target, shape: ball([0.8, 1.45, 0], 0.12) } : target)), canBeHit: true, strike: null };
+      return { targets: man.presence.targets.map((target) => (target.zone === 'head' ? { ...target, shape: ball([0.8, 1.45, 0], 0.12) } : target)), canBeHit: true, slips: null, strike: null };
     },
     isStriking: false,
     stopAt: () => {},

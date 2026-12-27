@@ -25,7 +25,8 @@ const held = (hold: Hold, facing: Facing): Legs => (hold === 'crouch' ? 'crouch'
 /** The ones without a label are called what each fighter calls them. */
 const PRESSES: Record<Press, Control & { plays: Legs | Hands }> = {
   jump: { key: 'W', label: 'Jump', codes: ['KeyW', 'ArrowUp'], plays: 'jump' },
-  leap: { key: 'I', label: '', codes: ['KeyI'], plays: 'leap' },
+  'special-up': { key: 'I', label: '', codes: ['KeyI'], plays: 'special-up' },
+  'special-ahead': { key: 'O', label: '', codes: ['KeyO'], plays: 'special-ahead' },
   light: { key: 'J', label: 'Light', codes: ['KeyJ'], plays: 'light' },
   heavy: { key: 'K', label: 'Heavy', codes: ['KeyK'], plays: 'heavy' },
   trick: { key: 'L', label: '', codes: ['KeyL'], plays: 'trick' },
@@ -72,7 +73,7 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
 
   const viewButtons = VIEWS.map((view, i) => ({ view, button: keyButton(String(i + 1), VIEW_LABELS[view]) }));
   const holdButtons = { left: buttonFor(HOLDS.left), right: buttonFor(HOLDS.right), crouch: buttonFor(HOLDS.crouch) };
-  const pressButtons = { jump: buttonFor(PRESSES.jump), leap: buttonFor(PRESSES.leap), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), trick: buttonFor(PRESSES.trick), grab: buttonFor(PRESSES.grab) };
+  const pressButtons = { jump: buttonFor(PRESSES.jump), 'special-up': buttonFor(PRESSES['special-up']), 'special-ahead': buttonFor(PRESSES['special-ahead']), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), trick: buttonFor(PRESSES.trick), grab: buttonFor(PRESSES.grab) };
   const casts: readonly { cast: Cast; label: string }[] = [
     ...roster.map((contender) => ({ cast: [contender] as const, label: contender.title })), { cast: roster, label: 'Together' },
   ];
@@ -84,8 +85,8 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
   const sunglasses = keyButton('G', 'Sunglasses');
   const hitboxes = keyButton('H', 'Hitboxes');
   panel.append(
-    group('Move', holdButtons.left, holdButtons.right, pressButtons.jump, pressButtons.leap, holdButtons.crouch),
-    group('Act', pressButtons.light, pressButtons.heavy, pressButtons.trick, pressButtons.grab),
+    group('Move', holdButtons.left, holdButtons.right, pressButtons.jump, holdButtons.crouch),
+    group('Act', pressButtons.light, pressButtons.heavy, pressButtons['special-up'], pressButtons['special-ahead'], pressButtons.trick, pressButtons.grab),
     group('View', ...viewButtons.map(({ button }) => button), hitboxes),
     group('Wear', sunglasses),
     group('Fighter', ...castButtons.map(({ button }) => button), switchPlayer),
@@ -107,7 +108,7 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
     showView: (view) => viewButtons.forEach((entry) => entry.button.setAttribute('aria-pressed', String(entry.view === view))),
     showDoing: ({ legs, hands }, facing) => {
       for (const [hold, button] of entriesOf(holdButtons)) button.classList.toggle('playing', held(hold, facing) === legs);
-      for (const [press, button] of entriesOf(pressButtons)) button.classList.toggle('playing', PRESSES[press].plays === legs || PRESSES[press].plays === hands);
+      for (const [press, button] of entriesOf(pressButtons)) button.classList.toggle('playing', PRESSES[press].plays === legs || PRESSES[press].plays === hands || (press === 'special-up' && legs === 'leap'));
     },
     onView: (listener) => viewButtons.forEach(({ view, button }, i) => bindPress(button, [`Digit${i + 1}`], () => listener(view))),
     onPress: (listener) => entriesOf(pressButtons).forEach(([press, button]) => bindPress(button, PRESSES[press].codes, () => listener(press))),
@@ -127,8 +128,8 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
     showPlayer: (contender, facing) => {
       relabel(switchPlayer, `Playing ${contender.title}`);
       relabel(pressButtons.trick, contender.trick);
-      relabel(pressButtons.leap, contender.leap ?? '');
-      pressButtons.leap.hidden = !contender.leap;
+      relabel(pressButtons['special-up'], contender.specials.up ?? '');
+      relabel(pressButtons['special-ahead'], contender.specials.ahead);
       for (const way of ['left', 'right'] as const) relabel(holdButtons[way], way === facing ? 'Forward' : 'Back');
     },
     onSwitchPlayer: (listener) => bindPress(switchPlayer, ['KeyC'], listener),

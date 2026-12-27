@@ -41,8 +41,8 @@ export class Witness {
     const { thrown } = this.man;
     if (!thrown?.flies || thrown.id === this.flown) return [];
     this.flown = thrown.id;
-    const { force, height, with: limb } = thrown;
-    return [{ what: 'thrown', by: this.by, at: this.man.presence.strike!.shapes.at(-1)!.to, force, height, with: limb, charged: this.charging.charge !== null }];
+    const { force, height, with: limb, special } = thrown;
+    return [{ what: 'thrown', by: this.by, at: this.man.presence.strike!.shapes.at(-1)!.to, force, height, with: limb, special, charged: this.charging.charge !== null }];
   }
 
   private reaches(): News[] {

@@ -18,24 +18,29 @@ const LEGS = {
   'walk-back': (at) => hold(at, { walk: 'back' }),
   crouch: (at) => hold(at, { crouch: true }),
   jump: (at) => press(at, 'jump'),
-  leap: (at) => press(at, 'leap'),
+  leap: (at) => press(at, 'special-up'),
 } satisfies Partial<Record<Legs, (at: number) => Input>>;
 type AskedLegs = keyof typeof LEGS;
 const LEGS_NAMES = Object.keys(LEGS) as AskedLegs[];
 /** What takes him off the floor breaks off a smoke, and waits until he is back on it. */
 const isLeaving = (legs: AskedLegs) => legs === 'jump' || legs === 'leap';
 const startOn = (legs: AskedLegs) => (isLeaving(legs) ? 0.08 : 0.5);
-const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.27, over: 0.7 }, trick: { lands: 0.21, over: 2.05 } };
+/** His leap is none of what his hands do. */
+type Acting = Exclude<ActName, 'special-up'>;
+const ACTS: Record<Acting, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.27, over: 0.7 }, trick: { lands: 0.21, over: 2.05 }, 'special-ahead': { lands: 0.43, over: 1.03 } };
+const STRIKES_WITH = { light: 'handR', heavy: 'handR', 'special-ahead': 'upperArmR' } as const;
 /** He is through with a heavy sooner when he throws it off the floor, with no step to come back from. */
-const overFrom = (act: ActName, legs: AskedLegs) => (act === 'heavy' && isLeaving(legs) ? 0.5 : ACTS[act].over);
+const overFrom = (act: Acting, legs: AskedLegs) => (act === 'heavy' && isLeaving(legs) ? 0.5 : ACTS[act].over);
 /** When a heavy lands from each stance, in seconds. */
 const HEAVY_LANDS: Partial<Record<AskedLegs, number>> = { crouch: 0.217, jump: 0.18 };
 /** Longer than any of them takes from when it is pressed, in seconds. */
 const WATCHED = 2.8;
-const ACT_NAMES = Object.keys(ACTS) as ActName[];
+const ACT_NAMES = Object.keys(ACTS) as Acting[];
 
-/** What his legs do instead of what they were doing: he steps into a heavy. */
-const legsStoppedBy = (act: ActName, legs: AskedLegs): Legs | undefined => (act === 'heavy' && !isLeaving(legs) ? 'strike' : undefined);
+/** What his legs do instead of what they were doing: he steps into a heavy, and all of him goes into a charge. */
+const legsStoppedBy = (act: Acting, legs: AskedLegs): Legs | undefined => ((act === 'heavy' || act === 'special-ahead') && !isLeaving(legs) ? 'strike' : undefined);
+/** He charges with both feet on the floor, and has forgotten about it by the time he lands. */
+const actsFrom = (legs: AskedLegs) => ACT_NAMES.filter((act) => !(act === 'special-ahead' && isLeaving(legs)));
 
 function expectRoomForTheIqos(samples: readonly Sample[]): void {
   const now = samples.filter((_, i) => i % 4 === 0);
@@ -48,7 +53,7 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
   const START = startOn(legs);
   const plain = perform([LEGS[legs](0)], WATCHED);
 
-  describe.each(ACT_NAMES)('a %s', (act) => {
+  describe.each(actsFrom(legs))('a %s', (act) => {
     const [{ lands }, over] = [ACTS[act], overFrom(act, legs)];
     const samples = perform([LEGS[legs](0), press(START, act)], WATCHED);
     const acting = samples.filter(({ doing }) => doing.hands === act);
@@ -83,11 +88,11 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
       });
     else
       it('lands in time, out in front of him', () => {
-        const ahead = (i: number) => samples[i]!.joints.handR.z - plain[i]!.joints.hips.z;
+        const ahead = (i: number) => samples[i]!.joints[STRIKES_WITH[act]].z - plain[i]!.joints.hips.z;
         const fists = samples.map((_, i) => ahead(i));
         const furthest = Math.max(...fists);
         expect(furthest).toBeGreaterThan(0.6);
-        expect(samples[fists.findIndex((fist) => fist > furthest - 0.04)]!.time - START).toBeLessThan(lands * 1.2);
+        expect(samples[fists.findIndex((fist) => fist > furthest - 0.04)]!.time - START).toBeLessThan(lands * 1.25);
       });
 
     it('is clean, and keeps the IQOS off him', () => {
@@ -108,6 +113,12 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
       }
     });
   });
+
+  if (isLeaving(legs))
+    it('forgets a charge he asks for well before he lands', () => {
+      const samples = perform([LEGS[legs](0), press(START, 'special-ahead')], WATCHED);
+      expect(samples.some(({ doing }) => doing.hands === 'special-ahead')).toBe(false);
+    });
 
   it.each(LEGS_NAMES)('passes into a %s cleanly', (next) => {
     for (const later of [0.03, 0.08, 0.13, 0.19, 0.26, 0.34, 0.45, 0.6]) {

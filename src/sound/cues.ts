@@ -89,7 +89,7 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
     case 'thrown': {
       const { by, charged, with: limb } = news;
       const force = soundsLike(news);
-      const swing = limb === 'leg' ? cue('swing-leg', at(news.at), { level: force === 'light' ? -5 : 0 }) : cue(`swing-${SOUNDS[force].as}`, at(news.at));
+      const swing = limb === 'leg' || limb === 'knee' ? cue('swing-leg', at(news.at), { level: force === 'light' ? -5 : 0 }) : cue(`swing-${SOUNDS[force].as}`, at(news.at));
       return [swing, cue('cloth', at(news.at)), ...(charged ? [cue('rush', at(news.at), { level: CHARGED.rush[news.force] })] : []), ...(chance() < GRUNTS[force] ? [voiceOf(by, 'effort', { level: force === 'light' ? -5 : 0 })] : [])];
     }
     case 'landed': {
@@ -98,6 +98,7 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
       const { as, level } = SOUNDS[force];
       return [cue(`${STRUCK[news.zone]}-${as}`, at(news.at), { level, ducks: DUCKS.landed[force] }), ...(chance() < CRIES[force] ? [voiceOf(on, 'pain', { level: force === 'light' ? -4 : 0, after: 0.03 })] : [])];
     }
+    case 'shrugged-off': return [voiceOf(news.on, 'huff')];
     case 'guarded': {
       const force = soundsLike(news);
       return [cue(`guard-${SOUNDS[force].as}`, at(news.at), { level: SOUNDS[force].level, ducks: DUCKS.guarded[force] })];

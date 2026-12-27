@@ -5,6 +5,7 @@ import { HandsLayer, type Underway } from './hands';
 import { drawnIn } from './drawn-in';
 import { Balance } from './balance';
 import { Heft } from './heft';
+import { Jolt } from './jolt';
 import { Idling } from './idle';
 import { LeanIn, type StaysOn } from './lean-in';
 import { LegsLayer, NOBODY, type AskedLegs, type Bearings, type Dashing, type Held, type Legs, type Room } from './legs';
@@ -12,11 +13,12 @@ import type { ActName, Ending, Hands, MoveSet } from './move-set';
 import type { Effect } from '../../fight/exchange';
 import { Remembered } from './remembered';
 import { SHOVE } from './shove';
+import type { SpecialBlow } from './special';
 import type { Throw } from './throw';
 import { STRAIGHT_AT_HIM, reelFrom, reelNamed, type Blow, type ReelName } from './reel';
 
 /** What plays once when asked for. */
-export type Press = ActName | 'jump' | 'leap' | 'grab';
+export type Press = ActName | 'jump' | 'grab';
 
 /** How much faster a man gets up off the floor who wants to. */
 const HURRIES = 1.5;
@@ -51,6 +53,7 @@ export class Animator {
   private readonly hands: HandsLayer;
   private readonly heft = new Heft();
   private readonly balance = new Balance();
+  private readonly jolt = new Jolt();
   private readonly leanIn = new LeanIn();
   private readonly idling: Idling;
   /** A dash asked for before he could. */
@@ -90,6 +93,11 @@ export class Animator {
     return this.hands.underway;
   }
 
+  /** The blow only he has that he is in the middle of, if he is. */
+  get special(): SpecialBlow | null {
+    return this.hands.special;
+  }
+
   /** Seconds since he set out on a leap whose front foot hasn't hit anyone yet, if he is in one. */
   get leaping(): number | null {
     return this.legs.leaping;
@@ -98,6 +106,11 @@ export class Animator {
   /** Metres forward of where he was put. `pose` is relative to this, so it changes a step at a time. */
   get place(): number {
     return this.legs.place;
+  }
+
+  /** Where he would stand if he stopped where his feet are now, in the same metres. */
+  get settlesAt(): number {
+    return this.legs.settlesAt;
   }
 
   /** How far forward his weight is, in the same metres. It glides where `place` steps. */
@@ -142,7 +155,7 @@ export class Animator {
 
   /** Whether he is off the floor, or about to be. */
   get isAloft(): boolean {
-    return this.legs.untilLanding > 0;
+    return this.legs.untilLanding > 0 || this.legs.liftsHimself;
   }
 
   /** How far his hips are above where they are in his guard, in metres; below it is negative. */
@@ -153,7 +166,8 @@ export class Animator {
   /** Starts a move at once, or as soon as he can if that is within a moment. */
   press(press: Press | Dashing): void {
     this.hurries ||= this.isDown;
-    if (press === 'jump' || press === 'leap') this.legs.takeOff(press);
+    if (press === 'jump') this.legs.takeOff(press);
+    else if (press === 'special-up' && this.moves.leap) this.legs.takeOff('leap');
     else if (press === 'dash-forward' || press === 'dash-back') {
       this.dashes.keep(press);
       this.dashIfAsked();
@@ -262,6 +276,11 @@ export class Animator {
     this.hands.breakOff(() => this.legs.reel(back === undefined ? how : { ...how, push: back }, blow.way, 'stun' in effect ? effect.stun : undefined));
   }
 
+  /** A blow hurts him and doesn't stop him. */
+  shrugOff({ force, way }: Pick<Blow, 'force' | 'way'>): void {
+    this.jolt.take(force, way);
+  }
+
   /** Whether his next heavy has a drag of smoke behind it. */
   charge(charged: boolean): void {
     this.hands.charge(charged);
@@ -337,6 +356,7 @@ export class Animator {
 
   /** He leans on into a blow of his while that holds them both. */
   lean(seconds: number): void {
+    this.jolt.advance(seconds);
     const further = this.leanIn.hold(seconds);
     this.legs.runOn(further);
     this.hands.runOn(further);
@@ -370,6 +390,7 @@ export class Animator {
     this.reachIfAsked();
     this.idling.advance(deltaSeconds, this.isStriking || this.legs.atGripsFor !== null || this.legs.givenOver > 0);
     this.leanIn.advance(deltaSeconds);
+    this.jolt.advance(deltaSeconds);
     this.swing(deltaSeconds);
   }
 
@@ -394,6 +415,7 @@ export class Animator {
     if (reel) this.legs.seekReel(reelNamed(this.moves.reels, reel.name, legs === 'crouch' ? 'low' : 'standing'), STRAIGHT_AT_HIM, reel.time);
     this.idling.seek(legs === 'stand' || legs === 'crouch' ? legsTime : 0, this.isStriking);
     this.leanIn.settle();
+    this.jolt.settle();
     this.heft.settle(this.bearing(), this.place);
     this.balance.settle(this.bearing());
   }
@@ -402,12 +424,11 @@ export class Animator {
     const { givenOver } = this.legs;
     const balanced = this.balance.apply(this.heft.weighDown(this.bearing(), 1 - givenOver), this.idling.freely);
     // His hands sway where he has drawn them in to as well. In a throw they have something better to do.
-    return this.idling.apply(drawnIn(this.leanIn.apply(balanced), this.moves.drawnIn, this.gap + givenOver * HANDS_BUSY));
+    return this.idling.apply(drawnIn(this.jolt.apply(this.leanIn.apply(balanced)), this.moves.drawnIn, this.gap + givenOver * HANDS_BUSY));
   }
 
   private get isStriking(): boolean {
-    const { hands } = this.hands.underway;
-    return hands === 'light' || hands === 'heavy';
+    return this.hands.isStriking;
   }
 
   /** How he carries himself, before the idle and his weight have their say. */

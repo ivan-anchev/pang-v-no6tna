@@ -30,7 +30,7 @@ export interface Pose {
   forearmR: Vec3;
   /** Bend of the wrist: [towards the back of the hand, towards the thumb, unused]. */
   handR: Vec3;
-  /** [how far the right fist hangs open, how far both arms hang loose and neither has a job of its own any more, how much of his weight he has on his free hand], each 0 to 1. */
+  /** [how far the right fist hangs open, how far both arms hang loose and neither has a job of its own any more, how much of his weight he has on his free hand, or behind that shoulder], each 0 to 1. */
   openR: Vec3;
   /** Ball of each foot on the floor. */
   footL: Vec3;

@@ -22,6 +22,11 @@ export type Force = 'light' | 'medium' | 'heavy';
 /** How it comes, which decides the guard that stops it: a man on his feet stops a high one and one from the air, a crouching man a high one and a low one. One rising out of a crouch either stops. */
 export type Height = 'high' | 'low' | 'flying' | 'rising';
 
+/** The blows only one of them has: a run at the other man with his shoulder and all his weight behind it, a knee up at one who comes down on him, and a long, low kick into his belly. */
+export type SpecialName = 'shoulder-charge' | 'rising-knee' | 'lunging-kick';
+/** What a man strikes with. */
+export type Limb = 'fist' | 'leg' | 'shoulder' | 'knee';
+
 /** Thrown out of a crouch. */
 export const isFromBelow = (height: Height): boolean => height === 'low' || height === 'rising';
 
@@ -55,5 +60,7 @@ export interface Presence {
   targets: readonly Target[];
   /** Nobody may hit him while he isn't: from when a blow takes him off his feet until he is back on them. */
   canBeHit: boolean;
+  /** A blow that comes like that doesn't land on him now: he is on his way up under it. */
+  slips: Height | null;
   strike: Strike | null;
 }

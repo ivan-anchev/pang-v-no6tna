@@ -1,15 +1,15 @@
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { FACINGS } from '../../character/facing';
-import type { MoveSet } from '../../character/motion/move-set';
-import { asWritten, type Posture } from '../../character/rig/pose';
-import type { Side } from '../../character/rig/skeleton';
-import { MOVES as NO6TNAS } from '../no6tna/motion';
-import { STATURE as NO6TNAS_STATURE } from '../no6tna/stature';
-import { MOVES as XIAO_PANGS } from '../xiao-pang/motion';
-import { createCharacterRig } from '../xiao-pang/rig';
-import { STATURE as XIAO_PANGS_STATURE } from '../xiao-pang/stature';
-import { throwing } from './at-grips';
+import { FACINGS, postureFacing } from '../character/facing';
+import type { MoveSet } from '../character/motion/move-set';
+import { asWritten, type Posture } from '../character/rig/pose';
+import type { Side } from '../character/rig/skeleton';
+import { MOVES as NO6TNAS } from './no6tna/motion';
+import { STATURE as NO6TNAS_STATURE } from './no6tna/stature';
+import { MOVES as XIAO_PANGS } from './xiao-pang/motion';
+import { createCharacterRig } from './xiao-pang/rig';
+import { STATURE as XIAO_PANGS_STATURE } from './xiao-pang/stature';
+import { throwing } from './throws/at-grips';
 
 /** How far a shoulder blade may be turned, in degrees: nowhere else in the game is it more than 47. */
 const BLADE = 48;
@@ -47,18 +47,37 @@ function turnedAboutItself(arm: Quaternion, guard: Quaternion, side: Side): numb
 
 const guardOf = ({ guard }: MoveSet, side: Side) => jointsOf(asWritten(guard), side).arm;
 
+/** Every moment up to `until` an arm of his is out of its socket at, or wrung or crushed, with how far. */
+function wrung(moves: MoveSet, side: Side, until: number, postureAt: (time: number) => Posture): string[] {
+  const guard = guardOf(moves, side);
+  const wrong: string[] = [];
+  for (let time = 0; time <= until; time += LOOKS) {
+    const { blade, arm, bend } = jointsOf(postureAt(time), side);
+    const [raised, turned] = [angleOf(blade), turnedAboutItself(arm, guard, side)];
+    if (raised > BLADE || turned < TURNS.least || turned > TURNS.most || bend > BEND) wrong.push(`${time.toFixed(2)} s: blade ${raised.toFixed(0)}, arm ${turned.toFixed(0)}, elbow ${bend.toFixed(0)}`);
+  }
+  return wrong;
+}
+
 describe.each([['Xiao Pang', XIAO_PANG, NO6TNA], ['No6tna', NO6TNA, XIAO_PANG]] as const)('%s, as he throws the other man', (_, thrower, thrown) => {
   describe.each(FACINGS)('facing %s', (facing) => {
     // As his poses are written, which is for a man who guards with his left.
     it.each([['holds him', 'R'], ['keeps guard', 'L']] as const)('has the arm that %s in its socket', (_, side) => {
-      const guard = guardOf(thrower.moves, side);
-      const wrong: string[] = [];
-      for (let time = 0; time <= thrower.moves.throws.floor; time += LOOKS) {
-        const { blade, arm, bend } = jointsOf(throwing(thrower, thrown, time, facing), side);
-        const [raised, turned] = [angleOf(blade), turnedAboutItself(arm, guard, side)];
-        if (raised > BLADE || turned < TURNS.least || turned > TURNS.most || bend > BEND) wrong.push(`${time.toFixed(2)} s: blade ${raised.toFixed(0)}, arm ${turned.toFixed(0)}, elbow ${bend.toFixed(0)}`);
-      }
-      expect(wrong).toEqual([]);
+      expect(wrung(thrower.moves, side, thrower.moves.throws.floor, (time) => throwing(thrower, thrown, time, facing))).toEqual([]);
+    });
+  });
+});
+
+const SPECIALS = [XIAO_PANG, NO6TNA].flatMap((man) => Object.values(man.moves.specials).map((special) => [special.called, man, special] as const));
+
+describe.each(SPECIALS)('%s', (_, { moves, guards }, { act }) => {
+  const { create, reach } = act.footwork!.standing!;
+  describe.each(FACINGS)('facing %s', (facing) => {
+    describe.each([['where he stands', 0], ['as far as he goes', reach.free]] as const)('%s', (_, distance) => {
+      it.each([['free', 'R'], ['guard', 'L']] as const)('has his %s arm in its socket', (_, side) => {
+        const move = create(distance);
+        expect(wrung(moves, side, move.duration, (time) => postureFacing(facing, guards, move.sample(time), moves.guard))).toEqual([]);
+      });
     });
   });
 });

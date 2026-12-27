@@ -7,7 +7,7 @@ import { MEN, isAt, letPass, matchOf, nobody, playing, toRound, until, type Play
 /** Xiao Pang's leap at the other man. No6tna has none. */
 
 const [LEAPER, OTHER] = [MEN['Xiao Pang'], MEN.No6tna];
-const leaping = playing((time) => ({ presses: isAt(time, 0.1) ? ['leap'] : [] }));
+const leaping = playing((time) => ({ presses: isAt(time, 0.1) ? ['special'] : [] }));
 const GUARDING: Plays = { walk: 'away' };
 
 function leapAt(other: Driver, apart: number, side: 'left' | 'right' = 'left'): Match {

@@ -10,8 +10,10 @@ import { JUMP } from './moves/jump';
 import { CHARGED_KICK } from './moves/charged-kick';
 import { KICK } from './moves/kick';
 import { LIGHTS } from './moves/light';
+import { LUNGING_KICK } from './moves/lunging-kick';
 import { OVER } from './moves/over';
 import { REELS } from './moves/reels';
+import { RISING_KNEE } from './moves/rising-knee';
 import { SHUT, SHUT_LOW } from './moves/shut';
 import { CROUCHED } from './moves/stances';
 import { WALK_BACK, WALK_FORWARD } from './moves/walk';
@@ -27,6 +29,7 @@ export const MOVES: MoveSet = {
   dash: { forward: DASH_FORWARD, back: DASH_BACK },
   jump: JUMP,
   over: OVER,
+  specials: { ahead: LUNGING_KICK, up: RISING_KNEE },
   acts: { light: LIGHTS, heavy: [KICK], trick: [HIT] },
   charged: CHARGED_KICK,
   strikesWith: { light: 'fist', heavy: 'leg' },

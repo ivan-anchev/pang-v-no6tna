@@ -20,7 +20,7 @@ const JUMPS: Record<string, (time: number) => Plays> = {
   'on the spot': (time) => ({ presses: isAt(time, 0.2) ? ['jump'] : [] }),
   'towards him, or over him': (time) => ({ walk: time > 0.15 ? 'towards' : undefined, presses: isAt(time, 0.2) ? ['jump'] : [] }),
   'away from him': (time) => ({ walk: time > 0.15 ? 'away' : undefined, presses: isAt(time, 0.2) ? ['jump'] : [] }),
-  'as a leap': (time) => ({ walk: 'towards', presses: isAt(time, 0.2) ? ['leap'] : [] }),
+  'as a leap': (time) => ({ walk: 'towards', presses: isAt(time, 0.2) ? ['special'] : [] }),
 };
 
 interface Picture { top: number; bottom: number; height: number; distance: number }

@@ -3,7 +3,7 @@ import type { Controls } from './controls';
 import { DoubleTap } from './double-tap';
 
 /** The buttons of a pad laid out like most of them, by number: see https://w3c.github.io/gamepad/#remapping. */
-const BUTTONS: Record<Press, readonly number[]> = { jump: [0, 12], trick: [1], light: [2], heavy: [3], leap: [4, 5] };
+const BUTTONS: Record<Press, readonly number[]> = { jump: [0, 12], trick: [1], light: [2], heavy: [3], special: [4, 5] };
 const DOWN = 13;
 const [LEFT, RIGHT] = [14, 15];
 /** How far the stick has to be pushed to count, from 0 to 1: up takes more, as a thumb that walks drifts up. */

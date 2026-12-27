@@ -282,7 +282,7 @@ export class Computer implements Driver {
 
   /** What he throws from down there goes by under it. */
   private overHisLegs(): Beat[] {
-    return this.chance(this.temper.leap / 2) ? [{ press: 'leap', walk: 'in', lasts: 0.6 }] : this.jumpIn();
+    return this.chance(this.temper.leap / 2) ? [{ press: 'special', walk: 'in', lasts: 0.6 }] : this.jumpIn();
   }
 
   /** Out of reach of what he throws as he comes, and a heavy one for him on his way back from it. */
@@ -355,7 +355,7 @@ export class Computer implements Driver {
       return this.pick([
         [3, () => [{ walk: 'in', lasts: 0.3 + 0.3 * this.random() }]],
         [temper.wait * 0.6, () => [{ lasts: 0.2 + 0.4 * this.random() }]],
-        [temper.leap * 0.6, () => [{ press: 'leap', walk: 'in', lasts: 0.6 }]],
+        [temper.leap * 0.6, () => [{ press: 'special', walk: 'in', lasts: 0.6 }]],
         [smoke * (apart > DASHES_AT ? 3 : 0.2), () => [{ press: 'trick', lasts: 0.95 }]],
         [skill.dashes * 1.2, () => [{ dash: 'in', lasts: 0.3 }]],
       ]);
@@ -371,7 +371,7 @@ export class Computer implements Driver {
         [weighty / 2, () => this.outlast()],
         [sweeps, () => this.overHisLegs()],
         [temper.jumpIn * 0.7 * reaching, () => this.jumpIn()],
-        [temper.leap * 0.4 * reaching, () => [{ press: 'leap', walk: 'in', lasts: 0.6 }]],
+        [temper.leap * 0.4 * reaching, () => [{ press: 'special', walk: 'in', lasts: 0.6 }]],
         [heavy * 0.4 * standing, () => [HEAVY, pause]],
       ]);
     }

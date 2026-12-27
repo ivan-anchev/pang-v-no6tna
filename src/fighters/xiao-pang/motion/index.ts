@@ -12,6 +12,7 @@ import { JUMP } from './moves/jump';
 import { LEAP_FORWARD, LEAP_LANDED, LEAP_RISES, LEAP_STRIKES, OPEN_ARMS, createLeap, cutShort } from './moves/leap';
 import { OVER } from './moves/over';
 import { REELS } from './moves/reels';
+import { SHOULDER_CHARGE } from './moves/shoulder-charge';
 import { SMOKE } from './moves/smoke';
 import { SHUT, SHUT_LOW } from './moves/shut';
 import { CROUCHED } from './moves/stances';
@@ -33,6 +34,7 @@ export const MOVES: MoveSet = {
     strikes: LEAP_STRIKES, cutShort,
   },
   over: OVER,
+  specials: { ahead: SHOULDER_CHARGE },
   acts: { light: LIGHTS, heavy: [HEAVY], trick: [SMOKE] },
   charged: CHARGED_HEAVY,
   strikesWith: { light: 'fist', heavy: 'fist' },

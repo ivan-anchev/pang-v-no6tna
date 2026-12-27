@@ -10,7 +10,7 @@ import { STRIKES_FROM } from './dash';
 import type { ActName, Ending, MoveSet, Whole } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
 import { GETS_GOING, goneIn, withTheRestIn } from './pace';
-import { drawnOut, fromLower, type Reel, type Reeling } from './reel';
+import { ON_HIS_FEET, drawnOut, fromLower, type Reel, type Reeling } from './reel';
 import { Remembered } from './remembered';
 import { shoving } from './shove';
 import { shuffleBack, stopIn } from './shuffle';
@@ -165,9 +165,15 @@ export class LegsLayer {
 
   /** How his legs hold him, or are about to: a jump or leap counts from the press until he has landed. */
   get stance(): Stance {
+    if (this.liftsHimself) return 'airborne';
     if (this.current === 'strike' || this.current === 'reel') return this.struckFrom;
     if (this.untilLanding > 0) return 'airborne';
     return this.current === 'crouch' || this.current === 'shut-low' ? 'low' : 'standing';
+  }
+
+  /** Whether a blow of his own has taken him off the floor. */
+  get liftsHimself(): boolean {
+    return this.current === 'strike' && this.rise > ON_HIS_FEET;
   }
 
   /** Whether they would do something else at once if it were asked of them. */
@@ -240,6 +246,11 @@ export class LegsLayer {
   /** Metres forward of where he was put. `poseIn` is relative to this. */
   get place(): number {
     return this.standsAt;
+  }
+
+  /** Where he would stand if he stopped where his feet are now, in the same metres. */
+  get settlesAt(): number {
+    return this.standsAt + plantedShift(motionOf((ahead) => this.bearingIn(ahead)), this.moves.guard);
   }
 
   /** How far forward his weight is, in the same metres. A man who is down still takes up the place where he will get up. */
@@ -332,7 +343,7 @@ export class LegsLayer {
   /** Puts his feet through the steps that go with what his hands do, starting `from` seconds into them if he sees them through. */
   stepAlong(footwork: Footwork, followsUp: boolean, from: number, does: Addition): void {
     if (footwork.seenThrough) {
-      this.struckFrom = this.strikesFrom;
+      this.struckFrom = footwork.standsUp ? 'standing' : this.strikesFrom;
       if (this.walks || isDashing(this.current)) this.strideInto(footwork);
       else this.play('strike', () => (followsUp ? this.goingAfter(footwork) : this.steppingInto(footwork)), plantedShift, from);
     } else if (isInPlace(this.current) || this.current === 'reel') {
@@ -520,7 +531,7 @@ export class LegsLayer {
   /** Puts him at one moment of the steps that go with what his hands do, out of the way `seek` has left him. */
   seekAlong(footwork: Footwork, time: number): void {
     if (footwork.seenThrough) {
-      this.struckFrom = this.stance;
+      this.struckFrom = footwork.standsUp ? 'standing' : this.stance;
       this.current = 'strike';
     } else if (this.current !== 'stand' && this.current !== 'crouch') return;
     this.move = this.steppingInto(footwork);

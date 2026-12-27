@@ -9,7 +9,7 @@ const NECK_TAKES = 0.45;
 
 /**
  * The same moment with his other foot in front: hips, trunk and feet the other way round, and his eyes still ahead.
- * What it says of his arms is left as it is: hang those from the pose it was made from. With his weight on his free hand, his trunk stays over that one.
+ * What it says of his arms is left as it is: hang those from the pose it was made from. With his weight on his free hand or behind that shoulder, his trunk stays over that one.
  * `guard` is how he stands ready. `easily`, from 0 to 1, is how far he throws none of it into a blow: then he turns just as far the other way.
  */
 export function switchFeet(pose: Pose, guard: Pose, easily = 0): Pose {
@@ -30,7 +30,7 @@ export function switchFeet(pose: Pose, guard: Pose, easily = 0): Pose {
   } satisfies PartialPose;
   return {
     ...pose,
-    ...overHisHand(trunk, pose),
+    ...overHisFreeSide(trunk, pose),
     footL: acrossFrom(pose.footR),
     footR: acrossFrom(pose.footL),
     footTurnL: turnedAcross(pose.footTurnR),
@@ -39,8 +39,8 @@ export function switchFeet(pose: Pose, guard: Pose, easily = 0): Pose {
   };
 }
 
-/** `trunk` as `pose` has it itself, as far as his weight is on his free hand. */
-function overHisHand(trunk: Pick<Pose, 'hips' | 'hipsTurn' | 'torsoTurn' | 'neckTurn' | 'headTurn'>, pose: Pose): typeof trunk {
+/** `trunk` as `pose` has it itself, as far as his weight is on that side of him. */
+function overHisFreeSide(trunk: Pick<Pose, 'hips' | 'hipsTurn' | 'torsoTurn' | 'neckTurn' | 'headTurn'>, pose: Pose): typeof trunk {
   const share = pose.openR[2];
   return {
     hips: blend(trunk.hips, pose.hips, share),

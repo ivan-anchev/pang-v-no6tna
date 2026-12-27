@@ -6,6 +6,7 @@ import type { Idle } from './idle';
 import type { Blow } from './range';
 import type { Reels } from './reel';
 import type { StrikeWindow } from './strike-window';
+import type { Special, SpecialBlow } from './special';
 import type { Stride } from './stride';
 import type { Grip, Throw } from './throw';
 import type { Move } from './track';
@@ -13,8 +14,8 @@ import type { Move } from './track';
 /** How a round ends for a man who is on his feet. */
 export type Ending = 'won' | 'lost' | 'drawn';
 
-/** What his upper body plays once when asked for. A trick is something no other fighter does. */
-export type ActName = 'light' | 'heavy' | 'trick';
+/** What he plays once when asked for. A trick is something no other fighter does, and so is a special blow. */
+export type ActName = 'light' | 'heavy' | 'trick' | Special;
 /** What takes all of him at once, his hands and his legs: a blow makes him reel, and so does being thrown, and he goes for a hold, throws a man he has got hold of, or shoves off one who holds him. */
 export const WHOLE = ['reel', 'grab', 'throw', 'shove'] as const;
 export type Whole = (typeof WHOLE)[number];
@@ -63,9 +64,11 @@ export interface MoveSet {
   dash: Record<'forward' | 'back', Step>;
   jump: Flight;
   over: Vault;
-  /** Not everyone has one. */
+  /** What the special key alone does, for a man who leaps. */
   leap?: Leap;
-  acts: Record<ActName, Combination>;
+  /** What it does with forward held, and what the key alone does for a man who doesn't leap. */
+  specials: { ahead: SpecialBlow; up?: SpecialBlow };
+  acts: Record<Exclude<ActName, Special>, Combination>;
   /** His heavy with a drag of smoke behind it: it lands when and where the other one does, with more of him in it and a longer way through. */
   charged: Act;
   /** What each of his blows lands with: his free fist, or the leg behind him. */

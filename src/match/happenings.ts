@@ -1,5 +1,5 @@
 import type { Foot } from '../character/facing';
-import type { Corner, Force, Height, Zone } from '../fight/presence';
+import type { Corner, Force, Height, Limb, SpecialName, Zone } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { ChargeLost } from './charge';
 import type { Blow } from './match';
@@ -28,11 +28,13 @@ interface Touch extends Deed {
 export type Happening = { time: number } & News;
 
 export type News =
-  /** A fist or a foot is on its way out, whether it will land or not, `charged` if he has smoked for it. */
-  | ({ what: 'thrown'; force: Force; height: Height; with: 'fist' | 'leg'; charged: boolean } & Deed)
+  /** A blow is on its way out, whether it will land or not, `charged` if he has smoked for it. `special` is which of the blows only he has it is, if it is one. */
+  | ({ what: 'thrown'; force: Force; height: Height; with: Limb; special: SpecialName | null; charged: boolean } & Deed)
   /** It got through, or he took it on his guard. `on` is who, `zone` where on him, `way` which way it was going, and `damage` what it cost him. */
   | ({ what: 'landed' } & Blow)
   | ({ what: 'guarded' } & Blow)
+  /** That blow has hurt `on` and not stopped him: he is on his way in with one of his own. It comes right after its `landed`. */
+  | ({ what: 'shrugged-off' } & Blow)
   /** That was the blow that finished him, or the throw. It comes right after its `landed` or `slammed`. */
   | ({ what: 'knocked-out' } & (Blow | Slam))
   /** He goes for a hold on the other man, whether he gets one or not. `at` is his free hand. */

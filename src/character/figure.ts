@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import type { Combatant, Effect } from '../fight/exchange';
-import type { Force, Height, Presence, Strike, Target, Weight } from '../fight/presence';
+import type { Force, Height, Limb, Presence, SpecialName, Strike, Target, Weight } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { nearness, type Capsule } from '../geometry/capsule';
 import { clamp, smoothstep, type Vec3 } from '../geometry/sdf';
@@ -22,7 +22,8 @@ import type { Hold, Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
 import type { StrikeWindow } from './motion/strike-window';
-import { blowsFacing, courseOf, legOf, type Blows } from './striking';
+import type { SpecialBlow } from './motion/special';
+import { blowsFacing, courseOf, legOf, limbOf, type Blows } from './striking';
 import { sufferedIn, type Suffered } from './suffered';
 import { TURN_TAKES, headingAt, postureTurning } from './turning';
 
@@ -55,7 +56,10 @@ export interface Thrown {
   id: number;
   force: Force;
   height: Height;
-  with: 'fist' | 'leg';
+  with: Limb;
+  /** Which of the blows only he has it is, if it is one, and whether the next one he takes in it doesn't stop him. */
+  special: SpecialName | null;
+  shrugsOff: boolean;
   /** Seconds since he set out to. */
   time: number;
   /** Whether it can still land: from then until it is as far out as it gets. */
@@ -71,7 +75,7 @@ export interface Thrown {
 }
 
 /** What he strikes with, how far into that he is, in seconds, and when it is on its way out. */
-interface Striking extends Pick<Thrown, 'id' | 'force' | 'height' | 'with' | 'time' | 'endsString' | 'landed' | 'needs'> {
+interface Striking extends Pick<Thrown, 'id' | 'force' | 'height' | 'with' | 'special' | 'shrugsOff' | 'time' | 'endsString' | 'landed' | 'needs'> {
   when: StrikeWindow;
   parts: readonly BodyPart[];
   limb: readonly BodyPart[];
@@ -93,6 +97,9 @@ const GIVES_WAY: Record<Force, number> = { light: 0.065, medium: 0.09, heavy: 0.
 const STAYS_ON: Record<Thrown['with'], Record<Blow, StaysOn>> = {
   fist: { light: { leans: 0.03, kicks: false }, heavy: { leans: 0.04, kicks: false } },
   leg: { light: { leans: 0.05, kicks: true }, heavy: { leans: 0.08, kicks: true } },
+  knee: { light: { leans: 0.03, kicks: true }, heavy: { leans: 0.05, kicks: true } },
+  // All of him is behind it.
+  shoulder: { light: { leans: 0.05, kicks: false }, heavy: { leans: 0.12, kicks: false } },
 };
 const GUARDED = 0.5;
 /** How much further a fist goes that comes up from down there, in metres: the other man's head snaps back further from it. */
@@ -102,9 +109,9 @@ const NEARLY = { by: 0.05, fromBelow: 0.025, within: 0.012 };
 /** What he has struck with gets this far into the other man before anything stops it, in metres. */
 const GIVES = 0.015;
 /** Between two looks at him it is held back by so much of what it is in too deep, which not all goes the way out, and by no more than so many metres, or he would jerk. */
-const HOLDS_BACK = { share: 1, atOnce: { fist: 0.012, leg: 0.025 } };
+const HOLDS_BACK = { share: 1, atOnce: { fist: 0.012, leg: 0.025, knee: 0.025, shoulder: 0.012 } };
 /** How much further into a heavy that nothing stops he gets meanwhile, in seconds. */
-const RUNS_ON: Record<Thrown['with'], number> = { fist: 0.003, leg: 0.005 };
+const RUNS_ON: Record<Thrown['with'], number> = { fist: 0.003, leg: 0.005, knee: 0.006, shoulder: 0.01 };
 
 /** How long a heavy that nothing stops takes to be up to its pace again after it has held them both, in seconds: it stays on the other man until that one is out of its way. */
 const PRESSES_ON = 0.16;
@@ -145,6 +152,8 @@ export class Figure implements Combatant, Holdable {
   private thrownIn: Throw | null = null;
   /** Seconds since his hold on the other man was broken. */
   private shovedOffFor = Infinity;
+  /** The blow in which he has last shrugged one off, by its `id`. */
+  private shruggedOffIn: number | null = null;
   moment = 0;
   /** What `moment` of the other man his skeleton was put there for, if his hand is on him. */
   private posedFor = 0;
@@ -228,9 +237,9 @@ export class Figure implements Combatant, Holdable {
     return this.isAt;
   }
 
-  /** Where along the stage the spot is that his poses go by, in metres. */
+  /** Where along the stage he would stand if he stopped where his feet are now, in metres. */
   get stands(): number {
-    return this.stood + TOWARDS[this.faces] * this.ahead * this.skeleton.stature;
+    return this.stood + TOWARDS[this.faces] * this.animator.settlesAt * this.skeleton.stature;
   }
 
   /** Where along the stage the steps he is taking into a blow will leave him, in metres, or where he is if he is taking none. */
@@ -323,8 +332,8 @@ export class Figure implements Combatant, Holdable {
   /** The blow he is in the middle of, if any. */
   get thrown(): Thrown | null {
     if (!this.striking) return null;
-    const { id, force, height, with: what, time, endsString, landed, needs, when: { from, until } } = this.striking;
-    return { id, force, height, with: what, time, endsString, landed, needs, coming: time <= until, flies: time >= from && time <= until };
+    const { id, force, height, with: what, special, shrugsOff, time, endsString, landed, needs, when: { from, until } } = this.striking;
+    return { id, force, height, with: what, special, shrugsOff, time, endsString, landed, needs, coming: time <= until, flies: time >= from && time <= until };
   }
 
   /** Whether he goes for a hold and his hand could still close on one. */
@@ -386,12 +395,17 @@ export class Figure implements Combatant, Holdable {
     const { hands, stance, time, id, turn, charged, endsString, hasLanded } = this.animator.underway;
     if (hands === 'light' || hands === 'heavy') {
       const blows = this.blowsNow[hands];
-      return { id, force: hands, height: this.heightOf(hands, stance), with: this.moves.strikesWith[hands], time, endsString, landed: hasLanded, needs: roomFor(hands, stance), when: courseOf(blows, { turn, stance, charged }), parts: blows.parts, limb: blows.limb };
+      return { id, force: hands, height: this.heightOf(hands, stance), with: this.moves.strikesWith[hands], special: null, shrugsOff: false, time, endsString, landed: hasLanded, needs: roomFor(hands, stance), when: courseOf(blows, { turn, stance, charged }), parts: blows.parts, limb: blows.limb };
     }
-    const [{ leap }, { leaping }] = [this.moves, this.animator];
+    const [{ leap }, { leaping, special }] = [this.moves, this.animator];
+    if (special) {
+      const { name, height, strikesWith, strikes, shrugsOff, act: { footwork } } = special;
+      const shrugs = !!shrugsOff && time >= shrugsOff.from && time < shrugsOff.until && !hasLanded && this.shruggedOffIn !== id;
+      return { id, force: 'heavy', height, with: strikesWith, special: name, shrugsOff: shrugs, time, endsString: false, landed: hasLanded, needs: footwork!.standing!.strikesFrom, when: strikes, ...limbOf(strikesWith, this.body, this.faces, this.skeleton.guards) };
+    }
     if (!leap || leaping === null) return null;
     const leg = legOf(this.body, LEADING_FOOT[this.faces]);
-    return { id, force: 'medium', height: 'flying', with: 'leg', time: leaping, endsString: false, landed: false, needs: 0, when: leap.strikes, parts: leg, limb: leg };
+    return { id, force: 'medium', height: 'flying', with: 'leg', special: null, shrugsOff: false, time: leaping, endsString: false, landed: false, needs: 0, when: leap.strikes, parts: leg, limb: leg };
   }
 
   /** How high each of his feet is off the floor, in metres. */
@@ -424,7 +438,12 @@ export class Figure implements Combatant, Holdable {
   get presence(): Presence {
     const placed = this.placing();
     const targets = [...this.targets, ...(this.animator.isShut || this.givesWay?.onGuard ? this.shutGuard : [])].map(({ zone, part, isGuard }) => ({ zone, isGuard, shape: placed(part) }));
-    return { targets, canBeHit: !this.animator.isDown, strike: this.strikeAs(placed) };
+    return { targets, canBeHit: !this.animator.isDown, slips: this.slips, strike: this.strikeAs(placed) };
+  }
+
+  private get slips(): Height | null {
+    const { special, underway: { time } } = this.animator;
+    return special?.slips && time >= special.slips.from && time < special.slips.until ? special.slips.height : null;
   }
 
   /** Where he can be hit as he stands ready in the middle of the stage, and as he crouches there. He is left like that. */
@@ -612,7 +631,9 @@ export class Figure implements Combatant, Holdable {
   land(effect: Effect): void {
     const { kind } = effect;
     const { hands, time, ...way } = this.animator.underway;
-    if (hands !== 'light' && hands !== 'heavy') this.animator.cutLeapShort(kind === 'guards');
+    const { special } = this.animator;
+    if (special) this.landSpecial(special, time, effect);
+    else if (hands !== 'light' && hands !== 'heavy') this.animator.cutLeapShort(kind === 'guards');
     else {
       const { backFrom, recovers } = courseOf(this.blowsNow[hands], way);
       const rises = this.heightOf(hands, way.stance) === 'rising';
@@ -624,6 +645,15 @@ export class Figure implements Combatant, Holdable {
       this.hasYetToReach = true;
     }
     this.hasMoved();
+  }
+
+  /** He goes on through where the other man was with all of him, unless a guard stops him: then what is left of it takes him as long as that says. */
+  private landSpecial({ strikesWith, act: { standing: { duration, lands } } }: SpecialBlow, time: number, effect: Effect): void {
+    const isGuarded = effect.kind === 'guards';
+    const takes = isGuarded && effect.behind !== undefined ? effect.stun + effect.behind : duration - lands!;
+    const { leans, kicks } = STAYS_ON[strikesWith].heavy;
+    this.animator.hasLanded(!isGuarded, { from: time, runsOn: isGuarded ? 0 : RUNS_ON[strikesWith], takes, getsGoing: isGuarded ? GETS_GOING : PRESSES_ON }, { leans: isGuarded ? leans * GUARDED : leans, kicks });
+    this.hasYetToReach = true;
   }
 
   /** What he has struck with gets to the other man, and goes no further into him than cloth and flesh give: his knee bends for the rest, or he takes his weight back. */
@@ -657,12 +687,20 @@ export class Figure implements Combatant, Holdable {
   }
 
   take({ zone, force, height, way }: Hit, effect: Effect): void {
+    if (effect.kind === 'shrugs') return this.shrugOff(force, way);
     const onGuard = effect.kind === 'guards';
     this.givesWay = { from: this.headAt, metres: GIVES_WAY[force] * (onGuard ? GUARDED : 1), onGuard };
     const blow = { zone, force, height, way: this.asHisPosesSee(way) };
     const back = 'back' in effect && effect.back !== undefined ? effect.back / this.skeleton.stature : undefined;
     this.animator.take(blow, effect, back);
     this.hurtBy = onGuard ? null : { zone, force, way: this.asHeFeels(way), ago: 0, isOut: effect.kind === 'beaten' };
+    this.hasMoved();
+  }
+
+  /** He keeps coming. */
+  private shrugOff(force: Force, way: Vec3): void {
+    this.shruggedOffIn = this.animator.underway.id;
+    this.animator.shrugOff({ force, way: this.asHisPosesSee(way) });
     this.hasMoved();
   }
 

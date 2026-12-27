@@ -6,12 +6,12 @@ import { Remembered } from '../character/motion/remembered';
 import { BothKeys } from './both-keys';
 import { chippedBy, damageOf, landing, partsBy, stopped, type Finds } from './blow';
 import { Charging, type Charge, type ChargeLost } from './charge';
-import { NOTHING, type Contestant, type Orders, type Press } from './contestant';
+import { NOTHING, type Contestant, type Orders } from './contestant';
 import type { Driver } from './driver';
 import type { Happening, News, Slam } from './happenings';
 import { Hold } from './hold';
 import {
-  AFTERMATH, BREAKS, ENTRANCE, FREEZE, FULL_HEALTH, HURRIES_ON, KNOCKED_OUT, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEADY_AFTER, STEP, STEPS_BACK, STOPS, THROWN, TOGETHER, WEARY_FROM, WINS_NEEDED,
+  AFTERMATH, BREAKS, ENTRANCE, FREEZE, FULL_HEALTH, HURRIES_ON, KNOCKED_OUT, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, SHRUGGED_OFF, STARTS_AT, STEADY_AFTER, STEP, STEPS_BACK, STOPS, THROWN, TOGETHER, WEARY_FROM, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 import { Witness } from './witness';
@@ -87,7 +87,7 @@ export class Match implements MatchView {
   /** Whether the last blow each has taken was stopped by his guard. As long as he reels from that, he can stop another. */
   private reelsOnGuard: [boolean, boolean] = [false, false];
   /** Who has asked to leave the floor and has yet to be let. */
-  private readonly takesOff: Pair<Remembered<Press>> = each(() => new Remembered<Press>());
+  private readonly takesOff: Pair<Remembered<'jump' | 'special-up'>> = each(() => new Remembered<'jump' | 'special-up'>());
   private readonly bothKeys: Pair<BothKeys> = each(() => new BothKeys());
   /** Who holds whom, until that one is on the floor. */
   private hold: Hold | null = null;
@@ -219,14 +219,21 @@ export class Match implements MatchView {
     man.steer(man.thrown?.force === 'light' && man.thrown.landed ? { ...held, walk: null } : held);
     man.brace(this.holdsBack(corner) && (!!other.thrown?.coming || other.isReaching) && Math.abs(man.place - other.place) < MINDS_FROM);
     for (const press of presses) {
-      if (press === 'jump' || press === 'leap') this.takesOff[corner].keep(press);
-      else man.press(press);
+      const asked = press === 'special' ? this.specialOf(corner) : press;
+      if (asked === 'jump' || asked === 'special-up') this.takesOff[corner].keep(asked);
+      else man.press(asked);
     }
     if (this.bothKeys[corner].hear(presses, STEP)) this.goForHold(corner);
     // Nobody jumps up into a man who is on his way over him: he does as soon as that one is down.
     const takesOff = this.takesOff[corner].take(() => other.landsAt === null);
     if (takesOff) man.press(takesOff);
     this.takesOff[corner].advance(STEP);
+  }
+
+  /** With forward held he goes ahead with what only he has, and up without. */
+  private specialOf(corner: Corner): 'special-up' | 'special-ahead' {
+    const { walk } = this.orders[corner].held;
+    return walk !== null && TOWARDS[walk] === -sideOf(corner, this.men) ? 'special-ahead' : 'special-up';
   }
 
   /** With both keys down he goes for a hold, or breaks the one he is in while there is time. */
@@ -312,21 +319,24 @@ export class Match implements MatchView {
   private judge(hit: Hit, traded: boolean): Verdict {
     const { by, on } = hit;
     const guarded = this.stops(hit);
+    const shrugs = !guarded && !traded && !!this.men[on].thrown?.shrugsOff;
     const finds: Finds = {
       hit,
+      special: this.men[by].thrown?.special ?? null,
       inARow: guarded ? 0 : (this.men[on].isReeling ? this.inARow[on] : 0) + 1,
       endsString: !!this.men[by].thrown?.endsString,
-      counters: !traded && this.isOnHisWay(on),
+      counters: !traded && !shrugs && this.isOnHisWay(on),
       charged: this.charging[by].spend(),
     };
     const damage = this.hurt(on, guarded ? Math.min(chippedBy(finds), this.health[on] - 1) : damageOf(finds, this.men[by].weight, this.men[on].weight));
     this.inARow[on] = finds.inARow;
     this.reelsOnGuard[on] = guarded;
     const isBeaten = this.health[on] <= 0;
-    const does: Verdict = guarded ? stopped(finds) : isBeaten ? { kind: 'beaten', held: FREEZE.knockout } : landing(finds);
+    const does: Verdict = guarded ? stopped(finds) : isBeaten ? { kind: 'beaten', held: FREEZE.knockout } : shrugs ? { kind: 'shrugs', held: SHRUGGED_OFF.freeze } : landing(finds);
     this.note({ ...hit, damage, guarded, inARow: finds.inARow, held: does.held, big: finds.counters, charged: finds.charged });
     // Once one is down for good there is nobody to be parted from.
-    if (!isBeaten) this.part(hit, does.kind === 'guards' ? does.back! : partsBy(finds));
+    if (does.kind === 'shrugs') this.tell({ what: 'shrugged-off', ...this.blows.at(-1)! });
+    else if (!isBeaten) this.part(hit, does.kind === 'guards' ? does.back! : partsBy(finds));
     if (isBeaten) this.tell({ what: 'knocked-out', ...this.blows.at(-1)! });
     return does;
   }

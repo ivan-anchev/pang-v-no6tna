@@ -66,10 +66,10 @@ export class FirstScreen {
 }
 
 /** What each key does for him, on every set of keys that is his. */
-function keysOf(title: string, { trick, leap }: Contender, sets: readonly KeyMap[]): HTMLElement {
+function keysOf(title: string, { trick, specials: { up, ahead }, faces }: Contender, sets: readonly KeyMap[]): HTMLElement {
   const row = (label: string, codes: (set: KeyMap) => readonly string[]) =>
     element('div', 'row', element('dt', '', ...sets.map((set) => element('span', '', ...codes(set).map((code) => element('kbd', '', keyName(code)))))), element('dd', '', label));
   return element('div', 'player', element('h2', '', title),
-    element('dl', '', row('Walk', ({ walk }) => [walk.left, walk.right]), row('Dash', ({ walk }) => [walk.right, walk.right]), row('Jump', ({ press }) => [press.jump]), row('Crouch', ({ crouch }) => [crouch]), ...(leap ? [row(leap, ({ press }) => [press.leap])] : [])),
+    element('dl', '', row('Walk', ({ walk }) => [walk.left, walk.right]), row('Dash', ({ walk }) => [walk.right, walk.right]), row('Jump', ({ press }) => [press.jump]), row('Crouch', ({ crouch }) => [crouch]), ...(up ? [row(up, ({ press }) => [press.special])] : []), row(ahead, ({ walk, press }) => [walk[faces], press.special])),
     element('dl', '', row('Light', ({ press }) => [press.light]), row('Heavy', ({ press }) => [press.heavy]), row('Throw, or break his', ({ press }) => [press.light, press.heavy]), row(trick, ({ press }) => [press.trick])));
 }

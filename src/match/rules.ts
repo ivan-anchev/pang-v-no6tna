@@ -1,4 +1,4 @@
-import type { Force, Height } from '../fight/presence';
+import type { Force, Height, SpecialName } from '../fight/presence';
 
 /*
  * Every number the game is played by. Times are in seconds, places in metres, and health out of 100.
@@ -48,6 +48,11 @@ export const COUNTER = { damage: 1.2, stun: 0.07, freeze: 0.35 };
 export const STUN: Record<Force | 'last', number> = { light: 0.28, medium: 0.38, heavy: 0.47, /** The last of a string of quick ones. */ last: 0.33 };
 /** The same for one he takes on his guard. Less of it, and guarding pays more. A heavy from below leaves him the time to hit back: it goes under everything and takes him who doesn't stop it off his feet, so it has to cost something. `OFF_BALANCE` in `figure.ts` does the rest. */
 export const GUARD_STUN: Record<Force | 'last' | 'fromBelow', number> = { light: 0.17, medium: 0.25, heavy: 0.33, last: 0.2, fromBelow: 0.25 };
+
+/** The blows only one of them has cost him who throws them this much more than the other man when a guard stops them: he is free so many seconds after that one. One that isn't here leaves him with all the rest of it to get over. */
+export const BEHIND: Partial<Record<SpecialName, number>> = { 'shoulder-charge': 3 / 60, 'lunging-kick': 8 / 60 };
+/** A blow that doesn't stop a man on his way in holds them both for no longer than this. */
+export const SHRUGGED_OFF = { freeze: 0.08 };
 
 /** How far a blow sends him back, in metres. More of it, and strings run out of reach sooner. What he has no room for behind him, he who struck gives. */
 export const KNOCKS_BACK = {
