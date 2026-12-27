@@ -11,9 +11,9 @@ WIDE = 4096
 # Pixels round each picture that go on as its edge does, so that none of its neighbour's colour gets in.
 # The lens spreads them that far as well.
 MARGIN = 8
-# Pixels to a metre of the shadows, and how far round each picture they are filmed: to either side, towards us and away from us, where the sun throws them.
+# Pixels to a metre of the shadows, and how far round each picture they are filmed: to either side and towards us. Away from us they go over the edge.
 SHADOW_DENSE = 60
-ROUND, NEAR, AWAY = 0.9, 0.5, 2.6
+ROUND, NEAR = 0.9, 0.5
 
 
 @dataclass(frozen=True)
@@ -28,8 +28,7 @@ class Ground:
 
 def ground_of(picture: Picture) -> Ground:
     left, near = picture.at + picture.left - ROUND, picture.ahead - NEAR
-    far = picture.ahead + AWAY if picture.floor < 0 else min(picture.ahead + AWAY, PLATFORM["back"])
-    return Ground(left, near, picture.right - picture.left + 2 * ROUND, far - near)
+    return Ground(left, near, picture.right - picture.left + 2 * ROUND, PLATFORM["back"] - near)
 
 
 def lay_out() -> tuple[dict[str, tuple[int, int, int]], int]:
@@ -106,9 +105,9 @@ def manifest() -> dict:
         wide, tall = cell(picture)
         first = picture.parts[0]
         listed.append({
-            "name": picture.name, "from": [picture.at + picture.left, picture.ahead, picture.floor], "size": [picture.right - picture.left, picture.high],
+            "name": picture.name, "from": [picture.at + picture.left, picture.ahead], "size": [picture.right - picture.left, picture.high],
             "first": [MARGIN / WIDE, 1 - (down + tall - MARGIN) / high], "shows": [(wide - 2 * MARGIN) / WIDE, (tall - 2 * MARGIN) / high], "step": [wide / WIDE, -tall / high],
-            "across": across, "frames": first.frames, "seconds": first.seconds, "startled": first.startled, "delay": first.delay, "speed": picture.speed, "reach": picture.reach, "ahead": picture.sets_off,
+            "across": across, "frames": first.frames, "seconds": first.seconds, "startled": first.startled, "delay": first.delay,
             "shadow": shadow(picture),
         })
     return {"people": listed}

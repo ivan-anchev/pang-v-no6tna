@@ -28,6 +28,6 @@ These are for MakeHuman too, and under CC BY: free for the same, but whoever mad
 | `mindfront_male_trousers_1` | Mindfront | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Pants 02](https://files.makehumancommunity.org/asset_packs/pants02/pants02_ccby.zip) |
 | `mindfront_patrol_cap` | Mindfront | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Hats 03](https://files.makehumancommunity.org/asset_packs/hats03/hats03_cc-by.zip) |
 
-The people were made up from sliders by [MPFB 2](https://extensions.blender.org/add-ons/mpfb/), an add-on for Blender under the GPL that is a tool here and not in the game. Nobody is modelled on anybody. How they stand, sit and walk was written for this, in `crowd/moves.py`, and so were the rucksacks, in `crowd/carried.py`.
+The people were made up from sliders by [MPFB 2](https://extensions.blender.org/add-ons/mpfb/), an add-on for Blender under the GPL that is a tool here and not in the game. Nobody is modelled on anybody. How they stand and start was written for this, in `crowd/moves.py`, and so were the rucksacks and the phone, in `crowd/carried.py`.
 
 Sizes and colours were measured from photos of the square. No photo, nor any piece of one, is in the repository or in what the page loads.
