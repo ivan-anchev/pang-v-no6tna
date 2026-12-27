@@ -49,8 +49,8 @@ const every = Object.entries(ALL).flatMap(([what, all]) => all.map((news) => [wh
 const [quiet, talkative] = [() => 0.999, () => 0];
 /** Nobody has recorded the calls yet, so nothing may depend on them to be heard. */
 const isCall = (sound: Cue['sound']): sound is Call => (CALLS as readonly string[]).includes(sound);
-/** The one comes with his breath, which is heard, and the other is smoke that thins out. */
-const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost']);
+/** The first comes with his breath, which is heard, and the second is smoke that thins out. The last is told many times a second as he slides, and has no sound of its own yet. */
+const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost', 'scraped']);
 const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance).filter(({ sound }) => !isCall(sound));
 
 /** These come so often that the same one again would be noticed. */
