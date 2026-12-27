@@ -1,4 +1,5 @@
 import type { Foot } from '../character/facing';
+import type { Beat } from '../character/motion/throw';
 import type { Corner, Force, Height, Limb, SpecialName, Zone } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { ChargeLost } from './charge';
@@ -46,6 +47,8 @@ export type News =
   | ({ what: 'grabbed'; on: Corner } & Deed)
   /** He takes all the other man's weight on himself to throw him, or puts all of his own into it: it is too late to break it by then. */
   | ({ what: 'heaved'; on: Corner } & Deed)
+  /** He has got as far as `beat` with his throw, `at` the hips of whoever that is about. */
+  | ({ what: 'threw'; on: Corner; beat: Beat } & Deed)
   /** `by` was held and has shoved off `on`, who held him. */
   | ({ what: 'broke-free'; on: Corner } & Deed)
   /** The man who was thrown is on his back. What hits the floor when can be heard of besides, as in any fall. */

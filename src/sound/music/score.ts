@@ -29,6 +29,9 @@ const LAST = { seconds: 10, pitch: 1.05, beat: 2.5 };
 /** Once a round is over it goes under, for the man on the ground to be heard. */
 const OVER = { beat: -26, tune: -20, below: 500 };
 
+/** While one of them is off to the pillar it makes a little room for what there is to hear of him. */
+const AWAY = { beat: -8, tune: -6 };
+
 /** On the first screen, and once a match is over. */
 export const AT_REST: Mood = { loop: 'title', beat: 0, tune: 0, below: OPEN, pitch: 1 };
 
@@ -37,18 +40,22 @@ export const fromNextDoor = (mood: Mood): Mood => ({ ...mood, beat: mood.beat - 
 
 export const isSameMood = (one: Mood, other: Mood): boolean => one.loop === other.loop && one.beat === other.beat && one.tune === other.tune && one.below === other.below && one.pitch === other.pitch;
 
+/** Whether one of them has walked off and the fight waits for him. */
+export const isAway = ({ breather }: Pick<MatchView, 'breather'>): boolean => breather !== null && !breather.isBack;
+
 /** It builds as a round gets on, by the clock or by how badly one of them is doing, and is another one when somebody can win the match. */
-export function moodOf({ phase, clock, health, wins }: Pick<MatchView, 'phase' | 'clock' | 'health' | 'wins'>): Mood {
+export function moodOf({ phase, clock, health, wins, breather }: Pick<MatchView, 'phase' | 'clock' | 'health' | 'wins' | 'breather'>): Mood {
   if (phase.name === 'finished') return AT_REST;
   if (phase.name === 'over') return { loop: null, pitch: 1, ...OVER };
   const loop = Math.max(...wins) === WINS_NEEDED - 1 ? 'match-point' : 'fight';
   if (phase.name === 'ready' || phase.name === 'entering') return { loop, pitch: 1, ...HELD_BACK };
   const heat = inSteps(clamp(Math.max(1.25 * (1 - clock / ROUND_TIME), 1 - Math.min(...health) / FULL_HEALTH), 0, 1));
   const last = inSteps(smoothstep(LAST.seconds, LAST.seconds - 1.5, clock));
+  const room = isAway({ breather }) ? AWAY : { beat: 0, tune: 0 };
   return {
     loop,
-    beat: lerp(BEGINS.beat, 0, heat) + LAST.beat * last,
-    tune: lerp(BEGINS.tune, 0, heat),
+    beat: lerp(BEGINS.beat, 0, heat) + LAST.beat * last + room.beat,
+    tune: lerp(BEGINS.tune, 0, heat) + room.tune,
     below: BEGINS.below * (OPEN / BEGINS.below) ** heat,
     pitch: lerp(1, LAST.pitch, last),
   };

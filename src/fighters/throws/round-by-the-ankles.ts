@@ -50,6 +50,11 @@ function heading(time: number): number {
   if (time < LETS_GO) return HEADS.letsGo * ((time - SETS_OFF) / (LETS_GO - SETS_OFF)) ** SPEEDS_UP;
   return HEADS.letsGo;
 }
+/** When each round starts, in seconds, and how long it takes. The last is cut short as he lets go. */
+const ROUNDS = Array.from({ length: Math.ceil(HEADS.letsGo / TURN) }, (_, round) => {
+  const [at, until] = [round, round + 1].map((rounds) => lerp(SETS_OFF, LETS_GO, Math.min(1, (rounds * TURN) / HEADS.letsGo) ** (1 / SPEEDS_UP))) as [number, number];
+  return { is: 'swings-round', at, takes: until - at } as const;
+});
 const ahead = (turned: number): Vec3 => [Math.sin(turned), 0, Math.cos(turned)];
 const aside = (turned: number): Vec3 => [Math.cos(turned), 0, -Math.sin(turned)];
 /** So far that way, so far to the left of it, and so high. */
@@ -254,6 +259,7 @@ export const ROUND_BY_THE_ANKLES: Throw = {
   heaves: SETS_OFF,
   floor: FLOOR,
   swings: { from: SETS_OFF, until: LETS_GO, reaches: 1.9 },
+  beats: [{ is: 'sweeps', at: SWEPT - 0.03 }, { is: 'takes-hold', at: TAKES }, ...ROUNDS, { is: 'lets-go', at: LETS_GO }],
   reaches: REACHES,
   stepsBack: 0.1,
   comesNearer: -2.45,
