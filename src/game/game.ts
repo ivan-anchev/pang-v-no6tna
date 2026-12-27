@@ -378,14 +378,16 @@ export class Game {
   /** Lets the match go on for so many seconds on the clock on the wall, in its own steps, and shows it. */
   private play(seconds: number): void {
     // A blow that holds them stops their moves, but they still give way to it, and their hair and clothes have to go along.
+    this.arena.letFightGoOn();
     const { passed, moved } = this.bout.goOn(seconds);
     this.heldUpFor = this.isOnline && passed === 0 ? this.heldUpFor + seconds : 0;
     if (this.shown?.match !== this.match || this.shown.placings !== this.match.placings) this.takePlaces();
     this.showBreather(seconds);
-    this.arena.show(passed);
-    this.arena.showFight(this.match, moved, seconds * this.match.pace);
+    // The camera goes by where the fight has them.
     if (this.breather.now) this.camera.film(this.breather.now.shot);
     else this.camera.follow(this.figures, this.match, seconds);
+    this.arena.show(passed);
+    this.arena.showFight(this.match, moved, seconds * this.match.pace);
     this.fight.show(this.match, seconds);
     this.sound.follow(this.match, seconds, this.arena.tired);
     this.screen.darken(this.darkness());

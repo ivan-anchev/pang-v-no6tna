@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { Touch } from '../../character/touch';
 import { BreatherScene } from '../../game/breather';
 import { EARLY } from '../../game/players/players';
 import type { Shot } from '../../game/shot';
@@ -35,6 +36,7 @@ export class PretendPage {
   private readonly men = bothMen();
   private readonly film = new TitleFilm(this.men, () => {});
   private readonly breather = new BreatherScene(this.men);
+  private readonly touch = new Touch(this.men);
   private readonly chance: () => number;
   private readonly introduction: Introduction;
   private lastAt = 0;
@@ -88,11 +90,14 @@ export class PretendPage {
   }
 
   private play(bout: OnlineBout, seconds: number): void {
+    this.touch.release();
     if (bout.goOn(seconds).passed === 0) this.waited += seconds;
     if (bout.match !== this.shown) this.breather.startOver();
     this.shown = bout.match;
     this.breather.follow(bout.match.breather, () => SIDE_ON);
     // Looks at the men as the picture does, which mustn't change anything. Now and then is enough, as it takes long.
-    if (this.chance() < LOOKS) for (const man of this.men) void [man.pose, man.presence, man.whereIs('lips'), man.bounds];
+    if (this.chance() >= LOOKS) return;
+    this.touch.follow(seconds);
+    for (const man of this.men) void [man.pose, man.presence, man.whereIs('lips'), man.bounds];
   }
 }

@@ -1,6 +1,6 @@
 import type { PerspectiveCamera } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import { FLOOR_LIMIT, meetEyes, nearestApart, type Fighter } from '../character';
+import { FLOOR_LIMIT, Touch, meetEyes, nearestApart, type Fighter } from '../character';
 import { ROSTER } from '../fighters';
 import { Effects } from '../effects';
 import type { Pair } from '../fight/presence';
@@ -16,8 +16,11 @@ import type { Venue } from './venue';
 /** Both men in the place they fight in, and the picture that is taken of them. */
 export class Arena {
   private readonly listener = new Listener();
+  private readonly touch: Touch;
 
-  private constructor(private readonly venue: Venue, readonly fighters: Pair<Fighter>, private readonly effects: Effects, private readonly sway: Sway, readonly floor: Floor) {}
+  private constructor(private readonly venue: Venue, readonly fighters: Pair<Fighter>, private readonly effects: Effects, private readonly sway: Sway, readonly floor: Floor) {
+    this.touch = new Touch([fighters[0].figure, fighters[1].figure]);
+  }
 
   /** Gets both men ready to be seen there. Whatever is there already can be filmed meanwhile. In a `calm` one blows shake them less, for whoever wants less motion. */
   static async open(renderer: WebGPURenderer, venue: Venue, ready: Readiness, calm: boolean): Promise<Arena> {
@@ -35,12 +38,19 @@ export class Arena {
 
   /** Puts both where they have been placed in one jump. */
   settle(): void {
+    this.touch.settle();
     for (const fighter of this.fighters) fighter.settle();
     this.sway.stop();
   }
 
-  /** Has clothes and hair follow for so many seconds. */
+  /** The fight is about to go on, from where it has them itself: where a picture has brought them to touch each other is only for that. */
+  letFightGoOn(): void {
+    this.touch.release();
+  }
+
+  /** Brings them to where they touch each other, and has clothes and hair follow, for so many seconds. */
   show(seconds: number): void {
+    this.touch.follow(seconds);
     meetEyes(this.fighters);
     for (const fighter of this.fighters) fighter.show(seconds);
   }

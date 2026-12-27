@@ -17,6 +17,9 @@ export const TOWARDS: Record<Facing, -1 | 1> = { left: -1, right: 1 };
 /** The foot he puts in front, so that his chest and face are open to the side camera. */
 export const LEADING_FOOT: Record<Facing, Side> = { left: 'R', right: 'L' };
 
+/** The side of him that the side camera is on. */
+export const NEAR_SIDE: Record<Facing, Side> = { left: 'L', right: 'R' };
+
 /** His two feet, by which of them that is. */
 export const FEET = ['front', 'back'] as const;
 export type Foot = (typeof FEET)[number];
