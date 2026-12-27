@@ -369,12 +369,15 @@ export class Animator {
     this.swing(seconds);
   }
 
-  /** He leans on into a blow of his while that holds them both. */
+  /** He leans on into a blow of his while that holds them both, or goes on with what a throw has set going. */
   lean(seconds: number): void {
     this.jolt.advance(seconds);
     const further = this.leanIn.hold(seconds);
     this.legs.runOn(further);
     this.hands.runOn(further);
+    if (this.legs.givenOver === 0) return;
+    this.legs.carryOn(seconds);
+    this.swing(seconds);
   }
 
   /** What he has struck with has so many metres left to go to the other man, and he leans into it that much more. */

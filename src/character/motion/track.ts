@@ -47,8 +47,8 @@ function only(pose: PartialPose, wanted: (channel: Channel) => boolean): Partial
 }
 
 /** A move that starts and ends at rest in the same pose, `travel` metres further on. */
-export function createMove(base: Pose, duration: number, keys: readonly Key[], travel = 0, courses: Courses = {}): Move {
-  const framed: Key[] = [{ time: 0, pose: base }, ...keys, { time: duration, pose: movedForward(base, travel) }];
+export function createMove(base: Pose, duration: number, keys: readonly Key[], travel = 0, courses: Courses = {}, found = base): Move {
+  const framed: Key[] = [{ time: 0, pose: found }, ...keys, { time: duration, pose: movedForward(base, travel) }];
   return playing(base, duration, travel, (channel) => courses[channel] ?? throughKeys(valuesOf(channel, framed)));
 }
 

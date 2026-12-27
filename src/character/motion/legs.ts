@@ -7,6 +7,7 @@ import type { Step } from './box-step';
 import type { OnItsWay } from './courses';
 import { MakingRoom } from './making-room';
 import { STRIKES_FROM } from './dash';
+import { Momentum } from './momentum';
 import type { ActName, Ending, MoveSet, Whole } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
 import { GETS_GOING, goneIn, withTheRestIn } from './pace';
@@ -127,6 +128,7 @@ export class LegsLayer {
   beyond: number | null = null;
   private readonly transition = new Transition();
   private readonly makingRoom = new MakingRoom();
+  private readonly momentum = new Momentum();
   private readonly early = new Remembered<Leaving>();
   /** How he was held when he last struck or was struck. */
   private struckFrom: Stance = 'standing';
@@ -492,6 +494,11 @@ export class LegsLayer {
     this.transition.advance(seconds);
   }
 
+  /** The other man's back has hit the floor, which holds both, but not what the throw has set going. */
+  carryOn(seconds: number): void {
+    if (this.settles) this.momentum.hold(this.time, seconds);
+  }
+
   /** Undoes the end of the last `advance`. */
   takeBack(seconds: number): void {
     this.pass(-seconds);
@@ -535,6 +542,7 @@ export class LegsLayer {
     this.move = this.moveFor(this.current);
     this.time = time;
     this.letGoFor = GETS_GOING;
+    this.momentum.settle();
     this.transition.clear();
     this.makingRoom.settle();
     this.early.forget();
@@ -565,7 +573,7 @@ export class LegsLayer {
 
   /** The same, but for the room he makes. */
   private bearingIn(ahead: number): Pose {
-    const blended = this.transition.apply(this.asBlended(this.steady(this.move.sample(this.time + ahead), ahead)), ahead);
+    const blended = this.transition.apply(this.asBlended(this.steady(this.move.sample(this.momentum.at(this.time + ahead, this.move.duration)), ahead)), ahead);
     return this.current === 'reel' ? backOnChest(blended) : blended;
   }
 
@@ -749,6 +757,7 @@ export class LegsLayer {
     this.current = legs;
     this.move = moveFrom();
     this.time = time;
+    this.momentum.settle();
     this.leapt = 'out';
     this.lungesUntil = null;
     this.settles = null;

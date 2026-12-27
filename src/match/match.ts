@@ -171,11 +171,13 @@ export class Match implements MatchView {
     keepPlaces(this.men, this.floor, CORNERS.every((corner) => this.dashesIn(corner)) ? 'dash in' : 'as they are');
     for (const corner of CORNERS) this.obey(corner);
     for (const corner of CORNERS) this.makeRoomFor(corner);
-    const moved = this.exchange.advance(STEP * this.pace);
+    const passes = STEP * this.pace;
+    const moved = this.exchange.advance(passes);
     for (const corner of CORNERS) this.recover(corner, moved);
     this.followHold(moved);
     for (const corner of CORNERS) this.followSmoke(corner, moved);
-    for (const witness of this.witnesses) this.tell(...witness.watch(moved));
+    // What holds them doesn't keep a foot or a back from getting to the floor meanwhile.
+    for (const witness of this.witnesses) this.tell(...witness.watch(passes));
     this.goOn();
     this.steps++;
     if (this.phase.name === 'fighting') this.letWalkOff(this.askedForBreather.pass(this.men));
