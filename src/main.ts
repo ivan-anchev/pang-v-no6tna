@@ -4,7 +4,7 @@ import { CannotDraw, createRenderer } from './stage/renderer';
 
 /** The page is the game, unless its address asks to look at something. */
 async function start(): Promise<void> {
-  const renderer = await createRenderer();
+  const renderer = await createRenderer(explainFailure);
   document.body.prepend(renderer.domElement);
   const isWorkshop = asksForSomething();
   addEventListener('hashchange', () => {
