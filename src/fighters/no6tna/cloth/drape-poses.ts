@@ -4,8 +4,14 @@ import { AT_REST, Animator, type Moment } from '../../../character/motion/animat
 import { highestAt } from '../../../character/motion/flight';
 import { nowAt } from '../../../character/motion/pace';
 import { addPose, type Pose, type Posture } from '../../../character/rig/pose';
+import { throwing } from '../../throws/at-grips';
+import { BEHIND, BESIDE, LEG_FROM_BEHIND, REAPED } from '../../throws/leg-from-behind';
+import { LIFTED, ON_HIS_BELLY, ONTO_HIS_BELLY, OVER as TURNED_OVER, PULLED } from '../../throws/onto-his-belly';
 import { MOVES } from '../motion';
 import { FLYING_KICK, HIGH_KICK, JUMP, LAST_LIGHT, LIGHT, OVER, SWEEP } from '../motion/timing';
+import { STATURE } from '../stature';
+import { MOVES as XIAO_PANGS } from '../../xiao-pang/motion';
+import { STATURE as XIAO_PANGS_STATURE } from '../../xiao-pang/stature';
 
 /** The pose garments are stored in. Every drape starts from it, so folds stay where they were as he moves. */
 export const BASE_DRAPE = MOVES.guard;
@@ -22,13 +28,18 @@ function partway<Name extends string>(moments: Record<Name, Partial<Moment>>): R
 const facing = (way: Facing, pose: Pose): Posture => postureFacing(way, 'R', pose, MOVES.guard);
 
 /** Either way round, one builder each: his trunk and legs are quite another shape with the other foot in front. */
-const bothWays = <Name extends string>(poses: Record<Name, Pose>) => Object.fromEntries<readonly Posture[]>(
-  (Object.entries(poses) as [Name, Pose][]).flatMap(([name, pose]) => FACINGS.map((way) => [`${name} ${way}`, [facing(way, pose)]])),
+const bothWays = <Name extends string>(poses: Record<Name, Pose | ((way: Facing) => Posture)>) => Object.fromEntries<readonly Posture[]>(
+  (Object.entries(poses) as [Name, Pose | ((way: Facing) => Posture)][]).flatMap(([name, pose]) => FACINGS.map((way) => [`${name} ${way}`, [typeof pose === 'function' ? pose(way) : facing(way, pose)]])),
 ) as Drapes<`${Name} ${Facing}`>;
 
 /** Standing about before a match, his hands down, `time` seconds into passing the time. */
 const passingTime = (time: number): Pose => addPose(MOVES.guard, MOVES.idle.easy(time));
 const ON_BACK_LEG = passingTime(0);
+
+/** So many seconds into the throw he does, his hand on the other man, and into the one that is done to him. */
+const throwingHim = (time: number) => (way: Facing): Posture =>
+  throwing({ moves: MOVES, guards: 'R', stature: STATURE }, { moves: XIAO_PANGS, guards: 'L', stature: XIAO_PANGS_STATURE }, time, way);
+const thrown = (time: number): Pose => ONTO_HIS_BELLY.goesDown(0).sample(time);
 
 const DOWN: Partial<Moment> = { legs: 'crouch', legsTime: 0 };
 const ALOFT: Partial<Moment> = { legs: 'jump', legsTime: highestAt(JUMP) };
@@ -102,6 +113,15 @@ export const SHIRT_DRAPES = {
       ...ON_HIS_BACK,
       ...OUT_COLD,
     }),
+    /** His hand on its way to the other man, who isn't there. */
+    reachingForHim: LEG_FROM_BEHIND.reaches,
+    takingHold: throwingHim(0),
+    steppingIn: throwingHim(BESIDE / 3),
+    besideHim: throwingHim(BESIDE),
+    behindHim: throwingHim(BEHIND),
+    reaping: throwingHim(REAPED),
+    pulledOver: thrown(PULLED),
+    onHisBelly: thrown(ON_HIS_BELLY),
     onBackLeg: ON_BACK_LEG,
     pulling: passingTime(6.6),
     headBack: passingTime(8.3),
@@ -140,6 +160,10 @@ export const SHORTS_DRAPES = {
       ...ON_HIS_BACK,
       ...OUT_COLD,
     }),
+    besideHim: throwingHim(BESIDE),
+    onHisBelly: thrown(ON_HIS_BELLY),
+    lifted: thrown(LIFTED),
+    turnedOver: thrown(TURNED_OVER),
     onBackLeg: ON_BACK_LEG,
     onFrontLeg: passingTime(1.4),
   }),

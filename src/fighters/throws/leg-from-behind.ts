@@ -20,7 +20,7 @@ export const REAPED = 0.42;
 export const FLOOR = 0.76;
 const LETS_GO = 0.52;
 /** When Xiao Pang's seat hits the floor, just before his back. */
-const SEATED = 0.67;
+export const SEATED = 0.67;
 /** When he is back in his guard, a step clear of him. */
 const STEPPED_BACK = 1.38;
 

@@ -1,4 +1,4 @@
-import type { Vec3 } from '../../geometry/sdf';
+import { smoothstep, type Vec3 } from '../../geometry/sdf';
 import type { Pose } from '../rig/pose';
 import { partMovedForward } from '../rig/pose-space';
 import type { Reeling } from './reel';
@@ -40,6 +40,12 @@ export interface Throw extends ThrowCourse {
   /** What becomes of the other, who gets up so much nearer. */
   goesDown: (nearer: number) => Reeling;
 }
+
+/** How long his hand takes to let go of a man, in seconds. */
+export const LETTING_GO = 0.1;
+
+/** How far his hand still has hold of the other man, from 0 to 1, so many seconds into a throw. */
+export const stillHolds = ({ letsGo }: Pick<Throw, 'letsGo'>, seconds: number): number => 1 - smoothstep(letsGo, letsGo + LETTING_GO, seconds);
 
 /** Goes for a hold, `metres` forward, where he stays. If he gets one, the throw takes over from there. */
 export function reaching(guard: Pose, { reaches }: Pick<Throw, 'reaches'>, metres: number): Move {
