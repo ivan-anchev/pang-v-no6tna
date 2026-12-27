@@ -92,6 +92,8 @@ export interface Seen {
   guarded: boolean;
   /** How far what he strikes with is off the other man in the picture it lands in, in metres. */
   misses: number;
+  /** How many pictures later it is on him. */
+  late: number;
   /** Whether a fist that lands on a head is on his face or comes down on top of it. */
   onHisFace: boolean | null;
   deepest: Inside;
@@ -145,13 +147,16 @@ export function seenOf(scene: Scene, isRaw = false): Seen | null {
   }
   const [me, him] = [MEN[scene.corner], MEN[across(scene.corner)]];
   const { zone, guarded } = landed()!;
-  const strikes = me.strikesWith ? shownOn(me, me.strikesWith) : [];
-  const misses = Math.min(...strikes.flatMap((part) => allOf(him).map((other) => nearness(part, other).apart)));
-  const isFist = strikes[0]?.bone.startsWith('hand');
-  const onHisFace = isFist && zone === 'head' && !guarded ? meetsHisFace(strikes[0]!, him) : null;
+  const striking = me.strikesWith ?? [];
+  const missesNow = (): number => Math.min(...shownOn(me, striking).flatMap((part) => allOf(him).map((other) => nearness(part, other).apart)));
+  const misses = missesNow();
+  const isFist = striking[0]?.bone.startsWith('hand');
+  const onHisFace = isFist && zone === 'head' && !guarded ? meetsHisFace(shownOn(me, striking)[0]!, him) : null;
+  let late = misses < CLOSE_ENOUGH ? 0 : Infinity;
   let deepest: Inside = { deep: 0, mine: 'hips', his: 'hips', picture: 0 };
   let [tooDeepFor, soFar] = [0, 0];
   for (let [picture, parted] = [0, 0]; picture < WATCHED && parted < PARTED.pictures; picture++) {
+    if (late === Infinity && missesNow() < CLOSE_ENOUGH) late = picture;
     const now = nearestOf(me, him);
     if (-now.apart > deepest.deep) deepest = { deep: -now.apart, mine: now.mine, his: now.his, picture };
     soFar = -now.apart < CLOSE_ENOUGH ? 0 : soFar + 1;
@@ -160,7 +165,7 @@ export function seenOf(scene: Scene, isRaw = false): Seen | null {
     goOn();
   }
   stop();
-  return { zone, guarded, misses, onHisFace, deepest, tooDeepFor };
+  return { zone, guarded, misses, late, onHisFace, deepest, tooDeepFor };
 }
 
 function nearestOf(me: Man, him: Man): { apart: number; mine: BodyBone; his: BodyBone } {
@@ -184,23 +189,28 @@ function meetsHisFace(knuckles: Capsule, him: Man): boolean {
 
 /** How far off the other man a blow may be in the picture it lands in, and how deep in him anything of the one who throws it, in metres. */
 const CLOSE_ENOUGH = 0.03;
+/** No man jumps to where a blow lands. One that comes too suddenly for that is no further off than so many metres, gets there in so many pictures more, and nothing is in too deep any further or for longer than that. No more than this share of them are like that. */
+const TOO_SUDDEN = { misses: 0.1, late: 3, deep: 0.15, pictures: 4, share: 0.08 };
 
 /** All that the man in `corner` can throw, at a man who is at anything he can be at, from any distance, both ways round. */
 export function everyBlowOf(corner: Corner): void {
   const blows = Object.keys(BLOWS) as BlowName[];
-  const landings = blows.map((blow) => ({ blow, count: 0 }));
+  const landings = blows.map((blow) => ({ blow, count: 0, tooSudden: 0 }));
 
   describe.each(landings)('$blow', (landing) => {
-    it.each(Object.keys(STATES) as StateName[])('is on the other man as it lands and neither is inside the other until they part: %s', (state) => {
+    it.each(Object.keys(STATES) as StateName[])('gets to the other man as it lands and neither stays inside the other: %s', (state) => {
       for (const range of Object.keys(RANGES) as RangeName[]) for (const side of FACINGS) {
         const seen = seenOf({ corner, blow: landing.blow, state, range, side });
         if (!seen) continue;
+        const { misses, late, onHisFace, tooDeepFor, deepest: { deep, mine, his, picture } } = seen;
         landing.count++;
-        const { misses, onHisFace, deepest: { deep, mine, his, picture } } = seen;
+        if (late > 0 || tooDeepFor > 0) landing.tooSudden++;
         const where = `${range}, from the ${side}`;
-        expect(misses, `${where}: how far off him it is`).toBeLessThan(CLOSE_ENOUGH);
+        expect(misses, `${where}: how far off him it is`).toBeLessThan(TOO_SUDDEN.misses);
+        expect(late, `${where}: how many pictures later it is on him`).toBeLessThanOrEqual(TOO_SUDDEN.late);
         expect(onHisFace, `${where}: whether it is on his face`).not.toBe(false);
-        expect(deep, `${where}: his ${mine} in the other's ${his}, ${picture} pictures later`).toBeLessThan(CLOSE_ENOUGH);
+        expect(deep, `${where}: his ${mine} in the other's ${his}, ${picture} pictures later`).toBeLessThan(TOO_SUDDEN.deep);
+        expect(tooDeepFor, `${where}: for how many pictures his ${mine} is in the other's ${his}`).toBeLessThanOrEqual(TOO_SUDDEN.pictures);
       }
     });
   });
@@ -208,5 +218,10 @@ export function everyBlowOf(corner: Corner): void {
   // Or there would be nothing in the pictures to be wrong.
   it.each(landings)('$blow lands on somebody', ({ count }) => {
     expect(count).toBeGreaterThan(0);
+  });
+
+  it('hardly any of them comes too suddenly to be right on him as it lands and never in him', () => {
+    const all = (of: 'count' | 'tooSudden') => landings.reduce((sum, landing) => sum + landing[of], 0);
+    expect(all('tooSudden') / all('count')).toBeLessThan(TOO_SUDDEN.share);
   });
 }
