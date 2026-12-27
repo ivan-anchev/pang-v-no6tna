@@ -1,6 +1,6 @@
 """Takes a recording apart into its drums, bass, voices and the rest, so that the game can bring the beat and the tune up by themselves.
 
-    python3 tooling/music/separate.py rampi-rampi     # needs demucs, torch and soundfile
+    python3 tooling/music/separate.py octopussy       # needs demucs, torch and soundfile
 
 Put the recording at tooling/music/recordings/<name>.wav first, got from the page `pieces.py` names. What comes out is a folder of that name beside it. None of it is kept in the repository.
 """

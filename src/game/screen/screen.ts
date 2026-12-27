@@ -24,11 +24,13 @@ export class Screen {
   private readonly loading = element('div', 'getting-ready', element('p', '', this.waitsFor, this.percent), element('div', 'progress', this.bar));
   private readonly mentioned = element('p', 'mentioned');
   private readonly notice = element('p', 'headless');
+  private readonly silent = element('p', 'silent', 'Press any key for sound');
 
   constructor() {
     this.waitsFor.setAttribute('role', 'status');
     this.mentioned.setAttribute('role', 'status');
-    document.body.append(this.dark, this.shown, this.mentioned);
+    this.silent.hidden = true;
+    document.body.append(this.dark, this.shown, this.mentioned, this.silent);
   }
 
   /** Says how much is ready, from 0 to 1, and what it is still waiting for. */
@@ -60,6 +62,11 @@ export class Screen {
   /** Says something in passing. */
   mention(text: string): void {
     this.mentioned.replaceChildren(element('span', '', text));
+  }
+
+  /** Asks for the key that browsers want before they let a page be heard, for as long as it `isNeeded`. */
+  askForSound(isNeeded: boolean): void {
+    this.silent.hidden = !isNeeded;
   }
 
   /** From 0 to 1. */

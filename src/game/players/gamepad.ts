@@ -19,7 +19,7 @@ export interface PadState {
 export class Pad implements Controls {
   held: Held = { walk: null, crouch: false };
   private down = new Set<Press>();
-  private pressed: (Press | Dash)[] = [];
+  private pressed: { press: Press | Dash; at: number }[] = [];
   private readonly walked = new DoubleTap();
 
   constructor(private readonly read: () => PadState | null | undefined) {}
@@ -30,14 +30,18 @@ export class Pad implements Controls {
     const [x = 0, y = 0] = pad?.axes ?? [];
     const [left, right] = [isDown(LEFT) || x < -PUSHED.aside, isDown(RIGHT) || x > PUSHED.aside];
     const walk = left === right ? null : left ? 'left' : 'right';
-    if (walk && walk !== this.held.walk && this.walked.hear(walk, at)) this.pressed.push(`dash-${walk}`);
+    if (walk && walk !== this.held.walk && this.walked.hear(walk, at)) this.pressed.push({ press: `dash-${walk}`, at });
     this.held = { walk, crouch: isDown(DOWN) || y > PUSHED.down };
     const now = new Set((Object.keys(BUTTONS) as Press[]).filter((press) => BUTTONS[press].some(isDown) || (press === 'jump' && y < -PUSHED.up)));
-    this.pressed.push(...[...now].filter((press) => !this.down.has(press)));
+    this.pressed.push(...[...now].filter((press) => !this.down.has(press)).map((press) => ({ press, at })));
     this.down = now;
   }
 
   takePresses(): (Press | Dash)[] {
-    return this.pressed.splice(0);
+    return this.pressed.splice(0).map(({ press }) => press);
+  }
+
+  forget(before: number): void {
+    this.pressed = this.pressed.filter(({ at }) => at >= before);
   }
 }

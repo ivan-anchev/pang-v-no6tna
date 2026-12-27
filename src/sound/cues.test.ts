@@ -5,7 +5,6 @@ import { CORNERS, ZONES, across, type Corner, type Force } from '../fight/presen
 import type { Vec3 } from '../geometry/sdf';
 import type { Happening, News } from '../match/happenings';
 import { MEN, breathOf, callsOf, cuesOf, lightsUp, streamAt, type Cue } from './cues';
-import { CALLS, type Call } from './sounds';
 import { BEDS } from './square';
 import sources from './takes/sources.json';
 import { filesOf } from './takes';
@@ -56,11 +55,9 @@ const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
 const every = Object.entries(ALL).flatMap(([what, all]) => all.map((news) => [what, news] as const));
 /** With as little to say as they ever have, and with everything. */
 const [quiet, talkative] = [() => 0.999, () => 0];
-/** Nobody has recorded the calls yet, so nothing may depend on them to be heard. */
-const isCall = (sound: Cue['sound']): sound is Call => (CALLS as readonly string[]).includes(sound);
 /** The first comes with his breath, which is heard, and the second is smoke that thins out. A slide goes on, and so is no one sound. A man who asks for a moment says so with his hand, and is back without a word. What is spelled out meanwhile has no sound yet. */
 const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost', 'scraped', 'breather-asked', 'breather-over', 'spelled']);
-const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance).filter(({ sound }) => !isCall(sound));
+const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance);
 
 /** These come so often that the same one again would be noticed. */
 const OFTEN = /^(face|body|legs|guard|grab|huff|slam|winded|shove|grunt|ram|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth|rush|smoke-burst|belly|hurl|whirl|yell|groan)/;
@@ -74,7 +71,7 @@ describe('what is heard of a match', () => {
   });
 
   it('everything that is asked for is there, and often in several takes', () => {
-    const all = [...every.flatMap(([, news]) => heard(news, talkative)), ...ALL['round-over'].flatMap((end) => callsOf(end, lips)).filter(({ sound }) => !isCall(sound)), ...CORNERS.flatMap((corner) => [...lightsUp(corner, HERE), breathOf(corner, HERE, 1)])].map(({ sound }) => sound);
+    const all = [...every.flatMap(([, news]) => heard(news, talkative)), ...ALL['round-over'].flatMap((end) => callsOf(end, lips)), ...CORNERS.flatMap((corner) => [...lightsUp(corner, HERE), breathOf(corner, HERE, 1)])].map(({ sound }) => sound);
     for (const sound of new Set([...all, ...BEDS.map((bed) => bed.sound), 'bird' as const])) {
       expect(filesOf(sound).length, sound).toBeGreaterThanOrEqual(OFTEN.test(sound) ? 3 : 1);
     }
@@ -131,6 +128,12 @@ describe('what is heard of a match', () => {
     const belly = ducksOf(ALL.threw.find(({ beat }) => beat.is === 'bumps')!);
     for (const news of [...ALL.landed, ...ALL['charge-spent'], ...ALL.slammed]) expect(belly).toBeLessThan(ducksOf(news));
     expect(belly).toBeGreaterThan(ducksOf(ALL['knocked-out'][0]!));
+  });
+
+  it('nobody but the bell and the drum call a round, so the music gives way to every stroke of them', () => {
+    const strikes = ALL['round-called'].map((news) => heard(news));
+    expect(strikes.map((each) => each.length)).toEqual([1, 2, 3, 3, 3]);
+    for (const { from, ducks } of [...strikes.flat(), ...heard(ALL['fight-called'][0]!)]) expect({ from, givesWay: ducks <= -6 }).toEqual({ from: 'speakers', givesWay: true });
   });
 
   it('a hand that goes out for a hold is only a faint swish, and nobody has to say anything for it', () => {

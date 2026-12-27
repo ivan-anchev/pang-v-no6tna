@@ -781,6 +781,26 @@ body[data-screen='opening'] {
   }
 }
 
+/* Small, at their feet, until there is sound. */
+.silent {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(28 * var(--u));
+  margin: 0;
+  text-align: center;
+  font-family: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  font-size: calc(30 * var(--u));
+  font-weight: 600;
+  color: var(--bone);
+  text-shadow: 0 0 calc(12 * var(--u)) rgb(0 0 0 / 0.7);
+  pointer-events: none;
+}
+
+.silent[hidden] {
+  display: none;
+}
+
 /* The words stay where the referee's were. */
 .result {
   justify-content: flex-start;

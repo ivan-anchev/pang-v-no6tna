@@ -2,11 +2,11 @@ import type { Corner, Force, Pair, Zone } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import { HARDER } from '../match/blow';
 import type { Happening } from '../match/happenings';
-import { CALLS as CALLED } from '../match/rules';
-import { CALLS, type Call, type Man, type Sound, type Struck, type Weight } from './sounds';
+import { CALLS } from '../match/rules';
+import type { Man, Sound, Struck, Weight } from './sounds';
 
 /** A sound to be heard: how loud, in decibels against how it was cut, how high, in how many seconds, and how far the music goes down for it, in decibels. */
-export type Cue = { sound: Sound | Call; level: number; pitch: number; after: number; ducks: number } & From;
+export type Cue = { sound: Sound; level: number; pitch: number; after: number; ducks: number } & From;
 
 type From =
   /** Somewhere on the stage. Out of the `mouth` of one of the men, it ends whatever he was saying. */
@@ -69,12 +69,13 @@ const LAUGHS_AFTER = { knockout: 1, time: 1.3 };
 const TOWER: Vec3 = [-33, 34, -98];
 
 type Tuning = Partial<Pick<Cue, 'level' | 'pitch' | 'after' | 'ducks'>>;
-const cue = (sound: Sound | Call, from: From, { level = 0, pitch = 1, after = 0, ducks = 0 }: Tuning = {}): Cue => ({ sound, level, pitch, after, ducks, ...from });
+const cue = (sound: Sound, from: From, { level = 0, pitch = 1, after = 0, ducks = 0 }: Tuning = {}): Cue => ({ sound, level, pitch, after, ducks, ...from });
 const at = (place: Vec3): From => ({ from: 'stage', at: place });
-const tell = (sound: Sound | Call, how?: Tuning) => cue(sound, { from: 'speakers' }, how);
+const tell = (sound: Sound, how?: Tuning) => cue(sound, { from: 'speakers' }, how);
 
-/** The bell strikes as many times as there have been rounds, up to so many, and so many seconds apart. */
-const STRIKES = { most: 3, apart: 0.52 };
+/** The bell strikes as many times as there have been rounds, up to so many, and so many seconds apart. Nobody says which round it is, so it stands clear of the music, and so does the drum that starts the fight: decibels. */
+const STRIKES = { most: 3, apart: 0.52, level: 4, ducks: -8 };
+const DRUM_DUCKS = -6;
 
 /** Where each man's lips are. */
 type Lips = (corner: Corner) => Vec3;
@@ -88,9 +89,9 @@ export const breathOf = (corner: Corner, lips: Vec3, tired: number): Cue => cue(
 
 /** What can be heard of the end of a round, from when the loser lies there or the clock has run out: when the screen says so too. */
 export function callsOf({ how, winner }: { how: 'knockout' | 'time'; winner: Corner | null }, lips: Lips): Cue[] {
-  const { end, winner: then } = CALLED[how];
-  const ends = how === 'knockout' ? [tell('call-knock-out', { after: end }), tell('say-knock-out', { after: end })] : [tell('call-round', { after: end }), tell('say-time', { after: end })];
-  const goesTo = winner === null ? [tell('call-round', { after: then, level: -4 }), tell('say-draw', { after: then })] : [outOf(winner, 'laugh', lips, { after: LAUGHS_AFTER[how] })];
+  const { end, winner: then } = CALLS[how];
+  const ends = how === 'knockout' ? [tell('call-knock-out', { after: end })] : [tell('call-round', { after: end })];
+  const goesTo = winner === null ? [tell('call-round', { after: then, level: -4 })] : [outOf(winner, 'laugh', lips, { after: LAUGHS_AFTER[how] })];
   return [...ends, ...goesTo];
 }
 
@@ -195,12 +196,8 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
     case 'at-the-pillar': return pillarCuesOf(news, lips);
     // A drum as his name comes up, and then whatever he does.
     case 'entered': return [tell('call-fight', { level: ENTERS.drum }), cue('swing-leg', at(news.at), { level: ENTERS.drum }), cue('cloth', at(news.at), { after: ENTERS.moves }), ...(MEN[news.by] === 'no6tna' ? [voiceOf(news.by, 'effort', { after: ENTERS.shows, level: -5 })] : [])];
-    case 'round-called': {
-      const strikes = Array.from({ length: Math.min(news.round, STRIKES.most) }, (_, i) => tell('call-round', { after: i * STRIKES.apart }));
-      const call = CALLS[news.round - 1];
-      return call && news.round <= STRIKES.most ? [...strikes, tell(call)] : strikes;
-    }
-    case 'fight-called': return [tell('call-fight'), tell('say-fight')];
+    case 'round-called': return Array.from({ length: Math.min(news.round, STRIKES.most) }, (_, i) => tell('call-round', { after: i * STRIKES.apart, level: STRIKES.level, ducks: STRIKES.ducks }));
+    case 'fight-called': return [tell('call-fight', { ducks: DRUM_DUCKS })];
     // Nobody calls a knockout before the loser lies there.
     case 'round-over': return news.how === 'time' ? callsOf(news, lips) : [];
     // The clock on the tower has the last word.
