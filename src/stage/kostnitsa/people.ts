@@ -1,17 +1,16 @@
 import { BufferAttribute, BufferGeometry, Mesh, type Texture } from 'three';
 import { MeshBasicNodeMaterial, type Node, type NodeBuilder } from 'three/webgpu';
-import { Fn, attribute, cameraPosition, floor, mix, mod, positionGeometry, positionWorld, select, texture, time, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, floor, mix, mod, positionWorld, select, texture, time, uniform, uv, varying, vec2, vec4 } from 'three/tsl';
 import { spots } from '../disc';
 import { spreadIn } from '../long-lens';
 import { TRACE } from '../traces';
 import { behindAll } from './behind-all';
 import { hazy } from './haze';
 import { loadPicture } from './load';
-import { stirring } from './stirring';
 import { PEOPLE, WHITE, type Person } from './taken';
 
 /** How long it takes them to start once they have seen it, how long they stay like that, and how long until they are as before, all in seconds. */
-const STARTLED = { takes: 0.45, lasts: 1.8, ebbs: 1.2 };
+const STARTLED = { takes: 0.45, lasts: 2.2, ebbs: 0.8 };
 /** Whatever they were at gives way to that within so many seconds. */
 const GIVES_WAY = 0.12;
 const LONG_AGO = -1000;
@@ -30,7 +29,7 @@ export interface People {
 }
 
 /**
- * Those who sit, stand and stroll there. Blender filmed each of them from where the camera is, in a loop of a few seconds, and they hang on the square as
+ * Those who stand there and watch. Blender filmed each of them from where the camera is, in a loop of a few seconds, and they hang on the square as
  * upright pictures. What one sees is the two moments either side of now, one giving way to the other. Their shadows were filmed from above, and lie on the ground.
  */
 export async function createPeople(): Promise<People> {
@@ -39,16 +38,13 @@ export async function createPeople(): Promise<People> {
   const now = moments(startledAt);
 
   const them = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-  them.positionNode = stirring(strolled);
   them.outputNode = seen(film, now, POINTS);
 
   const shade = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-  shade.positionNode = stirring(strolled);
   shade.outputNode = vec4(0, 0, 0, texture(shadows).r);
 
   // The picture lets go of whatever is not the backdrop, and they have done so themselves. So all it is told of how far off they are and how they move is a trace just in front of that.
   const trace = new MeshBasicNodeMaterial();
-  trace.positionNode = stirring(strolled);
   trace.vertexNode = behindAll(1);
   // No lens spreads them there, so all points would be the same one.
   trace.maskNode = seen(film, now, 1).a.greaterThan(TRACED);
@@ -82,8 +78,7 @@ const covered = (picture: Node<'vec4'>): Node<'vec4'> => vec4(picture.rgb.mul(pi
 /** What `hangUp` writes about whoever a corner belongs to. A graphics card takes no more than eight such lists, so what goes together shares one. */
 const cell = attribute<'vec4'>('cell', 'vec4');
 const laid = attribute<'vec4'>('laid', 'vec4');
-const pace = attribute<'vec4'>('pace', 'vec4');
-const stroll = attribute<'vec4'>('stroll', 'vec4');
+const pace = attribute<'vec3'>('pace', 'vec3');
 const own = {
   /** Where on the film the first moment is, how much of it each takes up, how far apart they are, and how many lie in a row. */
   first: cell.xy, shows: cell.zw, step: laid.xy, across: laid.z,
@@ -92,9 +87,7 @@ const own = {
   /** How many more moments follow for when they are startled, and after how many seconds that is. */
   startled: pace.y, delay: pace.z,
   /** How much of the film a metre of them takes up. */
-  perMetre: varying(vec2(pace.w, stroll.w)),
-  /** How fast they stroll, how far, and how far along they are at the start, in metres. */
-  speed: stroll.x, reach: stroll.y, ahead: stroll.z,
+  perMetre: varying(attribute<'vec2'>('perMetre', 'vec2')),
 };
 
 interface Moments {
@@ -125,34 +118,26 @@ function moments(startledAt: Node<'float'>): Moments {
   return { before: on(one), after: on(next), passed: varying(passed) };
 }
 
-/** Where a corner is at a time in seconds: whoever goes for a walk sets off on the left again once they are gone on the right. */
-function strolled(seconds: Node<'float'>): Node<'vec3'> {
-  const { speed, reach, ahead } = own;
-  const gone = mod(seconds.mul(speed).add(ahead), reach.max(1)).sub(reach.div(2));
-  return positionGeometry.add(vec3(select(speed.greaterThan(0), gone, 0), 0, 0));
-}
-
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
 type Corner = (typeof CORNERS)[number];
 
 function hangUp(people: readonly Person[]): BufferGeometry {
   return rectangles(people, {
-    position: ({ from: [x, ahead, floor], size: [wide, high] }, [right, up]) => [x! + right * wide!, floor! + up * high!, -ahead!],
+    position: ({ from: [x, ahead], size: [wide, high] }, [right, up]) => [x! + right * wide!, up * high!, -ahead!],
     normal: () => [0, 0, 1],
     uv: (_, corner) => corner,
     cell: ({ first, shows }) => [...first, ...shows],
     laid: ({ step, across, frames }) => [...step, across, frames],
-    pace: ({ seconds, startled, delay, shows, size }) => [seconds, startled, delay, shows[0]! / size[0]!],
-    stroll: ({ speed, reach, ahead, shows, size }) => [speed, reach, ahead, shows[1]! / size[1]!],
+    pace: ({ seconds, startled, delay }) => [seconds, startled, delay],
+    perMetre: ({ shows, size }) => [shows[0]! / size[0]!, shows[1]! / size[1]!],
   });
 }
 
 function layDown(people: readonly Person[]): BufferGeometry {
   return rectangles(people, {
-    position: ({ from: [, , floor], shadow: { from: [x, ahead], size: [wide, deep] } }, [right, up]) => [x! + right * wide!, floor! + OVER, -ahead! - up * deep!],
+    position: ({ shadow: { from: [x, ahead], size: [wide, deep] } }, [right, up]) => [x! + right * wide!, OVER, -ahead! - up * deep!],
     normal: () => [0, 1, 0],
     uv: ({ shadow: { first, shows } }, [right, up]) => [first[0]! + right * shows[0]!, first[1]! + up * shows[1]!],
-    stroll: ({ speed, reach, ahead }) => [speed, reach, ahead, 0],
   });
 }
 

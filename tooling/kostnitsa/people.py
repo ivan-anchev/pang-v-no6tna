@@ -15,7 +15,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.preferences.addon_enable(module="bl_ext.blender_org.mpfb")
 from bl_ext.blender_org.mpfb.services import LocationService  # noqa: E402
 from crowd.bodies import make  # noqa: E402
-from crowd.carried import put_down, rucksack  # noqa: E402
+from crowd.carried import phone, put_down, rucksack  # noqa: E402
 from crowd.cast import CAST, Picture  # noqa: E402
 from crowd.cloth import Wardrobe  # noqa: E402
 from crowd.sheet import ground_of, seen_from_above  # noqa: E402
@@ -38,14 +38,15 @@ def film(picture: Picture, into: pathlib.Path, moments=None) -> None:
     """All its moments, or only some."""
     people = [make(part.person) for part in picture.parts]
     for part, person in zip(picture.parts, people):
-        person.rig.matrix_world = Matrix.Translation(part.at) @ Matrix.Rotation(math.radians(part.turned), 4, "Z") @ person.rig.matrix_world
+        person.rig.matrix_world = Matrix.Translation((*part.at, 0)) @ Matrix.Rotation(math.radians(part.turned), 4, "Z") @ person.rig.matrix_world
     part_of = {id(person): part for part, person in zip(picture.parts, people)}
     wardrobe = Wardrobe(people, lambda person, moment: part_of[id(person)].pose(person.bones, moment))
     seen = [each for person in people for each in person.seen]
+    seen += [phone(person.rig) for part, person in zip(picture.parts, people) if part.arms == "phone"]
     for x, y, turned, colour in picture.bags:
         seen.append(rucksack(colour))
-        put_down(seen[-1], Vector((x, y, picture.floor)), turned)
-    stone = lay_stone(picture)
+        put_down(seen[-1], Vector((x, y, 0)), turned)
+    stone = lay_stone()
     for moment in range(picture.moments):
         wardrobe.go_on(moment) if moment else wardrobe.dress(picture.parts[0].frames)
         if moments is None or moment in moments:
@@ -110,7 +111,7 @@ def look_at(picture: Picture) -> None:
     longest = max(wide, picture.high)
     camera.lens = 36 * away / longest
     camera.shift_x = (picture.at + (picture.left + picture.right) / 2 - CAMERA.x) / longest
-    camera.shift_y = (picture.floor + picture.high / 2 - CAMERA.z) / longest
+    camera.shift_y = (picture.high / 2 - CAMERA.z) / longest
 
 
 def look_down_at(picture: Picture) -> None:
@@ -118,19 +119,20 @@ def look_down_at(picture: Picture) -> None:
     scene, camera = bpy.context.scene, add_camera()
     ground = ground_of(picture)
     camera.type, camera.ortho_scale = "ORTHO", max(ground.wide, ground.deep)
-    scene.camera.location = (ground.left + ground.wide / 2, ground.near + ground.deep / 2, picture.floor + 20)
+    scene.camera.location = (ground.left + ground.wide / 2, ground.near + ground.deep / 2, 20)
     scene.render.resolution_x, scene.render.resolution_y = seen_from_above(picture)
 
 
-def lay_stone(picture: Picture) -> list[bpy.types.Object]:
-    """What they stand and sit on. It throws light back at them and takes their shadow, but is never seen itself."""
+def lay_stone() -> list[bpy.types.Object]:
+    """What they stand on. It throws light back at them and takes their shadow, but is never seen itself."""
     material = bpy.data.materials.new("stone")
     material.use_nodes = True
     coat = next(node for node in material.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
     coat.inputs["Base Color"].default_value, coat.inputs["Roughness"].default_value = STONE, 0.95
-    laid = [box("ground", Matrix.Translation((0, 0, GROUND)), (-200, 200), (0 if picture.floor < 0 else PLATFORM["back"], 200), (-1, 0))]
-    if picture.floor == 0:
-        laid.append(box("platform", Matrix(), (PLATFORM["left"], PLATFORM["right"]), (PLATFORM["front"], PLATFORM["back"]), (GROUND, 0)))
+    laid = [
+        box("ground", Matrix.Translation((0, 0, GROUND)), (-200, 200), (PLATFORM["back"], 200), (-1, 0)),
+        box("platform", Matrix(), (PLATFORM["left"], PLATFORM["right"]), (PLATFORM["front"], PLATFORM["back"]), (GROUND, 0)),
+    ]
     for each in laid:
         each.data.materials.append(material)
     return laid

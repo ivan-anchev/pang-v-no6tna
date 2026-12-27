@@ -26,22 +26,47 @@ def rucksack(colour: int, rig: bpy.types.Object | None = None) -> bpy.types.Obje
             arm = rig.data.bones["upperarm01.L"].head_local
             over = Vector((side * abs(arm.x) * 0.62, arm.y, arm.z + 0.055))
             add_strap(made, [Vector((side * 0.08, behind - DEEP / 2, neck.z - 0.07)), over + Vector((0, 0.05, 0.0)), over + Vector((0, -0.06, -0.02)), over + Vector((side * 0.02, -0.12, -0.14)), over + Vector((side * 0.05, -0.06, -0.3)), Vector((side * 0.12, behind - DEEP / 2, neck.z - 0.42))], 0.05)
-    mesh = bpy.data.meshes.new("rucksack")
+    thing = finished("rucksack", made, colour, rough=0.8)
+    if rig:
+        goes_with(thing, rig, "spine02")
+    return thing
+
+
+def phone(rig: bpy.types.Object) -> bpy.types.Object:
+    """In the palm of the right hand."""
+    wrist, first, third, last = (rig.data.bones[name].head_local for name in ("wrist.R", "finger2-1.R", "finger3-1.R", "finger5-1.R"))
+    along, across = (third - wrist).normalized(), (first - last).normalized()
+    palm = along.cross(across).normalized()
+    # The arms are held out with the palms down.
+    palm *= -math.copysign(1, palm.z)
+    made = bmesh.new()
+    bmesh.ops.create_cube(made, size=1)
+    frame = Matrix((across, along, palm)).transposed().to_4x4()
+    bmesh.ops.transform(made, verts=made.verts, matrix=Matrix.Translation(third + along * 0.02 + palm * 0.03) @ frame @ Matrix.Diagonal((0.074, 0.155, 0.01, 1)))
+    thing = finished("phone", made, 0x101214, rough=0.25)
+    goes_with(thing, rig, "wrist.R")
+    return thing
+
+
+def finished(name: str, made: bmesh.types.BMesh, colour: int, rough: float) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(name)
     made.to_mesh(mesh)
     made.free()
     mesh.shade_smooth()
-    cloth = bpy.data.materials.new("rucksack")
-    cloth.use_nodes = True
-    coat = next(node for node in cloth.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
-    coat.inputs["Base Color"].default_value, coat.inputs["Roughness"].default_value = (*linear(colour), 1), 0.8
-    mesh.materials.append(cloth)
-    thing = bpy.data.objects.new("rucksack", mesh)
+    material = bpy.data.materials.new(name)
+    material.use_nodes = True
+    coat = next(node for node in material.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
+    coat.inputs["Base Color"].default_value, coat.inputs["Roughness"].default_value = (*linear(colour), 1), rough
+    mesh.materials.append(material)
+    thing = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(thing)
-    if rig:
-        thing.parent = rig
-        thing.vertex_groups.new(name="spine02").add(range(len(mesh.vertices)), 1, "REPLACE")
-        thing.modifiers.new("Armature", "ARMATURE").object = rig
     return thing
+
+
+def goes_with(thing: bpy.types.Object, rig: bpy.types.Object, bone: str) -> None:
+    thing.parent = rig
+    thing.vertex_groups.new(name=bone).add(range(len(thing.data.vertices)), 1, "REPLACE")
+    thing.modifiers.new("Armature", "ARMATURE").object = rig
 
 
 def add_box(made: bmesh.types.BMesh, middle: Vector, size) -> None:
@@ -78,4 +103,4 @@ def add_strap(made: bmesh.types.BMesh, points: list[Vector], wide: float) -> Non
 
 def put_down(bag: bpy.types.Object, at: Vector, turned: float) -> None:
     """On the ground, leaning a little and sunk into itself."""
-    bag.matrix_world = Matrix.Translation(at) @ Matrix.Rotation(math.radians(turned), 4, "Z") @ Matrix.Rotation(math.radians(20), 4, "X") @ Matrix.Rotation(math.radians(6), 4, "Y") @ Matrix.Diagonal((1.06, 1.15, 0.82, 1))
+    bag.matrix_world = Matrix.Translation(at) @ Matrix.Rotation(math.radians(turned), 4, "Z") @ Matrix.Rotation(math.radians(20), 4, "X") @ Matrix.Rotation(math.radians(6), 4, "Y") @ Matrix.Diagonal((1, 1.1, 0.74, 1))
