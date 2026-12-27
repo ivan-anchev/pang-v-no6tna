@@ -24,14 +24,17 @@ it.each(STRENGTHS.slice(1).map((strength, i) => [strength, STRENGTHS[i]!] as con
   expect(won).toBeGreaterThan(MATCHES / 2);
 }, 30_000 + 20_000 * MATCHES);
 
-/** Someone with one idea: he walks at the other man and hammers at the quick punch. */
-const ONE_IDEA = playing((time) => ({ walk: 'towards', presses: every(time, 0.2) ? ['light'] : [] }));
+/** People with one idea: they walk at the other man, and hammer at the quick punch, or go for one throw after the other. */
+const ONE_IDEA = {
+  punches: playing((time) => ({ walk: 'towards', presses: every(time, 0.2) ? ['light'] : [] })),
+  throws: playing((time) => ({ walk: 'towards', presses: every(time, 0.6) ? ['light', 'heavy'] : [] })),
+};
 const TRIES = 10;
 
-describe.each([['medium', 6], ['hard', 9]] as const)('someone who only walks forward and punches', (strength, least) => {
+describe.each([['punches', 'medium', 6], ['punches', 'hard', 9], ['throws', 'medium', 6], ['throws', 'hard', 9]] as const)('someone who only walks forward and %s', (idea, strength, least) => {
   it.each(Object.entries(MEN))(`as %s loses to ${strength} at least ${least} times in ${TRIES}`, (_, corner) => {
     const lost = Array.from({ length: TRIES }, (_, seed) => {
-      const match = matchOf(corner, ONE_IDEA, new Computer(strength, corner === 0 ? CHEEKY : PATIENT, seed + 1));
+      const match = matchOf(corner, ONE_IDEA[idea], new Computer(strength, corner === 0 ? CHEEKY : PATIENT, seed + 1));
       until(match, () => match.phase.name === 'finished', LONGEST);
       return !match.hasWon(corner);
     }).filter(Boolean).length;

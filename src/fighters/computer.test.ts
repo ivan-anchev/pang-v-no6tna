@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { across } from '../fight/presence';
+import { across, type Corner } from '../fight/presence';
 import type { Orders } from '../match/contestant';
 import { Computer } from '../match/computer';
 import { CHEEKY, PATIENT, STRENGTHS, type Strength } from '../match/skills';
 import type { Driver } from '../match/driver';
+import type { News } from '../match/happenings';
+import type { Match } from '../match/match';
 import { MEN, isAt, letPass, matchOf, nobody, playing, toRound } from './matches';
 
 /** Nobody has ever reacted faster than this to something he sees, in seconds. */
@@ -113,5 +115,44 @@ describe.each(Object.entries(MEN))('the computer as %s and the smoke', (_name, c
     };
     const all = (charged: boolean) => Array.from({ length: TRIES }, (_, seed) => holdsBack(charged, seed + 1)).reduce((sum, seconds) => sum + seconds, 0);
     expect(all(true)).toBeGreaterThan(all(false) * 1.25);
+  }, 60_000);
+});
+
+describe.each(Object.entries(MEN))('the computer as %s and throws', (_name, corner) => {
+  const other = across(corner);
+  const computer = (strength: Strength, seed: number) => new Computer(strength, TEMPERS[corner]!, seed);
+  const count = (match: Match, what: News['what'], by: Corner) => match.happenings.filter((news) => news.what === what && 'by' in news && news.by === by).length;
+
+  it('throws a man who does nothing but guard, the more so the surer, and never from out of reach', () => {
+    const throws = (strength: Strength) => Array.from({ length: TRIES }, (_, seed) => {
+      const match = matchOf(corner, computer(strength, seed + 1), playing(() => ({ walk: 'away', crouch: true })));
+      toRound(match, corner, { apart: 1.4 });
+      let wasReaching = false;
+      letPass(match, 12, () => {
+        const { isReaching } = match.men[corner];
+        if (isReaching && !wasReaching) expect(Math.abs(match.men[0].place - match.men[1].place)).toBeLessThan(1.25);
+        wasReaching = isReaching;
+      });
+      return count(match, 'grabbed', corner);
+    }).reduce((sum, times) => sum + times, 0) / TRIES;
+    const [easy, medium, hard] = STRENGTHS.map(throws) as [number, number, number];
+    console.info(`throws a man who only guards ${[easy, medium, hard].map((times) => times.toFixed(1)).join(', ')} times in 12 s`);
+    expect(hard).toBeGreaterThan(medium);
+    expect(medium).toBeGreaterThan(easy);
+    expect(hard).toBeGreaterThan(1);
+  }, 60_000);
+
+  it.each([['easy', 0, 0.2], ['medium', 0.1, 0.45], ['hard', 0.35, 0.7]] as const)('%s breaks between %f and %f of the first throws it meets', (strength, least, most) => {
+    const met = Array.from({ length: 60 }, (_, seed) => {
+      const match = matchOf(corner, computer(strength, seed + 1), playing((time) => ({ presses: isAt(time, 0.1) ? ['light', 'heavy'] : [] })));
+      toRound(match, corner, { apart: 1 });
+      letPass(match, 0.6);
+      return { grabbed: count(match, 'grabbed', other) > 0, broke: match.happenings.some(({ what }) => what === 'broke-free') };
+    }).filter(({ grabbed }) => grabbed);
+    const share = met.filter(({ broke }) => broke).length / met.length;
+    console.info(`${strength} broke ${share.toFixed(2)} of ${met.length} throws`);
+    expect(met.length).toBeGreaterThan(20);
+    expect(share).toBeGreaterThanOrEqual(least);
+    expect(share).toBeLessThanOrEqual(most);
   }, 60_000);
 });

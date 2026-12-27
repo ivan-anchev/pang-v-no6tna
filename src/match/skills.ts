@@ -14,6 +14,9 @@ export interface Skill {
   punishes: number;
   /** How much likelier each blow of his makes it to be ready for the next of the same sort, if he throws little else: nobody gets far with only one idea. */
   learns: number;
+  /** How much it likes to throw a man it has near, and the more so the more he hides behind his guard. How likely it is to have been on the lookout for a throw itself, in time to break it. */
+  throws: number;
+  breaks: number;
   /** How much it uses its dashes, and how likely it is to smoke when it can do so in peace. */
   dashes: number;
   smokes: number;
@@ -29,9 +32,9 @@ export interface Skill {
 }
 
 export const SKILLS: Record<Strength, Skill> = {
-  easy: { sees: 0.42, guards: 0.3, readsHeight: 0.55, covers: 0.1, punishes: 0.15, learns: 0, dashes: 0.15, smokes: 0.4, gives: 0.1, minds: 0, hurries: 0.2, strings: 0.3, hesitates: 0.85 },
-  medium: { sees: 0.28, guards: 0.55, readsHeight: 0.75, covers: 0.3, punishes: 0.4, learns: 0.2, dashes: 0.4, smokes: 0.7, gives: 0.4, minds: 0.5, hurries: 0.5, strings: 0.5, hesitates: 0.42 },
-  hard: { sees: 0.22, guards: 0.9, readsHeight: 0.9, covers: 0.9, punishes: 0.9, learns: 0.28, dashes: 1, smokes: 1, gives: 0.85, minds: 1, hurries: 0.8, strings: 0.8, hesitates: 0.14 },
+  easy: { sees: 0.42, guards: 0.3, readsHeight: 0.55, covers: 0.1, punishes: 0.15, learns: 0, throws: 0.15, breaks: 0.05, dashes: 0.15, smokes: 0.4, gives: 0.1, minds: 0, hurries: 0.2, strings: 0.3, hesitates: 0.85 },
+  medium: { sees: 0.28, guards: 0.55, readsHeight: 0.75, covers: 0.3, punishes: 0.4, learns: 0.2, throws: 0.5, breaks: 0.25, dashes: 0.4, smokes: 0.7, gives: 0.4, minds: 0.5, hurries: 0.5, strings: 0.5, hesitates: 0.42 },
+  hard: { sees: 0.22, guards: 0.9, readsHeight: 0.9, covers: 0.9, punishes: 0.9, learns: 0.28, throws: 1, breaks: 0.5, dashes: 1, smokes: 1, gives: 0.85, minds: 1, hurries: 0.8, strings: 0.8, hesitates: 0.14 },
 };
 
 /** What sort of a fighter he is: how much he likes each idea next to the others. */
