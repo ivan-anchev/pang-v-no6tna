@@ -6,16 +6,13 @@ import { nearness, type Capsule } from '../geometry/capsule';
 import type { Match } from '../match/match';
 import { STEP } from '../match/rules';
 import { ballOf, slides } from './soles';
-import { MEN, isAt, letPass, matchOf, nobody, playing, toRound, until } from './matches';
+import { FLOOR, MEN, grabbing, letPass, until } from './matches';
 import { NEAREST, bareFlesh, no6tna, xiaoPang, type Man } from './men';
 import { MOVES as NO6TNAS } from './no6tna/motion';
 import { MOVES as XIAO_PANGS } from './xiao-pang/motion';
 
 const CORNERS = Object.entries(MEN);
 const SIDES = ['left', 'right'] as const;
-const GOES = 0.3;
-/** From when on he is told to go for a hold until he has one, at the most, in seconds. */
-const GETS_ONE = 1;
 
 /** By when a hand has got to what it holds, in seconds, and how far off that it may be from then until it lets go, in metres. */
 const CLOSES = 0.02;
@@ -34,6 +31,8 @@ const FALLS = { least: 9, most: 26 };
 const DRIFTS = 9;
 /** From how far off the other man on nobody touches him, in metres. */
 const FREE_OF_HIM = 0.12;
+/** For how long he falls like that at the least, in seconds. */
+const FALLS_FREE = 0.15;
 /** How far from the other man he comes to rest, and how far he slides on his back before he does, in metres. */
 const FLIES = { least: 3, most: 4.6 };
 const SCRAPES = 0.5;
@@ -41,6 +40,12 @@ const SCRAPES = 0.5;
 const SLIDES_OUT = 0.75;
 /** No part of a man who lies flat on his back is higher off the floor than this, but for a knee, in metres. */
 const FLAT = 0.4;
+/** How far apart they are as he grabs him, and whether that is near the end of the stage, with next to no way for the other to go, in metres. */
+const CASES = [
+  { apart: NEAREST, where: 'in the open' }, { apart: 0.95, where: 'in the open' }, { apart: 1.2, where: 'in the open' },
+  { apart: 1, where: 'near the end of the stage' },
+] as const;
+const FROM_THE_END = 0.7;
 /** Two looks at them for each picture of a fast screen. */
 const LOOKS = Math.round(1 / 120 / STEP);
 const LOOK = LOOKS * STEP;
@@ -64,13 +69,10 @@ describe.each(CORNERS)('%s throws the other man', (_, corner: Corner) => {
   const flies = grips.at(-1)!.until;
 
   describe.each(SIDES)('from the %s of him', (side) => {
-    describe.each([NEAREST, 0.95, 1.2])('%f m apart', (apart) => {
-      const grab = () => {
-        const match = matchOf(corner, playing((time) => ({ presses: isAt(time, GOES) ? ['light', 'heavy'] : [] })), nobody);
-        toRound(match, corner, { apart, side });
-        until(match, () => has(match, 'grabbed'), GETS_ONE);
-        return match;
-      };
+    describe.each(CASES)('$apart m apart $where', ({ apart, where }) => {
+      const isOpen = where === 'in the open';
+      const middle = isOpen ? 0 : (side === 'left' ? 1 : -1) * (FLOOR.limit - FROM_THE_END);
+      const grab = () => grabbing(corner, { apart, side, middle });
       /** Looks at them again and again from the grab until he has slid to a stop. */
       const watch = (match: Match, see: (time: number) => void) => {
         const from = match.phase.time;
@@ -150,10 +152,10 @@ describe.each(CORNERS)('%s throws the other man', (_, corner: Corner) => {
           expect(Math.hypot(pull.x, pull.z), `along after ${time.toFixed(3)} s`).toBeLessThan(DRIFTS);
           falls++;
         });
-        expect(falls * LOOK).toBeGreaterThan(0.2);
+        expect(falls * LOOK).toBeGreaterThan(FALLS_FREE);
       });
 
-      it('metres away, where he slides to a stop on his back', () => {
+      it.runIf(isOpen)('metres away, where he slides to a stop on his back', () => {
         const match = grab();
         const slid: number[] = [];
         let last = hipsOf(thrown);

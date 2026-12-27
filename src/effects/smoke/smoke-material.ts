@@ -50,8 +50,8 @@ class SmokeLighting extends LightingModel {
 }
 
 /** Smoke that hides what is behind it by its `depth`, in lengths of light. `outwards` is which way out of it is, against the eye, and `shades` how much darker the side away from the sun is. */
-export function createSmokeMaterial(colour: SmokeLook['colour'], { depth, outwards, shades }: { depth: Node<'float'>; outwards: Node<'vec3'>; shades: number }): NodeMaterial {
-  const material = Object.assign(new NodeMaterial(), { transparent: true, depthWrite: false, side: DoubleSide, lights: true });
+export function createSmokeMaterial(colour: SmokeLook['colour'], { depth, outwards, shades }: { depth: Node<'float'>; outwards: Node<'vec3'>; shades: number }) {
+  const material = Object.assign(new NodeMaterial(), { transparent: true, depthWrite: false, side: DoubleSide, lights: true, emissiveNode: null as Node<'vec3'> | null });
   material.setupLightingModel = () => new SmokeLighting(outwards, shades);
   material.colorNode = vec4(vec3(...colour), exp(depth.negate()).oneMinus().mul(inFront()));
   return material;

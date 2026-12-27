@@ -51,7 +51,7 @@ The page opens on a short film of the square and both men, and any key, click or
 | Jump, crouch | `W`, `S` | `↑`, `↓` | Stick, cross, or the bottom button to jump |
 | Light, heavy | `F`, `G` | `K`, `L` | Left, top button |
 | Throw, or break his | `F` `G` together | `K` `L` together | Left and top together |
-| His smoke | `H` | `;` | Right button |
+| Smoke, powers up the next blow | `H` | `;` | Right button |
 | His special: up, or in with forward held | `T` | `O` | Shoulder buttons |
 
 Keys go by where they are on the keyboard, whatever is printed on them. A player who is alone has both halves of the keyboard. `Escape` pauses, and so does hiding the tab, but not online: there the fight goes on behind the menu. `M` turns the sound off and on, and how loud the effects and the music are is set while paused. The browser keeps both for the next visit.
@@ -111,7 +111,7 @@ Any address with something after a `#`, such as `#fighter=xiao-pang` or `#fighte
 | `J` | Light: a quick punch into the other man's face, or at his belt from a crouch. Pressed again within 0.6 s, the next one goes to his body, and the third is a hook. He leans in only as far as it takes to reach him |
 | `K` | Heavy: Xiao Pang's overhand punch out of a quick step, No6tna's kick out of a double one. He only steps as far as he has to, and gives way a little when the other is right in front of him. With back held he throws it on the spot |
 | `U` | Goes for a hold on the other man, and throws him if he is near enough |
-| `L` | His own trick: a smoke for Xiao Pang, a hit from the joint for No6tna. A strike, a jump or a leap breaks it off |
+| `L` | A smoke: Xiao Pang has his IQOS, No6tna a joint. A strike, a jump or a leap breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
 | `5` `6` `7` | Xiao Pang, No6tna, both together |
 | `C` | With both on: hands the keys to the other man. Press it while holding `S` and the first one stays down until he has the keys back, to be hit in a crouch. Press it right after `W` to hit him in the air |
@@ -128,7 +128,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `#facing=right` turns whoever has the keys to face `left` or `right`, and the other man, if there are two, to face him.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
 - `#stage=studio` picks where they are: `studio` or `kostnitsa`. Left out, two men are at Костницата and one alone is in the studio.
-- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `shut` or `shut-low` with his guard shut, `jump`, `over` the other man, `leap`, or `won` and `lost` for how he ends a round) and of what his hands do (`guard`, `light`, `heavy`, `special-up` for No6tna's knee, `special-ahead`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, `aloft` when he is hit in the air, `shut-light` and `shut-heavy` on his guard, or knocked out by what finished him: `knockout-high`, `knockout-body`, `knockout-low` and `knockout-aloft`), and `#still=crouch+head-heavy:0.13` does so in a crouch.
+- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `shut` or `shut-low` with his guard shut, `jump`, `over` the other man, `leap`, or `won` and `lost` for how he ends a round) and of what his hands do (`guard`, `light`, `heavy`, `special-up` for No6tna's knee, `special-ahead`, `open-arms` in the leap, or `smoke` for a drag), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, `aloft` when he is hit in the air, `shut-light` and `shut-heavy` on his guard, or knocked out by what finished him: `knockout-high`, `knockout-body`, `knockout-low` and `knockout-aloft`), and `#still=crouch+head-heavy:0.13` does so in a crouch.
 - `#fighter=both&still=throw:0.34` holds both men that far into the throw of whoever has the keys, in seconds from when he has got hold of the other.
 - `#hitboxes=on` shows where the men can be hit in blue and what they strike with in red. The zone that was just hit flashes yellow, and a man who can't be hit for now is grey.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres, and `&lens=50` says how much it takes in from top to bottom, in degrees.
@@ -152,7 +152,7 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `desk.ts` mixes it: from the side it happens on, with what the houses round the square give back, and never louder than a decibel below full. One source says how fast time goes by on the stage and drives every sound there, so slow motion slows them all and a pause stops them where they are.
   - `takes/` has a few takes of every sound, never the same twice in a row, and `sources.json` says whose recordings each is made of. `tooling/sounds/cut.py` cuts them all from those recordings by the recipes in `takes.py`.
   - `music/` is the music. `score.ts` says how it goes at each moment of a match: which loop, how much of its beat, how open and how fast. `band.ts` plays the loops that way, `loops.json` says where each goes round and whose it is, and `tooling/music` cuts them.
-- `src/effects/` is what a fight leaves in the air and on the men. `air.ts` throws up sweat, dust and lint, `puffs.ts` draws the dust, `plume.ts` the smoke they breathe out, as one thin sheet that the eddies of `eddies.ts` fold and tear, `skin-marks.ts` brings blood up in blotches where he was hit and wets his skin with sweat, `scuffs.ts` leaves the dust of the paving on the clothes that touched it, and `condition.ts` keeps how tired and how wet each man is.
+- `src/effects/` is what a fight leaves in the air and on the men. `air.ts` throws up sweat, dust and lint, `charge/` has the smoke of a man who has smoked go up from his fists, trail behind his next blow and burst in sparks where that lands, `puffs.ts` draws the dust, `plume.ts` the smoke they breathe out, as one thin sheet that the eddies of `eddies.ts` fold and tear, `skin-marks.ts` brings blood up in blotches where he was hit and wets his skin with sweat, `scuffs.ts` leaves the dust of the paving on the clothes that touched it, and `condition.ts` keeps how tired and how wet each man is.
 - `src/workshop.ts` is the page to look at the men on.
 - `src/character/` is what every fighter shares. It knows none of them by name, and offers the rest of the page `createFighter(renderer, definition)` and the `Fighter` it returns.
   - `definition.ts` says what makes a man himself. See [A fighter](#a-fighter).
@@ -181,7 +181,7 @@ A fighter is a `FighterDefinition` in `src/fighters/<name>/index.ts`:
 | Field | What it says |
 |---|---|
 | `name`, `title`, `trick` | What the address and `local-assets/` call him, what the page calls him, and what the button calls his own trick |
-| `partsUrl` | Where to load the geometry baked from his `parts.ts`, which lists every part of him made in code |
+| `partsUrls` | Where to load the geometry baked from his `parts.ts`, which lists every part of him made in code |
 | `createRig` | The shared skeleton with his hands on it, which of them holds something, and how tall he is. `HEIGHT` in his `stature.ts` is one number, upright and barefoot: his legs, trunk and arms follow it, and his head stays as big as it is. Clothes don't have to be draped again for it |
 | `moves` | His `MoveSet`: poses and timings for everything the legs and hands can do. Two specials: `ahead` is a must, and what goes `up` is either one of those or a leap |
 | `body` | The round shapes he is built on, his head among them. They are also where he can be hit |

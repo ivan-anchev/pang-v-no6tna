@@ -443,7 +443,7 @@ export class Game {
 
   private openMenu(): void {
     if (this.going.on !== 'fighting' || this.going.menu) return;
-    const overlay = pauseScreen('The fight goes on', this.sound, this.venue, () => this.closeMenu(), () => this.leaveOnline());
+    const overlay = pauseScreen('The fight goes on', this.seats, this.sound, this.venue, () => this.closeMenu(), () => this.leaveOnline());
     this.going.menu = overlay;
     this.screen.show('paused', this.fight.node, overlay.node);
   }
@@ -457,7 +457,7 @@ export class Game {
   private pause(): void {
     if (this.isOnline) return this.openMenu();
     if (this.going.on !== 'fighting' || this.going.standstill) return;
-    const overlay = pauseScreen('Paused', this.sound, this.venue, () => this.unpause(), () => this.leaveMatch());
+    const overlay = pauseScreen('Paused', this.seats, this.sound, this.venue, () => this.unpause(), () => this.leaveMatch());
     this.going.standstill = { overlay, time: 0, isOver: false };
     this.sound.hold();
     this.screen.show('paused', overlay.node);

@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import type { BodyPart } from '../character/body/body-part';
 import { TOWARDS, opposite, type Facing } from '../character/facing';
 import { Figure } from '../character/figure';
@@ -38,6 +38,12 @@ export class Man extends Figure {
   fromHisSpace({ x, y, z }: Vector3): Vec3 {
     const [towards, { stature }] = [TOWARDS[this.facing], this.rig];
     return [this.put + towards * stature * (z + this.ahead), stature * y, -towards * stature * x];
+  }
+
+  /** How a bone is turned against another, next to how both are in the bind pose. */
+  bentAt(bone: BodyBone, against: BodyBone): Quaternion {
+    const [one, other] = [bone, against].map((of) => new Quaternion().setFromRotationMatrix(this.rig.carriedBy(of))) as [Quaternion, Quaternion];
+    return other.invert().multiply(one);
   }
 
   put = 0;

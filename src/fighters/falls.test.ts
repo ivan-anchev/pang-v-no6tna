@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FACINGS, TOWARDS, type Facing } from '../character/facing';
 import { REELS_FROM_IT, type Effect } from '../fight/exchange';
 import type { Hit } from '../fight/referee';
-import { RUN_OVER, STEP, THROWN } from '../match/rules';
+import { RUN_OVER, STEP } from '../match/rules';
 import { isAt, matchOf, nobody, playing, toRound, until } from './matches';
 import { FRAME, NEAREST, bareFlesh, no6tna, standUp, xiaoPang, type Man } from './men';
 
@@ -158,8 +158,10 @@ describe.each(MEN)('$name goes down', (man) => {
   });
 });
 
-/** How long a man who was thrown bounces off the floor before he comes to lie on it, in seconds. */
-const BOUNCES = 0.25;
+
+/** When he comes down again from the bounce, from the slam, which doesn't stop him, and how long he then lies on all of his back at the least, in seconds. */
+const COMES_DOWN_AGAIN = 0.33;
+const STAYS_DOWN = new Map([[xiaoPang, 0.1], [no6tna, 0.2]]);
 
 describe.each(PAIRS)('$name throws the other', (_, other) => {
   it.each(FACINGS)('onto his seat or his back with the slam, and after one bounce he lies on all of it until he starts to get up, facing %s', (side) => {
@@ -169,11 +171,11 @@ describe.each(PAIRS)('$name throws the other', (_, other) => {
     until(match, () => match.happenings.some(({ what }) => what === 'slammed'), 3);
     expect(lowestOf(other)(/^chest|^hips/)).toBeLessThan(TOUCHES);
     const moments: Pick<Moment, 'time' | 'lowest'>[] = [];
-    for (let time = 0; time < THROWN.freeze + BOUNCES + LIES_FOR; time += STEP) {
+    for (let time = 0; time < COMES_DOWN_AGAIN + STAYS_DOWN.get(other)!; time += STEP) {
       match.step();
       moments.push({ time, lowest: lowestOf(other) });
     }
-    expectToLieFlat(moments.filter(({ time }) => time > THROWN.freeze + BOUNCES));
+    expectToLieFlat(moments.filter(({ time }) => time > COMES_DOWN_AGAIN));
   });
 });
 

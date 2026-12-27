@@ -11,7 +11,6 @@ import { createCharacterRig } from './rig';
 export const XIAO_PANG: FighterDefinition<Parts> = {
   name: 'xiao-pang',
   title: 'Xiao Pang',
-  trick: 'Smoke',
   partsUrls,
   createRig: createCharacterRig,
   moves: MOVES,

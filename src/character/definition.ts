@@ -19,8 +19,6 @@ export interface FighterDefinition<Parts> {
   /** Names his folder in `local-assets/` and what the page's address calls him. */
   name: string;
   title: string;
-  /** What the controls call his trick, which nobody else does. */
-  trick: string;
   /** Where the geometry made ahead of time by his `parts.ts` is fetched from, piece by piece. */
   partsUrls: readonly string[];
   createRig: (parts: Parts) => Rig;
