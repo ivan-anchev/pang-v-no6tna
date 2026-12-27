@@ -1,12 +1,15 @@
+import './exact';
 import { asksForSomething } from './address';
 import { explainNoPicture } from './stage/hud';
 import { CannotDraw, createRenderer } from './stage/renderer';
+import { askForKeys } from './touch-only';
 
 /** Says when there is no picture any more, so that nothing goes on behind the words that say why. */
 const picture = new AbortController();
 
 /** The page is the game, unless its address asks to look at something. */
 async function start(): Promise<void> {
+  await askForKeys();
   const renderer = await createRenderer(explainFailure);
   document.body.prepend(renderer.domElement);
   const isWorkshop = asksForSomething();

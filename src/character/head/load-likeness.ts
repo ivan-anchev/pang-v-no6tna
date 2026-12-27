@@ -1,6 +1,7 @@
 import { SRGBColorSpace, type BufferGeometry, type Texture } from 'three';
+import { download } from '../../download';
 import { aside } from '../aside';
-import { loadPack, wholeAddress } from '../build/load-pack';
+import { loadHair, loadPack } from '../build/load-pack';
 import type { PackedStrands, SweptStrands } from '../hair/packed';
 import { loadTexture } from '../materials/load-texture';
 import { learnActing, type Acting, type ActingPart } from './acting';
@@ -35,10 +36,11 @@ export interface Likeness {
 /** Resolves to null when this copy of the project doesn't have that fighter's private files. */
 export async function loadLikeness(name: string): Promise<Likeness | null> {
   const folder = folderOf(name);
-  if ((await fetch(`${folder}head.pack`, { method: 'HEAD' })).status === 404) return null;
+  const head = await download(`${folder}head.pack`);
+  if (head.status === 404) return null;
   const [{ meshes, eyes }, strands, { parts, hair: swept }, albedo, relief] = await Promise.all([
-    loadPack<PackedHead>(`${folder}head.pack`),
-    aside('fetchHair', wholeAddress(`${folder}hair.pack`)),
+    head.arrayBuffer().then((data) => aside('readSmallPack', new Uint8Array(data))) as Promise<PackedHead>,
+    loadHair(`${folder}hair.pack`),
     loadPack<Acting>(`${folder}acting.pack`),
     loadMap(`${folder}albedo.jpg`),
     loadMap(`${folder}relief.avif`),

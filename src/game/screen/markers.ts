@@ -1,6 +1,7 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import { CORNERS, type Pair } from '../../fight/presence';
 import type { MatchView } from '../../match/match';
+import type { Contender } from '../../fighters';
 import { tagsOf, type Setup } from '../setup';
 import { element } from './element';
 import { tag } from './tag';
@@ -13,12 +14,12 @@ export class Markers {
   readonly node = element('div', 'markers');
   private readonly markers: Pair<HTMLElement> = [element('div', 'marker'), element('div', 'marker')];
 
-  constructor(private readonly setup: Setup, private readonly camera: PerspectiveCamera) {
+  constructor(private readonly men: Pair<Contender>, private readonly setup: Setup, private readonly camera: PerspectiveCamera) {
     this.node.append(...this.markers);
   }
 
   show({ men, marked }: MatchView): void {
-    if (marked && !this.isShown) tagsOf(this.setup).forEach((who, i) => this.markers[i]!.replaceChildren(tag(who)));
+    if (marked && !this.isShown) tagsOf(this.setup, this.men).forEach((who, i) => this.markers[i]!.replaceChildren(tag(who)));
     this.node.classList.toggle('shown', marked);
     if (!marked) return;
     this.camera.updateMatrixWorld();

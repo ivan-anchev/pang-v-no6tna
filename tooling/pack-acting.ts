@@ -9,6 +9,7 @@ import { runnerImport } from 'vite';
 import type { StoredStrands } from '../src/character/hair/stored';
 import type { ActingPart, Shift } from '../src/character/head/acting';
 import type { ActingMove } from '../src/character/head/face-moves';
+import { FACE_GRAINS } from './face-grains.ts';
 import { meshesIn, readGlb } from './read-glb.ts';
 
 const { module: { sweepStrands } } = await runnerImport<typeof import('../src/character/hair/packed')>('./src/character/hair/packed.ts');
@@ -34,7 +35,7 @@ const hair = Object.fromEntries(ON_HIS_FACE.map((region) => [region, sweepStrand
   return eachMove((move) => vectorAt(parts.skin[move].positions, point));
 })]));
 
-const pack = await writeSmallPack({ parts, hair });
+const pack = await writeSmallPack({ parts, hair }, FACE_GRAINS);
 await writeFile(join(folder, 'acting.pack'), pack);
 console.log(`acting.pack: ${(pack.byteLength / 1e6).toFixed(1)} MB`);
 

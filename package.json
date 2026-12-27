@@ -8,8 +8,11 @@
     "dev": "vite",
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
+    "online": "pnpm build && node tooling/lay-out-online.ts && wrangler dev",
+    "put-online": "pnpm build && node tooling/lay-out-online.ts --whole && wrangler deploy",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "test:online": "node tooling/play-online.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p worker/tsconfig.json",
     "bake": "node tooling/bake.ts",
     "see-through": "node tooling/see-through.ts",
     "capture": "node scripts/capture.mjs",
@@ -24,11 +27,13 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

@@ -9,6 +9,7 @@ import { runnerImport } from 'vite';
 import type { ActingPart } from '../src/character/head/acting';
 import type { EyePlace, PackedHead, PackedMesh } from '../src/character/head/packed-head';
 import { writeSmallPack } from '../src/character/small-pack.ts';
+import { FACE_GRAINS } from './face-grains.ts';
 import { meshesIn, readGlb } from './read-glb.ts';
 
 const { module: { LIKENESS_MOVES } } = await runnerImport<typeof import('../src/character/head/face-moves')>('./src/character/head/face-moves.ts');
@@ -24,7 +25,7 @@ const head: PackedHead = {
   meshes: Object.fromEntries(PARTS.map((part) => [part, packed(meshes[part]!)])) as PackedHead['meshes'],
   eyes: { L: placeOf(scene.getObjectByName('eyeL')!), R: placeOf(scene.getObjectByName('eyeR')!) },
 };
-const pack = await writeSmallPack(head);
+const pack = await writeSmallPack(head, FACE_GRAINS);
 await writeFile(join(folder, 'head.pack'), pack);
 console.log(`head.pack: ${(pack.byteLength / 1e6).toFixed(1)} MB`);
 

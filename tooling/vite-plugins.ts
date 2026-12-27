@@ -5,7 +5,7 @@ import type { Connect, Plugin } from 'vite';
 import { findParts } from './bake-parts.ts';
 
 /** What the page asks for from a fighter's private folder. Everything else in there only goes into making these. */
-const LIKENESS = ['head.pack', 'hair.pack', 'acting.pack', 'albedo.jpg', 'relief.avif'];
+export const LIKENESS = ['head.pack', 'hair.pack', 'acting.pack', 'albedo.jpg', 'relief.avif'];
 const CONTENT_TYPES: Record<string, string> = { '.jpg': 'image/jpeg', '.avif': 'image/avif' };
 
 const PROJECT = join(import.meta.dirname, '..');
@@ -48,15 +48,14 @@ function serve(files: readonly string[], folder: string): Connect.NextHandleFunc
 const PARTS_MODULE = 'virtual:baked-parts/';
 const RESOLVED = `\0${PARTS_MODULE}`;
 const BAKED_ROUTE = '/@baked/';
-
-/** No file of a build may be larger, in bytes: where it is to be served from takes none over 25 MiB. */
-const LARGEST = 20e6;
+/** Nothing online may be larger than 25 MiB, so a larger file goes in pieces of so many bytes at most. */
+const PIECE = 20 * 2 ** 20;
 
 function inPieces(file: Buffer): Buffer[] {
-  return Array.from({ length: Math.ceil(file.length / LARGEST) }, (_, i) => file.subarray(i * LARGEST, (i + 1) * LARGEST));
+  return Array.from({ length: Math.ceil(file.length / PIECE) }, (_, i) => file.subarray(i * PIECE, (i + 1) * PIECE));
 }
 
-/** `import urls from 'virtual:baked-parts/<fighter>'` gives the addresses of the pieces of his parts. Nothing starts without the ones that the code makes now. The unit tests only read the address. */
+/** `import urls from 'virtual:baked-parts/<fighter>'` gives the addresses of the pieces of his parts, in the order they belong together. Nothing starts without the ones that the code makes now. The unit tests only read the address. */
 export function bakedParts(fighters: readonly string[]): Plugin {
   let building = false;
   let testing = false;

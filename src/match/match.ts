@@ -88,6 +88,8 @@ export class Match implements MatchView {
   private readonly askedForBreather = new AskedForBreather();
   private readonly charging: Pair<Charging> = each(() => new Charging());
   private readonly witnesses: Pair<Witness>;
+  /** How many times both have been put in their places at once, which is a jump to whoever watches. */
+  placings = 0;
   /** How many steps it has gone on for. */
   private steps = 0;
   private exchange: Exchange;
@@ -110,6 +112,7 @@ export class Match implements MatchView {
 
   /** It opens with the first round, or with both men showing themselves before that. */
   constructor(readonly men: Pair<Contestant>, private readonly drivers: Pair<Driver>, readonly floor: Floor, opens: 'round' | 'entrances' = 'round') {
+    for (const man of men) man.startOver();
     for (const corner of CORNERS) men[corner].meets(men[across(corner)]);
     this.witnesses = each((corner) => new Witness(corner, men[corner], this.charging[corner]));
     this.exchange = this.takePlaces(opens === 'entrances');
@@ -128,6 +131,13 @@ export class Match implements MatchView {
     return this.phase.name === 'fighting' && this.phase.time < MARKED_FOR && areApart && !this.breather;
   }
 
+  /** Somebody doesn't want to watch any longer: goes on to whatever they fight in next, if there has been enough to see. */
+  hurry(): void {
+    this.skipEntrances();
+    this.cutBreatherShort();
+    this.hurryOn();
+  }
+
   /** Has both in their guards at once, for the first round. */
   skipEntrances(): void {
     if (this.phase.name !== 'entering') return;
@@ -137,7 +147,7 @@ export class Match implements MatchView {
 
   /** Goes on to the next round, once there has been enough to see of how this one ended. */
   hurryOn(): void {
-    if (this.phase.name !== 'over' || CORNERS.some((corner) => this.hasWon(corner))) return;
+    if (this.phase.name !== 'over' || this.isDecided) return;
     const from = HURRIES_ON.from + (this.phase.how === 'knockout' ? KNOCKED_OUT.lasts : 0);
     if (this.phase.time >= from) this.phase.time = Math.max(this.phase.time, AFTERMATH - HURRIES_ON.takes);
   }
@@ -150,6 +160,11 @@ export class Match implements MatchView {
   /** Whether anybody is asked what he wants now: not before the bell, between two rounds or while one of them is away. */
   get takesOrders(): boolean {
     return this.phase.name === 'fighting' && !this.breather;
+  }
+
+  /** Whether one of them has won the match, whatever there still is to see of how. */
+  get isDecided(): boolean {
+    return CORNERS.some((corner) => this.hasWon(corner));
   }
 
   /** Whether a step now goes by slower than on a clock. */
@@ -250,6 +265,7 @@ export class Match implements MatchView {
 
   /** Puts both where a round starts, fresh, in their guards or `easy` as before a match. */
   private takePlaces(easy = false): Exchange {
+    this.placings++;
     this.clock = ROUND_TIME;
     this.health = [FULL_HEALTH, FULL_HEALTH];
     [this.blows, this.inARow, this.reelsOnGuard, this.yetToEnd, this.stepsBackFor, this.hold] = [[], [0, 0], [false, false], [], null, null];

@@ -150,12 +150,12 @@ const REMEMBERS = 0.3;
 
 /** A man as he moves about the stage, without anything there is to see of him: his skeleton, what it does, and what can hit and be hit. */
 export class Figure implements Combatant, Holdable, Touchable {
-  private readonly animator: Animator;
+  private animator: Animator;
   private readonly targets: readonly TargetPart[];
   private readonly shutGuard: readonly TargetPart[];
   /** All of him that is hard, hands and all. */
   readonly solid: readonly BodyPart[];
-  private readonly lungs = new Lungs();
+  private lungs = new Lungs();
   private readonly blows = new Map<Facing, Record<Blow, Blows>>();
   private faces: Facing;
   /** Where along the stage he would be if he hadn't gone forward or back, in metres. */
@@ -186,6 +186,8 @@ export class Figure implements Combatant, Holdable, Touchable {
   moment = 0;
   /** What he is shown doing instead of what he does in the fight, if anything. */
   private acting: Acting | null = null;
+  /** The smoke he has in him as he does that, which is none of what he has in the fight. */
+  private actsWith = new Lungs();
   /** What `moment` of the other man his skeleton was put there for, if his hand is on him. */
   private posedFor = 0;
   /** Whether his skeleton is as he is now. It is only put there for whoever looks. */
@@ -207,8 +209,16 @@ export class Figure implements Combatant, Holdable, Touchable {
     this.targets = targetsOn(body);
     this.shutGuard = shutGuardOf(body);
     this.solid = [...body, ...handsOf()];
-    this.faces = LEADING_FOOT.right === skeleton.guards ? 'right' : 'left';
-    this.takePlace(0, this.faces);
+    this.faces = 'right';
+    this.startOver();
+  }
+
+  /** As he was made, with nothing left of all he has done since: two who start over do the same from then on when the same is asked of them. */
+  startOver(): void {
+    [this.animator, this.lungs] = [new Animator(this.moves), new Lungs()];
+    [this.hurtBy, this.givesWay, this.hasYetToReach, this.other, this.thrownIn, this.shruggedOffIn, this.acting] = [null, null, false, null, null, null, null];
+    [this.landedWith, this.taken, this.overHisOther, this.drivenOn] = [null, null, 0, 0];
+    this.takePlace(0, LEADING_FOOT.right === this.skeleton.guards ? 'right' : 'left');
   }
 
   /** Works out his blows ahead of time, or the first of them would take as long as a few frames. Between any two steps of it something else can be done. */
@@ -344,9 +354,10 @@ export class Figure implements Combatant, Holdable, Touchable {
 
   /** Shows him doing that from now on, or what he does in the fight again. The fight knows nothing of it: nothing about him there changes. */
   act(acting: Acting | null): void {
+    if (!this.acting) this.actsWith = new Lungs();
     this.acting = acting;
     this.hasMoved();
-    if (acting) this.lungs.follow(acting.pose);
+    if (acting) this.actsWith.follow(acting.pose);
   }
 
   get doing(): Doing {
@@ -568,12 +579,12 @@ export class Figure implements Combatant, Holdable, Touchable {
 
   /** How hard he blows out smoke, from 0 to 1. */
   get breathesOut(): number {
-    return Math.min(1, this.lungs.blows);
+    return Math.min(1, this.smokes);
   }
 
   /** How much smoke comes out with it: 1 as he blows as hard as he can, and more if it is thicker than usual. */
   get smokes(): number {
-    return this.lungs.blows;
+    return (this.acting ? this.actsWith : this.lungs).blows;
   }
 
   /** Where on the stage his lips are, or his free hand, or the floor below his hips or one of his feet. */
@@ -762,6 +773,8 @@ export class Figure implements Combatant, Holdable, Touchable {
   }
 
   advance(seconds: number): void {
+    // The fight goes on from how he is in it, even if nobody has had the time yet to stop showing him elsewhere.
+    this.acting = null;
     this.givesWay = null;
     this.animator.advance(seconds);
     this.hurtBy &&= { ...this.hurtBy, ago: this.hurtBy.ago + seconds };

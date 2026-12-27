@@ -203,6 +203,17 @@ body[data-screen='opening'] {
   opacity: 1;
 }
 
+/* Who to play, one man under the other. */
+.action.man {
+  font-size: calc(104 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+}
+
+.menu .asks {
+  margin-bottom: calc(6 * var(--u));
+}
+
 .action.main {
   margin-top: calc(26 * var(--u));
   font-size: calc(124 * var(--u));
@@ -240,6 +251,11 @@ body[data-screen='opening'] {
 .first .menu,
 .first .keys {
   animation: appears 450ms 750ms ease-out backwards;
+}
+
+/* What is asked next is there at once. */
+.first .menu.next {
+  animation: none;
 }
 
 @keyframes comes-in {
@@ -634,6 +650,7 @@ body[data-screen='opening'] {
   font-size: calc(54 * var(--u));
   font-weight: 850;
   line-height: 0.9;
+  white-space: nowrap;
   color: #17130f;
   transform: skewX(-20deg);
 }
@@ -643,7 +660,7 @@ body[data-screen='opening'] {
   transform: skewX(20deg);
 }
 
-.tag.computer {
+.tag.other {
   background: rgb(12 11 10 / 0.72);
   box-shadow: inset 0 0 0 calc(2 * var(--u)) rgb(246 241 230 / 0.42);
   color: var(--bone);
@@ -759,6 +776,33 @@ body[data-screen='opening'] {
   margin-top: calc(12 * var(--u));
 }
 
+/* In front of a fight that goes on, below the bars. */
+.fight + .pause .choices > h2 {
+  font-size: calc(120 * var(--u));
+}
+
+/* While there is nobody to play */
+
+.overlay:is(.waits, .ended) h2 {
+  max-width: calc(980 * var(--u));
+  font-size: calc(150 * var(--u));
+  line-height: 0.86;
+}
+
+.since {
+  margin-bottom: calc(46 * var(--u));
+  font-size: calc(92 * var(--u));
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.why {
+  max-width: calc(760 * var(--u));
+  margin-bottom: calc(46 * var(--u));
+  font-size: calc(44 * var(--u));
+  line-height: 1.2;
+}
+
 /* Said in passing, over whatever is on. */
 .mentioned {
   position: fixed;
@@ -784,7 +828,8 @@ body[data-screen='opening'] {
   }
 }
 
-/* Small, at their feet, until there is sound. */
+/* Small, at their feet: what is waited for, and further down that there is no sound yet. */
+.noted,
 .silent {
   position: fixed;
   left: 0;
@@ -798,6 +843,11 @@ body[data-screen='opening'] {
   color: var(--bone);
   text-shadow: 0 0 calc(12 * var(--u)) rgb(0 0 0 / 0.7);
   pointer-events: none;
+}
+
+.noted {
+  bottom: calc(70 * var(--u));
+  font-variant-numeric: tabular-nums;
 }
 
 .silent[hidden] {
@@ -827,6 +877,14 @@ body[data-screen='opening'] {
 
 .result.right .menu {
   justify-items: end;
+}
+
+/* Keeps its place, or everything would move as somebody makes up his mind. */
+.wants {
+  min-height: 1em;
+  margin-top: calc(26 * var(--u));
+  font-size: calc(44 * var(--u));
+  font-weight: 600;
 }
 
 .result.around {

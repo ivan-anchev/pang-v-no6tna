@@ -25,8 +25,8 @@ interface Pictured {
   pick: (picked: Picked) => void;
 }
 
-/** The match stands still until he goes on. How loud it is and how good the picture, is set here too, and all the moves are told. */
-export function pauseScreen(setup: Setup, sound: Pick<Sound, 'volume' | 'setVolume'>, venue: Pictured, goOn: () => void, leave: () => void): Overlay {
+/** Says whether the match stands still until he goes on. How loud it is and how good the picture, is set here too, and all the moves are told. */
+export function pauseScreen(says: string, setup: Setup, sound: Pick<Sound, 'volume' | 'setVolume'>, venue: Pictured, goOn: () => void, leave: () => void): Overlay {
   const { sound: loud, music, isMute } = sound.volume;
   const menu = new Menu([
     action('Go on', goOn),
@@ -35,7 +35,7 @@ export function pauseScreen(setup: Setup, sound: Pick<Sound, 'volume' | 'setVolu
     pickOne('Picture', PICTURES, venue.picked, (picked) => venue.pick(picked)),
     action('Leave the match', leave),
   ], 0, { back: goOn });
-  const choices = element('div', 'choices', element('h2', '', 'Paused'), menu.node, element('p', 'note', 'M turns the sound off and on.'), ...credits());
+  const choices = element('div', 'choices', element('h2', '', says), menu.node, element('p', 'note', 'M turns the sound off and on.'), ...credits());
   return { node: element('section', 'overlay pause', choices, element('div', 'keys', ...movesOf(setup))), move: (how) => menu.move(how) };
 }
 

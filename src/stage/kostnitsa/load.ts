@@ -1,4 +1,5 @@
-import { ClampToEdgeWrapping, DataTexture, HalfFloatType, ImageBitmapLoader, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture } from 'three';
+import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture } from 'three';
+import { download, downloadBytes } from '../../download';
 
 const FILES = import.meta.glob<string>('./taken/*.{webp,bin}', { eager: true, query: '?url', import: 'default' });
 
@@ -13,9 +14,8 @@ type Holds = 'colours' | 'numbers';
 
 /** Fetches a picture that was made in Blender. `repeats` if it lies side by side without a seam. */
 export async function loadPicture(name: string, holds: Holds, { repeats = false } = {}): Promise<Texture> {
-  const loader = new ImageBitmapLoader();
-  loader.setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
-  const picture = new Texture(await loader.loadAsync(urlOf(`${name}.webp`)));
+  const file = await (await download(urlOf(`${name}.webp`))).blob();
+  const picture = new Texture(await createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' }));
   picture.colorSpace = holds === 'colours' ? SRGBColorSpace : NoColorSpace;
   picture.flipY = false;
   picture.wrapS = picture.wrapT = repeats ? RepeatWrapping : ClampToEdgeWrapping;
@@ -27,9 +27,7 @@ export async function loadPicture(name: string, holds: Holds, { repeats = false 
 }
 
 export async function loadBytes(name: string): Promise<ArrayBuffer> {
-  const answer = await fetch(urlOf(`${name}.bin`));
-  if (!answer.ok) throw new Error(`${name}.bin: ${answer.status}`);
-  return answer.arrayBuffer();
+  return (await downloadBytes(urlOf(`${name}.bin`))).buffer;
 }
 
 /** Numbers finer than a picture can hold, four to a place, row by row. */
