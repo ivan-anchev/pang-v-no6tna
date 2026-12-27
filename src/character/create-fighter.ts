@@ -55,7 +55,7 @@ export interface Fighter {
 const CLOSE = 2.4;
 
 export async function createFighter<Parts>(renderer: WebGPURenderer, definition: FighterDefinition<Parts>): Promise<Fighter> {
-  const [parts, likeness] = await Promise.all([loadPack<Parts>(definition.partsUrl), loadLikeness(definition.name)]);
+  const [parts, likeness] = await Promise.all([loadPack<Parts>(...definition.partsUrls), loadLikeness(definition.name)]);
   return assemble(renderer, definition, parts, likeness);
 }
 

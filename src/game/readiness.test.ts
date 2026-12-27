@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { downloads } from '../download';
 import { Readiness } from './readiness';
 
 beforeEach(() => void vi.useFakeTimers());
@@ -40,4 +41,18 @@ it('gets to all of it with the last step, never goes back, and is quiet then', a
   expect(last().share).toBeCloseTo(1);
   vi.advanceTimersByTime(1000);
   expect(said).toHaveLength(shares.length);
+});
+
+it('goes by what has come in for as long as something is still on its way, however long that takes', async () => {
+  const { ready, last } = start();
+  void ready.once('stage', new Promise(() => {}));
+  downloads.wanted += 1000;
+  const shares = Array.from({ length: 10 }, () => {
+    vi.advanceTimersByTime(5000);
+    downloads.here += 100;
+    vi.advanceTimersByTime(100);
+    return last().share;
+  });
+  const steps = shares.map((share, i) => share - (shares[i - 1] ?? 0));
+  for (const step of steps) expect(step).toBeCloseTo(steps[0]!, 2);
 });

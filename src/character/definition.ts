@@ -19,8 +19,8 @@ export interface FighterDefinition<Parts> {
   /** Names his folder in `local-assets/` and what the page's address calls him. */
   name: string;
   title: string;
-  /** Where the geometry made ahead of time by his `parts.ts` is fetched from. */
-  partsUrl: string;
+  /** Where the geometry made ahead of time by his `parts.ts` is fetched from, piece by piece. */
+  partsUrls: readonly string[];
   createRig: (parts: Parts) => Rig;
   moves: MoveSet;
   /** All of him in round shapes, head included. It says where he can be hit. */

@@ -82,6 +82,8 @@ export interface Contestant extends Combatant, Holdable {
   readonly isReaching: boolean;
   /** Where on the stage that part of him is, and for a foot or his hips, the floor below it. */
   whereIs: (part: Foot | 'hips' | 'lips' | 'free-hand') => Vec3;
+  /** Has nothing left of whatever he did before this match. */
+  startOver: () => void;
   /** Says who the other man is. */
   meets: (other: Holdable) => void;
   /** Throws the other man, whom he has got hold of. Returns the course of that. */

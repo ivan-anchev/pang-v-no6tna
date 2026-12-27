@@ -5,11 +5,11 @@ import type { Setup } from '../setup';
 import { element } from './element';
 
 /** All that can be done in a match, and with which keys. The secret is told to nobody. */
-export function movesOf({ players, plays }: Setup): readonly HTMLElement[] {
+export function movesOf({ against, plays }: Pick<Setup, 'against' | 'plays'>): readonly HTMLElement[] {
   const others: Corner = plays === 0 ? 1 : 0;
   const him = ROSTER[plays];
   return [
-    players === 'one' ? keysOf(him.title, [him, him]) : keysOf('Player one and player two', [him, ROSTER[others]]),
+    against === 'here' ? keysOf('Player one and player two', [him, ROSTER[others]]) : keysOf(him.title, [him, him]),
     element('p', 'note', 'Tap the same way twice to dash, in or away. Hold away from the other man to block, and crouch as well for low blows. Jump at him to go over. Gamepads work too.'),
   ];
 }

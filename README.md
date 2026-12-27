@@ -1,6 +1,6 @@
 # pang-v
 
-A fighting game for the browser between two men on a town square: one player against the computer, or two at one keyboard. Built with TypeScript, three.js and Vite.
+A fighting game for the browser between two men on a town square: against somebody anywhere else, against the computer, or two at one keyboard. Built with TypeScript, three.js and Vite.
 
 - **Xiao Pang** stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, charges in with his shoulder, throws quick rights (one to the head, one to the body, then a hook) and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air.
 - **No6tna** stands across from him in a T-shirt with one sleeve pushed up, shorts and trainers, with a smouldering joint between the finger and thumb of his right hand. He is lighter on his feet, throws the same three quick punches in his own way with his free left hand, and for his heavy takes two quick steps and kicks at head height. The same kick is a sweep from a crouch and a flying kick in a jump. He has a straight kick that lunges in at the belly, and a knee that comes up at whoever jumps at him. And he takes a hit from the joint whenever there is a moment for it.
@@ -27,7 +27,10 @@ Baking the clothes and running the tests each keep at most 4 processor cores bus
 | `pnpm dev` | Serves the page with live reload |
 | `pnpm build` | Checks types, then writes `dist/`, with its own copy of the private heads |
 | `pnpm preview` | Serves `dist/` on the same port |
+| `pnpm online` | Builds the page and runs it here together with the server that pairs players, on http://localhost:8787. Two windows can play each other |
+| `pnpm put-online` | The same, but puts it on Cloudflare. See [Online](#online) |
 | `pnpm test` | Runs the unit tests |
+| `pnpm test:online` | Plays 312 matches between pairs of pretend pages over bad lines, and checks that both sides see the same. Takes about half an hour on 4 cores |
 | `pnpm typecheck` | Checks types only |
 | `pnpm capture <folder> name="view=face"` | Saves views of the running page as PNGs, using the installed Chrome |
 | `pnpm still` | Takes the picture the page shows while it loads, using the installed Chrome. Run it as the last step whenever the square, its light or the first shot of the title changes |
@@ -39,7 +42,7 @@ The heads come from private files that are not in this repository. Without a fig
 
 ## The game
 
-The page opens on a short film of the square and both men, and any key, click or button cuts to the choices; left alone for 50 seconds, it plays again. Pick one or two players, how strong the computer is, and who you play, with the arrows and `Enter`, the mouse, or a gamepad.
+The page opens on a short film of the square and both men, and any key, click or button cuts to the choices; left alone for 50 seconds, it plays again. Pick whom to play against and then your man, with the arrows and `Enter`, the mouse, or a gamepad. How strong the computer is can be set below the men.
 
 | | Player one | Player two | Gamepad |
 |---|---|---|---|
@@ -51,7 +54,7 @@ The page opens on a short film of the square and both men, and any key, click or
 | Smoke, powers up the next blow | `H` | `;` | Right button |
 | His special: up, or in with forward held | `T` | `O` | Shoulder buttons |
 
-Keys go by where they are on the keyboard, whatever is printed on them. A player who is alone has both halves of the keyboard. `Escape` pauses, and so does hiding the tab. `M` turns the sound off and on, and how loud the effects and the music are is set while paused. The browser keeps both for the next visit.
+Keys go by where they are on the keyboard, whatever is printed on them. A player who is alone has both halves of the keyboard. `Escape` pauses, and so does hiding the tab, but not online: there the fight goes on behind the menu. `M` turns the sound off and on, and how loud the effects and the music are is set while paused. The browser keeps both for the next visit.
 
 - **Health.** Each starts a round with 100. A light takes 4, or 3 out of a crouch, the front foot of Xiao Pang's leap 8 and a heavy 12, two fifths more on the head. Xiao Pang's weight makes his heavies do 15% more and has him take a tenth less of everything, for being the slower one.
 - **Guarding.** Hold away from the other man and he shuts his guard when a blow is on its way. On his feet he stops high blows and those out of the air, crouching he stops high and low ones. No6tna's sweep has to be guarded in a crouch, and Xiao Pang's uppercut out of one is stopped by either guard. Both put whoever they hit on the floor, and leave their owner wide open when they are guarded: whoever stopped one is free a third of a second before him. A guarded light costs nothing, a guarded leap 1 and a guarded heavy 2, but a guarded blow never finishes anybody. With nothing coming, he just walks back. The guard is shut before the blow gets there, the blow lands on his forearms and fists, sounds duller, leaves no mark, and knocks him back a short step.
@@ -71,6 +74,28 @@ Keys go by where they are on the keyboard, whatever is printed on them. A player
 - **The smoke** puts more behind his next blow. Once it leaves his lips he has 8 seconds: whatever he touches the other man with first takes off half as much again, a light one lands like a harder one and a heavy one knocks him down. A guard stops it, for a little of his health. Until the smoke is out he can't guard, and a hit, a strike or a jump breaks it off for nothing. A miss doesn't cost it; being knocked down does.
 
 All these numbers are in `src/match/rules.ts`.
+
+## Online
+
+Whoever picks a man waits until somebody picks the other one. First come, first served, with no accounts, rooms or names, and he can fight the computer meanwhile. Then it is a best of three as always, with whichever keys he likes, and another one once both want it. If the other man leaves, or nothing is heard of him for 8 seconds, he is gone and whoever is left wins.
+
+**Both pages play the whole match** and send each other only what their player wants, 60 times a second (`src/online/bout.ts`). A sixtieth is played once both men's orders for it are there. So that they are, everybody's own orders are held back by a fixed 3 to 8 sixtieths, which the page works out from how long a message takes before the match begins: 3 up to 60 ms there and back, 4 at 80 and 5 at 120. If they still aren't there, both wait. Nothing is guessed, and so nothing ever has to be taken back. Skipping, hurrying on and wanting a rematch travel with the orders, so they happen at the same moment on both sides.
+
+**It has to come out the same to the last digit.** Browsers don't agree on the last digit of a sine or a power, and within four seconds two engines played visibly equal but no longer identical matches. `src/exact` replaces those functions of `Math` with ones that only add and multiply, and `tooling/exact-powers.ts` has `**` go through them too. Once a second the pages compare a checksum, and should they ever differ, the match ends with a plain message. For the same reason a match must never depend on the picture rate, on what is only shown, or on `Math.random`.
+
+**The server** (`worker/`, set up in `wrangler.jsonc`) is one Cloudflare Worker with one Durable Object. It pairs whoever waits, passes messages on, hangs up on whoever sends too many or too large ones, and keeps and records nothing. A page that is an older build than the one served is told to load again.
+
+**What goes up** is laid out in `dist-online/` by `tooling/lay-out-online.ts`: the built page and the ten files of the heads it loads. It prints every file with its size, and stops at any kind it doesn't know, anything over 25 MiB, source maps, notes a camera left in a picture, and paths or the user name of the computer it was made on. Search engines are told to stay away.
+
+To put it online for the first time:
+
+1. `pnpm wrangler login`, and allow it in the browser that opens.
+2. `pnpm put-online`. The first time it asks for a name for your `workers.dev` address: take one that says nothing about anybody.
+3. It prints the address. Send that to whoever is to come.
+
+After a change, `pnpm put-online` alone. `pnpm wrangler delete` takes it all down again.
+
+On Cloudflare's free plan a day's share is about 16,000 seconds of online matches. After that, online says "Too many fights today" until midnight UTC, and the rest of the page goes on working.
 
 ## The workshop
 
@@ -156,7 +181,7 @@ A fighter is a `FighterDefinition` in `src/fighters/<name>/index.ts`:
 | Field | What it says |
 |---|---|
 | `name`, `title`, `trick` | What the address and `local-assets/` call him, what the page calls him, and what the button calls his own trick |
-| `partsUrl` | Where to load the geometry baked from his `parts.ts`, which lists every part of him made in code |
+| `partsUrls` | Where to load the geometry baked from his `parts.ts`, which lists every part of him made in code |
 | `createRig` | The shared skeleton with his hands on it, which of them holds something, and how tall he is. `HEIGHT` in his `stature.ts` is one number, upright and barefoot: his legs, trunk and arms follow it, and his head stays as big as it is. Clothes don't have to be draped again for it |
 | `moves` | His `MoveSet`: poses and timings for everything the legs and hands can do. Two specials: `ahead` is a must, and what goes `up` is either one of those or a leap |
 | `body` | The round shapes he is built on, his head among them. They are also where he can be hit |
