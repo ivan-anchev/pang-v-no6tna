@@ -113,7 +113,7 @@ voice('grunt-xiao-pang', -9.5, '218895', [(9.78, 0.15), (2.66, 0.14), (6.98, 0.1
 add('groan-xiao-pang', -9, [[dict(of='166124', start=start, lasts=lasts, level=0, above=90, below=4200, pitch=0.88, fade_in=0.05, fade_out=0.2)] for start, lasts in [(0.45, 0.75), (1.15, 0.7), (2.25, 0.6)]])
 voice('pain-xiao-pang', -7, '218895', [(0.02, 0.435), (1.23, 0.335), (4.21, 0.29), (5.81, 0.315), (8.36, 0.33)], pitch=0.94)
 voice('out-xiao-pang', -5, '218894', [(10.60, 0.585), (6.17, 0.515), (4.09, 0.375)], pitch=0.82)
-voice('effort-no6tna', -9, '427972', [(2.01, 0.205), (4.45, 0.12), (5.68, 0.175), (11.74, 0.20), (13.03, 0.19), (15.37, 0.215)])
+voice('effort-no6tna', -7, '427972', [(2.01, 0.205), (4.45, 0.12), (5.68, 0.175), (11.74, 0.20), (13.03, 0.19), (15.37, 0.215)])
 # He comes back down from a long way up: far off at first, and then right here.
 add('yell-no6tna', -6, [[dict(of='249791', start=start, lasts=0.5, level=0, above=250, below=6500, pitch=0.95, late=0.02, fade_in=0.36, fade_out=0.08), dict(of='249791', start=start, lasts=0.4, level=-13, above=350, below=1500, pitch=0.95, fade_in=0.03, fade_out=0.2)] for start in [0.45, 0.62, 0.8]])
 voice('pain-no6tna', -7, '427972', [(0.60, 0.26), (3.27, 0.245), (6.86, 0.32), (9.25, 0.29), (10.40, 0.32), (14.25, 0.285)])

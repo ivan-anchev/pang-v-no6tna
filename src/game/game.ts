@@ -292,7 +292,7 @@ export class Game {
 
   private pause(): void {
     if (this.going.on !== 'fighting' || this.going.standstill) return;
-    const overlay = pauseScreen(this.sound, this.venue, () => this.unpause(), () => this.leaveMatch());
+    const overlay = pauseScreen(this.setup, this.sound, this.venue, () => this.unpause(), () => this.leaveMatch());
     this.going.standstill = { overlay, time: 0, isOver: false };
     this.sound.hold();
     this.screen.show('paused', overlay.node);

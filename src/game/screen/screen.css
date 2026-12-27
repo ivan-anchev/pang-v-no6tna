@@ -731,12 +731,16 @@ body[data-screen='opening'] {
 }
 
 .pause {
-  background: linear-gradient(90deg, rgb(8 7 6 / 0.82), rgb(8 7 6 / 0.58) 34%, rgb(8 7 6 / 0) 62%);
+  flex-flow: row wrap;
+  align-items: flex-end;
+  align-content: flex-end;
+  justify-content: space-between;
+  gap: calc(56 * var(--u)) calc(80 * var(--u));
+  background: linear-gradient(90deg, rgb(8 7 6 / 0.84), rgb(8 7 6 / 0.62) 40%, rgb(8 7 6 / 0.62) 60%, rgb(8 7 6 / 0.84));
   animation: appears 350ms ease-out;
 }
 
-.pause .note {
-  flex-basis: auto;
+.pause .choices > .note {
   margin-top: calc(40 * var(--u));
 }
 
@@ -750,9 +754,8 @@ body[data-screen='opening'] {
   text-underline-offset: 0.15em;
 }
 
-.pause .credits {
-  /* Narrow enough not to run over the man on the left. */
-  max-width: calc(480 * var(--u));
+.pause .choices > .credits {
+  max-width: calc(560 * var(--u));
   margin-top: calc(12 * var(--u));
 }
 
@@ -849,7 +852,8 @@ body[data-screen='opening'] {
   }
 }
 
-.overlay h2 {
+.overlay > h2,
+.choices > h2 {
   margin-bottom: calc(30 * var(--u));
   font-size: calc(210 * var(--u));
   font-style: italic;

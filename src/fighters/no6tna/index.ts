@@ -11,7 +11,6 @@ import { createCharacterRig } from './rig';
 export const NO6TNA: FighterDefinition<Parts> = {
   name: 'no6tna',
   title: 'No6tna',
-  trick: 'Hit',
   partsUrl,
   createRig: ({ hands }) => createCharacterRig(hands),
   moves: MOVES,

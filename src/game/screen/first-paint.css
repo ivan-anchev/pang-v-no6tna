@@ -16,9 +16,9 @@
   src: url('@fontsource-variable/sofia-sans-extra-condensed/files/sofia-sans-extra-condensed-latin-wght-italic.woff2?inline') format('woff2-variations');
 }
 
-/* Everything is measured in --u: one pixel of a picture 1080 high, or of one 1920 wide where that is the tighter fit. */
+/* Everything is measured in --u: one pixel of a picture 1080 high, or of one 1920 wide where that is the tighter fit. In a window higher than wide it is more, or nobody could read it. */
 :root {
-  --u: min(100vw / 1920, 100vh / 1080);
+  --u: max(min(100vw / 1920, 100vh / 1080), min(100vw / 1100, 100vh / 2050));
   --bone: #f6f1e6;
   --blood: #c42e22;
   --amber: #e79a2c;

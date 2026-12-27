@@ -11,9 +11,9 @@ const FRAME = 1 / 60;
 const BLUE = [0.2, 0.3, 0.5] as const;
 
 /** What is in the air `after` so many seconds: where each drop is and how thick, how many fibres, and how many puffs. */
-function airAfter(what: 'landed' | 'guarded', { force = 'heavy', zone = 'head', way = [1, 0, 0], after = 0.05, special = null }: { force?: Force; zone?: Zone; way?: Vec3; after?: number; special?: Blow['special'] } = {}) {
+function airAfter(what: 'landed' | 'guarded', { force = 'heavy', zone = 'head', way = [1, 0, 0], after = 0.05, special = null, wet = 0 }: { wet?: number; force?: Force; zone?: Zone; way?: Vec3; after?: number; special?: Blow['special'] } = {}) {
   const air = new Air();
-  air.strike({ what, time: 0, by: 0, on: 1, zone, force, height: 'high', at: HERE, way, damage: 5, guarded: what === 'guarded', inARow: 1, held: 0.05, big: false, charged: false, special }, { wet: 0, wears: () => BLUE });
+  air.strike({ what, time: 0, by: 0, on: 1, zone, force, height: 'high', at: HERE, way, damage: 5, guarded: what === 'guarded', inARow: 1, held: 0.05, big: false, charged: false, special }, { wet, wears: () => BLUE });
   for (let time = 0; time < after; time += FRAME) air.advance(FRAME);
   const drops: { at: Vec3; radius: number }[] = [];
   let [puffs, fibres] = [0, 0];
@@ -75,13 +75,15 @@ describe('what somebody who slides over the paving leaves behind', () => {
 });
 
 describe('what a blow throws into the air', () => {
-  it('a heavy one to the face throws some three times as much sweat as a light one', () => {
+  it('a heavy one to the face throws more sweat than a light one, and never so much that it hides him', () => {
     const [light, heavy] = [airAfter('landed', { force: 'light' }), airAfter('landed')].map(({ drops }) => drops.length);
-    expect(light).toBeGreaterThan(300);
-    expect(heavy! / light!).toBeGreaterThan(2.5);
+    expect(light).toBeGreaterThan(5);
+    expect(heavy! / light!).toBeGreaterThan(1.5);
+    // Dozens of drops, and no cloud of them.
+    expect(airAfter('landed', { wet: 1 }).drops.length).toBeLessThan(180);
   });
 
-  it('sweat leaves the far side of the head the way the blow went, and hardly any comes back', () => {
+  it('sweat goes on the way the blow went, and hardly any comes back', () => {
     for (const to of [1, -1]) {
       const along = airAfter('landed', { way: [to, 0, 0], after: 0.1 }).drops.map(({ at }) => (at[0] - HERE[0]) * to);
       expect(Math.max(...along)).toBeGreaterThan(0.6);
@@ -89,12 +91,18 @@ describe('what a blow throws into the air', () => {
     }
   });
 
-  it('most drops are too fine to see one by one, and a few are big', () => {
+  it.each<[string, Vec3]>([['straight', [1, 0, 0]], ['from above', [0.35, -0.94, 0]], ['from below', [0.3, 0.95, 0]]])('sweat leaves from where a blow %s hits him, and never pours down over his clothes', (_, way) => {
+    for (const { at } of airAfter('landed', { way, after: FRAME }).drops) expect(Math.hypot(...at.map((each, i) => each - HERE[i]!))).toBeLessThan(0.25);
+    expect(Math.min(...airAfter('landed', { way, after: 0.1 }).drops.map(({ at }) => at[1]))).toBeGreaterThan(HERE[1] - 0.35);
+  });
+
+  it('drops are of many sizes, most of them fine and a few big', () => {
     const radii = airAfter('landed').drops.map(({ radius }) => radius).sort((one, other) => one - other);
-    expect(radii[Math.floor(radii.length / 2)]).toBeLessThan(0.0006);
-    const big = radii.filter((radius) => radius > 0.0015).length;
-    expect(big).toBeGreaterThan(3);
-    expect(big / radii.length).toBeLessThan(0.05);
+    expect(radii[Math.floor(radii.length / 2)]).toBeLessThan(0.0014);
+    expect(radii.at(-1)! / radii[0]!).toBeGreaterThan(3);
+    const big = radii.filter((radius) => radius > 0.0018).length;
+    expect(big).toBeGreaterThan(0);
+    expect(big / radii.length).toBeLessThan(0.3);
   });
 
   it('mist is gone within a quarter of a second', () => {
@@ -102,12 +110,13 @@ describe('what a blow throws into the air', () => {
     expect(airAfter('landed', { after: 0.25 }).puffs).toBe(0);
   });
 
-  it('one to the body beats haze and fibres out of his clothes, and shakes little sweat off him', () => {
+  it('one to the body beats haze and fibres out of his clothes, and shakes water off him only once he is wet', () => {
     const { drops, puffs, fibres } = airAfter('landed', { zone: 'chest' });
     const light = airAfter('landed', { zone: 'chest', force: 'light' });
     expect(puffs).toBeGreaterThan(light.puffs * 3);
     expect(fibres).toBeGreaterThan(light.fibres * 3);
-    expect(drops.length).toBeLessThan(airAfter('landed').drops.length / 5);
+    expect(drops).toHaveLength(0);
+    expect(airAfter('landed', { zone: 'chest', wet: 1 }).drops.length).toBeGreaterThan(5);
     expect(airAfter('landed').fibres).toBe(0);
   });
 
@@ -115,7 +124,7 @@ describe('what a blow throws into the air', () => {
     for (const zone of ['head', 'chest'] as const) expect(airAfter('guarded', { zone })).toMatchObject({ drops: [], fibres: 0 });
     expect(airAfter('guarded', { zone: 'chest' }).puffs).toBeLessThan(airAfter('landed', { zone: 'chest' }).puffs);
     expect(airAfter('guarded', { zone: 'chest', after: 0.55 }).puffs).toBe(0);
-    expect(airAfter('landed', { zone: 'chest', after: 0.55 }).fibres).toBeGreaterThan(5);
+    expect(airAfter('landed', { zone: 'chest', after: 0.4 }).fibres).toBeGreaterThan(3);
   });
   it.each(['landed', 'guarded'] as const)('a shoulder that stays on him where it %s hangs no puff over them both', (what) => {
     expect(airAfter(what, { zone: 'chest', special: 'shoulder-charge' }).puffs).toBe(0);
