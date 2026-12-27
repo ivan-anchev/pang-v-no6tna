@@ -30,22 +30,22 @@ const STEPPED_BACK = 1.38;
  */
 
 /** A step in with his free arm out for the jacket. */
-const REACHES: Pose = { ...GUARD, hips: [0, 0.93, 0.05], hipsTurn: [0.04, -0.2, 0], torsoTurn: [1.119, 0.739, -0.22], shoulderR: [0.071, 0.618, 0], upperArmR: [1.438, 0.724, 0.5], forearmR: [0.6, 0, 0], face: [0.6, 0, 0], neckTurn: [0.133, 0.447, -0.016], wristL: [0.816, 1.377, -0.082], elbowL: [-0.255, -2.636, -2.346] };
+const REACHES: Pose = { ...GUARD, hips: [0, 0.93, 0.05], hipsTurn: [0.04, -0.2, 0], torsoTurn: [0.874, 1.086, 0.088], shoulderR: [-0.178, -0.077, 0], upperArmR: [2.233, -0.406, 0.5], forearmR: [0.6, 0, 0], face: [0.6, 0, 0], neckTurn: [0.094, 0.444, -0.022], wristL: [0.751, 1.392, 0.088], elbowL: [1.996, -0.346, 0.132] };
 
 const THROWS: readonly Key[] = [
-  { time: 0.08, pose: { elbowL: [0.227, -0.843, 0.349], footL: [0.333, 0.014, 0.551] } },
+  { time: 0.08, pose: { elbowL: [0.222, -1.181, 0.461], footL: [0.333, 0.014, 0.551] } },
   // His front foot down on the outside of him, his weight on it.
-  { time: BESIDE, pose: { hips: [0.293, 1.105, 0.492], hipsTurn: [-0.143, -0.385, 0.372], torsoTurn: [0.48, 0.561, 0.055], upperArmR: [1.03, -0.1, 0.5], forearmR: [1, 0, 0], footL: [0.52, 0, 0.74], footTurnL: [0, -0.2, 0.05], footR: [0.398, 0.212, -0.109], kick: [0, 0.3, 0], wristL: [0.338, 1.392, 0.915], elbowL: [0.233, -2.39, 4.561] } },
+  { time: BESIDE, pose: { hips: [0.361, 1.094, 0.485], hipsTurn: [-0.411, -0.443, 0.424], torsoTurn: [0.731, 0.722, 0.026], upperArmR: [1.257, 0.695, 0.5], forearmR: [1, 0, 0], footL: [0.52, 0, 0.74], footTurnL: [0, -0.2, 0.05], footR: [0.417, 0.324, -0.079], kick: [0, 0.3, 0], wristL: [0.432, 1.31, 0.945], elbowL: [-0.812, -1.614, -1.578] } },
   // Chest to chest, his other leg past the front one of his.
-  { time: BEHIND, pose: { hips: [0.29, 1.092, 0.7], hipsTurn: [-0.238, -0.174, 0.542], footR: [0.326, 0, 0.522], footTurnR: [0.3, -0.35, 0], torsoTurn: [0.24, 0.314, -0.298], kick: [0, 1, 0], wristL: [0.575, 1.305, 0.972], elbowL: [-0.204, -0.121, -0.034] } },
+  { time: BEHIND, pose: { hips: [0.31, 0.81, 0.711], hipsTurn: [-0.422, -0.217, 0.533], footR: [0.326, 0, 0.522], footTurnR: [0.3, -0.35, 0], torsoTurn: [0.068, 0.303, -0.421], kick: [0, 1, 0], wristL: [0.607, 1.263, 1.031], elbowL: [1.236, -1.176, 1.723] } },
   // Back it comes with that leg on it, and his own weight goes on over him.
-  { time: REAPED, pose: { hips: [0.373, 1.072, 0.701], hipsTurn: [0.393, -0.562, 0.038], footR: [0.263, 0.406, -0.013], footTurnR: [0.3, -0.5, 0], torsoTurn: [0.142, 0.359, -0.186], upperArmR: [0.829, 2.851, 0.492], forearmR: [0.7, 0, 0], kick: [0, 1, 0], wristL: [0.429, 1.268, 1.401], face: [1, 0, 0], elbowL: [-0.043, -0.059, -0.352] } },
+  { time: REAPED, pose: { hips: [0.43, 1.001, 0.768], hipsTurn: [-0.045, -0.652, 0.068], footR: [0.327, 0.606, 0.053], footTurnR: [0.3, -0.5, 0], torsoTurn: [-0.002, 0.232, -0.017], upperArmR: [0.215, 0.72, 0.492], forearmR: [0.7, 0, 0], kick: [0, 1, 0], wristL: [0.447, 1.289, 1.367], face: [1, 0, 0], elbowL: [-0.867, -0.987, 0.986] } },
   // His cigarette goes round the other's head as that one falls away under it.
-  { time: 0.47, pose: { wristL: [0.42, 1.36, 1.2] } },
+  { time: 0.47, pose: { elbowL: [-0.712, -0.513, -0.1], wristL: [0.436, 1.335, 1.43] } },
   // The leg that took his comes down again at once, and he bends over him as he goes.
-  { time: LETS_GO, pose: { hips: [0.257, 0.996, 0.666], hipsTurn: [0.359, -0.196, 0.204], footR: [0.557, 0.203, 0.027], footTurnR: [0.3, -0.6, 0], torsoTurn: [-0.185, 0.189, -0.185], upperArmR: [1.638, -0.866, 1.29], forearmR: [0.4, 0, 0], kick: [0, 0.5, 0], wristL: [0.096, 1.265, 1.267], elbowL: [0.259, -0.054, -0.599] } },
-  { time: 0.6, pose: { elbowL: [0.943, -1.165, 0.05], hips: [0.265, 0.938, 0.599], footR: [0.31, 0, 0.2], footTurnR: [0.17, -0.74, 0], kick: [0, 0, 0] } },
-  { time: FLOOR, pose: { elbowL: [0.36, -1, -0.1], hips: [0.37, 0.857, 0.484], hipsTurn: [0.312, -0.584, 0.065], torsoTurn: [0.402, -0.077, 0.009], neckTurn: [0.2, 0.3, 0], headTurn: [0.1, 0.2, 0], footL: [0.52, 0, 0.74], footR: [0.31, 0, 0.2] } },
+  { time: LETS_GO, pose: { hips: [0.305, 1.059, 0.814], hipsTurn: [0.239, -0.158, 0.035], footR: [0.492, 0.267, 0.101], footTurnR: [0.3, -0.6, 0], torsoTurn: [-0.106, 0.061, 0.56], upperArmR: [1.598, -0.912, 0.801], forearmR: [0.4, 0, 0], kick: [0, 0.5, 0], wristL: [0.345, 1.298, 1.393], elbowL: [0.052, -0.37, 0.622] } },
+  { time: 0.6, pose: { elbowL: [-0.658, -0.482, -0.572], hips: [0.309, 1.064, 0.686], footR: [0.31, 0, 0.2], footTurnR: [0.17, -0.74, 0], kick: [0, 0, 0] } },
+  { time: FLOOR, pose: { elbowL: [0.5, -1, 0.1], hips: [0.37, 0.857, 0.484], hipsTurn: [0.312, -0.584, 0.065], torsoTurn: [0.402, -0.077, 0.009], neckTurn: [0.2, 0.3, 0], headTurn: [0.1, 0.2, 0], footL: [0.52, 0, 0.74], footR: [0.31, 0, 0.2] } },
 ];
 
 /** His leg comes down behind him and he steps back off the other man. */
@@ -71,17 +71,17 @@ const SEAT_DOWN = { hips: [0, SITS, -0.65], hipsTurn: [-1, 0, 0] } satisfies Par
 
 const GOES_DOWN: readonly Key[] = [
   // He is held up by the jacket and leans away from it.
-  { time: BESIDE, pose: { hips: [0.15, 0.739, -0.082], hipsTurn: [-0.232, -0.63, 0.129], torsoTurn: [0.315, -0.331, -0.123], neckTurn: [-0.007, 0.326, -0.114], headTurn: [-0.1, 0.2, 0], upperArmR: [1.01, -0.957, 0.384], forearmR: [2.234, 2.253, 0], openR: [0.8, 0, 0], footL: [0.12, 0, 0.27], face: [1, 0, 0], mouth: [0, 0.6, 0] } },
+  { time: BESIDE, pose: { hips: [0.19, 0.699, -0.007], hipsTurn: [-0.266, -0.811, 0.188], torsoTurn: [0.13, -0.157, -0.11], neckTurn: [-0.221, 0.222, 0.037], headTurn: [-0.1, 0.2, 0], upperArmR: [0.947, -0.519, 0.137], forearmR: [2.186, 2, 0], openR: [0.8, 0, 0], footL: [0.12, 0, 0.27], face: [1, 0, 0], mouth: [0, 0.6, 0] } },
   // Bent back over his heels.
-  { time: BEHIND, pose: { hips: [-0.066, 0.764, 0.028], hipsTurn: [-0.576, -0.264, -0.1], torsoTurn: [-0.608, -0.416, 0.259], neckTurn: [0.985, 0.483, -0.072], footL: [0.12, 0, 0.27], footR: [-0.14, 0, -0.17], footTurnR: [0.12, -0.8, 0], upperArmR: [0.658, -0.213, -0.092], forearmR: [2.186, -1.427, 0], kick: [0, 0, 0] } },
+  { time: BEHIND, pose: { hips: [-0.031, 0.824, -0.053], hipsTurn: [-0.329, -0.346, -0.415], torsoTurn: [-0.344, -0.165, 0.358], neckTurn: [0.33, -0.103, 0.083], footL: [0.12, 0, 0.27], footR: [-0.14, 0, -0.17], footTurnR: [0.12, -0.8, 0], upperArmR: [0.277, -0.403, -0.316], forearmR: [2.283, -0.984, 0], kick: [0, 0, 0] } },
   // His front leg goes, and there is nothing under him.
-  { time: REAPED, pose: { hips: [0.073, 0.787, 0.027], hipsTurn: [-0.8, -0.717, 0.378], footL: [0.12, 0.474, 0.654], footTurnL: [0.3, -0.4, 0.1], footR: [-0.14, 0, -0.17], footTurnR: [-0.1, -0.8, 0], torsoTurn: [-0.527, -0.023, -0.056], neckTurn: [0.444, 0.115, 0.255], upperArmR: [1.369, -1.062, 1.02], forearmR: [2.236, -0.323, 0], openR: [0.6, 0, 0], kick: [1, 0, 0.4] } },
+  { time: REAPED, pose: { hips: [0.119, 0.879, -0.05], hipsTurn: [-0.661, -0.493, 0.282], footL: [0.12, 0.508, 0.576], footTurnL: [0.3, -0.4, 0.1], footR: [-0.14, 0, -0.17], footTurnR: [-0.1, -0.8, 0], torsoTurn: [0.145, 0.004, -0.279], neckTurn: [0.455, 0.124, 0.045], upperArmR: [1.25, -1.029, 0.805], forearmR: [2.289, 2.444, 0], openR: [0.6, 0, 0], kick: [1, 0, 0.4] } },
   // His weight goes straight down, seat first, knees and chest drawn up, and his free arm feels for the floor behind him.
-  { time: LETS_GO, speed: sinksAt(LETS_GO), pose: { ...SINKING, ...flungLegs(SINKING, { L: [1.15, 0.75, 0.12], R: [0.75, 1.05, 0.12] }), torsoTurn: [0.4, 0, 0], neckTurn: [0.3, 0, 0], headTurn: [0.2, 0, 0], upperArmR: [0.132, -0.684, 0.744], forearmR: [1.587, 1.542, 0], openR: [1, 0, 0], kick: [1, 0.8, 0.9] } },
+  { time: LETS_GO, speed: sinksAt(LETS_GO), pose: { ...SINKING, ...flungLegs(SINKING, { L: [1.15, 0.75, 0.12], R: [0.75, 1.05, 0.12] }), torsoTurn: [0.4, 0, 0], neckTurn: [0.3, 0, 0], headTurn: [0.2, 0, 0], upperArmR: [0.094, -0.929, 0.945], forearmR: [1.621, 2.028, 0], openR: [1, 0, 0], kick: [1, 0.8, 0.9] } },
   { time: 0.6, speed: sinksAt(0.6), pose: { ...FALLING, ...flungLegs(FALLING, { L: [1.2, 0.85, 0.14], R: [1.05, 1.1, 0.14] }), ...HANGING, torsoTurn: [0.52, 0, 0], neckTurn: [0.4, 0, 0], headTurn: [0.28, 0, 0], upperArmR: [-0.15, -0.75, 0.2], forearmR: [0.45, 0.4, 0], kick: [1, 1, 1] } },
   { time: SEATED, pose: { ...SEAT_DOWN, ...flungLegs(SEAT_DOWN, { L: [1, 0.7, 0.16], R: [1.05, 0.95, 0.16] }), torsoTurn: [0.48, 0, 0], neckTurn: [0.42, 0, 0], headTurn: [0.3, 0, 0], upperArmR: [-0.25, -0.75, 0.15], forearmR: [0.35, 0.4, 0] } },
 ];
-const HAND: readonly (readonly [number, Vec3])[] = [[0, [0, 0, 0]], [0.06, [0.062, -0.059, -0.03]], [BESIDE, [0.335, -0.2, -0.19]], [REAPED, [0.333, -0.458, -0.266]], [LETS_GO, [0.262, -0.44, -0.076]], [SEATED, [0.386, -0.259, -0.067]], [FLOOR + 0.4, [0, -0.05, 0]], [FLOOR + RISES_AFTER, [0, 0, 0]]];
+const HAND: readonly (readonly [number, Vec3])[] = [[0, [0, 0, 0]], [0.06, [0.176, -0.126, -0.074]], [BESIDE, [0.444, -0.25, -0.143]], [REAPED, [0.361, -0.47, -0.23]], [LETS_GO, [0.324, -0.462, -0.281]], [SEATED, [0.402, -0.26, -0.079]], [FLOOR + 0.4, [0, -0.05, 0]], [FLOOR + RISES_AFTER, [0, 0, 0]]];
 
 export const LEG_FROM_BEHIND: Throw = {
   apart: 0.95,
