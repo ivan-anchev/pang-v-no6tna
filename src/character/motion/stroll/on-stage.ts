@@ -20,10 +20,11 @@ export interface Print {
 /** Both feet, as his poses call them. */
 export type Prints = Record<'L' | 'R', Print>;
 
-/** How his poses get onto the stage: how tall he is, and 1, or -1 if what they call his left is his right there. */
+/** How his poses get onto the stage: how tall he is, 1, or -1 if what they call his left foot is his right one there, and whether his feet are switched while his arms are not. */
 export interface Build {
   stature: number;
   side: 1 | -1;
+  switched: boolean;
 }
 
 /** Where on the stage a foot is that a pose puts at `foot`, turned by `turn`, with him at `spot`. */

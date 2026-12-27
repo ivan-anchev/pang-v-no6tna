@@ -4,7 +4,7 @@ import { BREATHER } from '../../match/rules';
 import { eased, towards, type Shot } from '../shot';
 
 /** How near it goes and how high, in metres, what height it looks at and how much it takes in, in degrees. */
-const AFTER_HIM = { near: 4.9, height: 1.05, at: 0.92, lens: 30 };
+const AFTER_HIM = { near: 4.9, height: 1.05, at: 1.08, lens: 30 };
 /** When it sets off and how long it takes, there and back, in seconds. */
 const EASES = { in: { from: 1.2, takes: 2.6 }, out: { takes: 2.7 } };
 /** How far to either side of its middle they may be, and how far apart the man who waits and the pillar have to be, for him not to hide the other one there: metres across for each metre off. */

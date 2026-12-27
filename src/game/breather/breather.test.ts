@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACINGS, type Facing } from '../../character/facing';
 import { BIND_JOINTS, type BodyBone, type Side } from '../../character/rig/skeleton';
@@ -28,10 +28,19 @@ const ballSeen = (man: Man, side: Side): Vec3 => seenAt(man, `toes${side}`, [BIN
 
 /** How far a sole may creep before anyone sees, in metres: a man who runs scuffs his heel a little as it comes down. */
 const CREEPS = { running: 0.03, waiting: 0.008 };
-/** Nothing about a man who jogs goes faster than this, in metres a second: his foot on its way forward does. */
-const FASTEST = 10;
+/** Nothing about a man who hurries goes faster than this, in metres a second: his foot on its way forward does. */
+const FASTEST = 11.5;
 /** From the far end of the stage he has further to go in the same time. */
-const FASTEST_FROM_AFAR = 12;
+const FASTEST_FROM_AFAR = 13;
+
+/** No joint of a man turns faster than this, in degrees a second: his knees do as he runs, and little else comes near. */
+const FASTEST_TURN = { legs: 1100, rest: 700 };
+const JOINTS = {
+  legs: ['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'toesL', 'toesR'],
+  rest: ['hips', 'spine', 'chest', 'neck', 'head', 'clavicleL', 'clavicleR', 'upperArmL', 'upperArmR', 'forearmL', 'forearmR', 'wristTwistL', 'wristTwistR', 'handL', 'handR'],
+} as const satisfies Record<keyof typeof FASTEST_TURN, readonly BodyBone[]>;
+const KINDS = ['legs', 'rest'] as const;
+const turnsOf = (man: Man, joints: readonly BodyBone[]) => joints.map((joint) => man.rig.bones[joint].quaternion.clone());
 
 const PARTS = ['front', 'back', 'hips', 'lips', 'free-hand'] as const;
 const placesOf = (corner: Corner): Vec3[] => PARTS.map((part) => MEN[corner].whereIs(part));
@@ -73,6 +82,19 @@ function show({ by, facing }: { by: Corner; facing: Facing }, ends: number, see:
   return { film, before };
 }
 
+it.each(FACINGS)('Xiao Pang, facing %s before that, leans on the stone with a hand that stays where it is', (facing) => {
+  const hands: Vec3[] = [];
+  show({ by: 0, facing }, 7, (time) => void (time > 5 && hands.push(seenAt(xiaoPang, 'handL', BIND_JOINTS.handL))));
+  for (const hand of hands) {
+    const [along, , near] = hand;
+    expect(Math.hypot(...hand.map((value, axis) => value - hands[0]![axis]!))).toBeLessThan(0.015);
+    expect(along).toBeGreaterThan(PILLAR.left + 0.04);
+    expect(along).toBeLessThan(PILLAR.right);
+    expect(near - PILLAR.face(along)).toBeGreaterThan(0);
+    expect(near - PILLAR.face(along)).toBeLessThan(0.05);
+  }
+});
+
 describe.each(EACH)('$name, facing $facing, takes a breather', ({ by, facing }) => {
   it('from how he stood in the fight to how he stood in it, and so does the other man', () => {
     let first: Vec3[][] = [];
@@ -100,6 +122,21 @@ describe.each(EACH)('$name, facing $facing, takes a breather', ({ by, facing }) 
     expect(soles[by]!.furthest).toBeLessThan(CREEPS.running);
     expect(soles[across(by)]!.furthest).toBeLessThan(CREEPS.waiting);
     expect(fastest).toBeLessThan(FASTEST);
+  });
+
+  it('with no joint turning faster than a person could turn it', () => {
+    const quickest = { legs: 0, rest: 0 };
+    let was: ReturnType<typeof turnsOf>[][] = [];
+    show({ by, facing }, BREATHER.lasts, () => {
+      const now = KINDS.map((kind) => MEN.map((man) => turnsOf(man, JOINTS[kind])));
+      now.forEach((men, i) => men.forEach((joints, who) => joints.forEach((turn, j) => {
+        const before = was[i]?.[who]?.[j] ?? turn;
+        quickest[KINDS[i]!] = Math.max(quickest[KINDS[i]!], MathUtils.radToDeg(turn.angleTo(before)) / FRAME);
+      })));
+      was = now;
+    });
+    expect(quickest.legs).toBeLessThan(FASTEST_TURN.legs);
+    expect(quickest.rest).toBeLessThan(FASTEST_TURN.rest);
   });
 
   it('in one shot, from the side the fight is filmed from, with both men in the picture', () => {

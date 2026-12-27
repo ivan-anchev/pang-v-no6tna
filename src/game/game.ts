@@ -21,6 +21,7 @@ import { element } from './screen/element';
 import { FirstScreen } from './screen/first-screen';
 import { pauseScreen, resultScreen, type Overlay } from './screen/overlays';
 import type { Screen } from './screen/screen';
+import { loadSpelling } from './screen/spelled-out';
 import type { Setup } from './setup';
 import { towerAt } from './title/cuts';
 import { Overture } from './title/overture';
@@ -90,7 +91,7 @@ export class Game {
     const overture = new Overture(venue, camera, standsStill);
     renderer.setAnimationLoop((now) => overture.show(now));
     screen.liftStill();
-    const [arena, sound] = await Promise.all([Arena.open(renderer, venue, ready, standsStill), ready.once('sound', Sound.load(camera.camera))]);
+    const [arena, sound] = await Promise.all([Arena.open(renderer, venue, ready, standsStill), ready.once('sound', Sound.load(camera.camera)), loadSpelling()]);
     overture.end();
     screen.explainHeadless(ROSTER.filter((_, i) => !arena.fighters[i as Corner].hasHead));
     const game = new Game(arena, venue, camera, screen, sound);
