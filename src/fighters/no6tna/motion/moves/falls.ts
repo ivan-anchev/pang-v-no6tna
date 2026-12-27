@@ -56,6 +56,8 @@ export function liesAndRollsUp(down: number, travel: number, turned: number): Ke
     { time: down + 0.43, pose: { ...unrolls, ...flungLegs(unrolls, { L: [1.85, 1.75, 0.11], R: [1.75, 1.9, 0.11] }) } },
     { time: down + GETS_UP.sits, pose: { ...rolls, ...flungLegs(rolls, { L: [1.9, 1.85, 0.1], R: [1.85, 2.1, 0.1] }), torsoTurn: [0.7, -0.1, 0.12], neckTurn: [0.1, 0.2, 0], headTurn: [0, 0.15, 0], shoulderR: [0.1, 0.05, 0], ...PROPPED, mouth: [0, 0.2, 0] } },
     // Onto his feet, off the hand he has put down beside him, and the roll carries him on up.
+    // His soles come down from above it, or they would slide the last centimetre.
+    { time: down + 0.599, pose: { footL: [lx, ly + 0.0004, lz + travel], footR: [rx, ry + 0.0004, rz + travel] } },
     { time: down + 0.6, pose: { footL: [lx, ly, lz + travel], footR: [rx, ry, rz + travel], footTurnL: [0.15, footTurnL[1], 0.1], footTurnR: [0.5, footTurnR[1], -0.1], kick: [0, 0, 0.9] } },
     { time: down + 0.65, pose: { hips: [-turned * 0.1 - 0.04, 0.31 + Math.abs(turned) * 0.24, travel - 0.28], hipsTurn: [-0.05, turned * 0.35 - 0.4, 0.16], torsoTurn: [0.62, -0.2, 0.2], neckTurn: [-0.05, 0.35, -0.05], headTurn: [-0.25, 0.2, -0.04], shoulderR: [0.1, 0.05, 0], ...PROPPED, upperArmR: [0.45, -1.33, 1.4], forearmR: [1.2, 0.78, 0], face: [0.8, 0.1, 0] } },
     { time: down + 0.75, pose: { hips: [-0.03, 0.5, travel - 0.12], hipsTurn: [0.25, -0.48, 0.1], torsoTurn: [0.62, -0.22, 0.12], headTurn: [-0.38, 0.22, -0.02], shoulderR: [-0.04, 0.08, 0], upperArmR: [0.9, -0.6, 1], forearmR: [0.5, 0.7, 0], handR: [0.4, 0, 0], openR: [0.6, 0, 0], kick: [0, 0, 0.4] } },
@@ -64,8 +66,8 @@ export function liesAndRollsUp(down: number, travel: number, turned: number): Ke
   ];
 }
 
-/** The hand with the joint is flung up, and comes to his chest, where it stays until he stands. */
-export const handAsHeFalls = (down: number) => courseThrough([[0, [0, 0, 0]], [0.1, [0.12, 0.06, 0.04]], [down + 0.05, [0.04, 0, 0.02]], [down + 0.36, [0.025, -0.01, 0.025]], [down + 0.6, [0.12, -0.02, 0.04]], [down + RISES_AFTER, [0, 0, 0]]]);
+/** The hand with the joint is flung up, and comes to his chest, where it stays until he stands, but for a moment higher up: his knee swings out below it. */
+export const handAsHeFalls = (down: number) => courseThrough([[0, [0, 0, 0]], [0.1, [0.12, 0.06, 0.04]], [down + 0.05, [0.04, 0, 0.02]], [down + 0.36, [0.025, -0.01, 0.025]], [down + 0.6, [0.12, 0.08, 0.04]], [down + RISES_AFTER, [0, 0, 0]]]);
 
 /** When he sits down in a fall off his feet, and when his back is on the floor after that, in seconds. */
 export const OFF_HIS_FEET = { seat: 0.34, down: 0.47 };
