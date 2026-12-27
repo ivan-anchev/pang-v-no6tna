@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, InstancedBufferGeometry, Mesh } from 'three';
+import { BufferAttribute, BufferGeometry, Group, InstancedBufferGeometry, Mesh, Vector3 } from 'three';
 import { MeshPhysicalNodeMaterial } from 'three/webgpu';
 import { vec4 } from 'three/tsl';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ function dressed(figure: Man, headSpace: HeadSpace) {
   const cloth = new Mesh(new BufferGeometry().setAttribute('aCloth', new BufferAttribute(new Float32Array(12), 4)).setIndex([0, 1, 2]), new MeshPhysicalNodeMaterial());
   cloth.geometry.setDrawRange(0, 3);
   cloth.material.colorNode = vec4(1);
-  return { object: new Group().add(cloth), figure, headSpace, burning: null };
+  return { object: new Group().add(cloth), figure, headSpace, smoked: { at: new Vector3(), glowsAt: new Vector3(), burns: false, stoke: () => undefined } };
 }
 
 /** How much sweat, lint and dust is in the air just after so much has happened. The smoke and the embers of a charge don't count. */

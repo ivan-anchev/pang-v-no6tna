@@ -1,6 +1,6 @@
 import { Layers, type Camera, type Scene } from 'three';
 import type { Node, NodeBuilder, TextureNode } from 'three/webgpu';
-import { Fn, cameraFar, cameraNear, cameraWorldMatrix, context, mix, pass, perspectiveDepthToViewZ, positionView, screenUV, smoothstep, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
+import { Fn, cameraFar, cameraNear, cameraProjectionMatrix, cameraWorldMatrix, context, mix, pass, perspectiveDepthToViewZ, positionView, screenUV, smoothstep, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
 import { GOLDEN } from './disc';
 
 /** What floats in the air is on this layer, as are the lamps that light it. The passes for what is solid leave it out. */
@@ -10,8 +10,10 @@ export const FLYING = 2;
 
 /** How near the floor the air thins out, in metres, so that it cuts no line through it. */
 const MEETS = 0.05;
-/** The same for whoever stands on it. Smoke this near to him would lie on his skin and his clothes like paint, so it is only seen beside him, behind him, or well in front of him. */
-const PAINTS = 0.9;
+/** The same for whoever stands on it. Smoke this near to him would lie on his skin and his clothes like paint, so it is only seen beside him, behind him, or well in front of him: from how far on, and from how far on all of it, in metres. */
+const PAINTS = { from: 0.3, all: 0.9 };
+/** How far round whoever stands there it thins out as well, in metres, or he would cut it off along his outline. In how many points round it that is looked for, and how much of them has to be clear for any of it to show. */
+const PARTS = { reach: 0.05, points: 6, from: 0.3 };
 /** From how high over the floor on something is no longer the floor, in metres. */
 const STANDS = [0.015, 0.06] as const;
 
@@ -49,20 +51,29 @@ export function filmAir(scene: Scene, camera: Camera, solid: TextureNode, layer:
   return air;
 }
 
-/** What is solid behind something in the air: how far behind it that is, and how high over the floor, in metres. */
-const behind = Fn((builder: NodeBuilder) => {
+/** What is solid behind something in the air, `aside` from it by so much of the picture: how far behind it that is, and how high over the floor, in metres. */
+const behind = Fn(([aside]: [Node<'vec2'>], builder: NodeBuilder) => {
   const { solid } = builder.context as { solid?: TextureNode };
   if (!solid) throw new Error('This can only be drawn as part of the air');
-  const away = perspectiveDepthToViewZ(solid.sample(screenUV).r, cameraNear, cameraFar) as Node<'float'>;
+  const away = perspectiveDepthToViewZ(solid.sample(screenUV.add(aside)).r, cameraNear, cameraFar) as Node<'float'>;
   const at = positionView.mul(away.div(positionView.z));
   return vec2(positionView.z.sub(away), cameraWorldMatrix.mul(vec4(at, 1)).y);
 });
 
+/** How much of something that floats is to be seen in front of what is solid `aside` from it, from 0 to 1. */
+function clearOf(aside: Node<'vec2'>): Node<'float'> {
+  const { x: ahead, y: height } = behind(aside).toVar();
+  const stands = smoothstep(...STANDS, height);
+  return smoothstep(stands.mul(PAINTS.from), mix(MEETS, PAINTS.all, stands), ahead);
+}
+
 /** For what floats: how much of it is to be seen in front of what is solid there, from 0 to 1. */
 export function inFront(): Node<'float'> {
-  const { x: ahead, y: height } = behind().toVar();
-  return smoothstep(0, mix(MEETS, PAINTS, smoothstep(...STANDS, height)), ahead);
+  const reach = vec2(cameraProjectionMatrix.mul(vec4(1, 0, 0, 0)).x, cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y).mul(PARTS.reach / 2).div(positionView.z.negate());
+  const round = Array.from({ length: PARTS.points }, (_, i) => clearOf(reach.mul(vec2(Math.cos(i * GOLDEN), Math.sin(i * GOLDEN)).mul(Math.sqrt((i + 0.5) / PARTS.points)))));
+  const clear = round.reduce((sum, each) => sum.add(each)).div(PARTS.points);
+  return clearOf(vec2(0, 0)).mul(smoothstep(PARTS.from, 1, clear));
 }
 
 /** For what flies: 1 in front of what is solid there, and 0 behind it. */
-export const unhidden = (): Node<'float'> => step(0, behind().x);
+export const unhidden = (): Node<'float'> => step(0, behind(vec2(0, 0)).x);

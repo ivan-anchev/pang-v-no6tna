@@ -31,7 +31,7 @@ export interface Wisp {
 /** How soon one gets as wide as it does, per second. */
 const WIDENS = 2.6;
 /** What light embers give the smoke round them. */
-const GLOW = [2.4, 1.5, 0.55] as const;
+const GLOW = [2.6, 1.35, 0.4] as const;
 /** How much sooner one thins out than it grows. */
 const THINS = 1.35;
 
