@@ -88,7 +88,8 @@ describe.each(Object.entries(MEN))('the computer as %s and the smoke', (_name, c
         const [man, him] = [match.men[corner], match.men[other]];
         // It goes by what it saw a moment ago.
         if (him.isDown || Math.abs(man.place - him.place) > 2) wasSafe = match.phase.time;
-        for (const news of match.happenings.slice(seen)) if (news.what === 'drew' && news.by === corner) {
+        // The draw that is part of a throw is not its choice.
+        for (const news of match.happenings.slice(seen)) if (man.doing.hands === 'trick' && news.what === 'drew' && news.by === corner) {
           drags++;
           expect(match.phase.time - wasSafe, `seed ${seed}`).toBeLessThan(0.5);
         }
