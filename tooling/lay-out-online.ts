@@ -18,7 +18,7 @@ const LARGEST = 25 * 2 ** 20;
 /** What may go online, by its path. */
 const HEADS = FIGHTERS.flatMap((fighter) => LIKENESS.map((file) => `local-assets/${fighter}/${file}`));
 const PAGE = ['index.html', 'build.txt', 'robots.txt', '_headers', ...HEADS];
-const MADE_FOR_IT = /^assets\/[\w.-]+-[\w-]{8}\.(js|css|jpg|webp|bin|flac|ogg|parts)$/;
+const MADE_FOR_IT = /^assets\/[\w.-]+-[\w-]{8}\.(js|css|woff2|jpg|webp|bin|flac|ogg|parts)$/;
 
 /** What none of them may say: where they were made and by whom, and anything a camera or an editor writes down about a picture. */
 const NEVER: readonly [string, string][] = [
