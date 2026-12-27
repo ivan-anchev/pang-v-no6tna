@@ -36,7 +36,6 @@ export class Witness {
 
   /** What he has done in the last `seconds`. */
   watch(seconds: number): News[] {
-    if (seconds <= 0) return [];
     return [...this.throws(), ...this.reaches(), ...(this.man.isDown ? this.falls(seconds) : this.treads(seconds)), ...this.smokes()];
   }
 

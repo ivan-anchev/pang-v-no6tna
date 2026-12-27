@@ -45,7 +45,7 @@ const ON_BACK_LEG = passingTime(0);
 /** So many seconds into the throw he does, his hand on the other man, and into the one that is done to him. */
 const throwingHim = (time: number) => (way: Facing): Posture =>
   throwing({ moves: MOVES, guards: 'R', stature: STATURE }, { moves: XIAO_PANGS, guards: 'L', stature: XIAO_PANGS_STATURE }, time, way);
-const thrown = (time: number): Pose => XIAO_PANGS.throws.goesDown(0).sample(time);
+const thrown = (time: number): Pose => XIAO_PANGS.throws.goesDown(XIAO_PANGS.throws.comesNearer).sample(time);
 
 /** So many seconds after a shoulder charge has run into him and sent him flying. */
 const runOver = (time: number): Pose => MOVES.reels.aloft.create(-1.5 / STATURE, STRAIGHT_AT_HIM, 0, true).sample(time);

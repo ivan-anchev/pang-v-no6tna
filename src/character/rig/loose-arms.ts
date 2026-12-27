@@ -3,6 +3,7 @@ import { lerp, type Vec3 } from '../../geometry/sdf';
 import { bladeFollowing, pointArm } from './arm';
 import type { Side } from './skeleton';
 import type { Channel, Pose } from './pose';
+import { chestPlace } from './trunk';
 import { BIND_JOINTS } from './skeleton';
 
 /*
@@ -42,6 +43,21 @@ function freeAsGuarding(pose: Pose): Pick<Pose, 'shoulderL' | 'wristL' | 'elbowL
   const shoulderL: Vec3 = [pose.shoulderR[0] + raise, pose.shoulderR[1] + forward, 0];
   const wrist = shoulderAt(shoulderL[0], shoulderL[1]).addScaledVector(upper, UPPER).addScaledVector(lower, LOWER);
   return { shoulderL, wristL: mirrored(wrist), elbowL: mirrored(upper.clone().sub(lower)), knucklesL: mirrored(knuckles), backL: mirrored(back) };
+}
+
+/** How his right shoulder is raised and brought forward, where that wrist is in character space, and which way its elbow and the back of its hand point. */
+export interface FreeArm {
+  shoulder: Vec3;
+  wrist: Vec3;
+  elbow: Vec3;
+  back: Vec3;
+}
+
+/** The joint angles that have his free arm reach for a place, with his chest as `pose` has it. */
+export function freeArmAt(pose: Pose, { shoulder, wrist, elbow, back }: FreeArm): Pick<Pose, 'shoulderR' | 'upperArmR' | 'forearmR' | 'handR'> {
+  const toChest = chestPlace(pose).invert();
+  const seen = (way: Vec3) => mirrored(new Vector3(...way).transformDirection(toChest));
+  return guardingAsFree({ ...pose, shoulderL: shoulder, wristL: mirrored(new Vector3(...wrist).applyMatrix4(toChest)), elbowL: seen(elbow), backL: seen(back) });
 }
 
 /** What the arm he guards with does, for his free one. */

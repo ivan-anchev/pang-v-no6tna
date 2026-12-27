@@ -297,17 +297,19 @@ export class Rig {
   }
 
   /** His free arm on its way from where it `points` to what he has got hold of, its elbow on the side where the pose has it. */
-  private reachForHold({ upper, lower, knuckles, back }: ArmDirections, { at, out, up, share }: Hold): void {
+  private reachForHold({ upper, lower, hinge, knuckles, back }: ArmDirections, { at, out, up, share }: Hold): void {
     const { upperLength, lowerLength } = this.arms.R;
     const shoulder = new Vector3().setFromMatrixPosition(this.placement('upperArmR'));
     const elbow = shoulder.clone().addScaledVector(upper, upperLength);
     const cloth = new Vector3(...at);
     const free = elbow.clone().addScaledVector(lower, lowerLength);
+    // An arm that is all but straight says little of where its elbow is by where it points, so its hinge does.
+    const pole = free.clone().sub(shoulder).normalize().cross(hinge).lerp(new Vector3(0, -ELBOW_HANGS, 0).add(upper).normalize(), share);
     /** Which way the fist is off the cloth, and his forearm once it is there, if that comes from `from`. */
     const reachFrom = (from: Vector3) => {
       const behind = new Vector3(...out).lerp(from.sub(cloth).normalize(), FIST_FOLLOWS_ARM).normalize();
       const wrist = free.clone().lerp(cloth.clone().addScaledVector(behind, FIST_ON_CLOTH), share);
-      return { behind, forearm: this.reachLimb(this.arms.R, wrist, new Vector3(0, -ELBOW_HANGS, 0).add(upper)) };
+      return { behind, forearm: this.reachLimb(this.arms.R, wrist, pole) };
     };
     // Where his elbow ends up depends on his fist, and the other way round: twice is near enough.
     reachFrom(shoulder.clone());
