@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { CORNERS } from '../../fight/presence';
 import { Person } from './controls';
 import { Pad, type PadState } from './gamepad';
 import { Keyboard } from './keyboard';
-import { PLAYER_KEYS } from './keys';
+import { BREATHER_KEYS, PLAYER_KEYS } from './keys';
 
 const [ONE, TWO] = PLAYER_KEYS;
 
@@ -75,6 +76,50 @@ describe('two people at one keyboard', () => {
     hear('keyup', ONE.press.light);
     hear('keydown', ONE.press.light);
     expect(one.next().presses).toEqual(['light', 'light']);
+  });
+
+  describe('ask for a breather', () => {
+    const FOURS = ['Digit4', 'Numpad4'] as const;
+    const orders = (four: string, smoke: string) => [[four, 'KeyP', smoke], [four, smoke, 'KeyP'], ['KeyP', four, smoke], ['KeyP', smoke, four], [smoke, four, 'KeyP'], [smoke, 'KeyP', four]];
+
+    it.each(FOURS)('with %s, P and their own smoke key, whichever goes down first', (four) => {
+      for (const who of [0, 1] as const) for (const keys of orders(four, PLAYER_KEYS[who].press.trick)) {
+        const { hear, wait, people } = sitDown();
+        for (const key of keys) (hear('keydown', key), wait(150));
+        expect(people.map((person) => person.next().presses)).toEqual(CORNERS.map((each) => (each === who ? ['trick', 'breather'] : [])));
+        // Held down, they ask once.
+        hear('keydown', ...keys);
+        expect(people[who].next().presses).toEqual([]);
+      }
+    });
+
+    it('only with all three, and only if they go down together', () => {
+      const ask = (gap: number, ...keys: string[]) => {
+        const { hear, wait, people } = sitDown();
+        for (const key of keys) (hear('keydown', key), wait(gap));
+        return people.flatMap((person) => person.next().presses);
+      };
+      for (const { press: { trick } } of PLAYER_KEYS) for (const four of FOURS) {
+        for (const keys of [[four, 'KeyP'], ['KeyP', four], [four, trick], [trick, four], ['KeyP', trick], [trick, 'KeyP'], [...FOURS, trick]]) expect(ask(50, ...keys)).toEqual(keys.includes(trick) ? ['trick'] : []);
+        expect(ask(199, four, 'KeyP', trick)).toContain('breather');
+        expect(ask(210, four, 'KeyP', trick)).not.toContain('breather');
+      }
+    });
+
+    it('not with a key that is up again', () => {
+      const { hear, people: [one] } = sitDown();
+      hear('keydown', 'Digit4', 'KeyP');
+      hear('keyup', 'KeyP');
+      hear('keydown', ONE.press.trick);
+      expect(one.next().presses).toEqual(['trick']);
+      hear('keydown', 'KeyP');
+      expect(one.next().presses).toEqual(['breather']);
+    });
+
+    it('with keys that are nobody else\'s', () => {
+      const codes = PLAYER_KEYS.flatMap(({ walk, crouch, press }) => [...Object.values(walk), crouch, ...Object.values(press)]);
+      for (const code of BREATHER_KEYS.flat()) expect(codes).not.toContain(code);
+    });
   });
 
   it('dash one way or the other with two quick taps, wherever those fall between two pictures', () => {

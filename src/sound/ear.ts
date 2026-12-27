@@ -4,7 +4,7 @@ import { LaidOut } from '../match/laid-out';
 import type { MatchView } from '../match/match';
 import { breathOf, callsOf, cuesOf, lightsUp, type Cue } from './cues';
 import { Falls } from './falls';
-import { Slides } from './slides';
+import { Lasting } from './lasting';
 
 /** From how tired on a man is heard to breathe, from 0 to 1, and how many seconds lie between two breaths then and when he can't go on. */
 const PANTS = { from: 0.3, every: { least: 1.15, most: 2.7 } };
@@ -22,15 +22,21 @@ export class Ear {
   private match: Heard | null = null;
   private waiting: Cue[] = [];
   private falls = new Falls();
-  private readonly sliding = new Slides();
+  private readonly going = new Lasting();
   private readonly smoking: [boolean, boolean] = [false, false];
   private readonly untilBreath: [number, number] = [0, 0];
 
   constructor(private readonly chance: () => number) {}
 
-  /** How each man is heard to slide over the paving now, or null for one who doesn't. */
-  get slides(): Pair<Cue | null> {
-    return this.sliding.now;
+  /** What can be heard to go on now, and how it sounds by now. */
+  get lasting(): Lasting['now'] {
+    return this.going.now;
+  }
+
+  /** Nothing goes on any more, or is still to come. */
+  hush(): void {
+    this.waiting = [];
+    this.going.stop();
   }
 
   /** What there is to hear of the last `seconds`, in which the match went on at that `pace`. `tired` is how tired each of them is, from 0 to 1. */
@@ -38,7 +44,7 @@ export class Ear {
     if (match !== this.match) this.turnTo(match);
     const lips = (corner: Corner) => match.men[corner].whereIs('lips');
     const all = this.listener.hear(match);
-    this.sliding.follow(all, seconds * pace);
+    this.going.follow(all, seconds * pace);
     for (const news of all) {
       if (news.what === 'round-over') this.over = news;
       this.waiting.push(...this.falls.tune(news, cuesOf(news, lips, this.chance)));
@@ -53,8 +59,8 @@ export class Ear {
 
   /** Nothing of one match is still to be heard in the next. */
   private turnTo(match: Heard): void {
-    [this.match, this.waiting, this.falls] = [match, [], new Falls()];
-    this.sliding.stop();
+    [this.match, this.falls] = [match, new Falls()];
+    this.hush();
   }
 
   /** He has just come down for good. */

@@ -9,7 +9,7 @@ import { GUARD } from '../no6tna/motion/guard';
 import { DRAWING } from '../no6tna/motion/moves/hit';
 import { STATURE } from '../no6tna/stature';
 import { GUARD as XIAO_PANGS } from '../xiao-pang/motion/guard';
-import { RISES_AFTER, downFrom, handAsHeFalls, liesAndGetsUp } from '../xiao-pang/motion/moves/falls';
+import { LIES_FOR, RISES_AFTER, downFrom, handAsHeFalls, liesAndGetsUp } from '../xiao-pang/motion/moves/falls';
 import { STATURE as XIAO_PANGS_STATURE } from '../xiao-pang/stature';
 import { across, arc, back as asHis, curve, flinging, gone, mixing, scrapes } from './course';
 
@@ -145,15 +145,16 @@ function alone(time: number, lies: number): Vec3 {
 }
 
 /** He lies there, having slid the last of it, and gets up onto his feet. */
-function goesDown(nearer: number): Reeling {
+function goesDown(nearer: number, beaten = false): Reeling {
   const lies = TWO.apart - (nearer - LIES_BEHIND) * TWO.thrown;
   const slides = scrapes((lies * (1 - BOUNCED_TO)) / TWO.thrown, SLIDES);
   const rises = createRecoil(XIAO_PANGS, RESTS + RISES_AFTER, liesAndGetsUp(RESTS, nearer, 0), nearer);
   const hand = handAsHeFalls(RESTS);
   const lying = (time: number): Pose => {
+    const since = beaten ? Math.min(time, RESTS + LIES_FOR) : time;
     const slid: Vec3 = [0, 0, slides(time - RESTS)];
-    const pose = rises.sample(time);
-    return flinging({ ...pose, hips: add(pose.hips, slid), footL: add(pose.footL, slid), footR: add(pose.footR, slid) }, XIAO_PANGS, hand(time), pose, 0);
+    const pose = rises.sample(since);
+    return flinging({ ...pose, hips: add(pose.hips, slid), footL: add(pose.footL, slid), footR: add(pose.footR, slid) }, XIAO_PANGS, hand(since), pose, 0);
   };
   const lands = (time: number): Pose => {
     const { hips, footL, footR, footTurnL, footTurnR, hipsTurn, ...rest } = swinging(time, lies);
@@ -259,7 +260,6 @@ export const ROUND_BY_THE_ANKLES: Throw = {
   floor: FLOOR,
   swings: { from: SETS_OFF, until: LETS_GO, reaches: 1.9 },
   beats: [{ is: 'sweeps', at: SWEPT - 0.03 }, { is: 'takes-hold', at: TAKES }, ...ROUNDS, { is: 'lets-go', at: LETS_GO }],
-  still: RESTS + SLIDES,
   reaches: REACHES,
   stepsBack: 0.1,
   comesNearer: -2.45,

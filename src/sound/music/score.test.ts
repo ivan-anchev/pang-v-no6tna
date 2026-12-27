@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { MatchView } from '../../match/match';
 import { FULL_HEALTH, ROUND_TIME } from '../../match/rules';
 import loops from './loops.json';
 import { CREDITS } from './loops';
 import { fromNextDoor, moodOf } from './score';
 
-const FIGHT = { phase: { name: 'fighting', time: 0 }, clock: ROUND_TIME, health: [FULL_HEALTH, FULL_HEALTH], wins: [0, 0] } as const;
+const FIGHT = { phase: { name: 'fighting', time: 0 }, clock: ROUND_TIME, health: [FULL_HEALTH, FULL_HEALTH], wins: [0, 0], breather: null } as const;
 
 describe('the music of a match', () => {
   it('builds as a round gets on, by the clock or by who is nearly beaten', () => {
@@ -27,6 +28,13 @@ describe('the music of a match', () => {
     const over = moodOf({ ...FIGHT, phase: { name: 'over', time: 0, how: 'knockout', winner: 0 }, wins: [1, 0] });
     expect(over.loop).toBeNull();
     expect(over.beat).toBeLessThan(-20);
+  });
+
+  it('makes room for a man who is off to the pillar, and is back as soon as he is', () => {
+    const [here, away, back] = ([null, { by: 0, time: 6, isBack: false }, { by: 0, time: 0.1, isBack: true }] satisfies MatchView['breather'][]).map((breather) => moodOf({ ...FIGHT, breather }));
+    expect(away!.beat).toBeLessThan(here!.beat - 4);
+    expect(away!.loop).toBe(here!.loop);
+    expect(back).toEqual(here);
   });
 
   it('goes on behind the pause screen, but further off', () => {

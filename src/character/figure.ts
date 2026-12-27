@@ -16,6 +16,8 @@ import type { StaysOn } from './motion/lean-in';
 import { GETS_GOING } from './motion/pace';
 import type { Ending, MoveSet } from './motion/move-set';
 import { roomFor, type Blow } from './motion/range';
+import type { BreatherMoves } from './motion/breather';
+import type { Build, Ground, Spot } from './motion/stroll';
 import { STRAIGHT_AT_HIM } from './motion/reel';
 import { ankleHeld } from './ankle-held';
 import { GRAB, LETTING_GO, gripIn, type GripName, type Throw, type ThrowCourse } from './motion/throw';
@@ -36,13 +38,6 @@ export interface Steering {
 
 /** What plays once when asked for, as the side camera sees it. */
 export type Asked = Press | `dash-${Facing}`;
-
-/** A place on the stage: how far along it and how near the camera, in metres, and which way it is turned about the upright, in radians. At 0 it faces the camera. */
-export interface Ground {
-  along: number;
-  near: number;
-  heading: number;
-}
 
 /** From where to where along the stage something is, and how high up it goes, in metres. */
 export interface Bounds {
@@ -80,6 +75,24 @@ interface Striking extends Pick<Thrown, 'id' | 'force' | 'height' | 'with' | 'sp
   when: StrikeWindow;
   parts: readonly BodyPart[];
   limb: readonly BodyPart[];
+}
+
+/** What he is shown doing while the fight stands still. */
+export interface Acting {
+  pose: Pose;
+  /** How far he is through with fighting, from 0 to 1. */
+  easily: number;
+  /** The ground that his pose goes by. */
+  at: Ground;
+}
+
+/** What has to be known of a man to have him act: how he stands in the fight, where, how his poses get onto the stage, and what he has for it. */
+export interface Actor {
+  pose: Pose;
+  at: Ground;
+  build: Build;
+  guard: Pose;
+  moves: BreatherMoves;
 }
 
 /** How much longer he takes to gather himself, down there with all his weight in it, when a guard stops a heavy blow of his from below, in seconds: time enough for the other man to hit back. */
@@ -156,6 +169,8 @@ export class Figure implements Combatant, Holdable {
   /** The blow in which he has last shrugged one off, by its `id`. */
   private shruggedOffIn: number | null = null;
   moment = 0;
+  /** What he is shown doing instead of what he does in the fight, if anything. */
+  private acting: Acting | null = null;
   /** What `moment` of the other man his skeleton was put there for, if his hand is on him. */
   private posedFor = 0;
   /** Whether his skeleton is as he is now. It is only put there for whoever looks. */
@@ -218,10 +233,39 @@ export class Figure implements Combatant, Holdable {
 
   /** Where the space he moves about in is on the stage, and which way it is turned. As he turns round, it turns about him. */
   get ground(): Ground {
+    if (this.acting) return this.groundUnder(this.acting.at);
     const heading = headingAt(this.faces, this.turned);
     const from = this.ahead * this.skeleton.stature;
     const middle = this.stood + TOWARDS[this.faces] * from;
-    return { along: middle - Math.sin(heading) * from, near: this.turnsFor > 0 ? -Math.cos(heading) * from : 0, heading };
+    return { along: middle - Math.sin(heading) * from, near: this.turnsFor > 0 ? -Math.cos(heading) * from : 0, up: 0, heading };
+  }
+
+  /** Where he is seen to be: where he is in the fight, unless he is shown somewhere else. */
+  get shownAt(): Pick<Spot, 'along' | 'near'> {
+    return this.acting?.at ?? { along: this.place, near: 0 };
+  }
+
+  /** The same for a spot that his poses go by there. */
+  private groundUnder({ along, near, up, heading }: Ground): Ground {
+    const from = this.ahead * this.skeleton.stature;
+    return { along: along - Math.sin(heading) * from, near: near - Math.cos(heading) * from, up, heading };
+  }
+
+  /** How he stands in the fight, for whoever has him act from there. */
+  get asActor(): Actor {
+    const { stature, guards } = this.skeleton;
+    const [mirrored, switched] = [guards === 'R', LEADING_FOOT[this.faces] !== guards];
+    return {
+      pose: this.animator.pose(), at: { along: this.stood + TOWARDS[this.faces] * this.ahead * stature, near: 0, up: 0, heading: headingAt(this.faces, 1) }, build: { stature, side: mirrored === switched ? 1 : -1 },
+      guard: this.moves.guard, moves: this.moves.breather,
+    };
+  }
+
+  /** Shows him doing that from now on, or what he does in the fight again. The fight knows nothing of it: nothing about him there changes. */
+  act(acting: Acting | null): void {
+    this.acting = acting;
+    this.hasMoved();
+    if (acting) this.lungs.follow(acting.pose);
   }
 
   get doing(): Doing {
@@ -289,7 +333,7 @@ export class Figure implements Combatant, Holdable {
   }
 
   get pose(): Pose {
-    this.isPosed ??= this.animator.pose();
+    this.isPosed ??= this.acting?.pose ?? this.animator.pose();
     return this.isPosed;
   }
 
@@ -511,7 +555,7 @@ export class Figure implements Combatant, Holdable {
   /** His back has just hit the floor in a throw. He gets up again, unless it has beaten him. */
   hitTheFloor(beaten: boolean): void {
     this.hurtBy = { zone: 'chest', force: 'heavy', way: STRAIGHT_AT_HIM, ago: 0, isOut: beaten };
-    if (beaten) this.animator.stayDown(this.thrownIn!.still);
+    if (beaten) this.animator.stayDown(this.thrownIn!);
   }
 
   /** Breaks the other man's hold on him, and goes so many metres back. */
@@ -594,6 +638,12 @@ export class Figure implements Combatant, Holdable {
   /** Shows himself before a match, from however he stands about to his guard. */
   enter(): void {
     this.animator.showIn();
+    this.hasMoved();
+  }
+
+  dropTrick(): void {
+    this.pressed = null;
+    this.animator.dropTrick();
     this.hasMoved();
   }
 
@@ -738,6 +788,7 @@ export class Figure implements Combatant, Holdable {
   /** He stands as his poses have him for the way he faces, or is still on his way round to that. */
   private posture(): Posture {
     const { guards } = this.skeleton;
+    if (this.acting) return postureFacing(this.faces, guards, this.pose, this.moves.guard, this.acting.easily);
     if (this.holds > 0) return { ...postureFacing(this.faces, guards, this.pose, this.moves.guard), holds: this.holding(this.grip!) };
     if (this.turned < 1) return postureTurning(this.faces, guards, this.pose, this.moves.guard, this.turned, this.animator.hasEnded);
     return postureFacing(this.faces, guards, this.pose, this.moves.guard, this.animator.hasEnded);
@@ -766,9 +817,9 @@ export class Figure implements Combatant, Holdable {
 
   /** From the space he moves about in to the stage. */
   private get toStage(): Matrix4 {
-    const { along, near, heading } = this.ground;
+    const { along, near, up, heading } = this.ground;
     return new Matrix4().makeRotationY(heading)
-      .scale(new Vector3().setScalar(this.skeleton.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(along, 0, near));
+      .scale(new Vector3().setScalar(this.skeleton.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(along, up, near));
   }
 
   /** Takes parts of him from the bind pose to where they are on the stage. */

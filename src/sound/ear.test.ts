@@ -114,12 +114,13 @@ describe('what is heard as a match goes on', () => {
         for (let i = 0; i < 4; i++) match.step();
         ear.hear(match, FRAME, [0, 0], match.pace);
         if (match.happenings.slice(told).some((news) => news.what === 'scraped' && news.by === on)) wasToldAt = picture;
-        const isHeard = ear.slides[on] !== null;
+        const slide = ear.lasting.map(({ what }) => what);
+        const isHeard = slide.includes(`slide-${on}`);
         const since = (picture - wasToldAt) * FRAME * match.pace;
         if (since < 0.03) expect(isHeard).toBe(true);
         if (since > 0.12) expect(isHeard).toBe(false);
         if (isHeard) slides += FRAME;
-        expect(ear.slides[corner]).toBeNull();
+        expect(slide).not.toContain(`slide-${corner}`);
       }
       expect(slides).toBeGreaterThan(0.4);
     });

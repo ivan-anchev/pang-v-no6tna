@@ -48,8 +48,6 @@ export interface Throw extends ThrowCourse {
   apart: number;
   /** What his free hand has hold of on the way, one after the other. The first is the cloth he has grabbed. */
   grips: readonly Gripping[];
-  /** By when that one lies still, if he won't get up again. */
-  still: number;
   /** All of him as his hand closes. */
   reaches: Pose;
   /** How far back he steps clear of him once he is down, and how much nearer than he stood that one gets up again: less than nothing if it sends him away. */
@@ -57,8 +55,8 @@ export interface Throw extends ThrowCourse {
   comesNearer: number;
   /** What he who throws does, who ends so far back. */
   throws: (back: number) => Move;
-  /** What becomes of the other, who gets up so much nearer. */
-  goesDown: (nearer: number) => Reeling;
+  /** What becomes of the other, who gets up so much nearer. One who is `beaten` slides as far, and stays there on his back. */
+  goesDown: (nearer: number, beaten?: boolean) => Reeling;
 }
 
 /** How long his hand takes to close on something further on in a throw, and to let go of it, in seconds. */

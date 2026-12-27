@@ -6,7 +6,7 @@ import type { Throw } from '../../character/motion/throw';
 import { courseThrough, createRecoil, type Key, type Move } from '../../character/motion/track';
 import type { PartialPose, Pose } from '../../character/rig/pose';
 import { GUARD as NO6TNAS } from '../no6tna/motion/guard';
-import { RISES_AFTER, downFrom, handAsHeFalls, liesAndRollsUp } from '../no6tna/motion/moves/falls';
+import { LIES_FOR, RISES_AFTER, downFrom, handAsHeFalls, liesAndRollsUp } from '../no6tna/motion/moves/falls';
 import { STATURE as NO6TNAS_STATURE } from '../no6tna/stature';
 import { GUARD } from '../xiao-pang/motion/guard';
 import { DRAWING } from '../xiao-pang/motion/moves/smoke';
@@ -170,15 +170,16 @@ function alone(now: number, lies: number): Vec3 {
 }
 
 /** He lies there, having slid the last of it, and rolls up onto his feet. */
-function goesDown(nearer: number): Reeling {
+function goesDown(nearer: number, beaten = false): Reeling {
   const lies = TWO.apart - (nearer - LIES_BEHIND) * TWO.thrown;
   const slides = scrapes((lies - DROPS_TO[2] * TWO.thrower) * (1 - BOUNCED_TO) / TWO.thrown, SLIDES);
   const rises = createRecoil(NO6TNAS, RESTS + RISES_AFTER, liesAndRollsUp(RESTS, nearer, 0), nearer);
   const hand = handAsHeFalls(RESTS);
   const lying = (time: number): Pose => {
+    const since = beaten ? Math.min(time, RESTS + LIES_FOR) : time;
     const slid: Vec3 = [0, 0, time >= RESTS ? slides(time - RESTS) : 0];
-    const pose = rises.sample(time);
-    return flinging({ ...pose, hips: add(pose.hips, slid), footL: add(pose.footL, slid), footR: add(pose.footR, slid) }, NO6TNAS, hand(time), pose, 0);
+    const pose = rises.sample(since);
+    return flinging({ ...pose, hips: add(pose.hips, slid), footL: add(pose.footL, slid), footR: add(pose.footR, slid) }, NO6TNAS, hand(since), pose, 0);
   };
   return {
     duration: RESTS + RISES_AFTER, travel: nearer, ...downFrom(RESTS),
@@ -202,7 +203,6 @@ export const UP_AND_BELLY: Throw = {
   floor: FLOOR,
   swings: null,
   beats: [{ is: 'lets-go', at: LETS_GO }, { is: 'comes-back', at: COMES_BACK }, { is: 'bumps', at: MEETS }, { is: 'tugs', at: BELLY_THROWS.tugs - 0.03 }],
-  still: RESTS + SLIDES,
   reaches: REACHES,
   stepsBack: 0.1,
   comesNearer: -2.45,

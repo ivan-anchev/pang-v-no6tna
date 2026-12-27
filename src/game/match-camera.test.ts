@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FLOOR_LIMIT } from '../character';
 import { across, type Force } from '../fight/presence';
-import type { MatchView, Phase } from '../match/match';
+import type { Blow, MatchView, Phase } from '../match/match';
 import { FURTHEST_APART, KNOCKED_OUT } from '../match/rules';
 import { MatchCamera } from './match-camera';
 
@@ -22,7 +22,7 @@ interface Man {
 const standing = (place: number): Man => ({ place, rise: 0, risesTo: 0, farEnd: place, isDown: false, swings: 0, bounds: { left: place - 0.35, right: place + 0.35, top: TALL } });
 
 const during = (phase: Phase, at = 0): MatchView => ({
-  floor: { limit: 4, nearest: 1 }, men: [] as never, phase, round: 1, clock: 40, health: [100, 0], wins: [0, 0], inARow: [0, 0], charged: [null, null], marked: false,
+  floor: { limit: 4, nearest: 1 }, men: [] as never, phase, round: 1, clock: 40, health: [100, 0], wins: [0, 0], inARow: [0, 0], charged: [null, null], breather: null, marked: false,
   happenings: [],
   blows: [{ by: 0, on: 1, zone: 'head', force: 'heavy', height: 'high', way: [1, 0, 0], at: [at, 1.6, 0], damage: 15, guarded: false, inARow: 1, held: 0.12, big: false, charged: false, special: null }],
 });
@@ -151,6 +151,20 @@ describe('the camera of a match', () => {
         if (time < KNOCKED_OUT.lasts + 0.05) continue;
         for (const [x, y] of parts) for (const at of [seen(x, y).x, seen(x, y).y]) expect(Math.abs(at), `${time} s after the blow`).toBeLessThan(1);
       }
+    }
+  });
+
+  it.each([1, -1] as const)('has all of a man in the picture who was thrown and stays down, as soon as he hits the floor, %i m to the right of the other', (way) => {
+    const [stands, lies] = [standing(-1.6 * way), { ...standing(1.2 * way), farEnd: 2.1 * way, isDown: true, bounds: { left: Math.min(0.4 * way, 2.1 * way), right: Math.max(0.4 * way, 2.1 * way), top: TALL } }];
+    const { camera, seen } = film([stands, lies]);
+    const blow: Blow = { by: 0, on: 1, at: [-way, 1.4, 0], way: [way, 0, 0], zone: 'chest', force: 'heavy', height: 'high', damage: 12, held: 0.2, guarded: false, inARow: 1, big: false, special: null, charged: false };
+    const happenings: MatchView['happenings'] = [
+      { time: 0.2, what: 'landed', ...blow },
+      { time: 1, what: 'slammed', by: 0, on: 1, at: [1.2 * way, 0.1, 0], way: [0, -1, 0], zone: 'chest', damage: 12, held: 0.4 },
+    ];
+    for (let time = 0; time < KNOCKED_OUT.lasts + 1; time += 1 / 60) {
+      camera.follow([stands, lies], { ...during({ name: 'over', time, how: 'knockout', winner: 0 }), health: [60, 0], happenings, blows: [blow] }, 1 / 60);
+      for (const x of [0.4, 2.1]) for (const height of [0.02, 0.5]) for (const at of [seen(x * way, height).x, seen(x * way, height).y]) expect(Math.abs(at), `${time.toFixed(2)} s after he hit the floor`).toBeLessThan(1);
     }
   });
 

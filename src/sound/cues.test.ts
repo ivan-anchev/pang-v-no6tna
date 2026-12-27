@@ -4,7 +4,7 @@ import { ROSTER } from '../fighters';
 import { CORNERS, ZONES, across, type Corner, type Force } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { Happening, News } from '../match/happenings';
-import { MEN, breathOf, callsOf, cuesOf, lightsUp, pillarCuesOf, streamAt, type Cue } from './cues';
+import { MEN, breathOf, callsOf, cuesOf, lightsUp, streamAt, type Cue } from './cues';
 import { CALLS, type Call } from './sounds';
 import { BEDS } from './square';
 import sources from './takes/sources.json';
@@ -44,6 +44,9 @@ const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   charged: deeds.map((deed) => ({ what: 'charged', ...deed })),
   'charge-spent': blows.flatMap((blow) => [true, false].map((guarded) => ({ what: 'charge-spent', ...blow, charged: true, guarded } as const))),
   'charge-lost': deeds.flatMap((deed) => (['floored', 'time', 'round'] as const).map((how) => ({ what: 'charge-lost', ...deed, how } as const))),
+  'breather-asked': deeds.map((deed) => ({ what: 'breather-asked', ...deed })),
+  'breather-over': deeds.map((deed) => ({ what: 'breather-over', ...deed })),
+  'at-the-pillar': deeds.flatMap((deed) => (['begins', 'sighs', 'ends', 'zips'] as const).map((does) => ({ what: 'at-the-pillar', ...deed, does } as const))),
   'round-called': [1, 2, 3, 4, 5].map((round) => ({ what: 'round-called', round })),
   'fight-called': [{ what: 'fight-called', round: 1 }],
   'round-over': [0, 1, null].flatMap((winner) => (['knockout', 'time'] as const).map((how) => ({ what: 'round-over', round: 1, how, winner: winner as Corner | null } as const))),
@@ -54,8 +57,8 @@ const every = Object.entries(ALL).flatMap(([what, all]) => all.map((news) => [wh
 const [quiet, talkative] = [() => 0.999, () => 0];
 /** Nobody has recorded the calls yet, so nothing may depend on them to be heard. */
 const isCall = (sound: Cue['sound']): sound is Call => (CALLS as readonly string[]).includes(sound);
-/** The first comes with his breath, which is heard, and the second is smoke that thins out. The last is told many times a second as he slides, which is one long sound. */
-const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost', 'scraped']);
+/** The first comes with his breath, which is heard, and the second is smoke that thins out. A slide goes on, and so is no one sound. A man who asks for a moment says so with his hand, and is back without a word. */
+const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost', 'scraped', 'breather-asked', 'breather-over']);
 const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance).filter(({ sound }) => !isCall(sound));
 
 /** These come so often that the same one again would be noticed. */
@@ -63,7 +66,7 @@ const OFTEN = /^(face|body|legs|guard|grab|huff|slam|winded|shove|grunt|ram|step
 
 describe('what is heard of a match', () => {
   /** A knockout is only called once the loser lies there. */
-  it.each(every.filter(([, news]) => (news.what !== 'round-over' || news.how === 'time') && !SILENT.has(news.what)))('%s is never silent', (_, news) => {
+  it.each(every.filter(([, news]) => (news.what !== 'round-over' || news.how === 'time') && !SILENT.has(news.what) && !(news.what === 'at-the-pillar' && news.does === 'begins')))('%s is never silent', (_, news) => {
     const cues = heard(news);
     expect(cues.length).toBeGreaterThan(0);
     expect(Math.max(...cues.map(({ level }) => level))).toBeGreaterThan(-20);
@@ -150,7 +153,7 @@ describe('what is heard of a match', () => {
   });
 
   it('a man at the pillar sighs in his own voice, and everything else that is heard of him there has been cut', () => {
-    const heardOf = (by: Corner) => (['begins', 'sighs', 'ends', 'zips'] as const).flatMap((does) => pillarCuesOf({ by, does, at: HERE }, lips));
+    const heardOf = (by: Corner) => ALL['at-the-pillar'].filter((news) => news.by === by).flatMap((news) => heard(news));
     expect(CORNERS.map((by) => heardOf(by)[0])).toEqual([expect.objectContaining({ sound: 'sigh-xiao-pang', mouth: 0 }), expect.objectContaining({ sound: 'sigh-no6tna', mouth: 1 })]);
     for (const { sound } of [streamAt(HERE), ...CORNERS.flatMap(heardOf)]) expect(filesOf(sound), sound).toHaveLength(1);
   });

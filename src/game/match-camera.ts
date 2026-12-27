@@ -143,6 +143,11 @@ export class MatchCamera {
     this.put(shot);
   }
 
+  /** How it films the fight, or would. */
+  get side(): Shot {
+    return this.ofFight;
+  }
+
   /** From where it is now it sets off back to the fight. */
   leave(): void {
     this.left = this.shown;
@@ -205,10 +210,16 @@ export class MatchCamera {
     if (!this.both || (phase.name !== 'over' && phase.name !== 'finished') || phase.winner === null) return side;
     const free = freeSide({ men, health: match.health }, phase.winner);
     const time = phase.name === 'finished' ? Infinity : phase.time;
-    const before = free ? towards(this.leaningIn(side, match, time), this.ofBoth(this.both), eased(time - LEANS_IN.until, FALLS.takes)) : side;
+    const before = free ? this.asHeFalls(side, this.ofBoth(this.both), match, time) : side;
     if (this.calm) return before;
     const setsOff = WINNER.after + (free ? this.laidOut.in(match) : 0);
     return towards(before, this.ofWinner(this.both, men[phase.winner].place, free), eased(time - setsOff, WINNER.takes));
+  }
+
+  /** `time` seconds after the end of him: in on the blow that was, and from there to `both`. A man who was thrown is on the floor already, all of him a long way from the other, so there it has both at once. */
+  private asHeFalls(side: Shot, both: Shot, match: MatchView, time: number): Shot {
+    const wasThrown = match.happenings.findLast(({ what }) => what === 'landed' || what === 'slammed')?.what === 'slammed';
+    return wasThrown ? towards(side, both, eased(time, LEANS_IN.takes)) : towards(this.leaningIn(side, match, time), both, eased(time - LEANS_IN.until, FALLS.takes));
   }
 
   /** On its way in to where the last blow landed, `time` seconds after it did. */

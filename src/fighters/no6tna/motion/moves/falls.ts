@@ -21,6 +21,8 @@ const TURNS = 0.45;
 /** How long he takes from the floor to his guard, in seconds, and how long before that he is steady on his feet. */
 export const RISES_AFTER = 0.97;
 const STEADIES = 0.1;
+/** How long he lies flat before he starts to get up, in seconds. */
+export const LIES_FOR = 0.24;
 /** How long his shoulders are on the floor before the rest of his back is, out of the air, in seconds. */
 export const SHOULDERS_FIRST = 0.04;
 /** When he sits with his knees drawn up, and when he is in a squat with his weight on his feet, in seconds from when his back came down. */
@@ -50,7 +52,7 @@ export function liesAndRollsUp(down: number, travel: number, turned: number): Ke
     { time: down + 0.07, pose: { neckTurn: [-0.15, 0, 0], headTurn: [-0.2, 0.06, 0], upperArmR: [0.04, -0.4, 0] } },
     { time: down + 0.12, pose: { neckTurn: [-0.05, 0, 0], headTurn: [-0.12, 0.1, 0] } },
     { time: down + 0.19, pose: { ...flat, ...flungLegs(flat, { L: [0.42, 0.8, 0.14], R: [0.3, 0.62, 0.14] }), neckTurn: [-0.15, 0, 0], headTurn: [-0.19, 0.13, 0] } },
-    { time: down + 0.24, pose: { ...flat, ...HANGING, ...flungLegs(flat, { L: [0.62, 1.2, 0.14], R: [0.5, 1, 0.14] }), neckTurn: [-0.13, 0, 0], headTurn: [-0.18, 0.15, 0], upperArmR: [0.02, -0.45, 0], forearmR: [0.25, 0.4, 0], face: [0.7, 0.6, 0], mouth: [0, 0.4, 0] } },
+    { time: down + LIES_FOR, pose: { ...flat, ...HANGING, ...flungLegs(flat, { L: [0.62, 1.2, 0.14], R: [0.5, 1, 0.14] }), neckTurn: [-0.13, 0, 0], headTurn: [-0.18, 0.15, 0], upperArmR: [0.02, -0.45, 0], forearmR: [0.25, 0.4, 0], face: [0.7, 0.6, 0], mouth: [0, 0.4, 0] } },
     // Knees to his chest, back over his shoulders.
     { time: down + 0.36, pose: { ...rocks, ...flungLegs(rocks, { L: [1.7, 1.5, 0.12], R: [1.6, 1.5, 0.12] }), torsoTurn: [0.5, 0, 0], neckTurn: [0.4, 0, 0], headTurn: [0.3, 0, 0], upperArmR: [0.3, -0.7, 0.2], forearmR: [0.6, 0.3, 0], face: [1.1, 0.3, 0], kick: [1, 1, 1] } },
     { time: down + 0.43, pose: { ...unrolls, ...flungLegs(unrolls, { L: [1.85, 1.75, 0.11], R: [1.75, 1.9, 0.11] }) } },

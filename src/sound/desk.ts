@@ -16,8 +16,8 @@ const SPEAKERS_ECHO = 9;
 const HUSH = 0.02;
 const SLOWS = 0.045;
 
-/** Seconds it takes something that goes on to be as loud as it is told to be. */
-const FOLLOWS = 0.02;
+/** Seconds it takes something that goes on to be as loud as it is told to be: at once would be a knock. */
+const FOLLOWS = 0.05;
 
 /** The loudest anything ever gets, as a share of full: a decibel below it. */
 const CEILING = share(-1.2);

@@ -16,6 +16,14 @@ type From =
   /** What tells both men and everybody else how the match stands: it comes from all over the square, and time never slows it. */
   | { from: 'speakers' };
 
+/** A sound on the stage that goes on for a while: how loud and how high it is just now, as in a cue, and where it comes from. */
+export interface Ongoing {
+  sound: Sound;
+  at: Vec3;
+  level: number;
+  pitch: number;
+}
+
 /** Who has which corner. */
 export const MEN: Pair<Man> = ['xiao-pang', 'no6tna'];
 /** How much heavier than usual each is on the ground, in decibels, and how much lower he sounds there. */
@@ -46,8 +54,8 @@ const SLAMS = { lands: -3, ringsOn: -1 };
 
 /** How long a round takes for which the air is heard as it was cut, in seconds. A quicker one is higher, louder by so many decibels for twice as high, and drives his voice up a little too. */
 const WHIRLS = { takes: 0.7, louder: 3, voice: 0.2 };
-/** How loud a back is that slides over the paving, at `usual` metres a second. */
-const SCRAPES = { usual: 1.8 };
+/** How fast a back slides over the paving that is heard as it was cut, in metres a second, and how many decibels louder a faster one gets at most: it goes on under everything else. */
+const SCRAPES = { usual: 1.8, most: 0 };
 /** How much louder a man draws and blows out, in decibels, when he has thrown the other one and has time for it. That is the joke, so the music waits as well. */
 const HAS_TIME = { drew: 13, smoked: 6, ducks: -14 };
 
@@ -105,11 +113,8 @@ function beatOf({ by, on, at: where, beat }: Extract<Happening, { what: 'threw' 
   }
 }
 
-/** What a man who has walked off to the pillar does there that can be heard: he begins, sighs with relief, is done and does himself up. */
-export type AtThePillar = 'begins' | 'sighs' | 'ends' | 'zips';
-
-/** What can be heard of that at one moment. The stream itself is one long sound from `begins` to `ends`: see `streamAt`. */
-export function pillarCuesOf({ by, does, at: where }: { by: Corner; does: AtThePillar; at: Vec3 }, lips: Lips): Cue[] {
+/** What can be heard of a man who has walked off to the pillar. The stream itself goes on from when he begins until he ends: see `streamAt`. */
+function pillarCuesOf({ by, does, at: where }: Extract<Happening, { what: 'at-the-pillar' }>, lips: Lips): Cue[] {
   switch (does) {
     case 'begins': return [];
     case 'sighs': return [outOf(by, 'sigh', lips)];
@@ -120,13 +125,13 @@ export function pillarCuesOf({ by, does, at: where }: { by: Corner; does: AtTheP
 }
 
 /** The stream against the pillar there. */
-export const streamAt = (where: Vec3): Cue => cue('stream', at(where));
+export const streamAt = (where: Vec3): Ongoing => ({ sound: 'stream', at: where, level: 0, pitch: 1 });
 
 /** A drag, or the smoke of it, of a man who has all the time in the world, as the other is in the air or on his back. */
 export const unhurried = (cue: Cue, what: 'drew' | 'smoked'): Cue => ({ ...cue, level: cue.level + HAS_TIME[what], ducks: HAS_TIME.ducks });
 
 /** The one sound of a man who slides over the paving there, so many metres a second fast. */
-export const scrapeOf = (corner: Corner, where: Vec3, speed: number): Cue => cue('scrape', at(where), { level: WEIGHT[MEN[corner]].level + byForce(speed, SCRAPES.usual), pitch: WEIGHT[MEN[corner]].pitch });
+export const scrapeOf = (corner: Corner, where: Vec3, speed: number): Ongoing => ({ sound: 'scrape', at: where, level: WEIGHT[MEN[corner]].level + byForce(speed, SCRAPES.usual, SCRAPES.most), pitch: WEIGHT[MEN[corner]].pitch });
 
 /** Something fast is loud: decibels against how loud it is at its `usual` speed, and `most` of them. */
 const byForce = (speed: number, usual: number, most = 4) => Math.max(-14, Math.min(most, 20 * Math.log10(speed / usual)));
@@ -185,8 +190,9 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
     }
     case 'smoked': return [cue(`smoke-${MEN[news.by]}`, { from: 'stage', at: news.at, mouth: news.by })];
     case 'drew': return [cue(`draw-${MEN[news.by]}`, { from: 'stage', at: news.at, mouth: news.by })];
-    // He has it as he breathes out, which can be heard. Smoke that thins out makes no sound. A slide is one long sound: see `scrapeOf`.
-    case 'charged': case 'charge-lost': case 'scraped': return [];
+    // He has it as he breathes out, which can be heard. Smoke that thins out makes no sound. A slide goes on: see `scrapeOf`. A man who asks for a moment says so with his hand.
+    case 'charged': case 'charge-lost': case 'scraped': case 'breather-asked': case 'breather-over': return [];
+    case 'at-the-pillar': return pillarCuesOf(news, lips);
     // A drum as his name comes up, and then whatever he does.
     case 'entered': return [tell('call-fight', { level: ENTERS.drum }), cue('swing-leg', at(news.at), { level: ENTERS.drum }), cue('cloth', at(news.at), { after: ENTERS.moves }), ...(MEN[news.by] === 'no6tna' ? [voiceOf(news.by, 'effort', { after: ENTERS.shows, level: -5 })] : [])];
     case 'round-called': {
