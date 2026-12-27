@@ -58,7 +58,7 @@ export class FightScreen {
 
   /** `seconds` on the clock on the wall since it was last shown. */
   show(match: MatchView, seconds: number): void {
-    this.node.classList.toggle('alone', match.phase.name === 'entering' || (match.breather !== null && !match.breather.isBack));
+    this.node.classList.toggle('before', match.phase.name === 'entering');
     this.markers.show(match);
     this.nameCard.show(match);
     say(this.clock, String(Math.ceil(match.clock)));

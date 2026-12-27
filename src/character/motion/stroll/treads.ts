@@ -4,9 +4,12 @@ import { printOf, type Build, type Print, type Prints } from './on-stage';
 
 /** How he sets his feet down as he walks. */
 export interface Tread {
-  /** From one foot coming down to the other, and how long a foot is in the air, in seconds. */
-  every: number;
+  /** From one foot coming down to the other, in metres, and how much of the time a foot is in the air, from 0 to 1. Past a half he runs. */
+  stride: number;
   swings: number;
+  /** How high a foot is carried, in metres, and how far its heel comes up behind him, in radians. */
+  carried: number;
+  heel: number;
   /** How far to the side of him each foot comes down, in metres of his poses, and how far it points outwards, in radians. */
   apart: number;
   out: number;
@@ -46,41 +49,33 @@ const BALL_AHEAD = 0.05;
 /** His feet stand together under him there. */
 export const standingAt = (spot: Spot, tread: Tread, build: Build): Prints => ({ L: under('L', spot, tread, build), R: under('R', spot, tread, build) });
 
-/** Walks off from where his feet are, after so many seconds, `leads` first. */
-export function treadingFrom(from: Prints, course: Course, tread: Tread, build: Build, { leads, after, lasts }: { leads: Side; after: number; lasts: number }): Treading {
-  const falls: Footfall[] = [];
-  for (let [lifts, side] = [after, leads]; lifts < lasts; [lifts, side] = [lifts + tread.every, across(side)]) {
-    const lands = lifts + tread.swings;
-    falls.push({ side, lifts, lands, to: under(side, course(lands + stands(tread) / 2), tread, build) });
-  }
-  return through(from, falls);
+/** Goes from where his feet are to where they are to stand, `leads` first, from `after` until `by`, in seconds, in as many steps as `metres` that far takes him. */
+export function treadingOver(from: Prints, to: Prints, course: Course, tread: Tread, build: Build, { leads, after, by, metres }: { leads: Side; after: number; by: number; metres: number }): Treading {
+  const steps = Math.round(metres / tread.stride) + 2;
+  // The last of them lands just then.
+  const every = (by - after) / (steps - 1 + 2 * tread.swings);
+  const swings = 2 * every * tread.swings;
+  const falls = Array.from({ length: steps }, (_, i): Footfall => {
+    const side = i % 2 === 0 ? leads : across(leads);
+    const [lifts, lands] = [after + i * every, after + i * every + swings];
+    return { side, lifts, lands, to: i >= steps - 2 ? to[side] : under(side, course(lands + every - swings / 2), tread, build) };
+  });
+  return through(from, falls, tread);
 }
 
-/** Has been walking for a while, and ends with his feet on `to`, the last of them at `by` and the other a step before. */
-export function treadingTo(to: Prints, course: Course, tread: Tread, build: Build, { last, by }: { last: Side; by: number }): Treading {
-  const falls: Footfall[] = [];
-  for (let [lands, side, left] = [by, last, 2]; lands > -2 * tread.every; [lands, side, left] = [lands - tread.every, across(side), left - 1]) {
-    falls.unshift({ side, lifts: lands - tread.swings, lands, to: left > 0 ? to[side] : under(side, course(lands + stands(tread) / 2), tread, build) });
-  }
-  return through(standingAt(course(0), tread, build), falls);
-}
-
-/** How long a foot stands before it is lifted again, in seconds. */
-const stands = ({ every, swings }: Tread): number => 2 * every - swings;
-
-/** How high a foot is carried, in metres, how far its heel comes up behind him and its toes before it lands, in radians, and how long before it lifts and after it lands that goes on, in seconds. A step shorter than `full`, in metres, has less of it all. */
-const ROLLS = { carried: 0.045, heel: 0.6, toes: 0.24, before: 0.2, after: 0.1, full: 0.55 };
+/** How far its toes come up before a foot lands, in radians, and how long before it lifts and after it lands it rolls, in seconds. A step shorter than `full`, in metres, has less of it all. */
+const ROLLS = { toes: 0.24, before: 0.14, after: 0.08, full: 0.55 };
 /** From his heel to the ball of his foot, in metres. */
 const SOLE = 0.17;
 
-function through(from: Prints, falls: readonly Footfall[]): Treading {
+function through(from: Prints, falls: readonly Footfall[], { carried, heel: kicks }: Tread): Treading {
   const footing = (side: Side, time: number): Footing => {
     const mine = falls.filter((fall) => fall.side === side);
     const at = mine.findLastIndex(({ lifts }) => lifts <= time);
     const [now, next] = [mine[at], mine[at + 1]];
     const was = mine[at - 1]?.to ?? from[side];
     const here = now?.to ?? from[side];
-    const pushes = next ? 0.75 * strideShare(here, next.to) * smoothstep(next.lifts - ROLLS.before, next.lifts, time) * ROLLS.heel : 0;
+    const pushes = next ? 0.75 * strideShare(here, next.to) * smoothstep(next.lifts - ROLLS.before, next.lifts, time) * kicks : 0;
     if (!now) return { print: here, up: 0, heel: pushes, swung: null };
     const share = strideShare(was, here);
     if (time >= now.lands) {
@@ -88,11 +83,11 @@ function through(from: Prints, falls: readonly Footfall[]): Treading {
       return { print: here, up: SOLE * Math.sin(toes), heel: pushes - toes, swung: null };
     }
     const swung = (time - now.lifts) / (now.lands - now.lifts);
-    const heel = share * (ROLLS.heel * (0.75 + 0.25 * smoothstep(0, 0.25, swung)) * (1 - smoothstep(0.2, 0.7, swung)) - ROLLS.toes * smoothstep(0.5, 0.95, swung));
+    const heel = share * (kicks * (0.75 + 0.25 * smoothstep(0, 0.25, swung)) * (1 - smoothstep(0.2, 0.7, swung)) - ROLLS.toes * smoothstep(0.5, 0.95, swung));
     const over = smoothstep(0, 1, swung);
     return {
       print: { along: lerp(was.along, here.along, over), near: lerp(was.near, here.near, over), way: lerp(was.way, here.way, over) },
-      up: ROLLS.carried * lerp(0.5, 1, share) * 16 * (swung * (1 - swung)) ** 2 + SOLE * Math.sin(Math.max(0, -heel)),
+      up: carried * lerp(0.5, 1, share) * 16 * (swung * (1 - swung)) ** 2 + SOLE * Math.sin(Math.max(0, -heel)),
       heel, swung,
     };
   };

@@ -9,13 +9,13 @@ import type { Footing, Tread } from './treads';
 export interface Gait {
   /** How he holds himself, straight ahead and with both hands hanging. His free one hangs as the other does in a mirror. */
   carriage: Pose;
-  /** In metres a second. */
-  speed: number;
   tread: Tread;
   /** How far his hips go over the foot he stands on, in metres, and how far they and his chest turn with a step and against it, in radians. */
   sways: number;
   hipsTurn: number;
   chestTurns: number;
+  /** How far his knees give over each foot he comes down on, in metres. */
+  dips: number;
   /** How far each hand swings either way, in metres, and how much of that the one that holds his smoke does. */
   handsSwing: number;
   smokesQuietly: number;
@@ -36,7 +36,7 @@ export function strolling(gait: Gait, feet: Record<'L' | 'R', Footing>, spot: Sp
   const free = swung(across(carriage.wristL), strides * gait.handsSwing);
   const held: Pose = {
     ...carriage,
-    hips: [carriage.hips[0] + over, carriage.hips[1], carriage.hips[2]],
+    hips: [carriage.hips[0] + over, carriage.hips[1] - gait.dips * Math.max(off(left), off(right)), carriage.hips[2]],
     hipsTurn: [carriage.hipsTurn[0], -gait.hipsTurn * strides, carriage.hipsTurn[2] + over],
     torsoTurn: [carriage.torsoTurn[0], (gait.hipsTurn + gait.chestTurns) * strides, carriage.torsoTurn[2] - 1.4 * over],
     // His eyes stay on where he is going.

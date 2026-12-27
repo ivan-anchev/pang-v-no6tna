@@ -13,7 +13,7 @@ import { Sound } from '../sound';
 import type { Moment } from '../stage/pace';
 import { usualPlace } from '../stage/places';
 import { Arena } from './arena';
-import { BreatherFilm } from './breather';
+import { BreatherScene } from './breather';
 import { Readiness } from './readiness';
 import { MatchCamera } from './match-camera';
 import { MenuPads, menuMoveOf, type MenuMove } from './menu-keys';
@@ -71,7 +71,7 @@ export class Game {
   private readonly first: FirstScreen;
   private readonly fight: FightScreen;
   private readonly film: TitleFilm;
-  private readonly breather: BreatherFilm;
+  private readonly breather: BreatherScene;
   private going: Going = { on: 'opening' };
   private match: Match;
   private steps = new Steps();
@@ -81,7 +81,7 @@ export class Game {
   private hasCut = false;
 
   private constructor(private readonly arena: Arena, private readonly venue: Venue, private readonly camera: MatchCamera, private readonly screen: Screen, private readonly sound: Sound) {
-    this.breather = new BreatherFilm(this.figures);
+    this.breather = new BreatherScene(this.figures);
     this.match = this.newMatch();
     this.film = new TitleFilm(this.figures, () => this.arena.settle());
     this.fight = new FightScreen(ROSTER, this.setup, camera.camera);
@@ -184,8 +184,7 @@ export class Game {
     for (const move of this.menuPads.look(navigator.getGamepads())) this.hearMenu(move);
     this.goOn(seconds);
     const { camera } = this.camera;
-    const lit = this.breather.now?.lit ?? { along: this.middle, near: 0 };
-    this.arena.take(camera, lit.along, this.moment, lit.near);
+    this.arena.take(camera, this.breather.now?.lit ?? { along: this.middle }, this.moment);
     this.hasCut = false;
   }
 

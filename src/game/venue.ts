@@ -2,6 +2,7 @@ import type { Object3D } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { FLOOR_LIMIT } from '../character';
 import { ROSTER } from '../fighters';
+import type { Lit } from '../stage/lights';
 import type { Moment } from '../stage/pace';
 import { keepPick, keptPick, type Picked } from '../stage/picked';
 import { Picture } from '../stage/picture';
@@ -65,9 +66,9 @@ export class Venue {
     return this.picture.sparseClothes;
   }
 
-  /** Takes the picture the camera sees, with the light on what is `middle` metres along the stage and so `near` to the camera. The `moment` says whether it may change in how good it is. */
-  take(middle: number, moment: Moment = 'calm', near = 0): void {
-    this.stage.follow(middle, near);
+  /** Takes the picture the camera sees, with the light on what is `lit`. The `moment` says whether it may change in how good it is. */
+  take(lit: Lit, moment: Moment = 'calm'): void {
+    this.stage.follow(lit);
     this.picture.take(this.camera.focus, moment);
   }
 

@@ -30,11 +30,11 @@ export const BREATHER: BreatherMoves = {
   ]), 2.5),
   gait: {
     carriage: {
-      ...EASIER, hips: [0, 1.09, -0.01], hipsTurn: [-0.06, 0, 0], torsoTurn: [0.0, 0, 0], neckTurn: [0.06, 0, 0], headTurn: [-0.02, 0, 0], shoulderL: [-0.03, 0, 0],
-      wristL: [0.31, 0.95, 0.04], elbowL: [0.6, -0.3, -1], knucklesL: [-0.08, -0.8, 0.5], backL: [0.95, -0.1, 0.05], openR: [1, 1, 0], face: [0, 0.2, 0],
+      ...EASIER, hips: [0, 1.09, -0.01], hipsTurn: [0.02, 0, 0], torsoTurn: [0.1, 0, 0], neckTurn: [0.06, 0, 0], headTurn: [-0.02, 0, 0], shoulderL: [-0.03, 0, 0],
+      wristL: [0.27, 1.16, 0.2], elbowL: [0.6, -0.5, -1], knucklesL: [-0.1, 0.35, 0.9], backL: [0.95, -0.1, 0.05], openR: [0.35, 1, 0], face: [0, 0.2, 0],
     },
-    speed: 1.12, tread: { every: 0.56, swings: 0.44, apart: 0.095, out: 0.14 },
-    sways: 0.026, hipsTurn: 0.1, chestTurns: 0.1, handsSwing: 0.2, smokesQuietly: 0.6,
+    tread: { stride: 0.98, swings: 0.6, carried: 0.13, heel: 1.0, apart: 0.07, out: 0.1 },
+    sways: 0.02, dips: 0.045, hipsTurn: 0.1, chestTurns: 0.12, handsSwing: 0.17, smokesQuietly: 0.6,
   },
   isBack: startingAt(createMove(GUARD, 1.5, [
     { time: SOON, pose: EASED },

@@ -27,13 +27,20 @@ export interface Lamps {
   shadowReach: number;
 }
 
+/** What the key light is on, in metres along the stage and near the camera. It throws shadows as far round that as the place has it, unless more has to be seen at once: `reach` metres. */
+export interface Lit {
+  along: number;
+  near?: number;
+  reach?: number;
+}
+
 export interface Lights {
   /** The one big lamp in front. The set is lit by this one alone. */
   readonly key: DirectionalLight;
   /** Lamps behind him that pick out his edges, kept off the set as a photographer would. */
   readonly rims: readonly DirectionalLight[];
-  /** Keeps the shadows sharp around whoever is `x` metres along the stage, and so `near` to the camera where that isn't in the middle of it. */
-  follow: (x: number, near?: number) => void;
+  /** Has the key light throw shadows on that part of the stage. */
+  follow: (lit: Lit) => void;
   /** Swaps them for a place's. */
   swap: (lamps: Lamps) => void;
   /** Stands them in front of men who face these ways. */
@@ -48,19 +55,26 @@ export function createLights(): Lights {
   const rims = [new DirectionalLight(), new DirectionalLight()];
   for (const light of [key, ...rims]) light.layers.enable(AIR);
   const at = new Vector3();
+  /** Half the width of what it throws shadows on in this place, in metres. */
+  let usual = 1;
+  const spread = (metres: number) => {
+    reach.value = metres;
+    const { camera } = key.shadow;
+    [camera.left, camera.right, camera.top, camera.bottom] = [-metres, metres, metres, -metres];
+    camera.updateProjectionMatrix();
+  };
   return {
     key,
     rims,
-    follow: (x, near = 0) => {
-      key.position.x = at.x + wholeTexels(x, at, (2 * reach.value) / key.shadow.mapSize.x);
+    follow: ({ along, near = 0, reach: metres = usual }) => {
+      if (metres !== reach.value) spread(metres);
+      key.position.x = at.x + wholeTexels(along, at, (2 * reach.value) / key.shadow.mapSize.x);
       key.position.z = at.z + near;
     },
     swap: ({ key: { width, ...sun }, rims: behind, shadowReach }) => {
       lampWidth.value = width;
-      reach.value = shadowReach;
-      const { camera } = key.shadow;
-      [camera.left, camera.right, camera.top, camera.bottom] = [-shadowReach, shadowReach, shadowReach, -shadowReach];
-      camera.updateProjectionMatrix();
+      usual = shadowReach;
+      spread(shadowReach);
       shine(key, sun);
       for (const [i, rim] of rims.entries()) shine(rim, behind[i]!);
     },

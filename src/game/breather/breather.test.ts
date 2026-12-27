@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACINGS, type Facing } from '../../character/facing';
 import { BIND_JOINTS, type BodyBone, type Side } from '../../character/rig/skeleton';
@@ -8,7 +8,7 @@ import { CORNERS, across, type Corner } from '../../fight/presence';
 import type { Vec3 } from '../../geometry/sdf';
 import { BREATHER } from '../../match/rules';
 import type { Shot } from '../shot';
-import { BreatherFilm } from '.';
+import { BreatherScene } from '.';
 
 const FRAME = 1 / 60;
 const MEN = [xiaoPang, no6tna] as const;
@@ -21,27 +21,38 @@ function seenAt(man: Man, bone: BodyBone, at: Vec3): Vec3 {
 /** The ends of his sole there. */
 const heelSeen = (man: Man, side: Side): Vec3 => seenAt(man, `foot${side}`, [BIND_JOINTS[`toes${side}`][0], 0, -0.075]);
 const ballSeen = (man: Man, side: Side): Vec3 => seenAt(man, `toes${side}`, [BIND_JOINTS[`toes${side}`][0], 0, 0.02]);
-const solesOf = () => CORNERS.map((corner) => slides(MEN[corner], [heelSeen, ballSeen]));
 
-/** How far a sole may creep before anyone sees, in metres: a man who walks scuffs his heel a little as it comes down. */
-const CREEPS = { walking: 0.025, waiting: 0.008 };
-/** Nothing about a man who has time goes faster than this, in metres a second. */
-const FASTEST = 4.5;
+/** How far a sole may creep before anyone sees, in metres: a man who runs scuffs his heel a little as it comes down. */
+const CREEPS = { running: 0.03, waiting: 0.008 };
+/** Nothing about a man who jogs goes faster than this, in metres a second: his foot on its way forward does. */
+const FASTEST = 10;
 
 const PARTS = ['front', 'back', 'hips', 'lips', 'free-hand'] as const;
 const placesOf = (corner: Corner): Vec3[] => PARTS.map((part) => MEN[corner].whereIs(part));
 const furthest = (one: readonly Vec3[], other: readonly Vec3[]): number => Math.max(...one.map((at, i) => Math.hypot(...at.map((value, axis) => value - other[i]![axis]!))));
 
+/** Where in the picture a place on the stage is, from -1 to 1 both ways. */
+function placeIn({ from, at, lens }: Shot, place: Vec3): Vector3 {
+  const camera = new PerspectiveCamera(lens, 16 / 9, 0.05, 1200);
+  camera.position.copy(from);
+  camera.lookAt(at);
+  camera.updateMatrixWorld();
+  return new Vector3(...place).project(camera);
+}
+
 /** Every man who can walk off, whichever side of the other he is on. */
 const EACH = CORNERS.flatMap((by) => FACINGS.map((facing) => ({ name: MEN[by].name, by, facing })));
 
-/** Shows as much of a breather as there is until `ends`, picture by picture, and hears of each and of whether it was a cut. */
-function show({ by, facing }: { by: Corner; facing: Facing }, ends: number, see: (time: number, isCut: boolean) => void = () => {}) {
+/** Shows as much of a breather as there is until `ends`, picture by picture. */
+function show({ by, facing }: { by: Corner; facing: Facing }, ends: number, see: (time: number, scene: BreatherScene) => void = () => {}) {
   for (const man of MEN) man.act(null);
   standUp(MEN[by], MEN[across(by)], facing, 1.5);
-  const film = new BreatherFilm(MEN);
+  const film = new BreatherScene(MEN);
   const before = CORNERS.map(placesOf);
-  for (let i = 0; i * FRAME < ends; i++) see(i * FRAME, film.follow({ by, time: i * FRAME, isBack: false }, () => SIDE));
+  for (let i = 0; i * FRAME < ends; i++) {
+    expect(film.follow({ by, time: i * FRAME, isBack: false }, () => SIDE)).toBe(false);
+    see(i * FRAME, film);
+  }
   return { film, before };
 }
 
@@ -59,25 +70,35 @@ describe.each(EACH)('$name, facing $facing, takes a breather', ({ by, facing }) 
     }
   });
 
-  it('on feet that stay where he puts them, with nobody jumping but where it cuts', () => {
-    let soles = solesOf();
+  it('on feet that stay where he puts them, with nobody jumping', () => {
+    const soles = CORNERS.map((corner) => slides(MEN[corner], [heelSeen, ballSeen]));
     let was = CORNERS.map(placesOf);
-    let [fastest, cuts] = [0, 0];
-    const slid: [number, number] = [0, 0];
-    show({ by, facing }, BREATHER.lasts, (time, isCut) => {
+    let fastest = 0;
+    show({ by, facing }, BREATHER.lasts, (time) => {
       const now = CORNERS.map(placesOf);
-      if (isCut) [soles, cuts] = [solesOf(), cuts + 1];
-      else if (time > 0) fastest = Math.max(fastest, ...CORNERS.map((corner) => furthest(now[corner]!, was[corner]!) / FRAME));
-      for (const corner of CORNERS) {
-        soles[corner]!.see();
-        slid[corner] = Math.max(slid[corner], soles[corner]!.furthest);
-      }
+      if (time > 0) fastest = Math.max(fastest, ...CORNERS.map((corner) => furthest(now[corner]!, was[corner]!) / FRAME));
+      for (const each of soles) each.see();
       was = now;
     });
-    expect(cuts).toBe(3);
-    expect(slid[by]).toBeLessThan(CREEPS.walking);
-    expect(slid[across(by)]).toBeLessThan(CREEPS.waiting);
+    expect(soles[by]!.furthest).toBeLessThan(CREEPS.running);
+    expect(soles[across(by)]!.furthest).toBeLessThan(CREEPS.waiting);
     expect(fastest).toBeLessThan(FASTEST);
+  });
+
+  it('in one shot, from the side the fight is filmed from, with both men in the picture', () => {
+    let was = SIDE;
+    const { film } = show({ by, facing }, BREATHER.lasts, (_, scene) => {
+      const { shot } = scene.now!;
+      expect(shot.from.distanceTo(was.from)).toBeLessThan(0.05);
+      expect(shot.from.z).toBeGreaterThan(4);
+      for (const man of MEN) for (const part of ['hips', 'lips'] as const) {
+        const seen = placeIn(shot, man.whereIs(part));
+        expect(Math.abs(seen.x)).toBeLessThan(0.95);
+        expect(Math.abs(seen.y)).toBeLessThan(0.95);
+      }
+      was = shot;
+    });
+    expect(film.now!.shot.from.distanceTo(SIDE.from)).toBeLessThan(0.01);
   });
 
   it('at the pillar, with his back to the camera, while the other man stays where he is', () => {
@@ -92,7 +113,7 @@ describe.each(EACH)('$name, facing $facing, takes a breather', ({ by, facing }) 
   });
 
   it('that ends at once wherever he is, and leaves nothing behind', () => {
-    for (const ends of [1.1, 3, 5.5, 8, 11]) {
+    for (const ends of [1.1, 3, 5, 7, 9]) {
       const { film, before } = show({ by, facing }, ends);
       expect(film.follow({ by, time: 0, isBack: true }, () => SIDE)).toBe(true);
       expect(film.now).toBeNull();

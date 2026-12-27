@@ -120,4 +120,4 @@ export const STEPS_BACK = { to: 1.6, takes: 0.27 };
  * A man who asks for a breather waits so long at most for a moment to take it, and both have to have stood ready for so long before he goes. It lasts so long, and any key
  * ends it from so far into it on. After it the two face each other for a moment before they fight on.
  */
-export const BREATHER = { waits: 1, settles: 0.25, lasts: 12.6, skippedFrom: 1, faces: 0.5 };
+export const BREATHER = { waits: 1, settles: 0.25, lasts: 10.6, skippedFrom: 1, faces: 0.5 };
