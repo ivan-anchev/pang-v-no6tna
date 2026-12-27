@@ -25,6 +25,8 @@ const STILL_DEEP = { most: 0.015, rounds: 14 };
 const LETS_GO = 0.07;
 /** How long a blow takes to be most of the way back in his pose once it doesn't hold them any more, in seconds. */
 const STAYS_ON = 0.05;
+/** An arm that has stopped one stays there for so much longer, in seconds: a leg presses on for a moment, and would get to what that arm has covered. */
+const COVERS = 0.13;
 /** Two blows land together if they do within so many seconds. */
 const AT_ONCE = 1 / 60;
 /** How near to where it was going to land, in metres, a blow that lands is still brought there, even if what it met first was something else. */
@@ -63,6 +65,11 @@ const ARM = /^(upperArm|forearm|wristTwist|hand)/;
 
 /** Whether both are on the same arm or the same leg. */
 const isOfOneLimb = (one: BodyBone, other: BodyBone): boolean => one.at(-1) === other.at(-1) && [LEG, ARM].some((limb) => limb.test(one) && limb.test(other));
+
+/** How long after a blow has stopped holding them the two begin to go their own ways, in seconds. */
+const lingers = ({ arm }: Landing): number => (arm ? COVERS : 0);
+/** How much of a blow is still on him, from 1 while it holds them to 0. */
+const isStillOn = ({ landing, letGoFor }: Landed): number => Math.exp(-Math.max(0, letGoFor - lingers(landing)) / STAYS_ON);
 
 const each = <T>(make: (corner: Corner) => T): [T, T] => [make(0), make(1)];
 
@@ -164,7 +171,7 @@ export class Touch {
     const landed = this.landed[corner];
     if (!landed) return null;
     const letGoFor = landed.letGoFor + (this.men[corner].isHeld ? 0 : seconds);
-    return letGoFor < SNAPS.out ? { ...landed, since: landed.since + seconds, letGoFor } : null;
+    return letGoFor < lingers(landed.landing) + SNAPS.out ? { ...landed, since: landed.since + seconds, letGoFor } : null;
   }
 
   private whereItGot(landed: Landed | null): Landed | null {
@@ -197,7 +204,7 @@ export class Touch {
     for (let round = 0; round < ROUNDS; round++) {
       for (const on of landed) {
         if (!on) continue;
-        const share = Math.exp(-on.letGoFor / STAYS_ON);
+        const share = isStillOn(on);
         if (on.letGoFor === 0) on.off = keepOn(both, on.landing, trunks);
         else letGo(both, on.landing, on.off, share);
         this.keepHisHeadInSight(on.landing, share);
@@ -260,7 +267,7 @@ export class Touch {
   /** What he strikes with just now, and how far that has got, from 0 to 1. */
   private strikesNow(corner: Corner): { bone: BodyBone | null; share: number } {
     const [landed, coming] = [this.landed[across(corner)], this.coming[corner]];
-    if (landed) return { bone: landed.landing.with.bone, share: Math.exp(-landed.letGoFor / STAYS_ON) };
+    if (landed) return { bone: landed.landing.with.bone, share: isStillOn(landed) };
     return coming ? { bone: coming.with.bone, share: broughtBy(coming.left, 'blow') } : { bone: null, share: 0 };
   }
 
