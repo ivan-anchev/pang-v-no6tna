@@ -162,6 +162,7 @@ export const SHIRT_DRAPES = {
     pulling: passingTime(6.6),
     headBack: passingTime(8.3),
   }),
+  handUpOnHisWay: [AWAY_FROM_IT.handGoingUp, AWAY_FROM_IT.handStillUp].map((pose) => awayFromIt(pose)('right')),
   turned: [facing('right', MOVES.guard)],
 };
 

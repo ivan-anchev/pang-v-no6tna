@@ -13,6 +13,23 @@ export const AWAY_FROM_IT = {
     footTurnL: [1.14397, -0.2384, 0.07454], footTurnR: [0.03195, -1.02787, 0], knees: [1, 0, 0], kick: [0, 0, 0], stickToLips: [0, 0, 0], mouth: [0, 0, 0],
     face: [-0.18636, 0.03814, 0.18636],
   },
+  /** While he still has his hand up to the other man and is on his way already. Facing right his chest turns out from under that arm, and the front of its sleeve would come open. */
+  handGoingUp: {
+    hips: [0.00247, 1.01416, -0.01724], hipsTurn: [-0.01339, -0.19062, 0.00197], torsoTurn: [0.04269, 0.24286, 0.02251], neckTurn: [0.00719, -0.03469, 0],
+    headTurn: [-0.08711, -0.08856, -0.08005], shoulderL: [0.01117, 0.01755, 0], shoulderR: [-0.0828, -0.02718, 0], wristL: [0.3064, 1.0255, 0.19339],
+    elbowL: [0.18243, -0.34814, -0.72812], knucklesL: [0.09324, -0.59086, 0.80137], backL: [0.99834, 0.04981, -0.02901], upperArmR: [1.31987, -0.38673, 1.56424],
+    forearmR: [1.4164, -1.01716, 0], handR: [0.427, -0.06409, 0], openR: [1.20695, 0, 0], footL: [0.08816, 0, 0.26797], footR: [-0.11221, 0, -0.22024],
+    footTurnL: [0.86817, -0.24266, 0.10113], footTurnR: [0.04585, -0.82266, 0], knees: [1, 0, 0], kick: [0, 0, 0], stickToLips: [0, 0, 0], mouth: [0, 0, 0],
+    face: [-0.25283, 0.01582, 0.25283],
+  },
+  handStillUp: {
+    hips: [-0.01244, 1.01706, -0.00212], hipsTurn: [0.03693, 0.00098, -0.0126], torsoTurn: [0.09654, 0.53257, 0.02249], neckTurn: [0.01826, -0.25381, 0],
+    headTurn: [-0.05705, -0.10693, -0.01323], shoulderL: [-0.00329, 0.07387, 0], shoulderR: [-0.00846, -0.08581, 0], wristL: [0.37527, 1.1954, 0.19325],
+    elbowL: [-0.08428, -0.94955, -0.86336], knucklesL: [0.39309, 0.01953, 0.91929], backL: [0.82102, 0.18609, -0.53972], upperArmR: [1.61325, -0.6515, 1.48629],
+    forearmR: [1.71081, -0.44281, 0], handR: [0.37919, 0.18715, 0], openR: [0.58531, 0, 0], footL: [0.19433, 0.18188, 0.49516], footR: [0.04312, 0, -0.46501],
+    footTurnL: [-0.10449, 0.30849, 0.01838], footTurnR: [0.73438, -1.31864, 0], knees: [1, 0, 0], kick: [0, 0, 0], stickToLips: [0, 0, 0], mouth: [0, 0, 0],
+    face: [-0.04596, 0.08498, 0.04596],
+  },
   turning: {
     hips: [0.00213, 1.0468, 0], hipsTurn: [0.05, 0.22648, 0.00213], torsoTurn: [0.11, -0.32056, -0.00298], neckTurn: [0.02, 0.206, 0], headTurn: [-0.06, 0, 0],
     shoulderL: [0, 0.08989, 0], shoulderR: [0.04646, 0.15958, 0], wristL: [0.19206, 1.24562, 0.39849], elbowL: [0.36732, -1.11268, -0.71927],
