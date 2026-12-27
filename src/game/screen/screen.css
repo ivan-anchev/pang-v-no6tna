@@ -753,7 +753,7 @@ body[data-screen='opening'] {
 }
 
 /* In front of a fight that goes on, below the bars. */
-.fight + .pause h2 {
+.fight + .pause .choices > h2 {
   font-size: calc(120 * var(--u));
 }
 
