@@ -83,6 +83,15 @@ def flat(name, peak, pitch, below, sub):
 flat('slam-xiao-pang', -1, 0.76, 2400, -6)
 flat('slam-no6tna', -2.5, 1.02, 3000, -8)
 
+# One man thrown up out of the picture: all the air his clothes can hold, and it goes away with him.
+add('hurl', -7, [[dict(of=of, start=0.01, lasts=0.3, level=0, above=130, below=3000, pitch=0.62, fade_in=0.03, fade_out=0.3), dict(of=then, start=0.01, lasts=0.3, level=-7, above=600, below=5200, pitch=0.5, late=0.15, fade_in=0.08, fade_out=0.42), dict(of='381656', start=23.42, lasts=0.26, level=-8, above=300, below=3600, pitch=0.8, fade_in=0.02, fade_out=0.2)] for of, then in [('60003', '60007'), ('60007', '60009'), ('60009', '60003')]])
+# One man swung round once: it comes past, and is gone again.
+add('whirl', -8, [[dict(of=of, start=0.01, lasts=0.29, level=0, above=90, below=1900, pitch=0.42, fade_in=0.3, fade_out=0.36), dict(of=rubs, start=start, lasts=0.4, level=-9, above=260, below=2600, pitch=0.62, fade_in=0.25, fade_out=0.3)] for of, (rubs, start) in zip(['60007', '60003', '60009'], WOOL)])
+# He is stopped in the air by a belly. It gives a long way: no smack to it, and nothing else in the game is as deep or as wide.
+add('belly', -0.5, [[weight(i, 0.34, 0, above=70, below=620, pitch=0.72), dict(of='71274', start=0.10, lasts=0.5, level=1, above=90, below=900, pitch=0.68), dict(of='133282', start=0.09, lasts=0.3, level=-3, below=800, pitch=0.7), thump(i, 0.26, 2, above=130, below=1500, pitch=0.75), dict(of=rubs, start=start, lasts=0.3, level=-13, above=300, below=2400, pitch=0.75, fade_in=0.01, fade_out=0.24), dict(of='207824', start=0.12, lasts=0.42, level=-8, below=120, pitch=0.8)] for i, (rubs, start) in enumerate(WOOL)], drive=2.6)
+# A back that slides over the paving, for as long as it does: cloth, always somewhere in the middle of a stroke, and the grain of the stone under it.
+TAKES['scrape'] = {'peak': -12, 'loops': 0.7, 'drive': 5, 'layers': [*[dict(of='411533', start=start, lasts=3.0, level=level, above=350, below=5200, pitch=0.8, fade_in=0.001, fade_out=0.001) for start, level in [(1.0, 0), (1.45, -1), (2.2, -1)]], dict(of='390858', start=0.35, lasts=1.35, level=-5, above=220, below=2600, pitch=0.36, fade_in=0.001, fade_out=0.001)]}
+
 # Trainers on paving. Xiao Pang's come down with more on them.
 add('step-no6tna', -14, [[dict(of='273113', start=start - 0.01, lasts=0.2, level=0, above=90, below=8000)] for start in [4.74, 7.85, 9.40, 11.77, 13.37, 15.73]])
 add('step-xiao-pang', -13, [[dict(of='273108', start=start - 0.01, lasts=0.2, level=0, above=70, below=6000, pitch=0.88), thump(i, 0.12, -9, below=260)] for i, start in enumerate([2.63, 3.47, 8.95, 11.85, 13.48, 14.35])])
@@ -100,9 +109,13 @@ def voice(name, peak, of, spots, **how):
 voice('effort-xiao-pang', -9, '218895', [(2.66, 0.25), (6.98, 0.27), (9.78, 0.29), (11.18, 0.16), (12.55, 0.225)], pitch=0.94)
 # One he takes on his way in and doesn't stop for: short, low, and through his teeth.
 voice('grunt-xiao-pang', -9.5, '218895', [(9.78, 0.15), (2.66, 0.14), (6.98, 0.15)], pitch=0.82, below=1700)
+# He goes round and round, and it goes on. Each groan is there in full, as the next cuts it short.
+add('groan-xiao-pang', -9, [[dict(of='166124', start=start, lasts=lasts, level=0, above=90, below=4200, pitch=0.88, fade_in=0.05, fade_out=0.2)] for start, lasts in [(0.45, 0.75), (1.15, 0.7), (2.25, 0.6)]])
 voice('pain-xiao-pang', -7, '218895', [(0.02, 0.435), (1.23, 0.335), (4.21, 0.29), (5.81, 0.315), (8.36, 0.33)], pitch=0.94)
 voice('out-xiao-pang', -5, '218894', [(10.60, 0.585), (6.17, 0.515), (4.09, 0.375)], pitch=0.82)
 voice('effort-no6tna', -9, '427972', [(2.01, 0.205), (4.45, 0.12), (5.68, 0.175), (11.74, 0.20), (13.03, 0.19), (15.37, 0.215)])
+# He comes back down from a long way up: far off at first, and then right here.
+add('yell-no6tna', -6, [[dict(of='249791', start=start, lasts=0.5, level=0, above=250, below=6500, pitch=0.95, late=0.02, fade_in=0.36, fade_out=0.08), dict(of='249791', start=start, lasts=0.4, level=-13, above=350, below=1500, pitch=0.95, fade_in=0.03, fade_out=0.2)] for start in [0.45, 0.62, 0.8]])
 voice('pain-no6tna', -7, '427972', [(0.60, 0.26), (3.27, 0.245), (6.86, 0.32), (9.25, 0.29), (10.40, 0.32), (14.25, 0.285)])
 voice('out-no6tna', -5, '396799', [(0.02, 0.99), (1.20, 0.56)], below=6000)
 TAKES['out-no6tna-3'] = {'peak': -5, 'layers': [dict(of='427972', start=6.84, lasts=0.42, level=0, above=80, pitch=0.8, fade_in=0.008, fade_out=0.12)]}

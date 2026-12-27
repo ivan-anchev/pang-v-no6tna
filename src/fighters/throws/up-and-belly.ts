@@ -31,6 +31,9 @@ const RESTS = FLOOR + BOUNCES;
 const SLIDES = 0.5;
 const STEPPED_BACK = RESTS + RISES_AFTER - AHEAD;
 
+/** From when on he can be heard to come down, before he is back in the picture, in seconds. */
+const COMES_BACK = MEETS - 0.32;
+
 /** When he who throws, and he who is thrown, is bent another way than anywhere else, for their clothes, in seconds. */
 export const BELLY_THROWS = { sinks: SUNK, hurls: LETS_GO - 0.02, looksUp: 0.7, windsUp: MEETS - 0.13, meets: MEETS + STICKS, tugs: 1.88 + STICKS };
 export const BELLY_THROWN = { hangs: LETS_GO - 0.02, drops: MEETS - 0.1, folds: MEETS + STICKS, flies: 1.72 };
@@ -198,6 +201,7 @@ export const UP_AND_BELLY: Throw = {
   heaves: SUNK,
   floor: FLOOR,
   swings: null,
+  beats: [{ is: 'lets-go', at: LETS_GO }, { is: 'comes-back', at: COMES_BACK }, { is: 'bumps', at: MEETS }, { is: 'tugs', at: BELLY_THROWS.tugs - 0.03 }],
   still: RESTS + SLIDES,
   reaches: REACHES,
   stepsBack: 0.1,

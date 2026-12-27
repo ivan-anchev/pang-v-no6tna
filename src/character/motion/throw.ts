@@ -23,6 +23,12 @@ export interface Gripping {
   until: number;
 }
 
+/**
+ * Something in a throw that can be heard: he sweeps the other's legs away, takes hold of him again, swings him round once more, lets go
+ * of him, sees him come back down from above, stops him with his belly, or tugs his own clothes straight.
+ */
+export type Beat = { is: 'sweeps' | 'takes-hold' | 'lets-go' | 'comes-back' | 'bumps' | 'tugs' } | { is: 'swings-round'; takes: number };
+
 /** What there is to know of a throw for whoever follows it, in seconds from the grab. */
 export interface ThrowCourse {
   /** When he who throws takes all the weight on himself, or puts all of his into it, and when the other's back is on the floor. */
@@ -30,6 +36,8 @@ export interface ThrowCourse {
   floor: number;
   /** From when until when he swings that one round and round him, and how far from him it reaches, in metres, if he does. */
   swings: { from: number; until: number; reaches: number } | null;
+  /** What can be heard of it on the way, and when. */
+  beats: readonly (Beat & { at: number })[];
 }
 
 /**

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Beat } from '../character/motion/throw';
 import { ROSTER } from '../fighters';
 import { CORNERS, ZONES, across, type Corner, type Force } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
@@ -17,6 +18,8 @@ const deeds = CORNERS.map((by) => ({ by, at: HERE }));
 const LIMBS = ['fist', 'leg', 'knee', 'shoulder'] as const;
 const blows = deeds.flatMap(({ by, at }) => FORCES.flatMap((force) => ZONES.map((zone) => ({ by, at, on: by === 0 ? 1 : 0, zone, force, height: 'high', way: [1, 0, 0], damage: 5, inARow: 1, held: 0.05, big: false, charged: false, special: null } as const))));
 
+const BEATS: readonly Beat[] = [...(['sweeps', 'takes-hold', 'lets-go', 'comes-back', 'bumps', 'tugs'] as const).map((is) => ({ is })), { is: 'swings-round', takes: 0.7 }];
+
 /** One of each kind of thing that can happen, for each man, each force and each part of him. A new kind has to be added before this compiles. */
 const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   entered: deeds.map((deed) => ({ what: 'entered', ...deed })),
@@ -28,6 +31,7 @@ const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   reached: deeds.map((deed) => ({ what: 'reached', ...deed })),
   grabbed: deeds.map((deed) => ({ what: 'grabbed', ...deed, on: across(deed.by) })),
   heaved: deeds.map((deed) => ({ what: 'heaved', ...deed, on: across(deed.by) })),
+  threw: deeds.flatMap((deed) => BEATS.map((beat) => ({ what: 'threw', ...deed, on: across(deed.by), beat } as const))),
   'broke-free': deeds.map((deed) => ({ what: 'broke-free', ...deed, on: across(deed.by) })),
   slammed: deeds.map((deed) => ({ what: 'slammed', ...deed, on: across(deed.by), zone: 'chest', way: [0, -1, 0], damage: 12, held: 0.12 })),
   stepped: deeds.map((deed) => ({ what: 'stepped', ...deed, foot: 'front', speed: 0.3 })),
@@ -50,12 +54,12 @@ const every = Object.entries(ALL).flatMap(([what, all]) => all.map((news) => [wh
 const [quiet, talkative] = [() => 0.999, () => 0];
 /** Nobody has recorded the calls yet, so nothing may depend on them to be heard. */
 const isCall = (sound: Cue['sound']): sound is Call => (CALLS as readonly string[]).includes(sound);
-/** The first comes with his breath, which is heard, and the second is smoke that thins out. The last is told many times a second as he slides, and has no sound of its own yet. */
+/** The first comes with his breath, which is heard, and the second is smoke that thins out. The last is told many times a second as he slides, which is one long sound. */
 const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost', 'scraped']);
 const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance).filter(({ sound }) => !isCall(sound));
 
 /** These come so often that the same one again would be noticed. */
-const OFTEN = /^(face|body|legs|guard|grab|huff|slam|winded|shove|grunt|ram|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth|rush|smoke-burst)/;
+const OFTEN = /^(face|body|legs|guard|grab|huff|slam|winded|shove|grunt|ram|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth|rush|smoke-burst|belly|hurl|whirl|yell|groan)/;
 
 describe('what is heard of a match', () => {
   /** A knockout is only called once the loser lies there. */
@@ -110,6 +114,19 @@ describe('what is heard of a match', () => {
 
   it('a hand that closes on a man sounds like what he wears, and his back on the stone like his weight', () => {
     for (const what of ['grabbed', 'slammed'] as const) expect(new Set(ALL[what].map((news) => heard(news)[0]!.sound)).size, what).toBe(2);
+  });
+
+  it('each time he is swung round quicker, the air is higher and louder, and so is his voice', () => {
+    const [slow, quick] = [0.7, 0.35].map((takes) => heard({ ...ALL.threw[0]!, beat: { is: 'swings-round', takes } })) as [Cue[], Cue[]];
+    expect(quick[0]!.level).toBeGreaterThan(slow[0]!.level);
+    for (const i of [0, 1]) expect(quick[i]!.pitch).toBeGreaterThan(slow[i]!.pitch);
+  });
+
+  it('a belly makes the music go down further than any blow, short of the last', () => {
+    const ducksOf = (news: News) => Math.min(...heard(news).map(({ ducks }) => ducks));
+    const belly = ducksOf(ALL.threw.find(({ beat }) => beat.is === 'bumps')!);
+    for (const news of [...ALL.landed, ...ALL['charge-spent'], ...ALL.slammed]) expect(belly).toBeLessThan(ducksOf(news));
+    expect(belly).toBeGreaterThan(ducksOf(ALL['knocked-out'][0]!));
   });
 
   it('a hand that goes out for a hold is only a faint swish, and nobody has to say anything for it', () => {

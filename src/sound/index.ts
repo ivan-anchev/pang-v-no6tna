@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from 'three';
-import type { Corner, Pair } from '../fight/presence';
+import { CORNERS, type Corner, type Pair } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { MatchView } from '../match/match';
 import type { Cue } from './cues';
@@ -20,6 +20,8 @@ const VARIES = 0.045;
 const SLOWS_BY = 0.55;
 /** How quickly a man stops what he was saying when he is hit, in seconds. */
 const CUT_SHORT = 0.05;
+/** How quickly a slide dies away once he lies still or is off the paving again, in seconds. */
+const SLIDES_OUT = 0.05;
 
 /** All that can be heard. It can only start once somebody has pressed something, as browsers want it, and until then says nothing. */
 export class Sound {
@@ -30,6 +32,7 @@ export class Sound {
   private readonly ear = new Ear(Math.random);
   private readonly square = new Square();
   private readonly mouths: [Playing | null, Playing | null] = [null, null];
+  private readonly slides: [Playing | null, Playing | null] = [null, null];
   private pace = 1;
 
   private constructor(private readonly takes: Takes, private readonly loops: Loops, private readonly camera: Camera) {
@@ -59,6 +62,7 @@ export class Sound {
     this.runAt(1);
     this.visit(seconds);
     for (const cue of this.ear.hear(before, seconds, [0, 0])) this.play(cue);
+    this.slide();
   }
 
   /** Lets what happens in a match be heard. `seconds` are those on the clock on the wall, and `tired` is how tired each of them is, from 0 to 1. */
@@ -66,7 +70,8 @@ export class Sound {
     this.visit(seconds);
     this.runAt(match.pace ** SLOWS_BY);
     this.turnMusic(moodOf(match));
-    for (const cue of this.ear.hear(match, seconds, tired)) this.play(cue);
+    for (const cue of this.ear.hear(match, seconds, tired, match.pace)) this.play(cue);
+    this.slide();
   }
 
   /** Everything stops where it is, until time goes by again. Only the music goes on, from further off. */
@@ -93,6 +98,22 @@ export class Sound {
     const playing = desk.play(take, cue.from, { gain: share(cue.level), pitch: cue.from === 'speakers' ? 1 : cue.pitch * this.anyPitch(), side });
     if (cue.ducks < 0) band.duck(cue.ducks);
     if (cue.from === 'stage' && cue.mouth !== undefined) this.says(cue.mouth, playing);
+  }
+
+  /** Each man's slide is one sound that goes on, louder and quieter as he is faster and slower. */
+  private slide(): void {
+    if (!this.playing) return;
+    for (const corner of CORNERS) {
+      const cue = this.ear.slides[corner];
+      if (cue?.from === 'stage') {
+        const side = this.sideOf(cue.at);
+        this.slides[corner] ??= this.playing.desk.play(this.takes.pick('scrape'), cue.from, { gain: 0, pitch: cue.pitch, side, loopsFrom: Math.random() });
+        this.slides[corner].turnTo(share(cue.level), side);
+      } else {
+        this.slides[corner]?.end(SLIDES_OUT);
+        this.slides[corner] = null;
+      }
+    }
   }
 
   /** A man has one mouth. */

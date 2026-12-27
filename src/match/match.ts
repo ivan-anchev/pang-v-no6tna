@@ -253,8 +253,9 @@ export class Match implements MatchView {
   private followHold(moved: number): void {
     if (this.hold) {
       const { by } = this.hold;
-      const { heaves, hitsTheFloor } = this.hold.pass(moved);
+      const { heaves, hitsTheFloor, beats } = this.hold.pass(moved);
       if (heaves) this.tell({ what: 'heaved', by, on: across(by), at: this.men[by].whereIs('hips') });
+      for (const beat of beats) this.tell({ what: 'threw', by, on: across(by), beat, at: this.men[beat.is === 'tugs' ? by : across(by)].whereIs('hips') });
       if (hitsTheFloor) this.slam(by);
     }
     if (this.hold && !this.hold.canBeBroken && this.men[across(this.hold.by)].isFree) this.hold = null;

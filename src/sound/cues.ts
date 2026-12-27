@@ -37,12 +37,19 @@ const [CRIES_AFTER, GRITS_AFTER] = [0.03, 0.045];
 const CHARGED = { rush: { light: -6, medium: -3, heavy: 0 }, burst: { through: 0, guarded: -7 } };
 
 /** How far the music makes room for a blow. */
-const DUCKS = { landed: { light: 0, medium: -3, heavy: -5 }, guarded: { light: 0, medium: -1.5, heavy: -2.5 }, burst: { through: -8, guarded: -4 }, slam: -7, last: -16 };
+const DUCKS = { landed: { light: 0, medium: -3, heavy: -5 }, guarded: { light: 0, medium: -1.5, heavy: -2.5 }, burst: { through: -8, guarded: -4 }, hurl: -7, belly: -12, slam: -7, last: -16 };
 
 /** A hand that goes out for a hold makes next to no sound, so that one that catches nothing is only a faint swish, in decibels. */
 const REACHES = { air: -7, cloth: -5 };
-/** A slam that ends a round rings on, so much quieter than it is as he lands, in decibels. */
-const RINGS_ON = -4;
+/** How loud a man is slammed, in decibels: less than what a belly does to him. One that ends a round rings on besides, and is the loudest of all. */
+const SLAMS = { lands: -3, ringsOn: -1 };
+
+/** How long a round takes for which the air is heard as it was cut, in seconds. A quicker one is higher, louder by so many decibels for twice as high, and drives his voice up a little too. */
+const WHIRLS = { takes: 0.7, louder: 3, voice: 0.2 };
+/** How loud a back is that slides over the paving, at `usual` metres a second. */
+const SCRAPES = { usual: 1.8 };
+/** How much louder a man draws and blows out, in decibels, when he has thrown the other one and has time for it. That is the joke, so the music waits as well. */
+const HAS_TIME = { drew: 13, smoked: 6, ducks: -14 };
 
 /** How much quieter than at the start of a fight the drum is as a man shows himself, and when he sets about it and has got there, in seconds. No6tna can be heard to flex his arm; Xiao Pang draws on his smoke. */
 const ENTERS = { drum: -6, moves: 0.3, shows: 0.85 };
@@ -79,8 +86,33 @@ export function callsOf({ how, winner }: { how: 'knockout' | 'time'; winner: Cor
   return [...ends, ...goesTo];
 }
 
-/** Something fast is loud: decibels against how loud it is at its `usual` speed. */
-const byForce = (speed: number, usual: number) => Math.max(-14, Math.min(4, 20 * Math.log10(speed / usual)));
+/** What can be heard of a throw on its way. */
+function beatOf({ by, on, at: where, beat }: Extract<Happening, { what: 'threw' }>, lips: Lips): Cue[] {
+  const here = at(where);
+  // Only one of them is ever swung round, and only the other is thrown up in the air.
+  const cries = (sound: 'groan-xiao-pang' | 'yell-no6tna', how?: Tuning) => cue(sound, { from: 'stage', at: lips(on), mouth: on }, how);
+  switch (beat.is) {
+    case 'sweeps': return [cue('swing-leg', here, { level: -2 }), cue('legs-light', here, { level: -5 })];
+    case 'takes-hold': return [cue(`grab-${MEN[on]}`, here)];
+    case 'swings-round': {
+      const higher = Math.sqrt(WHIRLS.takes / beat.takes);
+      return [cue('whirl', here, { pitch: higher, level: WHIRLS.louder * Math.log2(higher) }), cries('groan-xiao-pang', { pitch: higher ** WHIRLS.voice })];
+    }
+    case 'lets-go': return [cue('hurl', here, { ducks: DUCKS.hurl }), outOf(by, 'effort', lips)];
+    case 'comes-back': return [cries('yell-no6tna')];
+    case 'bumps': return [cue('belly', here, { ducks: DUCKS.belly }), outOf(on, 'winded', lips, { after: 0.04 })];
+    case 'tugs': return [cue(`grab-${MEN[by]}`, here, { level: -3 })];
+  }
+}
+
+/** A drag, or the smoke of it, of a man who has all the time in the world, as the other is in the air or on his back. */
+export const unhurried = (cue: Cue, what: 'drew' | 'smoked'): Cue => ({ ...cue, level: cue.level + HAS_TIME[what], ducks: HAS_TIME.ducks });
+
+/** The one sound of a man who slides over the paving there, so many metres a second fast. */
+export const scrapeOf = (corner: Corner, where: Vec3, speed: number): Cue => cue('scrape', at(where), { level: WEIGHT[MEN[corner]].level + byForce(speed, SCRAPES.usual), pitch: WEIGHT[MEN[corner]].pitch });
+
+/** Something fast is loud: decibels against how loud it is at its `usual` speed, and `most` of them. */
+const byForce = (speed: number, usual: number, most = 4) => Math.max(-14, Math.min(most, 20 * Math.log10(speed / usual)));
 
 /** One that was smoked for sounds like the next harder one. */
 const soundsLike = ({ force, charged }: { force: Force; charged: boolean }): Force => (charged ? HARDER[force] : force);
@@ -113,15 +145,16 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
     }
     case 'knocked-out': {
       const rings: From = { from: 'last-blow', at: news.at };
-      const ends = 'force' in news ? cue('last-blow', rings, { ducks: DUCKS.last }) : cue(`slam-${MEN[news.on]}`, rings, { level: RINGS_ON, ducks: DUCKS.last });
+      const ends = 'force' in news ? cue('last-blow', rings, { ducks: DUCKS.last }) : cue(`slam-${MEN[news.on]}`, rings, { level: SLAMS.ringsOn, ducks: DUCKS.last });
       return [ends, voiceOf(news.on, 'out', { after: 0.06 })];
     }
     case 'reached': return [cue('swing-light', at(news.at), { level: REACHES.air }), cue('cloth', at(news.at), { level: REACHES.cloth })];
     // It is what the held man wears that is heard, and a little of his breath.
     case 'grabbed': return [cue(`grab-${MEN[news.on]}`, at(news.at)), voiceOf(news.on, 'huff', { after: 0.04 })];
-    case 'heaved': return [voiceOf(news.by, 'effort', { level: -2 })];
+    case 'heaved': return [voiceOf(news.by, 'effort', { level: -5 })];
+    case 'threw': return beatOf(news, lips);
     case 'broke-free': return [cue('shove-off', at(news.at)), voiceOf(news.by, 'effort', { level: -6 })];
-    case 'slammed': return [cue(`slam-${MEN[news.on]}`, at(news.at), { ducks: DUCKS.slam }), voiceOf(news.on, 'winded', { after: 0.05 })];
+    case 'slammed': return [cue(`slam-${MEN[news.on]}`, at(news.at), { level: SLAMS.lands, ducks: DUCKS.slam }), voiceOf(news.on, 'winded', { after: 0.05 })];
     case 'stepped': return [cue(`step-${MEN[news.by]}`, at(news.at), { level: byForce(news.speed, 1.1) })];
     case 'jumped': return [cue('push-off', at(news.at)), voiceOf(news.by, 'effort', { level: -3 })];
     case 'came-down': {
@@ -131,11 +164,11 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
     case 'hit-the-floor': {
       const { level, pitch } = WEIGHT[MEN[news.by]];
       const isTrunk = news.zone === 'chest' || news.zone === 'belly';
-      return [cue(isTrunk ? 'fall-body' : 'fall-limb', at(news.at), { level: level + byForce(news.speed, isTrunk ? 2.2 : 2.6), pitch })];
+      return [cue(isTrunk ? 'fall-body' : 'fall-limb', at(news.at), { level: level + (isTrunk ? byForce(news.speed, 2.2, 1) : byForce(news.speed, 2.6)), pitch })];
     }
     case 'smoked': return [cue(`smoke-${MEN[news.by]}`, { from: 'stage', at: news.at, mouth: news.by })];
     case 'drew': return [cue(`draw-${MEN[news.by]}`, { from: 'stage', at: news.at, mouth: news.by })];
-    // He has it as he breathes out, which can be heard. Smoke that thins out makes no sound. A slide is told many times a second, which none of the takes can stand.
+    // He has it as he breathes out, which can be heard. Smoke that thins out makes no sound. A slide is one long sound: see `scrapeOf`.
     case 'charged': case 'charge-lost': case 'scraped': return [];
     // A drum as his name comes up, and then whatever he does.
     case 'entered': return [tell('call-fight', { level: ENTERS.drum }), cue('swing-leg', at(news.at), { level: ENTERS.drum }), cue('cloth', at(news.at), { after: ENTERS.moves }), ...(MEN[news.by] === 'no6tna' ? [voiceOf(news.by, 'effort', { after: ENTERS.shows, level: -5 })] : [])];

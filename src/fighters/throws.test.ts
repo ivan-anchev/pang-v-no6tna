@@ -53,6 +53,14 @@ describe.each(CORNERS)('%s', (_, corner: Corner) => {
       expect(apartOf(match)).toBeLessThan(FURTHEST_APART + 0.02);
     });
 
+    it('says how far he has got with it, in order, and lets go before the other man is on his back', () => {
+      const { happenings } = fight(both(GOES));
+      const beats = happenings.flatMap((news) => (news.what === 'threw' ? [news.beat.is] : []));
+      expect(beats).toEqual(corner === MEN['Xiao Pang'] ? ['lets-go', 'comes-back', 'bumps', 'tugs'] : ['sweeps', 'takes-hold', 'swings-round', 'swings-round', 'swings-round', 'lets-go']);
+      const letsGo = happenings.find((news) => news.what === 'threw' && news.beat.is === 'lets-go')!;
+      expect(letsGo.time).toBeLessThan(happenings.find(({ what }) => what === 'slammed')!.time);
+    });
+
     it('does so whichever key goes down first, if the other follows at once, and not if it takes longer', () => {
       const late = (first: 'light' | 'heavy', after: number): Script => (time) => ({ presses: isAt(time, GOES) ? [first] : isAt(time, GOES + after) ? [first === 'light' ? 'heavy' : 'light'] : [] });
       for (const first of ['light', 'heavy'] as const) {

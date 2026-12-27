@@ -16,6 +16,9 @@ const SPEAKERS_ECHO = 9;
 const HUSH = 0.02;
 const SLOWS = 0.045;
 
+/** Seconds it takes something that goes on to be as loud as it is told to be. */
+const FOLLOWS = 0.02;
+
 /** The loudest anything ever gets, as a share of full: a decibel below it. */
 const CEILING = share(-1.2);
 /** Up to here sound goes through untouched. Above, it is rounded off to stay below the ceiling. */
@@ -23,6 +26,8 @@ const STRAIGHT_TO = 0.6;
 
 /** Something that is playing. */
 export interface Playing {
+  /** From now on it is so loud, as a share of full, and comes from that side. */
+  turnTo: (gain: number, side: number) => void;
   /** Fades it out in so many seconds. */
   end: (seconds: number) => void;
 }
@@ -78,10 +83,15 @@ export class Desk {
     const rate = new GainNode(context, { gain: pitch });
     tempo.connect(rate).connect(source.playbackRate);
     const level = new GainNode(context, { gain });
-    source.connect(level).connect(new StereoPannerNode(context, { pan: side })).connect(into);
+    const from = new StereoPannerNode(context, { pan: side });
+    source.connect(level).connect(from).connect(into);
     source.addEventListener('ended', () => tempo.disconnect(rate));
     source.start(0, (loopsFrom ?? 0) * take.duration);
     return {
+      turnTo: (gain, side) => {
+        level.gain.setTargetAtTime(gain, context.currentTime, FOLLOWS);
+        from.pan.setTargetAtTime(side, context.currentTime, FOLLOWS);
+      },
       end: (seconds) => {
         level.gain.setTargetAtTime(0, context.currentTime, seconds / 3);
         source.stop(context.currentTime + seconds * 2);

@@ -1,5 +1,5 @@
 import type { Corner } from '../fight/presence';
-import type { ThrowCourse } from '../character/motion/throw';
+import type { Beat, ThrowCourse } from '../character/motion/throw';
 import { BREAKS } from './rules';
 
 /** One man has got hold of the other: from then on it goes one way, unless that one breaks it. */
@@ -13,10 +13,10 @@ export class Hold {
   }
 
   /** Lets so many seconds go by. Returns what comes of the throw in them. */
-  pass(seconds: number): { heaves: boolean; hitsTheFloor: boolean } {
+  pass(seconds: number): { heaves: boolean; hitsTheFloor: boolean; beats: readonly Beat[] } {
     const before = this.time;
     this.time += seconds;
     const comes = (at: number) => before < at && this.time >= at;
-    return { heaves: comes(this.course.heaves), hitsTheFloor: comes(this.course.floor) };
+    return { heaves: comes(this.course.heaves), hitsTheFloor: comes(this.course.floor), beats: this.course.beats.filter(({ at }) => comes(at)) };
   }
 }

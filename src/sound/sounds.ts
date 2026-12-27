@@ -18,8 +18,9 @@ export type Sound =
   | 'rush' | 'smoke-burst'
   | `swing-${'leg' | 'knee' | 'shoulder'}` | 'ram' | 'cloth'
   | `${'grab' | 'huff' | 'slam' | 'winded'}-${Man}` | 'shove-off'
+  | 'hurl' | 'whirl' | 'belly' | 'scrape'
   | `step-${Man}` | 'push-off' | 'landing' | 'fall-body' | 'fall-limb'
   | `${'effort' | 'pain' | 'out' | 'laugh' | 'breath'}-${Man}`
-  | 'grunt-xiao-pang' | 'click-xiao-pang' | `${'draw' | 'smoke'}-${Man}`
+  | 'grunt-xiao-pang' | 'groan-xiao-pang' | 'yell-no6tna' | 'click-xiao-pang' | `${'draw' | 'smoke'}-${Man}`
   | 'air' | 'town' | 'bird' | 'bell'
   | 'call-round' | 'call-fight' | 'call-knock-out';
