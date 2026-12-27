@@ -10,9 +10,9 @@ import { GUARD } from './guard';
 import { LEAPING_UP, OPENING_OUT, SPLIT } from './moves/leap';
 import { MOVES as NO6TNAS } from '../../no6tna/motion';
 import { STATURE as NO6TNAS_STATURE } from '../../no6tna/stature';
-import { throwing } from '../../throws/at-grips';
-import { FLOOR as ON_HIS_BACK, BEHIND, BESIDE, LEG_FROM_BEHIND, REAPED, SEATED } from '../../throws/leg-from-behind';
-import { FLOOR, LIFTED, ON_HIS_BELLY, ONTO_HIS_BELLY, OVER as TURNED_OVER, PULLED } from '../../throws/onto-his-belly';
+import { throwing } from '../../throws/before/at-grips';
+import { FLOOR as ON_HIS_BACK, BEHIND, BESIDE, LEG_FROM_BEHIND, REAPED, SEATED } from '../../throws/before/leg-from-behind';
+import { FLOOR, LIFTED, ON_HIS_BELLY, ONTO_HIS_BELLY, OVER as TURNED_OVER, PULLED } from '../../throws/before/onto-his-belly';
 import { STATURE } from '../stature';
 import { DRAWING } from './moves/smoke';
 import { CROUCHED, TUCKED } from './moves/stances';
@@ -63,7 +63,7 @@ function posedEitherWay<Name extends string>(name: Name, ...postures: ((facing: 
 
 /** So many seconds into the throw he does, his hand on the other man, and into the one that is done to him. */
 const throwingHim = (time: number) => (facing: Facing): Posture =>
-  throwing({ moves: MOVES, guards: 'L', stature: STATURE }, { moves: NO6TNAS, guards: 'R', stature: NO6TNAS_STATURE }, time, facing);
+  throwing({ moves: { ...MOVES, throws: ONTO_HIS_BELLY }, guards: 'L', stature: STATURE }, { moves: { ...NO6TNAS, throws: LEG_FROM_BEHIND }, guards: 'R', stature: NO6TNAS_STATURE }, time, facing);
 const thrown = (time: number) => turned(LEG_FROM_BEHIND.goesDown(0).sample(time));
 
 /** Partway through his shoulder charge. */

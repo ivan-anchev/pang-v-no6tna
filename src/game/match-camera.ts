@@ -22,6 +22,10 @@ interface Filmed {
   readonly risesTo: number;
   /** The end of him that is furthest from the other man, as when he lies on his back. */
   readonly farEnd: number;
+  /** Whether he has been taken off his feet. */
+  readonly isDown: boolean;
+  /** How far from him the other man goes as he swings him round and round, in metres: 0 when he doesn't. */
+  readonly swings: number;
   /** All of him. */
   readonly bounds: Bounds;
 }
@@ -45,6 +49,8 @@ const REACH = { least: 4.7, most: 6.9, beside: 0.95 };
 const LAGS = { along: 0.16, back: 0.18, closer: 0.7, up: 0.18, down: 0.45 };
 /** What has to fit from top to bottom: a man's height with his hair and the floor below him, in metres, up to the lower edge of the health bars, which is so far up from the middle of the picture, as a share of half its height. */
 const FITS = { man: 1.87, floor: 0.36, bars: 0.86 };
+/** How far up it goes with a man who is thrown, in metres: whoever goes higher leaves the picture, and comes back into it. */
+const THROWN_UP = 0.6;
 /** How much of that floor it gives up at most as it goes up with a jump, in metres, before it has to go further off as well. */
 const LIFTS = 0.2;
 
@@ -155,8 +161,8 @@ export class MatchCamera {
 
   /** Where along the stage it has both of them in the picture, whole, and from how far off. */
   private framing([one, other]: Pair<Filmed>): Framing {
-    const [least, most] = [Math.min(one.farEnd, other.farEnd, one.place, other.place), Math.max(one.farEnd, other.farEnd, one.place, other.place)];
-    const highest = Math.max(0, ...[one, other].flatMap(({ rise, risesTo }) => [rise, risesTo]));
+    const { least, most } = one.swings > 0 ? around(one) : other.swings > 0 ? around(other) : between(one, other);
+    const highest = Math.max(0, ...[one, other].map(({ rise, risesTo, isDown }) => (isDown ? Math.min(THROWN_UP, rise) : Math.max(rise, risesTo))));
     const wide = ((most - least) / 2 + REACH.beside) / (this.halfHeight * this.camera.aspect);
     const upToBars = (1 + FITS.bars) * this.halfHeight;
     const needs = FITS.man + FITS.floor + highest;
@@ -254,6 +260,14 @@ export class MatchCamera {
     this.recoil.push(this.camera);
   }
 }
+
+/** From one end of the two to the other along the stage. */
+const between = (one: Filmed, other: Filmed) => {
+  const ends = [one.farEnd, other.farEnd, one.place, other.place];
+  return { least: Math.min(...ends), most: Math.max(...ends) };
+};
+/** All of the round on which he swings the other man. It stays there however that one goes, or it would swing to and fro with him. */
+const around = ({ place, swings }: Filmed) => ({ least: place - swings, most: place + swings });
 
 const aroundBoth = ([{ bounds: one }, { bounds: other }]: Pair<Filmed>): Bounds => (
   { left: Math.min(one.left, other.left), right: Math.max(one.right, other.right), top: Math.max(one.top, other.top) }

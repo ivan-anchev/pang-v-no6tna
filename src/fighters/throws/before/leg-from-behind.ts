@@ -1,12 +1,12 @@
-import type { Vec3 } from '../../geometry/sdf';
-import { withHandOnChest } from '../../character/motion/reel';
-import type { Throw } from '../../character/motion/throw';
-import { flungLegs } from '../../character/motion/fall';
-import { courseThrough, createRecoil, type Key } from '../../character/motion/track';
-import type { PartialPose, Pose } from '../../character/rig/pose';
-import { GUARD } from '../no6tna/motion/guard';
-import { GUARD as XIAO_PANGS } from '../xiao-pang/motion/guard';
-import { HANGING, RISES_AFTER, downFrom, liesAndGetsUp } from '../xiao-pang/motion/moves/falls';
+import type { Vec3 } from '../../../geometry/sdf';
+import { withHandOnChest } from '../../../character/motion/reel';
+import type { Throw } from './throw';
+import { flungLegs } from '../../../character/motion/fall';
+import { courseThrough, createRecoil, type Key } from '../../../character/motion/track';
+import type { PartialPose, Pose } from '../../../character/rig/pose';
+import { GUARD } from '../../no6tna/motion/guard';
+import { GUARD as XIAO_PANGS } from '../../xiao-pang/motion/guard';
+import { HANGING, RISES_AFTER, downFrom, liesAndGetsUp } from '../../xiao-pang/motion/moves/falls';
 
 /*
  * No6tna throws Xiao Pang: he takes him by the jacket under the collar, steps in beside him, bends him back over his heels and sweeps his

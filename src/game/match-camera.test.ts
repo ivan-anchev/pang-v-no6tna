@@ -15,9 +15,11 @@ interface Man {
   rise: number;
   risesTo: number;
   farEnd: number;
+  isDown: boolean;
+  swings: number;
   bounds: { left: number; right: number; top: number };
 }
-const standing = (place: number): Man => ({ place, rise: 0, risesTo: 0, farEnd: place, bounds: { left: place - 0.35, right: place + 0.35, top: TALL } });
+const standing = (place: number): Man => ({ place, rise: 0, risesTo: 0, farEnd: place, isDown: false, swings: 0, bounds: { left: place - 0.35, right: place + 0.35, top: TALL } });
 
 const during = (phase: Phase, at = 0): MatchView => ({
   men: [] as never, phase, round: 1, clock: 40, health: [100, 0], wins: [0, 0], inARow: [0, 0], charged: [null, null], marked: false,
@@ -65,7 +67,7 @@ describe('the camera of a match', () => {
     for (let time = 0; time < 1.2; time += 1 / pictures) {
       const share = Math.min(1, Math.max(0, (time - 0.15) / 0.8));
       const place = -0.5 + 2.1 * share;
-      men[0] = { place, rise: 1.5 * 4 * share * (1 - share), risesTo: share < 1 ? 1.5 : 0, farEnd: place, bounds: standing(place).bounds };
+      men[0] = { ...standing(place), rise: 1.5 * 4 * share * (1 - share), risesTo: share < 1 ? 1.5 : 0 };
       camera.follow(men, FIGHTING, 1 / pictures);
       men.forEach(expectWhole);
     }
@@ -113,7 +115,7 @@ describe('the camera of a match', () => {
 
   it('has all of whoever has been knocked out in the picture, from when time picks up until the round is left', () => {
     for (const [winner, way] of [[0, 1], [1, -1]] as const) {
-      const [stands, lies] = [standing(-0.5 * way), { ...standing(0.6 * way), farEnd: 2.6 * way, bounds: { left: Math.min(0.75 * way, 2.6 * way), right: Math.max(0.75 * way, 2.6 * way), top: TALL } }];
+      const [stands, lies] = [standing(-0.5 * way), { ...standing(0.6 * way), farEnd: 2.6 * way, isDown: true, bounds: { left: Math.min(0.75 * way, 2.6 * way), right: Math.max(0.75 * way, 2.6 * way), top: TALL } }];
       const men: [Man, Man] = winner === 0 ? [stands, lies] : [lies, stands];
       const { camera, seen } = film(men);
       const happenings: MatchView['happenings'] = [

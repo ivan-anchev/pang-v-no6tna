@@ -5,9 +5,9 @@ import { highestAt } from '../../../character/motion/flight';
 import { nowAt } from '../../../character/motion/pace';
 import { atFullReach } from '../../../character/motion/special';
 import { addPose, type Pose, type Posture } from '../../../character/rig/pose';
-import { throwing } from '../../throws/at-grips';
-import { BEHIND, BESIDE, LEG_FROM_BEHIND, REAPED } from '../../throws/leg-from-behind';
-import { LIFTED, ON_HIS_BELLY, ONTO_HIS_BELLY, OVER as TURNED_OVER, PULLED } from '../../throws/onto-his-belly';
+import { throwing } from '../../throws/before/at-grips';
+import { BEHIND, BESIDE, LEG_FROM_BEHIND, REAPED } from '../../throws/before/leg-from-behind';
+import { LIFTED, ON_HIS_BELLY, ONTO_HIS_BELLY, OVER as TURNED_OVER, PULLED } from '../../throws/before/onto-his-belly';
 import { MOVES } from '../motion';
 import { GETS_UP, OFF_HIS_FEET } from '../motion/moves/falls';
 import { LUNGES, LUNGING_KICK } from '../motion/moves/lunging-kick';
@@ -42,7 +42,7 @@ const ON_BACK_LEG = passingTime(0);
 
 /** So many seconds into the throw he does, his hand on the other man, and into the one that is done to him. */
 const throwingHim = (time: number) => (way: Facing): Posture =>
-  throwing({ moves: MOVES, guards: 'R', stature: STATURE }, { moves: XIAO_PANGS, guards: 'L', stature: XIAO_PANGS_STATURE }, time, way);
+  throwing({ moves: { ...MOVES, throws: LEG_FROM_BEHIND }, guards: 'R', stature: STATURE }, { moves: { ...XIAO_PANGS, throws: ONTO_HIS_BELLY }, guards: 'L', stature: XIAO_PANGS_STATURE }, time, way);
 const thrown = (time: number): Pose => ONTO_HIS_BELLY.goesDown(0).sample(time);
 
 /** Partway through his lunging kick. */

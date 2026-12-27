@@ -4,7 +4,7 @@ import type { Force, Height, Limb, Presence, SpecialName, Strike, Target, Weight
 import type { Hit } from '../fight/referee';
 import { nearness, type Capsule } from '../geometry/capsule';
 import { clamp, smoothstep, type Vec3 } from '../geometry/sdf';
-import type { Fist, Holdable } from './holdable';
+import type { Fist, HeldAt, Holdable } from './holdable';
 import type { BodyPart } from './body/body-part';
 import { shutGuardOf, targetsOn, type TargetPart } from './body/targets';
 import { FACINGS, LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, type Foot } from './facing';
@@ -17,7 +17,8 @@ import { GETS_GOING } from './motion/pace';
 import type { Ending, MoveSet } from './motion/move-set';
 import { roomFor, type Blow } from './motion/range';
 import { STRAIGHT_AT_HIM } from './motion/reel';
-import { GRAB, LETTING_GO, stillHolds, type Throw, type ThrowCourse } from './motion/throw';
+import { ankleHeld } from './ankle-held';
+import { GRAB, LETTING_GO, gripIn, type GripName, type Throw, type ThrowCourse } from './motion/throw';
 import type { Hold, Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
@@ -259,6 +260,13 @@ export class Figure implements Combatant, Holdable {
     return this.stood + TOWARDS[this.faces] * (this.ahead + z) * this.rig.stature;
   }
 
+  /** How far from him the other man goes as he swings him round and round, in metres: 0 when he doesn't. */
+  get swings(): number {
+    const { swings } = this.moves.throws;
+    const time = this.doing.legs === 'throw' ? this.animator.atGripsFor! : null;
+    return swings && time !== null && time >= swings.from && time < swings.until ? swings.reaches : 0;
+  }
+
   /** What of the picture he takes up as the side camera sees him, all of him, in metres. */
   get bounds(): Bounds {
     const shapes = this.body.map(this.placing());
@@ -351,13 +359,22 @@ export class Figure implements Combatant, Holdable {
     return this.other ? Math.abs(this.other.stands - this.headsFor) - this.moves.throws.apart : Infinity;
   }
 
-  /** How far his free hand is on its way to the other man's clothes, from 0 to 1. */
+  /** How far his free hand is on its way to the other man, from 0 to 1. */
   private get holds(): number {
-    if (!this.other) return 0;
+    return this.grip?.share ?? 0;
+  }
+
+  /** What of the other man his free hand has hold of or is on its way to, and how far it is there, from 0 to 1. */
+  private get grip(): { by: GripName; share: number } | null {
+    if (this.doing.legs === 'throw') return gripIn(this.moves.throws, this.animator.atGripsFor!);
+    const share = this.other ? this.reachesForCloth : 0;
+    return share > 0 ? { by: 'chest', share } : null;
+  }
+
+  private get reachesForCloth(): number {
     const time = this.animator.atGripsFor;
     switch (this.doing.legs) {
       case 'grab': return smoothstep(0, GRAB.from, time!) * (1 - smoothstep(GRAB.until, GRAB.until + LETTING_GO, time!)) * (1 - smoothstep(CATCHES.within, CATCHES.aimsWithin, this.missesBy));
-      case 'throw': return stillHolds(this.moves.throws, time!);
       default: return 1 - smoothstep(0, SHOVED_OFF, this.shovedOffFor);
     }
   }
@@ -366,7 +383,7 @@ export class Figure implements Combatant, Holdable {
     const isThrowing = this.doing.legs === 'throw';
     if (!isThrowing && this.shovedOffFor > CLOTH.comesOut) return null;
     const time = this.animator.atGripsFor ?? 0;
-    const { letsGo } = this.moves.throws;
+    const letsGo = this.moves.throws.grips[0]!.until;
     const share = isThrowing ? smoothstep(0, CLOTH.gathers, time) * (1 - smoothstep(letsGo, letsGo + CLOTH.comesOut, time)) : 1 - smoothstep(0, CLOTH.comesOut, this.shovedOffFor);
     return share > 0 ? { at: this.rig.fist.applyMatrix4(this.toStage), share } : null;
   }
@@ -376,7 +393,8 @@ export class Figure implements Combatant, Holdable {
     return this.other?.fist ?? null;
   }
 
-  get heldAt(): { at: Vector3; out: Vector3; up: Vector3 } {
+  heldAt(by: GripName): HeldAt {
+    if (by === 'ankle') return ankleHeld(this.skeleton.guards, (bone) => this.rig.carriedBy(bone).premultiply(this.toStage));
     const { at, out } = this.moves.heldAt;
     const chest = this.rig.carriedBy('chest').premultiply(this.toStage);
     return { at: new Vector3(...at).applyMatrix4(chest), out: new Vector3(...out).transformDirection(chest), up: new Vector3(0, 1, 0).transformDirection(chest) };
@@ -715,17 +733,18 @@ export class Figure implements Combatant, Holdable {
   /** He stands as his poses have him for the way he faces, or is still on his way round to that. */
   private posture(): Posture {
     const { guards } = this.skeleton;
-    if (this.holds > 0) return { ...postureFacing(this.faces, guards, this.pose, this.moves.guard), holds: this.holding(this.other!.heldAt) };
+    if (this.holds > 0) return { ...postureFacing(this.faces, guards, this.pose, this.moves.guard), holds: this.holding(this.grip!) };
     if (this.turned < 1) return postureTurning(this.faces, guards, this.pose, this.moves.guard, this.turned, this.animator.hasEnded);
     return postureFacing(this.faces, guards, this.pose, this.moves.guard, this.animator.hasEnded);
   }
 
   /** What his free hand is on or on its way to, as his poses see it: the rig mirrors them for a man who guards with his right. */
-  private holding({ at, out, up }: Holdable['heldAt']): Hold {
+  private holding({ by, share }: { by: GripName; share: number }): Hold {
+    const { at, out, up } = this.other!.heldAt(by);
     const toHim = this.toStage.invert();
     const mirrored = this.skeleton.guards === 'R' ? -1 : 1;
     const asSeen = ({ x, y, z }: Vector3): Vec3 => [mirrored * x, y, z];
-    return { at: asSeen(at.applyMatrix4(toHim)), out: asSeen(out.transformDirection(toHim)), up: asSeen(up.transformDirection(toHim)), share: this.holds };
+    return { at: asSeen(at.applyMatrix4(toHim)), out: asSeen(out.transformDirection(toHim)), up: asSeen(up.transformDirection(toHim)), share };
   }
 
   /** How much of the way round he is, from 0 to 1. */
