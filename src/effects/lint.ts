@@ -12,7 +12,7 @@ const [DRAG, SINKS, TUMBLES] = [7, 0.12, 14];
 /** For how many seconds one is to be seen, at the least and at the most. */
 const LASTS = [0.35, 0.9] as const;
 /** How much of the sun one throws back, for its colour. */
-const CATCHES = 3.2;
+const CATCHES = 1.5;
 
 interface Fibre {
   at: Vector3;

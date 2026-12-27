@@ -32,8 +32,11 @@ const OVER = { beat: -26, tune: -20, below: 500 };
 /** While one of them is off to the pillar it makes a little room for what there is to hear of him. */
 const AWAY = { beat: -8, tune: -6 };
 
-/** On the first screen, and once a match is over. */
+/** On the first screen. */
 export const AT_REST: Mood = { loop: 'title', beat: 0, tune: 0, below: OPEN, pitch: 1 };
+
+/** Once somebody has won the match its last piece comes out into the open again, a little further back than in the fight. */
+const WON: Mood = { loop: 'match-point', beat: -2, tune: -2, below: OPEN, pitch: 1 };
 
 /** Behind the pause screen it goes on, as if from the next room. */
 export const fromNextDoor = (mood: Mood): Mood => ({ ...mood, beat: mood.beat - 9, tune: mood.tune - 7, below: 480 });
@@ -45,7 +48,7 @@ export const isAway = ({ breather }: Pick<MatchView, 'breather'>): boolean => br
 
 /** It builds as a round gets on, by the clock or by how badly one of them is doing, and is another one when somebody can win the match. */
 export function moodOf({ phase, clock, health, wins, breather }: Pick<MatchView, 'phase' | 'clock' | 'health' | 'wins' | 'breather'>): Mood {
-  if (phase.name === 'finished') return AT_REST;
+  if (phase.name === 'finished') return WON;
   if (phase.name === 'over') return { loop: null, pitch: 1, ...OVER };
   const loop = Math.max(...wins) === WINS_NEEDED - 1 ? 'match-point' : 'fight';
   if (phase.name === 'ready' || phase.name === 'entering') return { loop, pitch: 1, ...HELD_BACK };
