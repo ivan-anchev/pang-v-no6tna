@@ -17,6 +17,8 @@ const BLADE = 48;
 const TURNS = { least: -80, most: 105 };
 /** How far an elbow may be bent, in degrees from straight: nowhere else is it more than 141, and past that the sleeve is crushed in the crook of it. */
 const BEND = 141;
+/** How fast a palm may be turned over, in degrees a second. */
+const PALM = 700;
 /** He is looked at this often, in seconds. */
 const LOOKS = 1 / 60;
 
@@ -58,5 +60,20 @@ describe.each([['Xiao Pang', XIAO_PANG, NO6TNA], ['No6tna', NO6TNA, XIAO_PANG]] 
       }
       expect(wrong).toEqual([]);
     });
+  });
+});
+
+describe.each([['Xiao Pang', NO6TNA], ['No6tna', XIAO_PANG]] as const)('%s, as he is thrown', (_, { moves: { throws } }) => {
+  it('has a hand that never flips over', () => {
+    const palmAt = (time: number) => {
+      rig.apply(asWritten(throws.goesDown(0).sample(time)));
+      return rig.bones.wristTwistR.quaternion.clone();
+    };
+    const wrong: string[] = [];
+    for (let time = LOOKS; time <= throws.floor; time += LOOKS) {
+      const speed = MathUtils.radToDeg(palmAt(time - LOOKS).angleTo(palmAt(time))) / LOOKS;
+      if (speed > PALM) wrong.push(`${time.toFixed(2)} s: ${speed.toFixed(0)}`);
+    }
+    expect(wrong).toEqual([]);
   });
 });
