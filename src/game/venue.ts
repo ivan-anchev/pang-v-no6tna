@@ -6,7 +6,7 @@ import type { Lit } from '../stage/lights';
 import type { Moment } from '../stage/pace';
 import { keepPick, keptPick, type Picked } from '../stage/picked';
 import { Picture } from '../stage/picture';
-import type { Place } from '../stage/place';
+import type { Place, Take } from '../stage/place';
 import { createStage, type Stage } from '../stage/stage';
 import type { MatchCamera } from './match-camera';
 import type { Readiness } from './readiness';
@@ -39,6 +39,11 @@ export class Venue {
   /** A man has been knocked out in front of whoever watches there. */
   startle(): void {
     this.stage.startle();
+  }
+
+  /** Whoever watches there keeps clear of the men in that take, from the cut it begins with. With `null` everybody is there. */
+  keepClear(take: Take | null): void {
+    this.stage.keepClear(take);
   }
 
   /** Shows the pillar behind the men as wet as that, from 0, dry, to 1. */

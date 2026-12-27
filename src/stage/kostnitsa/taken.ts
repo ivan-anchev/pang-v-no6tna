@@ -69,7 +69,7 @@ export const LITTER = written.litter;
 export const POSTS = written.posts;
 export const FLAGPOLES = written.flags.poles.map(([right, before, high]) => new Vector3(right, high, -before!));
 
-/** Somebody on the square, or two together: where their picture hangs, where on the film its first moment is and how far apart the others are, and what they do. */
+/** Somebody on the square, or two together: where their picture hangs, where each of them stands, where on the film its first moment is and how far apart the others are, and what they do. */
 export type Person = (typeof written.people)[number];
 export const PEOPLE: readonly Person[] = written.people;
 

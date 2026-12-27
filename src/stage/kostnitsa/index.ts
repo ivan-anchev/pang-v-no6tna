@@ -31,7 +31,7 @@ export const KOSTNITSA: Place = {
     const [[floor, ...stones], surroundings, posts, people, backdrop, undergrowth] = await Promise.all([stony, loadSurroundings(renderer), createPosts(), createPeople(), createBackdrop(), createUndergrowth(key)]);
     const water = createWetStone(stones[STONES.findIndex(({ name }) => name === 'monument')]!);
     const small = [...backdrop, ...createFlags(), createPigeons(), ...undergrowth, ...people.objects];
-    return { objects: [floor, ...stones, posts, water.object, ...small], surroundings: () => surroundings, startle: people.startle, wetPillar: water.wet };
+    return { objects: [floor, ...stones, posts, water.object, ...small], surroundings: () => surroundings, startle: people.startle, keepClear: people.keepClear, wetPillar: water.wet };
   },
   // To the left a block of stone comes up 2.6 m from there, and he takes 1.8 of them, his arms above his head.
   clearBeyond: { left: 0.8, right: 1.6 },
