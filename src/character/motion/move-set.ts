@@ -49,8 +49,13 @@ export interface Leap extends Flight {
   cutShort: (distance: number, time: number, caught: boolean) => Move;
 }
 
+/** What the special key does with forward held, and alone: there a man either leaps or has a second blow. */
+type Specials =
+  | { leap: Leap; specials: { ahead: SpecialBlow; up?: undefined } }
+  | { leap?: undefined; specials: { ahead: SpecialBlow; up: SpecialBlow } };
+
 /** Everything a fighter does, in his own way. Every move starts and ends in his guard. */
-export interface MoveSet {
+export type MoveSet = Specials & {
   guard: Pose;
   crouched: Pose;
   /** His guard shut, for a blow that is coming: on his feet, and down in a crouch. */
@@ -64,10 +69,6 @@ export interface MoveSet {
   dash: Record<'forward' | 'back', Step>;
   jump: Flight;
   over: Vault;
-  /** What the special key alone does, for a man who leaps. */
-  leap?: Leap;
-  /** What it does with forward held, and what the key alone does for a man who doesn't leap. */
-  specials: { ahead: SpecialBlow; up?: SpecialBlow };
   acts: Record<Exclude<ActName, Special>, Combination>;
   /** His heavy with a drag of smoke behind it: it lands when and where the other one does, with more of him in it and a longer way through. */
   charged: Act;

@@ -6,7 +6,7 @@ import { XIAO_PANG } from './xiao-pang';
 /** Someone who can be picked. */
 export interface Contender extends Pick<FighterDefinition<never>, 'name' | 'title' | 'trick'> {
   /** What the controls call what only he has: with the special key alone, and with forward held as well. */
-  specials: { up: string | undefined; ahead: string };
+  specials: { up: string; ahead: string };
   /** Which way he faces from his side of the stage. */
   faces: Facing;
   create: (renderer: WebGPURenderer) => Promise<Fighter>;
@@ -19,7 +19,7 @@ export const sameCast = (one: readonly Contender[], other: readonly Contender[])
 
 function contender<Parts>(definition: FighterDefinition<Parts>, faces: Facing): Contender {
   const { name, title, trick, moves } = definition;
-  return { name, title, trick, specials: { up: (moves.leap ?? moves.specials.up)?.called, ahead: moves.specials.ahead.called }, faces, create: (renderer) => createFighter(renderer, definition) };
+  return { name, title, trick, specials: { up: moves.leap ? moves.leap.called : moves.specials.up.called, ahead: moves.specials.ahead.called }, faces, create: (renderer) => createFighter(renderer, definition) };
 }
 
 /** The first one is there when nobody has been picked, and has the left side of the stage. */
