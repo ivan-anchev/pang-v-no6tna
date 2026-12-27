@@ -229,16 +229,18 @@ export class Game {
   private play(seconds: number): void {
     // A blow that holds them stops their moves, but they still give way to it, and their hair and clothes have to go along.
     let [passed, moved] = [0, 0];
+    this.arena.letFightGoOn();
     for (let steps = this.steps.take(seconds); steps > 0; steps--) {
       passed += STEP * this.match.pace;
       moved += this.match.step();
     }
     if (this.shownRound !== this.match.round) this.takePlaces();
     this.showBreather(seconds);
-    this.arena.show(passed);
-    this.arena.showFight(this.match, moved, seconds * this.match.pace);
+    // The camera goes by where the fight has them.
     if (this.breather.now) this.camera.film(this.breather.now.shot);
     else this.camera.follow(this.figures, this.match, seconds);
+    this.arena.show(passed);
+    this.arena.showFight(this.match, moved, seconds * this.match.pace);
     this.fight.show(this.match, seconds);
     this.sound.follow(this.match, seconds, this.arena.tired);
     this.screen.darken(this.darkness());

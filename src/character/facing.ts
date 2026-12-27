@@ -24,6 +24,9 @@ export function builtFor(facing: Facing, { guards, stature }: { guards: Side; st
   return { stature, side: mirrored === switched ? 1 : -1, switched };
 }
 
+/** The side of him that the side camera is on. */
+export const NEAR_SIDE: Record<Facing, Side> = { left: 'L', right: 'R' };
+
 /** His two feet, by which of them that is. */
 export const FEET = ['front', 'back'] as const;
 export type Foot = (typeof FEET)[number];

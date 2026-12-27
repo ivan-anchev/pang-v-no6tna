@@ -114,7 +114,7 @@ function fist(rig: Rig, side: Side): BodyPart[] {
   ];
 }
 
-const across = (side: Side): Side => (side === 'L' ? 'R' : 'L');
+export const across = (side: Side): Side => (side === 'L' ? 'R' : 'L');
 
 /** What he throws one of the blows only he has with, facing that way: the parts that can land, and all of what goes in behind them. The leg is the one behind him, and the shoulder that of the hand he doesn't guard with. */
 export function limbOf(limb: Limb, body: readonly BodyPart[], facing: Facing, guards: Side): Pick<Blows, 'parts' | 'limb'> {

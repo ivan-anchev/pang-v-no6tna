@@ -31,6 +31,9 @@ const fistOf = (side: Side): BodyPart => {
   return { bone: `hand${side}`, from: wrist, to: add(wrist, scale(bindHandFrame(side).out.toArray(), FIST.long)), fromRadius: FIST.thick, toRadius: FIST.thick };
 };
 
+/** Both his hands, closed. */
+export const handsOf = (): BodyPart[] => SIDES.map(fistOf);
+
 /** What he shuts in front of him: both arms, from his elbows to his knuckles. They are too close together for anything to get through between them. */
 export function shutGuardOf(body: readonly BodyPart[]): TargetPart[] {
   const arms = SIDES.flatMap((side) => [...body.filter(({ bone }) => bone === `forearm${side}` || bone === `wristTwist${side}`), fistOf(side)]);
