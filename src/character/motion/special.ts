@@ -1,6 +1,7 @@
 import type { Height, Limb, SpecialName } from '../../fight/presence';
 import { nothingFor, stepsInto, type Act, type Footwork } from './act';
-import { atTempo, stridesAtPace, type Tempo } from './pace';
+import type { Pose } from '../rig/pose';
+import { atTempo, nowAt, stridesAtPace, type Tempo } from './pace';
 import type { StrikeWindow } from './strike-window';
 
 /** The two ways to ask for a blow no other fighter has: with the key alone he goes up, and with forward held as well he goes ahead. */
@@ -27,6 +28,12 @@ export interface SpecialBlow {
 export interface SpecialTempo extends Tempo {
   goes: number;
   strikesFrom: number;
+}
+
+/** How he is partway through one that takes him as far as it can, by when that moment was drawn. */
+export function atFullReach({ act }: SpecialBlow, { pace }: Tempo, drawn: number): Pose {
+  const { create, reach } = act.footwork!.standing!;
+  return create(reach.free).sample(nowAt(pace, drawn));
 }
 
 /** A blow that all of him throws, on his feet even when he was down in a crouch and never in the air. His legs see it through, and `create` has everything he does, drawn `over` so many seconds. */
