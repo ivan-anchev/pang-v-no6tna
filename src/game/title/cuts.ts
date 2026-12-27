@@ -18,6 +18,8 @@ export interface Cut {
 
 /** Where they stand before a fight. */
 const FACING: Pair<number> = [-STARTS_AT, STARTS_AT];
+/** And where they stand in a shot of both, near enough to each other for the title to have the left of the picture to itself. */
+const NEAR_EACH_OTHER: Pair<number> = [-0.6, 0.6];
 /** Where one stands who isn't in the picture. */
 const AWAY = 3.8;
 
@@ -51,32 +53,32 @@ export const towerAt = (time: number): Shot => towardsTheClock(1 - (1 + time / S
 
 const TOWER: Cut = { lasts: 4.6, places: [AWAY - 0.8, AWAY], shot: towerAt };
 
-/** Down to the two who stand about in the square, from between them, as it is only from there that both their faces are to be seen. */
+/** Down to the two who stand about in the square, from between them, as it is only from there that both their faces are to be seen. Here and in all that follows they are to the right of the title. */
 const SQUARE: Cut = {
   lasts: 5.4,
-  places: FACING,
-  shot: onRails(5.4, { from: [0.3, 1.5, 3.1], at: [0, 1.38, 0] }, { from: [-0.05, 1.42, 2.55], at: [0, 1.36, 0] }, { lens: [37, 36], aperture: 0.012 }),
+  places: NEAR_EACH_OTHER,
+  shot: onRails(5.4, { from: [0.3, 1.5, 3.7], at: [-0.86, 1.34, 0] }, { from: [-0.05, 1.42, 3.4], at: [-0.86, 1.34, 0] }, { lens: [36, 36], aperture: 0.012 }),
 };
 
 /** Along the paving, from the one's trainers to the other man. */
 const PAVING: Cut = {
   lasts: 4,
-  places: FACING,
+  places: NEAR_EACH_OTHER,
   shot: (time) => {
     const share = Math.min(1, Math.max(0, (time - 1.1) / 1.1));
-    const sharpAt = new Vector3(-STARTS_AT, 0.1, 0.1).lerp(new Vector3(STARTS_AT, 1, 0), share * share * (3 - 2 * share));
-    return { ...onRails(4, { from: [-2.35, 0.13, 1.75], at: [0.4, 0.74, 0] }, { from: [-2.05, 0.13, 1.95], at: [0.5, 0.87, 0] }, { lens: [32, 31], aperture: 0.03 })(time), sharpAt };
+    const sharpAt = new Vector3(NEAR_EACH_OTHER[1], 0.1, 0.1).lerp(new Vector3(NEAR_EACH_OTHER[0], 1, 0), share * share * (3 - 2 * share));
+    return { ...onRails(4, { from: [2.45, 0.13, 1.85], at: [-0.95, 0.76, 0] }, { from: [2.15, 0.13, 2.05], at: [-0.93, 0.86, 0] }, { lens: [36, 35], aperture: 0.03 })(time), sharpAt };
   },
 };
 
-/** Close past each of them. */
+/** Close past each of them. However he turns or lifts his hand meanwhile, his shoulder stays below the title and his elbow to the right of it. */
 const PASTS: Pair<Cut> = [
-  { lasts: 4, places: FACING, shot: onHisFace(0, onRails(4, { from: [-0.3, 1.62, 1.12], at: [-0.86, 1.6, 0] }, { from: [-0.02, 1.58, 0.86], at: [-0.86, 1.6, 0] }, { lens: [21, 21], aperture: 0.028 })) },
-  { lasts: 4, places: FACING, shot: onHisFace(1, onRails(4, { from: [0.3, 1.64, 1.12], at: [0.86, 1.62, 0] }, { from: [0.02, 1.6, 0.86], at: [0.86, 1.62, 0] }, { lens: [21, 21], aperture: 0.028 })) },
+  { lasts: 4, places: FACING, shot: onHisFace(0, onRails(4, { from: [-0.22, 1.8, 1.22], at: [-1.22, 1.73, 0] }, { from: [0.09, 1.8, 0.93], at: [-1.25, 1.73, 0] }, { lens: [16.8, 16.8], aperture: 0.028 })) },
+  { lasts: 4, places: FACING, shot: onHisFace(1, onRails(4, { from: [0.04, 1.6, 1.63], at: [0.68, 1.57, 0] }, { from: [-0.37, 1.6, 1.26], at: [0.61, 1.57, 0] }, { lens: [24.5, 24.5], aperture: 0.028 })) },
 ];
 
-/** What is seen before anybody has picked anything. */
-export const OPENING: readonly Cut[] = [TOWER, SQUARE, PAVING, ...PASTS];
+/** What is seen before anybody has picked anything. The other one is the first up close, as the paving has just led to the one. */
+export const OPENING: readonly Cut[] = [TOWER, SQUARE, PAVING, PASTS[1], PASTS[0]];
 
 /** Both of them from below, on the right, for whatever there is to read on the left. It never ends. */
 export const BOTH: Cut = {
