@@ -30,7 +30,7 @@ const STEPPED_BACK = 1.38;
  */
 
 /** A step in with his free arm out for the jacket. */
-const REACHES: Pose = { ...GUARD, hips: [0, 0.93, 0.05], hipsTurn: [0.04, -0.2, 0], torsoTurn: [0.874, 1.086, 0.088], shoulderR: [-0.178, -0.077, 0], upperArmR: [2.233, -0.406, 0.5], forearmR: [0.6, 0, 0], face: [0.6, 0, 0], neckTurn: [0.094, 0.444, -0.022], wristL: [0.751, 1.392, 0.088], elbowL: [1.996, -0.346, 0.132] };
+const REACHES: Pose = { ...GUARD, hips: [0, 0.93, 0.05], hipsTurn: [0.04, -0.2, 0], torsoTurn: [0.874, 1.086, 0.088], shoulderR: [-0.178, -0.077, 0], upperArmR: [2.233, -0.406, 0.5], forearmR: [0.6, 0, 0], face: [0.6, 0, 0], neckTurn: [0.094, 0.444, -0.022], wristL: [0.45, 1.3, 0.3], elbowL: [0.6, -1, 0] };
 
 const THROWS: readonly Key[] = [
   { time: 0.08, pose: { elbowL: [0.222, -1.181, 0.461], footL: [0.333, 0.014, 0.551] } },

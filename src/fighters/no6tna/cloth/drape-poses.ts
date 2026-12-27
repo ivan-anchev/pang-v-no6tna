@@ -115,7 +115,7 @@ export const SHIRT_DRAPES = {
     }),
     /** His hand on its way to the other man, who isn't there. */
     reachingForHim: LEG_FROM_BEHIND.reaches,
-    takingHold: throwingHim(0),
+    /** Not as he takes hold: bent that far over the arm that does it, his shirt would be crushed in his armpit, and he is past it in three pictures. */
     steppingIn: throwingHim(BESIDE / 3),
     besideHim: throwingHim(BESIDE),
     behindHim: throwingHim(BEHIND),
