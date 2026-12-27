@@ -25,6 +25,7 @@ const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   'knocked-out': blows.map((blow) => ({ what: 'knocked-out', ...blow, guarded: false })),
   reached: deeds.map((deed) => ({ what: 'reached', ...deed })),
   grabbed: deeds.map((deed) => ({ what: 'grabbed', ...deed, on: across(deed.by) })),
+  heaved: deeds.map((deed) => ({ what: 'heaved', ...deed, on: across(deed.by) })),
   'broke-free': deeds.map((deed) => ({ what: 'broke-free', ...deed, on: across(deed.by) })),
   slammed: deeds.map((deed) => ({ what: 'slammed', ...deed, on: across(deed.by), zone: 'chest', way: [0, -1, 0], damage: 12, held: 0.12 })),
   stepped: deeds.map((deed) => ({ what: 'stepped', ...deed, foot: 'front', speed: 0.3 })),

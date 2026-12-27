@@ -114,6 +114,7 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
     case 'reached': return [cue('swing-light', at(news.at), { level: REACHES.air }), cue('cloth', at(news.at), { level: REACHES.cloth })];
     // It is what the held man wears that is heard, and a little of his breath.
     case 'grabbed': return [cue(`grab-${MEN[news.on]}`, at(news.at)), voiceOf(news.on, 'huff', { after: 0.04 })];
+    case 'heaved': return [voiceOf(news.by, 'effort', { level: -2 })];
     case 'broke-free': return [cue('shove-off', at(news.at)), voiceOf(news.by, 'effort', { level: -6 })];
     case 'slammed': return [cue(`slam-${MEN[news.on]}`, at(news.at), { ducks: DUCKS.slam }), voiceOf(news.on, 'winded', { after: 0.05 })];
     case 'stepped': return [cue(`step-${MEN[news.by]}`, at(news.at), { level: byForce(news.speed, 1.1) })];
