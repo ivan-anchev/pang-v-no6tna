@@ -68,8 +68,8 @@ describe.each(BOTH)('a blow of %s', (name) => {
     expect(sinking([['light', 0.2]], true).him).toBeLessThan(0.13);
   });
 
-  it('that is a light, on the move or not, lands whenever it seems to touch him', { timeout: 90_000 }, () => {
-    for (const goes of [undefined, 'towards'] as const) for (const side of FACINGS) for (const walk of HIS_WAYS) for (let apart = 1.12; apart < 2.2; apart += 0.12) {
+  it.each(HIS_WAYS.map((walk) => [walk ?? 'nowhere', walk] as const))('that is a light, on the move or not, lands whenever it seems to touch him, who walks %s', { timeout: 90_000 }, (_, walk) => {
+    for (const goes of [undefined, 'towards'] as const) for (const side of FACINGS) for (let apart = 1.12; apart < 2.2; apart += 0.12) {
       const { match, me, him } = set((time) => ({ walk: goes, presses: pressing([['light', 0.15], ['light', 0.45], ['light', 0.75]], time) }), walk, apart, side);
       const nearest = new Map<number, { air: number; landed: boolean }>();
       letPass(match, 1.2, () => {

@@ -7,7 +7,7 @@ import { clamp, smoothstep, type Vec3 } from '../geometry/sdf';
 import type { Fist, HeldAt, Holdable } from './holdable';
 import type { BodyPart } from './body/body-part';
 import { shutGuardOf, targetsOn, type TargetPart } from './body/targets';
-import { FACINGS, LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, type Foot } from './facing';
+import { FACINGS, LEADING_FOOT, TOWARDS, opposite, postureAway, postureFacing, type Facing, type Foot } from './facing';
 import { Lungs, drawsOn } from './lungs';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
@@ -258,7 +258,7 @@ export class Figure implements Combatant, Holdable {
     const { stature, guards } = this.skeleton;
     const [mirrored, switched] = [guards === 'R', LEADING_FOOT[this.faces] !== guards];
     return {
-      pose: this.animator.pose(), at: { along: this.stood + TOWARDS[this.faces] * this.ahead * stature, near: 0, up: 0, heading: headingAt(this.faces, 1) }, build: { stature, side: mirrored === switched ? 1 : -1 },
+      pose: this.animator.pose(), at: { along: this.stood + TOWARDS[this.faces] * this.ahead * stature, near: 0, up: 0, heading: headingAt(this.faces, 1) }, build: { stature, side: mirrored === switched ? 1 : -1, switched },
       guard: this.moves.guard, moves: this.moves.breather,
     };
   }
@@ -792,7 +792,7 @@ export class Figure implements Combatant, Holdable {
   /** He stands as his poses have him for the way he faces, or is still on his way round to that. */
   private posture(): Posture {
     const { guards } = this.skeleton;
-    if (this.acting) return postureFacing(this.faces, guards, this.pose, this.moves.guard, this.acting.easily);
+    if (this.acting) return postureAway(this.faces, guards, this.pose, this.moves.guard, this.acting.easily);
     if (this.holds > 0) return { ...postureFacing(this.faces, guards, this.pose, this.moves.guard), holds: this.holding(this.grip!) };
     if (this.turned < 1) return postureTurning(this.faces, guards, this.pose, this.moves.guard, this.turned, this.animator.hasEnded);
     return postureFacing(this.faces, guards, this.pose, this.moves.guard, this.animator.hasEnded);

@@ -10,6 +10,7 @@ import type { Shot } from '../shot';
 import { PILLAR } from '../../stage/kostnitsa/pillar';
 import { HEARD, goesAndComesBack, waits, wetBy, type Act } from './acting';
 import { shotOf } from './shot';
+import { SPELLING } from './spelling';
 
 /** Where he stands at the pillar behind them, in metres: right up to it, and to one side, so that some of it is to be seen past him. */
 const THERE = { along: 2.6, near: PILLAR.face(2.6) + 0.45 };
@@ -29,7 +30,7 @@ interface Showing {
  * It only shows. The fight has stopped, both men are where they were in it, and that is where they are again once this is over.
  */
 export class BreatherScene {
-  /** What the men do in it that can be heard, for whoever listens. */
+  /** What there is of it that can be heard, for whoever listens. */
   readonly happenings: Happening[] = [];
   /** How wet the pillar is by now, from 0 to 1. It stays so for the rest of the match. */
   wet = 0;
@@ -53,6 +54,7 @@ export class BreatherScene {
     for (const corner of CORNERS) this.men[corner].act(acts[corner](time));
     for (const witness of witnesses) for (const news of witness.watch(time - before)) this.happenings.push({ time, ...news });
     this.hearAtThePillar(breather.by, before, time);
+    for (const { says, lands } of SPELLING) if (before < lands && lands <= time) this.happenings.push({ time, what: 'spelled', says });
     return false;
   }
 

@@ -46,6 +46,7 @@ const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   'breather-asked': deeds.map((deed) => ({ what: 'breather-asked', ...deed })),
   'breather-over': deeds.map((deed) => ({ what: 'breather-over', ...deed })),
   'at-the-pillar': deeds.flatMap((deed) => (['begins', 'sighs', 'ends', 'zips'] as const).map((does) => ({ what: 'at-the-pillar', ...deed, does } as const))),
+  spelled: (['4', '.', 'п', 'х'] as const).map((says) => ({ what: 'spelled', says })),
   'round-called': [1, 2, 3, 4, 5].map((round) => ({ what: 'round-called', round })),
   'fight-called': [{ what: 'fight-called', round: 1 }],
   'round-over': [0, 1, null].flatMap((winner) => (['knockout', 'time'] as const).map((how) => ({ what: 'round-over', round: 1, how, winner: winner as Corner | null } as const))),
@@ -59,7 +60,7 @@ const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost', 'sc
 const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance);
 
 /** These come so often that the same one again would be noticed. */
-const OFTEN = /^(face|body|legs|guard|grab|huff|slam|winded|shove|grunt|ram|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth|rush|smoke-burst|belly|hurl|whirl|yell|groan)/;
+const OFTEN = /^(face|body|legs|guard|grab|huff|slam|winded|shove|grunt|ram|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth|rush|smoke-burst|belly|hurl|whirl|yell|groan|stamp|tick)/;
 
 describe('what is heard of a match', () => {
   /** A knockout is only called once the loser lies there. */
@@ -153,6 +154,17 @@ describe('what is heard of a match', () => {
     const [slow] = heard({ ...ALL.stepped[0]!, speed: 0.5 });
     const [fast] = heard({ ...ALL.stepped[0]!, speed: 1.5 });
     expect(fast!.level).toBeGreaterThan(slow!.level + 5);
+  });
+
+  it('each letter of the secret is stamped down harder and lower than the last, the dots only tick, and the music stays back for all of it', () => {
+    const [four, dot, pe, ha] = ALL.spelled.map((news) => heard(news)[0]!) as [Cue, Cue, Cue, Cue];
+    for (const [lighter, heavier] of [[four, pe], [pe, ha]] as const) {
+      expect(heavier.level).toBeGreaterThan(lighter.level);
+      expect(heavier.pitch).toBeLessThan(lighter.pitch);
+      expect(heavier.ducks).toBeLessThan(lighter.ducks);
+    }
+    expect([four, dot, pe, ha].map(({ sound }) => sound)).toEqual(['stamp', 'tick', 'stamp', 'stamp']);
+    for (const { from, after, ducks } of [four, dot, pe, ha]) expect({ from, after, givesWay: ducks <= -6 }).toEqual({ from: 'screen', after: 0, givesWay: true });
   });
 
   it('a man at the pillar sighs in his own voice, and everything else that is heard of him there has been cut', () => {
