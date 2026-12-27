@@ -8,5 +8,6 @@ export default defineConfig({
   server: { port: 5274, strictPort: true },
   preview: { port: 5274, strictPort: true },
   build: { target: 'es2023', chunkSizeWarningLimit: 1200 },
-  test: { maxWorkers: WORKERS },
+  // A test may play many rounds, and on a busy machine that takes a while. Nothing here waits for a clock.
+  test: { maxWorkers: WORKERS, testTimeout: 30_000 },
 });

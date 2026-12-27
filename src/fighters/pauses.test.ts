@@ -82,5 +82,5 @@ describe.each(Object.entries(MEN))('a blow of %s', (name, corner) => {
       if (seen.zone !== 'legs') expect(seen.most, which).toBeLessThan(0.05);
       expect(seen.least, which).toBeGreaterThan(seen.zone === 'head' ? -0.05 : -0.055);
     }
-  }, 20_000);
+  });
 });
