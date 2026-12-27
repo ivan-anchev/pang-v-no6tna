@@ -30,6 +30,8 @@ const IN_HIS_TRUNK = /^(hips|spine|belly|chest|clavicle)/;
 
 /** Up to one height off the floor the ball of a foot stands on it, and from the other on that foot goes with the rest of him, in metres. */
 const STANDS = { full: 0.03, none: 0.22 };
+/** No more than so much of that changes in a second, or he would jerk: radians for his trunk, his thighs, the rest of his limbs and what bends in them, and metres for all of him. */
+const CHANGES = { trunk: 8, thighs: 30, limbs: 34, bends: 34, goes: 4 };
 /** A foot that stands doesn't slide, but it can stand a little further towards the camera or away from it, where the other man's is: how readily, and how far at the most, in metres. */
 const MAKES_ROOM = { by: 0.4, most: 0.09 };
 /** How much of his leg he can stretch at the most. */
@@ -48,8 +50,10 @@ interface Joint {
   /** How the pose has it turned against that, and how much further it is turned here. */
   posed: Quaternion;
   turned: Quaternion;
-  /** About what it bends, if it only does that, how far the pose has it bent, and how much further it is here. */
-  hinge: { axis: Vector3; posed: number; more: number } | null;
+  /** The same in the last picture. */
+  wasTurned: Quaternion;
+  /** About what it bends, if it only does that, how far the pose has it bent, and how much further it is here, and was in the last picture. */
+  hinge: { axis: Vector3; posed: number; more: number; was: number } | null;
   /** Where it is on the stage, and how it is turned there. */
   at: Vector3;
   faces: Quaternion;
@@ -74,6 +78,12 @@ interface Lever {
 /** How many units of a push take something so far, in metres, when each takes it `gives` metres: none if nothing gives at all. */
 export const unitsFor = (far: number, gives: number): number => (gives > 1e-9 ? far / gives : 0);
 
+/** What the trunk of a man does for a push somewhere on him: how readily it gives, next to his arms and legs, and what share of as far as it can go it goes for that. */
+export interface Trunk {
+  gives: number;
+  goes: number;
+}
+
 /** A place on him: fixed to a bone, in the bind pose. */
 export interface Spot {
   bone: BodyBone;
@@ -86,6 +96,7 @@ export class TouchedBody {
   private readonly standing: Record<Side, Standing> = { L: standingStill(), R: standingStill() };
   /** How far all of him has been moved, in metres on the stage. */
   private readonly shift = new Vector3();
+  private readonly wasShifted = new Vector3();
   /** How the space he moves about in is turned on the stage, and where the pose has his hips. */
   private readonly heading = new Quaternion();
   private readonly hips = new Vector3();
@@ -103,7 +114,7 @@ export class TouchedBody {
       const hangsFrom = parent ? this.joints.get(parent)! : null;
       const offset = new Vector3(...BIND_JOINTS[bone]);
       if (parent) offset.sub(new Vector3(...BIND_JOINTS[parent])).multiplyScalar(this.stature);
-      this.joints.set(bone, { bone, hangsFrom, offset, posed: new Quaternion(), turned: new Quaternion(), hinge: BENDS[bone] ? { axis: hingeOf(bone), posed: 0, more: 0 } : null, at: new Vector3(), faces: new Quaternion() });
+      this.joints.set(bone, { bone, hangsFrom, offset, posed: new Quaternion(), turned: new Quaternion(), wasTurned: new Quaternion(), hinge: BENDS[bone] ? { axis: hingeOf(bone), posed: 0, more: 0, was: 0 } : null, at: new Vector3(), faces: new Quaternion() });
     }
     this.inOrder = [...this.joints.values()];
   }
@@ -158,6 +169,26 @@ export class TouchedBody {
       turned.identity();
       if (hinge) hinge.more = 0;
     }
+  }
+
+  /** How far he is out of the pose now is how far he was in the last picture. */
+  remember(): void {
+    this.wasShifted.copy(this.shift);
+    for (const { turned, wasTurned, hinge } of this.inOrder) {
+      wasTurned.copy(turned);
+      if (hinge) hinge.was = hinge.more;
+    }
+  }
+
+  /** Has none of how far he is out of the pose change faster than a body does in so many seconds. */
+  ease(seconds: number): void {
+    this.shift.sub(this.wasShifted).clampLength(0, CHANGES.goes * seconds).add(this.wasShifted);
+    for (const { bone, turned, wasTurned, hinge } of this.inOrder) {
+      const most = CHANGES[IN_HIS_TRUNK.test(bone) ? 'trunk' : bone.startsWith('thigh') ? 'thighs' : 'limbs'] * seconds;
+      turned.copy(wasTurned.rotateTowards(turned, most));
+      if (hinge) hinge.more = hinge.was + clamp(hinge.more - hinge.was, -CHANGES.bends * seconds, CHANGES.bends * seconds);
+    }
+    this.place();
   }
 
   /** Lets him go back towards the pose, `share` of the way. */
@@ -265,8 +296,8 @@ export class TouchedBody {
     return new Vector3(...at).sub(BIND[joint.bone]).multiplyScalar(this.scaleOf(joint)).applyQuaternion(joint.faces).add(joint.at);
   }
 
-  /** How far a push of one unit, at `at` on that bone and going `way`, takes that place. `push` does it. His head, arms and legs give as they do, and the rest of him only `trunk` as much. */
-  yieldsTo(bone: BodyBone, at: Vector3, way: Vector3, trunk = 1): number {
+  /** How far a push of one unit, at `at` on that bone and going `way`, takes that place. `push` does it. His head, arms and legs give as they do, and the rest of him as his `trunk` is to. */
+  yieldsTo(bone: BodyBone, at: Vector3, way: Vector3, trunk: Trunk): number {
     this.levers = [];
     let gives = 0;
     const lever = (joint: Lever['joint'], by: Vector3, how: number): void => {
@@ -283,7 +314,8 @@ export class TouchedBody {
       const arm = at.clone().sub(joint.at);
       const by = arm.cross(way);
       const bends = BENDS[joint.bone];
-      const free = (IN_HIS_TRUNK.test(joint.bone) || this.isBraced(joint.bone) ? trunk : 1) * (joint.bone.startsWith('thigh') ? 1 : 1 - firmly);
+      const isTrunk = IN_HIS_TRUNK.test(joint.bone) || this.isBraced(joint.bone);
+      const free = (isTrunk ? trunk.gives : 1) * (joint.bone.startsWith('thigh') ? 1 : 1 - firmly);
       if (bends) {
         const axis = joint.hinge!.axis.clone().applyQuaternion(joint.hangsFrom!.faces);
         const more = by.dot(axis);
@@ -295,15 +327,16 @@ export class TouchedBody {
           by.lerp(down.multiplyScalar(by.dot(down)), firmly);
         }
         if (!side) by.multiplyScalar(through);
-        lever(joint, by, canTurn(joint, by) ? (GIVES[joint.bone]?.by ?? 0) * free : 0);
+        lever(joint, by, canTurn(joint, by, isTrunk ? trunk.goes : 1) ? (GIVES[joint.bone]?.by ?? 0) * free : 0);
       }
     }
     const stands = /^(shin|foot|toes)/.test(bone) ? this.standing[bone.at(-1) as Side] : null;
     if (stands) lever(stands, new Vector3(0, 0, way.z), MAKES_ROOM.by * stands.firmly * this.downTheLeg(bone.at(-1) as Side, at));
     const { firmly } = this.standing.L.firmly > this.standing.R.firmly ? this.standing.L : this.standing.R;
     const [level, up] = [GOES.aloft + (GOES.level - GOES.aloft) * firmly, GOES.aloft + (GOES.up - GOES.aloft) * firmly];
-    lever('all of him', new Vector3(way.x, 0, way.z).multiplyScalar(through), level * trunk);
-    lever('all of him', new Vector3(0, way.y, 0).multiplyScalar(through), up * trunk);
+    if (this.shift.length() >= GOES.most * trunk.goes && this.shift.dot(way) > 0) return gives;
+    lever('all of him', new Vector3(way.x, 0, way.z).multiplyScalar(through), level * trunk.gives);
+    lever('all of him', new Vector3(0, way.y, 0).multiplyScalar(through), up * trunk.gives);
     return gives;
   }
 
@@ -373,10 +406,10 @@ function canBend({ bone, hinge }: Joint, more: number): boolean {
   return more > 0 ? bent < most - 1e-3 : bent > least + 1e-3;
 }
 
-/** Whether a joint isn't turned as far as it goes that way already. */
-function canTurn({ bone, turned, faces }: Joint, by: Vector3): boolean {
-  const most = GIVES[bone]?.most;
-  if (!most || turned.angleTo(IDENTITY) < most - 1e-3) return true;
+/** Whether a joint isn't turned that way already by `share` of as far as it goes. */
+function canTurn({ bone, turned, faces }: Joint, by: Vector3, share: number): boolean {
+  const most = (GIVES[bone]?.most ?? 0) * share;
+  if (turned.angleTo(IDENTITY) < most - 1e-3) return true;
   const out = new Vector3(turned.x, turned.y, turned.z).multiplyScalar(Math.sign(turned.w)).applyQuaternion(faces);
   return out.dot(by) < 0;
 }

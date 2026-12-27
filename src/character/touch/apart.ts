@@ -4,7 +4,8 @@ import { nearness, type Capsule } from '../../geometry/capsule';
 import { lerp, type Vec3 } from '../../geometry/sdf';
 import { blend } from '../../geometry/vec';
 import type { BodyPart } from '../body/body-part';
-import { unitsFor, type TouchedBody } from './body';
+import type { BodyBone } from '../rig/skeleton';
+import { unitsFor, type TouchedBody, type Trunk } from './body';
 
 /** So far into each other flesh and cloth give, in metres. */
 const GIVES = 0.008;
@@ -27,8 +28,14 @@ interface Shaped {
   shape: Capsule;
 }
 
-/** Takes the two out of each other where they are too deep, and says how deep they were, in metres. `trunks` says how readily the trunk of each gives. */
-export function takeApart([one, other]: Pair<TouchedBody>, close: readonly Close[], [mine, his]: Pair<number>): number {
+/** How a man makes way for the other one: what his trunk does for it, and how readily one of his parts goes, from 0 to 1. */
+export interface Yielding {
+  trunk: Trunk;
+  goes: (bone: BodyBone) => number;
+}
+
+/** Takes the two out of each other where they are too deep, and says how deep they were, in metres. */
+export function takeApart([one, other]: Pair<TouchedBody>, close: readonly Close[], [mine, his]: Pair<Yielding>): number {
   let deepest = 0;
   for (const [a, b] of close) {
     const between = meetingOf(one.placed(a), other.placed(b));
@@ -36,10 +43,11 @@ export function takeApart([one, other]: Pair<TouchedBody>, close: readonly Close
     if (deep <= 0) continue;
     deepest = Math.max(deepest, deep);
     const { on, onOther, way } = between;
-    const gives = one.yieldsTo(a.bone, on, way, mine) + other.yieldsTo(b.bone, onOther, way.clone().negate(), his);
+    const [goes, otherGoes] = [mine.goes(a.bone), his.goes(b.bone)];
+    const gives = goes * one.yieldsTo(a.bone, on, way, mine.trunk) + otherGoes * other.yieldsTo(b.bone, onOther, way.clone().negate(), his.trunk);
     const units = unitsFor(AT_A_TIME * deep, gives);
-    one.push(units);
-    other.push(units);
+    one.push(units * goes);
+    other.push(units * otherGoes);
   }
   return deepest;
 }

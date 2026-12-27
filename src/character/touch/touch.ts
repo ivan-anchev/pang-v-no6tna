@@ -1,11 +1,11 @@
 import { CORNERS, across, type Corner, type Pair } from '../../fight/presence';
 import type { BodyPart } from '../body/body-part';
-import type { Side } from '../rig/skeleton';
-import { closeParts, takeApart } from './apart';
-import { TouchedBody } from './body';
+import type { BodyBone, Side } from '../rig/skeleton';
+import { closeParts, takeApart, type Close, type Yielding } from './apart';
+import { TouchedBody, type Trunk } from './body';
 import { keepInSight } from './in-sight';
-import { broughtBy, foresee, placeOf, type Coming, type Landing } from './landing';
-import { bring, keepOn, type Both } from './reach';
+import { asFarAsItGot, broughtBy, foresee, gapOf, placeOf, type Coming, type Landing } from './landing';
+import { bring, keepOn, letGo, type Both, type Off } from './reach';
 import { SNAPS, snap } from './snap';
 import type { Taken, Touchable } from './touchable';
 
@@ -23,12 +23,23 @@ const ROUNDS = 6;
 const STILL_DEEP = { most: 0.015, rounds: 14 };
 /** How long he takes to be most of the way back in his pose once nothing keeps him out of it, in seconds. */
 const LETS_GO = 0.07;
-/** How long a blow stays on what it hit once it doesn't hold them any more, in seconds. */
+/** How long a blow takes to be most of the way back in his pose once it doesn't hold them any more, in seconds. */
 const STAYS_ON = 0.05;
+/** Two blows land together if they do within so many seconds. */
+const AT_ONCE = 1 / 60;
 /** How near to where it was going to land, in metres, a blow that lands is still brought there, even if what it met first was something else. */
 const GETS_THERE = 0.3;
-/** How readily the trunk of a man who has just landed a blow, and hasn't been hit himself, gives, next to the other man's. */
-const STANDS_HIS_GROUND = 0.15;
+/** A blow that is still so far off where it was to land, in metres, so long after it did, in seconds, can't get there, and stays where it is. */
+const IS_STUCK = { by: 0.02, after: 1 / 60 };
+/** How often one that doesn't touch him yet in the picture it lands in is brought nearer. */
+const CLOSES_IN = 3;
+/** Once a blow has landed the two hardly move any more for as long as it holds them, next to how fast they do otherwise. */
+const SETTLES = 0.25;
+/** What the trunk of a man does to get him out of the other one: he who has just landed a blow, and hasn't been hit himself, stands his ground, and the other makes way. */
+const MAKES_WAY: Trunk = { gives: 1, goes: 1 };
+const STANDS_HIS_GROUND: Trunk = { gives: 0.15, goes: 1 };
+/** What a limb that lands a blow does then, next to whatever is in its way: that is swept aside. */
+const GOES_THROUGH = 0.2;
 /** What a man lands with who goes in with all of him. */
 const HIS_SHOULDER = /^clavicle/;
 
@@ -37,6 +48,8 @@ interface Landed {
   landing: Landing;
   since: number;
   letGoFor: number;
+  /** How far off the fight's own pose that has them. */
+  off: Off;
 }
 
 /** All of him that is hard: the hand he strikes with is as thick as its knuckles. */
@@ -45,13 +58,19 @@ function solidNow({ solid, strikesWith }: Touchable): readonly BodyPart[] {
   return hand ? [...solid.filter(({ bone }) => bone !== hand), ...strikesWith!] : solid;
 }
 
+const LEG = /^(thigh|shin|foot|toes)/;
+const ARM = /^(upperArm|forearm|wristTwist|hand)/;
+
+/** Whether both are on the same arm or the same leg. */
+const isOfOneLimb = (one: BodyBone, other: BodyBone): boolean => one.at(-1) === other.at(-1) && [LEG, ARM].some((limb) => limb.test(one) && limb.test(other));
+
 const each = <T>(make: (corner: Corner) => T): [T, T] => [make(0), make(1)];
 
 export class Touch {
   private readonly both: Both;
-  /** What has landed on each of them last, for as long as it can be seen, and what is about to land on either. */
+  /** What has landed on each of them last, for as long as it can be seen, and what each is about to land. */
   private landed: [Landed | null, Landed | null] = [null, null];
-  private coming: Landing | null = null;
+  private coming: [Landing | null, Landing | null] = [null, null];
   private seen: Pair<Taken | null>;
 
   constructor(private readonly men: Pair<Touchable>) {
@@ -66,6 +85,7 @@ export class Touch {
     for (const corner of CORNERS) {
       this.men[corner].forThePicture();
       this.both.bodies[corner].reset();
+      this.both.bodies[corner].remember();
       this.takeIn(corner, 1);
     }
   }
@@ -82,8 +102,8 @@ export class Touch {
     // Which blow lands is the fight's to say, and where that is seen to, the picture's.
     const foreseen = isOff ? null : foresee(this.men);
     for (const man of this.men) man.forThePicture();
-    if (isOff) this.forget();
-    else this.watch(seconds, foreseen);
+    if (foreseen) this.watch(seconds, foreseen);
+    else this.forget();
     const looks = this.looksNeeded();
     for (let look = 0; look < looks; look++) {
       for (const corner of CORNERS) {
@@ -92,11 +112,13 @@ export class Touch {
       }
       if (!isOff) this.bringTogether();
     }
+    this.ease(seconds);
+    this.landed = each((corner) => this.whereItGot(this.landed[corner]));
     for (const corner of CORNERS) if (this.both.bodies[corner].isMoved) this.both.bodies[corner].show(this.men[corner].rig, this.men[corner].toStage);
   }
 
   private forget(): void {
-    [this.landed, this.coming] = [[null, null], null];
+    [this.landed, this.coming] = [[null, null], [null, null]];
     this.seen = each((corner) => this.men[corner].taken);
   }
 
@@ -111,25 +133,24 @@ export class Touch {
   }
 
   /** Takes note of what has landed since the last picture, and of what is about to. */
-  private watch(seconds: number, foreseen: Coming | null): void {
+  private watch(seconds: number, foreseen: Pair<Coming | null>): void {
     this.landed = each((corner) => {
       const { taken } = this.men[corner];
       return taken && taken !== this.seen[corner] ? this.landsNow(taken) : this.staysOn(corner, seconds);
     });
     this.seen = each((corner) => this.men[corner].taken);
-    // Once it is there it doesn't look for another place any more.
-    if (!foreseen || foreseen.left > 0 || !this.wasComing(foreseen)) this.coming = foreseen && this.meeting(foreseen);
+    this.coming = each((corner) => {
+      const [now, before] = [foreseen[corner], this.coming[corner]];
+      // Once it is there it doesn't look for another place any more.
+      return now && (now.left > 0 || before?.onGuard !== now.onGuard) ? this.meeting(now) : now && before;
+    });
   }
 
   private landsNow({ hit, onGuard }: Taken): Landed | null {
     const now = { hit, onGuard, left: 0 };
-    const landing = this.wasComing(now) && this.getsThere(this.coming!) ? { ...this.coming!, ...now } : this.meeting(now);
-    return landing && { landing, since: 0, letGoFor: 0 };
-  }
-
-  /** Whether that is the blow that was about to land in the last picture. */
-  private wasComing({ hit: { by }, onGuard }: Coming): boolean {
-    return this.coming?.hit.by === by && this.coming.onGuard === onGuard;
+    const coming = this.coming[hit.by];
+    const landing = coming?.onGuard === onGuard && this.getsThere(coming) ? { ...coming, ...now } : this.meeting(now);
+    return landing && { landing, since: 0, letGoFor: 0, off: { blow: landing.short, arm: landing.arm?.short ?? landing.short } };
   }
 
   /** Whether a blow is as good as where it was about to land. */
@@ -145,6 +166,12 @@ export class Touch {
     return letGoFor < SNAPS.out ? { ...landed, since: landed.since + seconds, letGoFor } : null;
   }
 
+  private whereItGot(landed: Landed | null): Landed | null {
+    if (!landed || landed.letGoFor > 0 || landed.since < IS_STUCK.after || !this.men[landed.landing.hit.by].strikesWith) return landed;
+    const { bodies } = this.both;
+    return gapOf(landed.landing, bodies).length() > IS_STUCK.by ? { ...landed, landing: asFarAsItGot(landed.landing, this.men, bodies) } : landed;
+  }
+
   /** Where that blow meets him, by how the fight will have both of them then. */
   private meeting(coming: Coming): Landing | null {
     const then = each((corner) => {
@@ -157,35 +184,95 @@ export class Touch {
   }
 
   private bringTogether(): void {
-    const { both, both: { bodies }, landed, coming } = this;
+    const { both, both: { bodies }, landed } = this;
+    const coming = this.landsFirst();
     for (const corner of CORNERS) {
       bodies[corner].onHisToes = 0;
       bodies[corner].braces = this.goesInWith(corner);
       const on = landed[corner];
       if (on) snap(bodies[corner], on.landing, on.since, on.letGoFor);
     }
-    const close = closeParts(bodies, each((corner) => solidNow(this.men[corner])));
-    // He who has just hit the other man stands his ground, and that one makes way.
-    const trunks = each((corner) => (landed[across(corner)] && !landed[corner] ? STANDS_HIS_GROUND : 1));
+    const [close, trunks, yielding] = [this.closeNow(), this.trunksNow(), this.yieldingNow()];
     for (let round = 0; round < ROUNDS; round++) {
       for (const on of landed) {
         if (!on) continue;
-        const holds = Math.exp(-on.letGoFor / STAYS_ON);
-        keepOn(both, on.landing, holds, trunks);
-        this.keepHisHeadInSight(on.landing, holds);
+        const share = Math.exp(-on.letGoFor / STAYS_ON);
+        if (on.letGoFor === 0) on.off = keepOn(both, on.landing, trunks);
+        else letGo(both, on.landing, on.off, share);
+        this.keepHisHeadInSight(on.landing, share);
       }
-      if (coming) {
-        bring(both, coming);
-        this.keepHisHeadInSight(coming, broughtBy(coming.left, 'blow'));
+      for (const blow of coming) {
+        bring(both, blow);
+        this.keepHisHeadInSight(blow, broughtBy(blow.left, 'blow'));
       }
-      takeApart(bodies, close, trunks);
+      takeApart(bodies, close, yielding);
     }
-    for (let round = 0; round < STILL_DEEP.rounds && takeApart(bodies, close, trunks) > STILL_DEEP.most; round++);
+    this.untangle();
+  }
+
+  /** Neither jerks, but for what it takes to be out of the other man. */
+  private ease(seconds: number): void {
+    const { bodies } = this.both;
+    const settles = this.landed.some((on) => on && on.since > 0 && on.letGoFor === 0) ? SETTLES : 1;
+    for (const body of bodies) body.ease(seconds * settles);
+    this.untangle();
+    this.closeIn();
+    for (const body of bodies) body.remember();
+  }
+
+  /** In the picture a blow lands in it touches him, even if it is still on its way to where on him it is to be. */
+  private closeIn(): void {
+    const { bodies } = this.both;
+    const trunks = this.trunksNow();
+    for (let round = 0; round < CLOSES_IN; round++) {
+      const apart = this.landed.filter((on) => on?.since === 0 && this.men[on.landing.hit.by].strikesWith).map((on) => asFarAsItGot(on!.landing, this.men, bodies)).filter((landing) => gapOf(landing, bodies).length() > IS_STUCK.by);
+      if (apart.length === 0) return;
+      for (const landing of apart) keepOn(this.both, landing, trunks);
+      this.untangle();
+    }
+  }
+
+  /** Takes out what is too deep still, by itself. */
+  private untangle(): void {
+    const { bodies } = this.both;
+    const [close, yielding] = [this.closeNow(), this.yieldingNow()];
+    for (let round = 0; round < STILL_DEEP.rounds && takeApart(bodies, close, yielding) > STILL_DEEP.most; round++);
+  }
+
+  private closeNow(): Close[] {
+    return closeParts(this.both.bodies, each((corner) => solidNow(this.men[corner])));
+  }
+
+  /** He who has just hit the other man stands his ground, and that one makes way. */
+  private trunksNow(): Pair<Trunk> {
+    return each((corner) => (this.landed[across(corner)] && !this.landed[corner] ? STANDS_HIS_GROUND : MAKES_WAY));
+  }
+
+  private yieldingNow(): Pair<Yielding> {
+    const trunks = this.trunksNow();
+    return each((corner) => {
+      const { bone, share } = this.strikesNow(corner);
+      return { trunk: trunks[corner], goes: (part) => (bone && isOfOneLimb(part, bone) ? 1 - (1 - GOES_THROUGH) * share : 1) };
+    });
+  }
+
+  /** What he strikes with just now, and how far that has got, from 0 to 1. */
+  private strikesNow(corner: Corner): { bone: BodyBone | null; share: number } {
+    const [landed, coming] = [this.landed[across(corner)], this.coming[corner]];
+    if (landed) return { bone: landed.landing.with.bone, share: Math.exp(-landed.letGoFor / STAYS_ON) };
+    return coming ? { bone: coming.with.bone, share: broughtBy(coming.left, 'blow') } : { bone: null, share: 0 };
+  }
+
+  /** What is about to land, without what comes too late: what lands before it breaks that off. */
+  private landsFirst(): Landing[] {
+    const coming = this.coming.filter((blow) => blow !== null);
+    const first = Math.min(...coming.map(({ left }) => left));
+    return coming.filter(({ left }) => left <= first + AT_ONCE);
   }
 
   /** The side of the shoulder he goes in with, if he does. */
   private goesInWith(corner: Corner): Side | null {
-    const landing = this.landed[across(corner)]?.landing ?? (this.coming?.hit.by === corner ? this.coming : null);
+    const landing = this.landed[across(corner)]?.landing ?? this.coming[corner];
     return landing && HIS_SHOULDER.test(landing.with.bone) ? (landing.with.bone.at(-1) as Side) : null;
   }
 

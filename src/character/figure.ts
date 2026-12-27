@@ -139,7 +139,7 @@ const CATCHES = { within: 0.05, aimsWithin: 0.2 };
 /** How long his hand takes to come off a man who shoves him off, in seconds, and how long that one's clothes take to gather in it as it closes, and to come out of it. */
 const SHOVED_OFF = 0.06;
 /** How long he takes at the least to be seen going in with his other shoulder, or with none again, in seconds. */
-const SHOULDERS_TAKE = 0.1;
+const SHOULDERS_TAKE = 0.16;
 const CLOTH = { gathers: 0.06, comesOut: 0.1 };
 
 /** How long he remembers what was pressed too early, in seconds. */
