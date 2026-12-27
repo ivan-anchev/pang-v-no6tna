@@ -1,12 +1,15 @@
 import { Mesh, PlaneGeometry, type DirectionalLight } from 'three';
 import { MeshLambertNodeMaterial, type Node } from 'three/webgpu';
-import { cameraViewMatrix, lights, max, mix, positionWorld, smoothstep, texture, vec3, vec4 } from 'three/tsl';
+import { cameraViewMatrix, float, lights, max, mix, output, positionWorld, property, smoothstep, texture, vec3, vec4 } from 'three/tsl';
 import { loadPicture } from './load';
 import { lean, speckle, type Grain } from './stones';
 import { PLATFORM, SUN, WHITE, placeOn, sheet } from './taken';
 
 /** How far the sharp picture of the floor round the men fades into the one of all of it, in metres. */
 const FADE = 1.2;
+
+/** Whoever stands in the sun's way also hides the sky round it, which is the brightest of it. So much of the light from all round is left in his shadow, for it to be as dark as shadows in photos of such squares are. */
+const SKY_LEFT = 0.6;
 
 /** The top of the platform. Blender knows its colour, its relief and what light reaches it. The key light adds the sun, so that the men throw their shadows on it. */
 export async function createFloor(key: DirectionalLight, grain: Grain): Promise<Mesh> {
@@ -34,7 +37,12 @@ export async function createFloor(key: DirectionalLight, grain: Grain): Promise<
   material.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz.normalize();
   material.lightMapNode = texture(light, onAll).rgb.mul(WHITE * Math.PI);
   // Where the monument is in the sun's way, so that its shadow lies on the floor though the key light never sees it. Three.js hands over the shadow of the men, which its types leave out.
-  material.receivedShadowNode = ((shadow: Node<'vec4'>) => shadow.mul(shone.min(1))) as never;
+  const inTheSun = property('float', 'inTheSun');
+  material.receivedShadowNode = ((shadow: Node<'float'>) => {
+    inTheSun.assign(float(shadow));
+    return inTheSun.mul(shone.min(1));
+  }) as never;
+  material.outputNode = vec4(output.rgb.mul(mix(SKY_LEFT, 1, inTheSun)), output.a);
 
   const floor = new Mesh(layFloor(), material);
   floor.receiveShadow = true;

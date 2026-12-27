@@ -28,6 +28,9 @@ interface Touch extends Deed {
 /** What can be heard of him who has walked off to the pillar: he begins, sighs with relief, is done and does himself up. */
 export type AtThePillar = 'begins' | 'sighs' | 'ends' | 'zips';
 
+/** What is spelled out on the screen as he asks for that, one character at a time: a digit, a dot, and two letters that are Cyrillic. */
+export type Spelled = '4' | '.' | 'п' | 'х';
+
 /** `time` is seconds since the match began, slow motion as long as it is seen to be. */
 export type Happening = { time: number } & News;
 
@@ -79,6 +82,8 @@ export type News =
   | ({ what: 'breather-asked' } & Deed)
   | ({ what: 'breather-over' } & Deed)
   | ({ what: 'at-the-pillar'; does: AtThePillar } & Deed)
+  /** The next character of what is spelled out has landed on the screen. */
+  | { what: 'spelled'; says: Spelled }
   /** Both are in their places for a round, and are told to fight. */
   | { what: 'round-called'; round: number }
   | { what: 'fight-called'; round: number }

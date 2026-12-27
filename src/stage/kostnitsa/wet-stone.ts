@@ -30,7 +30,10 @@ export interface WetStone {
 export function createWetStone(monument: Mesh): WetStone {
   const share = uniform(0);
   const material = createWater(share);
-  const object = new Group().add(new Mesh(facesNearPillar(monument.geometry), material), new Mesh(layPool(), material));
+  const layers = [new Mesh(facesNearPillar(monument.geometry), material), new Mesh(layPool(), material)];
+  // Its shader is built with all the others, wherever the camera looks by then. Left to when it first gets wet, the picture stands still for that.
+  for (const layer of layers) layer.frustumCulled = false;
+  const object = new Group().add(...layers);
   return {
     object,
     wet: (now) => {

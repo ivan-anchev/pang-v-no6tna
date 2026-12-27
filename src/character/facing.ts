@@ -1,6 +1,7 @@
 import { backOnChest, seenFromChest } from './motion/on-chest';
+import { blend } from '../geometry/vec';
 import { armsAcross } from './rig/loose-arms';
-import type { Pose, Posture } from './rig/pose';
+import { asWritten, type Pose, type Posture } from './rig/pose';
 import type { Side } from './rig/skeleton';
 import { switchFeet } from './rig/switched';
 
@@ -29,6 +30,17 @@ export type Foot = (typeof FEET)[number];
  */
 export function postureFacing(facing: Facing, guards: Side, pose: Pose, guard: Pose, easily = 0): Posture {
   return LEADING_FOOT[facing] === guards ? { pose, arms: pose } : { pose: switchFeet(pose, guard, easily), arms: loosened(pose) };
+}
+
+/**
+ * The same for one who isn't fighting, as far as `easily` says, from 0 to 1. His hands have nothing to guard then: either arm hangs from
+ * his chest and goes where that goes, whichever foot he has in front.
+ */
+export function postureAway(facing: Facing, guards: Side, pose: Pose, guard: Pose, easily: number): Posture {
+  if (LEADING_FOOT[facing] === guards) return { ...asWritten(pose), swings: true };
+  const switched = switchFeet(pose, guard, easily);
+  const trunk = Object.fromEntries((['hips', 'hipsTurn', 'torsoTurn'] as const).map((channel) => [channel, blend(pose[channel], switched[channel], easily)]));
+  return { pose: switched, arms: backOnChest({ ...seenFromChest(pose), ...trunk }), swings: true };
 }
 
 /** Whichever arm hangs loose does what is written for that side of him, not for that hand. */

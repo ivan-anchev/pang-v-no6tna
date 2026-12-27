@@ -20,4 +20,5 @@ export type Sound =
   | 'grunt-xiao-pang' | 'groan-xiao-pang' | 'yell-no6tna' | 'click-xiao-pang' | `${'draw' | 'smoke'}-${Man}`
   | 'stream' | 'last-drops' | `sigh-${Man}` | 'zip'
   | 'air' | 'town' | 'bird' | 'bell'
-  | 'call-round' | 'call-fight' | 'call-knock-out';
+  | 'call-round' | 'call-fight' | 'call-knock-out'
+  | 'stamp' | 'tick';
