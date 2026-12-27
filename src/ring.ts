@@ -1,7 +1,7 @@
 import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
-import { FLOOR_LIMIT, TOWARDS, keepApart, meetEyes, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
+import { FLOOR_LIMIT, TOWARDS, keepApart, meetEyes, nearestApart, opposite, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
 import { LONGEST_FRAME } from './frame';
 import { sameCast, type Cast, type Contender } from './fighters';
 import { Exchange, REELS_FROM_IT, type Verdict } from './fight/exchange';
@@ -79,8 +79,9 @@ export class Ring {
   /** Shows exactly what the address asks for. */
   async show({ cast, played, facing, view, camera, sunglasses, bounce, hitboxes, still, thrownFor, place }: Address): Promise<void> {
     await this.bring({ cast, place }, () => {
-      this.takePlaces(facing);
-      this.play(Math.max(0, cast.indexOf(played)));
+      const player = Math.max(0, cast.indexOf(played));
+      this.takePlaces(facing !== null && facing !== cast[player]!.faces);
+      this.play(player);
       if (thrownFor === null) this.hold(still);
       else this.holdThrow(thrownFor);
       this.lookFrom(view);
@@ -95,7 +96,7 @@ export class Ring {
   /** Brings others on in place of whoever is there, seen from the same side. */
   async bringOn(cast: Cast): Promise<void> {
     await this.bring({ cast, place: this.bill?.place ?? null }, () => {
-      this.takePlaces(null);
+      this.takePlaces(false);
       this.play(0);
       this.lookFrom(this.view.shown);
       this.still = false;
@@ -198,13 +199,13 @@ export class Ring {
     }
   }
 
-  /** One man stands in the middle, and two stand up to each other. `facing` turns a man who is alone. */
-  private takePlaces(facing: Facing | null): void {
+  /** One man stands in the middle, and two stand up to each other, each facing his own way or, if they are turned, the other. */
+  private takePlaces(areTurned: boolean): void {
     const [one, other] = this.on.map(({ fighter }) => fighter.figure);
     const least = one && other ? nearestApart(one, other) : 0;
     const side = this.on.length > 1 ? APART.start / 2 : 0;
     for (const { contender, fighter } of this.on) {
-      const faces = side > 0 ? contender.faces : (facing ?? contender.faces);
+      const faces = areTurned ? opposite(contender.faces) : contender.faces;
       fighter.takePlace(faces === 'right' ? -side : side, faces);
       fighter.figure.steer(NOTHING_HELD);
     }

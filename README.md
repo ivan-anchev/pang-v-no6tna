@@ -95,7 +95,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 
 - `#fighter=no6tna` picks who is there: `xiao-pang`, `no6tna` or `both`. The controls keep it up to date.
 - `#fighter=both&played=no6tna` says who the keys go to.
-- `#facing=right` turns a man who is alone to face `left` or `right`.
+- `#facing=right` turns whoever has the keys to face `left` or `right`, and the other man, if there are two, to face him.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
 - `#stage=studio` picks where they are: `studio` or `kostnitsa`. Left out, two men are at Костницата and one alone is in the studio.
 - `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `shut` or `shut-low` with his guard shut, `jump`, `over` the other man, `leap`, or `won` and `lost` for how he ends a round) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, `aloft` when he is hit in the air, `shut-light` and `shut-heavy` on his guard, or knocked out by what finished him: `knockout-high`, `knockout-body`, `knockout-low` and `knockout-aloft`), and `#still=crouch+head-heavy:0.13` does so in a crouch.

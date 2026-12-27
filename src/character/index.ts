@@ -1,6 +1,6 @@
 export { createFighter, type Fighter } from './create-fighter';
 export type { Bounds, Figure, Steering } from './figure';
-export { TOWARDS, type Facing } from './facing';
+export { TOWARDS, opposite, type Facing } from './facing';
 export { meetEyes } from './meet-eyes';
 export { keepApart, nearestApart } from './standing-apart';
 export type { FighterDefinition } from './definition';
