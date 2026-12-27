@@ -1,13 +1,14 @@
 import { Matrix4, Vector3 } from 'three';
 import type { Combatant, Effect } from '../fight/exchange';
-import type { Force, Height, Limb, Presence, SpecialName, Strike, Target, Weight } from '../fight/presence';
+import type { Force, Height, Limb, Presence, SpecialName, Strike, Target, Weight, Zone } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { nearness, type Capsule } from '../geometry/capsule';
 import { clamp, smoothstep, type Vec3 } from '../geometry/sdf';
 import type { Fist, HeldAt, Holdable } from './holdable';
 import type { BodyPart } from './body/body-part';
-import { shutGuardOf, targetsOn, type TargetPart } from './body/targets';
-import { FACINGS, LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, type Foot } from './facing';
+import { handsOf, shutGuardOf, targetsOn, type TargetPart } from './body/targets';
+import { FACINGS, LEADING_FOOT, NEAR_SIDE, TOWARDS, opposite, postureFacing, type Facing, type Foot } from './facing';
+import { withHisOtherShoulder } from './other-shoulder';
 import { Lungs, drawsOn } from './lungs';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
@@ -23,10 +24,11 @@ import { ankleHeld } from './ankle-held';
 import { GRAB, LETTING_GO, gripIn, type GripName, type Throw, type ThrowCourse } from './motion/throw';
 import type { Hold, Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
+import type { Taken, Touchable } from './touch';
 import type { BoneName } from './rig/skeleton';
 import type { StrikeWindow } from './motion/strike-window';
 import type { SpecialBlow } from './motion/special';
-import { blowsFacing, courseOf, legOf, limbOf, type Blows } from './striking';
+import { across, blowsFacing, courseOf, legOf, limbOf, type Blows } from './striking';
 import { sufferedIn, type Suffered } from './suffered';
 import { TURN_TAKES, headingAt, postureTurning } from './turning';
 
@@ -136,16 +138,20 @@ const PRESSES_ON = 0.16;
 const CATCHES = { within: 0.05, aimsWithin: 0.2 };
 /** How long his hand takes to come off a man who shoves him off, in seconds, and how long that one's clothes take to gather in it as it closes, and to come out of it. */
 const SHOVED_OFF = 0.06;
+/** How long he takes at the least to be seen going in with his other shoulder, or with none again, in seconds. */
+const SHOULDERS_TAKE = 0.1;
 const CLOTH = { gathers: 0.06, comesOut: 0.1 };
 
 /** How long he remembers what was pressed too early, in seconds. */
 const REMEMBERS = 0.3;
 
 /** A man as he moves about the stage, without anything there is to see of him: his skeleton, what it does, and what can hit and be hit. */
-export class Figure implements Combatant, Holdable {
+export class Figure implements Combatant, Holdable, Touchable {
   private readonly animator: Animator;
   private readonly targets: readonly TargetPart[];
   private readonly shutGuard: readonly TargetPart[];
+  /** All of him that is hard, hands and all. */
+  readonly solid: readonly BodyPart[];
   private readonly lungs = new Lungs();
   private readonly blows = new Map<Facing, Record<Blow, Blows>>();
   private faces: Facing;
@@ -163,6 +169,10 @@ export class Figure implements Combatant, Holdable {
   private givesWay: { from: Vector3; metres: number; onGuard: boolean } | null = null;
   /** Whether what he strikes with has just landed, and has yet to be brought all the way to the other man. */
   private hasYetToReach = false;
+  /** What he has last landed with. A blow may be over as it lands. */
+  private landedWith: readonly BodyPart[] | null = null;
+  /** The last blow that got to him in this round. */
+  taken: Taken | null = null;
   /** The other man, once he has met him, and the throw that one has him in. */
   private other: Holdable | null = null;
   private thrownIn: Throw | null = null;
@@ -179,6 +189,11 @@ export class Figure implements Combatant, Holdable {
   private posed = false;
   /** Where along the stage he is, once somebody has asked, for as long as he hasn't moved. */
   private isAt: number | null = null;
+  /** How many seconds from now he is looked at. */
+  private foresees = 0;
+  /** Whether his skeleton is as a picture has him, and how far that has him going in with his other shoulder, from 0 to 1. */
+  private isDrawn = false;
+  private overHisOther = 0;
   /** How he is posed, for as long. */
   private isPosed: Pose | null = null;
 
@@ -186,6 +201,7 @@ export class Figure implements Combatant, Holdable {
     this.animator = new Animator(moves);
     this.targets = targetsOn(body);
     this.shutGuard = shutGuardOf(body);
+    this.solid = [...body, ...handsOf()];
     this.faces = LEADING_FOOT.right === skeleton.guards ? 'right' : 'left';
     this.takePlace(0, this.faces);
   }
@@ -231,6 +247,71 @@ export class Figure implements Combatant, Holdable {
       this.skeleton.apply(this.posture());
     }
     return this.skeleton;
+  }
+
+  /** Has his skeleton as a picture shows him, until he is `backInTheFight`. */
+  forThePicture(): void {
+    this.isDrawn = true;
+    this.posed = false;
+  }
+
+  /** What a picture made of him is gone: his skeleton is as he is in the fight. */
+  backInTheFight(): void {
+    this.isDrawn = false;
+    this.posed = false;
+  }
+
+  /** Whether a blow holds him now. */
+  get isHeld(): boolean {
+    return this.givesWay !== null;
+  }
+
+  /** Whether his body is the other man's to move, or his own to show something with: at grips, or acting. */
+  get isGivenOver(): boolean {
+    return this.acting !== null || this.animator.isGivenOver;
+  }
+
+  /** What he is seen to strike with, in the bind pose, or has last landed with. */
+  get strikesWith(): readonly BodyPart[] | null {
+    if (!this.striking) return this.landedWith;
+    const { guards } = this.skeleton;
+    return this.striking.with === 'shoulder' && this.hidesHisHead ? limbOf('shoulder', this.body, this.faces, across(guards)).parts : this.striking.parts;
+  }
+
+  /** Whether the shoulder he goes in with is the one on the camera's side of him: his head is behind all of the other man then, so a picture has him go in with his other one. */
+  private get hidesHisHead(): boolean {
+    return NEAR_SIDE[this.faces] !== this.skeleton.guards;
+  }
+
+  /** How far he is seen going in with his other shoulder so many seconds from now: as far as his weight is behind the one he goes in with. */
+  private overHisOtherIn(seconds: number): number {
+    const goesIn = this.animator.special?.strikesWith === 'shoulder' && this.hidesHisHead;
+    const furthest = seconds / SHOULDERS_TAKE;
+    return this.overHisOther + clamp((goesIn ? this.pose.openR[2] : 0) - this.overHisOther, -furthest, furthest);
+  }
+
+  /** Where he can be hit in that place, in the bind pose. */
+  partsIn(zone: Zone): readonly BodyPart[] {
+    return this.targets.filter((target) => target.zone === zone).map(({ part }) => part);
+  }
+
+  /** The arms he shuts in front of him, in the bind pose, or nothing if they are open. */
+  get shutArms(): readonly BodyPart[] {
+    return this.isGuarding ? this.shutGuard.map(({ part }) => part) : [];
+  }
+
+  /** Has him looked at as he will be so many seconds from now, if he goes on with what he is doing and nothing gets in his way. */
+  foreseen<Seen>(ahead: number, look: () => Seen): Seen {
+    this.looksAhead(ahead);
+    const seen = look();
+    this.looksAhead(0);
+    return seen;
+  }
+
+  private looksAhead(seconds: number): void {
+    this.foresees = seconds;
+    this.posed = false;
+    this.isPosed = null;
   }
 
   /** Where the space he moves about in is on the stage, and which way it is turned. As he turns round, it turns about him. */
@@ -335,7 +416,7 @@ export class Figure implements Combatant, Holdable {
   }
 
   get pose(): Pose {
-    this.isPosed ??= this.acting?.pose ?? this.animator.pose();
+    this.isPosed ??= this.acting?.pose ?? this.animator.pose(this.foresees);
     return this.isPosed;
   }
 
@@ -506,8 +587,13 @@ export class Figure implements Combatant, Holdable {
   /** Where he can be hit and what he strikes with, as he is posed. */
   get presence(): Presence {
     const placed = this.placing();
-    const targets = [...this.targets, ...(this.animator.isShut || this.givesWay?.onGuard ? this.shutGuard : [])].map(({ zone, part, isGuard }) => ({ zone, isGuard, shape: placed(part) }));
+    const targets = [...this.targets, ...(this.isGuarding ? this.shutGuard : [])].map(({ zone, part, isGuard }) => ({ zone, isGuard, shape: placed(part) }));
     return { targets, canBeHit: !this.animator.isDown, slips: this.slips, strike: this.strikeAs(placed) };
+  }
+
+  /** Whether he has his arms shut in front of him. */
+  private get isGuarding(): boolean {
+    return this.animator.isShut || !!this.givesWay?.onGuard;
   }
 
   private get slips(): Height | null {
@@ -667,7 +753,7 @@ export class Figure implements Combatant, Holdable {
   /** Puts him at an exact moment, where he was put. */
   seek(moment: Moment): void {
     this.animator.seek(moment);
-    this.givesWay = null;
+    [this.givesWay, this.taken, this.overHisOther] = [null, null, 0];
     this.lungs.clear();
     this.hurtBy = moment.reel ? sufferedIn(moment.reel) : null;
     this.hasMoved();
@@ -681,6 +767,7 @@ export class Figure implements Combatant, Holdable {
     this.shovedOffFor += seconds;
     this.doWhatWasPressed(seconds);
     this.hasMoved();
+    this.overHisOther = this.overHisOtherIn(seconds);
     this.lungs.follow(this.pose);
   }
 
@@ -706,6 +793,7 @@ export class Figure implements Combatant, Holdable {
   /** A blow snaps back off the other man, except a heavy one that goes on through where he was: one from down there on its way up, whatever it meets, and one thrown on his feet or in the air that nothing has stopped. */
   land(effect: Effect): void {
     const { kind } = effect;
+    this.landedWith = this.strikesWith;
     const { hands, time, ...way } = this.animator.underway;
     const { special } = this.animator;
     if (special) this.landSpecial(special, time, effect);
@@ -762,9 +850,11 @@ export class Figure implements Combatant, Holdable {
     return new Vector3(...MID_HEAD).applyMatrix4(this.rig.carriedBy('head')).applyMatrix4(this.toStage);
   }
 
-  take({ zone, force, height, way }: Hit, effect: Effect): void {
+  take(hit: Hit, effect: Effect): void {
+    const { zone, force, height, way } = hit;
     if (effect.kind === 'shrugs') return this.shrugOff(force, way);
     const onGuard = effect.kind === 'guards';
+    this.taken = { hit, onGuard };
     this.givesWay = { from: this.headAt, metres: GIVES_WAY[force] * (onGuard ? GUARDED : 1), onGuard };
     const blow = { zone, force, height, way: this.asHisPosesSee(way) };
     const back = 'sends' in effect ? effect.sends : 'back' in effect ? effect.back : undefined;
@@ -789,8 +879,16 @@ export class Figure implements Combatant, Holdable {
     this.isPosed = null;
   }
 
-  /** He stands as his poses have him for the way he faces, or is still on his way round to that. */
   private posture(): Posture {
+    const posture = this.postureInTheFight();
+    const share = this.isDrawn ? this.overHisOtherIn(this.foresees) : 0;
+    if (share === 0) return posture;
+    const pose = withHisOtherShoulder(posture.pose, share);
+    return { pose, arms: pose };
+  }
+
+  /** He stands as his poses have him for the way he faces, or is still on his way round to that. */
+  private postureInTheFight(): Posture {
     const { guards } = this.skeleton;
     if (this.acting) return postureFacing(this.faces, guards, this.pose, this.moves.guard, this.acting.easily);
     if (this.holds > 0) return { ...postureFacing(this.faces, guards, this.pose, this.moves.guard), holds: this.holding(this.grip!) };
@@ -814,13 +912,14 @@ export class Figure implements Combatant, Holdable {
 
   private strikeAs(placed: (part: BodyPart) => Capsule): Strike | null {
     if (!this.striking) return null;
-    const { id, force, height, with: what, time, when: { from, until, furthest }, parts } = this.striking;
+    const { id, force, height, with: what, when: { from, until, furthest }, parts } = this.striking;
+    const time = this.striking.time + this.foresees;
     const further = (force === 'light' || what === 'shoulder' ? NEARLY.by : height === 'rising' ? NEARLY.fromBelow : 0) * smoothstep(furthest - NEARLY.within, furthest, time);
     return { id, force, height, live: time >= from && time <= until, shapes: parts.map(placed), further };
   }
 
   /** From the space he moves about in to the stage. */
-  private get toStage(): Matrix4 {
+  get toStage(): Matrix4 {
     const { along, near, up, heading } = this.ground;
     return new Matrix4().makeRotationY(heading)
       .scale(new Vector3().setScalar(this.skeleton.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(along, up, near));

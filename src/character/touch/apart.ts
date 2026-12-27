@@ -1,0 +1,71 @@
+import { Vector3 } from 'three';
+import type { Pair } from '../../fight/presence';
+import { nearness, type Capsule } from '../../geometry/capsule';
+import { lerp, type Vec3 } from '../../geometry/sdf';
+import { blend } from '../../geometry/vec';
+import type { BodyPart } from '../body/body-part';
+import { unitsFor, type TouchedBody } from './body';
+
+/** So far into each other flesh and cloth give, in metres. */
+const GIVES = 0.008;
+/** Nearer than this to each other two parts are kept an eye on, in metres. */
+const NEAR = 0.09;
+/** Of what is too deep so much is taken out at a time. */
+const AT_A_TIME = 0.8;
+
+/** A part of one man and one of the other that are close to each other. */
+export type Close = Pair<BodyPart>;
+
+/** Which parts of the two may get into each other from here. */
+export function closeParts(bodies: Pair<TouchedBody>, parts: Pair<readonly BodyPart[]>): Close[] {
+  const [mine, his] = [0, 1].map((i) => parts[i as 0 | 1].map((part) => ({ part, shape: bodies[i as 0 | 1].placed(part) }))) as [Shaped[], Shaped[]];
+  return mine.flatMap((a) => his.filter((b) => mayTouch(a.shape, b.shape) && nearness(a.shape, b.shape).apart < NEAR).map((b): Close => [a.part, b.part]));
+}
+
+interface Shaped {
+  part: BodyPart;
+  shape: Capsule;
+}
+
+/** Takes the two out of each other where they are too deep, and says how deep they were, in metres. `trunks` says how readily the trunk of each gives. */
+export function takeApart([one, other]: Pair<TouchedBody>, close: readonly Close[], [mine, his]: Pair<number>): number {
+  let deepest = 0;
+  for (const [a, b] of close) {
+    const between = meetingOf(one.placed(a), other.placed(b));
+    const deep = -between.apart - GIVES;
+    if (deep <= 0) continue;
+    deepest = Math.max(deepest, deep);
+    const { on, onOther, way } = between;
+    const gives = one.yieldsTo(a.bone, on, way, mine) + other.yieldsTo(b.bone, onOther, way.clone().negate(), his);
+    const units = unitsFor(AT_A_TIME * deep, gives);
+    one.push(units);
+    other.push(units);
+  }
+  return deepest;
+}
+
+/** Whether the balls round them do. */
+function mayTouch(a: Capsule, b: Capsule): boolean {
+  const reach = reachOf(a) + reachOf(b) + NEAR;
+  const [x, y, z] = [0, 1, 2].map((axis) => (a.from[axis]! + a.to[axis]! - b.from[axis]! - b.to[axis]!) / 2) as [number, number, number];
+  return x * x + y * y + z * z < reach * reach;
+}
+
+const reachOf = ({ from, to, fromRadius, toRadius }: Capsule): number => Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]) / 2 + Math.max(fromRadius, toRadius);
+
+export interface Meeting {
+  apart: number;
+  /** Where on the surface of each that is, and which way the first is off the other. */
+  on: Vector3;
+  onOther: Vector3;
+  way: Vector3;
+}
+
+/** Where two parts come nearest to each other. */
+export function meetingOf(one: Capsule, other: Capsule): Meeting {
+  const { apart, along, alongOther } = nearness(one, other);
+  const place = ({ from, to }: Capsule, share: number): Vec3 => blend(from, to, share);
+  const [a, b] = [new Vector3(...place(one, along)), new Vector3(...place(other, alongOther))];
+  const way = a.clone().sub(b).normalize();
+  return { apart, on: a.addScaledVector(way, -lerp(one.fromRadius, one.toRadius, along)), onOther: b.addScaledVector(way, lerp(other.fromRadius, other.toRadius, alongOther)), way };
+}

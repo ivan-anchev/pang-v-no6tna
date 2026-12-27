@@ -1,0 +1,176 @@
+import { Vector3 } from 'three';
+import type { BodyPart } from '../character/body/body-part';
+import { handsOf } from '../character/body/targets';
+import type { Facing } from '../character/facing';
+import { Touch } from '../character/touch';
+import type { BodyBone } from '../character/rig/skeleton';
+import { across, type Corner, type Zone } from '../fight/presence';
+import { nearness, type Capsule } from '../geometry/capsule';
+import type { Vec3 } from '../geometry/sdf';
+import { isAt, letPass, matchOf, playing, toRound, type Plays } from './matches';
+import { FRAME, no6tna, xiaoPang, type Man } from './men';
+
+/** What a blow looks like in the pictures of a match, from the one it lands in until the two have parted, for tests. */
+
+type Press = NonNullable<Plays['presses']>[number];
+type Held = Omit<Plays, 'presses'>;
+/** What somebody presses, each at its time in the round, and what he holds down meanwhile. */
+interface Script {
+  presses?: Record<number, Press>;
+  holds?: (time: number) => Held;
+}
+
+const playedFrom = ({ presses = {}, holds = () => ({}) }: Script) => playing((time) => ({ ...holds(time), presses: Object.entries(presses).filter(([at]) => isAt(time, Number(at))).map(([, press]) => press) }));
+
+/** When a blow is asked for, in seconds, and when the light one before it, for a man who is still bent from that. */
+const ASKED = 0.6;
+const BEFORE = 0.3;
+
+const towardsAt = (from: number, until: number) => (time: number): Held => (time >= from && time < until ? { walk: 'towards' } : {});
+const low = (): Held => ({ crouch: true });
+const inTheAir = (press: Press, after: number): Script & { nth: number; further: number } => ({ presses: { [ASKED]: 'jump', [ASKED + after]: press }, holds: towardsAt(ASKED - 0.05, ASKED + 1), nth: 1, further: 0.6 });
+
+/** Every blow there is: what is pressed for it, which of the blows that land then it is, and how much further off they start. */
+export const BLOWS = {
+  'first light': { presses: { [ASKED]: 'light' }, nth: 1 },
+  'second light': { presses: { [ASKED]: 'light', [ASKED + 0.25]: 'light' }, nth: 2 },
+  'third light': { presses: { [ASKED]: 'light', [ASKED + 0.25]: 'light', [ASKED + 0.5]: 'light' }, nth: 3 },
+  'low light': { presses: { [ASKED]: 'light' }, holds: low, nth: 1 },
+  heavy: { presses: { [ASKED]: 'heavy' }, nth: 1 },
+  'low heavy': { presses: { [ASKED]: 'heavy' }, holds: low, nth: 1 },
+  'light from the air': inTheAir('light', 0.25),
+  'heavy from the air': inTheAir('heavy', 0.2),
+  'special on the spot': { presses: { [ASKED]: 'special' }, nth: 1 },
+  'special going in': { presses: { [ASKED]: 'special' }, holds: towardsAt(ASKED - 0.02, ASKED + 0.04), nth: 1 },
+} as const satisfies Record<string, Script & { nth: number; further?: number }>;
+export type BlowName = keyof typeof BLOWS;
+
+const presses = (press: Press, at: number, holds?: Script['holds']): Script => ({ presses: { [ASKED + at]: press }, ...(holds && { holds }) });
+
+/** What the other man is at. */
+export const STATES = {
+  standing: {},
+  crouching: { holds: low },
+  'walking in': { holds: towardsAt(0.4, 9) },
+  'dashing in': presses('dash-towards', 0.02),
+  'throwing a light': presses('light', 0.05),
+  'winding up a heavy': presses('heavy', 0.1),
+  'throwing a heavy': presses('heavy', -0.02),
+  'at his special': presses('special', 0.04, towardsAt(ASKED + 0.02, ASKED + 0.08)),
+  'bent from the blow before': {},
+  'guarding high': { holds: () => ({ walk: 'away' }) },
+  'guarding low': { holds: () => ({ walk: 'away', crouch: true }) },
+} as const satisfies Record<string, Script>;
+export type StateName = keyof typeof STATES;
+
+/** How far apart they start, in metres. */
+export const RANGES = { near: 0.9, middle: 1.25, far: 1.6 } as const;
+export type RangeName = keyof typeof RANGES;
+
+export interface Scene {
+  corner: Corner;
+  blow: BlowName;
+  state: StateName;
+  range: RangeName;
+  side: Facing;
+}
+
+/** Two parts of them that are in each other. */
+export interface Inside {
+  /** How deep, in metres. */
+  deep: number;
+  mine: BodyBone;
+  his: BodyBone;
+  /** How many pictures after the one it lands in. */
+  picture: number;
+}
+
+export interface Seen {
+  zone: Zone;
+  guarded: boolean;
+  /** How far what he strikes with is off the other man in the picture it lands in, in metres. */
+  misses: number;
+  /** Whether a fist that lands on a head is on his face or comes down on top of it. */
+  onHisFace: boolean | null;
+  deepest: Inside;
+}
+
+/** The two are apart once there is so much between them, in metres, in so many pictures one after the other. No blow is watched for longer than so many. */
+const PARTED = { by: 0.02, pictures: 4 };
+const WATCHED = 60;
+
+const MEN = [xiaoPang, no6tna] as const;
+
+/** Some of him where a picture has it. */
+const shownOn = (man: Man, parts: readonly BodyPart[]): (Capsule & { bone: BodyBone })[] => parts.map(({ bone, from, to, fromRadius, toRadius }) => {
+  const matrix = man.rig.carriedBy(bone).premultiply(man.toStage);
+  const at = (point: Vec3): Vec3 => new Vector3(...point).applyMatrix4(matrix).toArray();
+  return { bone, from: at(from), to: at(to), fromRadius, toRadius };
+});
+/** All there is of him: the hand he strikes with is as thick as its knuckles. */
+export const allOf = (man: Man) => {
+  const striking = man.strikesWith?.filter(({ bone }) => bone.startsWith('hand')) ?? [];
+  return shownOn(man, [...man.flesh, ...striking, ...handsOf().filter(({ bone }) => bone !== striking[0]?.bone)]);
+};
+
+/** A match from the start of its round, a picture at a time. `landed` is the blow it is about, once it has. */
+export function played({ corner, blow, state, range, side }: Scene, isRaw = false) {
+  const { nth, further = 0, ...mine } = BLOWS[blow] as Script & { nth: number; further?: number };
+  const isBent = state === 'bent from the blow before';
+  const match = matchOf(corner, playedFrom(isBent ? { ...mine, presses: { [ASKED - BEFORE]: 'light', ...mine.presses } } : mine), playedFrom(STATES[state]));
+  toRound(match, corner, { apart: RANGES[range] + further, side });
+  const touch = isRaw ? null : new Touch(MEN);
+  return {
+    goOn: (): void => {
+      touch?.release();
+      letPass(match, FRAME);
+      touch?.follow(FRAME);
+    },
+    /** The two are as the fight has them again. */
+    stop: (): void => touch?.release(),
+    landed: () => match.blows.filter(({ by }) => by === corner)[nth - 1 + (isBent ? 1 : 0)],
+  };
+}
+
+/** What is seen of one blow of the man in `corner`, or nothing if it doesn't land. `isRaw` leaves out what brings the two together. */
+export function seenOf(scene: Scene, isRaw = false): Seen | null {
+  const { goOn, stop, landed } = played(scene, isRaw);
+  for (let picture = 0; !landed(); picture++) {
+    if (picture * FRAME > ASKED + 1.4) return null;
+    goOn();
+  }
+  const [me, him] = [MEN[scene.corner], MEN[across(scene.corner)]];
+  const { zone, guarded } = landed()!;
+  const strikes = me.strikesWith ? shownOn(me, me.strikesWith) : [];
+  const misses = Math.min(...strikes.flatMap((part) => allOf(him).map((other) => nearness(part, other).apart)));
+  const isFist = strikes[0]?.bone.startsWith('hand');
+  const onHisFace = isFist && zone === 'head' && !guarded ? meetsHisFace(strikes[0]!, him) : null;
+  let deepest: Inside = { deep: 0, mine: 'hips', his: 'hips', picture: 0 };
+  for (let [picture, parted] = [0, 0]; picture < WATCHED && parted < PARTED.pictures; picture++) {
+    const now = nearestOf(me, him);
+    if (-now.apart > deepest.deep) deepest = { deep: -now.apart, mine: now.mine, his: now.his, picture };
+    parted = now.apart > PARTED.by ? parted + 1 : 0;
+    goOn();
+  }
+  stop();
+  return { zone, guarded, misses, onHisFace, deepest };
+}
+
+function nearestOf(me: Man, him: Man): { apart: number; mine: BodyBone; his: BodyBone } {
+  let nearest = { apart: Infinity, mine: 'hips' as BodyBone, his: 'hips' as BodyBone };
+  const others = allOf(him);
+  for (const part of allOf(me)) for (const other of others) {
+    const { apart } = nearness(part, other);
+    if (apart < nearest.apart) nearest = { apart, mine: part.bone, his: other.bone };
+  }
+  return nearest;
+}
+
+/** Whether his knuckles are ahead of the middle of his skull, or right above it. */
+function meetsHisFace(knuckles: Capsule, him: Man): boolean {
+  const [skull] = him.partsIn('head');
+  const back = him.rig.carriedBy('head').premultiply(him.toStage).invert();
+  const at = new Vector3(...knuckles.from).lerp(new Vector3(...knuckles.to), 0.5).applyMatrix4(back);
+  const { y, z } = at.sub(new Vector3(...skull!.from).lerp(new Vector3(...skull!.to), 0.5)).normalize();
+  return z > 0.3 || y > 0.7;
+}
