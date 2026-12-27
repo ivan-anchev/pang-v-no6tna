@@ -3,7 +3,7 @@ import type { Happening } from '../match/happenings';
 import { unhurried, type Cue } from './cues';
 
 /** For how long after his trunk has come down, or a throw has put him on his back, what else of it gets to the floor is part of that, in seconds. */
-const COMES_DOWN = { falls: 0.15, slammed: 0.3 };
+const COMES_DOWN = { falls: 0.15, slammed: 0.17 };
 
 /** Follows who throws whom and who comes down, which decides what of it is worth hearing, and how loud. */
 export class Falls {

@@ -30,6 +30,14 @@ describe('the music of a match', () => {
     expect(over.beat).toBeLessThan(-20);
   });
 
+  it('goes on with the same piece once the match is won, out in the open again', () => {
+    const wins = [2, 0] as const;
+    const [over, won] = [moodOf({ ...FIGHT, phase: { name: 'over', time: 5, how: 'knockout', winner: 0 }, wins }), moodOf({ ...FIGHT, phase: { name: 'finished', time: 1, winner: 0 }, wins })];
+    expect(won.loop).toBe(moodOf({ ...FIGHT, wins: [1, 0] }).loop);
+    expect(won.beat).toBeGreaterThan(over.beat + 15);
+    expect(won.below).toBeGreaterThan(over.below * 10);
+  });
+
   it('makes room for a man who is off to the pillar, and is back as soon as he is', () => {
     const [here, away, back] = ([null, { by: 0, time: 6, isBack: false }, { by: 0, time: 0.1, isBack: true }] satisfies MatchView['breather'][]).map((breather) => moodOf({ ...FIGHT, breather }));
     expect(away!.beat).toBeLessThan(here!.beat - 4);

@@ -1,3 +1,5 @@
+import { keep, kept } from '../kept';
+
 /** How loud what happens is and how loud the music, from 0 to 1, and whether both are off. */
 export interface Volume {
   sound: number;
@@ -10,13 +12,13 @@ const USUAL: Volume = { sound: 0.8, music: 0.7, isMute: false };
 
 /** What was picked the last time somebody played in this browser. */
 export function keptVolume(): Volume {
-  const kept: unknown = JSON.parse(localStorage.getItem(KEPT_AS) ?? 'null');
+  const was: unknown = JSON.parse(kept(KEPT_AS) ?? 'null');
   // Whoever was here before there was music has none kept.
-  const all = typeof kept === 'object' ? { ...USUAL, ...kept } : kept;
+  const all = typeof was === 'object' ? { ...USUAL, ...was } : was;
   return isVolume(all) ? all : USUAL;
 }
 
-export const keepVolume = (volume: Volume): void => localStorage.setItem(KEPT_AS, JSON.stringify(volume));
+export const keepVolume = (volume: Volume): void => keep(KEPT_AS, JSON.stringify(volume));
 
 const isShare = (kept: unknown): kept is number => typeof kept === 'number' && kept >= 0 && kept <= 1;
 const isVolume = (kept: unknown): kept is Volume =>

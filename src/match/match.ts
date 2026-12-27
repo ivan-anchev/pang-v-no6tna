@@ -122,7 +122,10 @@ export class Match implements MatchView {
   }
 
   get marked(): boolean {
-    return this.phase.name === 'ready' || (!this.breather && this.phase.name === 'fighting' && this.phase.time < MARKED_FOR);
+    if (this.phase.name === 'ready') return true;
+    // With one man in the other's arms, or over him, nobody could tell whose is whose.
+    const areApart = !this.hold && this.men.every(({ rise }) => rise === 0);
+    return this.phase.name === 'fighting' && this.phase.time < MARKED_FOR && areApart && !this.breather;
   }
 
   /** Has both in their guards at once, for the first round. */
@@ -144,6 +147,11 @@ export class Match implements MatchView {
     if (this.breather && !this.breather.isBack && this.breather.time >= BREATHER.skippedFrom) this.comeBack(this.breather);
   }
 
+  /** Whether anybody is asked what he wants now: not before the bell, between two rounds or while one of them is away. */
+  get takesOrders(): boolean {
+    return this.phase.name === 'fighting' && !this.breather;
+  }
+
   /** Whether a step now goes by slower than on a clock. */
   get pace(): number {
     const since = this.sinceKnockout;
@@ -158,16 +166,18 @@ export class Match implements MatchView {
   /** Goes on by one step. Returns how many seconds the men moved: none of the time they were frozen by a blow. */
   step(): number {
     if (this.breather) return this.passBreather(this.breather);
-    this.orders = this.phase.name === 'fighting' ? this.takeOrders() : [NOTHING, NOTHING];
+    this.orders = this.takesOrders ? this.takeOrders() : [NOTHING, NOTHING];
     for (const corner of CORNERS) this.face(corner);
     keepPlaces(this.men, this.floor, CORNERS.every((corner) => this.dashesIn(corner)) ? 'dash in' : 'as they are');
     for (const corner of CORNERS) this.obey(corner);
     for (const corner of CORNERS) this.makeRoomFor(corner);
-    const moved = this.exchange.advance(STEP * this.pace);
+    const passes = STEP * this.pace;
+    const moved = this.exchange.advance(passes);
     for (const corner of CORNERS) this.recover(corner, moved);
     this.followHold(moved);
     for (const corner of CORNERS) this.followSmoke(corner, moved);
-    for (const witness of this.witnesses) this.tell(...witness.watch(moved));
+    // What holds them doesn't keep a foot or a back from getting to the floor meanwhile.
+    for (const witness of this.witnesses) this.tell(...witness.watch(passes));
     this.goOn();
     this.steps++;
     if (this.phase.name === 'fighting') this.letWalkOff(this.askedForBreather.pass(this.men));
