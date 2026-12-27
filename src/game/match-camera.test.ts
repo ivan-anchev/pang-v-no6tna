@@ -24,7 +24,7 @@ const standing = (place: number): Man => ({ place, rise: 0, risesTo: 0, farEnd: 
 const during = (phase: Phase, at = 0): MatchView => ({
   floor: { limit: 4, nearest: 1, clearBeyond: { left: 0, right: 0 } }, men: [] as never, phase, round: 1, clock: 40, health: [100, 0], wins: [0, 0], inARow: [0, 0], charged: [null, null], breather: null, marked: false,
   happenings: [],
-  blows: [{ by: 0, on: 1, zone: 'head', force: 'heavy', height: 'high', way: [1, 0, 0], at: [at, 1.6, 0], damage: 15, guarded: false, inARow: 1, held: 0.12, big: false, charged: false }],
+  blows: [{ by: 0, on: 1, zone: 'head', force: 'heavy', height: 'high', way: [1, 0, 0], at: [at, 1.6, 0], damage: 15, guarded: false, inARow: 1, held: 0.12, big: false, charged: false, special: null }],
 });
 const FIGHTING = during({ name: 'fighting', time: 1 });
 
@@ -157,7 +157,7 @@ describe('the camera of a match', () => {
   it.each([1, -1] as const)('has all of a man in the picture who was thrown and stays down, as soon as he hits the floor, %i m to the right of the other', (way) => {
     const [stands, lies] = [standing(-1.6 * way), { ...standing(1.2 * way), farEnd: 2.1 * way, isDown: true, bounds: { left: Math.min(0.4 * way, 2.1 * way), right: Math.max(0.4 * way, 2.1 * way), top: TALL } }];
     const { camera, seen } = film([stands, lies]);
-    const blow: Blow = { by: 0, on: 1, at: [-way, 1.4, 0], way: [way, 0, 0], zone: 'chest', force: 'heavy', height: 'high', damage: 12, held: 0.2, guarded: false, inARow: 1, big: false, charged: false };
+    const blow: Blow = { by: 0, on: 1, at: [-way, 1.4, 0], way: [way, 0, 0], zone: 'chest', force: 'heavy', height: 'high', damage: 12, held: 0.2, guarded: false, inARow: 1, big: false, charged: false, special: null };
     const happenings: MatchView['happenings'] = [
       { time: 0.2, what: 'landed', ...blow },
       { time: 1, what: 'slammed', by: 0, on: 1, at: [1.2 * way, 0.1, 0], way: [0, -1, 0], zone: 'chest', damage: 12, held: 0.4 },

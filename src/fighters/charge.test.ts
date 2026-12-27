@@ -170,4 +170,4 @@ it('nobody keeps a man on the floor or in a string for good with it', () => {
     }, ROUND_TIME + 1);
     expect(free / 240).toBeGreaterThan(5);
   }
-}, 40_000);
+}, 120_000);

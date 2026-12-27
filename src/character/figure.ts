@@ -752,7 +752,7 @@ export class Figure implements Combatant, Holdable {
     if (this.givesWay) {
       const { from, metres } = this.givesWay;
       // All of a blow is in how he starts: the further he has gone, the slower he goes on.
-      this.animator.give(seconds * Math.max(0, 1 - this.headAt.distanceTo(from) / metres));
+      this.animator.give(seconds * (this.animator.leftToFold ?? Math.max(0, 1 - this.headAt.distanceTo(from) / metres)));
     } else this.animator.lean(seconds);
     this.hasMoved();
   }

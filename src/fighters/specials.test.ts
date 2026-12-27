@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { across, type Corner } from '../fight/presence';
 import type { Happening, News } from '../match/happenings';
 import type { Match } from '../match/match';
-import { BEHIND, GUARD_STUN, SHRUGGED_OFF, STEP } from '../match/rules';
-import { FLOOR, MEN, isAt, letPass, matchOf, nobody, playing, toRound, type Plays } from './matches';
+import { BEHIND, FULL_HEALTH, GUARD_STUN, RUN_OVER, SHRUGGED_OFF, STEP } from '../match/rules';
+import { FLOOR, MEN, isAt, letPass, matchOf, nobody, playing, toRound, until, type Plays } from './matches';
 import { NEAREST } from './men';
 
 /** From where the ones that go ahead get to the other man, and from where the knee touches one who stands there, in metres. */
@@ -163,5 +163,19 @@ describe('the key', () => {
   it('alone has Xiao Pang leap, as ever', () => {
     const fought = fight(XIAO_PANG, alone, null, { apart: 2.4 });
     expect(first(fought, 'thrown', XIAO_PANG)).toMatchObject({ height: 'flying', special: null });
+  });
+});
+
+describe('the pause as the shoulder charge gets there', () => {
+  it.each(SIDES.flatMap((side) => ([FULL_HEALTH, 1] as const).map((health) => [health, side] as const)))('shows him folded over the shoulder with both feet off the floor, with %s health left, from the %s', (health, side) => {
+    const match = matchOf(XIAO_PANG, playing(ahead));
+    toRound(match, XIAO_PANG, { apart: 1.4, side });
+    match.health[NO6TNA] = health;
+    until(match, () => match.blows.length > 0, 2);
+    letPass(match, RUN_OVER.freeze * 0.7);
+    const { [XIAO_PANG]: rams, [NO6TNA]: rammed } = match.men;
+    const towards = Math.sign(rams.whereIs('hips')[0] - rammed.whereIs('hips')[0]);
+    expect(Math.min(rammed.feet.front, rammed.feet.back), 'metres off the floor').toBeGreaterThan(0.08);
+    expect((rammed.whereIs('lips')[0] - rammed.whereIs('hips')[0]) * towards, 'metres his mouth is out over him').toBeGreaterThan(0.45);
   });
 });

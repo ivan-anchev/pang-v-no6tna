@@ -133,6 +133,8 @@ export class LegsLayer {
   /** When all of him lay on the floor from the last blow that took him off his feet, and when he is back on them, in seconds from when it landed. */
   private liesFrom = 0;
   private downUntil = 0;
+  /** The moment of his reeling that the pause at the blow shows, if there is one. */
+  private heldAt: number | null = null;
   /** From when on he counts as off his feet, in the same seconds. */
   private downAfter = 0;
   /** From when on a throw takes him away from where he stands, and by when he stands where it leaves him, in seconds from its start, if he is in one: his hips go all over the place in between. */
@@ -470,6 +472,11 @@ export class LegsLayer {
     return this.move.duration;
   }
 
+  /** How much is left of his way to the moment the pause at a blow shows, from 1 to 0. */
+  get leftToFold(): number | null {
+    return this.heldAt === null ? null : Math.max(0, 1 - this.time / this.heldAt);
+  }
+
   /** Goes on so far into reeling from a blow while that still holds him. It takes nothing from how long he can't do anything else once it lets go. */
   give(seconds: number): void {
     this.time += seconds;
@@ -625,6 +632,7 @@ export class LegsLayer {
   private reelingBack({ push, create }: Reel, way: Vec3, rise: number, stun?: number): Reeling {
     const thrown = this.other.place < this.standsAt ? push : -push;
     const reeling = this.fallingIn(create(thrown * this.shareOf(thrown, this.standsAt), way, Math.max(0, rise)));
+    this.heldAt = reeling.heldAt ?? null;
     if (this.downUntil > 0) return rise < 0 ? fromLower(reeling, this.moves.guard.hips[1], -rise) : reeling;
     this.freeFrom = stun ?? reeling.duration;
     return drawnOut(reeling, this.freeFrom);

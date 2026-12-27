@@ -357,6 +357,11 @@ export class Animator {
     });
   }
 
+  /** How much is left of his way into the pose the pause at a blow is for, from 1 to 0, if the blow has one. */
+  get leftToFold(): number | null {
+    return this.legs.leftToFold;
+  }
+
   /** He gives way to a blow while that still holds him, `seconds` further into how he reels from it. */
   give(seconds: number): void {
     this.legs.give(seconds);

@@ -38,7 +38,10 @@ export interface Down {
 const NEVER_DOWN: Down = { liesFrom: 0, downUntil: 0 };
 
 /** What a blow does to him, all the way back to how he stood. */
-export interface Reeling extends Move, Down {}
+export interface Reeling extends Move, Down {
+  /** The moment of it that the pause at the blow is there to show, in seconds. Without one that ends once his head has gone far enough. */
+  heldAt?: number | null;
+}
 
 export interface Reel {
   /** How far it throws him back, in metres. */
