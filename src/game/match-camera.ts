@@ -57,16 +57,16 @@ const LIFTS = 0.2;
 /**
  * It leans in on the last blow while time goes slow: how near, from how high and at what height, in metres, how much of the way over to
  * where it landed, across and up, how long that takes, and when it sets off back, in seconds. It is there again as time picks up.
- * It looks up as far as it takes to have the heads of both, hair and all, under the health bars and the rounds below those, but for
- * somebody who is in the air: `under` that share of half the picture's height, with so much hair, and no more than so much further, in metres.
+ * It has the heads of both, hair and all, under the health bars and the rounds below those: it looks up for that, and stays further off for one who hangs in the air.
  */
-const HEADROOM = { under: 0.77, hair: 0.09, most: 0.35 };
 const LEANS_IN = { distance: 2.9, from: 1, at: 1.24, over: { across: 0.6, up: 0.3 }, takes: 0.32, until: KNOCKED_OUT.lasts - 0.6 };
+/** How far up from the middle of the picture those heads may be until he lies there, as a share of half its height, with so much hair on them, and how high up a man the lower edge may be as it leans in, in metres. */
+const HEADROOM = { under: 0.75, hair: 0.15, cutOffAt: 0.69 };
 /**
  * How it films the other man's fall: from how high, and how long it takes to get there, in seconds. It is as near as it can be, but no nearer than `least`,
- * with all of both men in the picture, `beside` and `above` them so much to spare, in metres, and `nearer` for what of them is nearer to it than the middle of the stage.
+ * with all of both men in the picture, `beside` them so much to spare, in metres, and `nearer` for what of them is nearer to it than the middle of the stage.
  */
-const FALLS = { height: 0.5, takes: 0.62, beside: 0.3, above: 0.14, nearer: 0.35, least: 4.7 };
+const FALLS = { height: 0.5, takes: 0.62, beside: 0.3, nearer: 0.35, least: 4.7 };
 /** How long it takes to give them more room, and to close in on what they leave, in seconds. */
 const ROOM = { more: 0.035, less: 0.5 };
 /**
@@ -230,18 +230,19 @@ export class MatchCamera {
   private leaningIn(side: Shot, top: number, { blows }: MatchView, time: number): Shot {
     const last = blows.at(-1);
     if (this.calm || !last) return side;
-    const { distance, from, over } = LEANS_IN;
+    const { from, over } = LEANS_IN;
+    const heads = top + HEADROOM.hair - from;
+    const underBars = Math.atan(HEADROOM.under * this.halfHeight);
+    const distance = Math.max(LEANS_IN.distance, seesFrom(heads, from - HEADROOM.cutOffAt, underBars + Math.atan(this.halfHeight)));
     const middle = lerp(this.framed.middle, last.at[0], over.across);
-    const wished = lerp(LEANS_IN.at, last.at[1], over.up);
-    const least = from + distance * Math.tan(Math.atan((top + HEADROOM.hair - from) / distance) - Math.atan(HEADROOM.under * this.halfHeight));
-    const height = Math.min(wished + HEADROOM.most, Math.max(wished, least));
+    const height = Math.max(lerp(LEANS_IN.at, last.at[1], over.up), from + distance * Math.tan(Math.atan(heads / distance) - underBars));
     const near = { from: new Vector3(middle, from, distance), at: new Vector3(middle, height, 0), lens: side.lens, aperture: 0 };
     return towards(side, near, eased(time, LEANS_IN.takes));
   }
 
   /** From low down and as near as it gets with all of them in it. */
   private ofBoth(both: Bounds): Shot {
-    const high = (both.top + FALLS.above + FITS.floor) / (2 * this.halfHeight) + FALLS.nearer;
+    const high = (both.top + HEADROOM.hair + FITS.floor) / ((1 + HEADROOM.under) * this.halfHeight) + FALLS.nearer;
     const shot = this.sideShot({ middle: (both.left + both.right) / 2, distance: Math.max(high, this.farEnoughFor(both, FALLS.least)) });
     shot.from.y = FALLS.height;
     return shot;
@@ -278,6 +279,12 @@ export class MatchCamera {
     this.recoil.push(this.camera);
   }
 }
+
+/** How far off something that reaches so far `up` and so far `down` from the height of the camera takes up an `angle` of its picture. */
+const seesFrom = (up: number, down: number, angle: number) => {
+  const [all, wide] = [up + down, Math.tan(angle)];
+  return (all + Math.sqrt(all ** 2 + 4 * up * down * wide ** 2)) / (2 * wide);
+};
 
 /** From one end of the two to the other along the stage. */
 const between = (one: Filmed, other: Filmed) => {

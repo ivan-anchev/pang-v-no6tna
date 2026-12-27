@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
 import type { BodyPart } from '../character/body/body-part';
 import { handsOf } from '../character/body/targets';
-import type { Facing } from '../character/facing';
+import { FACINGS, type Facing } from '../character/facing';
 import { Touch } from '../character/touch';
 import type { BodyBone } from '../character/rig/skeleton';
 import { across, type Corner, type Zone } from '../fight/presence';
@@ -28,7 +29,7 @@ const BEFORE = 0.3;
 
 const towardsAt = (from: number, until: number) => (time: number): Held => (time >= from && time < until ? { walk: 'towards' } : {});
 const low = (): Held => ({ crouch: true });
-const inTheAir = (press: Press, after: number): Script & { nth: number; further: number } => ({ presses: { [ASKED]: 'jump', [ASKED + after]: press }, holds: towardsAt(ASKED - 0.05, ASKED + 1), nth: 1, further: 0.6 });
+const inTheAir = (press: Press, after: number): Script & { nth: number } => ({ presses: { [ASKED]: 'jump', [ASKED + after]: press }, nth: 1 });
 
 /** Every blow there is: what is pressed for it, which of the blows that land then it is, and how much further off they start. */
 export const BLOWS = {
@@ -38,8 +39,9 @@ export const BLOWS = {
   'low light': { presses: { [ASKED]: 'light' }, holds: low, nth: 1 },
   heavy: { presses: { [ASKED]: 'heavy' }, nth: 1 },
   'low heavy': { presses: { [ASKED]: 'heavy' }, holds: low, nth: 1 },
-  'light from the air': inTheAir('light', 0.25),
-  'heavy from the air': inTheAir('heavy', 0.2),
+  'light on the way up': inTheAir('light', 0.1),
+  'light on the way down': inTheAir('light', 0.4),
+  'heavy from the air': { ...inTheAir('heavy', 0.2), holds: towardsAt(ASKED - 0.05, ASKED + 1), further: 0.6 },
   'special on the spot': { presses: { [ASKED]: 'special' }, nth: 1 },
   'special going in': { presses: { [ASKED]: 'special' }, holds: towardsAt(ASKED - 0.02, ASKED + 0.04), nth: 1 },
 } as const satisfies Record<string, Script & { nth: number; further?: number }>;
@@ -173,4 +175,33 @@ function meetsHisFace(knuckles: Capsule, him: Man): boolean {
   const at = new Vector3(...knuckles.from).lerp(new Vector3(...knuckles.to), 0.5).applyMatrix4(back);
   const { y, z } = at.sub(new Vector3(...skull!.from).lerp(new Vector3(...skull!.to), 0.5)).normalize();
   return z > 0.3 || y > 0.7;
+}
+
+/** How far off the other man a blow may be in the picture it lands in, and how deep in him anything of the one who throws it, in metres. */
+const CLOSE_ENOUGH = 0.03;
+
+/** All that the man in `corner` can throw, at a man who is at anything he can be at, from any distance, both ways round. */
+export function everyBlowOf(corner: Corner): void {
+  const blows = Object.keys(BLOWS) as BlowName[];
+  const landings = blows.map((blow) => ({ blow, count: 0 }));
+
+  describe.each(landings)('$blow', (landing) => {
+    it.each(Object.keys(STATES) as StateName[])('is on the other man as it lands and neither is inside the other until they part: %s', (state) => {
+      for (const range of Object.keys(RANGES) as RangeName[]) for (const side of FACINGS) {
+        const seen = seenOf({ corner, blow: landing.blow, state, range, side });
+        if (!seen) continue;
+        landing.count++;
+        const { misses, onHisFace, deepest: { deep, mine, his, picture } } = seen;
+        const where = `${range}, from the ${side}`;
+        expect(misses, `${where}: how far off him it is`).toBeLessThan(CLOSE_ENOUGH);
+        expect(onHisFace, `${where}: whether it is on his face`).not.toBe(false);
+        expect(deep, `${where}: his ${mine} in the other's ${his}, ${picture} pictures later`).toBeLessThan(CLOSE_ENOUGH);
+      }
+    });
+  });
+
+  // Or there would be nothing in the pictures to be wrong.
+  it.each(landings)('$blow lands on somebody', ({ count }) => {
+    expect(count).toBeGreaterThan(0);
+  });
 }

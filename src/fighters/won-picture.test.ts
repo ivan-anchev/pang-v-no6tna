@@ -18,6 +18,8 @@ const PICTURES = 60;
 const { filming: FILMING } = await usualPlace(2).load();
 /** Where the health bars end, up from the middle of the picture as a share of half its height: `screen.css` has them from 38 to 68 of 1080. */
 const BARS = 1 - (2 * 68) / 1080;
+/** And the marks for the rounds below those, for the heads of both to stay clear of as well. */
+const ROUNDS = 1 - (2 * 107) / 1080;
 /** The top of his head with the hair on it, in the bind pose. */
 const CROWN = [0, 1.9, 0] as const;
 /** How far his hair stands off his head and his clothes off him, in metres. */
@@ -93,7 +95,7 @@ describe.each(Object.entries(MEN))('%s has won', (_, corner) => {
       it.each(['heavy', 'light'] as const)('by a knock-out with a %s one: he fills two thirds of the picture, the other man lies in it whole, and there is room for words over that one', (blow) => {
         const match = win(corner, 'knockout', { apart: 1.02, side, middle, blow: [blow] });
         const { men, heads, jumps, turns } = film(match);
-        expect(heads[corner]).toBeLessThan(BARS);
+        expect(Math.max(...heads)).toBeLessThan(ROUNDS);
         const [winner, loser] = [men[corner], men[across(corner)]];
         expect(share(winner)).toBeGreaterThan(0.62);
         expect(share(winner)).toBeLessThan(0.77);
@@ -125,6 +127,17 @@ describe.each(Object.entries(MEN))('%s has won', (_, corner) => {
         expect(turns).toBeLessThan(0.01);
       });
     });
+  });
+
+  it.each([['light', [0.1, 0.15]], ['heavy', [0.2, 0.3]]] as const)('by a knock-out with a %s one from the air: his head stays below the bars and the rounds, however high he is', (blow, afterHeJumps) => {
+    for (const side of ['left', 'right'] as const) for (const after of afterHeJumps) {
+      const match = matchOf(corner, playing((time) => ({ presses: isAt(time, 0.2) ? ['jump'] : isAt(time, 0.2 + after) ? [blow] : [] })));
+      toRound(match, corner, { apart: 0.95, side });
+      match.health = [FULL_HEALTH, FULL_HEALTH];
+      match.health[across(corner)] = 1;
+      until(match, () => match.phase.name === 'over', 2);
+      expect(Math.max(...film(match).heads), `${side}, ${after} s after he jumps`).toBeLessThan(ROUNDS);
+    }
   });
 
   it.each(['won', 'lost', 'drawn'] as const)('or whatever else has come of it: %s. He stays side-on to who watches, whichever way he faces, and what he smokes clear of himself', (ending) => {
