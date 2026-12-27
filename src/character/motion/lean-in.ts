@@ -1,4 +1,4 @@
-import { add } from '../../geometry/vec';
+import { add, scale } from '../../geometry/vec';
 import type { Vec3 } from '../../geometry/sdf';
 import type { Pose } from '../rig/pose';
 
@@ -14,6 +14,8 @@ export interface StaysOn {
   leans: number;
   /** Whether it was his rear foot that got there, which goes with him. */
   kicks: boolean;
+  /** How far to his left all of him gets meanwhile, in metres, and how he turns his neck there, so that his head goes past the other man and not into him. */
+  past?: { aside: number; neck: Vec3 };
 }
 
 /** What he who struck does while his blow holds them both: he goes on into the other man with his weight, from where his feet stand, so that what he struck with stays on him. */
@@ -57,10 +59,10 @@ export class LeanIn {
   }
 
   apply(pose: Pose): Pose {
-    const { kicks, leans } = this.stays;
+    const { kicks, leans, past } = this.stays;
     if (Math.max(this.share, this.back) < 1e-4) return pose;
     // A leg bends at the knee for that. Behind a fist it is his weight that goes back.
-    const [weight, foot]: [Vec3, Vec3] = [[0, 0, this.share * leans - (kicks ? 0 : this.back)], [0, 0, this.share * leans - this.back]];
-    return { ...pose, hips: add(pose.hips, weight), wristL: add(pose.wristL, weight), ...(kicks && { footR: add(pose.footR, foot) }) };
+    const [weight, foot]: [Vec3, Vec3] = [[this.share * (past?.aside ?? 0), 0, this.share * leans - (kicks ? 0 : this.back)], [0, 0, this.share * leans - this.back]];
+    return { ...pose, hips: add(pose.hips, weight), wristL: add(pose.wristL, weight), ...(past && { neckTurn: add(pose.neckTurn, scale(past.neck, this.share)) }), ...(kicks && { footR: add(pose.footR, foot) }) };
   }
 }

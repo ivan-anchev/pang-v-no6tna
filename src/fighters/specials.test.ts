@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { across, type Corner } from '../fight/presence';
+import { nearness } from '../geometry/capsule';
 import type { Happening, News } from '../match/happenings';
 import type { Match } from '../match/match';
 import { BEHIND, FULL_HEALTH, GUARD_STUN, RUN_OVER, SHRUGGED_OFF, STEP } from '../match/rules';
 import { FLOOR, MEN, isAt, letPass, matchOf, nobody, playing, toRound, until, type Plays } from './matches';
-import { NEAREST } from './men';
+import { NEAREST, bareFlesh, no6tna, xiaoPang } from './men';
 
 /** From where the ones that go ahead get to the other man, and from where the knee touches one who stands there, in metres. */
 const FROM = [NEAREST + 0.05, 1.5, 1.9];
@@ -177,5 +178,26 @@ describe('the pause as the shoulder charge gets there', () => {
     const towards = Math.sign(rams.whereIs('hips')[0] - rammed.whereIs('hips')[0]);
     expect(Math.min(rammed.feet.front, rammed.feet.back), 'metres off the floor').toBeGreaterThan(0.08);
     expect((rammed.whereIs('lips')[0] - rammed.whereIs('hips')[0]) * towards, 'metres his mouth is out over him').toBeGreaterThan(0.45);
+  });
+});
+
+describe('the shoulder charge, up close', () => {
+  // It has counted for nothing 3 cm short of a man who had just breathed out.
+  it('counts a little further than it gets by the end, as a fist does', () => {
+    const match = matchOf(XIAO_PANG, playing(ahead));
+    toRound(match, XIAO_PANG, { apart: 3.4 });
+    let further = 0;
+    letPass(match, GOES + 1, () => { further = Math.max(further, match.men[XIAO_PANG].presence.strike?.live ? match.men[XIAO_PANG].presence.strike!.further : 0); });
+    expect(match.blows).toEqual([]);
+    expect(further).toBeGreaterThan(0.04);
+  });
+
+  it.each(SIDES)('goes past him with the head and not into him, from the %s', (side) => {
+    const match = matchOf(XIAO_PANG, playing(ahead));
+    toRound(match, XIAO_PANG, { apart: 1.4, side });
+    until(match, () => match.blows.length > 0, 2);
+    letPass(match, RUN_OVER.freeze * 0.7);
+    const [head, trunk] = [bareFlesh(xiaoPang, (bone) => bone === 'head'), bareFlesh(no6tna, (bone) => /^(chest|spine|belly|hips)/.test(bone))];
+    expect(Math.min(...head.flatMap((one) => trunk.map((other) => nearness(one, other).apart))), 'metres between them').toBeGreaterThan(0.02);
   });
 });

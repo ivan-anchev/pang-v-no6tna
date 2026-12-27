@@ -112,15 +112,15 @@ const STAYS_ON: Record<Thrown['with'], Record<Blow, StaysOn>> = {
   fist: { light: { leans: 0.03, kicks: false }, heavy: { leans: 0.04, kicks: false } },
   leg: { light: { leans: 0.05, kicks: true }, heavy: { leans: 0.08, kicks: true } },
   knee: { light: { leans: 0.03, kicks: true }, heavy: { leans: 0.05, kicks: true } },
-  // All of him is behind it.
-  shoulder: { light: { leans: 0.05, kicks: false }, heavy: { leans: 0.12, kicks: false } },
+  // All of him is behind it, and his head goes past the other man's ribs.
+  shoulder: { light: { leans: 0.05, kicks: false }, heavy: { leans: 0.12, kicks: false, past: { aside: 0.2, neck: [0.4, -0.4, 0] } } },
 };
 const GUARDED = 0.5;
 /** How much further a throw sends a man who won't get up again. */
 const THROWN_FOR_GOOD = 0.4;
 /** How much further a fist goes that comes up from down there, in metres: the other man's head snaps back further from it. */
 const DRIVES_ON = 0.03;
-/** All the way out, his fist in a light or up under a chin counts so much further than it is, in metres, which sets in over the last hundredth of a second: whatever looks as if it landed has. As it lands he brings it the rest of the way. */
+/** All the way out, his fist in a light or up under a chin, or his shoulder, counts so much further than it is, in metres, which sets in over the last hundredth of a second: whatever looks as if it landed has. As it lands he brings it the rest of the way. */
 const NEARLY = { by: 0.05, fromBelow: 0.025, within: 0.012 };
 /** What he has struck with gets this far into the other man before anything stops it, in metres. */
 const GIVES = 0.015;
@@ -727,8 +727,8 @@ export class Figure implements Combatant, Holdable {
   private landSpecial({ strikesWith, act: { standing: { duration, lands } } }: SpecialBlow, time: number, effect: Effect): void {
     const isGuarded = effect.kind === 'guards';
     const takes = isGuarded && effect.behind !== undefined ? effect.stun + effect.behind : duration - lands!;
-    const { leans, kicks } = STAYS_ON[strikesWith].heavy;
-    this.animator.hasLanded(!isGuarded, { from: time, runsOn: isGuarded ? 0 : RUNS_ON[strikesWith], takes, getsGoing: isGuarded ? GETS_GOING : PRESSES_ON }, { leans: isGuarded ? leans * GUARDED : leans, kicks });
+    const stays = STAYS_ON[strikesWith].heavy;
+    this.animator.hasLanded(!isGuarded, { from: time, runsOn: isGuarded ? 0 : RUNS_ON[strikesWith], takes, getsGoing: isGuarded ? GETS_GOING : PRESSES_ON }, { ...stays, leans: isGuarded ? stays.leans * GUARDED : stays.leans });
     this.hasYetToReach = true;
   }
 
@@ -814,8 +814,8 @@ export class Figure implements Combatant, Holdable {
 
   private strikeAs(placed: (part: BodyPart) => Capsule): Strike | null {
     if (!this.striking) return null;
-    const { id, force, height, time, when: { from, until, furthest }, parts } = this.striking;
-    const further = (force === 'light' ? NEARLY.by : height === 'rising' ? NEARLY.fromBelow : 0) * smoothstep(furthest - NEARLY.within, furthest, time);
+    const { id, force, height, with: what, time, when: { from, until, furthest }, parts } = this.striking;
+    const further = (force === 'light' || what === 'shoulder' ? NEARLY.by : height === 'rising' ? NEARLY.fromBelow : 0) * smoothstep(furthest - NEARLY.within, furthest, time);
     return { id, force, height, live: time >= from && time <= until, shapes: parts.map(placed), further };
   }
 
