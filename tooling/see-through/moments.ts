@@ -1,13 +1,17 @@
-import { FACINGS, postureFacing, type Facing } from '../../src/character/facing';
+import type { Actor } from '../../src/character';
+import { FACINGS, builtFor, postureAway, postureFacing, type Facing } from '../../src/character/facing';
 import { AT_REST, Animator, type Moment } from '../../src/character/motion/animator';
 import { LEGS, type AskedLegs } from '../../src/character/motion/legs';
 import type { MoveSet } from '../../src/character/motion/move-set';
 import { REELS, STRAIGHT_AT_HIM, type Reel } from '../../src/character/motion/reel';
-import { midStride } from '../../src/character/motion/stroll';
 import type { Move } from '../../src/character/motion/track';
 import type { Pose, Posture } from '../../src/character/rig/pose';
 import type { Side } from '../../src/character/rig/skeleton';
+import { headingAt } from '../../src/character/turning';
 import { throwing } from '../../src/fighters/throws/at-grips';
+import { THERE } from '../../src/game/breather';
+import { goesAndComesBack, waits, type Act } from '../../src/game/breather/acting';
+import { BREATHER } from '../../src/match/rules';
 import type { Vec3 } from '../../src/geometry/sdf';
 
 /** One moment of what a man does, and the way he faces in it. */
@@ -30,7 +34,7 @@ type Unfaced = Omit<Posed, 'facing' | 'posture'> & { as: (facing: Facing) => Pos
 const OFTEN = 0.1;
 const SELDOM = 0.3;
 /** How long he is watched in what never ends, as when he is knocked out, in seconds. */
-const LONGEST = 2;
+const LONGEST = 3.5;
 
 /** How long there is something new to see in what his legs do, in seconds. */
 const LASTS: Record<AskedLegs, number> = {
@@ -49,7 +53,7 @@ export function momentsOf(man: Mover, other: Mover): Posed[] {
 
 const times = (until: number, step: number) => Array.from({ length: Math.floor(until / step) + 1 }, (_, i) => i * step);
 const at = (what: string, time: number) => `${what} at ${time.toFixed(2)} s`;
-const facingIt = ({ moves, guards }: Mover, pose: Pose, easily = 0) => (facing: Facing) => postureFacing(facing, guards, pose, moves.guard, easily);
+const facingIt = ({ moves, guards }: Mover, pose: Pose) => (facing: Facing) => postureFacing(facing, guards, pose, moves.guard);
 
 function during(moves: MoveSet, moment: Partial<Moment>): Pose {
   const animator = new Animator(moves);
@@ -84,14 +88,14 @@ function withHisHands(man: Mover): Unfaced[] {
   return [...thrown, ...allOfHim];
 }
 
-function along(man: Mover, what: string, { duration, sample }: Move, { easily = 0, often = OFTEN } = {}): Unfaced[] {
-  return times(Math.min(duration, LONGEST), often).map((time) => ({ name: at(what, time), as: facingIt(man, sample(time), easily) }));
+function along(man: Mover, what: string, { duration, sample }: Move, often = OFTEN): Unfaced[] {
+  return times(Math.min(duration, LONGEST), often).map((time) => ({ name: at(what, time), as: facingIt(man, sample(time)) }));
 }
 
 function takingBlows(man: Mover): Unfaced[] {
   const { reels } = man.moves;
   const taking = (what: string, { push, create }: Reel, carried = false) => Object.entries(COMES).flatMap(([from, way]) => (
-    along(man, `${what} ${from}`, create(-push / man.stature, way, 0, carried), { often: way === STRAIGHT_AT_HIM ? OFTEN : SELDOM })
+    along(man, `${what} ${from}`, create(-push / man.stature, way, 0, carried), way === STRAIGHT_AT_HIM ? OFTEN : SELDOM)
   ));
   const each = REELS.flatMap((name) => {
     const reel = reels[name];
@@ -110,10 +114,23 @@ function atGrips(man: Mover, other: Mover): Unfaced[] {
   ];
 }
 
-/** While one of the two is away for a moment nothing of the fight is left in either. */
+/** While one of the two is away for a moment: he who goes, all the way there and back, and he who waits. */
 function away(man: Mover): Unfaced[] {
-  const { asks, gait, atThePillar, isBack, looksAfter, waits, seesHimBack } = man.moves.breather;
-  const strides = (['L', 'R'] as const).map((ahead) => ({ name: `strides ${ahead}`, as: facingIt(man, midStride(gait, ahead), 1) }));
-  const rest = Object.entries({ asks, 'at the pillar': atThePillar.does, isBack, looksAfter, waits, seesHimBack }).flatMap(([what, move]) => along(man, what, move, { easily: 1, often: SELDOM }));
-  return [...strides, ...rest];
+  const acting = (what: string, act: (actor: Actor) => Act): Unfaced[] => {
+    const acts = { left: act(actorOf(man, 'left')), right: act(actorOf(man, 'right')) };
+    return times(BREATHER.lasts, SELDOM).map((time) => ({
+      name: at(what, time),
+      as: (facing) => {
+        const { pose, easily } = acts[facing](time);
+        return postureAway(facing, man.guards, pose, man.moves.guard, easily);
+      },
+    }));
+  };
+  return [...acting('goes to the pillar', (actor) => goesAndComesBack(actor, { ...THERE, heading: Math.sign(actor.at.heading) * Math.PI })), ...acting('waits', waits)];
+}
+
+/** A man in the middle of the stage with his guard up, for whoever has him act from there. */
+function actorOf({ moves, guards, stature }: Mover, facing: Facing): Actor {
+  const spot = { along: 0, near: 0, up: 0, heading: headingAt(facing, 1) };
+  return { pose: moves.guard, at: spot, build: builtFor(facing, { guards, stature }), guard: moves.guard, moves: moves.breather };
 }

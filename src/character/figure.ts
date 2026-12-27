@@ -7,7 +7,7 @@ import { clamp, smoothstep, type Vec3 } from '../geometry/sdf';
 import type { Fist, HeldAt, Holdable } from './holdable';
 import type { BodyPart } from './body/body-part';
 import { shutGuardOf, targetsOn, type TargetPart } from './body/targets';
-import { FACINGS, LEADING_FOOT, TOWARDS, opposite, postureAway, postureFacing, type Facing, type Foot } from './facing';
+import { FACINGS, LEADING_FOOT, TOWARDS, builtFor, opposite, postureAway, postureFacing, type Facing, type Foot } from './facing';
 import { Lungs, drawsOn } from './lungs';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
@@ -255,10 +255,8 @@ export class Figure implements Combatant, Holdable {
 
   /** How he stands in the fight, for whoever has him act from there. */
   get asActor(): Actor {
-    const { stature, guards } = this.skeleton;
-    const [mirrored, switched] = [guards === 'R', LEADING_FOOT[this.faces] !== guards];
     return {
-      pose: this.animator.pose(), at: { along: this.stood + TOWARDS[this.faces] * this.ahead * stature, near: 0, up: 0, heading: headingAt(this.faces, 1) }, build: { stature, side: mirrored === switched ? 1 : -1, switched },
+      pose: this.animator.pose(), at: { along: this.stood + TOWARDS[this.faces] * this.ahead * this.skeleton.stature, near: 0, up: 0, heading: headingAt(this.faces, 1) }, build: builtFor(this.faces, this.skeleton),
       guard: this.moves.guard, moves: this.moves.breather,
     };
   }
