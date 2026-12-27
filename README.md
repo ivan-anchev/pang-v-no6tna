@@ -9,7 +9,7 @@ Xiao Pang has the left side of the stage and No6tna the right. Together they fig
 
 ## Run it
 
-Needs Node 22 or newer, pnpm, and a browser with WebGPU: a current Chrome, Edge, Safari or Firefox on a computer with a graphics card. Anywhere else the page says what is missing.
+Needs Node 22 or newer, pnpm, and a browser with WebGPU: a current Chrome, Edge, Safari or Firefox on a computer with a graphics card. Anywhere else the page says what is missing. It also says so when the graphics card stops answering later on, with a button to reload.
 
 ```sh
 pnpm install
@@ -288,7 +288,7 @@ A picture takes two passes. The first records what is where and how it moved. Fr
 
 The frames before make each picture sharp and smooth, in `settled.ts`. Every one looks at a slightly different spot within each pixel, and what moves is followed from one to the next. What is written over the picture is never part of it.
 
-The floor right under a sole gets less light than any of that can work out, so each man carries that shade with him: `outfit/contact-shadow.ts`.
+The floor right under a sole gets less light than any of that can work out, so each man carries that shade with him: `outfit/contact-shadow.ts`. It works out from his bones how near each part of him is to the floor, so a hand, a knee or a back that lies on it darkens it as a shoe does, and all of it goes as he lifts off. On the square the stone in his shadow gets about a sixth of the light beside it, as in photographs taken in such sun: `SKY_LEFT` in `kostnitsa/floor.ts`.
 
 Then it goes through a lens: what is far behind the men is a little soft, what moves fast smears as far as it goes while the shutter is open, and the brightest spots glow. `film.ts` turns the light into colours for the screen.
 

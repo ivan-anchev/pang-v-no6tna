@@ -41,8 +41,8 @@ export interface Playback {
   loopsFrom?: number;
 }
 
-/** Where a sound goes in: on the stage, where time can stand still, or past it. */
-export type Channel = 'stage' | 'square' | 'last-blow' | 'speakers';
+/** Where a sound goes in: on the stage, where time can stand still, or past it. What belongs to the screen is nowhere on the square, so no house gives it back. */
+export type Channel = 'stage' | 'square' | 'last-blow' | 'speakers' | 'screen';
 
 /** Mixes everything that can be heard, from each sound to what comes out. */
 export class Desk {
@@ -72,6 +72,7 @@ export class Desk {
       square: { into: this.gain(1, this.stage), tempo: this.tempo },
       'last-blow': { into: loud(0, 4), tempo: this.steady },
       speakers: { into: loud(0, SPEAKERS_ECHO), tempo: this.steady },
+      screen: { into: this.gain(1, this.stage), tempo: this.steady },
     };
     this.setVolume(volume);
   }

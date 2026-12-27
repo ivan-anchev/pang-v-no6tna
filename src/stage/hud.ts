@@ -138,11 +138,19 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
 const explainNoHead = ({ title, name }: Contender) =>
   `${title}'s head is missing: it is made from private photos and is not part of the repository. Copy the likeness files into local-assets/${name} and reload.`;
 
-/** Says plainly why nothing can be shown, in place of everything else. */
+/** Says plainly why nothing can be shown, in place of everything else. The first reason stands, as whatever fails after it fails because of it. */
 export function explainNoPicture(reason: string): void {
-  const notice = element('p', 'loading', reason);
+  if (document.querySelector('[role=alert]')) return;
+  const reload = element('button', 'key', 'Reload the page');
+  reload.addEventListener('click', () => location.reload());
+  const notice = element('div', 'loading');
+  notice.append(element('p', '', reason), reload);
   notice.setAttribute('role', 'alert');
-  document.body.replaceChildren(notice);
+  const page = element('body', '');
+  page.append(notice);
+  // What was there before still listens for keys, and would take the one that presses the button.
+  page.addEventListener('keydown', (event) => event.stopPropagation());
+  document.body.replaceWith(page);
 }
 
 const withModifier = (event: KeyboardEvent) => event.metaKey || event.ctrlKey || event.altKey;
