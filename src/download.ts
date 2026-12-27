@@ -1,9 +1,13 @@
 /** How much has been asked for by now, and how much of that is here, in bytes. */
 export const downloads = { wanted: 0, here: 0 };
 
-/** Fetches a file, and counts what comes of it on the way in. Those that don't say how large they are go uncounted. */
+/** What a file is taken to be as long as its server hasn't said how large it is, in bytes: about what those of the stage are. They may have to queue for that. */
+const LIKELY = 1e6;
+
+/** Fetches a file, and counts what comes of it on the way in. */
 export async function download(address: string): Promise<Response> {
-  const answer = await fetch(address);
+  downloads.wanted += LIKELY;
+  const answer = await fetch(address).finally(() => (downloads.wanted -= LIKELY));
   const size = Number(answer.headers.get('Content-Length'));
   // Of a packed one it says how large it is packed, but it comes in unpacked.
   if (!answer.ok || !answer.body || !size || answer.headers.has('Content-Encoding')) return answer;

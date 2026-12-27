@@ -26,11 +26,11 @@ export const KOSTNITSA: Place = {
     shadowReach: 3.4,
   },
   build: async (renderer, key): Promise<Scenery> => {
-    const [grain, surroundings] = await Promise.all([loadGrain(), loadSurroundings(renderer)]);
-    const [floor, posts, ...stones] = await Promise.all([createFloor(key, grain), createPosts(), ...STONES.map((each) => createStones(each, grain))]);
+    // All at once: nothing waits for a file it doesn't need, and the screen knows from the start how much is still to come.
+    const stony = loadGrain().then((grain) => Promise.all([createFloor(key, grain), ...STONES.map((each) => createStones(each, grain))]));
+    const [[floor, ...stones], surroundings, posts, people, backdrop, undergrowth] = await Promise.all([stony, loadSurroundings(renderer), createPosts(), createPeople(), createBackdrop(), createUndergrowth(key)]);
     const water = createWetStone(stones[STONES.findIndex(({ name }) => name === 'monument')]!);
-    const people = await createPeople();
-    const small = [...(await createBackdrop()), ...createFlags(), createPigeons(), ...(await createUndergrowth(key)), ...people.objects];
+    const small = [...backdrop, ...createFlags(), createPigeons(), ...undergrowth, ...people.objects];
     return { objects: [floor, ...stones, posts, water.object, ...small], surroundings: () => surroundings, startle: people.startle, wetPillar: water.wet };
   },
   // To the left a block of stone comes up 2.6 m from there, and he takes 1.8 of them, his arms above his head.
