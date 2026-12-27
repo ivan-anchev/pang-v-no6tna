@@ -25,6 +25,8 @@ const STILL_DEEP = { most: 0.015, rounds: 14 };
 const LETS_GO = 0.07;
 /** How long a blow takes to be most of the way back in his pose once it doesn't hold them any more, in seconds. */
 const STAYS_ON = 0.05;
+/** An arm that has stopped one stays there for so much longer, in seconds: a leg presses on for a moment, and would get to what that arm has covered. */
+const COVERS = 0.13;
 /** Two blows land together if they do within so many seconds. */
 const AT_ONCE = 1 / 60;
 /** How near to where it was going to land, in metres, a blow that lands is still brought there, even if what it met first was something else. */
@@ -40,6 +42,8 @@ const MAKES_WAY: Trunk = { gives: 1, goes: 1 };
 const STANDS_HIS_GROUND: Trunk = { gives: 0.15, goes: 1 };
 /** What a limb that lands a blow does then, next to whatever is in its way: that is swept aside. */
 const GOES_THROUGH = 0.2;
+/** A kick that lands with the leg still bent so far, in radians, got him from too near for it to open. */
+const TOO_NEAR_TO_OPEN = 1.9;
 /** What a man lands with who goes in with all of him. */
 const HIS_SHOULDER = /^clavicle/;
 
@@ -63,6 +67,11 @@ const ARM = /^(upperArm|forearm|wristTwist|hand)/;
 
 /** Whether both are on the same arm or the same leg. */
 const isOfOneLimb = (one: BodyBone, other: BodyBone): boolean => one.at(-1) === other.at(-1) && [LEG, ARM].some((limb) => limb.test(one) && limb.test(other));
+
+/** How long after a blow has stopped holding them the two begin to go their own ways, in seconds. */
+const lingers = ({ arm }: Landing): number => (arm ? COVERS : 0);
+/** How much of a blow is still on him, from 1 while it holds them to 0. */
+const isStillOn = ({ landing, letGoFor }: Landed): number => Math.exp(-Math.max(0, letGoFor - lingers(landing)) / STAYS_ON);
 
 const each = <T>(make: (corner: Corner) => T): [T, T] => [make(0), make(1)];
 
@@ -115,10 +124,12 @@ export class Touch {
     }
     this.ease(seconds);
     this.landed = each((corner) => this.whereItGot(this.landed[corner]));
+    for (const corner of CORNERS) this.both.bodies[corner].folded = this.staysFolded(corner);
     for (const corner of CORNERS) if (this.both.bodies[corner].isMoved) this.both.bodies[corner].show(this.men[corner].rig, this.men[corner].toStage);
   }
 
   private forget(): void {
+    for (const body of this.both.bodies) body.folded = null;
     [this.landed, this.coming] = [[null, null], [null, null]];
     this.seen = each((corner) => this.men[corner].taken);
   }
@@ -164,13 +175,28 @@ export class Touch {
     const landed = this.landed[corner];
     if (!landed) return null;
     const letGoFor = landed.letGoFor + (this.men[corner].isHeld ? 0 : seconds);
-    return letGoFor < SNAPS.out ? { ...landed, since: landed.since + seconds, letGoFor } : null;
+    return letGoFor < lingers(landed.landing) + SNAPS.out ? { ...landed, since: landed.since + seconds, letGoFor } : null;
   }
 
   private whereItGot(landed: Landed | null): Landed | null {
     if (!landed || landed.letGoFor > 0 || landed.since < IS_STUCK.after || !this.men[landed.landing.hit.by].strikesWith) return landed;
     const { bodies } = this.both;
     return gapOf(landed.landing, bodies).length() > IS_STUCK.by ? { ...landed, landing: asFarAsItGot(landed.landing, this.men, bodies) } : landed;
+  }
+
+  /** The leg he has kicked with from too near, until he draws it back himself: there is no room for it to open in. */
+  private staysFolded(corner: Corner): TouchedBody['folded'] {
+    const { thrown, strikesWith } = this.men[corner];
+    const body = this.both.bodies[corner];
+    const foot = strikesWith?.find(({ bone }) => bone.startsWith('foot'))?.bone;
+    if (!foot || !thrown) return null;
+    const side = foot.at(-1) as Side;
+    const { now, posed } = body.bendOf(side);
+    if (this.landed[across(corner)]?.since === 0) return now > TOO_NEAR_TO_OPEN ? { side, by: now, wouldBeOpen: false } : null;
+    const { folded } = body;
+    if (!folded) return null;
+    const opens = posed < folded.by;
+    return folded.wouldBeOpen && !opens ? null : { ...folded, wouldBeOpen: opens };
   }
 
   /** Where that blow meets him, by how the fight will have both of them then. */
@@ -197,7 +223,7 @@ export class Touch {
     for (let round = 0; round < ROUNDS; round++) {
       for (const on of landed) {
         if (!on) continue;
-        const share = Math.exp(-on.letGoFor / STAYS_ON);
+        const share = isStillOn(on);
         if (on.letGoFor === 0) on.off = keepOn(both, on.landing, trunks);
         else letGo(both, on.landing, on.off, share);
         this.keepHisHeadInSight(on.landing, share);
@@ -260,7 +286,7 @@ export class Touch {
   /** What he strikes with just now, and how far that has got, from 0 to 1. */
   private strikesNow(corner: Corner): { bone: BodyBone | null; share: number } {
     const [landed, coming] = [this.landed[across(corner)], this.coming[corner]];
-    if (landed) return { bone: landed.landing.with.bone, share: Math.exp(-landed.letGoFor / STAYS_ON) };
+    if (landed) return { bone: landed.landing.with.bone, share: isStillOn(landed) };
     return coming ? { bone: coming.with.bone, share: broughtBy(coming.left, 'blow') } : { bone: null, share: 0 };
   }
 

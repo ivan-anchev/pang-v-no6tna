@@ -217,7 +217,8 @@ export class Figure implements Combatant, Holdable, Touchable {
   startOver(): void {
     [this.animator, this.lungs] = [new Animator(this.moves), new Lungs()];
     [this.hurtBy, this.givesWay, this.hasYetToReach, this.other, this.thrownIn, this.shruggedOffIn, this.acting] = [null, null, false, null, null, null, null];
-    [this.landedWith, this.taken, this.overHisOther, this.drivenOn] = [null, null, 0, 0];
+    [this.landedWith, this.taken, this.foresees, this.overHisOther, this.drivenOn] = [null, null, 0, 0, 0];
+    this.backInTheFight();
     this.takePlace(0, LEADING_FOOT.right === this.skeleton.guards ? 'right' : 'left');
   }
 

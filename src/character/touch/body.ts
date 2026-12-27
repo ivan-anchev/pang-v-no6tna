@@ -104,6 +104,8 @@ export class TouchedBody {
   private levers: Lever[] = [];
   /** An arm he goes in behind: it is as firm as his trunk. */
   braces: Side | null = null;
+  /** A leg he doesn't get to open, how far it stays bent for that, in radians, and whether the pose has opened it by now. */
+  folded: { side: Side; by: number; wouldBeOpen: boolean } | null = null;
   /** How far he is up on his toes, in radians that his heels are off the floor. */
   onHisToes = 0;
 
@@ -188,6 +190,8 @@ export class TouchedBody {
       turned.copy(wasTurned.rotateTowards(turned, most));
       if (hinge) hinge.more = hinge.was + clamp(hinge.more - hinge.was, -CHANGES.bends * seconds, CHANGES.bends * seconds);
     }
+    // However fast the pose opens that leg, it is seen to stay as it is.
+    this.stayFolded();
     this.place();
   }
 
@@ -199,6 +203,20 @@ export class TouchedBody {
       turned.slerp(IDENTITY, share);
       if (hinge) hinge.more *= 1 - share;
     }
+    this.stayFolded();
+  }
+
+  private stayFolded(): void {
+    if (!this.folded) return;
+    const { side, by } = this.folded;
+    const hinge = this.joints.get(`shin${side}`)!.hinge!;
+    if (hinge.posed < by) hinge.more = by - hinge.posed;
+  }
+
+  /** How far a leg is bent, in radians, and how far the pose has it. */
+  bendOf(side: Side): { now: number; posed: number } {
+    const { posed, more } = this.joints.get(`shin${side}`)!.hinge!;
+    return { now: posed + more, posed };
   }
 
   /** Works out where every joint is now. */
@@ -319,7 +337,7 @@ export class TouchedBody {
       if (bends) {
         const axis = joint.hinge!.axis.clone().applyQuaternion(joint.hangsFrom!.faces);
         const more = by.dot(axis);
-        lever(joint, axis.multiplyScalar(more), canBend(joint, more) ? bends.by * free : 0);
+        lever(joint, axis.multiplyScalar(more), canBend(joint, more, this.leastBent(joint)) ? bends.by * free : 0);
       } else {
         // All a leg he stands on can still do is swing its knee out or in.
         if (firmly > 0 && joint.bone.startsWith('thigh')) {
@@ -340,6 +358,11 @@ export class TouchedBody {
     return gives;
   }
 
+  /** How far a joint that only bends is bent at the least. */
+  private leastBent({ bone }: Joint): number {
+    return this.folded && bone === `shin${this.folded.side}` ? this.folded.by : BENDS[bone]!.least;
+  }
+
   private isBraced(bone: BodyBone): boolean {
     return this.braces !== null && (bone === `upperArm${this.braces}` || bone === `forearm${this.braces}`);
   }
@@ -358,7 +381,8 @@ export class TouchedBody {
       if (joint === 'all of him') this.shift.add(move).clampLength(0, GOES.most);
       else if ('firmly' in joint) joint.aside = clamp(joint.aside + move.z, -MAKES_ROOM.most, MAKES_ROOM.most);
       else if (joint.hinge) {
-        const { least, most } = BENDS[joint.bone]!;
+        const { most } = BENDS[joint.bone]!;
+        const least = this.leastBent(joint);
         const { hinge } = joint;
         const more = move.dot(hinge.axis.clone().applyQuaternion(joint.hangsFrom!.faces));
         // A pose that has it further than that already keeps it there.
@@ -400,8 +424,8 @@ export class TouchedBody {
 }
 
 /** Whether a joint isn't bent as far as it goes already. */
-function canBend({ bone, hinge }: Joint, more: number): boolean {
-  const { least, most } = BENDS[bone]!;
+function canBend({ bone, hinge }: Joint, more: number, least: number): boolean {
+  const { most } = BENDS[bone]!;
   const bent = hinge!.posed + hinge!.more;
   return more > 0 ? bent < most - 1e-3 : bent > least + 1e-3;
 }
