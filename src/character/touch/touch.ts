@@ -191,12 +191,12 @@ export class Touch {
     const foot = strikesWith?.find(({ bone }) => bone.startsWith('foot'))?.bone;
     if (!foot || !thrown) return null;
     const side = foot.at(-1) as Side;
-    const landed = this.landed[across(corner)];
-    if (landed?.since === 0) {
-      const { now } = body.bendOf(side);
-      return now > TOO_NEAR_TO_OPEN ? { side, by: now } : null;
-    }
-    return body.folded && (landed?.letGoFor === 0 || body.bendOf(side).posed < body.folded.by) ? body.folded : null;
+    const { now, posed } = body.bendOf(side);
+    if (this.landed[across(corner)]?.since === 0) return now > TOO_NEAR_TO_OPEN ? { side, by: now, wouldBeOpen: false } : null;
+    const { folded } = body;
+    if (!folded) return null;
+    const opens = posed < folded.by;
+    return folded.wouldBeOpen && !opens ? null : { ...folded, wouldBeOpen: opens };
   }
 
   /** Where that blow meets him, by how the fight will have both of them then. */

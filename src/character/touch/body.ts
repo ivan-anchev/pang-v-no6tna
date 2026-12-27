@@ -104,8 +104,8 @@ export class TouchedBody {
   private levers: Lever[] = [];
   /** An arm he goes in behind: it is as firm as his trunk. */
   braces: Side | null = null;
-  /** A leg he doesn't get to open, and how far it stays bent for that, in radians. */
-  folded: { side: Side; by: number } | null = null;
+  /** A leg he doesn't get to open, how far it stays bent for that, in radians, and whether the pose has opened it by now. */
+  folded: { side: Side; by: number; wouldBeOpen: boolean } | null = null;
   /** How far he is up on his toes, in radians that his heels are off the floor. */
   onHisToes = 0;
 
@@ -190,6 +190,8 @@ export class TouchedBody {
       turned.copy(wasTurned.rotateTowards(turned, most));
       if (hinge) hinge.more = hinge.was + clamp(hinge.more - hinge.was, -CHANGES.bends * seconds, CHANGES.bends * seconds);
     }
+    // However fast the pose opens that leg, it is seen to stay as it is.
+    this.stayFolded();
     this.place();
   }
 
@@ -201,10 +203,14 @@ export class TouchedBody {
       turned.slerp(IDENTITY, share);
       if (hinge) hinge.more *= 1 - share;
     }
-    if (this.folded) {
-      const hinge = this.joints.get(`shin${this.folded.side}`)!.hinge!;
-      hinge.more = Math.max(hinge.more, this.folded.by - hinge.posed);
-    }
+    this.stayFolded();
+  }
+
+  private stayFolded(): void {
+    if (!this.folded) return;
+    const { side, by } = this.folded;
+    const hinge = this.joints.get(`shin${side}`)!.hinge!;
+    if (hinge.posed < by) hinge.more = by - hinge.posed;
   }
 
   /** How far a leg is bent, in radians, and how far the pose has it. */
