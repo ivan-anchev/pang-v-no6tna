@@ -12,16 +12,21 @@ import { applyStencil, vertexNormals } from '../../src/geometry/topology';
 import type { Beneath, Wearer } from './men';
 
 /** Some of what is seen of him, where a posture has it. */
-export interface Layer {
+interface Shape {
   positions: Float32Array;
   /** Where each vertex is as he stands to have his clothes cut. */
   asCut: Float32Array;
   indices: Uint32Array;
   /** How much further back than it is each vertex is drawn, in metres. */
   setBack: Float32Array;
-  /** How far up his clothes each vertex belongs, in metres: less than 0 for what may be seen, and 0 where that is all the same. Cloth has none, nor has anything else that is only in the way. */
-  hidden: Float32Array | null;
 }
+
+/** Clothes that should cover him, what of him they should cover, or what is only in the way of seeing either. */
+export type Layer = Shape & (
+  | { as: 'clothes' | 'in the way' }
+  /** How far up his clothes each vertex belongs, in metres: less than 0 for what may be seen, and 0 where that is all the same. */
+  | { as: 'him'; hidden: Float32Array }
+);
 
 type Placed = (matrices: readonly Matrix4[]) => Layer;
 
@@ -43,8 +48,8 @@ export function dressed({ rig, worn, beneath, head, upOver }: Wearer): (posture:
     const [over, under] = clothes.map((placed) => placed(matrices)) as [Layer, Layer];
     const upUnder = Float32Array.from({ length: under.positions.length / 3 }, (_, v) => upOver(under.asCut[v * 3]!, under.asCut[v * 3 + 1]!, under.asCut[v * 3 + 2]!));
     const rest = others.map((placed) => placed(matrices));
-    // What isn't his other garment only stands in the way of it: his neck fills the collar that his trousers would be seen through.
-    return { him: [over, under, ...rest], underneath: [over, { ...under, hidden: upUnder }, ...rest.map((layer) => ({ ...layer, hidden: null }))] };
+    // His neck fills the collar that his trousers would be seen through.
+    return { him: [over, under, ...rest], underneath: [over, { ...under, as: 'him', hidden: upUnder }, ...rest.map((layer): Layer => ({ ...layer, as: 'in the way' }))] };
   };
 }
 
@@ -63,7 +68,7 @@ function hanging({ garment: { cloth, surface }, drapes }: WornGarment, order: nu
     });
     const coarse = new Float32Array(inBind.length);
     skinPositions(inBind, cloth.skin, matrices, coarse);
-    return { positions: standOff(surface, applyStencil(surface.stencil, coarse)), asCut, indices: surface.indices, setBack, hidden: null };
+    return { positions: standOff(surface, applyStencil(surface.stencil, coarse)), asCut, indices: surface.indices, setBack, as: 'clothes' };
   };
 }
 
@@ -88,19 +93,19 @@ function bending({ part, hidden }: Beneath, forCutting: Float32Array): Placed {
   return (matrices) => {
     const positions = bendPoints(part.positions, skin, toRigids(matrices));
     pressFolds(positions, shares, foldPlanes(matrices));
-    return { positions, asCut, indices: part.indices, setBack, hidden: upHisClothes };
+    return { positions, asCut, indices: part.indices, setBack, as: 'him', hidden: upHisClothes };
   };
 }
 
-function rigid(bone: BodyBone, { positions, indices }: Pick<Layer, 'positions' | 'indices'>): Placed {
+function rigid(bone: BodyBone, { positions, indices }: Pick<Shape, 'positions' | 'indices'>): Placed {
   const count = positions.length / 3;
   const skin = { indices: Uint16Array.from({ length: count * 4 }, () => BONE_INDEX[bone]), weights: Float32Array.from({ length: count * 4 }, (_, i) => (i % 4 === 0 ? 1 : 0)) };
   const [setBack, hidden] = [new Float32Array(count), new Float32Array(count)];
-  return (matrices) => ({ positions: bendPoints(positions, skin, toRigids(matrices)), asCut: positions, indices, setBack, hidden });
+  return (matrices) => ({ positions: bendPoints(positions, skin, toRigids(matrices)), asCut: positions, indices, setBack, as: 'him', hidden });
 }
 
 /** One round shape of a body as triangles. */
-function ball(from: readonly number[], to: readonly number[], fromRadius: number, toRadius: number): Pick<Layer, 'positions' | 'indices'> {
+function ball(from: readonly number[], to: readonly number[], fromRadius: number, toRadius: number): Pick<Shape, 'positions' | 'indices'> {
   const [rings, round] = [12, 20];
   const positions: number[] = [];
   const indices: number[] = [];

@@ -1,7 +1,7 @@
 import type { Layer } from './dressed';
 
-/** What a pixel shows: nothing, the outside of his clothes, their inside, or him. */
-export const SHOWS = { nothing: 0, cloth: 1, lining: 2, him: 3 } as const;
+/** What a pixel shows: nothing, the outside of his clothes, their inside, him, or what is in the way of all that. */
+export const SHOWS = { nothing: 0, cloth: 1, lining: 2, him: 3, inTheWay: 4 } as const;
 
 /** Where he is looked at from, in degrees: round him from straight ahead towards his left, and up. */
 export interface From {
@@ -39,21 +39,22 @@ export function draw(layers: readonly Layer[], { yaw, pitch }: From, { middle, h
   // Whose corner each pixel has, of him and of his clothes: its layer's number and its own.
   const [ofHim, ofCloth] = [new Uint32Array(size * size), new Uint32Array(size * size)];
   const towards = facing(yaw, pitch);
-  layers.forEach(({ positions, indices, setBack, hidden: belongs }, layer) => {
+  layers.forEach((layer, number) => {
+    const { positions, indices, setBack } = layer;
     const [across, down, near] = projected(positions, towards, middle, half, grain);
-    const [outermost, corners] = belongs ? [him, ofHim] : [cloth, ofCloth];
+    const [outermost, corners] = layer.as === 'him' ? [him, ofHim] : [cloth, ofCloth];
     eachPixel(size, indices, across, down, near, (pixel, depth, corner, outside, slopeAcross, slopeDown) => {
       // Only cloth has an inside to be seen, and nothing is seen below the floor.
-      if ((belongs && !outside) || positions[corner * 3 + 1]! < 0) return;
-      if (outside && depth > outermost[pixel]!) {
+      if ((layer.as !== 'clothes' && !outside) || positions[corner * 3 + 1]! < 0) return;
+      if (outside && layer.as !== 'in the way' && depth > outermost[pixel]!) {
         outermost[pixel] = depth;
-        corners[pixel] = layer * LAYER + corner;
-        if (belongs) hidden[pixel] = belongs[corner]!;
+        corners[pixel] = number * LAYER + corner;
+        if (layer.as === 'him') hidden[pixel] = layer.hidden[corner]!;
       }
       const shown = depth - setBack[corner]!;
       if (shown <= seen[pixel]!) return;
       seen[pixel] = shown;
-      shows[pixel] = belongs ? SHOWS.him : outside ? SHOWS.cloth : SHOWS.lining;
+      shows[pixel] = layer.as === 'clothes' ? SHOWS[outside ? 'cloth' : 'lining'] : SHOWS[layer.as === 'him' ? 'him' : 'inTheWay'];
       lit[pixel] = light(slopeAcross, slopeDown, grain);
     });
   });

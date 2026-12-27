@@ -154,6 +154,7 @@ export const SHIRT_DRAPES = {
     leaningBack: awayFromIt(AWAY_FROM_IT.leaningBack),
     afterHim: awayFromIt(AWAY_FROM_IT.afterHim),
     upToTheSky: awayFromIt(AWAY_FROM_IT.upToTheSky),
+    onHisWatch: awayFromIt(AWAY_FROM_IT.onHisWatch),
     palmUp: awayFromIt(AWAY_FROM_IT.palmUp),
     kneeUp: KNEE_UP,
     lunging: lunging(LUNGES.hits),

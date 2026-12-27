@@ -26,9 +26,9 @@ function tube(radius: (y: number, angle: number) => number, from: number, to: nu
 /** An arm that belongs in a sleeve down to where that ends. */
 function arm(radius: (y: number, angle: number) => number = () => 0.04): Layer {
   const limb = tube(radius, BOTTOM, TOP);
-  return { ...limb, hidden: Float32Array.from({ length: limb.setBack.length }, (_, v) => limb.positions[v * 3 + 1]! - SLEEVE_ENDS) };
+  return { ...limb, as: 'him', hidden: Float32Array.from({ length: limb.setBack.length }, (_, v) => limb.positions[v * 3 + 1]! - SLEEVE_ENDS) };
 }
-const sleeve = (from = SLEEVE_ENDS, isThere?: (y: number, angle: number) => boolean): Layer => ({ ...tube(() => 0.05, from, TOP, isThere), hidden: null });
+const sleeve = (from = SLEEVE_ENDS, isThere?: (y: number, angle: number) => boolean): Layer => ({ ...tube(() => 0.05, from, TOP, isThere), as: 'clothes' });
 
 const wrongWith = (...layers: Layer[]) => faultsIn(draw(layers, { yaw: 0, pitch: 0 }, FRAME), FRAME).filter(({ area }) => area > 1).map(({ fault }) => fault);
 /** Straight ahead of him, half-way up the sleeve. */
@@ -49,6 +49,11 @@ describe('looking for skin through clothes', () => {
 
   it('finds an opening where there is none in the sleeve', () => {
     expect(wrongWith(arm(), sleeve(SLEEVE_ENDS, (y, angle) => !inFront(y, angle)))).toEqual(['opening']);
+  });
+
+  it('passes an opening with something else in it', () => {
+    const plug: Layer = { ...tube(() => 0.045, BOTTOM, TOP), as: 'in the way' };
+    expect(wrongWith(arm(), plug, sleeve(SLEEVE_ENDS, (y, angle) => !inFront(y, angle)))).toEqual([]);
   });
 
   it('says how large it looks', () => {
