@@ -99,7 +99,7 @@ def voice(name, peak, of, spots, **how):
 
 voice('effort-xiao-pang', -9, '218895', [(2.66, 0.25), (6.98, 0.27), (9.78, 0.29), (11.18, 0.16), (12.55, 0.225)], pitch=0.94)
 # One he takes on his way in and doesn't stop for: short, low, and through his teeth.
-voice('grunt-xiao-pang', -7.5, '218895', [(9.78, 0.15), (2.66, 0.14), (6.98, 0.15)], pitch=0.82, below=1700)
+voice('grunt-xiao-pang', -9.5, '218895', [(9.78, 0.15), (2.66, 0.14), (6.98, 0.15)], pitch=0.82, below=1700)
 voice('pain-xiao-pang', -7, '218895', [(0.02, 0.435), (1.23, 0.335), (4.21, 0.29), (5.81, 0.315), (8.36, 0.33)], pitch=0.94)
 voice('out-xiao-pang', -5, '218894', [(10.60, 0.585), (6.17, 0.515), (4.09, 0.375)], pitch=0.82)
 voice('effort-no6tna', -9, '427972', [(2.01, 0.205), (4.45, 0.12), (5.68, 0.175), (11.74, 0.20), (13.03, 0.19), (15.37, 0.215)])
