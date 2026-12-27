@@ -30,30 +30,30 @@ const LIES_TURNED = 0.45;
  */
 
 /** He leans in with his free arm out for the shirt. */
-const REACHES: Pose = { ...GUARD, hips: [0, 0.93, 0.03], hipsTurn: [0.04, -0.2, 0], torsoTurn: [0.488, 0.379, -0.119], shoulderR: [1.249, -0.508, 0], upperArmR: [1.241, 0.36, 0.5], forearmR: [0.6, 0, 0], face: [0.6, 0, 0], neckTurn: [-0.04, 0.44, -0.2], wristL: [-0.009, 1.245, 0.47], elbowL: [0.733, -5.024, 1.65] };
+const REACHES: Pose = { ...GUARD, hips: [0, 0.93, 0.03], hipsTurn: [0.04, -0.2, 0], torsoTurn: [0.681, -0.768, -0.399], shoulderR: [1.383, -0.76, 0], upperArmR: [2.407, 1.452, 0.5], forearmR: [0.6, 0, 0], face: [0.6, 0, 0], neckTurn: [-0.112, 0.486, -0.222], wristL: [-0.07, 1.262, 0.399], elbowL: [-1.437, -2.25, 1.674] };
 
 const THROWS: readonly Key[] = [
   // Every foot that goes somewhere is lifted on the way. The one behind comes after him first, if he had to step in for the grab.
   { time: 0.05, pose: { footL: [0.12, 0, 0.27], footTurnL: [0, -0.2, 0.05], footR: [-0.14, 0.03, -0.17] } },
-  { time: 0.12, pose: { elbowL: [-0.322, 0.149, 0.589], footR: [-0.14, 0, -0.17], footL: [0.2, 0.045, 0.35] } },
+  { time: 0.12, pose: { elbowL: [0.113, 0.485, 0.844], footR: [-0.14, 0, -0.17], footL: [0.2, 0.045, 0.35] } },
   // Down into his knees and back, his front foot round behind the other man, his cigarette hand flat against him.
-  { time: PULLED, pose: { hips: [0.05, 0.977, 0.236], hipsTurn: [-0.293, -0.448, 0.833], torsoTurn: [0.596, -0.162, -0.09], neckTurn: [-0.062, -0.105, 0.136], headTurn: [0, 0.4, 0], shoulderR: [0.05, -0.1, 0], upperArmR: [0.892, 2.369, 0.6], forearmR: [1.4, 0.4, 0], wristL: [0.191, 1.56, 0.569], footL: [0.27, 0, 0.42], footTurnL: [0, -0.5, 0.05], footR: [-0.14, 0, -0.17], footTurnR: [0.12, -0.8, 0], face: [1, 0, 0], elbowL: [0.23, 1.033, 1.362] } },
-  { time: 0.27, pose: { elbowL: [0.381, -2.993, 1.598], footR: [-0.01, 0.04, -0.17] } },
+  { time: PULLED, pose: { hips: [-0.136, 1.001, 0.259], hipsTurn: [-0.308, -0.537, 0.57], torsoTurn: [0.255, 0.31, -0.196], neckTurn: [-0.265, -0.043, 0.08], headTurn: [0, 0.4, 0], shoulderR: [0.05, -0.1, 0], upperArmR: [0.587, 0.83, 0.6], forearmR: [1.4, 0.4, 0], wristL: [0.186, 1.646, 0.558], footL: [0.27, 0, 0.42], footTurnL: [0, -0.5, 0.05], footR: [-0.14, 0, -0.17], footTurnR: [0.12, -0.8, 0], face: [1, 0, 0], elbowL: [0.454, 0.828, 0.925] } },
+  { time: 0.27, pose: { elbowL: [0.34, -2.898, 2.766], footR: [-0.01, 0.04, -0.17] } },
   // His belly under him, his back to where he came from.
-  { time: ON_HIS_BELLY, pose: { hips: [0.247, 0.932, 0.17], hipsTurn: [0.033, -0.985, 0.163], torsoTurn: [0.105, -0.131, -0.396], neckTurn: [-0.27, 0.47, 0.03], headTurn: [0.1, 0.4, 0], upperArmR: [0.823, 0.107, 0.6], forearmR: [1.3, 0.4, 0], wristL: [0.388, 1.097, 0.66], footR: [0.12, 0, -0.17], footTurnR: [0.1, -1.1, 0], elbowL: [0.31, -0.827, 0.735] } },
+  { time: ON_HIS_BELLY, pose: { hips: [0.191, 1.013, 0.235], hipsTurn: [-0.061, -0.93, 0.135], torsoTurn: [0.165, -0.019, -0.212], neckTurn: [-0.559, 0.866, 0.075], headTurn: [0.1, 0.4, 0], upperArmR: [0.906, 0.578, 0.6], forearmR: [1.3, 0.4, 0], wristL: [0.369, 1.186, 0.662], footR: [0.12, 0, -0.17], footTurnR: [0.1, -1.1, 0], elbowL: [0.326, -1.05, 0.865] } },
   // He straightens up under him.
-  { time: LIFTED, pose: { hips: [0.195, 0.876, 0.065], hipsTurn: [0.036, -1.33, 0.129], torsoTurn: [-0.309, 0.016, -0.055], neckTurn: [0.204, 0.417, -0.017], headTurn: [0.2, 0.4, 0], upperArmR: [2.368, -0.264, 0.629], forearmR: [1.1, 0.4, 0], wristL: [0.358, 1.327, 0.398], footTurnL: [0.25, -0.7, 0.05], face: [1.4, 0.2, 0], elbowL: [-0.514, -0.696, 0.312] } },
+  { time: LIFTED, pose: { hips: [0.234, 0.827, 0.043], hipsTurn: [0.077, -1.694, 0.037], torsoTurn: [0.044, 0.745, 0.025], neckTurn: [0.235, 0.435, 0.118], headTurn: [0.2, 0.4, 0], upperArmR: [1.417, 0.954, 0.519], forearmR: [1.1, 0.4, 0], wristL: [0.333, 1.278, 0.329], footTurnL: [0.25, -0.7, 0.05], face: [1.4, 0.2, 0], elbowL: [-0.371, -0.14, 0.095] } },
   // And turns him off it.
-  { time: OVER, pose: { hips: [0.304, 1.016, 0.347], hipsTurn: [0.252, -1.074, -0.146], torsoTurn: [0.359, 0.251, -0.079], neckTurn: [0.1, 0.3, 0.011], headTurn: [0.1, 0.2, 0], upperArmR: [2.089, 0.346, -0.306], forearmR: [0.6, 0.4, 0], wristL: [0.129, 1.262, 0.928], elbowL: [-0.876, -3.037, 0.679] } },
+  { time: OVER, pose: { hips: [0.323, 0.965, 0.37], hipsTurn: [0.087, -0.935, -0.206], torsoTurn: [0.483, -0.007, -0.227], neckTurn: [0.1, 0.294, 0.011], headTurn: [0.1, 0.2, 0], upperArmR: [2.405, 0.281, 1.156], forearmR: [0.6, 0.4, 0], wristL: [0.281, 1.258, 0.922], elbowL: [-0.706, -2.593, 0.009] } },
   // He goes down after him as far as his belly lets him.
-  { time: FLOOR, pose: { hips: [0.516, 0.776, 0.238], hipsTurn: [0.46, -0.447, -0.096], torsoTurn: [0.626, 0.017, 0.03], neckTurn: [0, 0.2, 0], headTurn: [0, 0.1, 0], upperArmR: [1.354, -0.203, 0.968], forearmR: [0.4, 0.4, 0], wristL: [0.437, 0.901, 0.642], footL: [0.27, 0, 0.42], footR: [0.12, 0, -0.17], footTurnL: [0, -0.4, 0.05], elbowL: [0.386, -0.712, 0.395] } },
+  { time: FLOOR, pose: { hips: [0.392, 0.719, 0.078], hipsTurn: [0.79, -0.473, 0.225], torsoTurn: [0.579, 0.05, -0.707], neckTurn: [0, 0.2, 0], headTurn: [0, 0.1, 0], upperArmR: [1.783, -0.018, 0.947], forearmR: [0.7, 0.4, 0], wristL: [0.393, 0.858, 0.751], footL: [0.27, 0, 0.42], footR: [0.12, 0, -0.17], footTurnL: [0, -0.4, 0.05], elbowL: [0.437, -0.791, 0.146] } },
 ];
 
 /** From there he straightens up and steps clear, back foot first. */
 const stepsClear = (back: number): Key[] => {
   const { footL: [lx, , lz], footR: [rx, , rz], footTurnL, footTurnR } = GUARD;
   return [
-    { time: FLOOR + 0.12, pose: { hips: [0.32, 0.82, 0.2], hipsTurn: [0.3, -0.5, -0.05], torsoTurn: [0.4, 0, 0], footL: [0.27, 0, 0.42], footR: [0.12, 0, -0.17], face: [0.6, 0, 0] } },
+    { time: FLOOR + 0.12, pose: { hips: [0.32, 0.82, 0.2], hipsTurn: [0.3, -0.5, -0.05], torsoTurn: [0.4, 0, 0], upperArmR: [1.3, -0.45, 0.7], forearmR: [1.1, 0.5, 0], footL: [0.27, 0, 0.42], footR: [0.12, 0, -0.17], face: [0.6, 0, 0] } },
     { time: FLOOR + 0.24, pose: { footR: [(0.12 + rx) / 2, 0.05, rz - back * 0.5], footL: [0.27, 0, 0.42] } },
     { time: FLOOR + 0.34, pose: { hips: [0.12, 0.88, 0.1 - back * 0.45], footR: [rx, 0, rz - back], footTurnR, footL: [0.27, 0, 0.42] } },
     { time: FLOOR + 0.46, pose: { footL: [(0.27 + lx) / 2, 0.05, (0.42 + lz - back) / 2] } },
@@ -63,15 +63,15 @@ const stepsClear = (back: number): Key[] => {
 
 const GOES_DOWN: readonly Key[] = [
   // He is jerked forward onto his toes.
-  { time: PULLED, pose: { hips: [0.038, 0.915, 0.182], hipsTurn: [0.186, -0.921, 0.204], torsoTurn: [0.516, 0.495, 0.196], neckTurn: [-1.206, -0.369, 0.026], headTurn: [-0.3, 0, 0], upperArmR: [0.883, -0.839, 1.027], forearmR: [2.394, 1.8, 0], openR: [0.8, 0, 0], footL: [0.11, 0, 0.26], footR: [-0.13, 0.02, 0], footTurnR: [0.7, -0.5, 0], kick: [0, 0, 0.2], face: [1, 0, 0], mouth: [0, 0.6, 0] } },
+  { time: PULLED, pose: { hips: [0.006, 1.005, 0.203], hipsTurn: [0.224, -1.092, -0.004], torsoTurn: [0.534, 0.634, 0.118], neckTurn: [-1.071, -0.671, 0.12], headTurn: [-0.3, 0, 0], upperArmR: [0.511, -0.759, 0.696], forearmR: [2.503, 0.204, 0], openR: [0.8, 0, 0], footL: [0.11, 0, 0.26], footR: [-0.13, 0.02, 0], footTurnR: [0.7, -0.5, 0], kick: [0, 0, 0.2], face: [1, 0, 0], mouth: [0, 0.6, 0] } },
   // Against the belly, and his feet leave the floor.
-  { time: ON_HIS_BELLY, pose: { hips: [0.012, 0.966, 0.473], hipsTurn: [-0.368, 0.356, -0.214], footL: [-0.319, 0.125, 0.337], footTurnL: [0.3, 0.4, 0.05], footR: [-0.583, 0.395, 0.214], footTurnR: [0.3, 0.4, -0.05], torsoTurn: [0.638, -0.012, -0.068], neckTurn: [-0.533, 0.185, -0.022], headTurn: [0, 0, 0], upperArmR: [-0.159, -0.63, -0.099], forearmR: [2.251, -1.562, 0], kick: [1, 1, 0.8] } },
+  { time: ON_HIS_BELLY, pose: { hips: [-0.039, 0.966, 0.389], hipsTurn: [-0.745, 0.121, -0.109], footL: [-0.722, 0.493, 0.175], footTurnL: [0.3, 0.4, 0.05], footR: [-0.611, 0.224, 0.177], footTurnR: [0.3, 0.4, -0.05], torsoTurn: [1.374, 0.293, 0.019], neckTurn: [-0.391, 0.228, -0.39], headTurn: [0, 0, 0], upperArmR: [0.389, 0.067, 0.044], forearmR: [2.48, -2.597, 0], kick: [1, 1, 0.8] } },
   // Across it, his legs trailing round behind.
-  { time: LIFTED, pose: { hips: [-0.104, 1.012, 0.641], hipsTurn: [-0.16, 1.055, -0.643], footL: [-0.454, 0.532, 1.375], footTurnL: [0.3, 1, 0], footR: [-0.714, 0.877, 1.127], footTurnR: [0.3, 1, -0.12], torsoTurn: [0.004, -0.448, 0.157], neckTurn: [0.247, 0.048, 0.702], headTurn: [0.1, 0, 0], upperArmR: [0.367, -0.409, -0.302], forearmR: [2.062, 1.214, 0], kick: [1, 1, 1], openR: [1, 0, 0] } },
+  { time: LIFTED, pose: { hips: [-0.038, 0.966, 0.595], hipsTurn: [-0.523, 1.347, -0.397], footL: [-0.39, 0.472, 1.262], footTurnL: [0.3, 1, 0], footR: [-0.707, 0.902, 1.109], footTurnR: [0.3, 1, -0.12], torsoTurn: [0.414, -0.172, -0.302], neckTurn: [0.218, 0.05, 0.488], headTurn: [0.1, 0, 0], upperArmR: [0.282, -0.803, -0.009], forearmR: [1.894, 3.813, 0], kick: [1, 1, 1], openR: [1, 0, 0] } },
   // Over, and his head goes first.
-  { time: OVER, pose: { hips: [-0.026, 0.748, 0.228], hipsTurn: [-1.016, 0.776, -0.815], footL: [-0.264, 0.604, 1.066], footTurnL: [0.3, 0.75, -0.05], footR: [-0.386, 0.541, 0.988], footTurnR: [0.3, 0.75, -0.2], torsoTurn: [0.033, -0.43, 0.077], neckTurn: [0.676, -0.141, 0.145], headTurn: [0.2, 0, 0], shoulderL: [0.04, 0.16, 0], shoulderR: [-0.04, -0.08, 0], upperArmR: [0.113, -0.542, -0.292], forearmR: [1.065, 1.004, 0] } },
+  { time: OVER, pose: { hips: [0.058, 0.719, 0.234], hipsTurn: [-1.053, 0.722, -0.384], footL: [-0.651, 0.253, 1.306], footTurnL: [0.3, 0.75, -0.05], footR: [-0.386, 0.541, 0.988], footTurnR: [0.3, 0.75, -0.2], torsoTurn: [0.103, -0.307, -0.021], neckTurn: [0.442, -0.135, 0.097], headTurn: [0.2, 0, 0], shoulderL: [0.04, 0.16, 0], shoulderR: [-0.04, -0.08, 0], upperArmR: [0.086, -0.598, -0.336], forearmR: [0.462, 0.327, 0] } },
 ];
-const HAND: readonly (readonly [number, Vec3])[] = [[0, [0, 0, 0]], [0.06, [0.097, 0.086, -0.091]], [0.12, [0.093, 0.033, 0.08]], [PULLED, [0.077, 0.097, 0.08]], [ON_HIS_BELLY, [-0.037, 0.053, 0.073]], [LIFTED, [0.672, -0.133, -0.54]], [OVER, [0.259, 0.251, -0.208]], [FLOOR, [0.1, 0.05, 0]], [FLOOR + RISES_AFTER, [0, 0, 0]]];
+const HAND: readonly (readonly [number, Vec3])[] = [[0, [0, 0, 0]], [0.06, [0.005, 0.125, -0.078]], [0.12, [0.134, 0.083, 0.06]], [PULLED, [0.101, 0.08, 0.073]], [ON_HIS_BELLY, [-0.012, 0.182, 0.163]], [LIFTED, [0.346, -0.375, 0.229]], [OVER, [0.37, -0.206, 0.054]], [FLOOR, [0.1, 0.05, 0]], [FLOOR + RISES_AFTER, [0, 0, 0]]];
 
 export const ONTO_HIS_BELLY: Throw = {
   apart: 0.95,

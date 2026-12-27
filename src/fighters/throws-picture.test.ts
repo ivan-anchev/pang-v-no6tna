@@ -24,6 +24,9 @@ const FLIES_PAST = 0.035;
 const ARM = /^(upperArm|forearm|wristTwist)/;
 /** How far he who throws may slide on the balls of his feet, in metres: he turns on them. */
 const CREEPS = 0.015;
+/** How far that elbow may come up past his shoulder, in metres, and how much the speed of any elbow may change from one look at them to the next, in metres a second: one that flips over does by 30 and more. */
+const ELBOW_RISES = 0;
+const JERKS = 12;
 /** Two looks at them for each picture of a fast screen. */
 const LOOKS = Math.round(1 / 120 / STEP);
 
@@ -58,6 +61,22 @@ describe.each(CORNERS)('%s throws the other man', (_, corner: Corner) => {
         watch(grab(), (time) => {
           if (time < CLOSES || time > letsGo) return;
           expect(new Vector3(...thrower.whereIs('free-hand')).distanceTo(thrown.heldAt.at), `after ${time.toFixed(3)} s`).toBeLessThan(OFF_THE_CLOTH);
+        });
+      });
+
+      it('with that elbow hanging below his shoulder, and no arm of either jerking about', () => {
+        const free = thrower.rig.guards === 'L' ? 'R' : 'L';
+        const elbows = () => [thrower, thrown].flatMap((man) => (['L', 'R'] as const).map((arm) => new Vector3(...bareFlesh(man, (bone) => bone === `forearm${arm}`)[0]!.from)));
+        let [last, speeds]: [Vector3[], Vector3[]] = [[], []];
+        watch(grab(), (time) => {
+          if (time < letsGo) {
+            const [upper] = bareFlesh(thrower, (bone) => bone === `upperArm${free}`);
+            expect(upper!.to[1] - upper!.from[1], `after ${time.toFixed(3)} s`).toBeLessThan(ELBOW_RISES);
+          }
+          const now = elbows();
+          const goes = last.map((from, i) => now[i]!.clone().sub(from).divideScalar(LOOKS * STEP));
+          speeds.forEach((speed, i) => expect(goes[i]!.distanceTo(speed), `after ${time.toFixed(3)} s`).toBeLessThan(JERKS));
+          [last, speeds] = [now, goes];
         });
       });
 

@@ -38,8 +38,8 @@ const BALL_HEIGHT = 0.03;
 const FIST_ON_CLOTH = 0.115;
 /** How far that fist turns from pointing straight into the other man towards where the forearm behind it comes from, from 0 to 1: a wrist only bends so far. */
 const FIST_FOLLOWS_ARM = 0.75;
-/** How much the weight of that arm says about which way its elbow goes, next to where the pose has it. */
-const ELBOW_HANGS = 0.5;
+/** How much the weight of that arm says about which way its elbow goes, next to 1 for where the pose has it: always more, or there may be nothing left to say it. */
+const ELBOW_HANGS = 1.6;
 
 /** How much of the way his guarding hand goes along with a shoulder that is further back, or further forward, than his poses have it. */
 const HAND_FOLLOWS = 0.4;
