@@ -73,7 +73,7 @@ export function bakedParts(fighters: readonly string[]): Plugin {
       if (testing) return `export default ${JSON.stringify([`${BAKED_ROUTE}${fighter}.parts`])};`;
       const { name, file, sources } = await findParts(fighter);
       if (building) {
-        const pieces = inPieces(await readFile(file)).map((source, i) => this.emitFile({ type: 'asset', name: `${fighter}-${i + 1}.parts`, source }));
+        const pieces = inPieces(await readFile(file)).map((source) => this.emitFile({ type: 'asset', name: `${fighter}.parts`, source }));
         return `export default [${pieces.map((piece) => `import.meta.ROLLUP_FILE_URL_${piece}`).join(', ')}];`;
       }
       for (const source of sources) this.addWatchFile(source);
