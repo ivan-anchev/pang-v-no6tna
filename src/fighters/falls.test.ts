@@ -12,7 +12,7 @@ const PAIRS = [[no6tna, xiaoPang], [xiaoPang, no6tna]] as const;
 
 interface Falls {
   rising: number;
-  blow: Pick<Hit, 'zone' | 'force'>;
+  blow: Pick<Hit, 'zone' | 'force'> & Partial<Pick<Hit, 'height'>>;
   effect?: Effect;
 }
 
@@ -21,6 +21,7 @@ const FALLS = {
   'swept': { rising: 0, blow: { zone: 'legs', force: 'heavy' } },
   'knocked down on his feet': { rising: 0, blow: { zone: 'head', force: 'heavy' }, effect: { kind: 'falls' } },
   'kicked in the belly': { rising: 0, blow: { zone: 'belly', force: 'heavy' }, effect: { kind: 'falls' } },
+  'kneed from below': { rising: 0, blow: { zone: 'chest', force: 'heavy', height: 'rising' }, effect: { kind: 'falls' } },
   'sent flying': { rising: 0, blow: { zone: 'chest', force: 'heavy' }, effect: { kind: 'falls', sends: RUN_OVER.sends } },
   'hit in the air': { rising: 0.25, blow: { zone: 'head', force: 'heavy' } },
   'hit in the air just before he lands': { rising: 0.5, blow: { zone: 'chest', force: 'light' } },
@@ -119,7 +120,7 @@ describe.each(MEN)('$name goes down', (man) => {
     });
   });
 
-  it.runIf(man === xiaoPang).each(['kicked in the belly'] as const)('%s: folds over it, and comes down on his seat, then on his back, and on his head last', (name) => {
+  it.runIf(man === xiaoPang).each(['kicked in the belly', 'kneed from below'] as const)('%s: folds over it, and comes down on his seat, then on his back, and on his head last', (name) => {
     for (const facing of FACINGS) {
       const moments = fall(man, facing, FALLS[name]);
       const touches = (part: RegExp) => moments.find(({ lowest }) => lowest(part) < TOUCHES)!.time;

@@ -82,6 +82,32 @@ function folding(travel: number, way: Vec3): KnockedOver {
   ] };
 }
 
+/**
+ * Bent double over what has come up under his ribs, which has him on his toes and then off them. It leaves his legs hanging. His head and his arms
+ * come up again as he goes over backwards, and he falls from up there, seat first.
+ */
+function lifted(travel: number, way: Vec3): KnockedOver {
+  const turned = way[0] * TURNS;
+  const { at, falls } = onTheWay(travel, turned);
+  const down = FLAT_BY + FOLDS - HARDLY;
+  const seat = down - 0.085;
+  const { footL: [lx, , lz], footR: [rx, , rz], footTurnL: [, headingL], footTurnR: [, headingR] } = GUARD;
+  const over = { hips: at(0.14, 1.04), hipsTurn: [0.52, -0.46 + turned * 0.2, 0] } satisfies PartialPose;
+  const highest = { hips: at(0.2, 1.06), hipsTurn: [0.42, -0.42 + turned * 0.3, 0] } satisfies PartialPose;
+  const tips = { hips: at(0.42, 0.97), hipsTurn: [-0.08, -0.32 + turned * 0.5, 0] } satisfies PartialPose;
+  const drops = { hips: at(0.7, 0.68), hipsTurn: [-0.55, -0.18 + turned * 0.8, 0] } satisfies PartialPose;
+  const seated = { hips: at(0.95, HIPS.seated), hipsTurn: [-0.95, turned - 0.05, 0] } satisfies PartialPose;
+  return { down, turned, heldAt: FOLDS, hand: [[FOLDS, [0.08, 0.02, 0.08]], [0.2, [0.08, 0.14, 0.14]], [down, [0.06, 0.12, 0.06]]], keys: [
+    { time: FOLDS, pose: { ...over, torsoTurn: [1, -0.1, 0], neckTurn: [0.3, 0.1, 0], headTurn: [0.1, 0.1, 0], footL: [lx, 0, lz - 0.02], footR: [rx, 0, rz + 0.02], footTurnL: [0.5, headingL, 0.05], footTurnR: [0.6, headingR, 0], kick: [0, 0, 0], shoulderL: [0.16, 0.2, 0], shoulderR: [0.16, 0.1, 0], upperArmR: [1.4, -0.1, 0.2], forearmR: [0.7, 0.2, 0], openR: [0.9, 0, 0], face: [1.5, 1, 0], mouth: [0, 1, 0.35] } },
+    { time: 0.09, speed: falls(0, 1.6), pose: { ...highest, ...flungLegs(highest, { L: [0.5, 0.35, 0.08], R: [0.3, 0.5, 0.08] }, { L: 0.6, R: 0.7 }), torsoTurn: [1, -0.08, 0], kick: [1, 1, 0.3] } },
+    { time: 0.2, speed: falls(1.6, 2.3), pose: { ...tips, ...flungLegs(tips, { L: [0.6, 0.6, 0.1], R: [0.2, 0.75, 0.1] }, { L: 0.5, R: 0.6 }), torsoTurn: [0.8, 0, 0], neckTurn: [0.1, 0.05, 0], headTurn: [-0.1, 0.05, 0], upperArmR: [1.3, 0.35, 0.3], forearmR: [0.4, 0.3, 0] } },
+    { time: 0.32, speed: falls(3.3, 2.3), pose: { ...drops, ...flungLegs(drops, { L: [0.95, 0.65, 0.13], R: [0.72, 0.85, 0.14] }), torsoTurn: [0.6, 0, 0], neckTurn: [0.2, 0, 0], headTurn: [0.15, 0, 0], kick: [1, 1, 1], upperArmR: [1.1, 0.4, 0.4], forearmR: [0.4, 0.4, 0] } },
+    { time: seat, pose: { ...seated, ...flungLegs(seated, { L: [1, 0.55, 0.15], R: [1.12, 1, 0.16] }), torsoTurn: [0.55, 0, 0], neckTurn: [0.45, 0, 0], headTurn: [0.35, 0, 0], upperArmR: [1, 0.2, 0.4], forearmR: [0.5, 0.4, 0] } },
+  ] };
+}
+
 /** What a blow does to him that floors him where he stands. */
-export const knockedOver = (travel: number, way: Vec3, { zone, height }: Floored): KnockedOver =>
-  (zone === 'head' || isFromBelow(height) ? toppling(travel, way) : folding(travel, way));
+export function knockedOver(travel: number, way: Vec3, { zone, height }: Floored): KnockedOver {
+  if (zone === 'head') return toppling(travel, way);
+  return isFromBelow(height) ? lifted(travel, way) : folding(travel, way);
+}
