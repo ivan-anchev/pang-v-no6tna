@@ -2,6 +2,7 @@ import type { Object3D } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { FLOOR_LIMIT } from '../character';
 import { ROSTER } from '../fighters';
+import type { Lit } from '../stage/lights';
 import type { Moment } from '../stage/pace';
 import { keepPick, keptPick, type Picked } from '../stage/picked';
 import { Picture } from '../stage/picture';
@@ -40,6 +41,11 @@ export class Venue {
     this.stage.startle();
   }
 
+  /** Shows the pillar behind the men as wet as that, from 0, dry, to 1. */
+  wetPillar(share: number): void {
+    this.stage.wetPillar(share);
+  }
+
   /** Whether it has more pictures to finish than it can. Better let time go by than ask for another. */
   get isBehind(): boolean {
     return this.picture.isBehind;
@@ -65,9 +71,9 @@ export class Venue {
     return this.picture.sparseClothes;
   }
 
-  /** Takes the picture the camera sees, with the light on what is `middle` metres along the stage. The `moment` says whether it may change in how good it is. */
-  take(middle: number, moment: Moment = 'calm'): void {
-    this.stage.follow(middle);
+  /** Takes the picture the camera sees, with the light on what is `lit`. The `moment` says whether it may change in how good it is. */
+  take(lit: Lit, moment: Moment = 'calm'): void {
+    this.stage.follow(lit);
     this.picture.take(this.camera.focus, moment);
   }
 

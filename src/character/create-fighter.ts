@@ -116,8 +116,8 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     return { pose, smoke: figure.smokes, expression: countenance.expression, matrices, gaze, heldBy: heldBy() };
   };
   const goWhereHeIs = () => {
-    const { along, near, heading } = figure.ground;
-    object.position.set(along, 0, near);
+    const { along, near, up, heading } = figure.ground;
+    object.position.set(along, up, near);
     object.rotation.y = heading;
     body.position.z = figure.ahead;
   };

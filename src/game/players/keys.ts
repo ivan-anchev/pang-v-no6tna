@@ -14,6 +14,9 @@ export const PLAYER_KEYS: readonly [KeyMap, KeyMap] = [
   { walk: { left: 'ArrowLeft', right: 'ArrowRight' }, crouch: 'ArrowDown', press: { jump: 'ArrowUp', light: 'KeyK', heavy: 'KeyL', trick: 'Semicolon', special: 'KeyO' } },
 ];
 
+/** With his own smoke key, what a player holds down for the secret: see `Breather`. Either of the first two will do. It is told to nobody. */
+export const BREATHER_KEYS: readonly (readonly string[])[] = [['Digit4', 'Numpad4'], ['KeyP']];
+
 const ARROWS: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Semicolon: ';' };
 
 /** What a key is called on most keyboards. */

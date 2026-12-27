@@ -317,6 +317,11 @@ export class Animator {
     this.legs.end(how);
   }
 
+  /** Lets go of the smoke he is having, or was about to have. */
+  dropTrick(): void {
+    this.hands.dropTrick();
+  }
+
   /** Has him stand where he has got to, before he turns round there. */
   settle(): void {
     this.legs.settle();
