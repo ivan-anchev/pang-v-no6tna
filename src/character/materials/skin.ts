@@ -7,7 +7,7 @@ import {
 import { reliefHeight, reliefSlope, tiltBySlope, triplanar, valueNoise } from './surface';
 import type { BodyHair } from './body-hair';
 import type { HandMarks } from './hands';
-import { litShare, reflected, shineOff, untinted } from './lighting';
+import { isLamp, litShare, reflected, shineOff, untinted } from './lighting';
 import { movedFrom, type Moving } from './moved-from';
 
 /** What every material of his skin is called, for whoever marks it. */
@@ -15,6 +15,9 @@ export const SKIN = 'skin';
 
 /** Tiles of pore relief per metre of skin. */
 const PORE_SCALE = 34;
+
+/** What share of a lamp's light his skin takes, and how much of its colour is left. The light of an ember is the colour of skin already, and all of it would paint him orange. */
+const LAMPLIGHT = { share: 0.66, colour: 0.5 };
 
 const NAIL_ROUGHNESS = 0.36;
 
@@ -157,7 +160,7 @@ class SkinLighting extends PhysicalLightingModel {
     const highlight = (rough: Node<'float'>) => shineOff(normalView, toLight, rough);
     const oily = max(roughness.mul(0.6), 0.27);
     const shine = highlight(roughness).mul(0.72).add(highlight(oily).mul(0.28));
-    directSpecular.addAssign((input.lightColor as Node<'vec3'>).mul(clamp(grain, 0, 1)).mul(shine));
+    directSpecular.addAssign(reaching(input).mul(clamp(grain, 0, 1)).mul(shine));
   }
 
   override indirect(builder: NodeBuilder): void {
@@ -173,8 +176,15 @@ class SkinLighting extends PhysicalLightingModel {
   }
 }
 
-/** The light that reaches skin, with a warm edge to every shadow: under the skin, red light carries on past it. */
+/** What of a light reaches his skin. */
+function reaching(input: LightingModelDirectInput): Node<'vec3'> {
+  const light = input.lightColor as Node<'vec3'>;
+  return isLamp(input) ? mix(vec3(luminance(light)), light, LAMPLIGHT.colour).mul(LAMPLIGHT.share) : light;
+}
+
+/** The light that reaches skin, with a warm edge to every shadow: under the skin, red light carries on past it. A lamp throws none. */
 function scattered(input: LightingModelDirectInput): Node<'vec3'> {
+  if (isLamp(input)) return reaching(input);
   const share = litShare(input);
-  return (input.lightColor as Node<'vec3'>).mul(vec3(pow(share, -0.055), 1, pow(share, 0.03)));
+  return reaching(input).mul(vec3(pow(share, -0.055), 1, pow(share, 0.03)));
 }

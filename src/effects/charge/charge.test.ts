@@ -1,6 +1,6 @@
 import { Group, InstancedBufferGeometry, Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import type { Burning } from '../../character/definition';
+import type { Smoked } from '../../character/definition';
 import { MEN, isAt, matchOf, nobody, playing, toRound, type Plays } from '../../fighters/matches';
 import { no6tna, xiaoPang, type Man } from '../../fighters/men';
 import { across, type Corner } from '../../fight/presence';
@@ -34,20 +34,22 @@ function drawn({ object }: ChargeSmoke): { wisps: Vector3[]; embers: number } {
   object.traverse((part) => {
     if (!(part instanceof Mesh) || !(part.geometry instanceof InstancedBufferGeometry)) return;
     const { instanceCount } = part.geometry;
-    if (!part.geometry.hasAttribute('aWisp')) embers += instanceCount;
-    else for (let i = 0; i < instanceCount; i++) wisps.push(new Vector3().fromBufferAttribute(part.geometry.getAttribute('aWisp'), i));
+    if (part.name === 'embers') embers += instanceCount;
+    if (part.geometry.hasAttribute('aWisp')) for (let i = 0; i < instanceCount; i++) wisps.push(new Vector3().fromBufferAttribute(part.geometry.getAttribute('aWisp'), i));
   });
   return { wisps, embers };
 }
 
+/** Where what he smokes is all the while: out at the side of him, where nothing else of his is. */
+const ASHTRAY = new Vector3(0, 1.4, 0.9);
 /** One of them smokes as the round starts, and goes on from there. It is watched picture by picture. */
 function smoking(corner: Corner, { then = () => undefined, against = nobody, apart = 1.2, burns = false, care = 1 }: { then?: (time: number) => Plays | undefined; against?: Driver; apart?: number; burns?: boolean; care?: number } = {}) {
   const him = [xiaoPang, no6tna][corner]!;
   const match = matchOf(corner, playing((time) => (isAt(time, 0.1) ? { presses: ['trick'] } : then(time))), against);
   toRound(match, corner, { apart });
   const glows: number[] = [];
-  const burning: Burning = { at: new Vector3(0, 1.4, 0), stoke: (glow) => void glows.push(glow) };
-  const smoke = new ChargeSmoke(corner, { figure: him, burning: burns ? burning : null });
+  const smoked: Smoked = { at: ASHTRAY, glowsAt: ASHTRAY, burns, stoke: (glow) => void glows.push(glow) };
+  const smoke = new ChargeSmoke(corner, { figure: him, smoked });
   smoke.care = care;
   const place = placed(him);
   const listener = new Listener();
@@ -88,12 +90,26 @@ describe.each(Object.entries(MEN))('the smoke round %s', (_, corner) => {
     expect(shareOf(ahead, ({ x }) => (others - x) * him.towards < 0.2)).toBeLessThan(0.02);
   });
 
-  it('goes up from his fists into the air while he waits, and nothing of it hangs on him', () => {
+  it('streams up from both his fists and from what he smokes while he waits, a forearm high, and nothing of it hangs on him', () => {
     const { until, at } = smoking(corner, { apart: 3 });
     const { wisps } = until(SMOKED + 1);
-    expect(wisps.length).toBeGreaterThan(50);
+    const over = [at('handL'), at('handR'), ASHTRAY].map((from) => wisps.filter((wisp) => wisp.y > from.y - 0.1 && Math.hypot(wisp.x - from.x, wisp.z - from.z) < 0.3).map((wisp) => wisp.y - from.y));
+    for (const heights of over) {
+      expect(heights.length).toBeGreaterThan(40);
+      expect(heights.filter((height) => height > 0.25).length).toBeGreaterThan(5);
+    }
+    const lowest = Math.min(at('handL').y, at('handR').y, ASHTRAY.y);
+    expect(wisps.filter((wisp) => wisp.y < lowest - 0.1)).toEqual([]);
+  });
+
+  it('stays behind him as he walks', () => {
+    const { until, at, him } = smoking(corner, { apart: 3, then: (time) => (time > SMOKED ? { walk: 'towards' } : undefined) });
+    const { wisps } = until(SMOKED + 0.6);
     const fists = [at('handL'), at('handR')];
-    for (const wisp of wisps) expect(fists.some(({ x, y, z }) => wisp.y > y - 0.1 && Math.hypot(wisp.x - x, wisp.z - z) < 0.45)).toBe(true);
+    const hindmost = Math.min(...fists.map(({ x }) => x * him.towards));
+    const trailing = wisps.filter((wisp) => wisp.z < 0.6 && wisp.x * him.towards < hindmost - 0.15);
+    expect(trailing.length).toBeGreaterThan(20);
+    expect(wisps.filter((wisp) => wisp.y < 0.6)).toEqual([]);
   });
 
   it('trails behind a blow', () => {
@@ -104,6 +120,14 @@ describe.each(Object.entries(MEN))('the smoke round %s', (_, corner) => {
     // Whatever he strikes with is now as far out as it goes.
     const tip = Math.max(...him.presence.strike!.shapes.map(({ to }) => to[0] * him.towards), at('handL').x * him.towards, at('handR').x * him.towards);
     expect(shareOf(wisps, ({ x }) => x * him.towards < tip + 0.2)).toBeGreaterThan(0.8);
+  });
+
+  it('is still in the air behind a blow for as long as the eye follows it', () => {
+    const { goOn, him, match, until } = smoking(corner, { then: heavy });
+    goOn(spent);
+    const { at } = match.happenings.find(({ what }) => what === 'charge-spent') as Extract<Happening, { what: 'charge-spent' }>;
+    const behind = until(match.phase.time + 0.4).wisps.filter((wisp) => wisp.z < 0.6 && (at[0] - wisp.x) * him.towards > 0.1);
+    expect(behind.length).toBeGreaterThan(50);
   });
 
   it('goes on past the other man the way of a blow that lands, and is gone soon after', () => {
@@ -156,10 +180,15 @@ describe.each(Object.entries(MEN))('the smoke round %s', (_, corner) => {
     expect(lit[1]).toBeGreaterThan(unlit[1]!);
   });
 
-  it('keeps what he smokes glowing until he has spent it', () => {
-    const { until, goOn, glows, match } = smoking(corner, { then: heavy, burns: true });
+  it('has what he smokes glow again and again until he has spent it', () => {
+    const { until, goOn, glows, match } = smoking(corner, { then: (time) => heavy(time - 1), burns: true });
     until(SMOKED);
-    expect(glows.at(-1)).toBeGreaterThan(0.5);
+    const before = glows.length;
+    until(SMOKED + 1);
+    const waiting = glows.slice(before);
+    expect(Math.max(...waiting)).toBeGreaterThan(0.8);
+    expect(Math.min(...waiting)).toBeLessThan(0.4);
+    expect(Math.min(...waiting)).toBeGreaterThan(0);
     goOn(spent);
     until(match.phase.time + FRAME);
     expect(glows.at(-1)).toBe(0);
@@ -172,7 +201,7 @@ it('Xiao Pang lets it out as a slow cloud, and No6tna blows it out as a narrow j
     goOn((_match, news) => news.some(({ what }) => what === 'charged'));
     const { wisps } = until(match.phase.time + 0.25);
     const [x, y] = him.whereIs('lips');
-    const breath = wisps.map((wisp) => ({ ahead: (wisp.x - x) * him.towards, up: wisp.y - y })).filter(({ ahead, up }) => ahead > 0.05 && Math.abs(up) < 0.2);
+    const breath = wisps.filter(({ z }) => ASHTRAY.z - z > 0.3).map((wisp) => ({ ahead: (wisp.x - x) * him.towards, up: wisp.y - y })).filter(({ ahead, up }) => ahead > 0.05 && Math.abs(up) < 0.2);
     return { reaches: Math.max(...breath.map(({ ahead }) => ahead)), wide: Math.max(...breath.map(({ up }) => up)) - Math.min(...breath.map(({ up }) => up)) };
   }) as [{ reaches: number; wide: number }, { reaches: number; wide: number }];
   expect(jet.reaches).toBeGreaterThan(cloud.reaches * 1.2);
