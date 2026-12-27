@@ -18,6 +18,8 @@ const PICTURES = 60;
 const { filming: FILMING } = await usualPlace(2).load();
 /** Where the health bars end, up from the middle of the picture as a share of half its height: `screen.css` has them from 38 to 68 of 1080. */
 const BARS = 1 - (2 * 68) / 1080;
+/** The top of his head with the hair on it, in the bind pose. */
+const CROWN = [0, 1.9, 0] as const;
 /** How far his hair stands off his head and his clothes off him, in metres. */
 const DRESSED = 0.04;
 /** Where the words over a man on the floor go, across from the middle and up the picture: a name and "wins" are so wide, and end above his chest. */
@@ -49,14 +51,19 @@ function film(match: Match, calm = false) {
     return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
   };
   let [was, jumps, turns] = [camera.camera.position.clone(), 0, 0];
+  /** How far up the picture the head of each has ever been since it leant in. */
+  const heads: [number, number] = [-1, -1];
+  const headOf = (man: Man) => new Vector3(...man.onStage('head', CROWN)).project(camera.camera).y;
   for (let time = 0; time < AFTERMATH - 0.5; time += 1 / PICTURES) {
     for (let step = 0; step < 1 / PICTURES / STEP; step++) match.step();
     camera.follow(men, match, 1 / PICTURES);
+    camera.camera.updateMatrixWorld();
+    if (time > HAS_LEANT_IN) men.forEach((man, i) => (heads[i as Corner] = Math.max(heads[i as Corner], headOf(man))));
     if (time > HAS_LEANT_IN) jumps = Math.max(jumps, camera.camera.position.distanceTo(was));
     turns = Math.max(turns, Math.abs(camera.camera.getWorldDirection(new Vector3()).x));
     was = camera.camera.position.clone();
   }
-  return { men: [seen(men[0]), seen(men[1])] as const, jumps, turns };
+  return { men: [seen(men[0]), seen(men[1])] as const, heads, jumps, turns };
 }
 
 /** Has `corner` win on that side of the other man, so far apart, there along the stage. */
@@ -85,7 +92,8 @@ describe.each(Object.entries(MEN))('%s has won', (_, corner) => {
     describe.each([-3.4, 0, 3.4])('%d m along the stage', (middle) => {
       it.each(['heavy', 'light'] as const)('by a knock-out with a %s one: he fills two thirds of the picture, the other man lies in it whole, and there is room for words over that one', (blow) => {
         const match = win(corner, 'knockout', { apart: 1.02, side, middle, blow: [blow] });
-        const { men, jumps, turns } = film(match);
+        const { men, heads, jumps, turns } = film(match);
+        expect(heads[corner]).toBeLessThan(BARS);
         const [winner, loser] = [men[corner], men[across(corner)]];
         expect(share(winner)).toBeGreaterThan(0.62);
         expect(share(winner)).toBeLessThan(0.77);

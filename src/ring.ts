@@ -1,7 +1,7 @@
 import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
-import { FLOOR_LIMIT, TOWARDS, keepApart, meetEyes, nearestApart, opposite, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
+import { FLOOR_LIMIT, TOWARDS, Touch, keepApart, meetEyes, nearestApart, opposite, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
 import { LONGEST_FRAME } from './frame';
 import { sameCast, type Cast, type Contender } from './fighters';
 import { Exchange, REELS_FROM_IT, type Verdict } from './fight/exchange';
@@ -43,6 +43,8 @@ const placeOf = ({ place, cast }: Bill): PlaceChoice => place ?? usualPlace(cast
 interface Bout {
   men: Pair<Figure>;
   exchange: Exchange;
+  /** What brings the two together for a picture. */
+  touch: Touch;
   /** How near they can get to each other, in metres. */
   least: number;
 }
@@ -213,7 +215,7 @@ export class Ring {
       one.meets(other);
       other.meets(one);
     }
-    this.bout = one && other ? { men: [one, other], least, exchange: new Exchange([one, other], (hit) => this.judge(hit)) } : null;
+    this.bout = one && other ? { men: [one, other], least, exchange: new Exchange([one, other], (hit) => this.judge(hit)), touch: new Touch([one, other]) } : null;
     this.keepInPlace();
     this.stage.light(this.on.map(({ fighter }) => fighter.figure.facing));
   }
@@ -287,10 +289,13 @@ export class Ring {
 
   /** Lets `seconds` go by. Two men stand still for some of it when a blow lands, and so does all that hangs on them. */
   private goOn(seconds: number): void {
+    this.bout?.touch.release();
     this.keepInPlace();
     if (!this.bout) for (const { fighter } of this.on) fighter.figure.advance(seconds);
     for (const { fighter } of this.on) if (fighter.figure.reachesHim) fighter.figure.throwDown(ROOM);
     const moved = this.bout?.exchange.advance(seconds) ?? seconds;
+    // A blow that holds them stops their moves, but they still give way to it.
+    this.bout?.touch.follow(seconds);
     meetEyes(this.on.map(({ fighter }) => fighter));
     for (const { fighter } of this.on) fighter.show(moved);
   }

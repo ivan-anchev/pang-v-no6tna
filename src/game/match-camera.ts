@@ -57,7 +57,10 @@ const LIFTS = 0.2;
 /**
  * It leans in on the last blow while time goes slow: how near, from how high and at what height, in metres, how much of the way over to
  * where it landed, across and up, how long that takes, and when it sets off back, in seconds. It is there again as time picks up.
+ * It looks up as far as it takes to have the heads of both, hair and all, under the health bars and the rounds below those, but for
+ * somebody who is in the air: `under` that share of half the picture's height, with so much hair, and no more than so much further, in metres.
  */
+const HEADROOM = { under: 0.77, hair: 0.09, most: 0.35 };
 const LEANS_IN = { distance: 2.9, from: 1, at: 1.24, over: { across: 0.6, up: 0.3 }, takes: 0.32, until: KNOCKED_OUT.lasts - 0.6 };
 /**
  * How it films the other man's fall: from how high, and how long it takes to get there, in seconds. It is as near as it can be, but no nearer than `least`,
@@ -219,16 +222,19 @@ export class MatchCamera {
   /** `time` seconds after the end of him: in on the blow that was, and from there to `both`. A man who was thrown is on the floor already, all of him a long way from the other, so there it has both at once. */
   private asHeFalls(side: Shot, both: Shot, match: MatchView, time: number): Shot {
     const wasThrown = match.happenings.findLast(({ what }) => what === 'landed' || what === 'slammed')?.what === 'slammed';
-    return wasThrown ? towards(side, both, eased(time, LEANS_IN.takes)) : towards(this.leaningIn(side, match, time), both, eased(time - LEANS_IN.until, FALLS.takes));
+    return wasThrown ? towards(side, both, eased(time, LEANS_IN.takes)) : towards(this.leaningIn(side, this.both!.top, match, time), both, eased(time - LEANS_IN.until, FALLS.takes));
   }
 
   /** On its way in to where the last blow landed, `time` seconds after it did. */
-  private leaningIn(side: Shot, { blows }: MatchView, time: number): Shot {
+  private leaningIn(side: Shot, top: number, { blows }: MatchView, time: number): Shot {
     const last = blows.at(-1);
     if (this.calm || !last) return side;
     const { distance, from, over } = LEANS_IN;
     const middle = lerp(this.framed.middle, last.at[0], over.across);
-    const near = { from: new Vector3(middle, from, distance), at: new Vector3(middle, lerp(LEANS_IN.at, last.at[1], over.up), 0), lens: side.lens, aperture: 0 };
+    const wished = lerp(LEANS_IN.at, last.at[1], over.up);
+    const least = from + distance * Math.tan(Math.atan((top + HEADROOM.hair - from) / distance) - Math.atan(HEADROOM.under * this.halfHeight));
+    const height = Math.min(wished + HEADROOM.most, Math.max(wished, least));
+    const near = { from: new Vector3(middle, from, distance), at: new Vector3(middle, height, 0), lens: side.lens, aperture: 0 };
     return towards(side, near, eased(time, LEANS_IN.takes));
   }
 

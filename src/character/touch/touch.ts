@@ -97,6 +97,7 @@ export class Touch {
 
   /** Has both as they are to be seen after so many more seconds. */
   follow(seconds: number): void {
+    this.release();
     // At grips, or acting, one is where the other or the scene has him.
     const isOff = this.men.some(({ isGivenOver }) => isGivenOver);
     // Which blow lands is the fight's to say, and where that is seen to, the picture's.
