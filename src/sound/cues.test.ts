@@ -39,6 +39,9 @@ const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   charged: deeds.map((deed) => ({ what: 'charged', ...deed })),
   'charge-spent': blows.flatMap((blow) => [true, false].map((guarded) => ({ what: 'charge-spent', ...blow, charged: true, guarded } as const))),
   'charge-lost': deeds.flatMap((deed) => (['floored', 'time', 'round'] as const).map((how) => ({ what: 'charge-lost', ...deed, how } as const))),
+  'breather-asked': deeds.map((deed) => ({ what: 'breather-asked', ...deed })),
+  'breather-over': deeds.map((deed) => ({ what: 'breather-over', ...deed })),
+  'at-the-pillar': deeds.flatMap((deed) => (['begins', 'sighs', 'ends', 'zips'] as const).map((does) => ({ what: 'at-the-pillar', ...deed, does } as const))),
   'round-called': [1, 2, 3, 4, 5].map((round) => ({ what: 'round-called', round })),
   'fight-called': [{ what: 'fight-called', round: 1 }],
   'round-over': [0, 1, null].flatMap((winner) => (['knockout', 'time'] as const).map((how) => ({ what: 'round-over', round: 1, how, winner: winner as Corner | null } as const))),
@@ -49,8 +52,8 @@ const every = Object.entries(ALL).flatMap(([what, all]) => all.map((news) => [wh
 const [quiet, talkative] = [() => 0.999, () => 0];
 /** Nobody has recorded the calls yet, so nothing may depend on them to be heard. */
 const isCall = (sound: Cue['sound']): sound is Call => (CALLS as readonly string[]).includes(sound);
-/** The first comes with his breath, which is heard, and the second is smoke that thins out. The last is told many times a second as he slides, and has no sound of its own yet. */
-const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost', 'scraped']);
+/** The first comes with his breath, which is heard, and the second is smoke that thins out. A slide is told many times a second, and has no sound of its own yet, nor has a breather. */
+const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost', 'scraped', 'breather-asked', 'breather-over', 'at-the-pillar']);
 const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance).filter(({ sound }) => !isCall(sound));
 
 /** These come so often that the same one again would be noticed. */
