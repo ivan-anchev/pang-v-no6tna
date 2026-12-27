@@ -113,8 +113,9 @@ export class Sound {
     if (!this.playing) return null;
     const { desk, band } = this.playing;
     const take = this.takes.pick(cue.sound);
-    const side = cue.from === 'speakers' ? 0 : this.sideOf(cue.at);
-    const playing = desk.play(take, cue.from, { gain: share(cue.level), pitch: cue.from === 'speakers' ? 1 : cue.pitch * this.anyPitch(), side });
+    // What is nowhere on the stage is heard from the middle, and always as high as it is meant to be.
+    const [side, varies] = 'at' in cue ? [this.sideOf(cue.at), this.anyPitch()] : [0, 1];
+    const playing = desk.play(take, cue.from, { gain: share(cue.level), pitch: cue.pitch * varies, side });
     if (cue.ducks < 0) band.duck(cue.ducks);
     if (cue.from === 'stage' && cue.mouth !== undefined) this.says(cue.mouth, playing);
     return playing;

@@ -1,7 +1,7 @@
 import type { Corner, Force, Pair, Zone } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import { HARDER } from '../match/blow';
-import type { Happening } from '../match/happenings';
+import type { Happening, Spelled } from '../match/happenings';
 import { CALLS } from '../match/rules';
 import type { Man, Sound, Struck, Weight } from './sounds';
 
@@ -14,7 +14,9 @@ type From =
   /** The blow that ends a round rings out in full while the world around it goes slow. */
   | { from: 'last-blow'; at: Vec3 }
   /** What tells both men and everybody else how the match stands: it comes from all over the square, and time never slows it. */
-  | { from: 'speakers' };
+  | { from: 'speakers' }
+  /** What lands on the screen itself, with the picture and as dry as it. */
+  | { from: 'screen' };
 
 /** A sound on the stage that goes on for a while: how loud and how high it is just now, as in a cue, and where it comes from. */
 export interface Ongoing {
@@ -64,6 +66,14 @@ const ENTERS = { drum: -6, moves: 0.3, shows: 0.85 };
 
 /** The winner has a laugh so long after the other man lies there, or the clock ran out. */
 const LAUGHS_AFTER = { knockout: 1, time: 1.3 };
+
+/** The letters of the secret come down like those of a film that takes itself seriously, each harder and lower than the last, and the dots between them only tick. The music stays back for all of it. */
+const SPELLED: Record<Spelled, { sound: 'stamp' | 'tick' } & Tuning> = {
+  4: { sound: 'stamp', level: -5, pitch: 1.14, ducks: -10 },
+  п: { sound: 'stamp', level: -2.5, ducks: -12 },
+  х: { sound: 'stamp', pitch: 0.86, ducks: -14 },
+  '.': { sound: 'tick', ducks: -8 },
+};
 
 /** Where the clock tower is, behind them. */
 const TOWER: Vec3 = [-33, 34, -98];
