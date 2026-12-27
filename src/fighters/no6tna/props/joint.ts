@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
-import type { Burning } from '../../../character/definition';
+import type { Smoked } from '../../../character/definition';
 import type { Follower, Stance } from '../../../character/following';
 import { seatInHand } from '../../../character/hands/placement';
 import { drawsOn } from '../../../character/lungs';
@@ -47,8 +47,9 @@ const TIPS = 0.22;
 const ACROSS_IT = new Vector3(0, 1, 0);
 
 /** The joint, in his right hand: white paper twisted round a slip of card, with a stub of ash on its end. */
-export class Joint implements Follower, Burning {
+export class Joint implements Follower, Smoked {
   readonly object: Mesh;
+  readonly burns = true;
   private readonly ember = new Ember();
   private readonly held: Quaternion;
   private readonly pinchedAt: Vector3;
@@ -65,6 +66,10 @@ export class Joint implements Follower, Burning {
   get at(): Vector3 {
     this.object.updateWorldMatrix(true, false);
     return this.object.localToWorld(new Vector3(0, 0, BURNT_TO));
+  }
+
+  get glowsAt(): Vector3 {
+    return this.at;
   }
 
   stoke(glow: number): void {

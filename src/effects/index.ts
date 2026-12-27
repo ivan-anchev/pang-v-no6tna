@@ -11,7 +11,7 @@ import { Scuffs } from './scuffs';
 import { SkinMarks } from './skin-marks';
 
 /** What it needs of the men, and of their match. */
-type Marked = Pick<Fighter, 'object' | 'figure' | 'headSpace' | 'burning'>;
+type Marked = Pick<Fighter, 'object' | 'figure' | 'headSpace' | 'smoked'>;
 type Watched = Pick<MatchView, 'happenings' | 'charged' | 'health'>;
 
 /** What the fight leaves in the air and on the men: sweat, dust, skin that shows where it was hit, and clothes that show where he lay. It reads the match and never changes it. */

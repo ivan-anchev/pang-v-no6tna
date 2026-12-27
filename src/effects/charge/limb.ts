@@ -1,6 +1,8 @@
 import { Vector3 } from 'three';
 import type { Fighter } from '../../character';
+import type { Thrown } from '../../character/figure';
 import type { BoneName, Side } from '../../character/rig/skeleton';
+import { clamp } from '../../geometry/sdf';
 
 /** What of a man leaves smoke behind: the bones along it, and how thick he is at each with his clothes on, in metres. */
 interface Shape {
@@ -8,9 +10,14 @@ interface Shape {
   thick: readonly number[];
   /** How much smoke comes off it, at rest and at speed, as a share of what is usual. */
   smokes: { still: number; fast: number };
+  /** What he strikes with when it is this that he throws at the other man. */
+  strikesAs: readonly Thrown['with'][];
 }
-export const armOf = (side: Side): Shape => ({ bones: [`upperArm${side}`, `forearm${side}`, `hand${side}`, `middle2${side}`], thick: [0.075, 0.06, 0.042, 0.05], smokes: { still: 1, fast: 1 } });
-export const legOf = (side: Side): Shape => ({ bones: [`shin${side}`, `foot${side}`, `toes${side}`], thick: [0.085, 0.06, 0.055], smokes: { still: 0, fast: 0.8 } });
+export const armOf = (side: Side): Shape => ({ bones: [`upperArm${side}`, `forearm${side}`, `hand${side}`, `middle2${side}`], thick: [0.075, 0.06, 0.042, 0.05], smokes: { still: 1, fast: 1 }, strikesAs: ['fist', 'shoulder'] });
+export const legOf = (side: Side): Shape => ({ bones: [`shin${side}`, `foot${side}`, `toes${side}`], thick: [0.085, 0.06, 0.055], smokes: { still: 0, fast: 0.8 }, strikesAs: ['leg', 'knee'] });
+
+/** From how fast to how fast a blow goes at the other man it leaves a trail, in metres a second. */
+const FAST = { from: 3, to: 6 };
 
 /** An arm or a leg on its way over the stage: where it is, and where it was one picture ago. */
 export class Limb {
@@ -42,9 +49,12 @@ export class Limb {
     return this.shape.smokes;
   }
 
-  /** How fast his fist or his foot goes at the other man, in metres a second. Less than nothing as he draws it back. */
-  get thrownAt(): number {
-    return this.seconds === 0 ? 0 : (this.now.at(-1)!.x - this.before.at(-1)!.x) * this.him.figure.towards / this.seconds;
+  /** How much of a blow his fist or his foot is, from 0 as he waits, walks or draws it back to 1 as it flies at the other man. */
+  get thrown(): number {
+    const { figure } = this.him;
+    if (this.seconds === 0 || !figure.thrown || !this.shape.strikesAs.includes(figure.thrown.with)) return 0;
+    const fast = (this.now.at(-1)!.x - this.before.at(-1)!.x) * figure.towards / this.seconds;
+    return clamp((fast - FAST.from) / (FAST.to - FAST.from), 0, 1);
   }
 
   /** How far his fist or his foot has come in the last picture, in metres. */

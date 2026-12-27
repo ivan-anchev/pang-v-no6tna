@@ -2,7 +2,7 @@ import { Group, Matrix4, Mesh, Object3D, Skeleton, SkinnedMesh, Vector3, type Bu
 import type { WebGPURenderer } from 'three/webgpu';
 import { Flesh } from './body/flesh';
 import { loadParts } from './build/load-pack';
-import type { Burning, FighterDefinition } from './definition';
+import type { FighterDefinition, Smoked } from './definition';
 import { Detail } from './detail';
 import type { Facing } from './facing';
 import { Figure } from './figure';
@@ -35,8 +35,8 @@ export interface Fighter {
   readonly eyes: Vector3;
   /** Puts his eyes on a point in the world from the next time he is shown, or straight ahead. */
   lookAt: (point: Vector3 | null) => void;
-  /** The burning end of what he smokes, or null. */
-  readonly burning: Burning | null;
+  /** What he smokes. */
+  readonly smoked: Smoked;
   /** Stands him ready somewhere along the stage. */
   takePlace: (place: number, facing: Facing) => void;
   /** Shows him where his figure has been put in one jump, with nothing left of what came before. */
@@ -85,7 +85,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     return mesh;
   };
 
-  const [{ loose, followers: worn, sunglasses, burning, showAt }, head] = await Promise.all([
+  const [{ loose, followers: worn, sunglasses, smoked, showAt }, head] = await Promise.all([
     definition.dress(parts, { renderer, rig, wear }),
     likeness && createHead(likeness, definition.head, bind),
   ]);
@@ -141,7 +141,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     headSpace: definition.head.space,
     takePlace,
     settle,
-    burning,
+    smoked,
     hasHead: head !== null,
     get eyes() {
       return object.localToWorld(eyes.clone());

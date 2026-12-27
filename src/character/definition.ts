@@ -61,11 +61,15 @@ export interface Fitting {
   wear: (part: SkinnedPart, material: Material) => SkinnedMesh;
 }
 
-/** The burning end of something he smokes. */
-export interface Burning {
-  /** Where it is, in the world. */
+/** What he smokes. */
+export interface Smoked {
+  /** Where smoke comes off it, in the world. */
   readonly at: Vector3;
-  /** Has it glow at least so brightly from now on, from 0, left to itself, to 1. */
+  /** Where it glows, in the world. */
+  readonly glowsAt: Vector3;
+  /** Whether there is fire in it, or it is only heated. */
+  readonly burns: boolean;
+  /** Has its ember or its light glow at least so brightly from now on, from 0, left to itself, to 1. */
   stoke: (glow: number) => void;
 }
 
@@ -75,8 +79,7 @@ export interface Outfit {
   followers: readonly Follower[];
   /** In head space. */
   sunglasses: Object3D;
-  /** Null for a man whose smoke doesn't burn. */
-  burning: Burning | null;
+  smoked: Smoked;
   /** Hears how much of what he wears there is any use in drawing. */
   showAt: (level: Level) => void;
 }
