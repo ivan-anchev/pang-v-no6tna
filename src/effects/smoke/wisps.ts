@@ -2,6 +2,7 @@ import { InstancedBufferAttribute, InstancedBufferGeometry, PlaneGeometry, Vecto
 import type { NodeMaterial } from 'three/webgpu';
 import { attribute, cameraProjectionMatrix, cameraViewMatrix, length, mix, positionGeometry, sin, smoothstep, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { cloudAt } from '../clouds';
+import { flowingRound, type Paints } from '../../stage/air';
 import { StaysOnStage } from '../in-the-air';
 import { createSmokeMaterial, type SmokeLook } from './smoke-material';
 
@@ -28,10 +29,12 @@ export interface Wisp {
   round: number;
 }
 
+/** There is so much smoke in a blow's that it has to be further in front of a man than a breath, or it would still show on his clothes. */
+const PAINTS: Paints = { from: 0.6, all: 1.2 };
 /** How soon one gets as wide as it does, per second. */
 const WIDENS = 2.6;
 /** What light embers give the smoke round them. */
-const GLOW = [2.4, 1.5, 0.55] as const;
+const GLOW = [2.6, 1.35, 0.4] as const;
 /** How much sooner one thins out than it grows. */
 const THINS = 1.35;
 
@@ -90,7 +93,7 @@ function createWispMaterial({ thick, colour }: Pick<SmokeLook, 'thick' | 'colour
   const bulges = varying(way).mul(facing.x).add(varying(across).mul(facing.y));
   const outwards = varying(cameraViewMatrix.mul(vec4(faces.xyz, 0)).xyz).add(vec3(bulges, 0).mul(0.7));
 
-  const material = createSmokeMaterial(colour, { depth: ragged.mul(smoke).mul(shows).mul(thick), outwards, shades: 1.05 });
+  const material = createSmokeMaterial(colour, { depth: ragged.mul(smoke).mul(shows).mul(thick), outwards, shades: 1.05, shows: flowingRound(PAINTS) });
   material.emissiveNode = vec3(...GLOW).mul(varying(drawnOut.w)).mul(ragged);
   material.positionNode = wisp.xyz;
   material.vertexNode = cameraProjectionMatrix.mul(vec4(centre.xy.add(reach), centre.zw));
