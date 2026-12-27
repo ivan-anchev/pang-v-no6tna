@@ -5,12 +5,13 @@ import { layFloor } from './floor';
 import { PILLAR, lieOfTheWay } from './pillar';
 import { readShape } from './shape';
 import { STONES } from './taken';
+import { unpack } from './unpack';
 
 const FILES = import.meta.glob<string>('./taken/*.bin', { query: '?url&inline', import: 'default' });
 /** The stones the game draws in full, as Blender made them. */
 const stones = await Promise.all(STONES.map(async (each) => {
   const answer = await fetch(await FILES[`./taken/${each.name}.bin`]!());
-  return new Mesh(readShape(await answer.arrayBuffer(), each, ['places', 'light']));
+  return new Mesh(readShape(await unpack(new Uint8Array(await answer.arrayBuffer())), each, ['places', 'light']));
 }));
 const solid = [new Mesh(layFloor()), ...stones];
 

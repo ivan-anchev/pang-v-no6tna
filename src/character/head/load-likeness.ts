@@ -1,14 +1,11 @@
 import { SRGBColorSpace, type BufferGeometry, type Texture } from 'three';
-import { download } from '../../download';
 import { aside } from '../aside';
 import { loadHair, loadPack } from '../build/load-pack';
 import type { PackedStrands, SweptStrands } from '../hair/packed';
 import { loadTexture } from '../materials/load-texture';
 import { learnActing, type Acting, type ActingPart } from './acting';
+import { likenessFile } from './likeness-files';
 import { geometryOf, type EyePlace, type PackedHead } from './packed-head';
-
-/** Made from private photos, so it stays out of the repository. The README says what belongs here. */
-const folderOf = (name: string) => `/local-assets/${name}/`;
 
 /** The reconstructed head, in head space. */
 export interface Likeness {
@@ -35,15 +32,20 @@ export interface Likeness {
 
 /** Resolves to null when this copy of the project doesn't have that fighter's private files. */
 export async function loadLikeness(name: string): Promise<Likeness | null> {
-  const folder = folderOf(name);
-  const head = await download(`${folder}head.pack`);
-  if (head.status === 404) return null;
+  const head = likenessFile(name, 'head.pack');
+  if (!head) return null;
+  const beside = (file: string): string => {
+    const address = likenessFile(name, file);
+    if (!address) throw new Error(`The likeness of ${name} has no ${file}`);
+    return address;
+  };
+  const files = { hair: beside('hair.pack'), acting: beside('acting.pack'), albedo: beside('albedo.jpg'), relief: beside('relief.avif') };
   const [{ meshes, eyes }, strands, { parts, hair: swept }, albedo, relief] = await Promise.all([
-    head.arrayBuffer().then((data) => aside('readSmallPack', new Uint8Array(data))) as Promise<PackedHead>,
-    loadHair(`${folder}hair.pack`),
-    loadPack<Acting>(`${folder}acting.pack`),
-    loadMap(`${folder}albedo.jpg`),
-    loadMap(`${folder}relief.avif`),
+    loadPack<PackedHead>(head),
+    loadHair(files.hair),
+    loadPack<Acting>(files.acting),
+    loadMap(files.albedo),
+    loadMap(files.relief),
   ]);
   albedo.colorSpace = SRGBColorSpace;
   const acts = (part: ActingPart) => {

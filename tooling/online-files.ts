@@ -1,8 +1,14 @@
-import type { Plugin } from 'vite';
+import type { Plugin, Rolldown } from 'vite';
 import { BUILD_FILE } from '../src/online/wire.ts';
 
 /** Names a build after when it was made. Two pages only play each other if theirs is the same. */
 export const newBuild = (): string => Date.now().toString(36);
+
+/** Every file of a build is named after what is in it. One from a fighter's private folder says whose it is as well: `lay-out-online.ts` looks for that. */
+export function nameOfAsset({ originalFileNames: [from = ''] }: Rolldown.PreRenderedAsset): string {
+  const [, fighter] = /^local-assets\/([^/]+)\//.exec(from) ?? [];
+  return `assets/${fighter ? `${fighter}-` : ''}[name]-[hash][extname]`;
+}
 
 /** Whoever has the address can come, but it isn't to be found by looking for it. What has a name of its own for every version is kept for good, and everything else is asked for again. What is packed already says so by its type, or the server would pack it once more and not say how large it is. */
 const HEADERS = `/*
@@ -13,7 +19,7 @@ const HEADERS = `/*
   Cache-Control: public, max-age=31536000, immutable
 /assets/*.parts
   Content-Type: application/octet-stream
-/local-assets/*.pack
+/assets/*.pack
   Content-Type: application/octet-stream
 `;
 

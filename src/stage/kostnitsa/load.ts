@@ -1,10 +1,11 @@
 import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture } from 'three';
 import { download, downloadBytes } from '../../download';
+import { unpack } from './unpack';
 
-const FILES = import.meta.glob<string>('./taken/*.{webp,bin}', { eager: true, query: '?url', import: 'default' });
+const FILES = import.meta.glob<string>('./taken/*.{avif,webp,bin}', { eager: true, query: '?url', import: 'default' });
 
-function urlOf(name: string): string {
-  const url = FILES[`./taken/${name}`];
+function urlOf(name: string, ...kinds: readonly string[]): string {
+  const [url] = kinds.flatMap((kind) => FILES[`./taken/${name}.${kind}`] ?? []);
   if (!url) throw new Error(`Костницата has no file ${name}`);
   return url;
 }
@@ -14,7 +15,7 @@ type Holds = 'colours' | 'numbers';
 
 /** Fetches a picture that was made in Blender. `repeats` if it lies side by side without a seam. */
 export async function loadPicture(name: string, holds: Holds, { repeats = false } = {}): Promise<Texture> {
-  const file = await (await download(urlOf(`${name}.webp`))).blob();
+  const file = await (await download(urlOf(name, 'avif', 'webp'))).blob();
   const picture = new Texture(await createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' }));
   picture.colorSpace = holds === 'colours' ? SRGBColorSpace : NoColorSpace;
   picture.flipY = false;
@@ -27,7 +28,7 @@ export async function loadPicture(name: string, holds: Holds, { repeats = false 
 }
 
 export async function loadBytes(name: string): Promise<ArrayBuffer> {
-  return (await downloadBytes(urlOf(`${name}.bin`))).buffer;
+  return unpack(await downloadBytes(urlOf(name, 'bin')));
 }
 
 /** Numbers finer than a picture can hold, four to a place, row by row. */

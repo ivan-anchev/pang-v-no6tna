@@ -1,6 +1,6 @@
 """
 Makes the files the game loads out of what `take.py` took: `blender -b --factory-startup -P pack.py -- <folder> <scans> <src/stage/kostnitsa/taken> [layers] [ground] [probe] [floor] [stones] [plants] [posts]`, or all of it if none is named.
-Colours go into WebP as a screen keeps them, `white` being the brightest. What needs finer steps than that goes into .bin files of half floats.
+Pictures go into `<folder>/pictures`, for `pictures.py` to make small: colours as a screen keeps them, `white` being the brightest. What needs finer steps than that goes into .bin files, as half floats or as shapes, packed by `small.py`.
 """
 import json
 import math
@@ -12,6 +12,7 @@ import OpenImageIO as oiio
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from crowd.sheet import manifest as people, one_below_the_other, side_by_side  # noqa: E402
+from small import small  # noqa: E402
 from square.floor import rows  # noqa: E402
 from square.ground import PAVED  # noqa: E402
 from square.lawns import BEDS  # noqa: E402
@@ -24,6 +25,7 @@ given = sys.argv[sys.argv.index("--") + 1:]
 took, scans, into = (pathlib.Path(each) for each in given[:3])
 wanted = given[3:]
 into.mkdir(parents=True, exist_ok=True)
+(took / "pictures").mkdir(exist_ok=True)
 
 # The brightest light a picture can hold. Only the glint of the sun on metal is brighter.
 WHITE = 1.4
@@ -53,21 +55,19 @@ def for_screen(light: numpy.ndarray) -> numpy.ndarray:
     return numpy.where(v <= 0.0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - 0.055)
 
 
-def write(name: str, pixels: numpy.ndarray, quality=90) -> None:
+def write(name: str, pixels: numpy.ndarray) -> None:
     high, wide, channels = pixels.shape
     spec = oiio.ImageSpec(wide, high, channels, oiio.UINT8)
-    spec["Compression"] = f"webp:{quality}"
     spec["oiio:UnassociatedAlpha"] = 1
     picture = oiio.ImageBuf(spec)
     picture.set_pixels(oiio.ROI(), pixels.astype("f"))
-    path = into / f"{name}.webp"
-    if not picture.write(str(path)):
+    if not picture.write(str(took / "pictures" / f"{name}.png")):
         raise OSError(picture.geterror())
-    print(f"packed {name}: {wide}x{high}, {path.stat().st_size / 1e6:.2f} MB")
+    print(f"packed {name}: {wide}x{high}")
 
 
 def keep(name: str, numbers: numpy.ndarray) -> None:
-    (into / f"{name}.bin").write_bytes(numbers.astype("<f2").tobytes())
+    (into / f"{name}.bin").write_bytes(small(numbers.astype("<f2").tobytes()))
     print(f"packed {name}: {numbers.shape}, {(into / f'{name}.bin').stat().st_size / 1e6:.2f} MB")
 
 
@@ -164,7 +164,7 @@ def pack_layers() -> dict:
             picture, distance = read(name, "Combined"), read(name, "Depth")[:, :, 0]
             cover = picture[:, :, 3:]
             near = nearness_of_walls(distance, cover[:, :, 0], PATCH) if layer == BUILT else nearness(distance, cover[:, :, 0], PATCH, SMOOTHED[layer])
-            write(name, numpy.concatenate([for_screen(spread(picture[:, :, :3], cover, PATCH)), cover], 2), 97 if region.name == "ahead" else 92)
+            write(name, numpy.concatenate([for_screen(spread(picture[:, :, :3], cover, PATCH)), cover], 2))
             shown = patched(cover[:, :, 0], PATCH) > 0.35 * PATCH**2
             front = numpy.where(shown, near, 0) if front is None else numpy.where((front == 0) & shown, near, front)
             nearnesses.append(near)
@@ -199,9 +199,9 @@ def pack_sky() -> list[int]:
 def pack_ground() -> None:
     """The light and the stains of all of it, more opaque where it is paved, and the slabs that lie there."""
     ground = for_screen(read(GROUND_SHEET.name, "Combined")[:, :, :3])
-    write(GROUND_SHEET.name, numpy.concatenate([ground, 0.5 + 0.5 * is_paved(*ground.shape[:2])], 2), 94)
+    write(GROUND_SHEET.name, numpy.concatenate([ground, 0.5 + 0.5 * is_paved(*ground.shape[:2])], 2))
     slabs = read(PAVING_TILE.name, "Combined")[:, :, :3]
-    write(PAVING_TILE.name, for_screen(slabs / slabs.mean((0, 1)) * PAVING_MEAN), 90)
+    write(PAVING_TILE.name, for_screen(slabs / slabs.mean((0, 1)) * PAVING_MEAN))
 
 
 def is_paved(high: int, wide: int) -> numpy.ndarray:
@@ -223,14 +223,14 @@ def pack_floor(name: str) -> None:
     colour = read(name, "Diffuse Color")[:, :, :3]
     # The far side is on top.
     seams = [(sheet.back - y) / texel for y in reversed(rows())]
-    write(f"{name}-colour", for_screen(trodden(colour, texel, joints(colour, seams, JOINT / texel)) * WHITE), 86)
-    write(f"{name}-facing", read(name, "Normal")[:, :, :3] * 0.5 + 0.5, 88)
+    write(f"{name}-colour", for_screen(trodden(colour, texel, joints(colour, seams, JOINT / texel)) * WHITE))
+    write(f"{name}-facing", read(name, "Normal")[:, :, :3] * 0.5 + 0.5)
 
 
 def pack_floor_light() -> None:
     both, sun = (read(name, "Combined")[:, :, :3] / WHITE_STONE for name in (FLOOR_LIGHT.name, "floor-sun"))
-    write(FLOOR_LIGHT.name, for_screen(numpy.maximum(both - sun, 0)), 95)
-    write("floor-sun", share_of_sun(sun), 95)
+    write(FLOOR_LIGHT.name, for_screen(numpy.maximum(both - sun, 0)))
+    write("floor-sun", share_of_sun(sun))
 
 
 def share_of_sun(light: numpy.ndarray) -> numpy.ndarray:
@@ -241,15 +241,15 @@ def share_of_sun(light: numpy.ndarray) -> numpy.ndarray:
 def pack_stones(name: str) -> dict:
     light = {which: numpy.load(took / f"{name}-{which}.npy").astype("f")[:, :, :3] for which in ("colour", "indirect", "sky", "sun")}
     file = name.replace(" ", "-")
-    write(f"{file}-light", for_screen(light["indirect"] + light["sky"]), 95)
-    write(f"{file}-sun", share_of_sun(light["sun"]), 95)
+    write(f"{file}-light", for_screen(light["indirect"] + light["sky"]))
+    write(f"{file}-sun", share_of_sun(light["sun"]))
     shape = numpy.load(took / f"{name}-shape.npz")
     edge = shape["triangles"][:, 0], shape["triangles"][:, 1]
     long = lambda places: numpy.linalg.norm(places[edge[0]] - places[edge[1]], axis=1).sum()
     texel = long(shape["metres"]) / long(shape["light"]) / len(light["colour"])
     # The reddish block is polished, and stands dry.
     colour = light["colour"] if name == "inner block" else weathered(light["colour"], texel)
-    write(f"{file}-colour", numpy.clip(for_screen(colour * WHITE), 0, 1), 88)
+    write(f"{file}-colour", numpy.clip(for_screen(colour * WHITE), 0, 1))
     return pack_shape(file, shape, shape["metres"].astype("<f4"), numpy.round(shape["light"] * 65535).astype("<u2")) | {"texel": round(float(texel), 5)}
 
 
@@ -259,7 +259,7 @@ def pack_shape(name: str, shape, *places: numpy.ndarray) -> dict:
     turned = lambda each: numpy.stack([each[:, 0], each[:, 2], -each[:, 1]], 1)
     normals = numpy.concatenate([turned(shape["normals"]), numpy.zeros((len(shape["normals"]), 1))], 1)
     parts = (turned(shape["points"]).astype("<f4"), numpy.round(normals * 127).astype("i1"), *places, shape["triangles"].astype("<u4"))
-    (into / f"{name}.bin").write_bytes(b"".join(each.tobytes() for each in parts))
+    (into / f"{name}.bin").write_bytes(small(b"".join(each.tobytes() for each in parts)))
     print(f"packed {name}: {len(parts[0])} corners, {len(parts[-1])} triangles, {(into / f'{name}.bin').stat().st_size / 1e6:.2f} MB")
     return {"name": name, "corners": len(parts[0]), "triangles": len(parts[-1])}
 
@@ -278,7 +278,7 @@ def pack_plants(name: str, scan: str) -> dict:
     else:
         leaf = smaller(scans / scan / "opacity.jpg")[:, :, :1]
         colour = dried(smaller(scans / scan / "colour.jpg")[:, :, :3], leaf)
-    write(f"{name}-leaves", numpy.concatenate([colour, leaf], 2), 90)
+    write(f"{name}-leaves", numpy.concatenate([colour, leaf], 2))
     shape = numpy.load(took / f"{name}-shape.npz")
     return pack_shape(name, shape, shape["leaf"].astype("<f4"))
 
@@ -302,8 +302,8 @@ def pack_grain() -> None:
     grey = lambda scan: (scan / scan.mean((0, 1))) @ numpy.array([0.2126, 0.7152, 0.0722])
     twice = lambda scan: numpy.tile(scan[::2, ::2], (2, 2, 1))
     crystals, cut, leans = (oiio.ImageBuf(str(scans / scan / f"{which}.jpg")).get_pixels(oiio.FLOAT)[:, :, :3] for scan, which in ((CRYSTALS, "colour"), (GRAIN, "colour"), (GRAIN, "normal")))
-    write("grain-colour", ((0.4 * (1 + CRYSTALS_SHOW * (grey(crystals ** 2.2) - 1)) * grey(twice(cut) ** 2.2)) ** (1 / 2.2))[:, :, None].repeat(3, 2), 88)
-    write("grain-normal", twice(leans), 88)
+    write("grain-colour", ((0.4 * (1 + CRYSTALS_SHOW * (grey(crystals ** 2.2) - 1)) * grey(twice(cut) ** 2.2)) ** (1 / 2.2))[:, :, None].repeat(3, 2))
+    write("grain-normal", twice(leans))
 
 
 def pack_floors() -> None:
@@ -321,8 +321,8 @@ def pack_people() -> dict:
         cover = picture[:, :, 3:]
         return numpy.concatenate([for_screen(spread(picture[:, :, :3], cover, PATCH)), cover], 2)
 
-    write("people", side_by_side(shown), 90)
-    write("people-shadows", one_below_the_other(lambda name: filmed(f"{name}-shadow")[:, :, 3:].repeat(3, 2)), 92)
+    write("people", side_by_side(shown))
+    write("people-shadows", one_below_the_other(lambda name: filmed(f"{name}-shadow")[:, :, 3:].repeat(3, 2)))
     return people()
 
 

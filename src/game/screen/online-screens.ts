@@ -22,7 +22,7 @@ export function waitingScreen(wanted: Contender, meanwhile: () => void, back: ()
   const menu = new Menu([action('Fight the computer meanwhile', meanwhile), action('Back', back)], 0, { back });
   const says = element('h2', '', waitsFor(wanted));
   says.setAttribute('role', 'status');
-  return { node: element('section', 'overlay pause waits', says, clock, menu.node), move: (how) => menu.move(how), show: (seconds) => say(clock, onTheClock(seconds)) };
+  return { node: element('section', 'overlay pause waits', element('div', 'choices', says, clock, menu.node)), move: (how) => menu.move(how), show: (seconds) => say(clock, onTheClock(seconds)) };
 }
 
 /** Who wants another match by now. */
@@ -62,5 +62,5 @@ export function endedScreen(why: Ending, again: () => void, back: () => void): O
   const menu = new Menu([...first, action('Back to the start', back)], 0, { back });
   const says = element('h2', '', title);
   says.setAttribute('role', 'alert');
-  return { node: element('section', 'overlay pause ended', says, element('p', 'why', note), menu.node), move: (how) => menu.move(how) };
+  return { node: element('section', 'overlay pause ended', element('div', 'choices', says, element('p', 'why', note), menu.node)), move: (how) => menu.move(how) };
 }

@@ -87,7 +87,7 @@ Whoever picks a man waits until somebody picks the other one. First come, first 
 
 **The server** (`worker/`, set up in `wrangler.jsonc`) is one Cloudflare Worker with one Durable Object. It pairs whoever waits, passes messages on, hangs up on whoever sends too many or too large ones, and keeps and records nothing. A page that is an older build than the one served is told to load again.
 
-**What goes up** is laid out in `dist-online/` by `tooling/lay-out-online.ts`: the built page and the ten files of the heads it loads. It prints every file with its size, and stops at any kind it doesn't know, anything over 25 MiB, source maps, notes a camera left in a picture, and paths or the user name of the computer it was made on. Search engines are told to stay away.
+**What goes up** is laid out in `dist-online/` by `tooling/lay-out-online.ts`: the built page with the files of both heads. It prints every file with its size, and stops at any kind it doesn't know, anything over 25 MiB, source maps, notes a camera left in a picture, and paths or the user name of the computer it was made on. Search engines are told to stay away.
 
 To put it online for the first time:
 
@@ -225,7 +225,7 @@ During play those drapes, blended and carried by his bones, say where the cloth 
 
 That cloth is too coarse for creases, so they are worked out from it. `cloth/squeeze.ts` measures, for every point of the surface in every frame, how much shorter the cloth is than it was cut and which way it was pushed. `materials/creases.ts` draws creases across that way, as steep as it takes to use up the length. Elbows and armpits crease as they bend, and a calm chest stays calm. Folds light each other, which would make dyed cloth glow in its own colour, so `materials/cotton.ts` and the skin take most of that colour back out (`untinted` in `materials/lighting.ts`). How strongly each cloth shows its creases is `CREASED` in `materials/cotton.ts` and `PLUMP` in `cloth/cashmere.ts`.
 
-The threads come from scans of real cloth, one per fabric, in `materials/fabrics`. `materials/fabric.ts` lays them on the flat garment at their true size, so they never stretch or slide. `python3 tooling/pack-fabrics.py <folder>` makes them from Poly Haven's files; it needs numpy and OpenCV.
+The threads come from scans of real cloth, one per fabric, in `materials/fabrics`. `materials/fabric.ts` lays them on the flat garment at their true size, so they never stretch or slide. `python3 tooling/pack-fabrics.py <folder>` makes them from Poly Haven's files; it needs numpy, OpenCV and Pillow.
 
 Seams, topstitching, pocket edges and zip teeth are strips of their own, sewn onto the cloth by `outfit/trims.ts`, and go wherever it goes. Xiao Pang's knit and its loose fibres are in his `cloth/cashmere.ts`.
 
@@ -293,9 +293,10 @@ blender -b --factory-startup -P tooling/kostnitsa/build.py -- $SCANS $SHOTS/squa
 blender -b $SHOTS/square.blend -P tooling/kostnitsa/take.py -- $SHOTS layers ground probe floor stones plants posts
 blender -b -P tooling/kostnitsa/people.py -- $SCANS $SHOTS
 blender -b --factory-startup -P tooling/kostnitsa/pack.py -- $SHOTS $SCANS src/stage/kostnitsa/taken
+python3 tooling/kostnitsa/pictures.py $SHOTS/pictures src/stage/kostnitsa/taken
 ```
 
-`take.py` and `pack.py` do only the parts that are named, or `pack.py` all of them if none is. `look.py` renders the square from anywhere, for a look before that. `taken/` has the files the game loads, and `taken.json` there tells it from where and how large each was taken.
+`take.py` and `pack.py` do only the parts that are named, or `pack.py` all of them if none is. `pictures.py` makes the pictures small enough to download, and needs Pillow. `look.py` renders the square from anywhere, for a look before that. `taken/` has the files the game loads, and `taken.json` there tells it from where and how large each was taken.
 
 ### Loading
 
@@ -304,6 +305,8 @@ The title film starts before the men are there:
 1. `screen/still.webp` is on the page at once, with the game's name over it. Both, and the letters the name is written in, are in `index.html` and its styles, so nothing is waited for and no letter changes. The still is the page's own picture of the first moment of the film, and the film sets off from a stand, so one gives way to the other unseen. `pnpm still` takes it again, which it needs whenever the square changes. The men are kept out of it, as they are private and it is in the repository, and so are the birds and whoever goes for a walk, who are never in the same place twice.
 2. The square's files, its light and its shaders. Then `title/overture.ts` films the first shot of the title, which has nobody in it, and goes on for as long as it has to.
 3. Behind that both men, the sounds and the music. The shaders the men are lit with are built off the page's thread, and their shadows' one part at a time, so the picture hardly stops when they come in. Then the film cuts to them.
+
+A build names every file after what is in it, the private ones too (`likeness-files.ts`). So a browser that has been here before only asks for the page itself and for what a new version has changed, and never puts an old file together with new code. Numbers come packed: those of the square without any loss (`tooling/kostnitsa/small.py` and `unpack.ts`), and those of the men a hair's breadth off at most (`small-pack.ts`).
 
 Each pass of the picture has its shaders built after the one before it. The second needs what the first has seen, and would otherwise draw it and build everything for it in one go.
 
@@ -349,7 +352,7 @@ The machine was busy with other work, so the times only compare with each other.
 
 ## The heads
 
-Each head is reconstructed from private photos of a real person, so its files stay on the machines of people who have them. Git ignores `local-assets/`, where the dev server reads them, and `dist/`, where `pnpm build` puts a copy, so that a finished build stays as it is when new files arrive. That makes `dist/` private too: never commit, upload or attach either.
+Each head is reconstructed from private photos of a real person, so its files stay on the machines of people who have them. Git ignores `local-assets/`, where the dev server reads them, and `dist/`, where `pnpm build` puts a copy. That makes `dist/` private too: never commit, upload or attach either.
 
 `local-assets/xiao-pang/` and `local-assets/no6tna/` hold the same files, with units in centimetres, +z out of the face and +x to his left:
 
