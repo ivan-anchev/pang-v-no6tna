@@ -72,6 +72,15 @@ export const CHIPPED: Record<Force, number> = { light: 0, medium: 1, heavy: 2 };
  */
 export const CHARGED = { lasts: 8, damage: 1.5, onACounter: 0.1, freeze: 0.3, chips: 4, pushes: { light: 0.34, medium: 0.45, heavy: 0.6 } satisfies Record<Force, number> };
 
+/** Light and heavy count as pressed together with no more than this between them, whichever goes down first. */
+export const TOGETHER_WITHIN = 0.05;
+/** What it costs a man to be thrown, whoever throws him, and how long both are held as his back hits the floor. */
+export const THROWN = { damage: 12, freeze: 0.12 };
+/** How soon he has to press both himself to break a hold, and how far apart that leaves the two. */
+export const BREAKS = { within: 0.2, apart: 1.5 };
+/** Nobody gets hold of a man who has been on his feet and over the last blow for less than this. */
+export const STEADY_AFTER = 0.1;
+
 /** No string goes on for ever: with so many blows in a row a light one sends him out of reach, and anything harder puts him on the floor, where nobody can hit him, and he gets up free. */
 export const STRING = 3;
 

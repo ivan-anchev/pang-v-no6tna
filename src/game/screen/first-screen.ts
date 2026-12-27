@@ -71,5 +71,5 @@ function keysOf(title: string, { trick, leap }: Contender, sets: readonly KeyMap
     element('div', 'row', element('dt', '', ...sets.map((set) => element('span', '', ...codes(set).map((code) => element('kbd', '', keyName(code)))))), element('dd', '', label));
   return element('div', 'player', element('h2', '', title),
     element('dl', '', row('Walk', ({ walk }) => [walk.left, walk.right]), row('Dash', ({ walk }) => [walk.right, walk.right]), row('Jump', ({ press }) => [press.jump]), row('Crouch', ({ crouch }) => [crouch]), ...(leap ? [row(leap, ({ press }) => [press.leap])] : [])),
-    element('dl', '', row('Light', ({ press }) => [press.light]), row('Heavy', ({ press }) => [press.heavy]), row(trick, ({ press }) => [press.trick])));
+    element('dl', '', row('Light', ({ press }) => [press.light]), row('Heavy', ({ press }) => [press.heavy]), row('Throw, or break his', ({ press }) => [press.light, press.heavy]), row(trick, ({ press }) => [press.trick])));
 }

@@ -3,13 +3,15 @@ import { Exchange, type Verdict } from '../fight/exchange';
 import { CORNERS, across, type Corner, type Pair } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { Remembered } from '../character/motion/remembered';
+import { BothKeys } from './both-keys';
 import { chippedBy, damageOf, landing, partsBy, stopped, type Finds } from './blow';
 import { Charging, type Charge, type ChargeLost } from './charge';
 import { NOTHING, type Contestant, type Orders, type Press } from './contestant';
 import type { Driver } from './driver';
-import type { Happening, News } from './happenings';
+import type { Happening, News, Slam } from './happenings';
+import { Hold } from './hold';
 import {
-  AFTERMATH, ENTRANCE, FREEZE, FULL_HEALTH, HURRIES_ON, KNOCKED_OUT, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEP, STEPS_BACK, STOPS, TOGETHER, WEARY_FROM, WINS_NEEDED,
+  AFTERMATH, BREAKS, ENTRANCE, FREEZE, FULL_HEALTH, HURRIES_ON, KNOCKED_OUT, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEADY_AFTER, STEP, STEPS_BACK, STOPS, THROWN, TOGETHER, WEARY_FROM, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 import { Witness } from './witness';
@@ -86,6 +88,11 @@ export class Match implements MatchView {
   private reelsOnGuard: [boolean, boolean] = [false, false];
   /** Who has asked to leave the floor and has yet to be let. */
   private readonly takesOff: Pair<Remembered<Press>> = each(() => new Remembered<Press>());
+  private readonly bothKeys: Pair<BothKeys> = each(() => new BothKeys());
+  /** Who holds whom, until that one is on the floor. */
+  private hold: Hold | null = null;
+  /** For how long each has been on his feet with no blow to get over, in seconds. */
+  private readonly steadyFor: [number, number] = [0, 0];
   /** The last blow of each that the other man has made room for, by its `id`. */
   private madeRoomFor: [number | null, number | null] = [null, null];
   /** Who has yet to show how the round ended for him. */
@@ -95,6 +102,7 @@ export class Match implements MatchView {
 
   /** It opens with the first round, or with both men showing themselves before that. */
   constructor(readonly men: Pair<Contestant>, private readonly drivers: Pair<Driver>, private readonly floor: Floor, opens: 'round' | 'entrances' = 'round') {
+    for (const corner of CORNERS) men[corner].meets(men[across(corner)]);
     this.witnesses = each((corner) => new Witness(corner, men[corner], this.charging[corner]));
     this.exchange = this.takePlaces(opens === 'entrances');
     if (opens === 'entrances') this.showIn(0);
@@ -142,7 +150,8 @@ export class Match implements MatchView {
     for (const corner of CORNERS) this.obey(corner);
     for (const corner of CORNERS) this.makeRoomFor(corner);
     const moved = this.exchange.advance(STEP * this.pace);
-    for (const corner of CORNERS) this.recover(corner);
+    for (const corner of CORNERS) this.recover(corner, moved);
+    this.followHold(moved);
     for (const corner of CORNERS) this.followSmoke(corner, moved);
     for (const witness of this.witnesses) this.tell(...witness.watch(moved));
     this.goOn();
@@ -183,7 +192,7 @@ export class Match implements MatchView {
   private takePlaces(easy = false): Exchange {
     this.clock = ROUND_TIME;
     this.health = [FULL_HEALTH, FULL_HEALTH];
-    [this.blows, this.inARow, this.reelsOnGuard, this.yetToEnd, this.stepsBackFor] = [[], [0, 0], [false, false], [], null];
+    [this.blows, this.inARow, this.reelsOnGuard, this.yetToEnd, this.stepsBackFor, this.hold] = [[], [0, 0], [false, false], [], null, null];
     if (easy) for (const man of this.men) man.standEasy(true);
     this.men[0].takePlace(-STARTS_AT, 'right');
     this.men[1].takePlace(STARTS_AT, 'left');
@@ -208,15 +217,72 @@ export class Match implements MatchView {
     man.charge(this.charged[corner] !== null);
     // Once a quick punch has landed he stays where he is until he is through with it, so that it parts them.
     man.steer(man.thrown?.force === 'light' && man.thrown.landed ? { ...held, walk: null } : held);
-    man.brace(this.holdsBack(corner) && !!other.thrown?.coming && Math.abs(man.place - other.place) < MINDS_FROM);
+    man.brace(this.holdsBack(corner) && (!!other.thrown?.coming || other.isReaching) && Math.abs(man.place - other.place) < MINDS_FROM);
     for (const press of presses) {
       if (press === 'jump' || press === 'leap') this.takesOff[corner].keep(press);
       else man.press(press);
     }
+    if (this.bothKeys[corner].hear(presses, STEP)) this.goForHold(corner);
     // Nobody jumps up into a man who is on his way over him: he does as soon as that one is down.
     const takesOff = this.takesOff[corner].take(() => other.landsAt === null);
     if (takesOff) man.press(takesOff);
     this.takesOff[corner].advance(STEP);
+  }
+
+  /** With both keys down he goes for a hold, or breaks the one he is in while there is time. */
+  private goForHold(corner: Corner): void {
+    if (this.hold?.by === across(corner) && this.hold.canBeBroken) this.breakHold(corner);
+    else {
+      // The heavy that this began as may have sent him back already.
+      this.men[across(corner)].holdGround();
+      this.men[corner].press('grab');
+    }
+  }
+
+  /** Has a hand that gets there close on the other man, and a man who is held hit the floor when it is time. */
+  private followHold(moved: number): void {
+    if (this.hold?.pass(moved)) this.slam(this.hold.by);
+    if (this.hold && !this.hold.canBeBroken && this.men[across(this.hold.by)].isFree) this.hold = null;
+    if (this.hold || moved === 0 || this.phase.name !== 'fighting' || !this.exchange.isOpen) return;
+    const by = CORNERS.find((corner) => this.men[corner].reachesHim && this.canBeHeld(across(corner)));
+    if (by !== undefined) this.grab(by);
+  }
+
+  /** Nobody gets hold of a man in the air or on his way out, on the floor or barely up from it, nor of one who still has a blow to get over. */
+  private canBeHeld(corner: Corner): boolean {
+    const { isAloft, isDown, doing } = this.men[corner];
+    return !isAloft && !isDown && doing.legs !== 'dash-back' && this.steadyFor[corner] >= STEADY_AFTER;
+  }
+
+  private grab(by: Corner): void {
+    const on = across(by);
+    const isMutual = this.men[on].isReaching;
+    this.hold = new Hold(by, this.men[by].throwDown({ behind: roomBehind(by, this.men, this.floor), behindHim: roomBehind(on, this.men, this.floor) }));
+    this.tell({ what: 'grabbed', by, on, at: this.men[by].whereIs('free-hand') });
+    // Two who go for each other at once come to nothing.
+    if (isMutual) this.breakHold(on);
+  }
+
+  /** Whoever is held shoves the other off, and both have as much to get over. */
+  private breakHold(by: Corner): void {
+    const on = across(by);
+    this.hold = null;
+    const goes = this.sharedOut(BREAKS.apart - Math.abs(this.men[0].place - this.men[1].place));
+    this.tell({ what: 'broke-free', by, on, at: this.men[on].whereIs('free-hand') });
+    this.men[by].shoveOff(goes[by]);
+    this.men[on].beShovedOff(goes[on]);
+  }
+
+  /** A man who was thrown is on his back, which holds both of them for a moment. */
+  private slam(by: Corner): void {
+    const on = across(by);
+    const damage = this.hurt(on, THROWN.damage);
+    const isBeaten = this.health[on] <= 0;
+    const slam: Slam = { by, on, at: this.men[on].whereIs('hips'), way: [0, -1, 0], zone: 'chest', damage, held: isBeaten ? FREEZE.knockout : THROWN.freeze };
+    this.men[on].hitTheFloor(isBeaten);
+    this.exchange.pause(slam.held);
+    this.tell({ what: 'slammed', ...slam });
+    if (isBeaten) this.tell({ what: 'knocked-out', ...slam });
   }
 
   /** A heavy that has just set out moves the other man out to where there is room for it, as he who throws it never steps back. */
@@ -248,11 +314,7 @@ export class Match implements MatchView {
       counters: !traded && this.isOnHisWay(on),
       charged: this.charging[by].spend(),
     };
-    const costs = guarded ? Math.min(chippedBy(finds), this.health[on] - 1) : Math.min(this.health[on], damageOf(finds, this.men[by].weight, this.men[on].weight));
-    // One that was still on its way as the round ended can be felt, but it counts for nothing.
-    const damage = this.phase.name === 'fighting' ? costs : 0;
-    this.health[on] -= damage;
-    this.men[on].tire(Math.max(0, 1 - this.health[on] / WEARY_FROM));
+    const damage = this.hurt(on, guarded ? Math.min(chippedBy(finds), this.health[on] - 1) : damageOf(finds, this.men[by].weight, this.men[on].weight));
     this.inARow[on] = finds.inARow;
     this.reelsOnGuard[on] = guarded;
     const isBeaten = this.health[on] <= 0;
@@ -262,6 +324,14 @@ export class Match implements MatchView {
     if (!isBeaten) this.part(hit, does.kind === 'guards' ? does.back! : partsBy(finds));
     if (isBeaten) this.tell({ what: 'knocked-out', ...this.blows.at(-1)! });
     return does;
+  }
+
+  /** Takes so much of his health off a man, or all he has left. Returns how much. What was still on its way as the round ended can be felt, but it counts for nothing. */
+  private hurt(corner: Corner, costs: number): number {
+    const damage = this.phase.name === 'fighting' ? Math.min(this.health[corner], costs) : 0;
+    this.health[corner] -= damage;
+    this.men[corner].tire(Math.max(0, 1 - this.health[corner] / WEARY_FROM));
+    return damage;
   }
 
   private note(blow: Blow): void {
@@ -288,8 +358,10 @@ export class Match implements MatchView {
     if (short > 0) this.men[by].giveGround(Math.min(short, roomBehind(by, this.men, this.floor)));
   }
 
-  private recover(corner: Corner): void {
-    if (!this.men[corner].isReeling) this.inARow[corner] = 0;
+  private recover(corner: Corner, moved: number): void {
+    const { isReeling, isDown, doing } = this.men[corner];
+    if (!isReeling) this.inARow[corner] = 0;
+    this.steadyFor[corner] = isReeling || isDown || doing.legs === 'shove' ? 0 : this.steadyFor[corner] + moved;
   }
 
   private goOn(): void {
@@ -356,12 +428,16 @@ export class Match implements MatchView {
     return this.stepsBackFor <= 0;
   }
 
-  /** Parts them by so many metres: each gives half of it, and what the other has no room for behind him. */
   private stepBack(metres: number): void {
+    const goes = this.sharedOut(metres);
+    for (const corner of CORNERS) this.men[corner].giveGround(goes[corner]);
+  }
+
+  /** To part them by so many metres each goes half of it, and what the other has no room for behind him. */
+  private sharedOut(metres: number): Pair<number> {
     const [one, other] = each((corner) => roomBehind(corner, this.men, this.floor));
     const first = Math.min(one, Math.max(metres / 2, metres - other));
-    this.men[0].giveGround(first);
-    this.men[1].giveGround(Math.min(other, metres - first));
+    return [first, Math.min(other, metres - first)];
   }
 
   /** Whether he has taken all the rounds it takes. */

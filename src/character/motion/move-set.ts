@@ -7,6 +7,7 @@ import type { Blow } from './range';
 import type { Reels } from './reel';
 import type { StrikeWindow } from './strike-window';
 import type { Stride } from './stride';
+import type { Grip, Throw } from './throw';
 import type { Move } from './track';
 
 /** How a round ends for a man who is on his feet. */
@@ -14,8 +15,12 @@ export type Ending = 'won' | 'lost' | 'drawn';
 
 /** What his upper body plays once when asked for. A trick is something no other fighter does. */
 export type ActName = 'light' | 'heavy' | 'trick';
-/** What his upper body does, whatever his legs are doing. A leap opens his arms of its own accord, and a blow makes all of him reel. */
-export type Hands = 'guard' | 'open-arms' | 'reel' | ActName;
+/** What takes all of him at once, his hands and his legs: a blow makes him reel, and so does being thrown, and he goes for a hold, throws a man he has got hold of, or shoves off one who holds him. */
+export const WHOLE = ['reel', 'grab', 'throw', 'shove'] as const;
+export type Whole = (typeof WHOLE)[number];
+
+/** What his upper body does, whatever his legs are doing. A leap opens his arms of its own accord. */
+export type Hands = 'guard' | 'open-arms' | Whole | ActName;
 
 /** What follows what when the same thing is asked for again in the middle of a string, all the way round. */
 export type Combination = readonly [Act, ...Act[]];
@@ -70,6 +75,9 @@ export interface MoveSet {
   weight: Weight;
   /** How he takes a blow. */
   reels: Reels;
+  /** How he throws the other man, and where that one gets hold of him to throw him. */
+  throws: Throw;
+  heldAt: Grip;
   /** What he does once a round is his, and once it is lost without his being knocked out. Each ends in a pose he keeps. */
   endings: Record<Ending, Move>;
   /** How he comes to a match, from standing about to his guard. */

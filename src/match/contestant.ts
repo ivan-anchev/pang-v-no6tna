@@ -3,6 +3,7 @@ import type { Bearings } from '../character/motion/legs';
 import type { Ending } from '../character/motion/move-set';
 import type { Combatant } from '../fight/exchange';
 import type { Force, Height, Weight } from '../fight/presence';
+import type { Holdable } from '../character/holdable';
 import type { Vec3 } from '../geometry/sdf';
 
 /** Everything a player can press, by what it does. */
@@ -26,8 +27,14 @@ export interface Orders {
 
 export const NOTHING: Orders = { held: { walk: null, crouch: false }, presses: [] };
 
+/** Room behind the two of them before the stage ends, in metres. */
+export interface RoomToThrow {
+  behind: number;
+  behindHim: number;
+}
+
 /** A man in a match. */
-export interface Contestant extends Combatant {
+export interface Contestant extends Combatant, Holdable {
   readonly facing: Facing;
   /** Where along the stage he is, in metres. */
   readonly place: number;
@@ -61,16 +68,31 @@ export interface Contestant extends Combatant {
   /** How hard he draws on what he smokes, and how hard he blows it out, from 0 to 1. */
   readonly drawsIn: number;
   readonly breathesOut: number;
+  /** Whether his hand would close on the other man now: he is going for a hold, and that one is near enough. */
+  readonly reachesHim: boolean;
+  /** Whether he goes for a hold and could still get one, near or not. */
+  readonly isReaching: boolean;
   /** Where on the stage that part of him is, and for a foot or his hips, the floor below it. */
-  whereIs: (part: Foot | 'hips' | 'lips') => Vec3;
+  whereIs: (part: Foot | 'hips' | 'lips' | 'free-hand') => Vec3;
+  /** Says who the other man is. */
+  meets: (other: Holdable) => void;
+  /** Throws the other man, whom he has got hold of. Returns when that one's back hits the floor, in seconds. */
+  throwDown: (room: RoomToThrow) => number;
+  /** That has just happened to him. He gets up again, unless it has beaten him. */
+  hitTheFloor: (beaten: boolean) => void;
+  /** Breaks a hold on him, or has his own broken: either goes so many metres back. */
+  shoveOff: (metres: number) => void;
+  beShovedOff: (metres: number) => void;
   takePlace: (place: number, facing: Facing) => void;
-  press: (press: Press | Dash) => void;
+  press: (press: Press | Dash | 'grab') => void;
   steer: (held: Held) => void;
   turnRound: () => void;
   brace: (braced: boolean) => void;
   giveGround: (metres: number) => void;
   /** The other man moves him so many metres back for a blow that needs the room, whatever he is doing. */
   makeRoom: (metres: number) => void;
+  /** Stays where he is after all. */
+  holdGround: () => void;
   /** Whether he has a drag of smoke behind his next blow: his heavies show it. */
   charge: (charged: boolean) => void;
   /** How weary he is, from 0 to 1. It only shows: it takes nothing from what he can do. */

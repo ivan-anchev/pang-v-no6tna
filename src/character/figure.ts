@@ -4,6 +4,7 @@ import type { Force, Height, Presence, Strike, Target, Weight } from '../fight/p
 import type { Hit } from '../fight/referee';
 import { nearness, type Capsule } from '../geometry/capsule';
 import { clamp, smoothstep, type Vec3 } from '../geometry/sdf';
+import type { Fist, Holdable } from './holdable';
 import type { BodyPart } from './body/body-part';
 import { shutGuardOf, targetsOn, type TargetPart } from './body/targets';
 import { FACINGS, LEADING_FOOT, TOWARDS, opposite, postureFacing, type Facing, type Foot } from './facing';
@@ -15,7 +16,9 @@ import type { StaysOn } from './motion/lean-in';
 import { GETS_GOING } from './motion/pace';
 import type { Ending, MoveSet } from './motion/move-set';
 import { roomFor, type Blow } from './motion/range';
-import type { Pose, Posture } from './rig/pose';
+import { STRAIGHT_AT_HIM } from './motion/reel';
+import { GRAB, type Throw } from './motion/throw';
+import type { Hold, Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
 import type { StrikeWindow } from './motion/strike-window';
@@ -106,11 +109,17 @@ const RUNS_ON: Record<Thrown['with'], number> = { fist: 0.003, leg: 0.005 };
 /** How long a heavy that nothing stops takes to be up to its pace again after it has held them both, in seconds: it stays on the other man until that one is out of its way. */
 const PRESSES_ON = 0.16;
 
+/** His hand still closes on a man who is this much further off than the throw would have him, in metres, and only goes for the cloth of one who is no more than that much further. */
+const CATCHES = { within: 0.05, aimsWithin: 0.2 };
+/** How long his hand takes to let go of a man, and of one who shoves him off, in seconds, and how long his clothes take to gather in it as it closes, and to come out of it. */
+const LETS_GO = { of: 0.1, shoved: 0.06 };
+const CLOTH = { gathers: 0.06, comesOut: 0.1 };
+
 /** How long he remembers what was pressed too early, in seconds. */
 const REMEMBERS = 0.3;
 
 /** A man as he moves about the stage, without anything there is to see of him: his skeleton, what it does, and what can hit and be hit. */
-export class Figure implements Combatant {
+export class Figure implements Combatant, Holdable {
   private readonly animator: Animator;
   private readonly targets: readonly TargetPart[];
   private readonly shutGuard: readonly TargetPart[];
@@ -131,6 +140,14 @@ export class Figure implements Combatant {
   private givesWay: { from: Vector3; metres: number; onGuard: boolean } | null = null;
   /** Whether what he strikes with has just landed, and has yet to be brought all the way to the other man. */
   private hasYetToReach = false;
+  /** The other man, once he has met him, and the throw that one has him in. */
+  private other: Holdable | null = null;
+  private thrownIn: Throw | null = null;
+  /** Seconds since his hold on the other man was broken. */
+  private shovedOffFor = Infinity;
+  moment = 0;
+  /** What `moment` of the other man his skeleton was put there for, if his hand is on him. */
+  private posedFor = 0;
   /** Whether his skeleton is as he is now. It is only put there for whoever looks. */
   private posed = false;
   /** Where along the stage he is, once somebody has asked, for as long as he hasn't moved. */
@@ -181,8 +198,9 @@ export class Figure implements Combatant {
 
   /** His skeleton, as he is posed. */
   get rig(): Rig {
-    if (!this.posed) {
+    if (!this.posed || (this.holds > 0 && this.posedFor !== this.other?.moment)) {
       this.posed = true;
+      this.posedFor = this.other?.moment ?? 0;
       this.skeleton.apply(this.posture());
     }
     return this.skeleton;
@@ -208,6 +226,11 @@ export class Figure implements Combatant {
   get place(): number {
     this.isAt ??= this.stood + TOWARDS[this.faces] * this.animator.whereabouts * this.skeleton.stature;
     return this.isAt;
+  }
+
+  /** Where along the stage the spot is that his poses go by, in metres. */
+  get stands(): number {
+    return this.stood + TOWARDS[this.faces] * this.ahead * this.skeleton.stature;
   }
 
   /** Where along the stage the steps he is taking into a blow will leave him, in metres, or where he is if he is taking none. */
@@ -304,6 +327,52 @@ export class Figure implements Combatant {
     return { id, force, height, with: what, time, endsString, landed, needs, coming: time <= until, flies: time >= from && time <= until };
   }
 
+  /** Whether he goes for a hold and his hand could still close on one. */
+  get isReaching(): boolean {
+    return this.doing.legs === 'grab' && this.animator.atGripsFor! <= GRAB.until;
+  }
+
+  /** Whether it closes on the other man now. */
+  get reachesHim(): boolean {
+    return this.isReaching && this.animator.atGripsFor! >= GRAB.from && this.missesBy <= CATCHES.within;
+  }
+
+  /** How much further off the other man is than a throw would have him, once he is as near as he gets, in metres. It goes by his feet: his weight may well be further back, as when he ducks. */
+  private get missesBy(): number {
+    return this.other ? Math.abs(this.other.stands - this.headsFor) - this.moves.throws.apart : Infinity;
+  }
+
+  /** How far his free hand is on its way to the other man's clothes, from 0 to 1. */
+  private get holds(): number {
+    if (!this.other) return 0;
+    const time = this.animator.atGripsFor;
+    switch (this.doing.legs) {
+      case 'grab': return smoothstep(0, GRAB.from, time!) * (1 - smoothstep(GRAB.until, GRAB.until + LETS_GO.of, time!)) * (1 - smoothstep(CATCHES.within, CATCHES.aimsWithin, this.missesBy));
+      case 'throw': return 1 - smoothstep(this.moves.throws.letsGo, this.moves.throws.letsGo + LETS_GO.of, time!);
+      default: return 1 - smoothstep(0, LETS_GO.shoved, this.shovedOffFor);
+    }
+  }
+
+  get fist(): Fist | null {
+    const isThrowing = this.doing.legs === 'throw';
+    if (!isThrowing && this.shovedOffFor > CLOTH.comesOut) return null;
+    const time = this.animator.atGripsFor ?? 0;
+    const { letsGo } = this.moves.throws;
+    const share = isThrowing ? smoothstep(0, CLOTH.gathers, time) * (1 - smoothstep(letsGo, letsGo + CLOTH.comesOut, time)) : 1 - smoothstep(0, CLOTH.comesOut, this.shovedOffFor);
+    return share > 0 ? { at: this.rig.fist.applyMatrix4(this.toStage), share } : null;
+  }
+
+  /** The other man's hand on his clothes, if it is there. */
+  get heldBy(): Fist | null {
+    return this.other?.fist ?? null;
+  }
+
+  get heldAt(): { at: Vector3; out: Vector3; up: Vector3 } {
+    const { at, out } = this.moves.heldAt;
+    const chest = this.rig.carriedBy('chest').premultiply(this.toStage);
+    return { at: new Vector3(...at).applyMatrix4(chest), out: new Vector3(...out).transformDirection(chest), up: new Vector3(0, 1, 0).transformDirection(chest) };
+  }
+
   get weight(): Weight {
     return this.moves.weight;
   }
@@ -341,8 +410,9 @@ export class Figure implements Combatant {
     return this.lungs.blows;
   }
 
-  /** Where on the stage his lips are, or the floor below his hips or one of his feet. */
-  whereIs(part: Foot | 'hips' | 'lips'): Vec3 {
+  /** Where on the stage his lips are, or his free hand, or the floor below his hips or one of his feet. */
+  whereIs(part: Foot | 'hips' | 'lips' | 'free-hand'): Vec3 {
+    if (part === 'free-hand') return this.rig.fist.applyMatrix4(this.toStage).toArray();
     if (part === 'lips') return new Vector3(...LIPS).applyMatrix4(this.rig.carriedBy('head')).applyMatrix4(this.toStage).toArray();
     const lead = LEADING_FOOT[this.faces];
     const bone = part === 'hips' ? 'hips' : (`toes${part === 'front' ? lead : lead === 'L' ? 'R' : 'L'}` as const);
@@ -368,8 +438,51 @@ export class Figure implements Combatant {
 
   /** Stands him somewhere along the stage, ready or as easy as he stood. */
   takePlace(place: number, facing: Facing): void {
-    [this.stood, this.faces, this.turnsFor, this.isPast, this.pressed] = [place, facing, 0, false, null];
+    [this.stood, this.faces, this.turnsFor, this.isPast, this.pressed, this.shovedOffFor] = [place, facing, 0, false, null, Infinity];
     this.seek(AT_REST);
+  }
+
+  /** Says who the other man is. */
+  meets(other: Holdable): void {
+    this.other = other;
+  }
+
+  /** Throws the other man, whom he has got hold of. What he has no room for behind him the other man has to go. Returns when that one's back hits the floor, in seconds. */
+  throwDown({ behind, behindHim }: { behind: number; behindHim: number }): number {
+    const { throws } = this.moves;
+    const { stature } = this.skeleton;
+    const other = this.other!;
+    const standsAt = other.stands - TOWARDS[this.faces] * throws.apart;
+    const back = clamp((behind + TOWARDS[this.faces] * (standsAt - this.place)) / stature, 0, throws.stepsBack);
+    other.goDown(throws, Math.max(-behindHim, throws.comesNearer - (throws.stepsBack - back)));
+    this.animator.throwDown((TOWARDS[this.faces] * (standsAt - this.stood)) / stature, back);
+    this.hasMoved();
+    return throws.floor;
+  }
+
+  goDown(by: Throw, nearer: number): void {
+    [this.thrownIn, this.givesWay, this.hurtBy] = [by, null, null];
+    this.animator.goDown(by, nearer);
+    this.hasMoved();
+  }
+
+  /** His back has just hit the floor in a throw. He gets up again, unless it has beaten him. */
+  hitTheFloor(beaten: boolean): void {
+    this.hurtBy = { zone: 'chest', force: 'heavy', way: STRAIGHT_AT_HIM, ago: 0, isOut: beaten };
+    if (beaten) this.animator.stayDown(this.thrownIn!.still);
+  }
+
+  /** Breaks the other man's hold on him, and goes so many metres back. */
+  shoveOff(metres: number): void {
+    this.animator.shoveOff(metres / this.skeleton.stature);
+    this.hasMoved();
+  }
+
+  /** The other man breaks his hold, which sends him so many metres back. */
+  beShovedOff(metres: number): void {
+    this.animator.beShovedOff(metres / this.skeleton.stature);
+    this.shovedOffFor = 0;
+    this.hasMoved();
   }
 
   /** Starts a move that plays once, or remembers it for a moment when it comes a little too early. */
@@ -409,6 +522,12 @@ export class Figure implements Combatant {
   /** Has the other man move him so many metres back for a blow that needs the room, whatever he is doing. */
   makeRoom(metres: number): void {
     this.animator.makeRoom(metres / this.skeleton.stature);
+  }
+
+  /** Stays where he is after all. */
+  holdGround(): void {
+    this.animator.holdGround();
+    this.hasMoved();
   }
 
   charge(charged: boolean): void {
@@ -464,6 +583,7 @@ export class Figure implements Combatant {
     this.animator.advance(seconds);
     this.hurtBy &&= { ...this.hurtBy, ago: this.hurtBy.ago + seconds };
     this.turnsFor = Math.max(0, this.turnsFor - seconds);
+    this.shovedOffFor += seconds;
     this.doWhatWasPressed(seconds);
     this.hasMoved();
     this.lungs.follow(this.pose);
@@ -548,6 +668,7 @@ export class Figure implements Combatant {
 
   /** What anybody saw of him before no longer holds. */
   private hasMoved(): void {
+    this.moment++;
     this.posed = false;
     this.isAt = null;
     this.isPosed = null;
@@ -556,8 +677,17 @@ export class Figure implements Combatant {
   /** He stands as his poses have him for the way he faces, or is still on his way round to that. */
   private posture(): Posture {
     const { guards } = this.skeleton;
+    if (this.holds > 0) return { ...postureFacing(this.faces, guards, this.pose, this.moves.guard), holds: this.holding(this.other!.heldAt) };
     if (this.turned < 1) return postureTurning(this.faces, guards, this.pose, this.moves.guard, this.turned, this.animator.hasEnded);
     return postureFacing(this.faces, guards, this.pose, this.moves.guard, this.animator.hasEnded);
+  }
+
+  /** What his free hand is on or on its way to, as his poses see it: the rig mirrors them for a man who guards with his right. */
+  private holding({ at, out, up }: Holdable['heldAt']): Hold {
+    const toHim = this.toStage.invert();
+    const mirrored = this.skeleton.guards === 'R' ? -1 : 1;
+    const asSeen = ({ x, y, z }: Vector3): Vec3 => [mirrored * x, y, z];
+    return { at: asSeen(at.applyMatrix4(toHim)), out: asSeen(out.transformDirection(toHim)), up: asSeen(up.transformDirection(toHim)), share: this.holds };
   }
 
   /** How much of the way round he is, from 0 to 1. */
@@ -576,7 +706,7 @@ export class Figure implements Combatant {
   private get toStage(): Matrix4 {
     const { along, near, heading } = this.ground;
     return new Matrix4().makeRotationY(heading)
-      .scale(new Vector3().setScalar(this.rig.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(along, 0, near));
+      .scale(new Vector3().setScalar(this.skeleton.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(along, 0, near));
   }
 
   /** Takes parts of him from the bind pose to where they are on the stage. */

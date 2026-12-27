@@ -29,6 +29,7 @@ const PRESSES: Record<Press, Control & { plays: Legs | Hands }> = {
   light: { key: 'J', label: 'Light', codes: ['KeyJ'], plays: 'light' },
   heavy: { key: 'K', label: 'Heavy', codes: ['KeyK'], plays: 'heavy' },
   trick: { key: 'L', label: '', codes: ['KeyL'], plays: 'trick' },
+  grab: { key: 'U', label: 'Throw', codes: ['KeyU'], plays: 'grab' },
 };
 
 export interface Hud {
@@ -71,7 +72,7 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
 
   const viewButtons = VIEWS.map((view, i) => ({ view, button: keyButton(String(i + 1), VIEW_LABELS[view]) }));
   const holdButtons = { left: buttonFor(HOLDS.left), right: buttonFor(HOLDS.right), crouch: buttonFor(HOLDS.crouch) };
-  const pressButtons = { jump: buttonFor(PRESSES.jump), leap: buttonFor(PRESSES.leap), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), trick: buttonFor(PRESSES.trick) };
+  const pressButtons = { jump: buttonFor(PRESSES.jump), leap: buttonFor(PRESSES.leap), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), trick: buttonFor(PRESSES.trick), grab: buttonFor(PRESSES.grab) };
   const casts: readonly { cast: Cast; label: string }[] = [
     ...roster.map((contender) => ({ cast: [contender] as const, label: contender.title })), { cast: roster, label: 'Together' },
   ];
@@ -84,7 +85,7 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
   const hitboxes = keyButton('H', 'Hitboxes');
   panel.append(
     group('Move', holdButtons.left, holdButtons.right, pressButtons.jump, pressButtons.leap, holdButtons.crouch),
-    group('Act', pressButtons.light, pressButtons.heavy, pressButtons.trick),
+    group('Act', pressButtons.light, pressButtons.heavy, pressButtons.trick, pressButtons.grab),
     group('View', ...viewButtons.map(({ button }) => button), hitboxes),
     group('Wear', sunglasses),
     group('Fighter', ...castButtons.map(({ button }) => button), switchPlayer),

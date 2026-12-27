@@ -7,14 +7,16 @@ import type { Step } from './box-step';
 import type { OnItsWay } from './courses';
 import { MakingRoom } from './making-room';
 import { STRIKES_FROM } from './dash';
-import type { ActName, Ending, MoveSet } from './move-set';
+import type { ActName, Ending, MoveSet, Whole } from './move-set';
 import { backOnChest, seenFromChest } from './on-chest';
 import { GETS_GOING, goneIn, withTheRestIn } from './pace';
 import { drawnOut, fromLower, type Reel, type Reeling } from './reel';
 import { Remembered } from './remembered';
+import { shoving } from './shove';
 import { shuffleBack, stopIn } from './shuffle';
 import type { Planted, Stride } from './stride';
-import type { Move } from './track';
+import { GRAB, reaching, type Throw } from './throw';
+import { stayingAt, type Move } from './track';
 
 /** Everything that can be asked of his legs. */
 export const LEGS = ['stand', 'walk-forward', 'walk-back', 'dash-forward', 'dash-back', 'crouch', 'shut', 'shut-low', 'jump', 'over', 'leap', 'won', 'lost', 'drawn', 'enters'] as const;
@@ -25,8 +27,8 @@ export type Leaving = Extract<AskedLegs, 'jump' | 'over' | 'leap'>;
 export type Dashing = Extract<AskedLegs, 'dash-forward' | 'dash-back'>;
 /** What his legs do otherwise, for as long as it is held. */
 type Grounded = Exclude<AskedLegs, Leaving | Dashing | Ending | 'enters'>;
-/** They strike when an act needs them for itself, as a kick does, and reel with the rest of him from a blow. They see both through as well. */
-export type Legs = AskedLegs | 'strike' | 'reel';
+/** They strike when an act needs them for itself, as a kick does, and go with the rest of him in whatever takes all of him. They see both through as well. */
+export type Legs = AskedLegs | 'strike' | Whole;
 
 /** What is being held down right now. */
 export interface Held {
@@ -35,7 +37,7 @@ export interface Held {
 }
 
 /** How long his legs take to pass into each from whatever they were doing. His guard is shut before the quickest blow gets there. */
-const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, 'dash-forward': 0.05, 'dash-back': 0.05, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, won: 0.3, lost: 0.3, drawn: 0.3, enters: 0.3 };
+const EASE_IN: Record<Legs, number> = { stand: 0.12, 'walk-forward': 0.07, 'walk-back': 0.07, 'dash-forward': 0.05, 'dash-back': 0.05, crouch: 0.1, shut: 0.035, 'shut-low': 0.035, jump: 0.08, over: 0.08, leap: 0.08, strike: 0.08, reel: 0.12, grab: 0.05, throw: 0.1, shove: 0.06, won: 0.3, lost: 0.3, drawn: 0.3, enters: 0.3 };
 
 /** How far what he strikes hard with takes him on out of a walk at full speed, in metres: further in, or still away. The walk runs out into it over so many seconds. */
 const CARRIES_ON = { forward: 0.35, back: 0.2, runsOut: 0.2 };
@@ -67,6 +69,7 @@ const outAt = ({ duration, lands = duration / 2 }: Addition): number => lands * 
 const isLeaving = (legs: Legs): legs is Leaving => legs === 'jump' || legs === 'over' || legs === 'leap';
 const isDashing = (legs: Legs): legs is Dashing => legs === 'dash-forward' || legs === 'dash-back';
 const isShut = (legs: Legs): legs is 'shut' | 'shut-low' => legs === 'shut' || legs === 'shut-low';
+const isAtGrips = (legs: Legs): legs is 'grab' | 'throw' | 'shove' => legs === 'grab' || legs === 'throw' || legs === 'shove';
 const isEnding = (legs: Legs): legs is Ending => legs === 'won' || legs === 'lost' || legs === 'drawn';
 /** How long before he can be hit again a man who gets up can do something about it, in seconds. */
 const GUARDS_FIRST = 0.05;
@@ -86,6 +89,13 @@ export const FLOOR_LIMIT = 4;
 
 /** The least and the most he may go forward from where he was put, in metres. */
 export type Room = readonly [least: number, most: number];
+/** For what brings two men right up to each other. */
+const ALL_THE_ROOM: Room = [-Infinity, Infinity];
+
+/** For how long a man who is thrown is still on his feet, more or less, in seconds. */
+const KEEPS_HIS_FEET = 0.25;
+/** How long it takes at either end of a throw for his poses to be nothing but the throw's, in seconds. */
+const GIVEN_OVER = { in: 0.1, out: 0.25 };
 
 /** Where a man is, and where the steps he is taking into a blow will leave him, in metres. */
 export interface Bearings {
@@ -123,6 +133,10 @@ export class LegsLayer {
   /** When all of him lay on the floor from the last blow that took him off his feet, and when he is back on them, in seconds from when it landed. */
   private liesFrom = 0;
   private downUntil = 0;
+  /** From when on he counts as off his feet, in the same seconds. */
+  private downAfter = 0;
+  /** By when he stands where a throw leaves him, in seconds from its start, if he is in one: his hips go all over the place in between. */
+  private settlesBy: number | null = null;
   /** When he can do something else again after that blow, in the same seconds. */
   private freeFrom = 0;
   /** Seconds since a blow that he gives way to let go of him. */
@@ -193,7 +207,7 @@ export class LegsLayer {
 
   /** Where the steps he is taking into a blow, or that one has him take, or a dash will leave him, forward of where he was put, or where he is if he is taking none. */
   get headsFor(): number {
-    return this.current === 'strike' || this.current === 'reel' || isDashing(this.current) ? this.standsAt + this.move.travel : this.whereabouts;
+    return this.current === 'strike' || this.current === 'reel' || isAtGrips(this.current) || isDashing(this.current) ? this.standsAt + this.move.travel : this.whereabouts;
   }
 
   /** Where the step he takes towards the other man will leave him, forward of where he was put, on a walk or in a dash, or where he is if he takes none. */
@@ -203,7 +217,19 @@ export class LegsLayer {
 
   /** Whether a blow has taken him off his feet and he isn't back on them. */
   get isDown(): boolean {
-    return this.current === 'reel' && this.time < this.downUntil;
+    return this.current === 'reel' && this.time >= this.downAfter && this.time < this.downUntil;
+  }
+
+  /** Seconds he has been at a hold, a throw or a shove, if he is. */
+  get atGripsFor(): number | null {
+    return isAtGrips(this.current) ? this.time : null;
+  }
+
+  /** How far a throw has all of him, whoever throws, from 0 to 1. Who won't get up again it never gives back. */
+  get givenOver(): number {
+    if (this.settlesBy === null) return 0;
+    const left = this.move.duration - this.time;
+    return smoothstep(0, GIVEN_OVER.in, this.time) * smoothstep(0, GIVEN_OVER.out, left);
   }
 
   /** Whether he lies on the floor or is on his way up from it: he won't be if he has been knocked out. */
@@ -218,6 +244,7 @@ export class LegsLayer {
 
   /** How far forward his weight is, in the same metres. A man who is down still takes up the place where he will get up. */
   get whereabouts(): number {
+    if (this.settlesBy !== null) return this.standsAt + this.move.travel * smoothstep(0, this.settlesBy, this.time);
     const gone = this.bearingIn(0).hips[2] - this.moves.guard.hips[2];
     return this.standsAt + (this.isDown ? Math.max(gone, this.move.travel) : gone);
   }
@@ -257,6 +284,12 @@ export class LegsLayer {
     return this.current !== 'dash-forward' || (this.time >= STRIKES_FROM && act !== 'trick' && !(act === 'light' && this.held.crouch));
   }
 
+  /** Whether they let him go for a hold: on the floor, and not on his way out. They break off a blow for it that he has only just set out on. */
+  get letsReach(): boolean {
+    if (this.current === 'dash-forward') return this.time >= STRIKES_FROM;
+    return this.isSteady || this.current === 'strike';
+  }
+
   /** How he strikes from how they hold him now: out of a dash he may drop into his crouch for it. */
   get strikesFrom(): Stance {
     return this.current === 'dash-forward' && this.held.crouch ? 'low' : this.stance;
@@ -289,6 +322,11 @@ export class LegsLayer {
   makeRoom(metres: number): void {
     if (this.walks === 'forward' || this.current === 'dash-forward') this.enter('stand');
     this.makingRoom.start(metres * this.shareOf(-metres, this.standsAt));
+  }
+
+  /** Stays where he is after all, however far back that has sent him. */
+  holdGround(): void {
+    this.makingRoom.stop();
   }
 
   /** Puts his feet through the steps that go with what his hands do, starting `from` seconds into them if he sees them through. */
@@ -376,6 +414,46 @@ export class LegsLayer {
     return { free: this.freeFrom, over: this.move.duration };
   }
 
+  /** Goes for a hold on the other man, a step nearer if he has to be. Returns when he is through with it if he gets none. */
+  reach(): number {
+    const { throws, guard } = this.moves;
+    this.room = ALL_THE_ROOM;
+    this.play('grab', () => reaching(guard, throws, Math.min(GRAB.steps, Math.max(0, this.other.headsFor - this.standsAt - throws.apart))));
+    this.struckFrom = 'standing';
+    return this.move.duration;
+  }
+
+  /** Throws the man he has got hold of, from `standsAt`, which is as far from him as it takes, and ends `back` metres behind that. Returns when he is through with it. */
+  throwDown(standsAt: number, back: number): number {
+    const shift = standsAt - this.standsAt;
+    this.room = ALL_THE_ROOM;
+    this.play('throw', () => this.moves.throws.throws(back), () => shift);
+    [this.settlesBy, this.letGoFor] = [this.move.duration, GETS_GOING];
+    return this.move.duration;
+  }
+
+  /** Is thrown, and gets up `nearer` to him who does it than he stood. Returns the same as `reel`. */
+  goDown({ goesDown, floor }: Throw, nearer: number): { free: number; over: number } {
+    this.early.forget();
+    this.room = ALL_THE_ROOM;
+    this.play('reel', () => this.fallingIn(goesDown(nearer)));
+    [this.struckFrom, this.downAfter, this.settlesBy, this.letGoFor] = ['standing', KEEPS_HIS_FEET, floor, GETS_GOING];
+    return { free: this.freeFrom, over: this.move.duration };
+  }
+
+  /** Doesn't get up again after a throw, and lies still from so many seconds after it began. */
+  stayDown(still: number): void {
+    this.move = stayingAt(this.move, still);
+    [this.downUntil, this.freeFrom] = [Infinity, Infinity];
+  }
+
+  /** Shoves off the man who holds him, and himself `metres` back. Returns when he is through with it. */
+  shoveOff(metres: number): number {
+    this.early.forget();
+    this.play('shove', () => shoving(this.moves.guard, metres * this.shareOf(-metres, this.standsAt)));
+    return this.move.duration;
+  }
+
   /** Goes on so far into reeling from a blow while that still holds him. It takes nothing from how long he can't do anything else once it lets go. */
   give(seconds: number): void {
     this.time += seconds;
@@ -429,6 +507,7 @@ export class LegsLayer {
   seek(legs: AskedLegs, time: number): void {
     this.standsAt = 0;
     this.under = null;
+    this.settlesBy = null;
     this.current = legs === 'leap' && !this.moves.leap ? 'stand' : legs;
     this.move = this.moveFor(this.current);
     this.time = time;
@@ -481,7 +560,7 @@ export class LegsLayer {
   private get isBusy(): boolean {
     if (this.current === 'reel') return this.time < this.freeFrom;
     if (isLeaving(this.current)) return !this.hasLanded || this.time < (this.moves[this.current]?.lands ?? 0) + FINDS_HIS_FEET;
-    return this.current === 'strike' || isDashing(this.current) || isEnding(this.current) || this.current === 'enters';
+    return this.current === 'strike' || isAtGrips(this.current) || isDashing(this.current) || isEnding(this.current) || this.current === 'enters';
   }
 
   /** Turns to what is held, unless there is something to see through first. A blow he could shake off he gets over in his own time, if nothing is held, and a landing as well. */
@@ -529,15 +608,17 @@ export class LegsLayer {
   /** Thrown away from the other man, as far as there is room for: even by a fist that was already on its way back. From the floor he is free just before he can be hit again. */
   private reelingBack({ push, create }: Reel, way: Vec3, rise: number, stun?: number): Reeling {
     const thrown = this.other.place < this.standsAt ? push : -push;
-    const reeling = create(thrown * this.shareOf(thrown, this.standsAt), way, Math.max(0, rise));
-    this.liesFrom = reeling.liesFrom;
-    this.downUntil = reeling.downUntil;
-    if (this.downUntil > 0) {
-      this.freeFrom = this.downUntil - GUARDS_FIRST;
-      return rise < 0 ? fromLower(reeling, this.moves.guard.hips[1], -rise) : reeling;
-    }
+    const reeling = this.fallingIn(create(thrown * this.shareOf(thrown, this.standsAt), way, Math.max(0, rise)));
+    if (this.downUntil > 0) return rise < 0 ? fromLower(reeling, this.moves.guard.hips[1], -rise) : reeling;
     this.freeFrom = stun ?? reeling.duration;
     return drawnOut(reeling, this.freeFrom);
+  }
+
+  /** Takes in for how long a blow or a throw has him on the floor. */
+  private fallingIn(reeling: Reeling): Reeling {
+    [this.liesFrom, this.downUntil, this.downAfter] = [reeling.liesFrom, reeling.downUntil, 0];
+    this.freeFrom = this.downUntil - GUARDS_FIRST;
+    return reeling;
   }
 
   /** Whether he is in the middle of the footwork of something quick. Only what takes him off the floor breaks that off. */
@@ -646,6 +727,7 @@ export class LegsLayer {
     this.time = time;
     this.leapt = 'out';
     this.lungesUntil = null;
+    this.settlesBy = null;
     const to = motionOf((ahead) => this.asBlended(this.steady(this.move.sample(time + ahead), ahead)));
     // A blow decides how fast he goes, whatever he was doing.
     const speed = legs === 'reel' ? to.speed : from.speed;

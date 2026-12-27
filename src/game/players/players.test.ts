@@ -47,6 +47,15 @@ describe('two people at one keyboard', () => {
     expect(one.next().presses).toEqual(['light']);
   });
 
+  it('go for a throw with both keys at once, or with one picture between them', () => {
+    const { hear, people: [one, two] } = sitDown();
+    hear('keydown', ONE.press.light, ONE.press.heavy, TWO.press.heavy);
+    expect(one.next().presses).toEqual(['light', 'heavy']);
+    expect(two.next().presses).toEqual(['heavy']);
+    hear('keydown', TWO.press.light);
+    expect(two.next().presses).toEqual(['light']);
+  });
+
   it('go the way pressed last, and back to the first when that is let go of', () => {
     const { hear, people: [one] } = sitDown();
     hear('keydown', ONE.walk.left, ONE.walk.right);
@@ -130,6 +139,14 @@ describe('a gamepad', () => {
     next();
     state.buttons[button]!.pressed = true;
     expect(next().presses).toEqual([press]);
+  });
+
+  it('goes for a throw with both buttons at once', () => {
+    const { state, next } = plugIn();
+    next();
+    for (const button of [2, 3]) state.buttons[button]!.pressed = true;
+    expect(next().presses).toEqual(['light', 'heavy']);
+    expect(next().presses).toEqual([]);
   });
 
   it('walks, crouches and jumps with the stick, and lets a thumb rest on it', () => {

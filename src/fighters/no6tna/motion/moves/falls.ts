@@ -18,10 +18,10 @@ const HIPS = { lying: 0.133, landing: 0.206, rocking: 0.27, rolling: 0.17 };
 /** How far a blow from the side turns him on his way down, in radians. */
 const TURNS = 0.45;
 /** How long he takes from the floor to his guard, in seconds, and how long before that he is steady on his feet. */
-const GETS_UP = 0.97;
+export const RISES_AFTER = 0.97;
 const STEADIES = 0.1;
-const downFrom = (floor: number): Down => ({ liesFrom: floor, downUntil: floor + GETS_UP - STEADIES });
-
+/** For how long he is down if his back hits the floor by then. */
+export const downFrom = (floor: number): Down => ({ liesFrom: floor, downUntil: floor + RISES_AFTER - STEADIES });
 
 /** His free arm straight down to the floor beside him, his weight on the palm. */
 const PROPPED: PartialPose = { upperArmR: [0.78, -1.33, 1.34], forearmR: [1.25, 0.78, 0], handR: [1.2, 0, 0], openR: [0.9, 0, 1] };
@@ -33,7 +33,7 @@ export const HANGING = { shoulderL: [0.04, 0.16, 0], shoulderR: [-0.04, -0.08, 0
 export const lyingAt = (travel: number, turned: number, height: number, share = 1): Vec3 => [-turned * 0.26 * share, height, (travel - LIES_BEHIND) * share];
 
 /** From when his shoulders hit the floor, at `down`, until he is in his guard again. */
-function liesAndRollsUp(down: number, travel: number, turned: number): Key[] {
+export function liesAndRollsUp(down: number, travel: number, turned: number): Key[] {
   const { hips: [, standing, ahead], footL: [lx, ly, lz], footR: [rx, ry, rz], footTurnL, footTurnR } = GUARD;
   const lands = { hips: lyingAt(travel, turned, HIPS.landing, 0.97), hipsTurn: [-1.72, turned, 0] } satisfies PartialPose;
   const slaps = { hips: lyingAt(travel, turned, HIPS.lying), hipsTurn: [-1.55, turned, 0] } satisfies PartialPose;
@@ -51,12 +51,12 @@ function liesAndRollsUp(down: number, travel: number, turned: number): Key[] {
     { time: down + 0.65, pose: { hips: [-turned * 0.1 - 0.04, 0.31 + Math.abs(turned) * 0.24, travel - 0.28], hipsTurn: [-0.05, turned * 0.35 - 0.4, 0.16], torsoTurn: [0.62, -0.2, 0.2], neckTurn: [-0.05, 0.35, -0.05], headTurn: [-0.25, 0.2, -0.04], shoulderR: [0.1, 0.05, 0], ...PROPPED, upperArmR: [0.45, -1.33, 1.4], forearmR: [1.2, 0.78, 0], face: [0.8, 0.1, 0] } },
     { time: down + 0.75, pose: { hips: [-0.03, 0.5, travel - 0.12], hipsTurn: [0.25, -0.48, 0.1], torsoTurn: [0.62, -0.22, 0.12], headTurn: [-0.38, 0.22, -0.02], shoulderR: [-0.04, 0.08, 0], upperArmR: [0.9, -0.6, 1], forearmR: [0.5, 0.7, 0], handR: [0.4, 0, 0], openR: [0.6, 0, 0], kick: [0, 0, 0.4] } },
     { time: down + 0.86, pose: { hips: [0, 0.78, travel + ahead + 0.03], hipsTurn: [0.18, -0.5, 0.02], torsoTurn: [0.4, -0.2, 0], headTurn: [-0.3, 0.24, 0], footTurnL, footTurnR, openR: [0, 0, 0], handR: GUARD.handR, kick: [0, 0, 0.1] } },
-    { time: down + GETS_UP - 0.02, pose: { hips: [0, standing - 0.03, travel + ahead + 0.01], kick: [0, 0, 0] } },
+    { time: down + RISES_AFTER - 0.02, pose: { hips: [0, standing - 0.03, travel + ahead + 0.01], kick: [0, 0, 0] } },
   ];
 }
 
 /** The hand with the joint is flung up, and comes to his chest, where it stays until he stands. */
-const handAsHeFalls = (down: number) => courseThrough([[0, [0, 0, 0]], [0.1, [0.12, 0.06, 0.04]], [down + 0.05, [0.04, 0, 0.02]], [down + 0.36, [0.025, -0.01, 0.025]], [down + 0.6, [0.12, -0.02, 0.04]], [down + GETS_UP, [0, 0, 0]]]);
+export const handAsHeFalls = (down: number) => courseThrough([[0, [0, 0, 0]], [0.1, [0.12, 0.06, 0.04]], [down + 0.05, [0.04, 0, 0.02]], [down + 0.36, [0.025, -0.01, 0.025]], [down + 0.6, [0.12, -0.02, 0.04]], [down + RISES_AFTER, [0, 0, 0]]]);
 
 /** When he sits down in a fall off his feet, and when his shoulders hit the floor after that, in seconds. */
 const OFF_HIS_FEET = { seat: 0.34, down: 0.47 };
@@ -80,7 +80,7 @@ function overHisBackFoot(travel: number, way: Vec3, steps: number, front: readon
   const sits = { hips: at(0.86, 0.19), hipsTurn: [-0.78, turned - 0.12, 0.03] } satisfies PartialPose;
   const legOf = (trunk: Pick<Pose, 'hips' | 'hipsTurn'>, L: FlungLeg) => { const { footL, footTurnL } = flungLegs(trunk, { L, R: L }); return { footL, footTurnL }; };
   const planted = (peels: number, off: number, share = 1) => ({ footR: [rx, off, rz + travel * steps * share], footTurnR: [peels, heading, -0.1] }) satisfies PartialPose;
-  return withHandOnChest(GUARD, createRecoil(GUARD, down + GETS_UP, [
+  return withHandOnChest(GUARD, createRecoil(GUARD, down + RISES_AFTER, [
     { time: 0.05, pose: struck },
     { time: 0.09, pose: { ...tips, ...legOf(tips, front[0]), ...planted(0.1 + steps, 0.14 * steps, 0.45), kick: [0.8, 0, 0.1], openR: [1, 0, 0], upperArmR: [0.8, -0.6, 0.5], forearmR: [1.1, 0.5, 0] } },
     { time: 0.2, pose: { ...drops, ...legOf(drops, front[1]), ...planted(0, 0), ...REACHING_BACK, torsoTurn: [0.3, -0.25, 0.1], neckTurn: [0.3, 0.1, 0], headTurn: [0.15, 0.1, 0], kick: [1, 0, 0.3], face: [1.3, 0.6, 0] } },
@@ -123,7 +123,7 @@ const aloft: Reel = {
   create: (travel, way, rise) => {
     if (rise <= ON_HIS_FEET) return knockedDown(travel, way);
     const { found, keys, down, turned } = turnedOver(travel, way, rise);
-    return withHandOnChest(GUARD, createRecoil(GUARD, down + GETS_UP, [...keys, ...liesAndRollsUp(down, travel, turned)], travel, {}, found), handAsHeFalls(down), downFrom(down));
+    return withHandOnChest(GUARD, createRecoil(GUARD, down + RISES_AFTER, [...keys, ...liesAndRollsUp(down, travel, turned)], travel, {}, found), handAsHeFalls(down), downFrom(down));
   },
 };
 

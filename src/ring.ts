@@ -1,7 +1,7 @@
 import { Timer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Address } from './address';
-import { FLOOR_LIMIT, keepApart, meetEyes, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
+import { FLOOR_LIMIT, TOWARDS, keepApart, meetEyes, nearestApart, type Facing, type Fighter, type Figure, type Moment, type Press, type Steering } from './character';
 import { LONGEST_FRAME } from './frame';
 import { sameCast, type Cast, type Contender } from './fighters';
 import { Exchange, REELS_FROM_IT, type Verdict } from './fight/exchange';
@@ -16,6 +16,11 @@ import { ZonesOverlay } from './stage/zones-overlay';
 
 /** How far apart two men start, and the furthest they get, in metres. */
 const APART = { start: 1.6, most: 3.4 };
+
+/** In a throw that is held still they start this far apart, and get to it in steps of so many seconds. */
+const THROWS = { from: 1.1, step: 1 / 240 };
+/** Nobody runs out of floor here. */
+const ROOM = { behind: 1, behindHim: 1 };
 
 const NOTHING_HELD: Steering = { walk: null, crouch: false };
 
@@ -72,11 +77,12 @@ export class Ring {
   }
 
   /** Shows exactly what the address asks for. */
-  async show({ cast, played, facing, view, camera, sunglasses, bounce, hitboxes, still, place }: Address): Promise<void> {
+  async show({ cast, played, facing, view, camera, sunglasses, bounce, hitboxes, still, thrownFor, place }: Address): Promise<void> {
     await this.bring({ cast, place }, () => {
       this.takePlaces(facing);
       this.play(Math.max(0, cast.indexOf(played)));
-      this.hold(still);
+      if (thrownFor === null) this.hold(still);
+      else this.holdThrow(thrownFor);
       this.lookFrom(view);
       if (camera) this.view.look(camera.from, camera.at, camera.lens);
       for (const { fighter } of this.on) fighter.wearsSunglasses = sunglasses;
@@ -202,6 +208,10 @@ export class Ring {
       fighter.takePlace(faces === 'right' ? -side : side, faces);
       fighter.figure.steer(NOTHING_HELD);
     }
+    if (one && other) {
+      one.meets(other);
+      other.meets(one);
+    }
     this.bout = one && other ? { men: [one, other], least, exchange: new Exchange([one, other], (hit) => this.judge(hit)) } : null;
     this.keepInPlace();
     this.stage.light(this.on.map(({ fighter }) => fighter.figure.facing));
@@ -224,6 +234,28 @@ export class Ring {
     this.still = moment !== null;
     if (!moment) return;
     this.player?.seek(moment);
+    this.showAsTheyAre();
+  }
+
+  /** Holds both so many seconds into the throw of whoever has the keys. */
+  private holdThrow(seconds: number): void {
+    const [thrower, other] = [this.player!.figure, this.opponent!.figure];
+    this.still = true;
+    const both = [thrower, other];
+    for (const figure of both) figure.takePlace(-TOWARDS[figure.facing] * (THROWS.from / 2), figure.facing);
+    const pass = () => both.forEach((figure) => figure.advance(THROWS.step));
+    thrower.press('grab');
+    while (!thrower.reachesHim) pass();
+    const floor = thrower.throwDown(ROOM);
+    for (let time = 0; time < seconds; time += THROWS.step) {
+      pass();
+      if (time < floor && time + THROWS.step >= floor) other.hitTheFloor(false);
+    }
+    for (const { fighter } of this.on) fighter.settle();
+    this.showAsTheyAre();
+  }
+
+  private showAsTheyAre(): void {
     meetEyes(this.on.map(({ fighter }) => fighter));
     for (const { fighter } of this.on) fighter.show(0);
   }
@@ -256,6 +288,7 @@ export class Ring {
   private goOn(seconds: number): void {
     this.keepInPlace();
     if (!this.bout) for (const { fighter } of this.on) fighter.figure.advance(seconds);
+    for (const { fighter } of this.on) if (fighter.figure.reachesHim) fighter.figure.throwDown(ROOM);
     const moved = this.bout?.exchange.advance(seconds) ?? seconds;
     meetEyes(this.on.map(({ fighter }) => fighter));
     for (const { fighter } of this.on) fighter.show(moved);

@@ -47,6 +47,7 @@ The page opens on a short film of the square and both men, and any key, click or
 | Dash | `A` `A` or `D` `D`, quickly | `←` `←` or `→` `→` | The same way twice |
 | Jump, crouch | `W`, `S` | `↑`, `↓` | Stick, cross, or the bottom button to jump |
 | Light, heavy | `F`, `G` | `K`, `L` | Left, top button |
+| Throw, or break his | `F` `G` together | `K` `L` together | Left and top together |
 | His smoke | `H` | `;` | Right button |
 | Xiao Pang's leap | `T` | `O` | Shoulder buttons |
 
@@ -54,6 +55,7 @@ Keys go by where they are on the keyboard, whatever is printed on them. A player
 
 - **Health.** Each starts a round with 100. A light takes 4, or 3 out of a crouch, the front foot of Xiao Pang's leap 8 and a heavy 12, two fifths more on the head. Xiao Pang's weight makes his heavies do 15% more and has him take a tenth less of everything, for being the slower one.
 - **Guarding.** Hold away from the other man and he shuts his guard when a blow is on its way. On his feet he stops high blows and those out of the air, crouching he stops high and low ones. No6tna's sweep has to be guarded in a crouch, and Xiao Pang's uppercut out of one is stopped by either guard. Both put whoever they hit on the floor, and leave their owner wide open when they are guarded: whoever stopped one is free a third of a second before him. A guarded light costs nothing, a guarded leap 1 and a guarded heavy 2, but a guarded blow never finishes anybody. With nothing coming, he just walks back. The guard is shut before the blow gets there, the blow lands on his forearms and fists, sounds duller, leaves no mark, and knocks him back a short step.
+- **Throwing.** Light and heavy together, and he goes for the other man's clothes from up to 1.2 m off. No guard stops that: Xiao Pang pulls him onto his belly and dumps him on his back, No6tna steps in beside him and takes his leg away from behind. It costs him 12 and can win a round. A blow that lands first stops it, and so does leaving: a jump, or a dash away. A hand that closes on nothing leaves its owner open for half a second. Whoever is held has a fifth of a second to press light and heavy together himself: then he shoves the other off, nobody is hurt and neither is ahead. Nobody can be thrown out of a string, in the air, on the floor or when he has only just stood up. A drag of smoke neither helps a throw nor is spent on one.
 - **Dashing.** Two quick taps the same way and he bursts in or away. In, he can strike from about half-way on and takes the speed of it into the blow. Away, he has to see it through. He can't guard in either. Xiao Pang shoves himself 1 m in off his back foot, No6tna skips 1.3 m in less time.
 - **Trades.** Two blows that land within a twentieth of a second of each other land together: the heavier one wins, and two as hard both count. A blow that catches the other man on his way into one of his own does a fifth more, takes him longer to get over, and if it is a heavy one, the fight holds still for longer.
 - **Strings.** Lights pressed one after another are different punches: one to the head, one to the body, then a hook to the head. A light that lands goes on into another light or a heavy, if it is pressed in time. Each further blow takes off less and holds him shorter, and the third is the last: a light sends him out of reach, and anything harder puts him on the floor, where nobody can hit him. Whoever has thrown three has to catch his breath before the next, whether they landed or not, and a man who guarded them all has time to hit back.
@@ -78,6 +80,7 @@ Any address with something after a `#`, such as `#fighter=xiao-pang` or `#fighte
 | `S` or `↓` | Crouch while held |
 | `J` | Light: a quick punch into the other man's face, or at his belt from a crouch. Pressed again within 0.6 s, the next one goes to his body, and the third is a hook. He leans in only as far as it takes to reach him |
 | `K` | Heavy: Xiao Pang's overhand punch out of a quick step, No6tna's kick out of a double one. He only steps as far as he has to, and gives way a little when the other is right in front of him. With back held he throws it on the spot |
+| `U` | Goes for a hold on the other man, and throws him if he is near enough |
 | `L` | His own trick: a smoke for Xiao Pang, a hit from the joint for No6tna. A strike, a jump or a leap breaks it off |
 | `1` `2` `3` `4` | Side, front, three-quarter and face cameras |
 | `5` `6` `7` | Xiao Pang, No6tna, both together |
@@ -96,6 +99,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
 - `#stage=studio` picks where they are: `studio` or `kostnitsa`. Left out, two men are at Костницата and one alone is in the studio.
 - `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `shut` or `shut-low` with his guard shut, `jump`, `over` the other man, `leap`, or `won` and `lost` for how he ends a round) and of what his hands do (`guard`, `light`, `heavy`, `open-arms` in the leap, or his own trick by its name, as in `smoke` or `hit`), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, `aloft` when he is hit in the air, `shut-light` and `shut-heavy` on his guard, or knocked out by what finished him: `knockout-high`, `knockout-body`, `knockout-low` and `knockout-aloft`), and `#still=crouch+head-heavy:0.13` does so in a crouch.
+- `#fighter=both&still=throw:0.34` holds both men that far into the throw of whoever has the keys, in seconds from when he has got hold of the other.
 - `#hitboxes=on` shows where the men can be hit in blue and what they strike with in red. The zone that was just hit flashes yellow, and a man who can't be hit for now is grey.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres, and `&lens=50` says how much it takes in from top to bottom, in degrees.
 - `#sunglasses=off` takes them off.
@@ -106,7 +110,8 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/match/` is the rules of a match, in fixed steps of 1/240 s. It knows nothing of three.js, the page, the clock on the wall or chance: the same orders in the same steps always end the same way.
   - `match.ts` plays rounds between two `Contestant`s. `rules.ts` has every number.
   - `blow.ts` says what a blow does to the man it lands on, and `charge.ts` keeps what a drag of smoke has given a man for his next one.
-  - `happenings.ts` is all that happens in a match that can be heard, felt or seen: blows thrown, landed and guarded, steps, jumps, landings, falls, smoke and what it gives him, knockouts, and rounds. Each says when, who, where on the stage, and how hard. `Match.happenings` is the list and `Listener` hands out what is new in it. Sounds and effects hang on it, and it never changes the fight. `witness.ts` works out what the men themselves do.
+  - `both-keys.ts` hears light and heavy pressed together, and `hold.ts` keeps who has got hold of whom.
+  - `happenings.ts` is all that happens in a match that can be heard, felt or seen: blows thrown, landed and guarded, holds and throws, steps, jumps, landings, falls, smoke and what it gives him, knockouts, and rounds. Each says when, who, where on the stage, and how hard. `Match.happenings` is the list and `Listener` hands out what is new in it. Sounds and effects hang on it, and it never changes the fight. `witness.ts` works out what the men themselves do.
   - `driver.ts` is all it knows of a player: something that says what is held and what was pressed, once for each step. `computer.ts` is one that plays by the same presses as anybody else, sees the fight with a person's delay, and decides by a seed. `habits.ts` is how it comes to expect what the other man keeps doing, and how it keeps from doing the same itself. How good each strength is, and what sort of a fighter each man is, stands in `skills.ts`.
 - `src/game/` is the game around it: `game.ts` goes from the first screen to the result, `match-camera.ts` films (it goes a little up and back with a jump, so that no head gets behind the health bars, and comes down again too slowly to bob; from the last blow it follows the fall and then moves in on whoever has won, from the side as ever and with the other man still in the picture), `players/` reads keyboard and gamepads, and `screen/` is what is written over the picture. They read the match and never change it.
   - `title/` is the film the title screen is. `cuts.ts` has its cuts, each a plain account of where the camera is at every moment, how far open its lens is, where both men stand and who is smoking: the opening, both men, and each man for when he is chosen. `title-film.ts` plays them. `shot.ts` says what a shot is, for these and for the match.
@@ -134,7 +139,7 @@ The address can open the page on an exact picture. Options combine with `&`:
   - `materials` holds the skin, hair, trainer and device shaders.
   - `figure.ts` is a man as he moves about the stage, with nothing there is to see of him: enough to play a fight in a test.
 - `src/fight/` holds the rules of a hit, for any two men. See [Hits](#hits).
-- `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them.
+- `src/fighters/` has one folder per fighter with everything that is his alone, and `index.ts` lists them. `throws/` has how each throws the other: both halves of a throw are in one file, as neither looks right without the other.
 - `src/ring.ts` puts one fighter or both on the page, keeps two of them from walking into each other (`src/character/standing-apart.ts` works out how near their bodies let them), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
 - `src/stage/` is the places they can be in, the lights, the cameras, the picture and the on-screen controls. `stage/places.ts` lists the places, and each has a folder: `studio` and `kostnitsa`. See [Stages](#stages). `stage/picture.ts` is how a picture is taken, `stage/long-lens.ts` how what is far off gets softer, and `stage/lens.ts` what is sharp in the title film, as each man shows himself and while a match is paused: only what it is focused on. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
@@ -155,7 +160,7 @@ A fighter is a `FighterDefinition` in `src/fighters/<name>/index.ts`:
 | `head` | How his eyes look, cheeks, and how each region of his hair looks and moves |
 | `dress` | Puts his clothes and shoes on him, and hands back his sunglasses and anything that moves by itself |
 
-To add one, write that folder, add him and the way he faces to `ROSTER` in `src/fighters/index.ts`, and put his head in `local-assets/<name>/`. The tooling bakes any folder it finds there.
+To add one, write that folder, add him and the way he faces to `ROSTER` in `src/fighters/index.ts`, and put his head in `local-assets/<name>/`. The tooling bakes any folder it finds there with a `parts.ts` in it.
 
 Xiao Pang's folder shows a complete one. `motion/moves` has one file per move, with a version for each stance where it needs one. His punching arm is one chain of joint angles hanging off the chest; the guarding arm and the legs reach for targets.
 

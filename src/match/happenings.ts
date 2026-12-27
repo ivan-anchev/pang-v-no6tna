@@ -4,6 +4,9 @@ import type { Vec3 } from '../geometry/sdf';
 import type { ChargeLost } from './charge';
 import type { Blow } from './match';
 
+/** A man thrown on his back: `way` is down, `zone` what hits the floor first, `held` how long that holds both. */
+export type Slam = Pick<Blow, 'by' | 'on' | 'at' | 'way' | 'zone' | 'damage' | 'held'>;
+
 /*
  * What happens in a match that can be heard, felt or seen: for sounds and effects to hang on, without knowing the rules. It is
  * worked out from what the men do and changes nothing. Places are in metres on the stage, as three.js has them there: x along it,
@@ -30,8 +33,16 @@ export type News =
   /** It got through, or he took it on his guard. `on` is who, `zone` where on him, `way` which way it was going, and `damage` what it cost him. */
   | ({ what: 'landed' } & Blow)
   | ({ what: 'guarded' } & Blow)
-  /** That was the blow that finished him. It comes right after its `landed`. */
-  | ({ what: 'knocked-out' } & Blow)
+  /** That was the blow that finished him, or the throw. It comes right after its `landed` or `slammed`. */
+  | ({ what: 'knocked-out' } & (Blow | Slam))
+  /** He goes for a hold on the other man, whether he gets one or not. `at` is his free hand. */
+  | ({ what: 'reached' } & Deed)
+  /** He has got hold of him, `at` that place on his clothes. */
+  | ({ what: 'grabbed'; on: Corner } & Deed)
+  /** `by` was held and has shoved off `on`, who held him. */
+  | ({ what: 'broke-free'; on: Corner } & Deed)
+  /** The man who was thrown is on his back. What hits the floor when can be heard of besides, as in any fall. */
+  | ({ what: 'slammed' } & Slam)
   /** A foot of his is back on the floor. */
   | ({ what: 'stepped'; foot: Foot } & Touch)
   /** Both his feet have left the floor, for a jump up, one over the other man, or a leap. */

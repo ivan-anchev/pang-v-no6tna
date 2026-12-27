@@ -54,10 +54,22 @@ export interface Pose {
   face: Vec3;
 }
 
+/** What his free hand has got hold of, in character space. */
+export interface Hold {
+  /** Where on it his fist sits, and which way is straight out of it and up along it there, each one metre long. */
+  at: Vec3;
+  out: Vec3;
+  up: Vec3;
+  /** How far his hand has got there from where the pose has it, from 0 to 1. */
+  share: number;
+}
+
 /** How his skeleton is posed: `arms` is the pose his arms hang from, which is another one when his feet are switched. */
 export interface Posture {
   pose: Pose;
   arms: Pose;
+  /** What his free hand holds on to, if anything. */
+  holds?: Hold;
 }
 
 /** Just as it is written. */

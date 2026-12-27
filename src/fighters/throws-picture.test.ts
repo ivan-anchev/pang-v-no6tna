@@ -1,0 +1,90 @@
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { across, type Corner } from '../fight/presence';
+import { nearness } from '../geometry/capsule';
+import type { Match } from '../match/match';
+import { STEP } from '../match/rules';
+import { ballOf, slides } from './soles';
+import { MEN, isAt, matchOf, nobody, playing, toRound, until } from './matches';
+import { NEAREST, bareFlesh, no6tna, xiaoPang, type Man } from './men';
+import { MOVES as NO6TNAS } from './no6tna/motion';
+import { MOVES as XIAO_PANGS } from './xiao-pang/motion';
+
+const CORNERS = Object.entries(MEN);
+const SIDES = ['left', 'right'] as const;
+const GOES = 0.3;
+
+/** By when his hand has got to the cloth, in seconds from the grab, and how far off it may be from then until he lets go, in metres. */
+const CLOSES = 0.06;
+const OFF_THE_CLOTH = 0.03;
+/** How far any part of one may get into any of the other, in metres: about what flesh gives. */
+const GIVES = 0.03;
+/** An arm that flies past another may cut through it for so long, in seconds: a picture or two. */
+const FLIES_PAST = 0.035;
+const ARM = /^(upperArm|forearm|wristTwist)/;
+/** How far he who throws may slide on the balls of his feet, in metres: he turns on them. */
+const CREEPS = 0.015;
+/** Two looks at them for each picture of a fast screen. */
+const LOOKS = Math.round(1 / 120 / STEP);
+
+/** How long after that one's back has hit the floor there is still something to see, in seconds. */
+const LIES_THERE = 0.3;
+
+const has = (match: Match, what: string) => match.happenings.some((news) => news.what === what);
+
+describe.each(CORNERS)('%s throws the other man', (_, corner: Corner) => {
+  const both: readonly Man[] = [xiaoPang, no6tna];
+  const [thrower, thrown] = [both[corner]!, both[across(corner)]!];
+  const { letsGo, floor } = [XIAO_PANGS, NO6TNAS][corner]!.throws;
+
+  describe.each(SIDES)('from the %s of him', (side) => {
+    describe.each([NEAREST, 0.95, 1.2])('%f m apart', (apart) => {
+      const grab = () => {
+        const match = matchOf(corner, playing((time) => ({ presses: isAt(time, GOES) ? ['light', 'heavy'] : [] })), nobody);
+        toRound(match, corner, { apart, side });
+        until(match, () => has(match, 'grabbed'), 1);
+        return match;
+      };
+      /** Looks at them again and again from the grab until he lies there. */
+      const watch = (match: Match, see: (time: number) => void) => {
+        const from = match.phase.time;
+        for (let step = 0; !has(match, 'slammed') || match.phase.time - from < floor + LIES_THERE; step++) {
+          if (step % LOOKS === 0) see(match.phase.time - from);
+          match.step();
+        }
+      };
+
+      it('with his hand on the cloth until he lets go', () => {
+        watch(grab(), (time) => {
+          if (time < CLOSES || time > letsGo) return;
+          expect(new Vector3(...thrower.whereIs('free-hand')).distanceTo(thrown.heldAt.at), `after ${time.toFixed(3)} s`).toBeLessThan(OFF_THE_CLOTH);
+        });
+      });
+
+      it('without any of one going through any of the other', () => {
+        const [his, others] = [thrower.flesh, thrown.flesh];
+        const since = new Map<string, number>();
+        watch(grab(), (time) => {
+          const through = new Set<string>();
+          const [one, other] = [thrower, thrown].map((man) => bareFlesh(man, () => true)) as [ReturnType<typeof bareFlesh>, ReturnType<typeof bareFlesh>];
+          one.forEach((part, i) => other.forEach((against, j) => {
+            const by = -nearness(part, against).apart;
+            if (by <= GIVES) return;
+            const [mine, its] = [his[i]!.bone, others[j]!.bone];
+            const what = `${mine} in ${its}`;
+            through.add(what);
+            since.set(what, since.get(what) ?? time);
+            expect(time - since.get(what)!, `${what} by ${by.toFixed(3)} m after ${time.toFixed(3)} s`).toBeLessThan(ARM.test(mine) && ARM.test(its) ? FLIES_PAST : 0);
+          }));
+          for (const what of since.keys()) if (!through.has(what)) since.delete(what);
+        });
+      });
+
+      it('with his feet where he puts them', () => {
+        const soles = slides(thrower, [ballOf]);
+        watch(grab(), soles.see);
+        expect(soles.furthest).toBeLessThan(CREEPS);
+      });
+    });
+  });
+});

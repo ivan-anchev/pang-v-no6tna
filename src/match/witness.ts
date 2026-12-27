@@ -27,13 +27,14 @@ export class Witness {
   private isDown = false;
   private isBlowing = false;
   private isDrawing = false;
+  private isReaching = false;
 
   constructor(private readonly by: Corner, private readonly man: Contestant, private readonly charging: Pick<Charging, 'charge'>) {}
 
   /** What he has done in the last `seconds`. */
   watch(seconds: number): News[] {
     if (seconds <= 0) return [];
-    return [...this.throws(), ...(this.man.isDown ? this.falls(seconds) : this.treads(seconds)), ...this.smokes()];
+    return [...this.throws(), ...this.reaches(), ...(this.man.isDown ? this.falls(seconds) : this.treads(seconds)), ...this.smokes()];
   }
 
   private throws(): News[] {
@@ -42,6 +43,12 @@ export class Witness {
     this.flown = thrown.id;
     const { force, height, with: limb } = thrown;
     return [{ what: 'thrown', by: this.by, at: this.man.presence.strike!.shapes.at(-1)!.to, force, height, with: limb, charged: this.charging.charge !== null }];
+  }
+
+  private reaches(): News[] {
+    const wasReaching = this.isReaching;
+    this.isReaching = this.man.doing.legs === 'grab';
+    return this.isReaching && !wasReaching ? [{ what: 'reached', by: this.by, at: this.man.whereIs('free-hand') }] : [];
   }
 
   private treads(seconds: number): News[] {

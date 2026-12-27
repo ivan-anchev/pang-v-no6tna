@@ -21,9 +21,12 @@ const GUARDED = 0.3;
 /** One that caught him on his way into his own, or that was smoked for, is felt as the next harder one. */
 const STRONGER: Record<Force, Weight> = { light: 'medium', medium: 'heavy', heavy: 'big' };
 
-/** What there is to feel of something that has happened, if it is a blow that has got to somebody. */
+/** What there is to feel of something that has happened, if it is a blow that has got to somebody, or how a man was beaten. */
 export function impactOf(news: Happening): Impact | null {
   if (news.what !== 'landed' && news.what !== 'guarded' && news.what !== 'knocked-out') return null;
-  const { what, force, big, charged, by, on, way, held } = news;
-  return { weight: what === 'knocked-out' ? 'last' : big || charged ? STRONGER[force] : force, share: what === 'guarded' ? GUARDED : 1, by, on, way, held };
+  const { by, on, way, held } = news;
+  const felt = { by, on, way, held };
+  if (news.what === 'knocked-out') return { weight: 'last', share: 1, ...felt };
+  const { force, big, charged } = news;
+  return { weight: big || charged ? STRONGER[force] : force, share: news.what === 'guarded' ? GUARDED : 1, ...felt };
 }

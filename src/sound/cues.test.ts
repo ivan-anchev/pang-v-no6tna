@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROSTER } from '../fighters';
-import { CORNERS, ZONES, type Corner, type Force } from '../fight/presence';
+import { CORNERS, ZONES, across, type Corner, type Force } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { Happening, News } from '../match/happenings';
 import { MEN, breathOf, callsOf, cuesOf, lightsUp, type Cue } from './cues';
@@ -23,6 +23,10 @@ const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   landed: blows.map((blow) => ({ what: 'landed', ...blow, guarded: false })),
   guarded: blows.map((blow) => ({ what: 'guarded', ...blow, guarded: true })),
   'knocked-out': blows.map((blow) => ({ what: 'knocked-out', ...blow, guarded: false })),
+  reached: deeds.map((deed) => ({ what: 'reached', ...deed })),
+  grabbed: deeds.map((deed) => ({ what: 'grabbed', ...deed, on: across(deed.by) })),
+  'broke-free': deeds.map((deed) => ({ what: 'broke-free', ...deed, on: across(deed.by) })),
+  slammed: deeds.map((deed) => ({ what: 'slammed', ...deed, on: across(deed.by), zone: 'chest', way: [0, -1, 0], damage: 12, held: 0.12 })),
   stepped: deeds.map((deed) => ({ what: 'stepped', ...deed, foot: 'front', speed: 0.3 })),
   jumped: deeds.flatMap((deed) => (['jump', 'over', 'leap'] as const).map((how) => ({ what: 'jumped', ...deed, how } as const))),
   'came-down': deeds.map((deed) => ({ what: 'came-down', ...deed, speed: 4 })),

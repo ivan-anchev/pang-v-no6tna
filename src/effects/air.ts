@@ -39,8 +39,9 @@ export class Air {
     this.bursts.advance(seconds);
   }
 
-  /** A blow has got to somebody. */
+  /** A blow has got to somebody. A man who was thrown raises dust instead, as he comes down. */
   strike(news: Extract<Happening, { what: 'landed' | 'guarded' | 'knocked-out' }>, { wet, wears }: Struck): void {
+    if (!('force' in news)) return;
     if (news.what === 'guarded') this.bursts.guard(news, wears(news.zone));
     else this.bursts.land(news, news.what === 'landed' ? news.force : 'last', wet, wears(news.zone));
   }

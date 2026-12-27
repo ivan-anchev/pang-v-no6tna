@@ -11,10 +11,12 @@ import { LegsLayer, NOBODY, type AskedLegs, type Bearings, type Dashing, type He
 import type { ActName, Ending, Hands, MoveSet } from './move-set';
 import type { Effect } from '../../fight/exchange';
 import { Remembered } from './remembered';
+import { SHOVE } from './shove';
+import type { Throw } from './throw';
 import { STRAIGHT_AT_HIM, reelFrom, reelNamed, type Blow, type ReelName } from './reel';
 
 /** What plays once when asked for. */
-export type Press = ActName | 'jump' | 'leap';
+export type Press = ActName | 'jump' | 'leap' | 'grab';
 
 /** How much faster a man gets up off the floor who wants to. */
 const HURRIES = 1.5;
@@ -53,6 +55,8 @@ export class Animator {
   private readonly idling: Idling;
   /** A dash asked for before he could. */
   private readonly dashes = new Remembered<Dashing>();
+  /** The same for a hold. */
+  private readonly holds = new Remembered<'grab'>();
   /** Whether he has asked for something since he was knocked down: he is up all the sooner. */
   private hurries = false;
 
@@ -153,7 +157,68 @@ export class Animator {
     else if (press === 'dash-forward' || press === 'dash-back') {
       this.dashes.keep(press);
       this.dashIfAsked();
-    } else this.hands.start(press);
+    } else if (press === 'grab') this.askForHold();
+    else this.hands.start(press);
+  }
+
+  /** In the middle of a blow of his there is no going for a hold, unless he has only just set out on it. */
+  private askForHold(): void {
+    if (this.hands.isStriking && !this.hands.makesWayForHold) return;
+    this.holds.keep('grab');
+    this.reachIfAsked();
+  }
+
+  private reachIfAsked(): void {
+    if (this.holds.take(() => this.hands.makesWayForHold && this.legs.letsReach)) this.takeOver('grab', () => this.legs.reach());
+  }
+
+  /** Has something take all of him for as long as it says. */
+  private takeOver(whole: 'grab' | 'throw' | 'shove', takesHisLegs: () => number): void {
+    this.dashes.forget();
+    this.holds.forget();
+    this.hands.breakOff(() => {
+      const over = takesHisLegs();
+      return { free: over, over };
+    }, whole);
+  }
+
+  /** Seconds he has been at a hold, a throw or a shove, if he is. */
+  get atGripsFor(): number | null {
+    return this.legs.atGripsFor;
+  }
+
+  /** Throws the man he has got hold of, from `standsAt` metres forward of where he was put, and ends `back` metres behind that. */
+  throwDown(standsAt: number, back: number): void {
+    this.takeOver('throw', () => this.legs.throwDown(standsAt, back));
+  }
+
+  /** Is thrown, and gets up `nearer` to him who does it than he stood, in metres. */
+  goDown(by: Throw, nearer: number): void {
+    this.forgetAll();
+    this.hands.breakOff(() => this.legs.goDown(by, nearer));
+  }
+
+  /** Doesn't get up again after a throw, and lies still from so many seconds after it began. */
+  stayDown(still: number): void {
+    this.legs.stayDown(still);
+  }
+
+  /** Shoves off the man who holds him, and himself so many metres back. */
+  shoveOff(metres: number): void {
+    this.takeOver('shove', () => this.legs.shoveOff(metres));
+  }
+
+  /** Is shoved off the man he holds, so many metres back, and takes as long over it. */
+  beShovedOff(metres: number): void {
+    this.forgetAll();
+    this.hands.breakOff(() => this.legs.reel({ ...reelNamed(this.moves.reels, 'shut-heavy', 'standing'), push: metres }, STRAIGHT_AT_HIM, SHOVE));
+  }
+
+  /** Nothing he was about to do, nor any hurry he was in, outlasts what the other man does to him. */
+  private forgetAll(): void {
+    this.dashes.forget();
+    this.holds.forget();
+    this.hurries = false;
   }
 
   /** Dashes if he was asked to and has nothing else to do. */
@@ -192,8 +257,7 @@ export class Animator {
   /** A blow breaks off whatever he is doing and sends him `back` so many metres, or as far as it comes to him. */
   take(blow: Blow, effect: Effect, back?: number): void {
     const how = reelFrom(this.moves.reels, blow, this.legs.stance, effect);
-    this.dashes.forget();
-    this.hurries = false;
+    this.forgetAll();
     if (effect.kind === 'reels') this.balance.take(blow.force, blow.way);
     this.hands.breakOff(() => this.legs.reel(back === undefined ? how : { ...how, push: back }, blow.way, 'stun' in effect ? effect.stun : undefined));
   }
@@ -221,6 +285,11 @@ export class Animator {
   /** Has the other man move him so many metres back for a blow that needs the room, whatever he is doing. */
   makeRoom(metres: number): void {
     this.legs.makeRoom(metres);
+  }
+
+  /** Stays where he is after all. */
+  holdGround(): void {
+    this.legs.holdGround();
   }
 
   /** Drops whatever he is doing for how the round ends for him, and stays in that. */
@@ -297,7 +366,9 @@ export class Animator {
     this.hands.advance(deltaSeconds);
     this.dashes.advance(deltaSeconds);
     this.dashIfAsked();
-    this.idling.advance(deltaSeconds, this.isStriking);
+    this.holds.advance(deltaSeconds);
+    this.reachIfAsked();
+    this.idling.advance(deltaSeconds, this.isStriking || this.legs.atGripsFor !== null || this.legs.givenOver > 0);
     this.leanIn.advance(deltaSeconds);
     this.swing(deltaSeconds);
   }
@@ -328,9 +399,10 @@ export class Animator {
   }
 
   pose(): Pose {
-    const balanced = this.balance.apply(this.heft.weighDown(this.bearing()), this.idling.freely);
-    // His hands sway where he has drawn them in to as well.
-    return this.idling.apply(drawnIn(this.leanIn.apply(balanced), this.moves.drawnIn, this.gap));
+    const { givenOver } = this.legs;
+    const balanced = this.balance.apply(this.heft.weighDown(this.bearing(), 1 - givenOver), this.idling.freely);
+    // His hands sway where he has drawn them in to as well. In a throw they have something better to do.
+    return this.idling.apply(drawnIn(this.leanIn.apply(balanced), this.moves.drawnIn, this.gap + givenOver * HANDS_BUSY));
   }
 
   private get isStriking(): boolean {
@@ -345,6 +417,9 @@ export class Animator {
     return addPose(addPose(legs, hands), { footL: carriedBy(hands.hips, legs.footL), footR: carriedBy(hands.hips, legs.footR) });
   }
 }
+
+/** As if the other man were so much further off, in metres: too far to draw his hands in for. */
+const HANDS_BUSY = 1.3;
 
 /** From where to where up from the floor a foot goes from staying put to going wherever his hips are thrown, in metres. */
 const LOOSE = { from: 0.08, to: 0.6 };

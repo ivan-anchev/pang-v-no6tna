@@ -66,6 +66,16 @@ export class Exchange {
   /** `judge` says what each hit does, and is told whether each man has landed one. Two blows that land within so many seconds land `together`: the heavier one wins, and as heavy ones both count. */
   constructor(private readonly men: Pair<Combatant>, private readonly judge: (hit: Hit, traded: boolean) => Verdict, private readonly together = 0) {}
 
+  /** Whether nothing holds the two, nor any blow that has got there waits for another. */
+  get isOpen(): boolean {
+    return this.frozen === 0 && !this.meeting;
+  }
+
+  /** Holds both men where they are for so many seconds, as a blow would. */
+  pause(seconds: number): void {
+    this.frozen = Math.max(this.frozen, seconds);
+  }
+
   /** Lets `seconds` pass. Returns for how many of them the men moved: none of the time they were frozen. */
   advance(seconds: number): number {
     let [left, moved] = [seconds, 0];

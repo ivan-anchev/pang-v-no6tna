@@ -1,7 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
-import { bladeFollowing, pointArm } from './arm';
-import { outOfStance, type Pose, type Posture } from './pose';
+import { bladeFollowing, pointArm, type ArmDirections } from './arm';
+import { outOfStance, type Hold, type Pose, type Posture } from './pose';
 import { BENDS, softExcess, trunkBend, turnOf } from './trunk';
 import {
   BIND_JOINTS, BONE_NAMES, FINGERS, PHALANGES, SIDES, bindHandFrame, createBones,
@@ -33,6 +33,11 @@ const SOLE = { heel: -0.075, tip: 0.165 };
 
 /** Sole of the shoe below the ball-of-foot joint. */
 const BALL_HEIGHT = 0.03;
+
+/** How far his wrist is from the cloth he has in his fist, in metres: his knuckles just press into it. */
+const FIST_ON_CLOTH = 0.115;
+/** How far that fist turns from pointing straight into the other man towards where the arm behind it comes from, from 0 to 1: a wrist only bends so far. */
+const FIST_FOLLOWS_ARM = 0.5;
 
 /** How much of the way his guarding hand goes along with a shoulder that is further back, or further forward, than his poses have it. */
 const HAND_FOLLOWS = 0.4;
@@ -150,12 +155,12 @@ export class Rig {
   }
 
   /** His arms go where the posture's `arms` have them, however he stands. In a kick or a fall they stay with his chest instead. */
-  apply({ pose, arms }: Posture): void {
+  apply({ pose, arms, holds }: Posture): void {
     const meant = this.poseShoulders(arms);
     const shoulders = arms === pose ? meant : this.poseShoulders(pose);
     const withChest = outOfStance(arms);
     this.poseGuardingArm(arms, meant, shoulders, withChest);
-    this.posePunchingArm(arms, meant.chest.clone().slerp(shoulders.chest, withChest));
+    this.poseFreeArm(arms, meant.chest.clone().slerp(shoulders.chest, withChest), holds);
     for (const side of SIDES) this.poseLeg(pose, side);
     if (this.holding.hand === 'R') this.turnRound();
   }
@@ -272,14 +277,33 @@ export class Rig {
     return { wrist, knuckles, back };
   }
 
+  /** Where what he holds in his free hand is, as he is posed. */
+  get fist(): Vector3 {
+    const side = this.holding.hand === 'L' ? 'R' : 'L';
+    return new Vector3(...BIND_JOINTS[`hand${side}`]).addScaledVector(bindHandFrame(side).out, FIST_ON_CLOTH).applyMatrix4(this.carriedBy(`hand${side}`));
+  }
+
   /** `chest` is how the pose has his chest turned. */
-  private posePunchingArm(pose: Pose, chest: Quaternion): void {
+  private poseFreeArm(pose: Pose, chest: Quaternion, holds?: Hold): void {
     const [raise, forward] = bladeFollowing(pose);
     this.poseShoulder('R', [pose.shoulderR[0] + raise, pose.shoulderR[1] + forward, 0]);
-    const { upper, lower, hinge, knuckles, back } = pointArm(pose);
-    for (const direction of [upper, lower, hinge, knuckles, back]) direction.applyQuaternion(chest);
-    this.poseHand('R', this.pointLimb(this.arms.R, upper, lower, hinge), knuckles, back);
+    const points = pointArm(pose);
+    for (const direction of Object.values(points)) direction.applyQuaternion(chest);
+    if (holds) this.reachForHold(points, holds);
+    else this.poseHand('R', this.pointLimb(this.arms.R, points.upper, points.lower, points.hinge), points.knuckles, points.back);
     this.poseFingers(pose);
+  }
+
+  /** His free arm on its way from where it `points` to what he has got hold of, its elbow on the side where the pose has it. */
+  private reachForHold({ upper, lower, knuckles, back }: ArmDirections, { at, out, up, share }: Hold): void {
+    const { upperLength, lowerLength } = this.arms.R;
+    const shoulder = new Vector3().setFromMatrixPosition(this.placement('upperArmR'));
+    const elbow = shoulder.clone().addScaledVector(upper, upperLength);
+    const cloth = new Vector3(...at);
+    const behind = new Vector3(...out).lerp(shoulder.clone().sub(cloth).normalize(), FIST_FOLLOWS_ARM).normalize();
+    const wrist = elbow.clone().addScaledVector(lower, lowerLength).lerp(cloth.addScaledVector(behind, FIST_ON_CLOTH), share);
+    const forearm = this.reachLimb(this.arms.R, wrist, elbow.sub(shoulder));
+    this.poseHand('R', forearm, knuckles.lerp(behind.negate(), share).normalize(), back.lerp(new Vector3(...up), share).normalize());
   }
 
   private poseFingers({ openR: [open], stickToLips: [, on] }: Pose): void {
