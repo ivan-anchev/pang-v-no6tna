@@ -33,9 +33,10 @@ const late = createServer((page) => {
 }).listen(LINE);
 const browsers = [];
 const stop = async () => {
+  // First of all: whoever is still playing fails once his browser is closed, and that ends this at once.
+  try { process.kill(-server.pid); } catch {}
   await Promise.allSettled(browsers.map((browser) => browser.close()));
   late.close();
-  try { process.kill(-server.pid); } catch {}
   writeFileSync(join(outDir, 'said.txt'), said.join('\n'));
 };
 

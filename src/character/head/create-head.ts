@@ -37,7 +37,7 @@ export async function createHead(likeness: Likeness, look: HeadLook, wear: (skin
     face: { ...likeness, oil: look.oil, cheeks: cheeks.offset, gives: (at) => cheekShare(look.space.fromCharacter(at)) },
   }));
   const detail = new Detail(skin.geometry, likeness.fromAfar);
-  const eyes = likeness.eyes.map((anchor) => new Eye(anchor, look.eyes.lids, paint));
+  const eyes = likeness.eyes.map((place) => new Eye(place, look.eyes.lids, paint));
   await letPageDraw();
   const { enamel, gum } = createMouthMaterials(likeness.teeth);
   const [teeth, gums] = [new Mesh(likeness.teeth, enamel), new Mesh(likeness.gums, gum)];

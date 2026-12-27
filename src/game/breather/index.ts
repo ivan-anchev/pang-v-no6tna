@@ -13,7 +13,7 @@ import { shotOf } from './shot';
 import { SPELLING } from './spelling';
 
 /** Where he stands at the pillar behind them, in metres: right up to it, and to one side, so that some of it is to be seen past him. */
-const THERE = { along: 2.6, near: PILLAR.face(2.6) + 0.45 };
+export const THERE = { along: 2.6, near: PILLAR.face(2.6) + 0.45 };
 
 /** One breather, as it is shown. */
 interface Showing {

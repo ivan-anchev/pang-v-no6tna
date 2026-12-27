@@ -178,9 +178,12 @@ function panels(x: number, y: number, z: number): number {
   return Math.min(rand, counter, eyestay);
 }
 
-/** Hollow, wide enough at the heel for an ankle, and padded round the edge, which dips under the ankle bones. */
+/** Wide enough at the heel for an ankle. */
+const roomyLast: Sdf = (x, y, z) => lastShape(x, y, z - heelCurve(y, z), lerp(0.012, 0.02, smoothstep(-0.02, 0.01, z)));
+
+/** Hollow, and padded round the edge, which dips under the ankle bones. */
 function upper(x: number, y: number, z: number): number {
-  const last = lastShape(x, y, z - heelCurve(y, z), lerp(0.012, 0.02, smoothstep(-0.02, 0.01, z)));
+  const last = roomyLast(x, y, z);
   const top = collarLine(z) - y;
   const padded = last - 0.0035 * smoothstep(0.034, 0.012, top) * smoothstep(0.045, 0.02, z);
   const hollow = Math.max(last + 0.0045, 0.045 - y, z - 0.05);
@@ -209,12 +212,24 @@ function sewn(d: number, x: number, y: number, z: number): number {
   return smax(layered, -Math.max(throat, -layered - 0.004), 0.002);
 }
 
+/** How far under the outside of a shoe all that is in it stays, in metres. */
+const IN_SHOE = 0.0035;
+
+/** How far out of a shoe a place is that lies lower than its edge, in metres. Above the edge there is ever more room, or its last, which closes at the top, would shut an ankle in. */
+const outOfShoe: Sdf = (x, y, z) => roomyLast(x, y, z) + IN_SHOE - 1.5 * Math.max(y - collarLine(z), 0);
+
+/** The same for the shoe on a foot in the bind pose. */
+export function outOfWornShoe({ long, forward }: ShoeFit): Sdf {
+  const [footX, , footZ] = BIND_JOINTS.footL;
+  return (x, y, z) => outOfShoe(Math.abs(x) - footX, y, (z - forward - footZ) / long);
+}
+
 /** A sock up his ankle and his shin, for when the trouser leg rides up. It fills the collar of the shoe back to his heel, and is thinner than the body his trousers are kept off. */
 function sock(x: number, y: number, z: number): number {
   const onAnkle = taperedCapsule(x, y, z, 0, 0.06, -0.018, -0.0105, 0.2, 0.005, 0.034, 0.036);
   const overHeel = taperedCapsule(x, y, z, 0, 0.05, -0.036, -0.0105, 0.22, -0.002, 0.032, 0.031);
   const onShin = taperedCapsule(x, y, z, -0.0105, 0.2, 0.005, -0.033, 0.42, 0.024, 0.036, 0.052);
-  return smax(smin(smin(onAnkle, overHeel, 0.008), onShin, 0.006), y - SOCK_TOP, 0.004);
+  return Math.max(smax(smin(smin(onAnkle, overHeel, 0.008), onShin, 0.006), y - SOCK_TOP, 0.004), outOfShoe(x, y, z));
 }
 
 /** Half as wide and half as thick as a lace is. */

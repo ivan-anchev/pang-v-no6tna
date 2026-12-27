@@ -10,14 +10,14 @@ import { standingBody } from './standing';
 
 const FOREARM = limb('forearmL', 'handL');
 
-/** Thick on his shins and the outside of his forearms, thin on his calves, over his knees and inside his arms, and none on his hands. */
+/** Thick on his shins and the outside of his forearms, thin on his calves, over his knees, which are all but bare, and inside his arms, and none on his hands. */
 const hairy: Sdf = (x, y, z) => {
-  if (y < 0.8) return lerp(0.55, 1, smoothstep(-0.05, 0.01, z)) * lerp(1, 0.5, smoothstep(0.03, 0.015, Math.abs(y - 0.53)) * smoothstep(0.02, 0.05, z));
+  if (y < 0.8) return lerp(0.55, 1, smoothstep(-0.05, 0.01, z)) * lerp(1, 0.12, smoothstep(0.075, 0.03, Math.abs(y - 0.53)) * smoothstep(0, 0.04, z));
   const { down, out } = FOREARM.at(x, y, z);
-  return smoothstep(-0.05, 0.05, down) * smoothstep(0.235, 0.2, down) * lerp(0.1, 0.6, smoothstep(-0.02, 0.025, out));
+  return smoothstep(-0.05, 0.05, down) * smoothstep(0.235, 0.2, down) * lerp(0.15, 0.85, smoothstep(-0.02, 0.025, out));
 };
 
-const COMPLEXION: Complexion = { pale: [0.47, 0.318, 0.245], flushed: [0.44, 0.255, 0.198], hairy };
+const COMPLEXION: Complexion = { pale: [0.505, 0.322, 0.248], flushed: [0.485, 0.262, 0.2], hairy };
 
 /** Metres from the ground: his socks end a hand's breadth over his ankles. */
 export const SOCK_TOP = 0.212;

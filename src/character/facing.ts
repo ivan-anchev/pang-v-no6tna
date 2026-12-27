@@ -1,5 +1,6 @@
 import { backOnChest, seenFromChest } from './motion/on-chest';
 import { blend } from '../geometry/vec';
+import type { Build } from './motion/stroll';
 import { armsAcross } from './rig/loose-arms';
 import { asWritten, type Pose, type Posture } from './rig/pose';
 import type { Side } from './rig/skeleton';
@@ -16,6 +17,12 @@ export const TOWARDS: Record<Facing, -1 | 1> = { left: -1, right: 1 };
 
 /** The foot he puts in front, so that his chest and face are open to the side camera. */
 export const LEADING_FOOT: Record<Facing, Side> = { left: 'R', right: 'L' };
+
+/** How the poses of a man that tall, who guards with the hand on side `guards`, get onto the stage while he faces that way. */
+export function builtFor(facing: Facing, { guards, stature }: { guards: Side; stature: number }): Build {
+  const [mirrored, switched] = [guards === 'R', LEADING_FOOT[facing] !== guards];
+  return { stature, side: mirrored === switched ? 1 : -1, switched };
+}
 
 /** The side of him that the side camera is on. */
 export const NEAR_SIDE: Record<Facing, Side> = { left: 'L', right: 'R' };

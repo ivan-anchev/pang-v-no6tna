@@ -3,7 +3,7 @@ import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { readPack } from '../src/character/pack-file.ts';
-import { writeSmallPack } from '../src/character/small-pack.ts';
+import { writeParts } from '../src/character/build/parts-file.ts';
 import { ROOT, bundleBuilders } from './part-builders.ts';
 import { WORKERS } from './workers.ts';
 
@@ -59,7 +59,7 @@ async function makeAll(code: string, fighter: string, key: string): Promise<void
   const file = join(KEPT, fileOf(fighter, key));
   // Whoever finds the file has all of it.
   const unfinished = `${file}.${process.pid}`;
-  await writeFile(unfinished, await writeSmallPack(parts));
+  await writeFile(unfinished, await writeParts(parts));
   await rename(unfinished, file);
   await rm(script);
   console.error(`Tailored the clothes of ${fighter} in ${((performance.now() - started) / 1000).toFixed(1)} s`);

@@ -14,9 +14,11 @@
     "test:online": "node tooling/play-online.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p worker/tsconfig.json",
     "bake": "node tooling/bake.ts",
+    "see-through": "node tooling/see-through.ts",
     "capture": "node scripts/capture.mjs",
     "pack-acting": "node tooling/pack-acting.ts",
     "still": "node scripts/still.mjs",
+    "pack-head": "node tooling/pack-head.ts",
     "pack-hair": "node tooling/pack-hair.ts",
     "pack-human": "node tooling/pack-human.ts"
   },

@@ -4,8 +4,8 @@ These are made from scans by [Poly Haven](https://polyhaven.com), photographed b
 
 | File | Scans |
 |---|---|
-| `cashmere.jpg` | [Knitted Fleece](https://polyhaven.com/a/knitted_fleece) for its stitches, and [Caban](https://polyhaven.com/a/caban) for the light and dark of brushed wool |
-| `jersey.jpg` | [Cotton Jersey](https://polyhaven.com/a/cotton_jersey) |
-| `twill.jpg` | [Terlenka](https://polyhaven.com/a/terlenka) |
+| `cashmere.avif` | [Knitted Fleece](https://polyhaven.com/a/knitted_fleece) for its stitches, and [Caban](https://polyhaven.com/a/caban) for the light and dark of brushed wool |
+| `jersey.avif` | [Cotton Jersey](https://polyhaven.com/a/cotton_jersey) |
+| `twill.avif` | [Terlenka](https://polyhaven.com/a/terlenka) |
 
 `tooling/pack-fabrics.py` makes them from the 2K colour and normal (OpenGL) pictures. Their colour isn't kept, only what threads do to light: red and green say how the cloth rises along the picture's right and up, blue how light it is.

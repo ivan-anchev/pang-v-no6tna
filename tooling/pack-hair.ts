@@ -3,16 +3,17 @@
  * local-assets/xiao-pang/hair.glb into local-assets/xiao-pang/hair.pack. It looks at the head from all round to find out
  * which hairs show from where, which takes a minute or two. Run it again whenever hair.glb or head.glb changes.
  */
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Mesh, type Object3D } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { Mesh } from 'three';
 import { runnerImport } from 'vite';
 import type { Skin } from '../src/character/hair/in-sight';
 import type { LikenessMove } from '../src/character/head/face-moves';
 import type { LooseStrands } from '../src/character/hair/packed';
+import { meshesIn, readGlb } from './read-glb.ts';
 
 const { module: { mixedUp, packStrands } } = await runnerImport<typeof import('../src/character/hair/packed')>('./src/character/hair/packed.ts');
+const { module: { storeStrands } } = await runnerImport<typeof import('../src/character/hair/stored')>('./src/character/hair/stored.ts');
 const { module: { sidesInSight } } = await runnerImport<typeof import('../src/character/hair/in-sight')>('./src/character/hair/in-sight.ts');
 const { module: { Swing } } = await runnerImport<typeof import('../src/character/head/swing')>('./src/character/head/swing.ts');
 const { module: { writeSmallPack } } = await runnerImport<typeof import('../src/character/small-pack')>('./src/character/small-pack.ts');
@@ -24,31 +25,20 @@ const folder = join(import.meta.dirname, '../local-assets', fighter);
 const { module: { HEAD } } = await runnerImport<typeof import('../src/fighters/xiao-pang/head')>(`./src/fighters/${fighter}/head.ts`);
 
 const looks = HEAD.createHair(new Swing(HEAD.space, HEAD.cheeks)).regions;
-const [hair, head] = await Promise.all(['hair.glb', 'head.glb'].map(read));
+const [hair, head] = await Promise.all(['hair.glb', 'head.glb'].map(async (file) => meshesIn(await readGlb(join(folder, file)))));
 const random = createRandom(5);
-const regions = meshesIn(hair!).map((mesh) => {
+const regions = Object.values(hair!).map((mesh) => {
   const look = looks[mesh.name];
   if (!look) throw new Error(`He has no look for his "${mesh.name}" hair`);
   return { name: mesh.name, strands: mixedUp(looseStrands(mesh), random), look };
 });
-const skin = skinOf(head!);
-const pack = await writeSmallPack(Object.fromEntries(regions.map((region) => [region.name, packStrands(region.strands, sidesInSight(region, regions, skin))])));
+const skin = skinOf(head!['skin']!);
+const pack = await writeSmallPack(Object.fromEntries(regions.map((region) => [region.name, storeStrands(packStrands(region.strands, sidesInSight(region, regions, skin)))])));
 await writeFile(join(folder, 'hair.pack'), pack);
 console.log(`hair.pack: ${(pack.byteLength / 1e6).toFixed(1)} MB`);
 
-async function read(file: string): Promise<Object3D> {
-  const glb = await readFile(join(folder, file));
-  return (await new GLTFLoader().parseAsync(new Uint8Array(glb).buffer, '')).scene;
-}
-
-function meshesIn(scene: Object3D): Mesh[] {
-  return scene.children.filter((child) => child instanceof Mesh);
-}
-
-function skinOf(scene: Object3D): Skin {
-  const skin = meshesIn(scene).find(({ name }) => name === 'skin');
-  if (!skin?.geometry.index) throw new Error('head.glb has no skin');
-  return { positions: Float32Array.from(skin.geometry.getAttribute('position').array), indices: skin.geometry.index.array };
+function skinOf({ geometry }: Mesh): Skin {
+  return { positions: Float32Array.from(geometry.getAttribute('position').array), indices: geometry.index!.array };
 }
 
 function looseStrands({ geometry, morphTargetDictionary = {} }: Mesh): LooseStrands {

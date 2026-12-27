@@ -1,9 +1,10 @@
 """Packs scanned cloth into the textures the page loads: python3 tooling/pack-fabrics.py <folder>, where the folder holds
 <scan>.jpg (colour) and <scan>_nor.jpg (normals) of each scan below. Red and green come out as how the cloth rises along the
-picture's right and up, blue as how light it is against what is round it. Needs numpy and opencv-python."""
+picture's right and up, blue as how light it is against what is round it. Needs numpy, opencv-python and Pillow."""
 import sys
 import cv2
 import numpy as np
+from PIL import Image
 
 SIZE = 2048
 STEEPEST = 1.0
@@ -43,4 +44,5 @@ def pack(folder, threads, shades):
 
 for name, (threads, shades) in FABRICS.items():
     picture = (np.clip(pack(sys.argv[1], threads, shades), 0, 1) * 255).round().astype(np.uint8)
-    cv2.imwrite(f'{OUT}/{name}.jpg', picture, [cv2.IMWRITE_JPEG_QUALITY, 84, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
+    # Red, green and blue each say something else, so none may be kept coarser than the others.
+    Image.fromarray(picture[..., ::-1]).save(f'{OUT}/{name}.avif', quality=70, speed=3, subsampling='4:4:4')

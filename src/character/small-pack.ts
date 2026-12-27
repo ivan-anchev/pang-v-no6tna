@@ -1,3 +1,4 @@
+import { gunzip, gzip } from '../gzip.ts';
 import { readPack, writePack } from './pack-file.ts';
 
 /** An array of numbers cut down to 16 bits each: `least` is what 0 stands for, and `step` how much more every 1 is. */
@@ -13,35 +14,39 @@ const MOST = 0xffff;
 /** Most arrays hold three numbers for each vertex, and vertices lie next to each other in the order they come in. */
 const STRIDE = 3;
 
+/** What the arrays that go by some names may be rounded to, whatever they are in. */
+export type Grains = Readonly<Record<string, number>>;
+
 /**
  * A pack a quarter as big, for what is made once and downloaded. Fractions come back to within a 65,000th of how far
  * their array reaches: less than the width of a hair for a place on his clothes. Whole numbers come back as they were.
  */
-export async function writeSmallPack(data: unknown): Promise<Uint8Array<ArrayBuffer>> {
-  return through(new CompressionStream('gzip'), writePack(eachArray(data, shrink)));
+export async function writeSmallPack(data: unknown, grains: Grains = {}): Promise<Uint8Array<ArrayBuffer>> {
+  return gzip(writePack(eachArray(data, (array, name) => shrink(array, grains[name] ?? 0))));
 }
 
 /** Reads back what `writeSmallPack` was given. The caller knows what that was. */
 export async function readSmallPack<Data>(file: Uint8Array<ArrayBuffer>): Promise<Data> {
-  const pack = await through(new DecompressionStream('gzip'), file);
+  const pack = await gunzip(file);
   return grow(readPack(pack.buffer)) as Data;
 }
 
-async function through(stream: CompressionStream | DecompressionStream, bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
-}
+/** What a vertex attribute keeps its numbers under, beside how many of them each vertex has: it goes by the attribute's own name. */
+const NUMBERS = 'array';
 
-function eachArray(value: unknown, change: (array: ArrayBufferView) => unknown): unknown {
-  if (ArrayBuffer.isView(value)) return change(value);
-  if (Array.isArray(value)) return value.map((each) => eachArray(each, change));
+/** `name` is that of the list an array is in, or its own. */
+function eachArray(value: unknown, change: (array: ArrayBufferView, name: string) => unknown, name = ''): unknown {
+  if (ArrayBuffer.isView(value)) return change(value, name);
+  if (Array.isArray(value)) return value.map((each) => eachArray(each, change, name));
   if (typeof value !== 'object' || value === null) return value;
-  return Object.fromEntries(Object.entries(value).map(([name, each]) => [name, eachArray(each, change)]));
+  return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, eachArray(each, change, key === NUMBERS ? name : key)]));
 }
 
-function shrink(array: ArrayBufferView): ArrayBufferView | Shrunk {
+function shrink(array: ArrayBufferView, grain: number): ArrayBufferView | Shrunk {
   if (!(array instanceof Float32Array || array instanceof Uint32Array)) return array;
   const [least, most] = rangeOf(array);
-  if (array instanceof Float32Array) return { $shrunk: 'Float32Array', least, step: (most - least) / MOST || 1, bytes: inPlanes(array, least, (most - least) / MOST || 1) };
+  const step = Math.max((most - least) / MOST, grain) || 1;
+  if (array instanceof Float32Array) return { $shrunk: 'Float32Array', least, step, bytes: inPlanes(array, least, step) };
   return most > MOST ? array : { $shrunk: 'Uint32Array', least: 0, step: 1, bytes: inPlanes(array, 0, 1) };
 }
 

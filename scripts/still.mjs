@@ -34,7 +34,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 try {
   // Whoever wants less motion gets a camera that stays where the film starts.
   const page = await browser.newPage({ viewport: SIZE, reducedMotion: 'reduce' });
-  await page.route('**/local-assets/**', () => {});
+  await page.route('**/@baked/**', () => {});
   await page.goto(server.resolvedUrls.local[0]);
   await page.addStyleTag({ content: '.screen, .whose-fight { visibility: hidden }' });
   // First it shows the picture there was before.

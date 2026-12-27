@@ -24,6 +24,9 @@ const NAIL_ROUGHNESS = 0.36;
 /** About how many metres of his face the relief map covers from edge to edge, and how far it can rise from one of its pixels to the next, in metres. */
 const RELIEF = { spans: 0.4, step: 0.00006, pixels: [4096, 2048] } as const;
 
+/** How much rougher his body is in one place than in another: skin is dry here and has a little sweat on it there. */
+const UNEVEN_SHINE = 0.24;
+
 /** Skin rougher than `dry` has no oil on it; from `wet` down it has all it gets. */
 const OILY = { dry: 0.66, wet: 0.55 } as const;
 
@@ -107,7 +110,8 @@ function lagging({ cheeks, gives }: Face): Node<'vec3'> {
 
 function modelled(): SkinTraits {
   const [surface, colour] = [attribute('aSurface', 'vec4'), vertexColor()];
-  return { tone: colour.rgb.mul(blotches()), roughness: surface.x, open: colour.a, translucency: surface.z, pores: surface.w };
+  const dry = valueNoise(positionGeometry.mul(vec3(60, 40, 60)).add(23)).sub(0.5);
+  return { tone: colour.rgb.mul(blotches()), roughness: surface.x.add(dry.mul(UNEVEN_SHINE)), open: colour.a, translucency: surface.z, pores: surface.w };
 }
 
 /** How modelled skin differs from place to place, more finely than its vertices can say: blood nearer the surface here than there, and a few freckles. */
@@ -116,7 +120,7 @@ function blotches(): Node<'vec3'> {
   const [broad, along] = [valueNoise(positionGeometry.mul(vec3(34, 22, 34)).add(11)), valueNoise(positionGeometry.mul(14).add(3))];
   const flushed = broad.mul(0.6).add(along.mul(0.4)).sub(0.5);
   const freckles = smoothstep(0.8, 1, valueNoise(positionGeometry.mul(850).add(31))).mul(smoothstep(0.5, 0.8, valueNoise(positionGeometry.mul(24).add(7))));
-  return vec3(1).sub(vec3(0.05, 0.26, 0.24).mul(blood)).sub(vec3(0.07, 0.22, 0.2).mul(flushed)).sub(vec3(0.12, 0.18, 0.2).mul(freckles));
+  return vec3(1).sub(vec3(0.05, 0.26, 0.24).mul(blood)).sub(vec3(0.09, 0.27, 0.25).mul(flushed)).sub(vec3(0.12, 0.18, 0.2).mul(freckles));
 }
 
 function photographed({ albedo, oil }: Face): SkinTraits {

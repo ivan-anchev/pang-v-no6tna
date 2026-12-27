@@ -1,49 +1,7 @@
-import { constants, createReadStream, existsSync } from 'node:fs';
-import { cp, readFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
-import type { Connect, Plugin } from 'vite';
+import { createReadStream } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import type { Plugin } from 'vite';
 import { findParts } from './bake-parts.ts';
-
-/** What the page asks for from a fighter's private folder. Everything else in there only goes into making these. */
-export const LIKENESS = ['head.glb', 'hair.pack', 'acting.pack', 'albedo.jpg', 'relief.png'];
-const CONTENT_TYPES: Record<string, string> = { '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png' };
-
-const PROJECT = join(import.meta.dirname, '..');
-
-/**
- * Serves the private likeness: from the working copy while the page is worked on, and from the build's own copy afterwards, so that
- * a finished build goes on as it is when new files arrive. Git ignores both folders. A missing file is a real 404.
- */
-export function privateLikeness(fighters: readonly string[]): Plugin {
-  const files = fighters.flatMap((fighter) => LIKENESS.map((file) => `/local-assets/${fighter}/${file}`));
-  let built = '';
-  return {
-    name: 'private-likeness',
-    configResolved: ({ root, build }) => void (built = resolve(root, build.outDir)),
-    configureServer: ({ middlewares }) => void middlewares.use(serve(files, PROJECT)),
-    configurePreviewServer: ({ middlewares }) => void middlewares.use(serve(files, built)),
-    async writeBundle() {
-      const mine = files.filter((file) => existsSync(join(PROJECT, file)));
-      await Promise.all(mine.map((file) => cp(join(PROJECT, file), join(built, file), { mode: constants.COPYFILE_FICLONE })));
-    },
-  };
-}
-
-function serve(files: readonly string[], folder: string): Connect.NextHandleFunction {
-  return (request, response, next) => {
-    const path = normalize((request.url ?? '').split('?')[0]!);
-    if (!path.startsWith('/local-assets/')) return next();
-    const file = join(folder, path);
-    if (!files.includes(path) || !existsSync(file)) {
-      response.statusCode = 404;
-      response.end();
-      return;
-    }
-    response.setHeader('Content-Type', CONTENT_TYPES[extname(file)] ?? 'application/octet-stream');
-    response.setHeader('Cache-Control', 'no-cache');
-    createReadStream(file).pipe(response);
-  };
-}
 
 const PARTS_MODULE = 'virtual:baked-parts/';
 const RESOLVED = `\0${PARTS_MODULE}`;

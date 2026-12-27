@@ -1,14 +1,11 @@
-import { Mesh, SRGBColorSpace, type BufferGeometry, type Object3D, type Texture } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { download } from '../../download';
+import { SRGBColorSpace, type BufferGeometry, type Texture } from 'three';
 import { aside } from '../aside';
-import { loadPack } from '../build/load-pack';
+import { loadHair, loadPack } from '../build/load-pack';
 import type { PackedStrands, SweptStrands } from '../hair/packed';
 import { loadTexture } from '../materials/load-texture';
 import { learnActing, type Acting, type ActingPart } from './acting';
-
-/** Made from private photos, so it stays out of the repository. The README says what belongs here. */
-const folderOf = (name: string) => `/local-assets/${name}/`;
+import { likenessFile } from './likeness-files';
+import { geometryOf, type EyePlace, type PackedHead } from './packed-head';
 
 /** The reconstructed head, in head space. */
 export interface Likeness {
@@ -21,7 +18,7 @@ export interface Likeness {
   fromAfar: Uint32Array;
   teeth: BufferGeometry;
   gums: BufferGeometry;
-  eyes: Object3D[];
+  eyes: EyePlace[];
   /** The line of tears where his lower lids touch his eyes. */
   tears: BufferGeometry;
   /** His hair, by region. */
@@ -35,19 +32,24 @@ export interface Likeness {
 
 /** Resolves to null when this copy of the project doesn't have that fighter's private files. */
 export async function loadLikeness(name: string): Promise<Likeness | null> {
-  const folder = folderOf(name);
-  const head = await download(`${folder}head.glb`);
-  if (head.status === 404) return null;
-  const [{ scene }, strands, { parts, hair: swept }, albedo, relief] = await Promise.all([
-    head.arrayBuffer().then((data) => new GLTFLoader().parseAsync(data, '')),
-    loadPack<Record<string, PackedStrands>>(`${folder}hair.pack`),
-    loadPack<Acting>(`${folder}acting.pack`),
-    loadMap(`${folder}albedo.jpg`),
-    loadMap(`${folder}relief.png`),
+  const head = likenessFile(name, 'head.pack');
+  if (!head) return null;
+  const beside = (file: string): string => {
+    const address = likenessFile(name, file);
+    if (!address) throw new Error(`The likeness of ${name} has no ${file}`);
+    return address;
+  };
+  const files = { hair: beside('hair.pack'), acting: beside('acting.pack'), albedo: beside('albedo.jpg'), relief: beside('relief.avif') };
+  const [{ meshes, eyes }, strands, { parts, hair: swept }, albedo, relief] = await Promise.all([
+    loadPack<PackedHead>(head),
+    loadHair(files.hair),
+    loadPack<Acting>(files.acting),
+    loadMap(files.albedo),
+    loadMap(files.relief),
   ]);
   albedo.colorSpace = SRGBColorSpace;
   const acts = (part: ActingPart) => {
-    const geometry = geometryOf(scene, part);
+    const geometry = geometryOf(meshes[part]);
     learnActing(geometry, parts[part]);
     return geometry;
   };
@@ -58,7 +60,7 @@ export async function loadLikeness(name: string): Promise<Likeness | null> {
     teeth: acts('teeth'),
     gums: acts('gums'),
     tears: acts('tear'),
-    eyes: ['eyeL', 'eyeR'].map((name) => nodeOf(scene, name)),
+    eyes: [eyes.L, eyes.R],
     strands,
     swept,
     albedo,
@@ -78,16 +80,4 @@ const TOO_SMALL_FROM_AFAR = 0.35;
 function coarserSkin(skin: BufferGeometry): Promise<Uint32Array> {
   const [positions, normals, uvs] = ['position', 'normal', 'uv'].map((name) => skin.getAttribute(name).array as Float32Array);
   return aside('coarserTriangles', { positions: positions!, normals: normals!, uvs: uvs!, indices: Uint32Array.from(skin.index!.array) }, TOO_SMALL_FROM_AFAR);
-}
-
-function nodeOf(scene: Object3D, name: string): Object3D {
-  const node = scene.getObjectByName(name);
-  if (!node) throw new Error(`The likeness has no "${name}"; export it again`);
-  return node;
-}
-
-function geometryOf(scene: Object3D, name: string): BufferGeometry {
-  const node = nodeOf(scene, name);
-  if (!(node instanceof Mesh)) throw new Error(`"${name}" in the likeness is not a mesh; export it again`);
-  return node.geometry;
 }

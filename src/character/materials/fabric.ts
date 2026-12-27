@@ -8,9 +8,9 @@ import { creaseRelief } from './textures';
 
 /** Cloth scanned from real pieces. `fabrics/LICENSE.md` says whose. */
 const SCANS = {
-  cashmere: new URL('./fabrics/cashmere.jpg', import.meta.url).href,
-  jersey: new URL('./fabrics/jersey.jpg', import.meta.url).href,
-  twill: new URL('./fabrics/twill.jpg', import.meta.url).href,
+  cashmere: new URL('./fabrics/cashmere.avif', import.meta.url).href,
+  jersey: new URL('./fabrics/jersey.avif', import.meta.url).href,
+  twill: new URL('./fabrics/twill.avif', import.meta.url).href,
 };
 
 /** How much cloth a scan covers from edge to edge, in metres. */

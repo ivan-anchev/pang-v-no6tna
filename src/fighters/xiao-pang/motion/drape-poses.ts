@@ -1,11 +1,13 @@
 import type { Drapes } from '../../../character/cloth/worn-garment';
 import type { Vec3 } from '../../../geometry/sdf';
-import { postureFacing, type Facing } from '../../../character/facing';
+import { postureAway, postureFacing, type Facing } from '../../../character/facing';
+import { asSeenGoingIn } from '../../../character/other-shoulder';
 import { addPose, asWritten, type Pose, type Posture } from '../../../character/rig/pose';
 import {
   AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LOW_HEAVY_REACH, LOW_HEAVY_WINDUP,
 } from './moves/heavy';
 import { BODY_REACH, HOOK_REACH, LIGHT_REACH, LOW_LIGHT_REACH } from './moves/light';
+import { AWAY_FROM_IT } from '../cloth/away-from-it';
 import { MOVES } from '.';
 import { GUARD } from './guard';
 import { LEAPING_UP, OPENING_OUT, SPLIT } from './moves/leap';
@@ -67,6 +69,11 @@ const throwingHim = (time: number) => (facing: Facing): Posture =>
   throwing({ moves: MOVES, guards: 'L', stature: STATURE }, { moves: NO6TNAS, guards: 'R', stature: NO6TNAS_STATURE }, time, facing);
 const thrownPose = (time: number): Pose => NO6TNAS.throws.goesDown(NO6TNAS.throws.comesNearer).sample(time);
 const thrown = (time: number) => turned(thrownPose(time));
+/** Lying where the throw has left him for good. */
+const thrownForGood = turned(NO6TNAS.throws.goesDown(NO6TNAS.throws.comesNearer, true).sample(ANKLES_THROWN.liesFlat));
+
+/** One of the two away for a moment, with nothing of the fight left in him. */
+const awayFromIt = (pose: Pose) => (facing: Facing): Posture => postureAway(facing, 'L', pose, GUARD, 1);
 
 /** How far his head hangs down as he is draped for being swung round, in radians. It pulls his clothes towards his head, as swinging does, and his jacket rides up. */
 const HANGS_DOWN = 0.7;
@@ -81,8 +88,8 @@ function tippedBack({ hips: [x, y, z], hipsTurn, footL, footR, footTurnL, footTu
   return { ...rest, hips: [x, HIGH, z], hipsTurn: back(hipsTurn), footL: about(footL), footR: about(footR), footTurnL: back(footTurnL), footTurnR: back(footTurnR) };
 }
 
-/** Partway through his shoulder charge. */
-const charging = (drawn: number) => turned(atFullReach(SHOULDER_CHARGE, CHARGE_TEMPO, drawn));
+/** Partway through his shoulder charge, with the shoulder a picture has him go in with. */
+const charging = (drawn: number) => (facing: Facing): Posture => asSeenGoingIn(facing, 'L', turned(atFullReach(SHOULDER_CHARGE, CHARGE_TEMPO, drawn))(facing));
 
 /** Partway through a heavy with a drag of smoke behind it. */
 const charged = (handsTime: number, legs: Moment['legs'] = AT_REST.legs): Partial<Moment> => ({ legs, hands: 'heavy', handsTime, charged: true });
@@ -136,7 +143,7 @@ export const JACKET_DRAPES = {
   fromAbove: written(AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH),
   openArms: written(SPLIT),
   shut: written(during({ legs: 'shut' }), during({ legs: 'shut-low' })),
-  curled: written(during({ legs: 'over', legsTime: highestAt(OVER) })),
+  ...eitherWay('curled', { legs: 'over', legsTime: highestAt(OVER) }),
   /** Last with the stick held up in front of him. Borrowed from when he draws on it, his sleeve would gape in the crook of an arm that is half open. */
   atEase: written(during({ legs: 'won', legsTime: 0.6 }), during({ legs: 'won', legsTime: 1.6 }), during({ legs: 'won', legsTime: 4.2 })),
   shrugging: written(during({ legs: 'drawn', legsTime: 2.5 })),
@@ -157,6 +164,20 @@ export const JACKET_DRAPES = {
   ...posedEitherWay('thrown', ...[ANKLES_THROWN.topples, ANKLES_THROWN.held].map(thrown)),
   ...posedEitherWay('swung', swungRound),
   ...posedEitherWay('letGo', ...[ANKLES_THROWN.flies, ANKLES_THROWN.lands].map(thrown)),
+  ...posedEitherWay('flat', thrownForGood),
+  ...posedEitherWay('rollingOver', thrown(ANKLES_THROWN.rollsOver)),
+  ...posedEitherWay('onHisHand', thrown(ANKLES_THROWN.onHisHand)),
+  ...posedEitherWay('kneeling', thrown(ANKLES_THROWN.kneels)),
+  ...posedEitherWay('handUp', awayFromIt(AWAY_FROM_IT.handUp)),
+  ...posedEitherWay('turning', awayFromIt(AWAY_FROM_IT.turning)),
+  ...posedEitherWay('running', awayFromIt(AWAY_FROM_IT.running)),
+  ...posedEitherWay('runningOn', awayFromIt(AWAY_FROM_IT.runningOn)),
+  ...posedEitherWay('atThePillar', awayFromIt(AWAY_FROM_IT.atThePillar)),
+  ...posedEitherWay('headBack', awayFromIt(AWAY_FROM_IT.headBack)),
+  ...posedEitherWay('afterHim', awayFromIt(AWAY_FROM_IT.afterHim)),
+  ...posedEitherWay('looksDown', awayFromIt(AWAY_FROM_IT.looksDown)),
+  ...posedEitherWay('sideways', awayFromIt(AWAY_FROM_IT.sideways)),
+  ...posedEitherWay('handOnHip', awayFromIt(AWAY_FROM_IT.handOnHip)),
   ...posedEitherWay('charging', ...[CHARGES.drives, CHARGES.hits].map(charging)),
   ...TO_THE_FLOOR,
 } satisfies Drapes;
@@ -168,12 +189,19 @@ export const TROUSER_DRAPES = {
   walkingIntoIt: written(walkingIntoIt()),
   walking: written(during({ legs: 'walk-forward', legsTime: 0.135 }), during({ legs: 'walk-back', legsTime: 0.13 })),
   low: written(CROUCHED, TUCKED),
-  curled: written(during({ legs: 'over', legsTime: highestAt(OVER) })),
+  ...eitherWay('curled', { legs: 'over', legsTime: highestAt(OVER) }),
   leaping: written(LEAPING_UP, OPENING_OUT, SPLIT),
   ...posedEitherWay('throwing', ...[BELLY_THROWS.sinks, BELLY_THROWS.windsUp].map(throwingHim)),
   ...posedEitherWay('bellyOut', throwingHim(BELLY_THROWS.meets)),
   ...posedEitherWay('thrown', ...[ANKLES_THROWN.topples, ANKLES_THROWN.held].map(thrown)),
   ...posedEitherWay('swung', swungRound),
+  ...posedEitherWay('flat', thrownForGood),
+  ...posedEitherWay('onHisHand', thrown(ANKLES_THROWN.onHisHand)),
+  ...posedEitherWay('kneeling', thrown(ANKLES_THROWN.kneels)),
+  ...posedEitherWay('turning', awayFromIt(AWAY_FROM_IT.turning)),
+  ...posedEitherWay('running', awayFromIt(AWAY_FROM_IT.running)),
+  ...posedEitherWay('runningOn', awayFromIt(AWAY_FROM_IT.runningOn)),
+  ...posedEitherWay('afterHim', awayFromIt(AWAY_FROM_IT.afterHim)),
   ...posedEitherWay('charging', ...[CHARGES.drives, CHARGES.hits].map(charging)),
   staggering: written(during({ reel: { name: 'head-heavy', time: 0.2 } }), during({ reel: { name: 'body-heavy', time: 0.2 } })),
   ...TO_THE_FLOOR,

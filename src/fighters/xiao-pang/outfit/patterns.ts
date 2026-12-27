@@ -11,7 +11,7 @@ import { ZIP_TOP, aboveSeam, atNeckline, bindOuterwear, insideOpening, neckColum
 /** A soft, heavy knit folds readily: this only keeps a fold from closing to a crease. */
 const KNIT_FIRMNESS = 0.045;
 const KNIT_MESH = 0.0116;
-const JACKET_HEM = 0.93;
+export const JACKET_HEM = 0.93;
 const HEM_RIB = 0.065;
 const CUFF_RIB = 0.062;
 /** The line of stitching either side of the zip. */

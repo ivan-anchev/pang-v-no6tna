@@ -7,8 +7,8 @@ import { clamp, smoothstep, type Vec3 } from '../geometry/sdf';
 import type { Fist, HeldAt, Holdable } from './holdable';
 import type { BodyPart } from './body/body-part';
 import { handsOf, shutGuardOf, targetsOn, type TargetPart } from './body/targets';
-import { FACINGS, LEADING_FOOT, NEAR_SIDE, TOWARDS, opposite, postureAway, postureFacing, type Facing, type Foot } from './facing';
-import { withHisOtherShoulder } from './other-shoulder';
+import { FACINGS, LEADING_FOOT, TOWARDS, builtFor, opposite, postureAway, postureFacing, type Facing, type Foot } from './facing';
+import { goesInWith, hidesHisHead, withHisOtherShoulder } from './other-shoulder';
 import { Lungs, drawsOn } from './lungs';
 import type { Stance } from './motion/act';
 import { AT_REST, Animator, type Doing, type Moment, type Press } from './motion/animator';
@@ -219,7 +219,7 @@ export class Figure implements Combatant, Holdable, Touchable {
   startOver(): void {
     [this.animator, this.lungs] = [new Animator(this.moves), new Lungs()];
     [this.hurtBy, this.givesWay, this.hasYetToReach, this.other, this.thrownIn, this.shruggedOffIn, this.acting] = [null, null, false, null, null, null, null];
-    [this.landedWith, this.foresees] = [null, 0];
+    [this.landedWith, this.taken, this.foresees, this.overHisOther, this.drivenOn] = [null, null, 0, 0, 0];
     this.backInTheFight();
     this.takePlace(0, LEADING_FOOT.right === this.skeleton.guards ? 'right' : 'left');
   }
@@ -288,19 +288,14 @@ export class Figure implements Combatant, Holdable, Touchable {
   get strikesWith(): readonly BodyPart[] | null {
     if (!this.striking) return this.landedWith;
     const { guards } = this.skeleton;
-    return this.striking.with === 'shoulder' && this.hidesHisHead ? limbOf('shoulder', this.body, this.faces, across(guards)).parts : this.striking.parts;
-  }
-
-  /** Whether the shoulder he goes in with is the one on the camera's side of him: his head is behind all of the other man then, so a picture has him go in with his other one. */
-  private get hidesHisHead(): boolean {
-    return NEAR_SIDE[this.faces] !== this.skeleton.guards;
+    return this.striking.with === 'shoulder' && hidesHisHead(this.faces, guards) ? limbOf('shoulder', this.body, this.faces, across(guards)).parts : this.striking.parts;
   }
 
   /** How far he is seen going in with his other shoulder so many seconds from now: as far as his weight is behind the one he goes in with. */
   private overHisOtherIn(seconds: number): number {
-    const goesIn = this.animator.special?.strikesWith === 'shoulder' && this.hidesHisHead;
+    const goesIn = this.animator.special?.strikesWith === 'shoulder' && hidesHisHead(this.faces, this.skeleton.guards);
     const furthest = seconds / SHOULDERS_TAKE;
-    return this.overHisOther + clamp((goesIn ? this.pose.openR[2] : 0) - this.overHisOther, -furthest, furthest);
+    return this.overHisOther + clamp((goesIn ? goesInWith(this.pose) : 0) - this.overHisOther, -furthest, furthest);
   }
 
   /** Where he can be hit in that place, in the bind pose. */
@@ -349,10 +344,8 @@ export class Figure implements Combatant, Holdable, Touchable {
 
   /** How he stands in the fight, for whoever has him act from there. */
   get asActor(): Actor {
-    const { stature, guards } = this.skeleton;
-    const [mirrored, switched] = [guards === 'R', LEADING_FOOT[this.faces] !== guards];
     return {
-      pose: this.animator.pose(), at: { along: this.stood + TOWARDS[this.faces] * this.ahead * stature, near: 0, up: 0, heading: headingAt(this.faces, 1) }, build: { stature, side: mirrored === switched ? 1 : -1, switched },
+      pose: this.animator.pose(), at: { along: this.stood + TOWARDS[this.faces] * this.ahead * this.skeleton.stature, near: 0, up: 0, heading: headingAt(this.faces, 1) }, build: builtFor(this.faces, this.skeleton),
       guard: this.moves.guard, moves: this.moves.breather,
     };
   }

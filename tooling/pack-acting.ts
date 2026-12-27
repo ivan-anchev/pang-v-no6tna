@@ -4,14 +4,16 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Mesh } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { Mesh } from 'three';
 import { runnerImport } from 'vite';
-import type { PackedStrands } from '../src/character/hair/packed';
+import type { StoredStrands } from '../src/character/hair/stored';
 import type { ActingPart, Shift } from '../src/character/head/acting';
 import type { ActingMove } from '../src/character/head/face-moves';
+import { FACE_GRAINS } from './face-grains.ts';
+import { meshesIn, readGlb } from './read-glb.ts';
 
 const { module: { sweepStrands } } = await runnerImport<typeof import('../src/character/hair/packed')>('./src/character/hair/packed.ts');
+const { module: { readStrands } } = await runnerImport<typeof import('../src/character/hair/stored')>('./src/character/hair/stored.ts');
 const { module: { readSmallPack, writeSmallPack } } = await runnerImport<typeof import('../src/character/small-pack')>('./src/character/small-pack.ts');
 const { module: { ACTING_MOVES } } = await runnerImport<typeof import('../src/character/head/face-moves')>('./src/character/head/face-moves.ts');
 
@@ -24,17 +26,16 @@ const [fighter] = process.argv.slice(2);
 if (!fighter) throw new Error('Usage: pnpm pack-acting <fighter>');
 const folder = join(import.meta.dirname, '../local-assets', fighter);
 
-const { scene } = await new GLTFLoader().parseAsync(new Uint8Array(await readFile(join(folder, 'acting.glb'))).buffer, '');
-const strands = await readSmallPack<Record<string, PackedStrands>>(new Uint8Array(await readFile(join(folder, 'hair.pack'))));
-const meshes = Object.fromEntries(scene.children.filter((child) => child instanceof Mesh).map((mesh) => [mesh.name as ActingPart, mesh]));
+const strands = await readSmallPack<Record<string, StoredStrands>>(new Uint8Array(await readFile(join(folder, 'hair.pack'))));
+const meshes = meshesIn(await readGlb(join(folder, 'acting.glb')));
 const parts = Object.fromEntries(Object.entries(meshes).map(([name, mesh]) => [name, eachMove((move) => shiftOf(mesh, move))])) as Record<ActingPart, Record<ActingMove, Shift>>;
 const under = nearestOn(meshes['skin']!.geometry.getAttribute('position').array as Float32Array);
-const hair = Object.fromEntries(ON_HIS_FACE.map((region) => [region, sweepStrands(strands[region]!, (root) => {
+const hair = Object.fromEntries(ON_HIS_FACE.map((region) => [region, sweepStrands(readStrands(strands[region]!), (root) => {
   const point = under(root);
   return eachMove((move) => vectorAt(parts.skin[move].positions, point));
 })]));
 
-const pack = await writeSmallPack({ parts, hair });
+const pack = await writeSmallPack({ parts, hair }, FACE_GRAINS);
 await writeFile(join(folder, 'acting.pack'), pack);
 console.log(`acting.pack: ${(pack.byteLength / 1e6).toFixed(1)} MB`);
 

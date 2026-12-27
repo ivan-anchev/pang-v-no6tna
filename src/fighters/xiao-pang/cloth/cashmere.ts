@@ -5,7 +5,7 @@ import {
   positionViewDirection, sin, smoothstep, step, tanh, vec2, vec3, vec4,
 } from 'three/tsl';
 import { SLEEVE_LEAN } from '../outfit/patterns';
-import { readCut, ribbing, sewing, type Cut } from '../../../character/materials/cut';
+import { pixelOf, readCut, ribbing, sewing, type Cut } from '../../../character/materials/cut';
 import { creasing, lightBetweenFolds, type Hang } from '../../../character/materials/creases';
 import { threadsOf, type Fabric } from '../../../character/materials/fabric';
 import { reflected } from '../../../character/materials/lighting';
@@ -84,7 +84,9 @@ function knitted(scan: Texture, cut: Cut) {
 /** A woven tape either side of a row of metal teeth. */
 function zipper({ zip, flat }: Cut) {
   const from = abs(zip);
-  const bite = smoothstep(-0.35, 0.35, sin(flat.y.mul(ZIP_TEETH_PER_METRE).add(step(0, zip).mul(Math.PI))));
+  const teeth = smoothstep(-0.35, 0.35, sin(flat.y.mul(ZIP_TEETH_PER_METRE).add(step(0, zip).mul(Math.PI))));
+  // Where a pixel is wider than a tooth, single ones would come out as dashes: from there on it is one even strip.
+  const bite = mix(teeth, 0.5, smoothstep(0.0004, 0.0009, pixelOf(flat)));
   return {
     tape: smoothstep(0.0064, 0.0072, from).oneMinus(),
     tooth: smoothstep(0.0023, 0.0029, from).oneMinus(),

@@ -14,8 +14,8 @@ export interface Thinned {
 /** What is left of the triangles. */
 const SHARES = { afar: 0.15, sparse: 0.05 };
 /**
- * Seams are drawn by how far each point is from one, which only comes out right where that is even across every triangle. So they
- * count as ridges: as steep as this next to a seam, and flat from `width` metres away on.
+ * Seams and zips are drawn by how far each point is from one, which only comes out right where that is even across every triangle.
+ * So they count as ridges: as steep as this next to one, and flat from `width` metres away on.
  */
 const RIDGE = { steepness: 4, width: 0.012 };
 
@@ -43,13 +43,15 @@ function placeSurface({ stencil, outerCount, off }: GarmentSurface, cloth: Uint3
   return at;
 }
 
-/** The garment as it was cut out, with a ridge along every seam and its ribbing raised. */
+/** The garment as it was cut out, with a ridge along every seam and its zip, and its ribbing raised. */
 function withSeamsRaised({ indices, extras }: GarmentSurface): Float32Array {
-  const [cut, finish] = [extras['aCloth']!.array, extras['aFinish']!.array];
+  const [cut, finish, zip] = [extras['aCloth']!.array, extras['aFinish']!.array, extras['aZip']!.array];
   const flat = cut.filter((_, i) => i % 4 !== 3);
   const facing = vertexNormals(flat, indices);
   return flat.map((place, i) => {
-    const [seam, ribbed] = finish.subarray(Math.floor(i / 3) * 3);
-    return place + facing[i]! * (clamp(seam!, -RIDGE.width, RIDGE.width) * RIDGE.steepness + ribbed! * RIDGE.width);
+    const vertex = Math.floor(i / 3);
+    const [seam, ribbed] = finish.subarray(vertex * 3);
+    const [fromSeam, fromZip] = [clamp(seam!, -RIDGE.width, RIDGE.width), Math.min(Math.abs(zip[vertex * 2]!), RIDGE.width)];
+    return place + facing[i]! * ((fromSeam + fromZip) * RIDGE.steepness + ribbed! * RIDGE.width);
   });
 }

@@ -2,6 +2,7 @@ import type { Node } from 'three/webgpu';
 import { abs, atan, attribute, clamp, cos, dot, float, floor, fract, fwidth, length, max, min, mix, mod, positionGeometry, sin, smoothstep, step, vec2, vec3 } from 'three/tsl';
 import type { Vec3 } from '../../geometry/sdf';
 import { BIND_JOINTS, type BodyBone } from '../rig/skeleton';
+import { valueNoise } from './surface';
 
 /** Short dark hairs on arms and legs, drawn on the skin. */
 export interface BodyHair {
@@ -14,23 +15,31 @@ export interface BodyHair {
  * Hairs lie in cells, one to a cell: metres down the limb and how many go round it. Layers of them overlap. The cells of each
  * wind round the limb at a slant of their own, so that hairs can be long and lie along it, swept to one side.
  */
-const CELL = { long: 0.024, round: 132 };
-const LAYERS = [{ seed: 3, slant: 0.3 }, { seed: 17, slant: 0.05 }, { seed: 41, slant: 0.42 }, { seed: 67, slant: 0.18 }, { seed: 89, slant: 0.55 }, { seed: 103, slant: -0.08 }];
+const CELL = { long: 0.03, round: 180 };
+const LAYERS = [{ seed: 3, slant: 0.3 }, { seed: 17, slant: 0.14 }, { seed: 41, slant: 0.36 }, { seed: 67, slant: 0.22 }, { seed: 89, slant: 0.45 }, { seed: 103, slant: 0.05 }];
 /** Hairs on a leg are coarser than on an arm, in metres. */
-const THICK = { arm: 0.00019, leg: 0.0003 };
+const THICK = { arm: 0.00015, leg: 0.0003 };
+/** Hairs beside each other wave together: how far to either side, and how long a wave is, in metres. Each layer waves in its own way. */
+const WAVY = { by: 0.007, long: 0.026 };
+/** They grow in patches as broad as a thumb, and from the thinnest of those to the thickest are this many times what grows there on the whole. */
+const PATCHY = { broad: 0.018, long: 0.036, thinnest: 0.25, thickest: 1.75 };
 
 /** How thick a limb is about half-way, in metres. */
 const USUAL_RADIUS = 0.04;
 
 /** Grows where `aHair` says: see `Complexion.hairy`. */
 export function growBodyHair([r, g, b]: Vec3): BodyHair {
-  const thickness = attribute<'float'>('aHair', 'float');
+  const { broad, long, thinnest, thickest } = PATCHY;
+  const patch = smoothstep(0.2, 0.8, valueNoise(positionGeometry.div(vec3(broad, long, broad)).add(51)));
+  const thickness = attribute<'float'>('aHair', 'float').mul(mix(thinnest, thickest, patch)).min(1).toVar();
   const onLeg = step(positionGeometry.y, 0.8);
   const [arm, leg] = [alongLimb('forearmL', 'handL'), alongLimb('shinL', 'footL')];
   const place = mix(arm, leg, onLeg).toVar();
   const thick = mix(float(THICK.arm), float(THICK.leg), onLeg);
   const pixel = length(fwidth(positionGeometry)).max(1e-6).toVar();
-  const bare = LAYERS.reduce<Node<'float'>>((left, layer) => left.mul(hairOf(place, { dense: thickness, thick }, pixel, layer).oneMinus()), float(1));
+  const waves = [7, 29].map((seed) => valueNoise(positionGeometry.div(WAVY.long).add(seed)).sub(0.5).mul(WAVY.by).toVar());
+  const waving = (seed: number) => waves[0]!.mul(Math.cos(seed)).add(waves[1]!.mul(Math.sin(seed)));
+  const bare = LAYERS.reduce<Node<'float'>>((left, layer) => left.mul(hairOf(place.add(vec3(0, waving(layer.seed).div(USUAL_RADIUS), 0)), { dense: thickness, thick }, pixel, layer).oneMinus()), float(1));
   return { colour: vec3(r, g, b), cover: bare.oneMinus().mul(step(0.01, thickness)) };
 }
 
@@ -71,7 +80,9 @@ function hairOf({ x: down, y: round, z: radius }: Node<'vec3'>, { dense, thick }
   const reach = mix(0.45, 0.95, long);
   const tapered = thick.mul(smoothstep(reach, reach.mul(0.2), abs(share)));
   const covered = clamp(tapered.mul(0.5).add(pixel.mul(0.5)).sub(from).div(pixel), 0, 1).mul(min(1, tapered.div(pixel)));
-  const even = thick.mul(0.42).div(max(wide, 1e-4));
+  // From afar only their tone is left. Where a pixel is as wide as a cell, it still has streaks as long as they are.
+  const streaked = mix(here.mul(1.8).add(0.1), 1, smoothstep(0.003, 0.006, pixel));
+  const even = thick.mul(0.42).div(max(wide, 1e-4)).mul(streaked);
   const grows = step(here, dense);
   return mix(covered.mul(grows), even.mul(dense), smoothstep(0.0012, 0.003, pixel));
 }

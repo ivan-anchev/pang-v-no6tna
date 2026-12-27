@@ -63,7 +63,7 @@ function veins(): Node<'float'> {
   const [ahead, towardsThumb] = [dot(at, vec3(...out.toArray())), dot(at, vec3(...thumb.toArray()))];
   const onBack = smoothstep(0.35, 0.8, dot(asLeft(normalGeometry), vec3(...back.toArray())));
   // They come down his forearm, less and less clear the further up it.
-  const shown = smoothstep(-0.2, -0.02, ahead).mul(smoothstep(0.085, 0.06, ahead)).mul(onBack);
+  const shown = smoothstep(-0.25, -0.05, ahead).mul(smoothstep(0.085, 0.06, ahead)).mul(onBack);
   const each = VEINS.map(({ from, slant, bends }) => (
     bell(towardsThumb.sub(from).sub(ahead.mul(slant)).sub(sin(ahead.mul(75).add(bends)).mul(0.0028)), 0.0017)
   ));
