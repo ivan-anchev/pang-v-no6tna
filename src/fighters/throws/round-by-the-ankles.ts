@@ -11,7 +11,7 @@ import { GUARD } from '../no6tna/motion/guard';
 import { DRAWING } from '../no6tna/motion/moves/hit';
 import { STATURE } from '../no6tna/stature';
 import { GUARD as XIAO_PANGS } from '../xiao-pang/motion/guard';
-import { RISES_AFTER, downFrom } from '../xiao-pang/motion/moves/falls';
+import { RISES_AFTER, downFrom } from '../xiao-pang/motion/moves/lying';
 import { STATURE as XIAO_PANGS_STATURE } from '../xiao-pang/stature';
 import { FALLEN_OUT, FLUNG_OUT, LIES, LIES_STILL, ON_HIS_BACK, SPRAWLED, heavilyUp } from './heavily-up';
 import { spunOut } from './spun-out';

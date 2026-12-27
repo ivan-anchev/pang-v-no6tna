@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../../../geometry/sdf';
 import { add } from '../../../../geometry/vec';
 import { dropping, flungLegs, type FlungLeg } from '../../../../character/motion/fall';
-import { ON_HIS_FEET, slidingOn, withHandOnChest, type Down, type Reel, type Reeling } from '../../../../character/motion/reel';
+import { HIT_HIGH, ON_HIS_FEET, slidingOn, withHandOnChest, type Down, type Reel, type Reeling } from '../../../../character/motion/reel';
 import { courseThrough, createRecoil, type Key } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
@@ -157,7 +157,7 @@ export const partedOver = (travel: number, carried: boolean): [flown: number, sl
 /** In the air a blow turns him over, and so does one that lifts him off his feet. On them he goes down where they are. */
 const aloft: Reel = {
   push: 0.8,
-  create: (travel, way, rise, carried = false) => {
+  create: (travel, way, rise, { carried } = HIT_HIGH) => {
     if (rise <= ON_HIS_FEET && !carried) return knockedDown(travel, way);
     const [flown, slid] = partedOver(travel, carried);
     const { found, keys, down, turned, heldAt } = turnedOver(flown, way, rise, carried);
