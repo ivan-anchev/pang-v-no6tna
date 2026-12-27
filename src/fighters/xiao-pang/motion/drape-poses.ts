@@ -1,6 +1,6 @@
 import type { Drapes } from '../../../character/cloth/worn-garment';
-import { postureFacing } from '../../../character/facing';
-import { addPose, asWritten, type Pose } from '../../../character/rig/pose';
+import { postureFacing, type Facing } from '../../../character/facing';
+import { addPose, asWritten, type Pose, type Posture } from '../../../character/rig/pose';
 import {
   AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LOW_HEAVY_REACH, LOW_HEAVY_WINDUP,
 } from './moves/heavy';
@@ -8,6 +8,12 @@ import { BODY_REACH, HOOK_REACH, LIGHT_REACH, LOW_LIGHT_REACH } from './moves/li
 import { MOVES } from '.';
 import { GUARD } from './guard';
 import { LEAPING_UP, OPENING_OUT, SPLIT } from './moves/leap';
+import { MOVES as NO6TNAS } from '../../no6tna/motion';
+import { STATURE as NO6TNAS_STATURE } from '../../no6tna/stature';
+import { throwing } from '../../throws/at-grips';
+import { FLOOR as ON_HIS_BACK, BEHIND, BESIDE, LEG_FROM_BEHIND, REAPED, SEATED } from '../../throws/leg-from-behind';
+import { FLOOR, LIFTED, ON_HIS_BELLY, ONTO_HIS_BELLY, OVER as TURNED_OVER, PULLED } from '../../throws/onto-his-belly';
+import { STATURE } from '../stature';
 import { DRAWING } from './moves/smoke';
 import { CROUCHED, TUCKED } from './moves/stances';
 import { JUMP, OVER, OVERHAND } from './timing';
@@ -43,9 +49,20 @@ const written = (...poses: Pose[]) => poses.map(asWritten);
 const WAYS = { FacingRight: 'right', FacingLeft: 'left' } as const;
 
 /** The same moments with either foot in front, which makes another shape of him: on the floor, and wherever he turns or folds far. */
-const eitherWay = <Name extends string>(name: Name, ...moments: Partial<Moment>[]) => Object.fromEntries(
-  Object.entries(WAYS).map(([suffix, facing]) => [`${name}${suffix}`, moments.map((moment) => postureFacing(facing, 'L', during(moment), GUARD))]),
-) as unknown as Drapes<`${Name}${keyof typeof WAYS}`>;
+const eitherWay = <Name extends string>(name: Name, ...moments: Partial<Moment>[]) => posedEitherWay(name, ...moments.map((moment) => turned(during(moment))));
+
+const turned = (pose: Pose) => (facing: Facing): Posture => postureFacing(facing, 'L', pose, GUARD);
+
+function posedEitherWay<Name extends string>(name: Name, ...postures: ((facing: Facing) => Posture)[]) {
+  return Object.fromEntries(
+    Object.entries(WAYS).map(([suffix, facing]) => [`${name}${suffix}`, postures.map((posture) => posture(facing))]),
+  ) as unknown as Drapes<`${Name}${keyof typeof WAYS}`>;
+}
+
+/** So many seconds into the throw he does, his hand on the other man, and into the one that is done to him. */
+const throwingHim = (time: number) => (facing: Facing): Posture =>
+  throwing({ moves: MOVES, guards: 'L', stature: STATURE }, { moves: NO6TNAS, guards: 'R', stature: NO6TNAS_STATURE }, time, facing);
+const thrown = (time: number) => turned(LEG_FROM_BEHIND.goesDown(0).sample(time));
 
 /** Partway through a heavy with a drag of smoke behind it. */
 const charged = (handsTime: number, legs: Moment['legs'] = AT_REST.legs): Partial<Moment> => ({ legs, hands: 'heavy', handsTime, charged: true });
@@ -106,6 +123,10 @@ export const JACKET_DRAPES = {
   outOfBreath: written(during({ legs: 'lost', legsTime: 1.1 })),
   thrownBack: written(during({ reel: { name: 'head-heavy', time: 0.13 } })),
   foldedOver: written(during({ reel: { name: 'body-heavy', time: 0.2 } })),
+  /** His hand on its way to the other man, who isn't there. */
+  ...posedEitherWay('reachingForHim', turned(ONTO_HIS_BELLY.reaches)),
+  ...posedEitherWay('throwing', ...[0, PULLED / 3, PULLED, ON_HIS_BELLY, LIFTED, TURNED_OVER, FLOOR, FLOOR + 0.4].map(throwingHim)),
+  ...posedEitherWay('thrown', ...[BESIDE, BEHIND, REAPED, SEATED, ON_HIS_BACK].map(thrown)),
   ...TO_THE_FLOOR,
 } satisfies Drapes;
 
@@ -118,6 +139,8 @@ export const TROUSER_DRAPES = {
   low: written(CROUCHED, TUCKED),
   curled: written(during({ legs: 'over', legsTime: highestAt(OVER) })),
   leaping: written(LEAPING_UP, OPENING_OUT, SPLIT),
+  ...posedEitherWay('throwing', throwingHim(PULLED)),
+  ...posedEitherWay('thrown', thrown(REAPED)),
   staggering: written(during({ reel: { name: 'head-heavy', time: 0.2 } }), during({ reel: { name: 'body-heavy', time: 0.2 } })),
   ...TO_THE_FLOOR,
 } satisfies Drapes;

@@ -17,7 +17,7 @@ import { GETS_GOING } from './motion/pace';
 import type { Ending, MoveSet } from './motion/move-set';
 import { roomFor, type Blow } from './motion/range';
 import { STRAIGHT_AT_HIM } from './motion/reel';
-import { GRAB, type Throw, type ThrowCourse } from './motion/throw';
+import { GRAB, LETTING_GO, stillHolds, type Throw, type ThrowCourse } from './motion/throw';
 import type { Hold, Pose, Posture } from './rig/pose';
 import type { Rig } from './rig/rig';
 import type { BoneName } from './rig/skeleton';
@@ -111,8 +111,8 @@ const PRESSES_ON = 0.16;
 
 /** His hand still closes on a man who is this much further off than the throw would have him, in metres, and only goes for the cloth of one who is no more than that much further. */
 const CATCHES = { within: 0.05, aimsWithin: 0.2 };
-/** How long his hand takes to let go of a man, and of one who shoves him off, in seconds, and how long his clothes take to gather in it as it closes, and to come out of it. */
-const LETS_GO = { of: 0.1, shoved: 0.06 };
+/** How long his hand takes to come off a man who shoves him off, in seconds, and how long that one's clothes take to gather in it as it closes, and to come out of it. */
+const SHOVED_OFF = 0.06;
 const CLOTH = { gathers: 0.06, comesOut: 0.1 };
 
 /** How long he remembers what was pressed too early, in seconds. */
@@ -347,9 +347,9 @@ export class Figure implements Combatant, Holdable {
     if (!this.other) return 0;
     const time = this.animator.atGripsFor;
     switch (this.doing.legs) {
-      case 'grab': return smoothstep(0, GRAB.from, time!) * (1 - smoothstep(GRAB.until, GRAB.until + LETS_GO.of, time!)) * (1 - smoothstep(CATCHES.within, CATCHES.aimsWithin, this.missesBy));
-      case 'throw': return 1 - smoothstep(this.moves.throws.letsGo, this.moves.throws.letsGo + LETS_GO.of, time!);
-      default: return 1 - smoothstep(0, LETS_GO.shoved, this.shovedOffFor);
+      case 'grab': return smoothstep(0, GRAB.from, time!) * (1 - smoothstep(GRAB.until, GRAB.until + LETTING_GO, time!)) * (1 - smoothstep(CATCHES.within, CATCHES.aimsWithin, this.missesBy));
+      case 'throw': return stillHolds(this.moves.throws, time!);
+      default: return 1 - smoothstep(0, SHOVED_OFF, this.shovedOffFor);
     }
   }
 
