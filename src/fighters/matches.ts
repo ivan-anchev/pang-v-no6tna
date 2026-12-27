@@ -74,3 +74,14 @@ export function until(match: Match, isSo: () => boolean, seconds: number): void 
   }
   if (!isSo()) throw new Error(`Still not so after ${seconds} s: ${JSON.stringify(match.phase)}`);
 }
+
+/** From when on he is told to go for a hold until he has one, at the most, in seconds. */
+const GETS_ONE = 1;
+
+/** A match in which he has just got hold of the other man, who does nothing about it. */
+export function grabbing(corner: Corner, stand: Parameters<typeof toRound>[2]): Match {
+  const match = matchOf(corner, playing((time) => ({ presses: isAt(time, 0.3) ? ['light', 'heavy'] : [] })), nobody);
+  toRound(match, corner, stand);
+  until(match, () => match.happenings.some(({ what }) => what === 'grabbed'), GETS_ONE);
+  return match;
+}
