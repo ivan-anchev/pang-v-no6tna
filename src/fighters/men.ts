@@ -47,8 +47,12 @@ export class Man extends Figure {
   }
 }
 
-export const xiaoPang = new Man('Xiao Pang', createXiaoPangsRig(), XIAO_PANGS, [...XIAO_PANGS_BODY, ...XIAO_PANGS_HEAD]);
-export const no6tna = new Man('No6tna', createNo6tnasRig(standingBody().hands), NO6TNAS, [...NO6TNAS_BODY, ...NO6TNAS_HEAD]);
+/** Two of them who share nothing with any others, as every page has its own. */
+export const bothMen = (): [Man, Man] => [
+  new Man('Xiao Pang', createXiaoPangsRig(), XIAO_PANGS, [...XIAO_PANGS_BODY, ...XIAO_PANGS_HEAD]),
+  new Man('No6tna', createNo6tnasRig(standingBody().hands), NO6TNAS, [...NO6TNAS_BODY, ...NO6TNAS_HEAD]),
+];
+export const [xiaoPang, no6tna] = bothMen();
 /** How near they get to each other, in metres. */
 export const NEAREST = nearestApart(xiaoPang, no6tna);
 

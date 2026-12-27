@@ -1,0 +1,4 @@
+# Neither needs its script: both come with a program for each kind of computer, and the script only looks whether it is there.
+allowBuilds:
+  esbuild: false
+  workerd: false

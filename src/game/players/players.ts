@@ -11,7 +11,7 @@ import { PLAYER_KEYS } from './keys';
 /** How each of them plays when the computer has him. */
 const TEMPERS: Pair<Temper> = [PATIENT, CHEEKY];
 /** How long before orders are taken again a press may come and still count then, in seconds: one just before the bell is meant for it. */
-const EARLY = 0.1;
+export const EARLY = 0.1;
 
 /** What this reads of a key that goes down or comes up. */
 export type KeyNews = Pick<KeyboardEvent, 'type' | 'code' | 'timeStamp' | 'repeat' | 'metaKey' | 'ctrlKey' | 'altKey'>;

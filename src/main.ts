@@ -1,3 +1,4 @@
+import './exact';
 import { asksForSomething } from './address';
 import { explainNoPicture } from './stage/hud';
 import { CannotDraw, createRenderer } from './stage/renderer';
