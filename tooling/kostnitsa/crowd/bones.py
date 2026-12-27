@@ -41,7 +41,7 @@ class Bones:
             each.rotation_mode = "QUATERNION"
         self.rest = {bone.name: bone.matrix_local.copy() for bone in rig.data.bones}
         self.above = {bone.name: bone.parent.name if bone.parent else None for bone in rig.data.bones}
-        # Arms come last, so that a hand can lie on a knee.
+        # Arms come last, since where a hand goes depends on the rest.
         isArm = lambda bone: any(up.name.startswith("clavicle") for up in [bone, *bone.parent_recursive])
         inOrder = sorted(rig.data.bones, key=lambda bone: len(bone.parent_recursive))
         self.order = [bone.name for bone in inOrder if not isArm(bone)] + [bone.name for bone in inOrder if isArm(bone)]

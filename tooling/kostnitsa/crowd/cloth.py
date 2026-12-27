@@ -12,6 +12,8 @@ from .bones import Bones, Pose
 DRESSES, SETTLES, STEPS = 30, 20, 5
 # Corners a garment has at least. With fewer it makes no folds.
 FINE = 1700
+# A piece with fewer corners than this is a button, a belt loop or the end of a zip.
+SMALL = 150
 # How far cloth stays off the skin, in metres.
 OFF = 0.004
 # How much a sleeve is held by the arm in it, from 0 to 1. Without that a fast arm leaves it behind.
@@ -79,6 +81,7 @@ class Wardrobe:
 
 def hang(garment: bpy.types.Object, rig: bpy.types.Object, skin: bpy.types.Object, roomy: float, stiff: float, under: bool) -> None:
     """`roomy` is how much further from the skin it is cut, in metres, and `stiff` how hard it folds: 1 for a shirt. Others fall over what is `under` them."""
+    leave_out_small(garment)
     held = held_at_its_ends(garment, rig)
     cut_wider(garment, roomy, held)
     cloth = garment.modifiers.new("cloth", "CLOTH")
@@ -120,6 +123,28 @@ def solids_of(skin: bpy.types.Object) -> bpy.types.Collection:
 def make_solid(thing: bpy.types.Object) -> None:
     thing.modifiers.new("collision", "COLLISION")
     thing.collision.thickness_outer, thing.collision.cloth_friction, thing.collision.damping = OFF, 12, 0.6
+
+
+def leave_out_small(garment: bpy.types.Object) -> None:
+    """Nothing sews them on, so they would fall to the ground, and from here nobody sees that they are missing."""
+    made = bmesh.new()
+    made.from_mesh(garment.data)
+    left = set(made.verts)
+    while left:
+        piece = joined_to(left.pop())
+        left -= piece
+        if len(piece) < SMALL:
+            bmesh.ops.delete(made, geom=list(piece), context="VERTS")
+    made.to_mesh(garment.data)
+    made.free()
+
+
+def joined_to(corner: bmesh.types.BMVert) -> set[bmesh.types.BMVert]:
+    piece, ends = {corner}, {corner}
+    while ends:
+        ends = {edge.other_vert(end) for end in ends for edge in end.link_edges} - piece
+        piece |= ends
+    return piece
 
 
 def cut_wider(garment: bpy.types.Object, roomy: float, held: str) -> None:
