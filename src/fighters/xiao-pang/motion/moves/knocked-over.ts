@@ -36,20 +36,25 @@ const onTheWay = (travel: number, turned: number) => {
   };
 };
 
-/** Knocked down on his feet: his head and shoulders are thrown back and he topples after them over his heels like a tree. Nothing lifts him, and his legs only leave the floor once he is most of the way down. */
-function toppling(travel: number, way: Vec3): KnockedOver {
+/**
+ * Struck on the head: it snaps back, and for a moment there is nobody home. His shoulders go after it, then both knees give under him, and he goes
+ * down backwards with his arms loose, onto his seat and on over his back. Nothing lifts him, and his feet only leave the floor once he is most of the way down.
+ */
+function crumpling(travel: number, way: Vec3): KnockedOver {
   const turned = way[0] * TURNS;
   const { at, falls } = onTheWay(travel, turned);
-  const { footR: [rx, , rz], footTurnR: [, heading] } = GUARD;
-  const rocks = { hips: at(0.1, 0.93), hipsTurn: [-0.22, -0.46 + turned * 0.3, 0] } satisfies PartialPose;
-  const topples = { hips: at(0.36, 0.81), hipsTurn: [-0.62, -0.3 + turned * 0.6, 0] } satisfies PartialPose;
-  const drops = { hips: at(0.72, 0.5), hipsTurn: [-1.15, turned - 0.1, 0] } satisfies PartialPose;
-  const front = flungLegs(topples, { L: [0.6, 0.35, 0.12], R: [0, 0, 0] });
-  return { down: FLAT_BY, turned, heldAt: null, hand: [[0.12, [0.08, 0.04, 0.02]]], keys: [
+  const { footL: [lx, , lz], footR: [rx, , rz], footTurnL: [, headingL], footTurnR: [, headingR] } = GUARD;
+  const seat = FLAT_BY - 0.065;
+  const rocks = { hips: at(0.1, 0.92), hipsTurn: [-0.2, -0.46 + turned * 0.3, 0] } satisfies PartialPose;
+  const gives = { hips: at(0.37, 0.7), hipsTurn: [-0.4, -0.3 + turned * 0.6, 0.06] } satisfies PartialPose;
+  const drops = { hips: at(0.76, 0.3), hipsTurn: [-0.72, turned - 0.12, 0.05] } satisfies PartialPose;
+  const seated = { hips: at(0.9, HIPS.seated), hipsTurn: [-0.9, turned - 0.06, 0.03] } satisfies PartialPose;
+  return { down: FLAT_BY, turned, heldAt: null, hand: [[0.12, [0.08, 0.04, 0.02]], [0.3, [0.12, -0.28, -0.02]]], keys: [
     { time: 0.05, pose: { neckTurn: [0.1 + 0.34 * way[2], 0.24 + 0.3 * way[0], 0], headTurn: [-0.2 + 0.5 * way[2], 0.26 + 0.4 * way[0], 0], face: [1.3, 1, 0], ...OUT_OF_BREATH } },
-    { time: 0.13, speed: falls(0.45, 1.3), pose: { ...rocks, torsoTurn: [-0.24, -0.1, 0], footL: [GUARD.footL[0], 0.095, GUARD.footL[2]], footTurnL: [-0.2, GUARD.footTurnL[1], 0.05], shoulderR: [0.1, -0.2, 0], upperArmR: [0.5, -0.1, 0.6], forearmR: [0.8, 0.4, 0], openR: [0.9, 0, 0] } },
-    { time: 0.27, speed: falls(1.6, 2.4), pose: { ...topples, footL: front.footL!, footTurnL: front.footTurnL!, footR: [rx, 0.03, rz], footTurnR: [-0.12, heading, -0.1], torsoTurn: [-0.26, 0, 0], neckTurn: [0.05, 0.05, 0], headTurn: [0, 0.05, 0], kick: [0.9, 0, 0.6], upperArmR: [0.15, 0.05, 0.4], forearmR: [0.5, 0.4, 0] } },
-    { time: 0.4, speed: falls(2.9, 2.9), pose: { ...drops, ...flungLegs(drops, { L: [0.7, 0.3, 0.14], R: [0.4, 0.5, 0.14] }), torsoTurn: [-0.12, 0, 0], neckTurn: [0.24, 0, 0], headTurn: [0.18, 0, 0], kick: [1, 1, 1], upperArmR: [0, -0.3, 0.3], forearmR: [0.4, 0.45, 0] } },
+    { time: 0.13, speed: falls(0.7, 1.3), pose: { ...rocks, torsoTurn: [-0.24, -0.1, 0], footL: [lx, 0, lz], footR: [rx, 0, rz], footTurnL: [0, headingL, 0.05], footTurnR: [0.35, headingR, 0], shoulderR: [0.1, -0.2, 0], upperArmR: [0.7, -0.5, 0.5], forearmR: [0.7, 0.4, 0], openR: [0.9, 0.6, 0] } },
+    { time: 0.27, speed: falls(2.5, 2.5), pose: { ...gives, footL: [lx, 0.015, lz - 0.14], footR: [rx, 0, rz + 0.02], footTurnL: [-0.05, headingL, 0.16], footTurnR: [0.75, headingR, -0.12], torsoTurn: [-0.12, 0, 0.06], neckTurn: [-0.22, 0.08, 0.1], headTurn: [-0.2, 0.08, 0.1], kick: [0, 0, 0.5], upperArmR: [0.35, -0.9, 0.3], forearmR: [0.35, 0.3, 0] } },
+    { time: 0.4, speed: falls(2.9, 2.8), pose: { ...drops, ...flungLegs(drops, { L: [1.07, 0.7, 0.2], R: [1.35, 1.4, 0.22] }, { L: 0.4, R: 0.45 }), torsoTurn: [0.1, 0, 0.05], neckTurn: [0.02, 0.05, 0.06], headTurn: [-0.05, 0.05, 0.06], kick: [1, 1, 1], upperArmR: [0.5, -0.5, 0.3], forearmR: [0.3, 0.3, 0] } },
+    { time: seat, pose: { ...seated, ...flungLegs(seated, { L: [0.98, 0.62, 0.2], R: [1.26, 1.36, 0.22] }), torsoTurn: [0.2, 0, 0.03], neckTurn: [0.22, 0, 0.03], headTurn: [0.12, 0, 0.03] } },
   ] };
 }
 
@@ -108,6 +113,6 @@ function lifted(travel: number, way: Vec3): KnockedOver {
 
 /** What a blow does to him that floors him where he stands. */
 export function knockedOver(travel: number, way: Vec3, { zone, height }: Floored): KnockedOver {
-  if (zone === 'head') return toppling(travel, way);
+  if (zone === 'head') return crumpling(travel, way);
   return isFromBelow(height) ? lifted(travel, way) : folding(travel, way);
 }
