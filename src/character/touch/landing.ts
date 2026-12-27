@@ -8,7 +8,7 @@ import type { BodyPart } from '../body/body-part';
 import type { BodyBone } from '../rig/skeleton';
 import { meetingOf, type Meeting } from './apart';
 import type { Spot, TouchedBody } from './body';
-import type { Touchable } from './touchable';
+import { solidNow, type Touchable } from './touchable';
 
 /** How long before a blow lands he starts to bring it to where the other man will be, and how long before the other man brings an arm there if his guard is shut, in seconds. */
 const FORESEES = { blow: 0.1, guard: 0.15 };
@@ -94,8 +94,8 @@ export function placeOf({ hit, left, onGuard }: Coming, men: Pair<Touchable>, bo
   };
   const lands = isFist ? parts.slice(0, 1) : parts;
   const { shutArms } = men[on];
-  // No arm goes down to his shins.
-  const stops = onGuard && zone !== 'legs';
+  // No arm goes down to his shins, and after a slow picture he may have opened his guard again by now.
+  const stops = onGuard && zone !== 'legs' && shutArms.length > 0;
   const stopped = stops ? nearestOf(lands, shutArms, mine, his) : null;
   if (stopped && stopped.apart < IS_THERE) {
     const met = meetingOf(mine.placed(stopped.part), his.placed(stopped.other));
@@ -116,11 +116,17 @@ export function gapOf({ hit: { by, on }, with: spot, thick, on: struck, out, arm
   return mine.whereIs(spot).sub(his.whereIs(struck)).addScaledVector(his.wayOf(struck.bone, out), -thick - (arm ? 2 * arm.thick : 0));
 }
 
+/** What he lands that with, of all he strikes with now. */
+const landsWith = ({ hit: { by }, with: { bone } }: Landing, men: Pair<Touchable>): BodyPart[] => (men[by].strikesWith ?? []).filter((part) => carrierInHim(part.bone) === bone);
+
+/** Whether that may still be the blow he is on: he can have thrown another by the time a slow picture is there. */
+export const isOnIt = (landing: Landing, men: Pair<Touchable>): boolean => landsWith(landing, men).length > 0;
+
 /** The same blow where it has got to on the other man, if something of the two kept it from where it was going. */
 export function asFarAsItGot(landing: Landing, men: Pair<Touchable>, bodies: Pair<TouchedBody>): Landing {
   const { hit: { by, on }, with: spot } = landing;
   const [mine, his] = [bodies[by], bodies[on]];
-  const { part, other } = nearestOf(men[by].strikesWith!.filter(({ bone }) => carrierInHim(bone) === spot.bone), men[on].solid, mine, his);
+  const { part, other } = nearestOf(landsWith(landing, men), solidNow(men[on]), mine, his);
   const { on: from, onOther, way } = meetingOf(mine.placed(part), his.placed(other));
   return { ...landing, with: mine.spotAt(spot.bone, from.addScaledVector(way, part.fromRadius)), thick: part.fromRadius, on: his.spotAt(other.bone, onOther), out: his.inBind(other.bone, way), arm: null };
 }
