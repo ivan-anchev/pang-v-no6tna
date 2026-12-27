@@ -49,6 +49,11 @@ export class Sound {
     return new Sound(...(await Promise.all([Takes.load(), loadLoops()])), camera);
   }
 
+  /** Whether it is on, and only the browser won't let it be heard before somebody presses a key. */
+  get waitsForAKey(): boolean {
+    return !this.loud.isMute && this.playing?.context.state !== 'running';
+  }
+
   get volume(): Volume {
     return this.loud;
   }

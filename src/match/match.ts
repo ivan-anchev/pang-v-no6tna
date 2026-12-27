@@ -144,6 +144,11 @@ export class Match implements MatchView {
     if (this.breather && !this.breather.isBack && this.breather.time >= BREATHER.skippedFrom) this.comeBack(this.breather);
   }
 
+  /** Whether anybody is asked what he wants now: not before the bell, between two rounds or while one of them is away. */
+  get takesOrders(): boolean {
+    return this.phase.name === 'fighting' && !this.breather;
+  }
+
   /** Whether a step now goes by slower than on a clock. */
   get pace(): number {
     const since = this.sinceKnockout;
@@ -158,7 +163,7 @@ export class Match implements MatchView {
   /** Goes on by one step. Returns how many seconds the men moved: none of the time they were frozen by a blow. */
   step(): number {
     if (this.breather) return this.passBreather(this.breather);
-    this.orders = this.phase.name === 'fighting' ? this.takeOrders() : [NOTHING, NOTHING];
+    this.orders = this.takesOrders ? this.takeOrders() : [NOTHING, NOTHING];
     for (const corner of CORNERS) this.face(corner);
     keepPlaces(this.men, this.floor, CORNERS.every((corner) => this.dashesIn(corner)) ? 'dash in' : 'as they are');
     for (const corner of CORNERS) this.obey(corner);
