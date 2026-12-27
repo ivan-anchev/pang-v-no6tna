@@ -2,6 +2,7 @@ import type { Weight } from '../../fight/presence';
 import type { Pose } from '../rig/pose';
 import type { Act, Stance } from './act';
 import type { Step } from './box-step';
+import type { BreatherMoves } from './breather';
 import type { Idle } from './idle';
 import type { Blow } from './range';
 import type { Reels } from './reel';
@@ -82,4 +83,6 @@ export interface MoveSet {
   endings: Record<Ending, Move>;
   /** How he comes to a match, from standing about to his guard. */
   entrance: Move;
+  /** What he does while one of the two is away for a moment. */
+  breather: BreatherMoves;
 }

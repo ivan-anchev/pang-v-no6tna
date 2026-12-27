@@ -13,6 +13,7 @@ import { Sound } from '../sound';
 import type { Moment } from '../stage/pace';
 import { usualPlace } from '../stage/places';
 import { Arena } from './arena';
+import { BreatherFilm } from './breather';
 import { Readiness } from './readiness';
 import { MatchCamera } from './match-camera';
 import { MenuPads, menuMoveOf, type MenuMove } from './menu-keys';
@@ -70,6 +71,7 @@ export class Game {
   private readonly first: FirstScreen;
   private readonly fight: FightScreen;
   private readonly film: TitleFilm;
+  private readonly breather: BreatherFilm;
   private going: Going = { on: 'opening' };
   private match: Match;
   private steps = new Steps();
@@ -79,6 +81,7 @@ export class Game {
   private hasCut = false;
 
   private constructor(private readonly arena: Arena, private readonly venue: Venue, private readonly camera: MatchCamera, private readonly screen: Screen, private readonly sound: Sound) {
+    this.breather = new BreatherFilm(this.figures);
     this.match = this.newMatch();
     this.film = new TitleFilm(this.figures, () => this.arena.settle());
     this.fight = new FightScreen(ROSTER, this.setup, camera.camera);
@@ -143,6 +146,7 @@ export class Game {
 
   private newMatch(opens?: 'entrances'): Match {
     this.shownRound = 0;
+    this.breather.end();
     return new Match(this.figures, this.players(), this.arena.floor, opens);
   }
 
@@ -180,7 +184,8 @@ export class Game {
     for (const move of this.menuPads.look(navigator.getGamepads())) this.hearMenu(move);
     this.goOn(seconds);
     const { camera } = this.camera;
-    this.arena.take(camera, this.middle, this.moment);
+    const lit = this.breather.now?.lit ?? { along: this.middle, near: 0 };
+    this.arena.take(camera, lit.along, this.moment, lit.near);
     this.hasCut = false;
   }
 
@@ -214,7 +219,7 @@ export class Game {
       case 'fighting':
         if (going.standstill) {
           this.standStill(going.standstill, seconds);
-          if (going.standstill.isOver && this.camera.comeBack(going.standstill.time)) going.standstill = null;
+          if (going.standstill.isOver && (this.breather.now || this.camera.comeBack(going.standstill.time))) going.standstill = null;
           break;
         }
         this.play(seconds);
@@ -236,7 +241,7 @@ export class Game {
   private standStill(standstill: Standstill, seconds: number): void {
     this.arena.show(0);
     standstill.time += seconds;
-    if (!standstill.isOver) this.camera.linger(standstill.time);
+    if (!standstill.isOver && !this.breather.now) this.camera.linger(standstill.time);
   }
 
   /** Lets the match go on for so many seconds on the clock on the wall, in its own steps, and shows it. */
@@ -248,12 +253,25 @@ export class Game {
       moved += this.match.step();
     }
     if (this.shownRound !== this.match.round) this.takePlaces();
+    this.showBreather(seconds);
     this.arena.show(passed);
     this.arena.showFight(this.match, moved, seconds * this.match.pace);
-    this.camera.follow(this.figures, this.match, seconds);
+    if (this.breather.now) this.camera.film(this.breather.now.shot);
+    else this.camera.follow(this.figures, this.match, seconds);
     this.fight.show(this.match, seconds);
     this.sound.follow(this.match, seconds, this.arena.tired);
     this.screen.darken(this.darkness());
+  }
+
+  /** One of them has walked off for a moment, or is back. Nothing that was pressed meanwhile counts. */
+  private showBreather(seconds: number): void {
+    const wasOn = this.breather.now !== null;
+    if (this.breather.follow(this.match.breather, () => this.camera.side)) {
+      this.hasCut = true;
+      this.arena.settle();
+    }
+    if (wasOn) this.sound.hearAside(this.breather, seconds);
+    if (wasOn && !this.breather.now) this.letGoOfKeys();
   }
 
   /** A new round has put both back in their places in one jump. */
@@ -327,6 +345,7 @@ export class Game {
 
   private skipWhatIsShown(): void {
     this.skipEntrances();
+    this.match.cutBreatherShort();
     this.match.hurryOn();
   }
 

@@ -28,6 +28,8 @@ export class Sound {
   /** How the music goes, or will once there is any. */
   private mood: Mood = AT_REST;
   private readonly ear = new Ear(Math.random);
+  /** For what is shown while a match stands still. */
+  private readonly aside = new Ear(Math.random);
   private readonly square = new Square();
   private readonly mouths: [Playing | null, Playing | null] = [null, null];
   private pace = 1;
@@ -67,6 +69,11 @@ export class Sound {
     this.runAt(match.pace ** SLOWS_BY);
     this.turnMusic(moodOf(match));
     for (const cue of this.ear.hear(match, seconds, tired)) this.play(cue);
+  }
+
+  /** Lets what is shown while a match stands still be heard on top of it. */
+  hearAside(shown: Heard, seconds: number): void {
+    for (const cue of this.aside.hear(shown, seconds, [0, 0])) this.play(cue);
   }
 
   /** Everything stops where it is, until time goes by again. Only the music goes on, from further off. */

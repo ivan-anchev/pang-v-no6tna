@@ -2,6 +2,7 @@ import type { MoveSet } from '../../../character/motion/move-set';
 import { LEG_FROM_BEHIND } from '../../throws/leg-from-behind';
 import { DRAWN_IN, GUARD } from './guard';
 import { IDLE } from './idle';
+import { BREATHER } from './moves/breather';
 import { DASH_BACK, DASH_FORWARD } from './moves/dash';
 import { ENDINGS } from './moves/endings';
 import { ENTRANCE } from './moves/entrance';
@@ -38,4 +39,5 @@ export const MOVES: MoveSet = {
   heldAt: { at: [0.044, 1.418, 0.103], out: [0.15, 0.38, 0.91] },
   endings: ENDINGS,
   entrance: ENTRANCE,
+  breather: BREATHER,
 };

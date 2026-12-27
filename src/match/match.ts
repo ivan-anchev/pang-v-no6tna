@@ -4,6 +4,7 @@ import { CORNERS, across, type Corner, type Pair } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { Remembered } from '../character/motion/remembered';
 import { BothKeys } from './both-keys';
+import { AskedForBreather, type Breather } from './breather';
 import { chippedBy, damageOf, landing, partsBy, stopped, type Finds } from './blow';
 import { Charging, type Charge, type ChargeLost } from './charge';
 import { NOTHING, type Contestant, type Orders, type Press } from './contestant';
@@ -11,7 +12,7 @@ import type { Driver } from './driver';
 import type { Happening, News, Slam } from './happenings';
 import { Hold } from './hold';
 import {
-  AFTERMATH, BREAKS, ENTRANCE, FREEZE, FULL_HEALTH, HURRIES_ON, KNOCKED_OUT, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEADY_AFTER, STEP, STEPS_BACK, STOPS, THROWN, TOGETHER, WEARY_FROM, WINS_NEEDED,
+  AFTERMATH, BREAKS, BREATHER, ENTRANCE, FREEZE, FULL_HEALTH, HURRIES_ON, KNOCKED_OUT, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, STARTS_AT, STEADY_AFTER, STEP, STEPS_BACK, STOPS, THROWN, TOGETHER, WEARY_FROM, WINS_NEEDED,
 } from './rules';
 import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 import { Witness } from './witness';
@@ -57,6 +58,8 @@ export interface MatchView {
   readonly inARow: Pair<number>;
   /** What each has got from smoking for his next blow that touches the other man, if anything. */
   readonly charged: Pair<Charge | null>;
+  /** Who has walked off for a moment, if anybody has. The fight stands still until he is back. */
+  readonly breather: Readonly<Breather> | null;
   /** Whether it is to be shown who plays whom, as for the first seconds of every round. */
   readonly marked: boolean;
   /** All that has happened in this match that can be heard, felt or seen, in order. */
@@ -78,6 +81,8 @@ export class Match implements MatchView {
   blows: Blow[] = [];
   inARow: [number, number] = [0, 0];
   readonly happenings: Happening[] = [];
+  breather: Breather | null = null;
+  private readonly askedForBreather = new AskedForBreather();
   private readonly charging: Pair<Charging> = each(() => new Charging());
   private readonly witnesses: Pair<Witness>;
   /** How many steps it has gone on for. */
@@ -114,7 +119,7 @@ export class Match implements MatchView {
   }
 
   get marked(): boolean {
-    return this.phase.name === 'ready' || (this.phase.name === 'fighting' && this.phase.time < MARKED_FOR);
+    return this.phase.name === 'ready' || (!this.breather && this.phase.name === 'fighting' && this.phase.time < MARKED_FOR);
   }
 
   /** Has both in their guards at once, for the first round. */
@@ -131,6 +136,11 @@ export class Match implements MatchView {
     if (this.phase.time >= from) this.phase.time = Math.max(this.phase.time, AFTERMATH - HURRIES_ON.takes);
   }
 
+  /** Has whoever has walked off back in his place at once, once there has been a moment to see that he did. */
+  cutBreatherShort(): void {
+    if (this.breather && !this.breather.isBack && this.breather.time >= BREATHER.skippedFrom) this.comeBack(this.breather);
+  }
+
   /** Whether a step now goes by slower than on a clock. */
   get pace(): number {
     const since = this.sinceKnockout;
@@ -144,7 +154,8 @@ export class Match implements MatchView {
 
   /** Goes on by one step. Returns how many seconds the men moved: none of the time they were frozen by a blow. */
   step(): number {
-    this.orders = this.phase.name === 'fighting' ? each((corner) => this.drivers[corner].next(this, corner)) : [NOTHING, NOTHING];
+    if (this.breather) return this.passBreather(this.breather);
+    this.orders = this.phase.name === 'fighting' ? this.takeOrders() : [NOTHING, NOTHING];
     for (const corner of CORNERS) this.face(corner);
     keepPlaces(this.men, this.floor, CORNERS.every((corner) => this.dashesIn(corner)) ? 'dash in' : 'as they are');
     for (const corner of CORNERS) this.obey(corner);
@@ -156,7 +167,43 @@ export class Match implements MatchView {
     for (const witness of this.witnesses) this.tell(...witness.watch(moved));
     this.goOn();
     this.steps++;
+    if (this.phase.name === 'fighting') this.letWalkOff(this.askedForBreather.pass(this.men));
     return moved;
+  }
+
+  /** What both players want, or nothing at all once the two are about to stop for a breather. */
+  private takeOrders(): [Orders, Orders] {
+    const orders = each((corner) => this.drivers[corner].next(this, corner));
+    return this.askedForBreather.stops(this.men) ? [NOTHING, NOTHING] : orders;
+  }
+
+  private askForBreather(corner: Corner): void {
+    this.askedForBreather.by(corner);
+    // One of its keys is also the one he smokes with.
+    this.men[corner].dropTrick();
+  }
+
+  private letWalkOff(who: Corner | null): void {
+    if (who === null) return;
+    this.breather = { by: who, time: 0, isBack: false };
+    this.tell({ what: 'breather-asked', by: who, at: this.men[who].whereIs('hips') });
+  }
+
+  /** Nobody moves while one of them is away, as far as the fight goes. Back in their places they face each other for a moment. */
+  private passBreather(breather: Breather): number {
+    breather.time += STEP;
+    this.steps++;
+    if (!breather.isBack) {
+      if (breather.time >= BREATHER.lasts) this.comeBack(breather);
+      return 0;
+    }
+    if (breather.time >= BREATHER.faces) this.breather = null;
+    return this.exchange.advance(STEP);
+  }
+
+  private comeBack(breather: Breather): void {
+    Object.assign(breather, { time: 0, isBack: true });
+    this.tell({ what: 'breather-over', by: breather.by, at: this.men[breather.by].whereIs('hips') });
   }
 
   /** Out of a drag that nothing broke off he has more behind his next blow. */
@@ -219,7 +266,8 @@ export class Match implements MatchView {
     man.steer(man.thrown?.force === 'light' && man.thrown.landed ? { ...held, walk: null } : held);
     man.brace(this.holdsBack(corner) && (!!other.thrown?.coming || other.isReaching) && Math.abs(man.place - other.place) < MINDS_FROM);
     for (const press of presses) {
-      if (press === 'jump' || press === 'leap') this.takesOff[corner].keep(press);
+      if (press === 'breather') this.askForBreather(corner);
+      else if (press === 'jump' || press === 'leap') this.takesOff[corner].keep(press);
       else man.press(press);
     }
     if (this.bothKeys[corner].hear(presses, STEP)) this.goForHold(corner);
@@ -400,6 +448,7 @@ export class Match implements MatchView {
     const [one, other] = this.health;
     const winner = one === other ? null : one > other ? 0 : 1;
     this.phase = { name: 'over', time: 0, how, winner };
+    this.askedForBreather.forget();
     if (winner !== null) this.wins[winner]++;
     this.tell({ what: 'round-over', round: this.round, how, winner });
     for (const corner of CORNERS) if (this.charging[corner].spend()) this.tellOfLoss(corner, 'round');

@@ -65,6 +65,9 @@ export type News =
   | ({ what: 'smoked' } & Deed)
   /** It is his turn to show himself before the first round, `at` the place he stands in. */
   | ({ what: 'entered' } & Deed)
+  /** He asks the other man for a moment, to walk off to the pillar, and is back from there. What he does in between that can be heard comes from whoever shows it. */
+  | ({ what: 'breather-asked' } & Deed)
+  | ({ what: 'breather-over' } & Deed)
   /** Both are in their places for a round, and are told to fight. */
   | { what: 'round-called'; round: number }
   | { what: 'fight-called'; round: number }

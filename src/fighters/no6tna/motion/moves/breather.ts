@@ -1,0 +1,74 @@
+import type { BreatherMoves } from '../../../../character/motion/breather';
+import { createMove, startingAt, stayingAt } from '../../../../character/motion/track';
+import { freeArmAt } from '../../../../character/rig/loose-arms';
+import type { PartialPose, Pose } from '../../../../character/rig/pose';
+import { GUARD } from '../guard';
+import { AT_EASE, EASIER, ON_BACK_LEG } from './at-ease';
+
+/** At ease with his side to who watches, leaning back a little. */
+const EASED: Pose = { ...AT_EASE, hipsTurn: [-0.06, -0.28, -0.05], torsoTurn: [-0.03, 0, 0.07], neckTurn: [0.02, 0.1, -0.04], headTurn: [-0.06, 0.08, -0.06], wristL: [0.3, 1.0, 0.19], elbowL: [0.6, -0.5, -1], knucklesL: [-0.08, -0.42, 0.9], backL: [0.95, -0.15, 0], openR: [1, 0, 0] };
+/** His free hand up beside his face, flat, its palm to the other man, and his chin up over it. */
+const HAND_UP: PartialPose = { ...freeArmAt(EASED, { shoulder: [0.04, 0.06, 0], wrist: [-0.2, 1.4, 0.36], elbow: [-0.35, -1, 0], back: [0.1, 0.3, -1] }), handR: [0.85, 0, 0], openR: [1.4, 0, 0], headTurn: [-0.16, 0.1, -0.1], face: [0, 0.2, 0.35] };
+/** He makes himself comfortable for as long as it takes, on his back leg and with his front foot drawn in. */
+const WAITING: Pose = { ...EASIER, ...ON_BACK_LEG };
+/** Picks his front foot up on its way there or back. */
+const STEPS: PartialPose = { footL: [0.12, 0.05, 0.145] };
+/** His wrist up in front of his chest, and his eyes on it. */
+const WATCH: PartialPose = { ...freeArmAt(WAITING, { shoulder: [0.03, 0.06, 0], wrist: [-0.12, 1.35, 0.13], elbow: [-1, -0.8, 0.2], back: [0, 0.7, 0.7] }), handR: [0.15, 0, 0], openR: [0.55, 0, 0], neckTurn: [0.18, 0.04, 0], headTurn: [0.22, -0.02, -0.06] };
+/** Round to where the pillar is. */
+const AFTER_HIM: PartialPose = { hipsTurn: [-0.05, -0.28, -0.07], torsoTurn: [0, 0.3, 0.09], neckTurn: [0, 0.52, -0.03], headTurn: [-0.1, 0.56, -0.05] };
+const shakes = (yaw: number): PartialPose => ({ ...AFTER_HIM, neckTurn: [0.02, 0.42 + yaw * 0.4, -0.03], headTurn: [-0.02, 0.46 + yaw * 0.6, -0.05], face: [0, 0.25, 0.3] });
+/** A move that he isn't in his guard for as it starts is only seen from here on, in seconds. */
+const SOON = 0.02;
+
+export const BREATHER: BreatherMoves = {
+  asks: stayingAt(createMove(GUARD, 3, [
+    { time: 0.36, pose: { ...EASED, ...HAND_UP } },
+    { time: 0.95, pose: { ...EASED, ...HAND_UP, headTurn: [-0.22, 0.1, -0.08] } },
+    { time: 1.45, pose: EASED },
+    { time: 2.5, pose: EASED },
+  ]), 2.5),
+  gait: {
+    carriage: {
+      ...EASIER, hips: [0, 1.09, -0.01], hipsTurn: [-0.06, 0, 0], torsoTurn: [0.0, 0, 0], neckTurn: [0.06, 0, 0], headTurn: [-0.02, 0, 0], shoulderL: [-0.03, 0, 0],
+      wristL: [0.31, 0.95, 0.04], elbowL: [0.6, -0.3, -1], knucklesL: [-0.08, -0.8, 0.5], backL: [0.95, -0.1, 0.05], openR: [1, 1, 0], face: [0, 0.2, 0],
+    },
+    speed: 1.12, tread: { every: 0.56, swings: 0.44, apart: 0.095, out: 0.14 },
+    sways: 0.026, hipsTurn: 0.1, chestTurns: 0.1, handsSwing: 0.2, smokesQuietly: 0.6,
+  },
+  isBack: startingAt(createMove(GUARD, 1.5, [
+    { time: SOON, pose: EASED },
+    { time: 0.2, pose: EASED },
+    // Up with his chin, not down.
+    { time: 0.46, pose: { neckTurn: [-0.08, 0.12, -0.04], headTurn: [-0.3, 0.1, -0.08], face: [0, 0.1, 0.5] } },
+    { time: 0.74, pose: EASED },
+    { time: 0.9, pose: EASED },
+  ]), SOON),
+  looksAfter: stayingAt(createMove(GUARD, 5, [
+    { time: 0.6, pose: GUARD },
+    { time: 0.95, pose: STEPS },
+    { time: 1.3, pose: WAITING },
+    { time: 1.7, pose: WAITING },
+    { time: 2.6, pose: { ...WAITING, ...AFTER_HIM } },
+    { time: 4.4, pose: { ...WAITING, ...AFTER_HIM } },
+  ]), 4.4),
+  waits: startingAt(stayingAt(createMove(GUARD, 4.4, [
+    { time: SOON, pose: { ...WAITING, ...AFTER_HIM } },
+    { time: 0.3, pose: { ...WAITING, ...AFTER_HIM } },
+    { time: 0.8, pose: { ...WAITING, ...WATCH } },
+    { time: 1.4, pose: { ...WAITING, ...WATCH, headTurn: [0.26, 0.04, -0.1] } },
+    { time: 1.9, pose: { ...WAITING, ...shakes(0) } },
+    { time: 2.12, pose: shakes(-0.3) },
+    { time: 2.36, pose: shakes(0.28) },
+    { time: 2.6, pose: shakes(-0.24) },
+    { time: 2.84, pose: shakes(0.1) },
+    { time: 3.3, pose: { ...WAITING, ...AFTER_HIM } },
+  ]), 3.3), SOON),
+  seesHimBack: startingAt(createMove(GUARD, 3.2, [
+    { time: SOON, pose: { ...WAITING, ...AFTER_HIM } },
+    { time: 0.5, pose: { ...WAITING, ...AFTER_HIM } },
+    { time: 1.6, pose: { ...WAITING, headTurn: [-0.08, 0.26, -0.06] } },
+    { time: 2.25, pose: WAITING },
+    { time: 2.70, pose: STEPS },
+  ]), SOON),
+};

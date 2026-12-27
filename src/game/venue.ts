@@ -65,9 +65,9 @@ export class Venue {
     return this.picture.sparseClothes;
   }
 
-  /** Takes the picture the camera sees, with the light on what is `middle` metres along the stage. The `moment` says whether it may change in how good it is. */
-  take(middle: number, moment: Moment = 'calm'): void {
-    this.stage.follow(middle);
+  /** Takes the picture the camera sees, with the light on what is `middle` metres along the stage and so `near` to the camera. The `moment` says whether it may change in how good it is. */
+  take(middle: number, moment: Moment = 'calm', near = 0): void {
+    this.stage.follow(middle, near);
     this.picture.take(this.camera.focus, moment);
   }
 

@@ -131,7 +131,7 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
     case 'smoked': return [cue(`smoke-${MEN[news.by]}`, { from: 'stage', at: news.at, mouth: news.by })];
     case 'drew': return [cue(`draw-${MEN[news.by]}`, { from: 'stage', at: news.at, mouth: news.by })];
     // He has it as he breathes out, which can be heard. Smoke that thins out makes no sound.
-    case 'charged': case 'charge-lost': return [];
+    case 'charged': case 'charge-lost': case 'breather-asked': case 'breather-over': return [];
     // A drum as his name comes up, and then whatever he does.
     case 'entered': return [tell('call-fight', { level: ENTERS.drum }), cue('swing-leg', at(news.at), { level: ENTERS.drum }), cue('cloth', at(news.at), { after: ENTERS.moves }), ...(MEN[news.by] === 'no6tna' ? [voiceOf(news.by, 'effort', { after: ENTERS.shows, level: -5 })] : [])];
     case 'round-called': {

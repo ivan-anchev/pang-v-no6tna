@@ -658,9 +658,9 @@ body[data-screen='opening'] {
   border-bottom: 0;
 }
 
-/* Before the first round each man has the picture to himself. */
+/* Before the first round each man has the picture to himself, and so has whoever is filmed while the fight stands still. */
 
-.fight.before :is(.top, .scrim) {
+.fight.alone :is(.top, .scrim) {
   visibility: hidden;
 }
 

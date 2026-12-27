@@ -169,6 +169,12 @@ export class HandsLayer {
     if (this.current !== 'guard') this.enter('guard');
   }
 
+  /** Drops the smoke he is having, or was about to have. */
+  dropTrick(): void {
+    this.early.forget();
+    if (this.current === 'trick') this.enter('guard');
+  }
+
   /** His blow has landed: he goes on from there, at rest if it goes no further and he is on its way back at once. */
   cutTo(back: WayBack): void {
     const [{ pose }, goesOn] = [motionOf((ahead) => this.additionIn(ahead)), back.from === this.time];

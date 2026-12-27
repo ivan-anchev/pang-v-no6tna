@@ -32,8 +32,8 @@ export interface Lights {
   readonly key: DirectionalLight;
   /** Lamps behind him that pick out his edges, kept off the set as a photographer would. */
   readonly rims: readonly DirectionalLight[];
-  /** Keeps the shadows sharp around whoever is `x` metres along the stage. */
-  follow: (x: number) => void;
+  /** Keeps the shadows sharp around whoever is `x` metres along the stage, and so `near` to the camera where that isn't in the middle of it. */
+  follow: (x: number, near?: number) => void;
   /** Swaps them for a place's. */
   swap: (lamps: Lamps) => void;
   /** Stands them in front of men who face these ways. */
@@ -51,7 +51,10 @@ export function createLights(): Lights {
   return {
     key,
     rims,
-    follow: (x) => (key.position.x = at.x + wholeTexels(x, at, (2 * reach.value) / key.shadow.mapSize.x)),
+    follow: (x, near = 0) => {
+      key.position.x = at.x + wholeTexels(x, at, (2 * reach.value) / key.shadow.mapSize.x);
+      key.position.z = at.z + near;
+    },
     swap: ({ key: { width, ...sun }, rims: behind, shadowReach }) => {
       lampWidth.value = width;
       reach.value = shadowReach;
