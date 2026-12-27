@@ -42,6 +42,8 @@ const MAKES_WAY: Trunk = { gives: 1, goes: 1 };
 const STANDS_HIS_GROUND: Trunk = { gives: 0.15, goes: 1 };
 /** What a limb that lands a blow does then, next to whatever is in its way: that is swept aside. */
 const GOES_THROUGH = 0.2;
+/** A kick that lands with the leg still bent so far, in radians, got him from too near for it to open. */
+const TOO_NEAR_TO_OPEN = 1.9;
 /** What a man lands with who goes in with all of him. */
 const HIS_SHOULDER = /^clavicle/;
 
@@ -122,10 +124,12 @@ export class Touch {
     }
     this.ease(seconds);
     this.landed = each((corner) => this.whereItGot(this.landed[corner]));
+    for (const corner of CORNERS) this.both.bodies[corner].folded = this.staysFolded(corner);
     for (const corner of CORNERS) if (this.both.bodies[corner].isMoved) this.both.bodies[corner].show(this.men[corner].rig, this.men[corner].toStage);
   }
 
   private forget(): void {
+    for (const body of this.both.bodies) body.folded = null;
     [this.landed, this.coming] = [[null, null], [null, null]];
     this.seen = each((corner) => this.men[corner].taken);
   }
@@ -178,6 +182,21 @@ export class Touch {
     if (!landed || landed.letGoFor > 0 || landed.since < IS_STUCK.after || !this.men[landed.landing.hit.by].strikesWith) return landed;
     const { bodies } = this.both;
     return gapOf(landed.landing, bodies).length() > IS_STUCK.by ? { ...landed, landing: asFarAsItGot(landed.landing, this.men, bodies) } : landed;
+  }
+
+  /** The leg he has kicked with from too near, until he draws it back himself: there is no room for it to open in. */
+  private staysFolded(corner: Corner): TouchedBody['folded'] {
+    const { thrown, strikesWith } = this.men[corner];
+    const body = this.both.bodies[corner];
+    const foot = strikesWith?.find(({ bone }) => bone.startsWith('foot'))?.bone;
+    if (!foot || !thrown) return null;
+    const side = foot.at(-1) as Side;
+    const landed = this.landed[across(corner)];
+    if (landed?.since === 0) {
+      const { now } = body.bendOf(side);
+      return now > TOO_NEAR_TO_OPEN ? { side, by: now } : null;
+    }
+    return body.folded && (landed?.letGoFor === 0 || body.bendOf(side).posed < body.folded.by) ? body.folded : null;
   }
 
   /** Where that blow meets him, by how the fight will have both of them then. */
