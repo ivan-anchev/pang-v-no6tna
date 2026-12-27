@@ -1,3 +1,4 @@
+import { gunzip, gzip } from '../gzip.ts';
 import { readPack, writePack } from './pack-file.ts';
 
 /** An array of numbers cut down to 16 bits each: `least` is what 0 stands for, and `step` how much more every 1 is. */
@@ -18,17 +19,13 @@ const STRIDE = 3;
  * their array reaches: less than the width of a hair for a place on his clothes. Whole numbers come back as they were.
  */
 export async function writeSmallPack(data: unknown): Promise<Uint8Array<ArrayBuffer>> {
-  return through(new CompressionStream('gzip'), writePack(eachArray(data, shrink)));
+  return gzip(writePack(eachArray(data, shrink)));
 }
 
 /** Reads back what `writeSmallPack` was given. The caller knows what that was. */
 export async function readSmallPack<Data>(file: Uint8Array<ArrayBuffer>): Promise<Data> {
-  const pack = await through(new DecompressionStream('gzip'), file);
+  const pack = await gunzip(file);
   return grow(readPack(pack.buffer)) as Data;
-}
-
-async function through(stream: CompressionStream | DecompressionStream, bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 }
 
 function eachArray(value: unknown, change: (array: ArrayBufferView) => unknown): unknown {
