@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { CORNERS, isFromBelow, type Pair, type Presence } from '../../fight/presence';
+import { CORNERS, isFromBelow, type Height, type Pair, type Presence } from '../../fight/presence';
 import { Referee, type Hit } from '../../fight/referee';
 import type { Capsule } from '../../geometry/capsule';
 import type { Vec3 } from '../../geometry/sdf';
@@ -15,8 +15,8 @@ const FORESEES = { blow: 0.1, guard: 0.15 };
 /** How often to look on the way there, in seconds. */
 const LOOKS = 1 / 60;
 
-/** A fist or a shoe that lands on a head lands on his face: at least so much ahead of his ears, as a share of how far his nose is, unless it comes down on the top of his head, at least so high up. */
-const ON_HIS_FACE = { ahead: 0.42, unlessAbove: 0.8 };
+/** A fist or a shoe that lands on a head lands on his face: at least so much ahead of his ears, as a share of how far his nose is, or from the air on the front half of his skull, unless it comes down on the top of his head, at least so high up. */
+const ON_HIS_FACE = { ahead: 0.42, fromTheAir: 0.1, unlessAbove: 0.8 };
 /** An arm he has shut that a blow gets this near to by itself, in metres, is where it has to be. */
 const IS_THERE = 0.06;
 /** One that gets him on the arm is stopped by that. */
@@ -106,7 +106,7 @@ export function placeOf({ hit, left, onGuard }: Coming, men: Pair<Touchable>, bo
   const isOnHisHead = zone === 'head' || comesUp || (isFist && zone !== 'legs' && nearestOf([...parts, ...forearmBehind(parts[0]!, men[by].solid)], head, mine, his).apart < AT_HIS_HEAD);
   const { part, other } = isOnHisHead ? nearestOf(lands, head, mine, his) : pastHisArms(lands, men[on].partsIn(zone), mine, his);
   const met = meetingOf(mine.placed(part), his.placed(other));
-  const [at, out] = isOnHisHead ? onHisHead(comesUp ? UNDER_HIS_CHIN.clone() : onHisFace(met.onOther, his, head), his, head) : [met.onOther, met.way];
+  const [at, out] = isOnHisHead ? onHisHead(comesUp ? UNDER_HIS_CHIN.clone() : onHisFace(met.onOther, height, his, head), his, head) : [met.onOther, met.way];
   return landingAt({ part, other, at, out, met }, stops && !ON_AN_ARM.test(other.bone) ? stoppingArm(shutArms, his, at, out) : null);
 }
 
@@ -159,11 +159,12 @@ function pastHisArms(parts: readonly BodyPart[], struck: readonly BodyPart[], mi
 const middleOf = ({ from, to }: BodyPart): Vec3 => blend(from, to, 0.5);
 
 /** Which way from the middle of his skull his face is that is nearest to there, in the bind pose. */
-function onHisFace(at: Vector3, his: TouchedBody, [skull]: readonly BodyPart[]): Vector3 {
+function onHisFace(at: Vector3, height: Height, his: TouchedBody, [skull]: readonly BodyPart[]): Vector3 {
   const way = new Vector3(...his.spotAt('head', at).at).sub(new Vector3(...middleOf(skull!))).normalize();
-  if (way.z >= ON_HIS_FACE.ahead || way.y >= ON_HIS_FACE.unlessAbove) return way;
-  const rest = Math.sqrt((1 - ON_HIS_FACE.ahead ** 2) / Math.max(1e-6, way.x ** 2 + way.y ** 2));
-  return way.set(way.x * rest, way.y * rest, ON_HIS_FACE.ahead);
+  const ahead = height === 'flying' ? ON_HIS_FACE.fromTheAir : ON_HIS_FACE.ahead;
+  if (way.z >= ahead || way.y >= ON_HIS_FACE.unlessAbove) return way;
+  const rest = Math.sqrt((1 - ahead ** 2) / Math.max(1e-6, way.x ** 2 + way.y ** 2));
+  return way.set(way.x * rest, way.y * rest, ahead);
 }
 
 /** The place on his head that way from the middle of his skull, and which way is out of it. */
