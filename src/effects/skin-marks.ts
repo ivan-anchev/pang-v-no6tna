@@ -47,7 +47,7 @@ export class SkinMarks {
   private readonly skins: readonly Mesh[];
   private readonly random = createRandom(7);
 
-  constructor(private readonly fighter: Fighter) {
+  constructor(private readonly fighter: Pick<Fighter, 'object' | 'figure' | 'headSpace'>) {
     this.skins = skinsOf(fighter.object);
     const places = uniformArray<'vec4'>(this.shown, 'vec4');
     for (const material of new Set(this.skins.map((skin) => skin.material as MeshPhysicalNodeMaterial))) this.weather(material, places);

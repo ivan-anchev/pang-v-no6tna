@@ -22,7 +22,7 @@ const RUNS_INTO = 0.1;
 export class Scuffs {
   private readonly taken = uniform(new Vector3());
 
-  constructor(fighter: Fighter) {
+  constructor(fighter: Pick<Fighter, 'object'>) {
     for (const material of new Set(clothOf(fighter).map((garment) => garment.material))) {
       const plain = material.colorNode as Node<'vec4'>;
       material.colorNode = vec4(mix(plain.rgb, DUST, scuffed(this.taken)), plain.a);

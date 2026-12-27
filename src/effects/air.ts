@@ -1,6 +1,6 @@
 import { Group, Vector3, type Object3D } from 'three';
 import { createRandom } from '../geometry/noise';
-import type { Corner, Zone } from '../fight/presence';
+import type { Zone } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { Happening } from '../match/happenings';
 import { Bursts } from './bursts';
@@ -40,7 +40,7 @@ export class Air {
   }
 
   /** A blow has got to somebody. */
-  strike(news: Extract<Happening, { on: Corner }>, { wet, wears }: Struck): void {
+  strike(news: Extract<Happening, { what: 'landed' | 'guarded' | 'knocked-out' }>, { wet, wears }: Struck): void {
     if (news.what === 'guarded') this.bursts.guard(news, wears(news.zone));
     else this.bursts.land(news, news.what === 'landed' ? news.force : 'last', wet, wears(news.zone));
   }
