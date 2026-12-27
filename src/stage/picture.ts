@@ -69,6 +69,8 @@ export class Picture {
   private readonly settled: Settled;
   private readonly filming: readonly RTTNode[];
   private readonly sharpUpTo = uniform(1);
+  /** 0 right behind a cut. How things have moved since the picture before means nothing then, and would smear all of it. */
+  private readonly smears = uniform(1);
   private readonly focus = { distance: uniform(1), aperture: uniform(0), lens: uniform(1) };
   /** How large the picture is on the page. */
   private readonly size = new Vector2();
@@ -132,7 +134,7 @@ export class Picture {
     const inAir = (solid: Node<'vec4'>) => vec4(over(specks, over(air, solid.rgb)), 1);
     // What shines is so wide that nobody sees whether it is smeared.
     const glow = bloom(inAir(undeveloped(still)), GLOW.strength, GLOW.reach, GLOW.from);
-    const edged = rtt(smoothMovingEdges(develop(inAir(smear(still, movement, awayAt)).add(glow)), movement));
+    const edged = rtt(smoothMovingEdges(develop(inAir(smear(still, movement, awayAt, this.smears)).add(glow)), movement));
     this.pipeline.outputNode = grade(sharpened(edged, SHARPENING, RIM));
   }
 
@@ -243,6 +245,7 @@ export class Picture {
     // Depth is kept as the graphics card has it, which changes ever less the further off things are.
     this.settled.uncovered.value = (UNCOVERED * this.camera.near) / distance;
     this.sharpUpTo.value = distance + DEEP;
+    this.smears.value = moment === 'cut' ? 0 : 1;
     this.focus.distance.value = distance;
     this.focus.aperture.value = aperture;
     for (const each of this.filming) each.autoUpdate = aperture > 0;

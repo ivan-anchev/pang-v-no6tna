@@ -22,8 +22,8 @@ export class TitleFilm {
   private time = 0;
   private passed = 0;
 
-  /** `settle` puts everything they wear where they have just been put. */
-  constructor(readonly men: Pair<Contestant>, private readonly settle: () => void) {
+  /** `hasCut` hears of each cut, once both have been put where they stand in it. */
+  constructor(readonly men: Pair<Contestant>, private readonly hasCut: () => void) {
     this.witnesses = this.watched();
   }
 
@@ -87,7 +87,7 @@ export class TitleFilm {
       if (cut.smokes === corner) man.end('won');
     }
     this.witnesses = this.watched();
-    this.settle();
+    this.hasCut();
   }
 
   private watched(): Pair<Witness> {

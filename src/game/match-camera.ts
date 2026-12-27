@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { Bounds } from '../character';
 import { TOWARDS, type Facing } from '../character/facing';
-import type { Pair } from '../fight/presence';
+import type { Corner, Pair } from '../fight/presence';
 import { lerp } from '../geometry/sdf';
 import type { Filming } from '../stage/cameras';
 import { LaidOut } from '../match/laid-out';
@@ -97,6 +97,8 @@ export class MatchCamera {
   private ofFight: Shot;
   /** Where it was told to leave. */
   private left: Shot;
+  /** Whom it has to himself, as he shows himself before a match. */
+  private alone: Corner | null = null;
 
   /** A `calm` one is neither shoved nor leans in, for whoever wants less motion. */
   constructor(filming?: Filming, private readonly calm = false) {
@@ -127,8 +129,8 @@ export class MatchCamera {
     this.put(this.ofFight);
   }
 
-  /** Follows the fight for `seconds` of the clock on the wall. */
-  follow(men: Pair<Filmed>, match: MatchView, seconds: number): void {
+  /** Follows the fight for `seconds` of the clock on the wall. Returns whether it has cut, from one man who shows himself to the other or from him to the fight. */
+  follow(men: Pair<Filmed>, match: MatchView, seconds: number): boolean {
     const wanted = this.framing(men);
     this.distance.follow(wanted.distance, seconds);
     this.lift.follow(wanted.lift, seconds);
@@ -138,6 +140,9 @@ export class MatchCamera {
     this.both = match.phase.name === 'over' || match.phase.name === 'finished' ? this.makingRoom(aroundBoth(men), seconds) : null;
     this.ofFight = this.shotOf(men, match);
     this.put(this.ofFight);
+    const wasAlone = this.alone;
+    this.alone = match.phase.name === 'entering' ? match.phase.who : null;
+    return this.alone !== wasAlone;
   }
 
   /** Films something else than a fight. */
