@@ -10,8 +10,8 @@ import { meetingOf, type Meeting } from './apart';
 import type { Spot, TouchedBody } from './body';
 import { solidNow, type Touchable } from './touchable';
 
-/** How long before a blow lands he starts to bring it to where the other man will be, and how long before the other man brings an arm there if his guard is shut, in seconds. */
-const FORESEES = { blow: 0.1, guard: 0.15 };
+/** How long before a blow lands he starts to bring it to where the other man will be, and the other man the arm that stops it, in seconds. */
+const FORESEES = 0.15;
 /** How often to look on the way there, in seconds. */
 const LOOKS = 1 / 60;
 
@@ -59,10 +59,9 @@ export function foresee(men: Pair<Touchable>): [Coming | null, Coming | null] {
   const onTheirWay = CORNERS.filter((corner) => men[corner].thrown?.coming && !men[corner].thrown!.landed);
   if (onTheirWay.length === 0) return coming;
   const referee = new Referee();
-  const longest = men.some(({ shutArms }) => shutArms.length > 0) ? FORESEES.guard : FORESEES.blow;
   const presences = (ahead: number): Pair<Presence> => [men[0].foreseen(ahead, () => men[0].presence), men[1].foreseen(ahead, () => men[1].presence)];
   let were = presences(0);
-  for (let ahead = LOOKS; ahead < longest + LOOKS && onTheirWay.some((corner) => !coming[corner]); ahead += LOOKS) {
+  for (let ahead = LOOKS; ahead < FORESEES + LOOKS && onTheirWay.some((corner) => !coming[corner]); ahead += LOOKS) {
     const are = presences(ahead);
     const landing = referee.watch(were, are);
     for (const hit of landing?.hits ?? []) {
@@ -74,8 +73,8 @@ export function foresee(men: Pair<Touchable>): [Coming | null, Coming | null] {
 }
 
 /** How far a blow that lands in so many seconds has been brought to where it lands, from 0 to 1. */
-export const broughtBy = (left: number, how: keyof typeof FORESEES): number => {
-  const share = Math.max(0, 1 - left / FORESEES[how]);
+export const broughtBy = (left: number): number => {
+  const share = Math.max(0, 1 - left / FORESEES);
   return share * share * (3 - 2 * share);
 };
 

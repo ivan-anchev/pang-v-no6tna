@@ -1,71 +1,45 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { Capsule } from '../../geometry/capsule';
-import { clamp, smoothstep, type Vec3 } from '../../geometry/sdf';
+import { clamp, lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import type { BodyPart } from '../body/body-part';
+import { handsOf } from '../body/targets';
 import type { Rig } from '../rig/rig';
-import { BIND_JOINTS, PARENT_OF, SIDES, type BodyBone, type Side } from '../rig/skeleton';
+import { BIND_JOINTS, SIDES, type BodyBone, type Side } from '../rig/skeleton';
+import { BENDS, GIVES, IDENTITY, IN_HIS_TRUNK, angleAbout, canBend, canTurn, carrierOf, jointsOf, turnTo, type Joint } from './joints';
 
 /*
  * A man's joints on the stage, and how far each has been moved out of the pose he was put in. His bones keep their length, his elbows and
  * knees only bend the way they do, and a foot that stands stays where it stands: his hip and his knee make up for whatever the rest of him does.
  */
 
-/** How readily each joint gives, next to the others, and how far it may be turned out of the pose at the most, in radians. */
-const GIVES: Partial<Record<BodyBone, { by: number; most: number }>> = {
-  hips: { by: 0.05, most: 0.45 }, spine: { by: 0.06, most: 0.25 }, belly: { by: 0.06, most: 0.25 }, chest: { by: 0.06, most: 0.25 }, neck: { by: 0.5, most: 0.55 }, head: { by: 0.25, most: 0.45 },
-  clavicleL: { by: 0.05, most: 0.25 }, clavicleR: { by: 0.05, most: 0.25 }, upperArmL: { by: 1, most: 1.7 }, upperArmR: { by: 1, most: 1.7 }, handL: { by: 0.2, most: 0.5 }, handR: { by: 0.2, most: 0.5 },
-  thighL: { by: 1, most: 1.4 }, thighR: { by: 1, most: 1.4 }, footL: { by: 0.2, most: 0.5 }, footR: { by: 0.2, most: 0.5 },
-};
 /** The same for all of him going somewhere, in metres: level with the floor and up, while he stands and off his feet. */
 const GOES = { level: 0.14, up: 0.03, aloft: 0.5, most: 0.4 };
 
-/** The joints that only bend: how readily, and between which angles, in radians. */
-const BENDS: Partial<Record<BodyBone, { by: number; least: number; most: number }>> = {
-  forearmL: { by: 1.5, least: 0.09, most: 2.5 }, forearmR: { by: 1.5, least: 0.09, most: 2.5 }, shinL: { by: 1.5, least: 0.05, most: 2.45 }, shinR: { by: 1.5, least: 0.05, most: 2.45 },
-};
-/** Which way the lower half of an arm and of a leg goes as it bends, in the bind pose. */
-const FOLDS = { forearm: new Vector3(0, 0, 1), shin: new Vector3(0, 0, -1) };
-
-const IN_HIS_TRUNK = /^(hips|spine|belly|chest|clavicle)/;
-
 /** Up to one height off the floor the ball of a foot stands on it, and from the other on that foot goes with the rest of him, in metres. */
 const STANDS = { full: 0.03, none: 0.22 };
-/** No more than so much of that changes in a second, or he would jerk: radians for his trunk, his thighs, the rest of his limbs and what bends in them, and metres for all of him. */
-const CHANGES = { trunk: 8, thighs: 30, limbs: 34, bends: 34, goes: 4 };
+/** A foot that makes room does it no faster than this, in metres a second. */
+const STEPS_ASIDE = 0.5;
 /** A foot that stands doesn't slide, but it can stand a little further towards the camera or away from it, where the other man's is: how readily, and how far at the most, in metres. */
 const MAKES_ROOM = { by: 0.4, most: 0.09 };
+/** A foot that has yet to get to where it stands is this much further off the floor for every metre it is off that place, up to so many metres, and turns to stand from this high up. */
+const STEPS_DOWN = { slope: 0.5, most: 0.08, turns: 0.15 };
 /** How much of his leg he can stretch at the most. */
 const STRETCHES = 0.997;
 
-/** Every bone that carries something hard, each after what it hangs from. */
-const BONES = (Object.keys(PARENT_OF) as BodyBone[]).filter((bone) => bone !== 'paunch' && bone !== 'breast');
-/** What is soft goes with the bone it is on. */
-const carrierOf = (bone: BodyBone): BodyBone => (bone === 'paunch' ? 'belly' : bone === 'breast' ? 'chest' : bone);
-
-interface Joint {
-  bone: BodyBone;
-  hangsFrom: Joint | null;
-  /** From there, in the bind pose, as big as he is. */
-  offset: Vector3;
-  /** How the pose has it turned against that, and how much further it is turned here. */
-  posed: Quaternion;
-  turned: Quaternion;
-  /** The same in the last picture. */
-  wasTurned: Quaternion;
-  /** About what it bends, if it only does that, how far the pose has it bent, and how much further it is here, and was in the last picture. */
-  hinge: { axis: Vector3; posed: number; more: number; was: number } | null;
-  /** Where it is on the stage, and how it is turned there. */
-  at: Vector3;
-  faces: Quaternion;
-}
+/** The far end of a bone that nothing hangs on, in the bind pose: that is what goes furthest when it turns. */
+const TIPS: Partial<Record<BodyBone, Vec3>> = { head: [0, 1.86, 0.02], ...Object.fromEntries(handsOf().map(({ bone, to }) => [bone, to])) };
 
 /** How a foot stands: how firmly, from 0 to 1, where its ankle has to stay for that, and how it has to stay turned. */
 interface Standing {
   firmly: number;
+  /** Whether it has yet to get there. */
+  isOnItsWay: boolean;
   ankle: Vector3;
   turned: Quaternion;
   /** How far it makes room for the other man's, towards the camera, in metres. */
   aside: number;
+  /** The same in the last picture. */
+  was: number;
 }
 
 /** What a push at one place does to one joint: how far it turns it, or takes all of him, for every unit of it. */
@@ -91,33 +65,28 @@ export interface Spot {
 }
 
 export class TouchedBody {
-  private readonly joints = new Map<BodyBone, Joint>();
-  private readonly inOrder: readonly Joint[];
+  readonly joints: ReadonlyMap<BodyBone, Joint>;
+  readonly inOrder: readonly Joint[];
   private readonly standing: Record<Side, Standing> = { L: standingStill(), R: standingStill() };
   /** How far all of him has been moved, in metres on the stage. */
-  private readonly shift = new Vector3();
-  private readonly wasShifted = new Vector3();
+  readonly shift = new Vector3();
   /** How the space he moves about in is turned on the stage, and where the pose has his hips. */
-  private readonly heading = new Quaternion();
-  private readonly hips = new Vector3();
+  readonly heading = new Quaternion();
+  readonly hips = new Vector3();
   private readonly stature: number;
   private levers: Lever[] = [];
   /** An arm he goes in behind: it is as firm as his trunk. */
   braces: Side | null = null;
   /** A leg he doesn't get to open, how far it stays bent for that, in radians, and whether the pose has opened it by now. */
   folded: { side: Side; by: number; wouldBeOpen: boolean } | null = null;
+  /** How far a foot of his can have stepped aside since the last picture, in metres. */
+  private steps = 0;
   /** How far he is up on his toes, in radians that his heels are off the floor. */
   onHisToes = 0;
 
   constructor(rig: Rig) {
     this.stature = rig.stature;
-    for (const bone of BONES) {
-      const parent = PARENT_OF[bone];
-      const hangsFrom = parent ? this.joints.get(parent)! : null;
-      const offset = new Vector3(...BIND_JOINTS[bone]);
-      if (parent) offset.sub(new Vector3(...BIND_JOINTS[parent])).multiplyScalar(this.stature);
-      this.joints.set(bone, { bone, hangsFrom, offset, posed: new Quaternion(), turned: new Quaternion(), wasTurned: new Quaternion(), hinge: BENDS[bone] ? { axis: hingeOf(bone), posed: 0, more: 0, was: 0 } : null, at: new Vector3(), faces: new Quaternion() });
-    }
+    this.joints = jointsOf(rig.stature);
     this.inOrder = [...this.joints.values()];
   }
 
@@ -131,7 +100,7 @@ export class TouchedBody {
     this.heading.slerp(headingOf(toStage), share);
     this.hips.lerp(bones.hips.position.clone().applyMatrix4(toStage), share);
     for (const { bone, posed } of this.inOrder) posed.slerp(bones[bone].quaternion, share);
-    for (const { hinge, posed } of this.inOrder) if (hinge) hinge.posed = 2 * Math.atan2(new Vector3(posed.x, posed.y, posed.z).dot(hinge.axis), posed.w);
+    for (const { hinge, posed } of this.inOrder) if (hinge) hinge.posed = angleAbout(posed, hinge.axis);
     this.stand();
   }
 
@@ -147,7 +116,7 @@ export class TouchedBody {
     const shift = this.shift.clone();
     const asides = SIDES.map((side) => this.standing[side].aside);
     this.reset();
-    for (const side of SIDES) this.standing[side].firmly = 0;
+    for (const side of SIDES) Object.assign(this.standing[side], { firmly: 0, isOnItsWay: false });
     this.place();
     for (const side of SIDES) {
       const [foot, toes] = [this.joints.get(`foot${side}`)!, this.joints.get(`toes${side}`)!];
@@ -173,32 +142,59 @@ export class TouchedBody {
     }
   }
 
-  /** How far he is out of the pose now is how far he was in the last picture. */
-  remember(): void {
-    this.wasShifted.copy(this.shift);
-    for (const { turned, wasTurned, hinge } of this.inOrder) {
-      wasTurned.copy(turned);
-      if (hinge) hinge.was = hinge.more;
-    }
+  /** This is where his feet stand in a picture, and they step aside from there. */
+  standsThere(): void {
+    for (const side of SIDES) this.standing[side].was = this.standing[side].aside;
   }
 
-  /** Has none of how far he is out of the pose change faster than a body does in so many seconds. */
-  ease(seconds: number): void {
-    this.shift.sub(this.wasShifted).clampLength(0, CHANGES.goes * seconds).add(this.wasShifted);
-    for (const { bone, turned, wasTurned, hinge } of this.inOrder) {
-      const most = CHANGES[IN_HIS_TRUNK.test(bone) ? 'trunk' : bone.startsWith('thigh') ? 'thighs' : 'limbs'] * seconds;
-      turned.copy(wasTurned.rotateTowards(turned, most));
-      if (hinge) hinge.more = hinge.was + clamp(hinge.more - hinge.was, -CHANGES.bends * seconds, CHANGES.bends * seconds);
+  /** He has had so many seconds since then. */
+  hasHad(seconds: number): void {
+    this.steps = STEPS_ASIDE * seconds;
+  }
+
+  /** The foot of the leg that begins with that bone, if one does, isn't where it stands yet, until he is posed again: all the floor does is to stop it. */
+  liftFoot(bone: BodyBone): void {
+    for (const side of SIDES) if (bone === `thigh${side}`) this.standing[side].isOnItsWay = true;
+  }
+
+  /** Has a foot make so much more room, as far as it has got the time to. */
+  private stepAside(foot: Standing, by: number): void {
+    const { most } = MAKES_ROOM;
+    foot.aside = clamp(clamp(foot.aside + by, -most, most), foot.was - this.steps, foot.was + this.steps);
+  }
+
+  /** Whether it can make any more that way. */
+  private canStepAside({ aside, was }: Standing, way: number): boolean {
+    return way > 0 ? aside < Math.min(was + this.steps, MAKES_ROOM.most) - 1e-5 : aside > Math.max(was - this.steps, -MAKES_ROOM.most) + 1e-5;
+  }
+
+  /** Where a bone ends if nothing hangs on it, or else begins. */
+  endOf(bone: BodyBone): Vector3 {
+    return this.onStage(this.joints.get(bone)!, TIPS[bone] ?? BIND_JOINTS[bone]);
+  }
+
+  /** Has him as far out of his pose as he is there, `share` of the way. */
+  goTowards(there: TouchedBody, share: number): void {
+    this.shift.lerp(there.shift, share);
+    for (const side of SIDES) this.stepAside(this.standing[side], (there.standing[side].aside - this.standing[side].aside) * share);
+    for (const { bone, turned, hinge } of this.inOrder) {
+      const other = there.joints.get(bone)!;
+      turned.slerp(other.turned, share);
+      if (hinge) hinge.more = lerp(hinge.more, other.hinge!.more, share);
     }
-    // However fast the pose opens that leg, it is seen to stay as it is.
     this.stayFolded();
-    this.place();
+  }
+
+  takeAfter(other: TouchedBody): void {
+    this.folded = other.folded;
+    this.goTowards(other, 1);
+    for (const side of SIDES) [this.standing[side].was, this.standing[side].aside] = [other.standing[side].was, other.standing[side].aside];
   }
 
   /** Lets him go back towards the pose, `share` of the way. */
   relax(share: number): void {
     this.shift.multiplyScalar(1 - share);
-    for (const side of SIDES) this.standing[side].aside *= 1 - share;
+    for (const side of SIDES) this.stepAside(this.standing[side], -this.standing[side].aside * share);
     for (const { turned, hinge } of this.inOrder) {
       turned.slerp(IDENTITY, share);
       if (hinge) hinge.more *= 1 - share;
@@ -206,7 +202,8 @@ export class TouchedBody {
     this.stayFolded();
   }
 
-  private stayFolded(): void {
+  /** However far the pose opens that leg, it stays as it is. */
+  stayFolded(): void {
     if (!this.folded) return;
     const { side, by } = this.folded;
     const hinge = this.joints.get(`shin${side}`)!.hinge!;
@@ -214,7 +211,7 @@ export class TouchedBody {
   }
 
   /** How far a leg is bent, in radians, and how far the pose has it. */
-  bendOf(side: Side): { now: number; posed: number } {
+  legBend(side: Side): { now: number; posed: number } {
     const { posed, more } = this.joints.get(`shin${side}`)!.hinge!;
     return { now: posed + more, posed };
   }
@@ -239,11 +236,21 @@ export class TouchedBody {
 
   /** As firmly as that foot stands, its leg is bent so that it does. */
   private keepFootDown(side: Side): void {
-    const { firmly } = this.standing[side];
+    const { firmly, isOnItsWay } = this.standing[side];
     if (firmly === 0) return;
     const { ankle, turned } = this.onTiptoe(side);
+    const { at } = this.joints.get(`foot${side}`)!;
+    if (!isOnItsWay) return this.putFoot(side, ankle, turned, firmly);
+    // He steps there: it comes down on the place, and flat, and isn't dragged to it. High up nothing about it changes yet.
+    const up = Math.min(STEPS_DOWN.most, STEPS_DOWN.slope * Math.hypot(at.x - ankle.x, at.z - ankle.z));
+    const high = at.y - ankle.y;
+    if (high < Math.max(up, STEPS_DOWN.turns)) this.putFoot(side, at.clone().setY(Math.max(at.y, ankle.y + up)), turned, 1 - smoothstep(0, STEPS_DOWN.turns, high));
+  }
+
+  /** Bends his leg to have his foot there, and turned like that, by so much of the way. */
+  private putFoot(side: Side, ankle: Vector3, turned: Quaternion, share: number): void {
     const [thigh, shin, foot] = [this.joints.get(`thigh${side}`)!, this.joints.get(`shin${side}`)!, this.joints.get(`foot${side}`)!];
-    const wanted = foot.at.clone().lerp(ankle, firmly);
+    const wanted = foot.at.clone().lerp(ankle, share);
     const [upper, lower] = [shin.offset.length(), foot.offset.length()];
     const reach = wanted.clone().sub(thigh.at);
     const far = Math.min(reach.length(), (upper + lower) * STRETCHES);
@@ -258,7 +265,7 @@ export class TouchedBody {
     turnTo(shin.faces, foot.at.clone().sub(shin.at), hinge, end.clone().sub(knee), across);
     shin.at.copy(knee);
     foot.at.copy(end);
-    foot.faces.slerp(turned, firmly);
+    foot.faces.slerp(turned, share);
   }
 
   /** How that foot stands with its heel up: it turns about its ball. */
@@ -349,7 +356,7 @@ export class TouchedBody {
       }
     }
     const stands = /^(shin|foot|toes)/.test(bone) ? this.standing[bone.at(-1) as Side] : null;
-    if (stands) lever(stands, new Vector3(0, 0, way.z), MAKES_ROOM.by * stands.firmly * this.downTheLeg(bone.at(-1) as Side, at));
+    if (stands) lever(stands, new Vector3(0, 0, way.z), !this.canStepAside(stands, way.z) ? 0 : MAKES_ROOM.by * stands.firmly * this.downTheLeg(bone.at(-1) as Side, at));
     const { firmly } = this.standing.L.firmly > this.standing.R.firmly ? this.standing.L : this.standing.R;
     const [level, up] = [GOES.aloft + (GOES.level - GOES.aloft) * firmly, GOES.aloft + (GOES.up - GOES.aloft) * firmly];
     if (this.shift.length() >= GOES.most * trunk.goes && this.shift.dot(way) > 0) return gives;
@@ -379,7 +386,7 @@ export class TouchedBody {
     for (const { joint, by, gives } of this.levers) {
       const move = by.clone().multiplyScalar(units * gives);
       if (joint === 'all of him') this.shift.add(move).clampLength(0, GOES.most);
-      else if ('firmly' in joint) joint.aside = clamp(joint.aside + move.z, -MAKES_ROOM.most, MAKES_ROOM.most);
+      else if ('firmly' in joint) this.stepAside(joint, move.z);
       else if (joint.hinge) {
         const { most } = BENDS[joint.bone]!;
         const least = this.leastBent(joint);
@@ -423,21 +430,6 @@ export class TouchedBody {
   }
 }
 
-/** Whether a joint isn't bent as far as it goes already. */
-function canBend({ bone, hinge }: Joint, more: number, least: number): boolean {
-  const { most } = BENDS[bone]!;
-  const bent = hinge!.posed + hinge!.more;
-  return more > 0 ? bent < most - 1e-3 : bent > least + 1e-3;
-}
-
-/** Whether a joint isn't turned that way already by `share` of as far as it goes. */
-function canTurn({ bone, turned, faces }: Joint, by: Vector3, share: number): boolean {
-  const most = (GIVES[bone]?.most ?? 0) * share;
-  if (turned.angleTo(IDENTITY) < most - 1e-3) return true;
-  const out = new Vector3(turned.x, turned.y, turned.z).multiplyScalar(Math.sign(turned.w)).applyQuaternion(faces);
-  return out.dot(by) < 0;
-}
-
 /** How far from a joint the far end of what hangs on it can be, in metres. */
 const REACHES: Partial<Record<BodyBone, number>> = { hips: 0.9, spine: 0.7, belly: 0.6, chest: 0.6, upperArmL: 0.65, upperArmR: 0.65, forearmL: 0.35, forearmR: 0.35, thighL: 0.95, thighR: 0.95, shinL: 0.5, shinR: 0.5 };
 
@@ -447,26 +439,7 @@ const headingOf = (toStage: Matrix4): Quaternion => {
   return heading;
 };
 
-const standingStill = (): Standing => ({ firmly: 0, ankle: new Vector3(), turned: new Quaternion(), aside: 0 });
+const standingStill = (): Standing => ({ firmly: 0, isOnItsWay: false, ankle: new Vector3(), turned: new Quaternion(), aside: 0, was: 0 });
 
-const IDENTITY = new Quaternion();
 const TURN = new Quaternion();
 const BIND = Object.fromEntries((Object.keys(BIND_JOINTS) as BodyBone[]).map((bone) => [bone, new Vector3(...BIND_JOINTS[bone])])) as Record<BodyBone, Vector3>;
-
-/** The line a lower arm or a shin turns about: the rig folds them about the same one. */
-function hingeOf(bone: BodyBone): Vector3 {
-  const upper = PARENT_OF[bone]!;
-  const down = new Vector3(...BIND_JOINTS[bone]).sub(new Vector3(...BIND_JOINTS[upper])).normalize();
-  return down.cross(bone.startsWith('shin') ? FOLDS.shin : FOLDS.forearm).normalize();
-}
-
-/** Turns something that points one way, with its hinge along one line, to point another, with its hinge along another. */
-function turnTo(faces: Quaternion, pointed: Vector3, hinge: Vector3, points: Vector3, across: Vector3): void {
-  faces.premultiply(frameOf(points, across).multiply(frameOf(pointed, hinge).invert()));
-}
-
-function frameOf(points: Vector3, hinge: Vector3): Quaternion {
-  const ahead = points.clone().normalize();
-  const across = hinge.clone().addScaledVector(ahead, -hinge.dot(ahead)).normalize();
-  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(ahead, across, new Vector3().crossVectors(ahead, across)));
-}

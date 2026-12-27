@@ -16,15 +16,15 @@ import { FRAME, no6tna, xiaoPang, type Man } from './men';
 type Press = NonNullable<Plays['presses']>[number];
 type Held = Omit<Plays, 'presses'>;
 /** What somebody presses, each at its time in the round, and what he holds down meanwhile. */
-interface Script {
+export interface Script {
   presses?: Record<number, Press>;
   holds?: (time: number) => Held;
 }
 
-const playedFrom = ({ presses = {}, holds = () => ({}) }: Script) => playing((time) => ({ ...holds(time), presses: Object.entries(presses).filter(([at]) => isAt(time, Number(at))).map(([, press]) => press) }));
+export const playedFrom = ({ presses = {}, holds = () => ({}) }: Script) => playing((time) => ({ ...holds(time), presses: Object.entries(presses).filter(([at]) => isAt(time, Number(at))).map(([, press]) => press) }));
 
 /** When a blow is asked for, in seconds, and when the light one before it, for a man who is still bent from that. */
-const ASKED = 0.6;
+export const ASKED = 0.6;
 const BEFORE = 0.3;
 
 const towardsAt = (from: number, until: number) => (time: number): Held => (time >= from && time < until ? { walk: 'towards' } : {});
@@ -95,6 +95,8 @@ export interface Seen {
   /** Whether a fist that lands on a head is on his face or comes down on top of it. */
   onHisFace: boolean | null;
   deepest: Inside;
+  /** For how many pictures in a row they are too deep in each other at the most. */
+  tooDeepFor: number;
 }
 
 /** The two are apart once there is so much between them, in metres, in so many pictures one after the other. No blow is watched for longer than so many. */
@@ -104,7 +106,7 @@ const WATCHED = 60;
 const MEN = [xiaoPang, no6tna] as const;
 
 /** Some of him where a picture has it. */
-const shownOn = (man: Man, parts: readonly BodyPart[]): (Capsule & { bone: BodyBone })[] => parts.map(({ bone, from, to, fromRadius, toRadius }) => {
+export const shownOn = (man: Man, parts: readonly BodyPart[]): (Capsule & { bone: BodyBone })[] => parts.map(({ bone, from, to, fromRadius, toRadius }) => {
   const matrix = man.rig.carriedBy(bone).premultiply(man.toStage);
   const at = (point: Vec3): Vec3 => new Vector3(...point).applyMatrix4(matrix).toArray();
   return { bone, from: at(from), to: at(to), fromRadius, toRadius };
@@ -148,14 +150,17 @@ export function seenOf(scene: Scene, isRaw = false): Seen | null {
   const isFist = strikes[0]?.bone.startsWith('hand');
   const onHisFace = isFist && zone === 'head' && !guarded ? meetsHisFace(strikes[0]!, him) : null;
   let deepest: Inside = { deep: 0, mine: 'hips', his: 'hips', picture: 0 };
+  let [tooDeepFor, soFar] = [0, 0];
   for (let [picture, parted] = [0, 0]; picture < WATCHED && parted < PARTED.pictures; picture++) {
     const now = nearestOf(me, him);
     if (-now.apart > deepest.deep) deepest = { deep: -now.apart, mine: now.mine, his: now.his, picture };
+    soFar = -now.apart < CLOSE_ENOUGH ? 0 : soFar + 1;
+    tooDeepFor = Math.max(tooDeepFor, soFar);
     parted = now.apart > PARTED.by ? parted + 1 : 0;
     goOn();
   }
   stop();
-  return { zone, guarded, misses, onHisFace, deepest };
+  return { zone, guarded, misses, onHisFace, deepest, tooDeepFor };
 }
 
 function nearestOf(me: Man, him: Man): { apart: number; mine: BodyBone; his: BodyBone } {
