@@ -126,7 +126,8 @@ export const JACKET_DRAPES = {
   /** His hand on its way to the other man, who isn't there. */
   ...posedEitherWay('reachingForHim', turned(ONTO_HIS_BELLY.reaches)),
   /** Each by itself: his arms go so far from one to the next that a sleeve crushed in one would stay so in all that follow. */
-  ...posedEitherWay('takingHold', throwingHim(0)),
+  /** The other way round the cloth tears on top of the arm he holds on with, and hangs whole when it is left to blend. */
+  takingHoldFacingLeft: [throwingHim(0)('left')],
   ...posedEitherWay('pulling', throwingHim(PULLED / 3)),
   ...posedEitherWay('pulledHim', throwingHim(PULLED)),
   ...posedEitherWay('onHisBelly', throwingHim(ON_HIS_BELLY)),
