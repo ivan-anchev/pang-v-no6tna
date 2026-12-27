@@ -39,14 +39,15 @@ export class Sound {
   private readonly heardAside: Playing[] = [];
   private pace = 1;
 
-  private constructor(private readonly takes: Takes, private readonly loops: Loops, private readonly camera: Camera) {
-    for (const press of ['keydown', 'pointerdown', 'touchend'] as const) addEventListener(press, () => this.wake());
+  private constructor(private readonly takes: Takes, private readonly loops: Loops, private readonly camera: Camera, gone: AbortSignal) {
+    for (const press of ['keydown', 'pointerdown', 'touchend'] as const) addEventListener(press, () => this.wake(), { signal: gone });
+    gone.addEventListener('abort', () => this.fallSilent());
     document.addEventListener('visibilitychange', () => document.hidden ? this.playing?.context.suspend() : this.playing?.context.resume());
   }
 
-  /** Gets every sound ready, to be heard as from where `camera` is. */
-  static async load(camera: Camera): Promise<Sound> {
-    return new Sound(...(await Promise.all([Takes.load(), loadLoops()])), camera);
+  /** Gets every sound ready, to be heard as from where `camera` is, until the picture is `gone`. */
+  static async load(camera: Camera, gone: AbortSignal): Promise<Sound> {
+    return new Sound(...(await Promise.all([Takes.load(), loadLoops()])), camera, gone);
   }
 
   /** Whether it is on, and only the browser won't let it be heard before somebody presses a key. */
@@ -112,8 +113,9 @@ export class Sound {
     if (!this.playing) return null;
     const { desk, band } = this.playing;
     const take = this.takes.pick(cue.sound);
-    const side = cue.from === 'speakers' ? 0 : this.sideOf(cue.at);
-    const playing = desk.play(take, cue.from, { gain: share(cue.level), pitch: cue.from === 'speakers' ? 1 : cue.pitch * this.anyPitch(), side });
+    // What is nowhere on the stage is heard from the middle, and always as high as it is meant to be.
+    const [side, varies] = 'at' in cue ? [this.sideOf(cue.at), this.anyPitch()] : [0, 1];
+    const playing = desk.play(take, cue.from, { gain: share(cue.level), pitch: cue.pitch * varies, side });
     if (cue.ducks < 0) band.duck(cue.ducks);
     if (cue.from === 'stage' && cue.mouth !== undefined) this.says(cue.mouth, playing);
     return playing;
@@ -161,6 +163,12 @@ export class Sound {
     if (pace === this.pace) return;
     this.pace = pace;
     this.playing?.desk.runAt(pace);
+  }
+
+  /** For good: nothing wakes it any more. */
+  private fallSilent(): void {
+    this.playing?.context.close();
+    this.playing = null;
   }
 
   private wake(): void {

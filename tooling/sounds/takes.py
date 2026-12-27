@@ -157,3 +157,6 @@ TAKES['last-drops'] = {'peak': -13, 'layers': [each for start, lasts, level, lat
 TAKES['sigh-xiao-pang'] = {'peak': -11, 'layers': [dict(of='114725', start=0.86, lasts=2.2, level=0, above=95, below=5500, pitch=0.93, fade_in=0.03, fade_out=0.9)]}
 TAKES['sigh-no6tna'] = {'peak': -11, 'layers': [dict(of='334061', start=0.08, lasts=1.75, level=0, above=130, below=7000, pitch=1.05, fade_in=0.03, fade_out=0.6)]}
 TAKES['zip'] = {'peak': -12, 'layers': [dict(of='427903', start=1.68, lasts=0.27, level=0, above=600, below=9000, fade_in=0.01, fade_out=0.04)]}
+# The lettering of the secret, as dead serious as a film's: a letter is stamped down, low and dry, and a dot is the smallest tick.
+add('stamp', -5, [[weight(i, 0.16, 0, above=85, below=700, pitch=0.8), dict(of='389665', start=0.0, lasts=0.12, level=-2, above=90, below=1400, pitch=0.8), thump(i, 0.12, -3, above=110, below=1600, pitch=0.85), dict(of='207824', start=0.12, lasts=0.2, level=-9, above=55, below=120), fist(i, 0.04, -7, above=500, below=2600, pitch=0.8)] for i in range(3)], drive=1.3)
+add('tick', -24, [[dict(of='317851', start=start, lasts=0.03, level=0, above=900, below=5000, fade_in=0.001)] for start in [0.055, 1.055, 4.505]])

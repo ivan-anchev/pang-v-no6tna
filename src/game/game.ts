@@ -26,6 +26,7 @@ import { FirstScreen } from './screen/first-screen';
 import { endedScreen, onTheClock, onlineResultScreen, waitingScreen, waitsFor, type Ending, type Live, type Wants } from './screen/online-screens';
 import { pauseScreen, resultScreen, type Overlay } from './screen/overlays';
 import type { Screen } from './screen/screen';
+import { loadSpelling } from './screen/spelled-out';
 import type { Setup, SetupHere } from './setup';
 import { towerAt } from './title/cuts';
 import { Overture } from './title/overture';
@@ -103,8 +104,8 @@ export class Game {
     this.listen();
   }
 
-  /** Films the square as soon as that is there, and goes on from it once both men are as well. */
-  static async open(renderer: WebGPURenderer, screen: Screen): Promise<void> {
+  /** Films the square as soon as that is there, and goes on from it once both men are as well. Once the picture is `gone`, nothing is to be heard either. */
+  static async open(renderer: WebGPURenderer, screen: Screen, gone: AbortSignal): Promise<void> {
     const ready = new Readiness((share, step) => screen.showLoading(share, step));
     const place = await usualPlace(ROSTER.length).load();
     const standsStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,7 +115,7 @@ export class Game {
     const overture = new Overture(venue, camera, standsStill);
     renderer.setAnimationLoop((now) => overture.show(now));
     screen.liftStill();
-    const [arena, sound] = await Promise.all([Arena.open(renderer, venue, ready, standsStill), ready.once('sound', Sound.load(camera.camera))]);
+    const [arena, sound] = await Promise.all([Arena.open(renderer, venue, ready, standsStill), ready.once('sound', Sound.load(camera.camera, gone)), loadSpelling()]);
     overture.end();
     screen.explainHeadless(ROSTER.filter((_, i) => !arena.fighters[i as Corner].hasHead));
     const game = new Game(arena, venue, camera, screen, sound);

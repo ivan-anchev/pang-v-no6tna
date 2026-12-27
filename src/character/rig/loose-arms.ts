@@ -1,6 +1,7 @@
 import { Euler, Vector3 } from 'three';
 import { lerp, type Vec3 } from '../../geometry/sdf';
 import { bladeFollowing, pointArm } from './arm';
+import type { Side } from './skeleton';
 import type { Channel, Pose } from './pose';
 import { chestPlace } from './trunk';
 import { BIND_JOINTS } from './skeleton';
@@ -60,18 +61,74 @@ export function freeArmAt(pose: Pose, { shoulder, wrist, elbow, back }: FreeArm)
 }
 
 /** What the arm he guards with does, for his free one. */
-function guardingAsFree({ shoulderL, wristL, elbowL, backL }: Pose): Pick<Pose, 'shoulderR' | 'upperArmR' | 'forearmR' | 'handR'> {
-  const [wrist, pole, back] = [wristL, elbowL, backL].map((at) => new Vector3(...mirrored(new Vector3(...at)))) as [Vector3, Vector3, Vector3];
+function guardingAsFree(pose: Pose): Pick<Pose, 'shoulderR' | 'upperArmR' | 'forearmR' | 'handR'> {
+  const { upper, lower } = guardingReaches(pose);
+  const back = acrossFrom(pose.backL);
+  return onHisFreeSide(pose.shoulderL, { ...foldedLike(upper, lower, back.normalize()), handR: [0, 0, 0] });
+}
+
+/** Which way the arm he guards with points, as a right one. */
+function guardingReaches({ shoulderL, wristL, elbowL }: Pose): { upper: Vector3; lower: Vector3 } {
+  const [wrist, pole] = [acrossFrom(wristL), acrossFrom(elbowL)];
   const toWrist = wrist.sub(shoulderAt(shoulderL[0], shoulderL[1]));
   const reach = Math.min(toWrist.length(), (UPPER + LOWER) * 0.99);
   const direction = toWrist.normalize();
   const aside = pole.addScaledVector(direction, -pole.dot(direction)).normalize();
   const cos = (UPPER ** 2 + reach ** 2 - LOWER ** 2) / (2 * UPPER * reach);
   const upper = direction.clone().multiplyScalar(cos).addScaledVector(aside, Math.sqrt(1 - cos ** 2));
-  const lower = direction.multiplyScalar(reach).addScaledVector(upper, -UPPER).normalize();
-  const joints = { ...foldedLike(upper, lower, back.normalize()), handR: [0, 0, 0] satisfies Vec3 };
+  return { upper, lower: direction.multiplyScalar(reach).addScaledVector(upper, -UPPER).normalize() };
+}
+
+const acrossFrom = (at: Vec3) => new Vector3(...mirrored(new Vector3(...at)));
+
+/** The joints of his free arm with that shoulder raised and brought forward so far in all, however much of it the arm does itself. */
+function onHisFreeSide<Joints extends Pick<Pose, 'upperArmR' | 'forearmR' | 'handR'>>([raised, broughtForward]: Vec3, joints: Joints): Joints & Pick<Pose, 'shoulderR'> {
   const [raise, forward] = bladeFollowing(joints);
-  return { ...joints, shoulderR: [shoulderL[0] - raise, shoulderL[1] - forward, 0] };
+  return { ...joints, shoulderR: [raised - raise, broughtForward - forward, 0] };
+}
+
+/** One of his arms by which way each part of it points, as his chest sees it and the same for either: x out to that side of him, y up and z ahead. */
+export interface Arm {
+  /** [raise, bring forward, unused] of its shoulder. */
+  shoulder: Vec3;
+  upper: Vec3;
+  lower: Vec3;
+  /** From the wrist to the knuckles, and from the palm to the back of the hand. */
+  knuckles: Vec3;
+  back: Vec3;
+}
+export type Arms = Record<Side, Arm>;
+
+/** Both arms of `pose`, whose guarding hand is where his chest sees it. */
+export function armsOf(pose: Pose): Arms {
+  const free = pointArm(pose);
+  const [raise, forward] = bladeFollowing(pose);
+  const guarding = guardingReaches(pose);
+  return {
+    L: { shoulder: pose.shoulderL, upper: mirrored(guarding.upper), lower: mirrored(guarding.lower), knuckles: pose.knucklesL, back: pose.backL },
+    R: { shoulder: [pose.shoulderR[0] + raise, pose.shoulderR[1] + forward, 0], upper: mirrored(free.upper), lower: mirrored(free.lower), knuckles: mirrored(free.knuckles), back: mirrored(free.back) },
+  };
+}
+
+/** `pose` with those arms on it, its guarding hand where his chest sees it. */
+export function withArms(pose: Pose, { L, R }: Arms): Pose {
+  const [upperL, lowerL] = [L.upper, L.lower].map((way) => new Vector3(...way).normalize()) as [Vector3, Vector3];
+  const wrist = new Vector3(...mirrored(shoulderAt(L.shoulder[0], L.shoulder[1]))).addScaledVector(upperL, UPPER).addScaledVector(lowerL, LOWER);
+  return {
+    ...pose, shoulderL: L.shoulder, wristL: wrist.toArray(), elbowL: upperL.sub(lowerL).toArray(), knucklesL: L.knuckles, backL: L.back,
+    ...onHisFreeSide(R.shoulder, jointsPointing(R)),
+  };
+}
+
+/** The joint angles of his free arm for its parts to point those ways. */
+function jointsPointing(arm: Arm): Pick<Pose, 'upperArmR' | 'forearmR' | 'handR'> {
+  const [upper, lower, knuckles, back] = [arm.upper, arm.lower, arm.knuckles, arm.back].map((way) => acrossFrom(way).normalize()) as [Vector3, Vector3, Vector3, Vector3];
+  // His thumb is square to the forearm, whichever way the hand bends from there.
+  const across = new Vector3().crossVectors(back, knuckles);
+  const thumb = across.addScaledVector(lower, -lower.dot(across)).normalize();
+  const backOfWrist = new Vector3().crossVectors(lower, thumb);
+  const ahead = knuckles.dot(lower);
+  return { ...foldedLike(upper, lower, backOfWrist), handR: [Math.atan2(knuckles.dot(backOfWrist), ahead), Math.atan2(knuckles.dot(thumb), ahead), 0] };
 }
 
 /** The joint angles of a right arm whose parts point these ways: `pointArm` the other way round. */

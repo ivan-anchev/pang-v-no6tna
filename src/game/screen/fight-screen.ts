@@ -11,6 +11,7 @@ import type { Setup } from '../setup';
 import { element, say } from './element';
 import { Markers } from './markers';
 import { NameCard } from './name-card';
+import { SpelledOut } from './spelled-out';
 
 /** How long what a blow took off stays to be seen after the last one, and how fast it goes then, in health a second. */
 const TAKEN = { stays: 0.55, goes: 60 };
@@ -47,13 +48,14 @@ export class FightScreen {
   private readonly laidOut = new LaidOut();
   private readonly markers: Markers;
   private readonly nameCard: NameCard;
+  private readonly spelledOut = new SpelledOut();
 
   constructor(private readonly men: Pair<Contender>, setup: Setup, camera: PerspectiveCamera) {
     [this.markers, this.nameCard] = [new Markers(men, setup, camera), new NameCard(men, setup)];
     const [one, other] = [this.side(0), this.side(1)];
     this.sides = [one, other];
     this.call.setAttribute('role', 'status');
-    this.node = element('div', 'fight', element('div', 'scrim'), element('div', 'top', one.bar, this.clock, other.bar), one.counter, other.counter, one.hits, other.hits, this.markers.node, this.nameCard.node, this.call);
+    this.node = element('div', 'fight', element('div', 'scrim'), element('div', 'top', one.bar, this.clock, other.bar), one.counter, other.counter, one.hits, other.hits, this.markers.node, this.nameCard.node, this.spelledOut.node, this.call);
   }
 
   /** `seconds` on the clock on the wall since it was last shown. */
@@ -61,6 +63,7 @@ export class FightScreen {
     this.node.classList.toggle('before', match.phase.name === 'entering');
     this.markers.show(match);
     this.nameCard.show(match);
+    this.spelledOut.show(match.breather);
     say(this.clock, String(Math.ceil(match.clock)));
     this.markCounters(match);
     for (const corner of CORNERS) {
