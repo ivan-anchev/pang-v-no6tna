@@ -53,7 +53,7 @@ export function heavilyUp(lasts: number, travel: number, further: number): Move 
   const keys: readonly Key[] = [
     // His weight gets there after his back: belly and chest give under it, and come up again.
     { time: 0.05, pose: { hips: at(0, LIES.high - 0.012, -LIES.behind), torsoTurn: [-0.16, 0, 0], neckTurn: [-0.1, 0.18, 0.05], headTurn: [-0.1, 0.16, 0], mouth: [0, 1, 0.3] } },
-    { time: 0.095, pose: { hips: at(0, LIES.high + 0.005, -LIES.behind), torsoTurn: [-0.05, 0, 0] } },
+    { time: 0.095, pose: { hips: at(0, LIES.high + 0.002, -LIES.behind), torsoTurn: [-0.07, 0, 0] } },
     { time: LIES_STILL, pose: { ...sprawled, hips: flat.hips, torsoTurn: [-0.1, 0, 0], neckTurn: [-0.1, 0.24, 0.06], headTurn: [-0.08, 0.2, 0], face: [0.8, 0.9, 0], mouth: [0, 0.6, 0], kick: [1, 1, 1] } },
     // Chin on his chest, and over onto his side, one knee drawn up.
     { time: 0.32, pose: { hips: at(-0.06, 0.2, -0.57), torsoTurn: [0.3, -0.22, -0.05], neckTurn: [0.3, -0.05, 0], headTurn: [0.15, -0.1, 0], footL: at(lx + 0.02, 0.09, 0.2), footTurnL: [0.1, -0.1, 0.1], footR: at(-0.2, 0.12, 0.1), footTurnR: [0.5, -0.7, -0.9], face: [1.2, 0.5, 0] } },
