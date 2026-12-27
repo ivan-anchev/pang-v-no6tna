@@ -15,6 +15,8 @@ const BODY: Counts = { off: 0.12, on: 0.045 };
 /** How hard he has to be blowing or pulling for it to be seen, from 0 to 1. */
 const BLOWS = 0.15;
 const DRAWS = 0.5;
+/** From how fast on a man on the floor slides, in metres a second, how often that is told, in seconds, and what of him does. */
+const SCRAPES = { from: 0.8, every: 1 / 30, zones: new Set<Zone>(['chest', 'belly']) };
 
 /** Watches one man from step to step, and says what he does that can be heard or felt. */
 export class Witness {
@@ -22,6 +24,7 @@ export class Witness {
   private readonly parts = Object.fromEntries(ZONES.map((zone) => [zone, new Touchdown(BODY)])) as Record<Zone, Touchdown>;
   /** All of him, as he comes down from a jump. */
   private readonly plunge = new Plunge();
+  private readonly slides = new Slide();
   private flown: number | null = null;
   private isUp = false;
   private isDown = false;
@@ -41,8 +44,8 @@ export class Witness {
     const { thrown } = this.man;
     if (!thrown?.flies || thrown.id === this.flown) return [];
     this.flown = thrown.id;
-    const { force, height, with: limb } = thrown;
-    return [{ what: 'thrown', by: this.by, at: this.man.presence.strike!.shapes.at(-1)!.to, force, height, with: limb, charged: this.charging.charge !== null }];
+    const { force, height, with: limb, special } = thrown;
+    return [{ what: 'thrown', by: this.by, at: this.man.presence.strike!.shapes.at(-1)!.to, force, height, with: limb, special, charged: this.charging.charge !== null }];
   }
 
   private reaches(): News[] {
@@ -74,12 +77,23 @@ export class Witness {
 
   private falls(seconds: number): News[] {
     const lowest = this.lowest();
-    if (!this.isDown) for (const { zone, height } of lowest) this.parts[zone].settle(height);
+    if (!this.isDown) {
+      for (const { zone, height } of lowest) this.parts[zone].settle(height);
+      this.slides.settle(this.man.whereIs('hips')[0]);
+    }
     [this.isDown, this.isUp] = [true, false];
-    return lowest.flatMap(({ zone, height, at }): News[] => {
+    const hits = lowest.flatMap(({ zone, height, at }): News[] => {
       const speed = this.parts[zone].watch(height, seconds);
       return speed === null ? [] : [{ what: 'hit-the-floor', by: this.by, zone, at, speed }];
     });
+    return [...hits, ...this.scrapes(lowest, seconds)];
+  }
+
+  /** All of him slides that is on the floor, so it takes no more than one place to know how fast. */
+  private scrapes(lowest: ReturnType<Witness['lowest']>, seconds: number): News[] {
+    const speed = this.slides.watch(this.man.whereIs('hips')[0], seconds);
+    if (speed === null) return [];
+    return lowest.flatMap(({ zone, at }): News[] => (SCRAPES.zones.has(zone) && !this.parts[zone].isOff ? [{ what: 'scraped', by: this.by, zone, at, speed }] : []));
   }
 
   /** The lowest point of each part of him. */
@@ -123,6 +137,26 @@ class Plunge {
     const falling = (this.was - height) / seconds;
     this.fastest = falling < 0 ? 0 : Math.max(this.fastest, falling);
     this.was = height;
+  }
+}
+
+/** How fast someone goes along the floor, asked every so often. */
+class Slide {
+  private was = 0;
+  private since = 0;
+
+  /** He has only just come down there. */
+  settle(along: number): void {
+    [this.was, this.since] = [along, 0];
+  }
+
+  /** Returns how fast he has gone, if it is time to tell and fast enough to. */
+  watch(along: number, seconds: number): number | null {
+    this.since += seconds;
+    if (this.since < SCRAPES.every) return null;
+    const speed = Math.abs(along - this.was) / this.since;
+    this.settle(along);
+    return speed > SCRAPES.from ? speed : null;
   }
 }
 

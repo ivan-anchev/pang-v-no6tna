@@ -20,6 +20,8 @@ const TURNS = 0.35;
 /** How long his back takes to follow his seat to the floor, and how long he takes from there to his guard, in seconds. */
 const BACK_FOLLOWS = 0.07;
 export const RISES_AFTER = 1.04;
+/** How long he lies flat before he starts to get up, in seconds. */
+export const LIES_FOR = 0.29;
 /** How long before that he is up on his feet again. */
 const STEADIES = 0.1;
 /** For how long he is down if his back hits the floor by then. */
@@ -44,7 +46,7 @@ export function liesAndGetsUp(down: number, travel: number, turned: number): Key
     { time: down + 0.1, pose: { neckTurn: [-0.13, 0.05, 0], headTurn: [-0.1, 0.06, 0] } },
     { time: down + 0.16, pose: { footL: [lx, ly, lz + travel], footR: [rx, ry, rz + travel], footTurnL: [0, footTurnL[1], 0.1], footTurnR: [0.1, -0.5, -0.1], kick: [0, 0, 1] } },
     { time: down + 0.18, pose: { ...rests, neckTurn: [-0.12, 0.08, 0], headTurn: [-0.1, 0.1, 0], upperArmR: [-0.18, -0.66, 0.3], forearmR: [0.35, 0.4, 0], face: [0.7, 0.9, 0], mouth: [0, 0.5, 0] } },
-    { time: down + 0.29, pose: { ...rests, ...HANGING, neckTurn: [-0.1, 0.1, 0], headTurn: [-0.08, 0.08, 0], upperArmR: [-0.2, -0.75, 0.25], face: [0.7, 0.6, 0] } },
+    { time: down + LIES_FOR, pose: { ...rests, ...HANGING, neckTurn: [-0.1, 0.1, 0], headTurn: [-0.08, 0.08, 0], upperArmR: [-0.2, -0.75, 0.25], face: [0.7, 0.6, 0] } },
     // Chin on his chest, over onto his elbow, and up he sits.
     { time: down + 0.42, pose: { hips: add(lyingAt(travel, turned, HIPS.sitting), [-0.02, -0.02, 0]), hipsTurn: [-1.12, turned * 0.8 - 0.3, 0.15], torsoTurn: [0.3, -0.2, 0.15], neckTurn: [0.3, 0.2, -0.05], headTurn: [0.2, 0.2, 0], shoulderR: [0.1, -0.05, 0], upperArmR: [-0.27, -0.7, -1.01], forearmR: [1.12, 0.93, 0], handR: [0.2, 0, 0], openR: [0.6, 0, 1], face: [1.1, 0.4, 0] } },
     // His palm goes flat on the floor beside him, and stays there while he lifts all of himself off it.

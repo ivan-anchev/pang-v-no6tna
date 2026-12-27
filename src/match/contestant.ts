@@ -3,12 +3,15 @@ import type { Facing, Foot } from '../character/facing';
 import type { Bearings } from '../character/motion/legs';
 import type { Ending } from '../character/motion/move-set';
 import type { Combatant } from '../fight/exchange';
-import type { Force, Height, Weight } from '../fight/presence';
+import type { Force, Height, Limb, SpecialName, Weight } from '../fight/presence';
 import type { Holdable } from '../character/holdable';
 import type { Vec3 } from '../geometry/sdf';
 
 /** Everything a player can press, by what it does. */
-export type Press = 'light' | 'heavy' | 'trick' | 'jump' | 'leap';
+export type Press = 'light' | 'heavy' | 'trick' | 'jump' | 'special';
+
+/** What a man hears of it: which way he goes with the blow or the leap only he has. */
+export type Asked = Exclude<Press, 'special'> | 'special-up' | 'special-ahead' | Dash | 'grab';
 
 /** A burst one way along the stage, as the camera sees it. */
 export type Dash = 'dash-left' | 'dash-right';
@@ -61,8 +64,8 @@ export interface Contestant extends Combatant, Holdable {
   readonly landsAt: number | null;
   /** How far up the jump he is in takes him, in metres, from when he sets off until he lands: 0 on the floor. */
   readonly risesTo: number;
-  /** The blow he is throwing, what with, whether it can still land, and whether it is on its way out, whether it is the last of his string, whether it has landed, and how far off the other man has to be for it to have room, in metres. Its `id` tells it from the next. */
-  readonly thrown: { id: number; force: Force; height: Height; with: 'fist' | 'leg'; coming: boolean; flies: boolean; endsString: boolean; landed: boolean; needs: number } | null;
+  /** The blow he is throwing, what with, which of those only he has it is, whether the next one he takes in it doesn't stop him, whether it can still land, and whether it is on its way out, whether it is the last of his string, whether it has landed, and how far off the other man has to be for it to have room, in metres. Its `id` tells it from the next. */
+  readonly thrown: { id: number; force: Force; height: Height; with: Limb; special: SpecialName | null; shrugsOff: boolean; coming: boolean; flies: boolean; endsString: boolean; landed: boolean; needs: number } | null;
   /** What his legs and his hands are busy with. */
   readonly doing: { legs: string; hands: string };
   /** How far above where he stands in his guard he is, in metres; negative when he is down. */
@@ -88,7 +91,7 @@ export interface Contestant extends Combatant, Holdable {
   shoveOff: (metres: number) => void;
   beShovedOff: (metres: number) => void;
   takePlace: (place: number, facing: Facing) => void;
-  press: (press: Press | Dash | 'grab') => void;
+  press: (press: Asked) => void;
   /** Lets go of the smoke he is having or is about to have, with nothing gained by it. */
   dropTrick: () => void;
   steer: (held: Held) => void;

@@ -4,7 +4,7 @@ import { CORNERS, across, type Corner } from '../fight/presence';
 import { Computer } from '../match/computer';
 import type { Match } from '../match/match';
 import { BREATHER, FULL_HEALTH, STEP } from '../match/rules';
-import { MEN, isAt, letPass, matchOf, nobody, playing, skipTo, toRound, until } from './matches';
+import { MEN, isAt, letPass, matchOf, nobody, playing, skipTo, toRound, until, type Plays } from './matches';
 
 const TEMPERS = [PATIENT, CHEEKY] as const;
 const BOTH = Object.entries(MEN) as [keyof typeof MEN, Corner][];
@@ -46,6 +46,47 @@ describe.each(BOTH)('a breather for %s', (_, corner) => {
     letPass(match, BREATHER.lasts + 3);
     expect(match.charged).toEqual([null, null]);
     for (const what of ['smoked', 'drew', 'charged']) expect(news(match, what)).toEqual([]);
+  });
+
+  it('leaves him the smoke he has for his next blow, for as long as he had it', () => {
+    const match = matchOf(corner, asking(3, (time) => (isAt(time, 0.1) ? { presses: ['trick'] } : isAt(time, 3 + SOON) ? { presses: ['heavy'] } : undefined)));
+    toRound(match, corner, { apart: 1.4 });
+    until(match, () => match.breather !== null, 4);
+    const { left } = match.charged[corner]!;
+    expect(left).toBeGreaterThan(0);
+    until(match, () => match.breather === null, BREATHER.lasts + BREATHER.faces + 0.1);
+    expect(match.charged[corner]!.left).toBe(left);
+    expect(news(match, 'charge-lost')).toEqual([]);
+    until(match, () => match.blows.length > 0, 2);
+    expect(match.blows[0]).toMatchObject({ by: corner, charged: true });
+  });
+
+  /** What takes all of a man, or of both, and in which of its seconds one of them asks. */
+  describe.each([
+    { what: 'a throw, and the stagger after it', plays: { presses: ['light', 'heavy'] }, takes: 4.2 },
+    { what: 'the special he goes ahead with', plays: { walk: 'towards', presses: ['special'] }, takes: 1.6 },
+    { what: 'the special he goes up with', plays: { presses: ['special'] }, takes: 1.6 },
+  ] satisfies { what: string; plays: Plays; takes: number }[])('never comes in the middle of $what', ({ plays, takes }) => {
+    it.each(['him', 'the other man'])('for %s', (who) => {
+      let begun = 0;
+      for (let after = 0.1; after < takes; after += 0.35) {
+        const asks = (time: number): Plays | undefined => (isAt(time, 0.3 + after) ? { presses: ['trick', 'breather'] } : undefined);
+        const goes = (time: number): Plays | undefined => (isAt(time, 0.3) ? plays : who === 'him' ? asks(time) : undefined);
+        const match = matchOf(corner, playing(goes), who === 'him' ? nobody : playing(asks));
+        toRound(match, corner, { apart: 1.1 });
+        for (let left = (takes + 1.5) / STEP; left > 0 && !match.breather; left--) match.step();
+        expect(match.happenings.some((happening) => (happening.what === 'grabbed' || happening.what === 'thrown') && happening.by === corner)).toBe(true);
+        if (!match.breather) continue;
+        begun++;
+        for (const { isFree, isDown, isAloft, rise, doing } of match.men) expect({ isFree, isDown, isAloft, legs: doing.legs, hands: doing.hands, isLow: rise < -0.1 }).toEqual({ isFree: true, isDown: false, isAloft: false, legs: 'stand', hands: 'guard', isLow: false });
+        const before = stateOf(match);
+        letPass(match, BREATHER.skippedFrom + STEP);
+        match.cutBreatherShort();
+        letPass(match, BREATHER.faces / 2);
+        expect(stateOf(match)).toEqual(before);
+      }
+      expect(begun).toBeGreaterThan(0);
+    });
   });
 
   it('lets no blow land that is asked for meanwhile, by either', () => {

@@ -6,7 +6,7 @@ export const drawsOn = ({ stickToLips: [atHisLips], mouth: [closed] }: Pose): nu
 
 /** The smoke he has in him. A blow can knock the breath out of him at any time, but smoke only comes out if he has drawn some, and once. */
 export class Lungs {
-  /** How hard he blows out smoke, from 0 to 1. */
+  /** How hard he blows out smoke, from 0 to 1, or as much more as it is thicker than usual. */
   blows = 0;
   private hasSmoke = false;
 

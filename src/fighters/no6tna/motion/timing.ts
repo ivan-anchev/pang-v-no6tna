@@ -1,5 +1,6 @@
 import type { Weight } from '../../../fight/presence';
 import type { Tempo } from '../../../character/motion/pace';
+import type { SpecialTempo } from '../../../character/motion/special';
 
 /*
  * How quick No6tna is with everything he throws, and how he jumps. Times are in seconds from the press: `lands` is when a blow gets there,
@@ -27,6 +28,12 @@ export const SWEEP: Tempo = {
 
 /** Kept out in front of him in the air: the last he can start it before he lands is `airTime`. */
 export const FLYING_KICK = { lands: 0.17, leaves: 0.33, over: 0.57, airTime: 0.22 };
+
+/** Straight up under a man who comes down on him: he is there almost at once, and for the rest of it anybody can have him. */
+export const RISING_KNEE: SpecialTempo = { lands: 0.1, pace: [[0, 0], [0.1, 0.1], [0.8, 0.8]], goes: 0.2, strikesFrom: 1.02 };
+
+/** One long, low step and the sole of his foot into the other man's belly. */
+export const LUNGING_KICK: SpecialTempo = { lands: 0.3, pace: [[0, 0], [0.3, 0.3], [0.75, 0.75]], goes: 0.7, strikesFrom: 1.2 };
 
 /** A jump: when he is deepest in his knees, off the floor and down again, how high it takes his hips, and how far with a walk key held, in metres. */
 export const JUMP = { dipped: 0.028, leaves: 0.067, touches: 0.667, rises: 0.8, forward: 1.8, back: -1.5 };

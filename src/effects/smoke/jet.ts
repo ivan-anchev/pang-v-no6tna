@@ -31,6 +31,9 @@ interface Blow {
   stretch: number;
 }
 
+/** How much smoke there is in a breath, from 0 to 1 or more if it is thicker than usual, and how wide it opens, as a share of what is usual. */
+export interface Puffed { strength: number; wide: number }
+
 /** What leaves his lips at one moment. */
 export interface Mouthful {
   lips: Vector3;
@@ -70,15 +73,15 @@ export class Jet {
   /** The breath he is letting out. */
   private blow: Blow | null = null;
 
-  /** What is breathed out in so many `seconds`: `velocity` is how it leaves the lips, and `strength` how much of it there is. Both ends of where the lips were are told, or it would come in steps. */
-  breathe(seconds: number, [before, now]: readonly [Vector3, Vector3], velocity: Vector3, strength: number): Mouthful[] {
+  /** What is breathed out in so many `seconds`: `velocity` is how it leaves the lips. Both ends of where the lips were are told, or it would come in steps. */
+  breathe(seconds: number, [before, now]: readonly [Vector3, Vector3], velocity: Vector3, { strength, wide }: Puffed): Mouthful[] {
     const mouthfuls: Mouthful[] = [];
     this.due += seconds * PER_SECOND;
     for (; this.due >= 1; this.due--) {
       const ago = Math.min(1, (this.due - 1) / (seconds * PER_SECOND));
       const isFirst = !this.blow;
       this.blow ??= this.anotherBlow();
-      mouthfuls.push(mouthfulOf(this.blow, now.clone().lerp(before, ago), velocity, isFirst ? 0 : strength, this.clock - ago * seconds));
+      mouthfuls.push(mouthfulOf({ ...this.blow, opens: this.blow.opens * wide }, now.clone().lerp(before, ago), velocity, isFirst ? 0 : strength, this.clock - ago * seconds));
     }
     return mouthfuls;
   }

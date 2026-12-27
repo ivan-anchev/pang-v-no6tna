@@ -6,13 +6,16 @@ import { no6tna, standUp, xiaoPang, type Man } from '../../fighters/men';
 import { slides } from '../../fighters/soles';
 import { CORNERS, across, type Corner } from '../../fight/presence';
 import type { Vec3 } from '../../geometry/sdf';
-import { BREATHER } from '../../match/rules';
+import { FLOOR_LIMIT } from '../../character/motion/legs';
+import { BREATHER, FURTHEST_APART } from '../../match/rules';
 import { PILLAR, lieOfTheWay } from '../../stage/kostnitsa/pillar';
 import type { Shot } from '../shot';
 import { BreatherScene } from '.';
 
 const FRAME = 1 / 60;
 const MEN = [xiaoPang, no6tna] as const;
+/** The fight is filmed from in front of the middle between them, and from further off the further apart they are. */
+const sideOf = ({ apart, middle }: Places): Shot => ({ ...SIDE, from: new Vector3(middle, 0.95, apart > 2 ? 6.9 : 5.6), at: new Vector3(middle, 1.15, 0) });
 const SIDE: Shot = { from: new Vector3(0, 0.95, 5.6), at: new Vector3(0, 1.15, 0), lens: 32, aperture: 0 };
 /** Where a place fixed to a bone is seen on the stage. Off his place in the fight, that is wherever he is shown. */
 function seenAt(man: Man, bone: BodyBone, at: Vec3): Vec3 {
@@ -27,6 +30,8 @@ const ballSeen = (man: Man, side: Side): Vec3 => seenAt(man, `toes${side}`, [BIN
 const CREEPS = { running: 0.03, waiting: 0.008 };
 /** Nothing about a man who jogs goes faster than this, in metres a second: his foot on its way forward does. */
 const FASTEST = 10;
+/** From the far end of the stage he has further to go in the same time. */
+const FASTEST_FROM_AFAR = 12;
 
 const PARTS = ['front', 'back', 'hips', 'lips', 'free-hand'] as const;
 const placesOf = (corner: Corner): Vec3[] => PARTS.map((part) => MEN[corner].whereIs(part));
@@ -44,14 +49,25 @@ function placeIn({ from, at, lens }: Shot, place: Vec3): Vector3 {
 /** Every man who can walk off, whichever side of the other he is on. */
 const EACH = CORNERS.flatMap((by) => FACINGS.map((facing) => ({ name: MEN[by].name, by, facing })));
 
+/** Where the two stand as it begins: how far apart, and where the middle between them is along the stage, in metres. */
+interface Places {
+  apart: number;
+  middle: number;
+}
+const IN_THE_MIDDLE: Places = { apart: 1.5, middle: 0 };
+/** Where a throw can leave them: a man who slides on from one is a long way off, or up against the end of the stage. */
+const AFTER_A_THROW = [-1, 0, 1].flatMap((end) => [1.5, FURTHEST_APART].map((apart): Places => ({ apart, middle: end * (FLOOR_LIMIT - apart / 2) })));
+
 /** Shows as much of a breather as there is until `ends`, picture by picture. */
-function show({ by, facing }: { by: Corner; facing: Facing }, ends: number, see: (time: number, scene: BreatherScene) => void = () => {}) {
+function show({ by, facing }: { by: Corner; facing: Facing }, ends: number, see: (time: number, scene: BreatherScene) => void = () => {}, places: Places = IN_THE_MIDDLE) {
+  const { apart, middle } = places;
   for (const man of MEN) man.act(null);
-  standUp(MEN[by], MEN[across(by)], facing, 1.5);
+  standUp(MEN[by], MEN[across(by)], facing, apart);
+  for (const man of MEN) man.takePlace(man.place + middle, man.facing);
   const film = new BreatherScene(MEN);
   const before = CORNERS.map(placesOf);
   for (let i = 0; i * FRAME < ends; i++) {
-    expect(film.follow({ by, time: i * FRAME, isBack: false }, () => SIDE)).toBe(false);
+    expect(film.follow({ by, time: i * FRAME, isBack: false }, () => sideOf(places))).toBe(false);
     see(i * FRAME, film);
   }
   return { film, before };
@@ -111,6 +127,24 @@ describe.each(EACH)('$name, facing $facing, takes a breather', ({ by, facing }) 
     expect(before[by]![2]![2]).toBeGreaterThan(-0.3);
     expect(nearest).toBeLessThan(PILLAR.edge(PILLAR.left));
     expect(nearest).toBeGreaterThan(PILLAR.face(PILLAR.right));
+  });
+
+  it.each(AFTER_A_THROW)('from wherever a throw has left them: $apart m apart round $middle m', (places) => {
+    const soles = slides(MEN[by], [heelSeen, ballSeen]);
+    let was = placesOf(by);
+    let [fastest, nearest, furthestOut] = [0, Infinity, 0];
+    show({ by, facing }, BREATHER.lasts, (time, scene) => {
+      const now = placesOf(by);
+      if (time > 0) fastest = Math.max(fastest, furthest(now, was) / FRAME);
+      nearest = Math.min(nearest, now[2]![2]);
+      for (const man of MEN) for (const part of ['hips', 'lips'] as const) furthestOut = Math.max(furthestOut, Math.abs(placeIn(scene.now!.shot, man.whereIs(part)).x));
+      soles.see();
+      was = now;
+    }, places);
+    expect(nearest).toBeLessThan(PILLAR.edge(PILLAR.left));
+    expect(soles.furthest).toBeLessThan(CREEPS.running);
+    expect(fastest).toBeLessThan(FASTEST_FROM_AFAR);
+    expect(furthestOut).toBeLessThan(0.97);
   });
 
   it('that ends at once wherever he is, and leaves nothing behind', () => {

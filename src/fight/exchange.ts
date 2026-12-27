@@ -5,8 +5,10 @@ import { Referee, type Hit } from './referee';
 export type Effect =
   /** He reels from it, `back` metres away, or as far as it comes to him. After `stun` seconds he can do something else, or once he is through it if that isn't said. One that `shoves` throws him about as a heavy one does. */
   | { kind: 'reels'; stun?: number; back?: number; shoves?: boolean }
-  /** He has his guard up, and takes it on his arms. */
-  | { kind: 'guards'; stun: number; back?: number }
+  /** He has his guard up, and takes it on his arms. He who threw it is free `behind` seconds after him, or once he is through with it if that isn't said. */
+  | { kind: 'guards'; stun: number; back?: number; behind?: number }
+  /** It hurts him and doesn't stop him: he goes on with what he was at. */
+  | { kind: 'shrugs' }
   /** He goes down, whatever it was, and gets up again. */
   | { kind: 'falls' }
   /** He goes down and stays there. */
@@ -17,6 +19,9 @@ export type Verdict = Effect & { held: number };
 
 /** Without any rules but those of a hit, he reels from it as it comes. */
 export const REELS_FROM_IT: Verdict = { kind: 'reels', held: 0.12 };
+
+/** One that glances off a man snaps back as if off his guard, and leaves him alone. */
+const GLANCES: Effect = { kind: 'guards', stun: 0 };
 
 /** A man in a fight. */
 export interface Combatant {
@@ -106,6 +111,7 @@ export class Exchange {
     for (const man of moving) man.advance(seconds);
     this.seen = this.men.some(({ isStriking }) => isStriking) ? this.look() : null;
     // No strike is on its way the moment it starts, so the first look at one misses nothing.
+    if (were && this.seen) for (const by of this.referee.glances(were, this.seen)) this.men[by].land(GLANCES);
     const landing = were && this.seen && this.referee.watch(were, this.seen);
     if (meeting) meeting.left -= seconds;
     if (!landing) {

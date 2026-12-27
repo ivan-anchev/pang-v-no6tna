@@ -3,12 +3,16 @@ import { FACINGS, postureFacing, type Facing } from '../../../character/facing';
 import { AT_REST, Animator, type Moment } from '../../../character/motion/animator';
 import { highestAt } from '../../../character/motion/flight';
 import { nowAt } from '../../../character/motion/pace';
+import { atFullReach } from '../../../character/motion/special';
 import { addPose, type Pose, type Posture } from '../../../character/rig/pose';
 import { throwing } from '../../throws/at-grips';
-import { BEHIND, BESIDE, LEG_FROM_BEHIND, REAPED } from '../../throws/leg-from-behind';
-import { LIFTED, ON_HIS_BELLY, ONTO_HIS_BELLY, OVER as TURNED_OVER, PULLED } from '../../throws/onto-his-belly';
+import { ANKLES_THROWS } from '../../throws/round-by-the-ankles';
+import { BELLY_THROWN } from '../../throws/up-and-belly';
 import { MOVES } from '../motion';
-import { FLYING_KICK, HIGH_KICK, JUMP, LAST_LIGHT, LIGHT, OVER, SWEEP } from '../motion/timing';
+import { GETS_UP, OFF_HIS_FEET } from '../motion/moves/falls';
+import { LUNGES, LUNGING_KICK } from '../motion/moves/lunging-kick';
+import { RISES, RISING_KNEE } from '../motion/moves/rising-knee';
+import { FLYING_KICK, HIGH_KICK, JUMP, LAST_LIGHT, LIGHT, LUNGING_KICK as LUNGE_TEMPO, OVER, RISING_KNEE as KNEE_TEMPO, SWEEP } from '../motion/timing';
 import { STATURE } from '../stature';
 import { MOVES as XIAO_PANGS } from '../../xiao-pang/motion';
 import { STATURE as XIAO_PANGS_STATURE } from '../../xiao-pang/stature';
@@ -39,7 +43,11 @@ const ON_BACK_LEG = passingTime(0);
 /** So many seconds into the throw he does, his hand on the other man, and into the one that is done to him. */
 const throwingHim = (time: number) => (way: Facing): Posture =>
   throwing({ moves: MOVES, guards: 'R', stature: STATURE }, { moves: XIAO_PANGS, guards: 'L', stature: XIAO_PANGS_STATURE }, time, way);
-const thrown = (time: number): Pose => ONTO_HIS_BELLY.goesDown(0).sample(time);
+const thrown = (time: number): Pose => XIAO_PANGS.throws.goesDown(0).sample(time);
+
+/** Partway through his lunging kick. */
+const lunging = (drawn: number): Pose => atFullReach(LUNGING_KICK, LUNGE_TEMPO, drawn);
+const KNEE_UP = atFullReach(RISING_KNEE, KNEE_TEMPO, RISES.top);
 
 const DOWN: Partial<Moment> = { legs: 'crouch', legsTime: 0 };
 const ALOFT: Partial<Moment> = { legs: 'jump', legsTime: highestAt(JUMP) };
@@ -51,13 +59,15 @@ const afterSweep = (seconds: number): Partial<Moment> => ({ ...DOWN, hands: 'hea
 /** With a drag of smoke behind it, his leg goes round past him before he has it back, and a sweep turns him further still. */
 const CHARGED = { hands: 'heavy', charged: true } satisfies Partial<Moment>;
 const KICKED_PAST: Partial<Moment> = { ...CHARGED, handsTime: 0.34 };
-/** From when he is swept off his feet until he rolls up onto them again. */
+/** So many seconds after a sweep has him flat on his back. */
+const floored = (seconds: number): Partial<Moment> => ({ reel: { name: 'sweep', time: OFF_HIS_FEET.down + seconds } });
+/** From when he is swept off his feet until he is over them again. */
 const ON_HIS_BACK = {
   falling: { reel: { name: 'sweep', time: 0.22 } },
-  lying: { reel: { name: 'sweep', time: 0.54 } },
-  rockingBack: { reel: { name: 'sweep', time: 0.74 } },
-  rollingUp: { reel: { name: 'sweep', time: 0.87 } },
-  offHisHand: { reel: { name: 'sweep', time: 1.02 } },
+  lying: floored(0.07),
+  rockingBack: floored(0.36),
+  sitting: floored(GETS_UP.sits),
+  squatting: floored(GETS_UP.squats),
 } satisfies Record<string, Partial<Moment>>;
 
 /** Smoking once he has won. */
@@ -114,14 +124,18 @@ export const SHIRT_DRAPES = {
       ...OUT_COLD,
     }),
     /** His hand on its way to the other man, who isn't there. */
-    reachingForHim: LEG_FROM_BEHIND.reaches,
-    /** Not as he takes hold: bent that far over the arm that does it, his shirt would be crushed in his armpit, and he is past it in three pictures. */
-    steppingIn: throwingHim(BESIDE / 3),
-    besideHim: throwingHim(BESIDE),
-    behindHim: throwingHim(BEHIND),
-    reaping: throwingHim(REAPED),
-    pulledOver: thrown(PULLED),
-    onHisBelly: thrown(ON_HIS_BELLY),
+    reachingForHim: MOVES.throws.reaches,
+    sweepingHim: throwingHim(ANKLES_THROWS.sweeps),
+    takingHisAnkles: throwingHim(ANKLES_THROWS.takes),
+    swingingHim: throwingHim(ANKLES_THROWS.swings),
+    dizzy: throwingHim(ANKLES_THROWS.reels),
+    lurching: throwingHim(ANKLES_THROWS.lurches),
+    hurledUp: thrown(BELLY_THROWN.hangs),
+    droppingBack: thrown(BELLY_THROWN.drops),
+    onHisBelly: thrown(BELLY_THROWN.folds),
+    flyingOff: thrown(BELLY_THROWN.flies),
+    kneeUp: KNEE_UP,
+    lunging: lunging(LUNGES.hits),
     onBackLeg: ON_BACK_LEG,
     pulling: passingTime(6.6),
     headBack: passingTime(8.3),
@@ -160,10 +174,14 @@ export const SHORTS_DRAPES = {
       ...ON_HIS_BACK,
       ...OUT_COLD,
     }),
-    besideHim: throwingHim(BESIDE),
-    onHisBelly: thrown(ON_HIS_BELLY),
-    lifted: thrown(LIFTED),
-    turnedOver: thrown(TURNED_OVER),
+    takingHisAnkles: throwingHim(ANKLES_THROWS.takes),
+    swingingHim: throwingHim(ANKLES_THROWS.swings),
+    lurching: throwingHim(ANKLES_THROWS.lurches),
+    onHisBelly: thrown(BELLY_THROWN.folds),
+    flyingOff: thrown(BELLY_THROWN.flies),
+    kneeUp: KNEE_UP,
+    chamberedLow: lunging(LUNGES.chambers),
+    lunging: lunging(LUNGES.hits),
     onBackLeg: ON_BACK_LEG,
     onFrontLeg: passingTime(1.4),
   }),

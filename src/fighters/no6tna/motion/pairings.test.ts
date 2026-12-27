@@ -25,7 +25,7 @@ const LEGS = {
   jump: (at) => press(at, 'jump'),
 } satisfies Partial<Record<AskedLegs, (at: number) => Input>>;
 const LEGS_NAMES = Object.keys(LEGS) as (keyof typeof LEGS)[];
-const ACTS: Record<ActName, { over: number }> = { light: { over: 0.3 }, heavy: { over: 0.63 }, trick: { over: 1.85 } };
+const ACTS: Record<ActName, { over: number }> = { light: { over: 0.3 }, heavy: { over: 0.63 }, trick: { over: 1.85 }, 'special-up': { over: 0.8 }, 'special-ahead': { over: 0.75 } };
 const ACT_NAMES = Object.keys(ACTS) as ActName[];
 /** When to do something else, seconds after the act began. */
 const LATER = [0.03, 0.12, 0.24, 0.42, 0.6];

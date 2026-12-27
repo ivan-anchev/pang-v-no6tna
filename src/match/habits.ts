@@ -1,19 +1,19 @@
-import type { Force, Height } from '../fight/presence';
+import type { Force, Height, SpecialName } from '../fight/presence';
 import type { Contestant } from './contestant';
 
-/** What someone may keep doing: quick punches, heavy blows on his feet, ones from down in a crouch, ones out of the air, going for a hold, and stopping whatever comes on his guard. */
-const HABITS = ['quick', 'heavy', 'low', 'flying', 'throw', 'guard'] as const;
+/** What someone may keep doing: quick punches, heavy blows on his feet, the charge that a single blow doesn't stop, ones from down in a crouch, ones out of the air, going for a hold, and stopping whatever comes on his guard. */
+const HABITS = ['quick', 'heavy', 'charge', 'low', 'flying', 'throw', 'guard'] as const;
 export type Habit = (typeof HABITS)[number];
 
 /** How long it takes to forget half of what was seen of each, in seconds: quick punches come thick and fast. */
-const REMEMBERS: Record<Habit, number> = { quick: 1.5, heavy: 5, low: 5, flying: 5, throw: 5, guard: 5 };
+const REMEMBERS: Record<Habit, number> = { quick: 1.5, heavy: 5, charge: 5, low: 5, flying: 5, throw: 5, guard: 5 };
 /** Something is a habit from this share of all he does on, and the more so the more of them it is. */
 const FROM = 0.5;
 
 /** What has been seen of a man of late, and what to expect of him for that. */
 export class Habits {
   /** Each time counts for less as time goes by. */
-  private readonly seen: Record<Habit, number> = { quick: 0, heavy: 0, low: 0, flying: 0, throw: 0, guard: 0 };
+  private readonly seen: Record<Habit, number> = { quick: 0, heavy: 0, charge: 0, low: 0, flying: 0, throw: 0, guard: 0 };
 
   /** `learns` is how much likelier each time makes the next of the same sort, if he does little else. */
   constructor(private readonly learns: number) {}
@@ -70,4 +70,9 @@ export class Lately {
   }
 }
 
-export const habitOf = ({ force, height }: { force: Force; height: Height }): Habit => (height === 'flying' ? 'flying' : force === 'light' ? 'quick' : height === 'high' ? 'heavy' : 'low');
+export function habitOf({ force, height, special }: { force: Force; height: Height; special: SpecialName | null }): Habit {
+  if (special === 'shoulder-charge') return 'charge';
+  if (height === 'flying') return 'flying';
+  if (force === 'light') return 'quick';
+  return height === 'high' ? 'heavy' : 'low';
+}

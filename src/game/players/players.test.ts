@@ -174,7 +174,7 @@ describe('a gamepad', () => {
     return { state, next };
   };
 
-  it.each([[2, 'light'], [3, 'heavy'], [1, 'trick'], [0, 'jump'], [12, 'jump'], [5, 'leap']] as const)('presses once with button %i: %s', (button, press) => {
+  it.each([[2, 'light'], [3, 'heavy'], [1, 'trick'], [0, 'jump'], [12, 'jump'], [5, 'special']] as const)('presses once with button %i: %s', (button, press) => {
     const { state, next } = plugIn();
     expect(next().presses).toEqual([]);
     state.buttons[button]!.pressed = true;

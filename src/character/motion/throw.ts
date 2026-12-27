@@ -13,11 +13,23 @@ export interface Grip {
   out: Vec3;
 }
 
+/** What of a man the other can have hold of: his clothes, or the ankle on the side of the free hand. */
+export type GripName = 'chest' | 'ankle';
+
+/** From when until when a hand has hold of what, in seconds from the grab. */
+export interface Gripping {
+  by: GripName;
+  from: number;
+  until: number;
+}
+
 /** What there is to know of a throw for whoever follows it, in seconds from the grab. */
 export interface ThrowCourse {
   /** When he who throws takes all the weight on himself, or puts all of his into it, and when the other's back is on the floor. */
   heaves: number;
   floor: number;
+  /** From when until when he swings that one round and round him, and how far from him it reaches, in metres, if he does. */
+  swings: { from: number; until: number; reaches: number } | null;
 }
 
 /**
@@ -26,26 +38,31 @@ export interface ThrowCourse {
  */
 export interface Throw extends ThrowCourse {
   apart: number;
-  /** When his hand lets go of the other man. */
-  letsGo: number;
-  /** By when that one lies still, if he won't get up again. */
-  still: number;
+  /** What his free hand has hold of on the way, one after the other. The first is the cloth he has grabbed. */
+  grips: readonly Gripping[];
   /** All of him as his hand closes. */
   reaches: Pose;
-  /** How far back he steps clear of him once he is down, and how much nearer than he stood that one gets up again. */
+  /** How far back he steps clear of him once he is down, and how much nearer than he stood that one gets up again: less than nothing if it sends him away. */
   stepsBack: number;
   comesNearer: number;
   /** What he who throws does, who ends so far back. */
   throws: (back: number) => Move;
-  /** What becomes of the other, who gets up so much nearer. */
-  goesDown: (nearer: number) => Reeling;
+  /** What becomes of the other, who gets up so much nearer. One who is `beaten` slides as far, and stays there on his back. */
+  goesDown: (nearer: number, beaten?: boolean) => Reeling;
 }
 
-/** How long his hand takes to let go of a man, in seconds. */
+/** How long his hand takes to close on something further on in a throw, and to let go of it, in seconds. */
+const CLOSES = 0.1;
 export const LETTING_GO = 0.1;
 
-/** How far his hand still has hold of the other man, from 0 to 1, so many seconds into a throw. */
-export const stillHolds = ({ letsGo }: Pick<Throw, 'letsGo'>, seconds: number): number => 1 - smoothstep(letsGo, letsGo + LETTING_GO, seconds);
+/** What his free hand has hold of so many seconds into a throw, or is on its way to or from, and how far it is there, from 0 to 1. */
+export function gripIn({ grips }: Pick<Throw, 'grips'>, seconds: number): { by: GripName; share: number } | null {
+  const grip = grips.find(({ until }) => seconds < until + LETTING_GO);
+  if (!grip) return null;
+  const { by, from, until } = grip;
+  const share = (from === 0 ? 1 : smoothstep(from - CLOSES, from, seconds)) * (1 - smoothstep(until, until + LETTING_GO, seconds));
+  return share > 0 ? { by, share } : null;
+}
 
 /** Goes for a hold, `metres` forward, where he stays. If he gets one, the throw takes over from there. */
 export function reaching(guard: Pose, { reaches }: Pick<Throw, 'reaches'>, metres: number): Move {

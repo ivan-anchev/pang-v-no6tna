@@ -57,6 +57,7 @@ export class Effects {
       if (each.what === 'hit-the-floor') this.scuffs[each.by].hitTheFloor(each.zone, each.speed);
       if (each.what === 'landed' || each.what === 'guarded' || each.what === 'knocked-out') this.air.strike(each, { wet: this.conditions[each.on].wet, wears: this.wears[each.on] });
       if (each.what === 'came-down' || each.what === 'hit-the-floor') this.air.comeDown(each);
+      if (each.what === 'scraped') this.air.scrape(each);
     }
     for (const corner of CORNERS) {
       const condition = this.conditions[corner];

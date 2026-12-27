@@ -1,5 +1,5 @@
 import { ROSTER, type Contender } from '../../fighters';
-import { CORNERS, type Corner } from '../../fight/presence';
+import { CORNERS, type Corner, type Pair } from '../../fight/presence';
 import { STRENGTHS, type Strength } from '../../match/skills';
 import type { MenuMove } from '../menu-keys';
 import { PLAYER_KEYS, keyName, type KeyMap } from '../players/keys';
@@ -59,17 +59,22 @@ export class FirstScreen {
     const others: Corner = plays === 0 ? 1 : 0;
     const him = ROSTER[plays];
     this.keys.replaceChildren(...(players === 'one'
-      ? [keysOf(him.title, him, PLAYER_KEYS)]
-      : [keysOf('Player one', him, [PLAYER_KEYS[0]]), keysOf('Player two', ROSTER[others], [PLAYER_KEYS[1]])]),
+      ? [keysOf(him.title, [him, him])]
+      : [keysOf('Player one and player two', [him, ROSTER[others]])]),
     element('p', 'note', 'Tap the same way twice to dash, in or away. Hold away from the other man to block, and crouch as well for low blows. Jump at him to go over. Gamepads work too.'));
   }
 }
 
-/** What each key does for him, on every set of keys that is his. */
-function keysOf(title: string, { trick, leap }: Contender, sets: readonly KeyMap[]): HTMLElement {
-  const row = (label: string, codes: (set: KeyMap) => readonly string[]) =>
-    element('div', 'row', element('dt', '', ...sets.map((set) => element('span', '', ...codes(set).map((code) => element('kbd', '', keyName(code)))))), element('dd', '', label));
+/** What each key does, on both halves of the keyboard: the first is the first man's, and the second the second's. */
+function keysOf(title: string, men: Pair<Contender>): HTMLElement {
+  const row = (label: string, codes: (set: KeyMap, man: Contender) => readonly string[]) =>
+    element('div', 'row', element('dt', '', ...PLAYER_KEYS.map((set, i) => element('span', '', ...codes(set, men[i]!).map((code) => element('kbd', '', keyName(code)))))), element('dd', '', label));
   return element('div', 'player', element('h2', '', title),
-    element('dl', '', row('Walk', ({ walk }) => [walk.left, walk.right]), row('Dash', ({ walk }) => [walk.right, walk.right]), row('Jump', ({ press }) => [press.jump]), row('Crouch', ({ crouch }) => [crouch]), ...(leap ? [row(leap, ({ press }) => [press.leap])] : [])),
-    element('dl', '', row('Light', ({ press }) => [press.light]), row('Heavy', ({ press }) => [press.heavy]), row('Throw, or break his', ({ press }) => [press.light, press.heavy]), row(trick, ({ press }) => [press.trick])));
+    element('dl', '', row('Walk', ({ walk }) => [walk.left, walk.right]), row('Dash', ({ walk }) => [walk.right, walk.right]), row('Jump', ({ press }) => [press.jump]), row('Crouch', ({ crouch }) => [crouch])),
+    element('dl', '', row('Light', ({ press }) => [press.light]), row('Heavy', ({ press }) => [press.heavy]), row('Throw, or break his', ({ press }) => [press.light, press.heavy]),
+      row(calledBy(men, ({ specials }) => specials.up), ({ press }) => [press.special]), row(calledBy(men, ({ specials }) => specials.ahead), ({ walk, press }, { faces }) => [walk[faces], press.special]),
+      row(calledBy(men, ({ trick }) => trick), ({ press }) => [press.trick])));
 }
+
+/** What each of them calls it, once if that is the same. */
+const calledBy = (men: Pair<Contender>, name: (man: Contender) => string): string => [...new Set(men.map(name))].join(', ');

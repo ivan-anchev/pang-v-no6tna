@@ -89,7 +89,7 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
     case 'thrown': {
       const { by, charged, with: limb } = news;
       const force = soundsLike(news);
-      const swing = limb === 'leg' ? cue('swing-leg', at(news.at), { level: force === 'light' ? -5 : 0 }) : cue(`swing-${SOUNDS[force].as}`, at(news.at));
+      const swing = limb === 'leg' || limb === 'knee' ? cue('swing-leg', at(news.at), { level: force === 'light' ? -5 : 0 }) : cue(`swing-${SOUNDS[force].as}`, at(news.at));
       return [swing, cue('cloth', at(news.at)), ...(charged ? [cue('rush', at(news.at), { level: CHARGED.rush[news.force] })] : []), ...(chance() < GRUNTS[force] ? [voiceOf(by, 'effort', { level: force === 'light' ? -5 : 0 })] : [])];
     }
     case 'landed': {
@@ -98,6 +98,7 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
       const { as, level } = SOUNDS[force];
       return [cue(`${STRUCK[news.zone]}-${as}`, at(news.at), { level, ducks: DUCKS.landed[force] }), ...(chance() < CRIES[force] ? [voiceOf(on, 'pain', { level: force === 'light' ? -4 : 0, after: 0.03 })] : [])];
     }
+    case 'shrugged-off': return [voiceOf(news.on, 'huff')];
     case 'guarded': {
       const force = soundsLike(news);
       return [cue(`guard-${SOUNDS[force].as}`, at(news.at), { level: SOUNDS[force].level, ducks: DUCKS.guarded[force] })];
@@ -130,8 +131,8 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
     }
     case 'smoked': return [cue(`smoke-${MEN[news.by]}`, { from: 'stage', at: news.at, mouth: news.by })];
     case 'drew': return [cue(`draw-${MEN[news.by]}`, { from: 'stage', at: news.at, mouth: news.by })];
-    // He has it as he breathes out, which can be heard. Smoke that thins out makes no sound.
-    case 'charged': case 'charge-lost': case 'breather-asked': case 'breather-over': case 'at-the-pillar': return [];
+    // He has it as he breathes out, which can be heard. Smoke that thins out makes no sound. A slide is told many times a second, which none of the takes can stand.
+    case 'charged': case 'charge-lost': case 'scraped': case 'breather-asked': case 'breather-over': case 'at-the-pillar': return [];
     // A drum as his name comes up, and then whatever he does.
     case 'entered': return [tell('call-fight', { level: ENTERS.drum }), cue('swing-leg', at(news.at), { level: ENTERS.drum }), cue('cloth', at(news.at), { after: ENTERS.moves }), ...(MEN[news.by] === 'no6tna' ? [voiceOf(news.by, 'effort', { after: ENTERS.shows, level: -5 })] : [])];
     case 'round-called': {

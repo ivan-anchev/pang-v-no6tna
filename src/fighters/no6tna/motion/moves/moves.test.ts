@@ -55,11 +55,6 @@ describe.each(FACINGS)('facing %s', (facing) => {
     expectToBeClean(samples);
   });
 
-  it('stays where he is when asked for a leap, which is none of his', () => {
-    const samples = perform([press(0.1, 'leap')], 0.6);
-    expect(samples.every(({ doing }) => doing.legs === 'stand' && doing.hands === 'guard')).toBe(true);
-  });
-
   describe('his straight', () => {
     const LEGS = { standing: hold(0, {}), low: hold(0, { crouch: true }), airborne: press(0.4, 'jump') };
     const punch = (stance: keyof typeof LEGS) => perform([LEGS[stance], press(0.5, 'light')], 1.3);

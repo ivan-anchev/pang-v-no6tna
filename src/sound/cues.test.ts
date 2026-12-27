@@ -19,9 +19,10 @@ const blows = deeds.flatMap(({ by, at }) => FORCES.flatMap((force) => ZONES.map(
 /** One of each kind of thing that can happen, for each man, each force and each part of him. A new kind has to be added before this compiles. */
 const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   entered: deeds.map((deed) => ({ what: 'entered', ...deed })),
-  thrown: deeds.flatMap((deed) => FORCES.flatMap((force) => (['fist', 'leg'] as const).map((limb) => ({ what: 'thrown', ...deed, force, height: 'high', with: limb, charged: true } as const)))),
+  thrown: deeds.flatMap((deed) => FORCES.flatMap((force) => (['fist', 'leg', 'knee', 'shoulder'] as const).map((limb) => ({ what: 'thrown', ...deed, force, height: 'high', with: limb, special: null, charged: true } as const)))),
   landed: blows.map((blow) => ({ what: 'landed', ...blow, guarded: false })),
   guarded: blows.map((blow) => ({ what: 'guarded', ...blow, guarded: true })),
+  'shrugged-off': blows.map((blow) => ({ what: 'shrugged-off', ...blow, guarded: false })),
   'knocked-out': blows.map((blow) => ({ what: 'knocked-out', ...blow, guarded: false })),
   reached: deeds.map((deed) => ({ what: 'reached', ...deed })),
   grabbed: deeds.map((deed) => ({ what: 'grabbed', ...deed, on: across(deed.by) })),
@@ -31,6 +32,7 @@ const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   stepped: deeds.map((deed) => ({ what: 'stepped', ...deed, foot: 'front', speed: 0.3 })),
   jumped: deeds.flatMap((deed) => (['jump', 'over', 'leap'] as const).map((how) => ({ what: 'jumped', ...deed, how } as const))),
   'came-down': deeds.map((deed) => ({ what: 'came-down', ...deed, speed: 4 })),
+  scraped: deeds.map((deed) => ({ what: 'scraped', ...deed, zone: 'chest', speed: 1 })),
   'hit-the-floor': deeds.flatMap((deed) => ZONES.map((zone) => ({ what: 'hit-the-floor', ...deed, zone, speed: 1 } as const))),
   smoked: deeds.map((deed) => ({ what: 'smoked', ...deed })),
   drew: deeds.map((deed) => ({ what: 'drew', ...deed })),
@@ -50,8 +52,8 @@ const every = Object.entries(ALL).flatMap(([what, all]) => all.map((news) => [wh
 const [quiet, talkative] = [() => 0.999, () => 0];
 /** Nobody has recorded the calls yet, so nothing may depend on them to be heard. */
 const isCall = (sound: Cue['sound']): sound is Call => (CALLS as readonly string[]).includes(sound);
-/** The one comes with his breath, which is heard, and the other is smoke that thins out. A breather is still to be given sounds. */
-const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost', 'breather-asked', 'breather-over', 'at-the-pillar']);
+/** The first comes with his breath, which is heard, and the second is smoke that thins out. A slide is told many times a second, and has no sound of its own yet, nor has a breather. */
+const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost', 'scraped', 'breather-asked', 'breather-over', 'at-the-pillar']);
 const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance).filter(({ sound }) => !isCall(sound));
 
 /** These come so often that the same one again would be noticed. */

@@ -81,6 +81,8 @@ export interface Footwork extends Stride {
   create: (distance: number, planted?: Planted) => Move;
   /** Whether they see it through whatever else is asked of them, as in a kick. Otherwise it is only for when they have nothing better to do. */
   seenThrough: boolean;
+  /** Whether he comes up out of a crouch for it. */
+  standsUp?: boolean;
   /** How far off the other man is best for what he strikes with, in metres. He steps in by no more than is missing, and never away from him. */
   strikesFrom: number;
   /** How it goes as he follows up on a blow that has just landed: up to `metres` further forward, where he stays, as the other man has been knocked back. */

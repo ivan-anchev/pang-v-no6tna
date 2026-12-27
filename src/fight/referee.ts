@@ -43,15 +43,33 @@ export class Referee {
   watch(were: Pair<Presence>, are: Pair<Presence>): Landing | null {
     const landings = CORNERS.flatMap((by) => {
       const { strike } = are[by];
-      if (!strike?.live || !are[across(by)].canBeHit || this.landed[by] === strike.id) return [];
-      const reached = firstReached(were, are, by, strike);
+      if (!strike || slips(are[across(by)], strike)) return [];
+      const reached = this.reachedBy(by, were, are);
       return reached ? [{ share: reached.contact.share, id: strike.id, hit: hitFrom(by, strike, reached) }] : [];
     });
     if (landings.length === 0) return null;
     for (const { id, hit } of landings) this.landed[hit.by] = id;
     return { share: Math.min(...landings.map(({ share }) => share)), hits: landings.map(({ hit }) => hit) };
   }
+
+  /** Whose attacks have got to a man that such a one glances off. That is the end of those. */
+  glances(were: Pair<Presence>, are: Pair<Presence>): readonly Corner[] {
+    const glancing = CORNERS.filter((by) => {
+      const { strike } = are[by];
+      return strike && slips(are[across(by)], strike) && this.reachedBy(by, were, are);
+    });
+    for (const by of glancing) this.landed[by] = are[by].strike!.id;
+    return glancing;
+  }
+
+  /** What an attack that hasn't landed yet has got to, if anything. */
+  private reachedBy(by: Corner, were: Pair<Presence>, are: Pair<Presence>): Reached | null {
+    const { strike } = are[by];
+    return strike?.live && are[across(by)].canBeHit && this.landed[by] !== strike.id ? firstReached(were, are, by, strike) : null;
+  }
 }
+
+const slips = (man: Presence, { height }: Strike) => man.slips === height;
 
 /** The zone it reaches first; of those it was in already, the one it is deepest in. */
 function firstReached(were: Pair<Presence>, are: Pair<Presence>, by: Corner, strike: Strike): Reached | null {

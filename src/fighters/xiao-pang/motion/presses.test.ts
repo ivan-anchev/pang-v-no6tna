@@ -27,18 +27,18 @@ describe('a smoke', () => {
 
 describe('a leap', () => {
   it('breaks off a smoke to open his arms, and lets any act take them back', () => {
-    expect(doingAt([press(0, 'trick'), press(0.4, 'leap')], 0.41)).toEqual({ legs: 'leap', hands: 'open-arms' });
+    expect(doingAt([press(0, 'trick'), press(0.4, 'special-up')], 0.41)).toEqual({ legs: 'leap', hands: 'open-arms' });
     for (const act of ['light', 'heavy', 'trick'] as const)
-      expect(doingAt([press(0, 'leap'), press(0.2, act)], 0.21)).toEqual({ legs: 'leap', hands: act });
+      expect(doingAt([press(0, 'special-up'), press(0.2, act)], 0.21)).toEqual({ legs: 'leap', hands: act });
   });
 
   it('leaves a punch alone', () => {
-    expect(doingAt([press(0, 'light'), press(0.1, 'leap')], 0.2)).toEqual({ legs: 'leap', hands: 'light' });
+    expect(doingAt([press(0, 'light'), press(0.1, 'special-up')], 0.2)).toEqual({ legs: 'leap', hands: 'light' });
   });
 
   it('can be asked for a little before a jump is over, and passes into a held crouch as he lands', () => {
-    expect(doingAt([press(0, 'jump'), press(0.75, 'leap')], 0.95).legs).toBe('leap');
-    expect(doingAt([press(0, 'leap'), hold(0.3, { crouch: true })], 0.65).legs).toBe('crouch');
+    expect(doingAt([press(0, 'jump'), press(0.75, 'special-up')], 0.95).legs).toBe('leap');
+    expect(doingAt([press(0, 'special-up'), hold(0.3, { crouch: true })], 0.65).legs).toBe('crouch');
   });
 });
 

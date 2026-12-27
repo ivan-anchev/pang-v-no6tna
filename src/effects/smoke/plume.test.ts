@@ -8,10 +8,10 @@ const FRAME = 1 / 60;
 const still = () => {};
 
 /** Has him blow for so long, and then lets time go by. */
-function blown(plume: Plume, blows: number, then: number): void {
+function blown(plume: Plume, blows: number, then: number, wide = 1): void {
   for (let time = 0; time < blows + then; time += FRAME) {
     plume.advance(FRAME, still);
-    plume.breathe(FRAME, [LIPS, LIPS], AHEAD, time < blows ? 1 : 0);
+    plume.breathe(FRAME, [LIPS, LIPS], AHEAD, { strength: time < blows ? 1 : 0, wide });
   }
   plume.show();
 }
@@ -63,6 +63,15 @@ describe('smoke that is breathed out', () => {
       const sizes = shapes.map((shape) => shape[measure]);
       expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(1.1);
     }
+  });
+
+  it('opens wider if he is told to blow a cloud', () => {
+    const [usual, cloud] = [1, 2.4].map((wide) => {
+      const plume = new Plume(LOOK);
+      blown(plume, 0.3, 0.3, wide);
+      return Math.max(...smokeOf(plume).map(({ spread }) => spread));
+    }) as [number, number];
+    expect(cloud).toBeGreaterThan(usual * 1.25);
   });
 
   it('is gone once it has lasted as long as it does', () => {

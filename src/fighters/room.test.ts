@@ -30,7 +30,7 @@ const BLOWS = {
   'a light on his way down': jumpsInWith('light', 0.4),
   'a heavy as he goes up': jumpsInWith('heavy', 0.25),
   'a heavy on his way down': jumpsInWith('heavy', 0.4),
-  'a leap': throws('leap'),
+  'a leap': throws('special'),
 };
 const OTHERS = { stands: {}, crouches: { crouch: true }, 'walks in': { walk: 'towards' } } as const satisfies Record<string, Plays>;
 

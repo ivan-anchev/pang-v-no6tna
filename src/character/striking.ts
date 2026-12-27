@@ -1,5 +1,7 @@
 import { Vector3 } from 'three';
+import type { Limb } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
+import { blend } from '../geometry/vec';
 import type { BodyPart } from './body/body-part';
 import { LEADING_FOOT, postureFacing, type Facing } from './facing';
 import { AT_REST, Animator, type Moment } from './motion/animator';
@@ -38,6 +40,8 @@ const KNUCKLES = 0.014;
 const SHOE = 0.05;
 /** How high the middle of its front is, in the bind pose. */
 const MID_SHOE = 0.045;
+/** How thick a knee is, in metres, and how much of the thigh and the shin goes in with it. */
+const KNEE = { thick: 0.062, goes: 0.3 };
 
 /** How long he has been in the air when he strikes from there, in seconds: he is on his way up. */
 const ALOFT_FOR = 0.1;
@@ -107,6 +111,24 @@ function fist(rig: Rig, side: Side): BodyPart[] {
   return [
     { bone: hand, from: knuckle('index'), to: knuckle('little'), fromRadius: KNUCKLES, toRadius: KNUCKLES },
     { bone: hand, from: BIND_JOINTS[hand], to: knuckle('middle'), fromRadius: FIST, toRadius: FIST },
+  ];
+}
+
+const across = (side: Side): Side => (side === 'L' ? 'R' : 'L');
+
+/** What he throws one of the blows only he has with, facing that way: the parts that can land, and all of what goes in behind them. The leg is the one behind him, and the shoulder that of the hand he doesn't guard with. */
+export function limbOf(limb: Limb, body: readonly BodyPart[], facing: Facing, guards: Side): Pick<Blows, 'parts' | 'limb'> {
+  const [back, free] = [across(LEADING_FOOT[facing]), across(guards)];
+  const parts = limb === 'knee' ? kneeOf(back) : limb === 'shoulder' ? body.filter(({ bone }) => bone === `clavicle${free}` || bone === `upperArm${free}`) : legOf(body, back);
+  return { parts, limb: parts };
+}
+
+/** The front of his knee and what is next to it of his thigh and his shin, on one side. */
+function kneeOf(side: Side): BodyPart[] {
+  const [hip, knee, ankle] = [BIND_JOINTS[`thigh${side}`], BIND_JOINTS[`shin${side}`], BIND_JOINTS[`foot${side}`]];
+  return [
+    { bone: `shin${side}`, from: blend(knee, ankle, KNEE.goes), to: knee, fromRadius: KNEE.thick, toRadius: KNEE.thick },
+    { bone: `thigh${side}`, from: blend(knee, hip, KNEE.goes), to: knee, fromRadius: KNEE.thick, toRadius: KNEE.thick },
   ];
 }
 

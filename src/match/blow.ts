@@ -1,11 +1,13 @@
 import type { Verdict } from '../fight/exchange';
-import { isFromBelow, type Force, type Weight } from '../fight/presence';
+import { isFromBelow, type Force, type SpecialName, type Weight } from '../fight/presence';
 import type { Hit } from '../fight/referee';
-import { CHARGED, CHIPPED, COUNTER, DAMAGE, FREEZE, GUARD_STUN, HEAVY_TO_THE_HEAD, IN_A_ROW, KNOCKS_BACK, LOW_LIGHT_DAMAGE, STRING, STUN } from './rules';
+import { BEHIND, CHARGED, CHIPPED, COUNTER, DAMAGE, FREEZE, GUARD_STUN, HEAVY_TO_THE_HEAD, IN_A_ROW, KNOCKS_BACK, LOW_LIGHT_DAMAGE, STRING, STUN } from './rules';
 
 /** How a blow finds the two of them, which decides what it does. */
 export interface Finds {
   hit: Hit;
+  /** Which of the blows only one of them has it is, if it is one. */
+  special: SpecialName | null;
   /** How many he has taken in a row with it, without getting to do anything in between. */
   inARow: number;
   /** Whether it is the last of a string of quick ones. */
@@ -42,19 +44,19 @@ export const chippedBy = ({ hit: { force }, charged }: Finds): number => (charge
 
 /** What a clean one does to him, short of finishing him. */
 export function landing(finds: Finds): Verdict {
-  const { hit: { force }, inARow, counters, charged } = finds;
+  const { hit: { force }, special, inARow, counters, charged } = finds;
   const as = landsAs(finds);
   const held = force === 'heavy' && (counters || charged) ? Math.max(counters ? COUNTER.freeze : 0, charged ? CHARGED.freeze : 0) : FREEZE[as === 'last' ? force : as];
-  if ((inARow >= STRING && as !== 'last') || (charged && force === 'heavy')) return { kind: 'falls', held };
+  if ((inARow >= STRING && as !== 'last') || (charged && force === 'heavy') || special) return { kind: 'falls', held };
   return { kind: 'reels', shoves: as === 'last' || charged, stun: STUN[as] + (counters ? COUNTER.stun : 0), back: KNOCKS_BACK.hit[as], held };
 }
 
 /** What one does to a man who has shut his guard. Smoke or none, that leaves him as free to answer. */
 export function stopped(finds: Finds): Verdict & { kind: 'guards' } {
-  const { hit: { force, height }, charged } = finds;
+  const { hit: { force, height }, special, charged } = finds;
   const as = isLast(finds) ? 'last' : force === 'heavy' && isFromBelow(height) ? 'fromBelow' : force;
   const back = charged ? CHARGED.pushes[force] : KNOCKS_BACK.guarded[as];
-  return { kind: 'guards', stun: GUARD_STUN[as], back, held: FREEZE[charged ? HARDER[force] : force] };
+  return { kind: 'guards', stun: GUARD_STUN[as], ...(special && BEHIND[special] !== undefined && { behind: BEHIND[special] }), back, held: FREEZE[charged ? HARDER[force] : force] };
 }
 
 /** How far a clean one parts them, in metres, whether he keeps his feet or not. */

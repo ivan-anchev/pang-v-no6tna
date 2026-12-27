@@ -5,8 +5,9 @@ import type { Leaving } from './legs';
 import { WHOLE, type ActName, type Hands, type MoveSet, type Whole } from './move-set';
 import { withTheRestIn } from './pace';
 import { Remembered } from './remembered';
+import { SPECIALS, type Special, type SpecialBlow } from './special';
 
-export const HANDS = ['guard', 'light', 'heavy', 'trick', 'open-arms'] as const satisfies readonly Hands[];
+export const HANDS = ['guard', 'light', 'heavy', 'trick', ...SPECIALS, 'open-arms'] as const satisfies readonly Hands[];
 
 /** What he is in the middle of, and which one it is of all he has started. */
 export interface Underway {
@@ -27,20 +28,25 @@ export interface Underway {
 }
 
 /** How long his upper body takes to pass into each from whatever it was doing. */
-const EASE_IN: Record<Hands, number> = { guard: 0.08, light: 0.05, heavy: 0.06, trick: 0.06, 'open-arms': 0.06, reel: 0.12, grab: 0.05, throw: 0.1, shove: 0.06 };
+const EASE_IN: Record<Hands, number> = { guard: 0.08, light: 0.05, heavy: 0.06, trick: 0.06, 'special-up': 0.05, 'special-ahead': 0.06, 'open-arms': 0.06, reel: 0.12, grab: 0.05, throw: 0.1, shove: 0.06 };
 /** A blow does it for him: his hand doesn't follow his head as it flies back. */
 const KNOCKED_AWAY: FromHisLips = { follows: 0.05, takes: 0.09 };
 
 /** When each lets the others in before it is over, in seconds from its start. The last of a string lets nothing in. */
 const GIVES_WAY: Record<Exclude<Hands, 'guard' | Whole>, Partial<Record<ActName, number>>> = {
-  light: { light: 0.2, heavy: 0.2 },
+  light: { light: 0.2, heavy: 0.2, 'special-up': 0.2, 'special-ahead': 0.2 },
   heavy: {},
-  trick: { light: 0, heavy: 0 },
+  'special-up': {},
+  'special-ahead': {},
+  trick: { light: 0, heavy: 0, 'special-up': 0, 'special-ahead': 0 },
   'open-arms': { light: 0, heavy: 0, trick: 0 },
 };
 
-/** A light that has landed, on a guard too, makes way so soon after it did, so that one blow runs into the next: for a heavy at once. */
-const GIVES_WAY_ONCE_LANDED: Partial<Record<ActName, number>> = { light: 0.07, heavy: 0 };
+/** A light that has landed, on a guard too, makes way so soon after it did, so that one blow runs into the next: for one with his weight behind it at once. */
+const GIVES_WAY_ONCE_LANDED: Partial<Record<ActName, number>> = { light: 0.07, heavy: 0, 'special-up': 0, 'special-ahead': 0 };
+
+/** How long before he lands he can ask for a blow that all of him throws, in seconds. */
+const SPECIAL_WAITS = 0.2;
 
 /** A heavy that follows up on a light that has just landed is thrown out of that: he is this far into it at once, in seconds. */
 const RUNS_INTO = 0.05;
@@ -53,6 +59,7 @@ export const JUST_SET_OUT = 0.055;
 
 const GUARDING = nothingFor(Infinity);
 
+const isSpecial = (hands: Hands): hands is Special => SPECIALS.some((each) => each === hands);
 const isWhole = (hands: Hands): hands is Whole => WHOLE.some((each) => each === hands);
 
 interface Surroundings {
@@ -136,7 +143,16 @@ export class HandsLayer {
   }
 
   get isStriking(): boolean {
-    return this.current === 'light' || this.current === 'heavy';
+    return this.current === 'light' || this.current === 'heavy' || isSpecial(this.current);
+  }
+
+  /** The blow only he has that he is in the middle of, if he is. */
+  get special(): SpecialBlow | null {
+    return isSpecial(this.current) ? this.specialOf(this.current) ?? null : null;
+  }
+
+  private specialOf(special: Special): SpecialBlow | undefined {
+    return this.moves.specials[special === 'special-up' ? 'up' : 'ahead'];
   }
 
   /** Whether he is throwing the last of a string of quick punches. */
@@ -210,8 +226,7 @@ export class HandsLayer {
     if (this.landed) this.landed.ago += deltaSeconds;
     this.string.ago += deltaSeconds;
     this.transition.advance(deltaSeconds);
-    // What only waits for his legs is not forgotten: they are never far off.
-    if (!this.early.has((act) => this.letsIn(act) && !this.canStart(act))) this.early.advance(deltaSeconds);
+    if (!this.early.has((act) => this.onlyWaitsForHisLegs(act))) this.early.advance(deltaSeconds);
     // Every act ends in the guard it began in, so there is nothing to pass through.
     if (this.time >= this.addition.duration) this.take('guard', this.time - this.addition.duration);
     this.startWhatWaits();
@@ -240,9 +255,18 @@ export class HandsLayer {
     return this.letsIn(act) && !this.isTooLateInTheAir(act) && this.around.letsStart(act);
   }
 
+  /** That is not forgotten: they are never far off. A blow that all of him throws would come as a surprise after most of a jump. */
+  private onlyWaitsForHisLegs(act: ActName): boolean {
+    return this.letsIn(act) && !this.canStart(act) && !(isSpecial(act) && this.around.untilLanding() > SPECIAL_WAITS);
+  }
+
   private isTooLateInTheAir(act: ActName): boolean {
     const left = this.around.untilLanding();
-    return left > 0 && left < (this.moves.acts[act][0].airTime ?? 0);
+    return left > 0 && left < (this.firstOf(act)?.airTime ?? 0);
+  }
+
+  private firstOf(act: ActName): Act | undefined {
+    return isSpecial(act) ? this.specialOf(act)?.act : this.moves.acts[act][0];
   }
 
   /** Whether what he is in the middle of makes way for it. */
@@ -275,6 +299,7 @@ export class HandsLayer {
   private actOf(hands: Hands): Act | undefined {
     if (hands === 'guard' || isWhole(hands)) return undefined;
     if (hands === 'open-arms') return this.moves.leap?.arms;
+    if (isSpecial(hands)) return this.specialOf(hands)?.act;
     if (this.isCharged) return this.moves.charged;
     const acts = this.moves.acts[hands];
     return acts[this.string.turn % acts.length];

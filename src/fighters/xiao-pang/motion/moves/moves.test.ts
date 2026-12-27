@@ -119,7 +119,7 @@ describe.each([['on the spot', null, 0], ['forward', 'forward', 1.6], ['back', '
 });
 
 describe('the split leap', () => {
-  const samples = perform([press(0, 'leap')], 1.4);
+  const samples = perform([press(0, 'special-up')], 1.4);
   const leaping = during(samples, { legs: 'leap' });
   const top = leaping.reduce((best, sample) => (sample.pose.hips[1] > best.pose.hips[1] ? sample : best));
   /** How far a leg is from level, in radians, from the hips to the ankle. */
@@ -161,7 +161,7 @@ describe('the split leap', () => {
 
   it('goes forward, and on the spot when he is held back', () => {
     expect(samples.at(-1)!.place).toBeCloseTo(1.4, 2);
-    expect(perform([hold(0, { walk: 'back' }), press(0.001, 'leap'), hold(0.05, {})], 1.4).at(-1)!.place).toBeCloseTo(0, 1);
+    expect(perform([hold(0, { walk: 'back' }), press(0.001, 'special-up'), hold(0.05, {})], 1.4).at(-1)!.place).toBeCloseTo(0, 1);
   });
 
   it('moves every joint without a stutter', () => {

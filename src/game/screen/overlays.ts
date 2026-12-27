@@ -1,3 +1,4 @@
+import { PLAYER_KEYS, keyName } from '../players/keys';
 import type { Facing } from '../../character/facing';
 import type { Contender } from '../../fighters';
 import type { Pair, Corner } from '../../fight/presence';
@@ -33,7 +34,7 @@ export function pauseScreen(sound: Pick<Sound, 'volume' | 'setVolume'>, venue: P
     pickOne('Picture', PICTURES, venue.picked, (picked) => venue.pick(picked)),
     action('Leave the match', leave),
   ], 0, { back: goOn });
-  return { node: element('section', 'overlay pause', element('h2', '', 'Paused'), menu.node, element('p', 'note', 'Light and heavy together throw him, or break his throw.'), element('p', 'note', 'M turns the sound off and on.'), ...credits()), move: (how) => menu.move(how) };
+  return { node: element('section', 'overlay pause', element('h2', '', 'Paused'), menu.node, element('p', 'note', 'Light and heavy together throw him, or break his throw.'), element('p', 'note', `${PLAYER_KEYS.map(({ press }) => keyName(press.special)).join(' or ')} goes up at him, and with forward held straight in.`), element('p', 'note', 'M turns the sound off and on.'), ...credits()), move: (how) => menu.move(how) };
 }
 
 /** Says who has won and offers another one: on the side of the picture that is free, or above their heads and at their feet if none is. */
