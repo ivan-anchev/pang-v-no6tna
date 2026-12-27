@@ -56,6 +56,13 @@ add('swing-heavy', -13, [[dict(of=of, start=start, lasts=0.27, level=0, above=26
 add('swing-leg', -11, [[dict(of=of, start=start, lasts=0.27, level=0, above=200, below=3200, pitch=0.75, fade_in=0.05), cloth(i, 0.35, -13, above=300, below=4000)] for i, (of, start) in enumerate([('60003', 0.01), ('60007', 0.01), ('60009', 0.01), ('60022', 0.54)])])
 add('cloth', -20, [[cloth(i, 0.34, 0, above=350, below=6500)] for i in range(5)])
 
+# What only one of them has. A shoulder takes all the wool of his jacket along, and little air for its size, and a knee is over as soon as it is up.
+WOOL = [('381656', 23.42), ('97171', 12.9), ('381656', 12.38)]
+add('swing-shoulder', -12, [[dict(of=of, start=0.01, lasts=0.24, level=0, above=90, below=1100, pitch=0.55, fade_in=0.015), dict(of=rubs, start=start, lasts=0.26, level=-3, above=280, below=2800, pitch=0.8, fade_in=0.02, fade_out=0.16)] for of, (rubs, start) in zip(['60003', '60007', '60009'], WOOL)])
+add('swing-knee', -13, [[dict(of=of, start=0.01, lasts=0.15, level=0, above=250, below=3600, fade_in=0.02), dict(of='60380', start=start, lasts=0.15, level=-6, above=600, below=7000, pitch=1.1, fade_in=0.01, fade_out=0.09)] for of, start in [('60002', 3.1), ('60013', 2.6), ('60009', 5.64)]])
+# His shoulder in somebody's belly: broad and dull, two men's weight and two men's clothes, and no skin anywhere in it.
+add('ram', -1.8, [[weight(i, 0.24, -2, above=70, below=700, pitch=0.9), dict(of='133282', start=0.09, lasts=0.26, level=-6, below=620, pitch=0.85), thump(i, 0.2, -1, above=140, below=2200, pitch=0.95), fist(i, 0.08, -4, above=300, below=2400, pitch=0.8), dict(of=rubs, start=start, lasts=0.26, level=-9, above=350, below=3200, pitch=0.85, fade_in=0.008, fade_out=0.18), dict(of='207824', start=0.12, lasts=0.28, level=-14, below=140)] for i, (rubs, start) in enumerate(WOOL)], drive=1.4)
+
 # A blow with smoke on it: the same air, slower and much lower, and a breath let go in it. And under the blow itself, where it lands, all the way down, with the smoke bursting out over it.
 add('rush', -10, [[dict(of=of, start=start, lasts=0.3, level=0, above=55, below=520, pitch=0.45, fade_in=0.09), dict(of='318090', start=0.85 + 0.12 * i, lasts=0.5, level=-15, above=250, below=2200, pitch=0.9, fade_in=0.12, fade_out=0.3)] for i, (of, start) in enumerate([('60003', 0.01), ('60007', 0.01), ('60009', 0.01)])])
 add('smoke-burst', -5, [[weight(i, 0.24, 0, above=70, below=480, pitch=0.66), dict(of='207824', start=0.12, lasts=0.3, level=-10, below=120, pitch=0.8), dict(of='71274', start=0.10, lasts=0.4, level=-5, above=70, below=600, pitch=0.6), dict(of=of, start=start, lasts=0.5, level=-9, above=350, below=5000, late=0.03, fade_in=0.01, fade_out=0.42)] for i, (of, start) in enumerate([('318081', 1.7), ('318083', 2.1), ('340984', 0.32)])], drive=1.3)
@@ -91,6 +98,8 @@ def voice(name, peak, of, spots, **how):
 
 
 voice('effort-xiao-pang', -9, '218895', [(2.66, 0.25), (6.98, 0.27), (9.78, 0.29), (11.18, 0.16), (12.55, 0.225)], pitch=0.94)
+# One he takes on his way in and doesn't stop for: short, low, and through his teeth.
+voice('grunt-xiao-pang', -7.5, '218895', [(9.78, 0.15), (2.66, 0.14), (6.98, 0.15)], pitch=0.82, below=1700)
 voice('pain-xiao-pang', -7, '218895', [(0.02, 0.435), (1.23, 0.335), (4.21, 0.29), (5.81, 0.315), (8.36, 0.33)], pitch=0.94)
 voice('out-xiao-pang', -5, '218894', [(10.60, 0.585), (6.17, 0.515), (4.09, 0.375)], pitch=0.82)
 voice('effort-no6tna', -9, '427972', [(2.01, 0.205), (4.45, 0.12), (5.68, 0.175), (11.74, 0.20), (13.03, 0.19), (15.37, 0.215)])

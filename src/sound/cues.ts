@@ -30,6 +30,9 @@ const SOUNDS: Record<Force, { as: Weight; level: number }> = { light: { as: 'lig
 const GRUNTS: Record<Force, number> = { light: 0.3, medium: 0.5, heavy: 0.95 };
 const CRIES: Record<Force, number> = { light: 0.4, medium: 0.8, heavy: 1 };
 
+/** How soon he who is hit cries out, and how soon after the blow he grits his teeth on that if it doesn't stop him, in seconds. */
+const [CRIES_AFTER, GRITS_AFTER] = [0.03, 0.045];
+
 /** What a drag adds to a blow, in decibels: the air it takes along, by how hard it is thrown, and the smoke that bursts where it lands. */
 const CHARGED = { rush: { light: -6, medium: -3, heavy: 0 }, burst: { through: 0, guarded: -7 } };
 
@@ -89,16 +92,17 @@ export function cuesOf(news: Happening, lips: Lips, chance: () => number): Cue[]
     case 'thrown': {
       const { by, charged, with: limb } = news;
       const force = soundsLike(news);
-      const swing = limb === 'leg' || limb === 'knee' ? cue('swing-leg', at(news.at), { level: force === 'light' ? -5 : 0 }) : cue(`swing-${SOUNDS[force].as}`, at(news.at));
+      const swing = limb === 'fist' ? cue(`swing-${SOUNDS[force].as}`, at(news.at)) : cue(`swing-${limb}`, at(news.at), { level: force === 'light' ? -5 : 0 });
       return [swing, cue('cloth', at(news.at)), ...(charged ? [cue('rush', at(news.at), { level: CHARGED.rush[news.force] })] : []), ...(chance() < GRUNTS[force] ? [voiceOf(by, 'effort', { level: force === 'light' ? -5 : 0 })] : [])];
     }
     case 'landed': {
       const { on } = news;
       const force = soundsLike(news);
       const { as, level } = SOUNDS[force];
-      return [cue(`${STRUCK[news.zone]}-${as}`, at(news.at), { level, ducks: DUCKS.landed[force] }), ...(chance() < CRIES[force] ? [voiceOf(on, 'pain', { level: force === 'light' ? -4 : 0, after: 0.03 })] : [])];
+      return [cue(news.special === 'shoulder-charge' ? 'ram' : `${STRUCK[news.zone]}-${as}`, at(news.at), { level, ducks: DUCKS.landed[force] }), ...(chance() < CRIES[force] ? [voiceOf(on, 'pain', { level: force === 'light' ? -4 : 0, after: CRIES_AFTER })] : [])];
     }
-    case 'shrugged-off': return [voiceOf(news.on, 'huff')];
+    // He grits his teeth on whatever cry that blow got out of him. Only Xiao Pang keeps coming.
+    case 'shrugged-off': return [cue('grunt-xiao-pang', { from: 'stage', at: lips(news.on), mouth: news.on }, { after: GRITS_AFTER })];
     case 'guarded': {
       const force = soundsLike(news);
       return [cue(`guard-${SOUNDS[force].as}`, at(news.at), { level: SOUNDS[force].level, ducks: DUCKS.guarded[force] })];

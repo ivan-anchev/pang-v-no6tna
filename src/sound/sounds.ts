@@ -16,10 +16,10 @@ export type Weight = 'light' | 'heavy';
 export type Sound =
   | `${Struck | 'swing'}-${Weight}` | 'last-blow'
   | 'rush' | 'smoke-burst'
-  | 'swing-leg' | 'cloth'
+  | `swing-${'leg' | 'knee' | 'shoulder'}` | 'ram' | 'cloth'
   | `${'grab' | 'huff' | 'slam' | 'winded'}-${Man}` | 'shove-off'
   | `step-${Man}` | 'push-off' | 'landing' | 'fall-body' | 'fall-limb'
   | `${'effort' | 'pain' | 'out' | 'laugh' | 'breath'}-${Man}`
-  | 'click-xiao-pang' | `${'draw' | 'smoke'}-${Man}`
+  | 'grunt-xiao-pang' | 'click-xiao-pang' | `${'draw' | 'smoke'}-${Man}`
   | 'air' | 'town' | 'bird' | 'bell'
   | 'call-round' | 'call-fight' | 'call-knock-out';

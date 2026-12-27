@@ -14,12 +14,13 @@ const HERE: Vec3 = [0.4, 1.2, 0];
 const lips = (corner: Corner): Vec3 => [corner, 1.6, 0];
 
 const deeds = CORNERS.map((by) => ({ by, at: HERE }));
-const blows = deeds.flatMap(({ by, at }) => FORCES.flatMap((force) => ZONES.map((zone) => ({ by, at, on: by === 0 ? 1 : 0, zone, force, height: 'high', way: [1, 0, 0], damage: 5, inARow: 1, held: 0.05, big: false, charged: false } as const))));
+const LIMBS = ['fist', 'leg', 'knee', 'shoulder'] as const;
+const blows = deeds.flatMap(({ by, at }) => FORCES.flatMap((force) => ZONES.map((zone) => ({ by, at, on: by === 0 ? 1 : 0, zone, force, height: 'high', way: [1, 0, 0], damage: 5, inARow: 1, held: 0.05, big: false, charged: false, special: null } as const))));
 
 /** One of each kind of thing that can happen, for each man, each force and each part of him. A new kind has to be added before this compiles. */
 const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   entered: deeds.map((deed) => ({ what: 'entered', ...deed })),
-  thrown: deeds.flatMap((deed) => FORCES.flatMap((force) => (['fist', 'leg', 'knee', 'shoulder'] as const).map((limb) => ({ what: 'thrown', ...deed, force, height: 'high', with: limb, special: null, charged: true } as const)))),
+  thrown: deeds.flatMap((deed) => FORCES.flatMap((force) => LIMBS.map((limb) => ({ what: 'thrown', ...deed, force, height: 'high', with: limb, special: null, charged: true } as const)))),
   landed: blows.map((blow) => ({ what: 'landed', ...blow, guarded: false })),
   guarded: blows.map((blow) => ({ what: 'guarded', ...blow, guarded: true })),
   'shrugged-off': blows.map((blow) => ({ what: 'shrugged-off', ...blow, guarded: false })),
@@ -53,7 +54,7 @@ const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost']);
 const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance).filter(({ sound }) => !isCall(sound));
 
 /** These come so often that the same one again would be noticed. */
-const OFTEN = /^(face|body|legs|guard|grab|huff|slam|winded|shove|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth|rush|smoke-burst)/;
+const OFTEN = /^(face|body|legs|guard|grab|huff|slam|winded|shove|grunt|ram|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth|rush|smoke-burst)/;
 
 describe('what is heard of a match', () => {
   /** A knockout is only called once the loser lies there. */
@@ -74,6 +75,23 @@ describe('what is heard of a match', () => {
     const [blow, cry] = heard({ ...ALL.landed[0]!, force: 'heavy' });
     expect(blow).toMatchObject({ from: 'stage', at: HERE });
     expect(cry).toMatchObject({ from: 'stage', mouth: ALL.landed[0]!.on, at: lips(ALL.landed[0]!.on) });
+  });
+
+  it('each of what they strike with goes through the air its own way', () => {
+    const swings = LIMBS.map((limb) => heard({ ...ALL.thrown[0]!, force: 'heavy', with: limb, charged: false })[0]!.sound);
+    expect(new Set(swings).size).toBe(LIMBS.length);
+  });
+
+  it('a shoulder doesn\'t land like a fist, unless on a guard', () => {
+    const lands = (what: 'landed' | 'guarded', special: 'shoulder-charge' | null) => heard({ ...ALL[what][0]!, zone: 'belly', force: 'heavy', special } as News)[0]!.sound;
+    expect(lands('landed', 'shoulder-charge')).not.toBe(lands('landed', null));
+    expect(lands('guarded', 'shoulder-charge')).toBe(lands('guarded', null));
+  });
+
+  it('he whom a blow doesn\'t stop grits his teeth: it is the last that is heard from his mouth', () => {
+    const blow = { ...ALL.landed[0]!, on: MEN.indexOf('xiao-pang') as 0 | 1, by: MEN.indexOf('no6tna') as 0 | 1 };
+    const said = [...heard(blow, talkative), ...heard({ ...blow, what: 'shrugged-off' }, talkative)].filter((cue) => cue.from === 'stage' && cue.mouth === blow.on).toSorted((one, other) => one.after - other.after);
+    expect(said.map(({ sound }) => sound)).toEqual(['pain-xiao-pang', 'grunt-xiao-pang']);
   });
 
   it('a blow that was smoked for rushes on its way, and lands like the next harder one', () => {

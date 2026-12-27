@@ -1,6 +1,6 @@
 import { TOWARDS } from '../character/facing';
 import { Exchange, type Verdict } from '../fight/exchange';
-import { CORNERS, across, type Corner, type Pair } from '../fight/presence';
+import { CORNERS, across, type Corner, type Pair, type SpecialName } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { Remembered } from '../character/motion/remembered';
 import { BothKeys } from './both-keys';
@@ -39,6 +39,8 @@ export interface Blow extends Hit {
   big: boolean;
   /** Whether he who threw it had smoked for it, which is spent with it. */
   charged: boolean;
+  /** Which of the blows only he has it is, if it is one. */
+  special: SpecialName | null;
 }
 
 /** What a match shows of itself to players, cameras and screens. */
@@ -334,7 +336,7 @@ export class Match implements MatchView {
     this.reelsOnGuard[on] = guarded;
     const isBeaten = this.health[on] <= 0;
     const does: Verdict = guarded ? stopped(finds) : isBeaten ? { kind: 'beaten', held: FREEZE.knockout } : shrugs ? { kind: 'shrugs', held: SHRUGGED_OFF.freeze } : landing(finds);
-    this.note({ ...hit, damage, guarded, inARow: finds.inARow, held: does.held, big: finds.counters, charged: finds.charged });
+    this.note({ ...hit, damage, guarded, inARow: finds.inARow, held: does.held, big: finds.counters, charged: finds.charged, special: finds.special });
     // Once one is down for good there is nobody to be parted from.
     if (does.kind === 'shrugs') this.tell({ what: 'shrugged-off', ...this.blows.at(-1)! });
     else if (!isBeaten) this.part(hit, does.kind === 'guards' ? does.back! : partsBy(finds));

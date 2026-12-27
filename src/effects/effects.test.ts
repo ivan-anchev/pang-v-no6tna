@@ -30,7 +30,7 @@ function inTheAirAfter(happenings: readonly Happening[]): number {
   return count;
 }
 
-const blow = (zone: Blow['zone'], guarded: boolean): Blow => ({ by: 0, on: 1, zone, force: 'heavy', height: 'high', at: [0.4, 1.4, 0], way: [1, 0, 0], damage: 12, guarded, inARow: 1, held: 0.2, big: false, charged: true });
+const blow = (zone: Blow['zone'], guarded: boolean): Blow => ({ by: 0, on: 1, zone, force: 'heavy', height: 'high', at: [0.4, 1.4, 0], way: [1, 0, 0], damage: 12, guarded, inARow: 1, held: 0.2, big: false, charged: true, special: null });
 
 it('a throw raises dust once, where his back meets the floor, and shakes nothing off him', () => {
   const back = { time: 1, what: 'hit-the-floor', by: 1, zone: 'chest', at: [0.4, 0.12, 0], speed: 5 } as const;
