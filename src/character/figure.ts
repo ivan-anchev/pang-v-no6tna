@@ -439,6 +439,11 @@ export class Figure implements Combatant, Holdable {
 
   /** How hard he blows out smoke, from 0 to 1. */
   get breathesOut(): number {
+    return Math.min(1, this.lungs.blows);
+  }
+
+  /** How much smoke comes out with it: 1 as he blows as hard as he can, and more if it is thicker than usual. */
+  get smokes(): number {
     return this.lungs.blows;
   }
 

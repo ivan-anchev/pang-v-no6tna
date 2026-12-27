@@ -19,11 +19,12 @@ export function curve(...keys: readonly (readonly [time: number, value: number])
   return (time) => course(time)[0];
 }
 
-/** The way through the air from one place to another in so many seconds, for something that is pulled down so hard, in metres a second squared. */
-export function arc(from: Vec3, to: Vec3, seconds: number, gravity: number): (time: number) => Vec3 {
+/** The way through the air from one place to another in so many seconds, for something that is pulled down so hard, in metres a second squared. It sets off faster than it lands by twice `slowed` of what it does on the whole. */
+export function arc(from: Vec3, to: Vec3, seconds: number, gravity: number, slowed = 0): (time: number) => Vec3 {
   const up = (to[1] - from[1]) / seconds + (gravity * seconds) / 2;
   return (time) => {
-    const [x, , z] = blend(from, to, time / seconds);
+    const share = time / seconds;
+    const [x, , z] = blend(from, to, share + slowed * share * (1 - share));
     return [x, from[1] + up * time - (gravity * time ** 2) / 2, z];
   };
 }
@@ -59,6 +60,9 @@ export function hangingFrom(pose: Pose, heldAt: Vec3, hangs: Vec3): Pose {
 
 /** From one pose to another, `share` of the way from 0 to 1. */
 export const mixing = (one: Pose, other: Pose, share: number): Pose => (share <= 0 ? one : share >= 1 ? other : combinePoses([one, other], (a, b) => a + (b - a) * share));
+
+/** How far a man still has to go who comes to rest over so many metres of paving in so many seconds, that long after he came down on it. He is slowed evenly. */
+export const scrapes = (metres: number, takes: number) => (time: number): number => metres * (1 - Math.min(1, Math.max(0, time / takes))) ** 2;
 
 /** How far something has come from `from` to `to`, gently at both ends, from 0 to 1. */
 export const gone = (time: number, from: number, to: number): number => smoothstep(from, to, time);

@@ -73,6 +73,28 @@ describe('the camera of a match', () => {
     }
   });
 
+  it('has all of the circle a man is swung round in, and holds still over it as he goes from one side to the other', () => {
+    const [reaches, thrower] = [1.9, { ...standing(0.4), swings: 1.9 }];
+    const { camera, seen } = film([thrower, standing(1.4)]);
+    const swungAt = (angle: number) => ({ ...standing(0.4 + 1.2 * Math.cos(angle)), rise: 0.3, isDown: true });
+    let furthest = 0;
+    for (let time = 0; time < 2; time += 1 / 60) {
+      const was = camera.camera.position.x;
+      camera.follow([thrower, swungAt(time * 12)], FIGHTING, 1 / 60);
+      if (time > 1.2) furthest = Math.max(furthest, Math.abs(camera.camera.position.x - was));
+    }
+    for (const x of [0.4 - reaches, 0.4 + reaches]) expect(Math.abs(seen(x, 1).x)).toBeLessThan(1);
+    expect(furthest).toBeLessThan(0.002);
+  });
+
+  it('stays with the man on the ground when he has thrown the other out of the top of the picture', () => {
+    const [thrower, thrown] = [standing(-0.4), { ...standing(0.4), rise: 2.6, isDown: true }];
+    const { camera, seen, expectWhole } = film([thrower, standing(0.4)]);
+    for (let time = 0; time < 1; time += 1 / 60) camera.follow([thrower, thrown], FIGHTING, 1 / 60);
+    expectWhole(thrower);
+    expect(seen(0.4, 2.6 + TALL / 2).y).toBeGreaterThan(1);
+  });
+
   it('moves smoothly', () => {
     const men: [Man, Man] = [standing(-0.6), standing(0.6)];
     const { camera } = film(men);

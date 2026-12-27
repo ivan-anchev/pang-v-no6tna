@@ -1,13 +1,16 @@
-import { BufferAttribute, BufferGeometry, Mesh, Quaternion, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import type { Burning } from '../../../character/definition';
 import type { Follower, Stance } from '../../../character/following';
 import { seatInHand } from '../../../character/hands/placement';
 import { drawsOn } from '../../../character/lungs';
 import { Ember, createJointMaterial } from '../../../character/materials/joint';
+import { BIND_JOINTS, BONE_INDEX } from '../../../character/rig/skeleton';
 import { createRandom } from '../../../geometry/noise';
 import { lerp, smoothstep, type Vec3 } from '../../../geometry/sdf';
+import { BETWEEN_HIS_LIPS, HEAD_SPACE } from '../head-seat';
 
 /** Rolled by hand and partly smoked. Its own space is in centimetres: z from the end for his lips to the burning one, 0 where he pinches it. */
+const CENTIMETRE = 0.01;
 const [FROM, BURNT_TO, ASH_END] = [-2.4, 4.0, 4.75];
 /** It widens from one end to the other. */
 const RADIUS = { atLips: 0.25, burning: 0.4 };
@@ -22,6 +25,22 @@ export const alongJoint = (from: number): Vec3 => [PINCHED_AT[0] + ALONG[0] * fr
 /** The end for his lips, and where it burns, in hand space. */
 export const LIP_END = alongJoint(FROM);
 export const EMBER = alongJoint(BURNT_TO);
+export const EMBER_ALONG = BURNT_TO;
+
+/** Which way it points when only his lips hold it, against his head: out of the corner of his mouth and a little down. */
+const FROM_HIS_LIPS = new Vector3(-0.34, -0.2, 0.92).normalize();
+/** It there, in the bind pose. */
+const AT_HIS_LIPS = ((): Matrix4 => {
+  const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), FROM_HIS_LIPS);
+  const pinched = new Vector3(...HEAD_SPACE.toCharacter(BETWEEN_HIS_LIPS)).addScaledVector(FROM_HIS_LIPS, -FROM * CENTIMETRE);
+  return new Matrix4().compose(pinched, turn, new Vector3().setScalar(CENTIMETRE));
+})();
+/** From the bind pose to his hand. */
+const TO_HAND = new Matrix4().makeTranslation(new Vector3(...BIND_JOINTS.handR).negate());
+/** A place on it in the space he walks about in while his lips hold it, `from` centimetres along from where he pinches it. */
+export const alongAtHisLips = (from: number, { matrices }: Stance): Vector3 => new Vector3(0, 0, from).applyMatrix4(AT_HIS_LIPS).applyMatrix4(matrices[BONE_INDEX.head]!);
+/** Whether his lips hold it and his hand doesn't. */
+export const isAtHisLips = ({ pose: { stickToLips: [, , byThemselves] } }: Stance): boolean => byThemselves > 0.5;
 
 /** How far it tips as he taps the ash off it, in radians, and what about. */
 const TIPS = 0.22;
@@ -32,6 +51,7 @@ export class Joint implements Follower, Burning {
   readonly object: Mesh;
   private readonly ember = new Ember();
   private readonly held: Quaternion;
+  private readonly pinchedAt: Vector3;
   private stoked = 0;
 
   constructor() {
@@ -39,7 +59,7 @@ export class Joint implements Follower, Burning {
     this.object.name = 'joint';
     this.object.castShadow = this.object.receiveShadow = true;
     seatInHand(this.object, 'R', PINCHED_AT, ACROSS, ALONG);
-    this.held = this.object.quaternion.clone();
+    [this.held, this.pinchedAt] = [this.object.quaternion.clone(), this.object.position.clone()];
   }
 
   get at(): Vector3 {
@@ -52,13 +72,13 @@ export class Joint implements Follower, Burning {
   }
 
   settle(stance: Stance): void {
-    this.tap(stance);
+    this.goWhereItIsHeld(stance);
     this.ember.settle(this.glowIn(stance));
   }
 
   /** It flares up while he draws on it. */
   advance(seconds: number, stance: Stance): void {
-    this.tap(stance);
+    this.goWhereItIsHeld(stance);
     this.ember.advance(seconds, this.glowIn(stance));
   }
 
@@ -66,8 +86,17 @@ export class Joint implements Follower, Burning {
     return Math.max(this.stoked, drawsOn(pose));
   }
 
+  /** It hangs on his hand, also while that has nothing to do with it. */
+  private goWhereItIsHeld(stance: Stance): void {
+    if (!isAtHisLips(stance)) return this.tap(stance);
+    const { matrices } = stance;
+    const inHand = TO_HAND.clone().multiply(matrices[BONE_INDEX.handR]!.clone().invert()).multiply(matrices[BONE_INDEX.head]!).multiply(AT_HIS_LIPS);
+    inHand.decompose(this.object.position, this.object.quaternion, new Vector3());
+  }
+
   /** It tips up as his finger lets go of it, and down again as that comes back. */
   private tap({ pose: { stickToLips: [, tapped] } }: Stance): void {
+    this.object.position.copy(this.pinchedAt);
     this.object.quaternion.copy(this.held).multiply(new Quaternion().setFromAxisAngle(ACROSS_IT, TIPS * tapped));
   }
 }

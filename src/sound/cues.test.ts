@@ -32,6 +32,7 @@ const ALL: { [What in News['what']]: Extract<News, { what: What }>[] } = {
   stepped: deeds.map((deed) => ({ what: 'stepped', ...deed, foot: 'front', speed: 0.3 })),
   jumped: deeds.flatMap((deed) => (['jump', 'over', 'leap'] as const).map((how) => ({ what: 'jumped', ...deed, how } as const))),
   'came-down': deeds.map((deed) => ({ what: 'came-down', ...deed, speed: 4 })),
+  scraped: deeds.map((deed) => ({ what: 'scraped', ...deed, zone: 'chest', speed: 1 })),
   'hit-the-floor': deeds.flatMap((deed) => ZONES.map((zone) => ({ what: 'hit-the-floor', ...deed, zone, speed: 1 } as const))),
   smoked: deeds.map((deed) => ({ what: 'smoked', ...deed })),
   drew: deeds.map((deed) => ({ what: 'drew', ...deed })),

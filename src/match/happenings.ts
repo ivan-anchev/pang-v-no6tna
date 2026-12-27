@@ -55,6 +55,8 @@ export type News =
   | ({ what: 'came-down' } & Touch)
   /** A part of him hits the floor in a fall, and again if it bounces. They come in the order they get there. */
   | ({ what: 'hit-the-floor'; zone: Zone } & Touch)
+  /** Some of his back goes on over the floor, `speed` metres a second along it. It is told again and again for as long as he slides. */
+  | ({ what: 'scraped'; zone: Zone } & Touch)
   /** He starts to pull on what he smokes, `at` his lips. */
   | ({ what: 'drew' } & Deed)
   /** A drag has given him more behind his next blow, `at` his lips as the smoke leaves them. Smoking again gives it to him afresh. */

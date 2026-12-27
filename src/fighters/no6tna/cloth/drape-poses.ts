@@ -5,9 +5,9 @@ import { highestAt } from '../../../character/motion/flight';
 import { nowAt } from '../../../character/motion/pace';
 import { atFullReach } from '../../../character/motion/special';
 import { addPose, type Pose, type Posture } from '../../../character/rig/pose';
-import { throwing } from '../../throws/before/at-grips';
-import { BEHIND, BESIDE, LEG_FROM_BEHIND, REAPED } from '../../throws/before/leg-from-behind';
-import { LIFTED, ON_HIS_BELLY, ONTO_HIS_BELLY, OVER as TURNED_OVER, PULLED } from '../../throws/before/onto-his-belly';
+import { throwing } from '../../throws/at-grips';
+import { ANKLES_THROWS } from '../../throws/round-by-the-ankles';
+import { BELLY_THROWN } from '../../throws/up-and-belly';
 import { MOVES } from '../motion';
 import { GETS_UP, OFF_HIS_FEET } from '../motion/moves/falls';
 import { LUNGES, LUNGING_KICK } from '../motion/moves/lunging-kick';
@@ -42,8 +42,8 @@ const ON_BACK_LEG = passingTime(0);
 
 /** So many seconds into the throw he does, his hand on the other man, and into the one that is done to him. */
 const throwingHim = (time: number) => (way: Facing): Posture =>
-  throwing({ moves: { ...MOVES, throws: LEG_FROM_BEHIND }, guards: 'R', stature: STATURE }, { moves: { ...XIAO_PANGS, throws: ONTO_HIS_BELLY }, guards: 'L', stature: XIAO_PANGS_STATURE }, time, way);
-const thrown = (time: number): Pose => ONTO_HIS_BELLY.goesDown(0).sample(time);
+  throwing({ moves: MOVES, guards: 'R', stature: STATURE }, { moves: XIAO_PANGS, guards: 'L', stature: XIAO_PANGS_STATURE }, time, way);
+const thrown = (time: number): Pose => XIAO_PANGS.throws.goesDown(0).sample(time);
 
 /** Partway through his lunging kick. */
 const lunging = (drawn: number): Pose => atFullReach(LUNGING_KICK, LUNGE_TEMPO, drawn);
@@ -124,14 +124,16 @@ export const SHIRT_DRAPES = {
       ...OUT_COLD,
     }),
     /** His hand on its way to the other man, who isn't there. */
-    reachingForHim: LEG_FROM_BEHIND.reaches,
-    /** Not as he takes hold: bent that far over the arm that does it, his shirt would be crushed in his armpit, and he is past it in three pictures. */
-    steppingIn: throwingHim(BESIDE / 3),
-    besideHim: throwingHim(BESIDE),
-    behindHim: throwingHim(BEHIND),
-    reaping: throwingHim(REAPED),
-    pulledOver: thrown(PULLED),
-    onHisBelly: thrown(ON_HIS_BELLY),
+    reachingForHim: MOVES.throws.reaches,
+    sweepingHim: throwingHim(ANKLES_THROWS.sweeps),
+    takingHisAnkles: throwingHim(ANKLES_THROWS.takes),
+    swingingHim: throwingHim(ANKLES_THROWS.swings),
+    dizzy: throwingHim(ANKLES_THROWS.reels),
+    lurching: throwingHim(ANKLES_THROWS.lurches),
+    hurledUp: thrown(BELLY_THROWN.hangs),
+    droppingBack: thrown(BELLY_THROWN.drops),
+    onHisBelly: thrown(BELLY_THROWN.folds),
+    flyingOff: thrown(BELLY_THROWN.flies),
     kneeUp: KNEE_UP,
     lunging: lunging(LUNGES.hits),
     onBackLeg: ON_BACK_LEG,
@@ -172,10 +174,11 @@ export const SHORTS_DRAPES = {
       ...ON_HIS_BACK,
       ...OUT_COLD,
     }),
-    besideHim: throwingHim(BESIDE),
-    onHisBelly: thrown(ON_HIS_BELLY),
-    lifted: thrown(LIFTED),
-    turnedOver: thrown(TURNED_OVER),
+    takingHisAnkles: throwingHim(ANKLES_THROWS.takes),
+    swingingHim: throwingHim(ANKLES_THROWS.swings),
+    lurching: throwingHim(ANKLES_THROWS.lurches),
+    onHisBelly: thrown(BELLY_THROWN.folds),
+    flyingOff: thrown(BELLY_THROWN.flies),
     kneeUp: KNEE_UP,
     chamberedLow: lunging(LUNGES.chambers),
     lunging: lunging(LUNGES.hits),

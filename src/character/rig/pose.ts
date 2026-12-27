@@ -46,9 +46,9 @@ export interface Pose {
    * arms go with whichever is furthest.
    */
   kick: Vec3;
-  /** [how far the left hand has brought what it holds to his lips, how far on its fingers are with what they play with it, unused], each 0 to 1. At his lips it stays there wherever his head goes. */
+  /** [how far the left hand has brought what it holds to his lips, how far on its fingers are with what they play with it, whether his lips hold it by themselves], each 0 to 1. At his lips it stays there wherever his head goes. */
   stickToLips: Vec3;
-  /** [lips closed round the stick, lips pursed to blow, breath blown out], each 0 to 1. */
+  /** [lips closed round the stick, lips pursed to blow, breath blown out], each 0 to 1, but for the breath: more than that is as much thicker. */
   mouth: Vec3;
   /** [strain of throwing his weight into something, how far his lids have come down, how broadly he grins], each 1 at most. Below 0 his brows ease up and his eyes open wider than the face he was photographed with. */
   face: Vec3;

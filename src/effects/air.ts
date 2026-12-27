@@ -16,11 +16,14 @@ const RAISES = { from: 0.5, perSpeed: 4, most: 8 };
 
 /** What rolls out from under his back. It is paler than the paving, or nobody could tell it from that, and so thin and low that it hides nothing of him. */
 const BILLOWS: PuffLook = {
-  most: 110, drag: 3.2, rises: 0.01, wanders: 0.03, lasts: [0.8, 1.7],
+  most: 200, drag: 3.2, rises: 0.01, wanders: 0.03, lasts: [0.8, 1.7],
   size: { from: 0.08, grows: 0.26, perSecond: 2 }, high: 0.42, colour: [0.95, 0.9, 0.82], opacity: 0.17,
 };
 /** It comes out all round him, so far from the middle of what came down, in metres: his back covers the rest. From `hardAt` metres a second on there is no more of it, and it goes no faster. */
 const BACK = { puffs: 36, long: 0.34, wide: 0.24, hardAt: 3.6 };
+
+/** How many puffs each of his places that slide is good for each time it is told, from `hardAt` metres a second on. */
+const SCRAPED = { puffs: 6, hardAt: 1.6 };
 
 /** A man as the air knows him: how wet he is, from 0 to 1, and what colour he wears where. */
 export interface Struck { wet: number; wears: (zone: Zone) => Colour }
@@ -63,6 +66,15 @@ export class Air {
     if (news.what === 'came-down') this.raise(news.at, news.speed, 0.14);
     else if (news.zone === 'chest' || news.zone === 'belly') this.billow(news.at, news.speed);
     else this.raise(news.at, news.speed, 0.2);
+  }
+
+  /** Dust comes out from under a man who slides over the paving there, and hangs where he has been. */
+  scrape({ at: [x, , z], speed }: Extract<Happening, { what: 'scraped' }>): void {
+    for (let i = 0; i < Math.round(SCRAPED.puffs * Math.min(1, speed / SCRAPED.hardAt)); i++) {
+      const aside = this.random() * 2 - 1;
+      const out = new Vector3((this.random() - 0.5) * 0.5, 0.25 + 0.6 * this.random(), aside * 0.8);
+      this.billows.add(new Vector3(x + (this.random() - 0.5) * BACK.long, 0.04, z + aside * BACK.wide), out, { thick: 1.6 + 1.4 * this.random() });
+    }
   }
 
   /** Dust rolls out on all sides of a man whose back came down there. */

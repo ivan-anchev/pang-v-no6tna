@@ -4,7 +4,7 @@ import { Breath } from '../../../character/props/breath';
 import { Vapour, type VapourLook } from '../../../character/props/vapour';
 import { BONE_INDEX } from '../../../character/rig/skeleton';
 import { HEAD_SPACE, LIPS } from '../head-seat';
-import { EMBER } from './joint';
+import { EMBER, EMBER_ALONG, alongAtHisLips, isAtHisLips } from './joint';
 
 /** A thread that goes straight up, then curls and thins out over his head. */
 const WISP: VapourLook = {
@@ -21,7 +21,7 @@ export function createSmoke(): Vapour {
   let drifting = 0;
   return new Vapour(WISP, {
     strength: () => 1,
-    from: ({ matrices }) => ember.clone().applyMatrix4(matrices[BONE_INDEX.handR]!),
+    from: (stance) => (isAtHisLips(stance) ? alongAtHisLips(EMBER_ALONG, stance) : ember.clone().applyMatrix4(stance.matrices[BONE_INDEX.handR]!)),
     velocity: (_, random) => {
       const scatter = () => (random() - 0.5) * 0.02;
       return new Vector3(scatter(), scatter(), scatter());
