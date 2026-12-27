@@ -16,7 +16,7 @@ import { shoving } from './shove';
 import { shuffleBack, stopIn } from './shuffle';
 import type { Planted, Stride } from './stride';
 import { GRAB, reaching, type Throw } from './throw';
-import { stayingAt, type Move } from './track';
+import type { Move } from './track';
 
 /** Everything that can be asked of his legs. */
 export const LEGS = ['stand', 'walk-forward', 'walk-back', 'dash-forward', 'dash-back', 'crouch', 'shut', 'shut-low', 'jump', 'over', 'leap', 'won', 'lost', 'drawn', 'enters'] as const;
@@ -452,9 +452,9 @@ export class LegsLayer {
     return { free: this.freeFrom, over: this.move.duration };
   }
 
-  /** Doesn't get up again after a throw, and lies still from so many seconds after it began. */
-  stayDown(still: number): void {
-    this.move = stayingAt(this.move, still);
+  /** Doesn't get up again after that throw. */
+  stayDown({ goesDown }: Throw): void {
+    this.move = { ...goesDown(this.move.travel, true), duration: Infinity };
     [this.downUntil, this.freeFrom] = [Infinity, Infinity];
   }
 

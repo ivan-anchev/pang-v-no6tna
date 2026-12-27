@@ -511,7 +511,7 @@ export class Figure implements Combatant, Holdable {
   /** His back has just hit the floor in a throw. He gets up again, unless it has beaten him. */
   hitTheFloor(beaten: boolean): void {
     this.hurtBy = { zone: 'chest', force: 'heavy', way: STRAIGHT_AT_HIM, ago: 0, isOut: beaten };
-    if (beaten) this.animator.stayDown(this.thrownIn!.still);
+    if (beaten) this.animator.stayDown(this.thrownIn!);
   }
 
   /** Breaks the other man's hold on him, and goes so many metres back. */

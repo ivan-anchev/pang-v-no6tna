@@ -212,9 +212,9 @@ export class Animator {
     this.hands.breakOff(() => this.legs.goDown(by, nearer));
   }
 
-  /** Doesn't get up again after a throw, and lies still from so many seconds after it began. */
-  stayDown(still: number): void {
-    this.legs.stayDown(still);
+  /** Doesn't get up again after that throw. */
+  stayDown(by: Throw): void {
+    this.legs.stayDown(by);
   }
 
   /** Shoves off the man who holds him, and himself so many metres back. */

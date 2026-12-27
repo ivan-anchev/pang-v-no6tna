@@ -6,7 +6,7 @@ import { nearness, type Capsule } from '../geometry/capsule';
 import type { Match } from '../match/match';
 import { STEP } from '../match/rules';
 import { ballOf, slides } from './soles';
-import { MEN, isAt, matchOf, nobody, playing, toRound, until } from './matches';
+import { MEN, isAt, letPass, matchOf, nobody, playing, toRound, until } from './matches';
 import { NEAREST, bareFlesh, no6tna, xiaoPang, type Man } from './men';
 import { MOVES as NO6TNAS } from './no6tna/motion';
 import { MOVES as XIAO_PANGS } from './xiao-pang/motion';
@@ -37,6 +37,10 @@ const FREE_OF_HIM = 0.12;
 /** How far from the other man he comes to rest, and how far he slides on his back before he does, in metres. */
 const FLIES = { least: 3, most: 4.6 };
 const SCRAPES = 0.5;
+/** By when that is over, from when he hits the floor, in seconds. */
+const SLIDES_OUT = 0.75;
+/** No part of a man who lies flat on his back is higher off the floor than this, but for a knee, in metres. */
+const FLAT = 0.4;
 /** Two looks at them for each picture of a fast screen. */
 const LOOKS = Math.round(1 / 120 / STEP);
 const LOOK = LOOKS * STEP;
@@ -56,7 +60,7 @@ const has = (match: Match, what: string) => match.happenings.some((news) => news
 describe.each(CORNERS)('%s throws the other man', (_, corner: Corner) => {
   const both: readonly Man[] = [xiaoPang, no6tna];
   const [thrower, thrown] = [both[corner]!, both[across(corner)]!];
-  const { grips, floor, still } = [XIAO_PANGS, NO6TNAS][corner]!.throws;
+  const { grips, floor } = [XIAO_PANGS, NO6TNAS][corner]!.throws;
   const flies = grips.at(-1)!.until;
 
   describe.each(SIDES)('from the %s of him', (side) => {
@@ -70,7 +74,7 @@ describe.each(CORNERS)('%s throws the other man', (_, corner: Corner) => {
       /** Looks at them again and again from the grab until he has slid to a stop. */
       const watch = (match: Match, see: (time: number) => void) => {
         const from = match.phase.time;
-        for (let step = 0; match.phase.time - from < still; step++) {
+        for (let step = 0; match.phase.time - from < floor + SLIDES_OUT; step++) {
           if (step % LOOKS === 0) see(match.phase.time - from);
           match.step();
         }
@@ -111,6 +115,17 @@ describe.each(CORNERS)('%s throws the other man', (_, corner: Corner) => {
             for (const hand of handsOf(man)) for (const head of heads) expect(-nearness(hand, head).apart, `after ${time.toFixed(3)} s`).toBeLessThan(GIVES);
           }
         });
+      });
+
+      it('and leaves him flat on his back, once he has slid to a stop, if that wins the round', () => {
+        const match = grab();
+        match.health[across(corner)] = 1;
+        until(match, () => match.phase.name === 'over', 4);
+        letPass(match, 4);
+        const lies = hipsOf(thrown);
+        for (const part of bareFlesh(thrown, (bone) => /^(hips|chest|head)/.test(bone))) expect(Math.max(part.from[1], part.to[1])).toBeLessThan(FLAT);
+        letPass(match, 1);
+        expect(hipsOf(thrown).distanceTo(lies)).toBeLessThan(0.001);
       });
 
       it('with nobody under the paving', () => {
