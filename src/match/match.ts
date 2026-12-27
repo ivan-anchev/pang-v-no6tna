@@ -44,6 +44,7 @@ export interface Blow extends Hit {
 /** What a match shows of itself to players, cameras and screens. */
 export interface MatchView {
   readonly men: Pair<Contestant>;
+  readonly floor: Floor;
   readonly phase: Phase;
   /** Counts from 1. A round that nobody wins is fought again and counts as another. */
   readonly round: number;
@@ -101,7 +102,7 @@ export class Match implements MatchView {
   private stepsBackFor: number | null = null;
 
   /** It opens with the first round, or with both men showing themselves before that. */
-  constructor(readonly men: Pair<Contestant>, private readonly drivers: Pair<Driver>, private readonly floor: Floor, opens: 'round' | 'entrances' = 'round') {
+  constructor(readonly men: Pair<Contestant>, private readonly drivers: Pair<Driver>, readonly floor: Floor, opens: 'round' | 'entrances' = 'round') {
     for (const corner of CORNERS) men[corner].meets(men[across(corner)]);
     this.witnesses = each((corner) => new Witness(corner, men[corner], this.charging[corner]));
     this.exchange = this.takePlaces(opens === 'entrances');

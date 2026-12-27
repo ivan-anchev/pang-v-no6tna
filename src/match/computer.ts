@@ -1,5 +1,5 @@
 import { opposite, type Facing } from '../character/facing';
-import { across, type Corner, type Force, type Height } from '../fight/presence';
+import { across, type Corner, type Force, type Height, type SpecialName } from '../fight/presence';
 import { NOTHING, type Contestant, type Dash, type Held, type Orders, type Press } from './contestant';
 import type { Driver } from './driver';
 import { habitOf, Habits, Lately, type Habit } from './habits';
@@ -7,7 +7,7 @@ import type { MatchView } from './match';
 import { randomFrom } from './random';
 import { STEP } from './rules';
 import { SKILLS, type Skill, type Strength, type Temper } from './skills';
-import { sideOf } from './spacing';
+import { roomBehind, sideOf } from './spacing';
 
 /** Part of an idea: what it holds and for how long, and what it presses first. */
 interface Beat {
@@ -32,7 +32,7 @@ interface Sight {
   /** Which way along the stage is away from the other man. */
   away: Facing;
   /** The blow the other man has on its way, or is pulling back. */
-  thrown: { force: Force; height: Height; coming: boolean } | null;
+  thrown: { force: Force; height: Height; special: SpecialName | null; coming: boolean } | null;
   /** Whether he goes for a hold. */
   isReaching: boolean;
   /** Whether he can do nothing just now: he is on his smoke, on his way back from the last of a string, or his hand has closed on nothing. */
@@ -72,6 +72,12 @@ const OUTLASTS = 0.9;
 /** From no further off than this it goes for a hold, in metres: it is there with a step. */
 const HOLDS_FROM = 1.18;
 const THROW: Beat = { press: 'throw', lasts: 0.3 };
+/** With less room than this behind it, a dash away goes nowhere, in metres. */
+const ROOM_TO_LEAVE = 0.6;
+/** How likely whoever likes to dash is to be gone from where a man charges to. */
+const IS_GONE = 0.5;
+/** And how likely it is to reckon with another charge once it has stopped one. */
+const IS_WARY = 0.4;
 const STEP_IN: Beat = { walk: 'in', lasts: 0.1 };
 /** How much it feels like throwing just anybody. */
 const HOLDS_NOW_AND_THEN = 0.35;
@@ -129,8 +135,12 @@ export class Computer implements Driver {
   private sawItFall = false;
   /** Whether it is its turn, as soon as it can do anything. */
   private isItsTurn = false;
+  /** Which of the blows only he has it was that it stopped, if it was one. */
+  private stopped: SpecialName | null = null;
   private sawJump = false;
   private sawReach = false;
+  /** Whether it has its back to the end of the stage. */
+  private isCornered = false;
   /** For how long it has seen him lie on the floor, in seconds. */
   private liesFor = 0;
   /** What the other man keeps doing, and what it has done itself. */
@@ -148,6 +158,7 @@ export class Computer implements Driver {
     const seen = this.look(match, corner);
     if (!seen) return NOTHING;
     this.mine.watch(match.men[corner]);
+    this.isCornered = roomBehind(corner, match.men, match.floor) < ROOM_TO_LEAVE;
     if (this.breaksHold(match, corner)) return { held: this.holds, presses: BOTH_KEYS };
     this.react(seen);
     const press = this.follow(seen, match, corner);
@@ -174,7 +185,7 @@ export class Computer implements Driver {
     const apart = Math.abs(man.place - other.place);
     this.sights.push({
       apart, nears: apart < (this.sights.at(-1)?.apart ?? apart), away: sideOf(corner, match.men) === 1 ? 'right' : 'left',
-      thrown: other.thrown && { force: other.thrown.force, height: other.thrown.height, coming: other.thrown.coming },
+      thrown: other.thrown && { force: other.thrown.force, height: other.thrown.height, special: other.thrown.special, coming: other.thrown.coming },
       isReaching: other.isReaching,
       isOpen: isSmoking || (other.doing.legs === 'grab' && !other.isReaching) || (!!other.thrown?.endsString && !other.thrown.coming), isDown: other.isDown, isAloft: other.isAloft, isLow: !other.isDown && other.rise < LOW, amDown: man.isDown,
       isSmoking, isCharged: match.charged[across(corner)] !== null, amCharged: match.charged[corner] !== null, hasStoppedMe: !!man.thrown?.landed && last?.by === corner && last.guarded,
@@ -199,7 +210,8 @@ export class Computer implements Driver {
     this.his.fade(LOOKS_EVERY * STEP);
     if (comes && !this.sawBlow) {
       const habit = habitOf(thrown);
-      if (this.isCovering || this.chance(this.skill.guards + this.his.expects(habit) + (isCharged ? this.skill.minds * WARY : 0))) this.guard(thrown.height, habit);
+      if (habit === 'charge' && this.chance(this.skill.dashes * IS_GONE + this.his.expects('charge'))) this.start(this.letHimMiss());
+      else if (this.isCovering || this.chance(this.skill.guards + this.his.expects(habit) + (isCharged ? this.skill.minds * WARY : 0))) this.guard(thrown.height, habit);
       this.his.note(habit);
     }
     this.sawBlow = comes;
@@ -208,7 +220,8 @@ export class Computer implements Driver {
     if (hasStoppedMe && !this.sawItStopped) this.his.note('guard');
     if (hasStoppedMe && !this.sawItStopped && this.chance(this.skill.gives)) this.start(this.letHimHaveHisTurn());
     this.sawItStopped = hasStoppedMe;
-    if (haveStoppedHim && !this.sawHimStopped) this.isItsTurn = this.chance(this.skill.punishes + this.his.expects('low') + this.his.expects('heavy'));
+    if (haveStoppedHim && !this.sawHimStopped) this.isItsTurn = this.chance(this.skill.punishes + this.his.expects('low') + this.his.expects('heavy') + this.his.expects('charge'));
+    if (haveStoppedHim && !this.sawHimStopped) this.stopped = thrown?.special ?? null;
     this.sawHimStopped = haveStoppedHim;
     // Whoever swings from down in a crouch is back in it before anyone could see that and get to him: he has to be stopped first.
     const isBackSoon = !!thrown && habitOf(thrown) === 'low';
@@ -236,6 +249,13 @@ export class Computer implements Driver {
     this.start(this.answer);
   }
 
+  /** What is quick enough against a man whose blow it has just stopped, before he does the same again. */
+  private answerOnceStopped(apart: number): Beat[] {
+    if (this.stopped === 'lunging-kick') return [HEAVY];
+    if (this.stopped === 'shoulder-charge') return apart < HOLDS_FROM && this.chance(this.skill.throws + this.his.expects('charge')) ? [THROW] : this.chance(IS_WARY + this.his.expects('charge')) ? this.stopACharge() : [this.cover = { walk: 'out', crouch: true, lasts: 0.3 }];
+    return this.answerFrom(apart);
+  }
+
   /** Whether it is still at that: it sees it through. */
   private get isGoingForHim(): boolean {
     return this.plan === this.answer && (this.plan.length > 0 || this.left > 0);
@@ -249,6 +269,7 @@ export class Computer implements Driver {
   /** What hurts him from so far off: any of it does, and it seldom does the same three times running. */
   private hurtHim(apart: number, isLow: boolean): Beat[] {
     const { temper, skill, mine } = this;
+    if (this.chance(this.his.expects('charge'))) return this.stopACharge();
     const staysLow = isLow && this.chance(skill.readsHeight);
     if (staysLow && apart < LEANS_IN) return this.quickThenLow();
     if (staysLow) return apart < FROM_BELOW ? this.fromBelow() : this.overHisLegs();
@@ -262,7 +283,7 @@ export class Computer implements Driver {
 
   /** His guard has stopped a blow, and he is free first: covers up for what he does with that, or is gone. */
   private letHimHaveHisTurn(): Beat[] {
-    if (this.chance(this.skill.dashes * 0.3)) return [{ dash: 'out', lasts: 0.36 }];
+    if (this.chance(this.skill.dashes * 0.3)) return [this.leave(0.36)];
     this.cover = { walk: 'out', crouch: true, lasts: 0.3 + 0.2 * this.random() };
     return [this.cover];
   }
@@ -280,7 +301,7 @@ export class Computer implements Driver {
     if ((leaps || nears) && apart > from && apart < to && this.chance(this.temper.knee * this.skill.punishes)) return [KNEE];
     if (apart > SAFE) return [];
     this.cover = { walk: 'out', lasts: COMES_DOWN };
-    return [this.chance(this.skill.dashes * 0.4) ? { dash: 'out', lasts: COMES_DOWN } : this.cover, STRIKE];
+    return [this.chance(this.skill.dashes * 0.4) ? this.leave(COMES_DOWN) : this.cover, STRIKE];
   }
 
   /** Down into a crouch, unless it is in one already. */
@@ -303,9 +324,20 @@ export class Computer implements Driver {
     return this.chance(this.temper.leap / 2) ? [LEAP] : this.jumpIn();
   }
 
+  /** Out of his reach, or behind its guard where there is no way out. */
+  private leave(lasts: number): Beat {
+    return this.isCornered ? { walk: 'out', crouch: true, lasts } : { dash: 'out', lasts };
+  }
+
   /** Out of reach of what he throws as he comes, and a heavy one for him on his way back from it. */
   private letHimMiss(): Beat[] {
-    return [{ dash: 'out', lasts: 0.4 }, STRIKE];
+    return [this.leave(0.4), STRIKE];
+  }
+
+  /** One blow doesn't stop a man who charges. Two quick ones do, if he is near, and he can run past where it was. */
+  private stopACharge(): Beat[] {
+    const jab: Beat = { press: 'light', lasts: 0.16 };
+    return !this.isCornered && this.chance(this.skill.dashes * 0.6) ? this.letHimMiss() : [jab, jab, { ...HEAVY, goesOn: true }];
   }
 
   /** Covers up for a whole string, and hits back while he is out of breath. */
@@ -324,7 +356,7 @@ export class Computer implements Driver {
       this.isItsTurn = false;
       // It feels how far his blow has sent it back.
       apart = Math.abs(man.place - match.men[across(corner)].place);
-      this.goForHim(apart);
+      this.start(this.answer = this.answerOnceStopped(apart));
     }
     if (this.left > 0) return undefined;
     const next = this.plan[0];
@@ -362,6 +394,7 @@ export class Computer implements Driver {
     /** What it has come to expect of him: quick punches, or anything it is best to sit out behind its guard. */
     const [quick, weighty] = [this.his.expects('quick') * MEETS, (this.his.expects('heavy') + this.his.expects('low')) * MEETS];
     const sweeps = this.his.expects('low') * MEETS;
+    const charges = this.his.expects('charge') * MEETS;
     const hold = skill.throws * (HOLDS_NOW_AND_THEN + this.his.times('guard') * TIRES_OF_IT) * mine.wants('throw');
     const wary = isCharged ? skill.minds * KEEPS_OFF : 0;
     const pause = this.waiting(skill.hesitates * this.random());
@@ -388,6 +421,7 @@ export class Computer implements Driver {
         [skill.dashes * string * 0.6 * standing, () => [{ dash: 'in', lasts: 0.28 }, ...this.string(), pause]],
         [quick, () => this.letHimMiss()],
         [weighty / 2, () => this.outlast()],
+        [charges, () => this.letHimMiss()],
         [sweeps, () => this.overHisLegs()],
         [temper.jumpIn * 0.7 * reaching, () => this.jumpIn()],
         [temper.leap * 0.4 * reaching, () => [LEAP]],
@@ -403,6 +437,7 @@ export class Computer implements Driver {
         [(heavy * 1.4 + (quick / 2) * mine.wants('heavy')) * standing, () => [HEAVY, pause]],
         [goesIn * 0.4 + (quick / 2) * goesIn, () => [GO_IN, pause]],
         [quick / 2 + weighty, () => this.outlast()],
+        [charges, () => this.stopACharge()],
         [sweeps, () => this.overHisLegs()],
         [skill.dashes * (temper.backOff * 0.4 + quick), () => this.letHimMiss()],
         [wary, () => [this.cover = { walk: 'out', crouch: true, lasts: 0.35 }]],
@@ -414,13 +449,14 @@ export class Computer implements Driver {
     }
     return this.pick([
       [quick + weighty, () => this.outlast()],
+      [charges, () => this.stopACharge()],
       [string * 2 * standing, () => [...this.string(), pause]],
       [hold, () => [THROW, pause]],
       [heavy * 0.7 * standing, () => [{ press: 'heavy', lasts: 0.45 }, pause]],
       [sweep * 0.8, () => [...this.fromBelow(), pause]],
       [sweep * 0.5, () => this.quickThenLow()],
       [temper.jumpOver * 0.6 * reaching, () => [{ press: 'jump', walk: 'in', lasts: 0.4 }]],
-      [temper.backOff, () => [this.chance(skill.dashes * 0.6) ? { dash: 'out', lasts: 0.38 } : { walk: 'out', lasts: 0.25 + 0.3 * this.random() }]],
+      [temper.backOff, () => [this.chance(skill.dashes * 0.6) ? this.leave(0.38) : { walk: 'out', lasts: 0.25 + 0.3 * this.random() }]],
       [skill.dashes * quick, () => this.letHimMiss()],
       // Nobody can see a quick one coming, so now and then it covers up just in case.
       [skill.guards * 1.2 + wary, () => [{ walk: 'out', crouch: this.chance(skill.readsHeight), lasts: 0.3 }]],
