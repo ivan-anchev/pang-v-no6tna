@@ -107,14 +107,13 @@ const low: Reel = {
   }),
 };
 
-/** From when his shoulders hit the floor, at `down`: his hips and his head follow, then his heels, and each comes up again once, lower. */
+/** From when his back is flat on the floor, at `down`: his head follows, then his heels, and each comes up again once, lower. */
 function slams(down: number, travel: number, turned: number): LimpKey[] {
   const spread = { hips: lyingAt(travel, turned, 0.097), hipsTurn: [-1.5, turned, 0], torsoTurn: [-0.033, -0.03, -0.06] } satisfies PartialPose;
   return [
-    { time: down, pose: { hips: lyingAt(travel, turned, 0.184, 0.97), hipsTurn: [-1.78, turned, 0.05], torsoTurn: [0.12, 0, 0.04], neckTurn: [0.35, 0.1, 0], headTurn: [0.3, 0.1, 0], ...arms([-0.143, -0.64, 0.9], [0.8, 0.4, 0], [0.4, 0, 0.2]), ...GONE, face: [0.6, 1, 0], mouth: [0, 0.8, 0.2] }, legs: { L: [0.9, 0.5, 0.15], R: [0.6, 0.8, 0.2] } },
-    { time: down + 0.035, pose: { hips: lyingAt(travel, turned, 0.13), hipsTurn: [-1.63, turned, 0.03], torsoTurn: [0.056, 0, 0], ...arms([-0.047, -0.45, 1.2], [0.8, 0.4, 0], [0.62, 0.1, 0.013]) } },
+    { time: down, pose: { ...spread, neckTurn: [0.35, 0.1, 0], headTurn: [0.3, 0.1, 0], ...arms([-0.143, -0.64, 0.9], [0.8, 0.4, 0], [0.4, 0, 0.2]), ...GONE, face: [0.6, 1, 0], mouth: [0, 0.8, 0.2] }, legs: { L: [0.9, 0.5, 0.15], R: [0.6, 0.8, 0.2] } },
     { time: down + 0.07, pose: { ...spread, neckTurn: [-0.154, 0.05, 0], headTurn: [-0.212, 0.05, 0], ...arms([-0.044, 0.007, 1.4], [0.8, 0.4, 0], [0.6, 0.1, 0]) }, legs: { L: [1, 0.7, 0.16], R: [0.62, 0.9, 0.25] } },
-    { time: down + 0.13, pose: { hips: lyingAt(travel, turned, 0.135), hipsTurn: [-1.56, turned, 0], torsoTurn: [0, -0.03, -0.06], neckTurn: [-0.05, 0.1, -0.05], headTurn: [-0.1, 0.2, 0] } },
+    { time: down + 0.13, pose: { hips: lyingAt(travel, turned, 0.118), hipsTurn: [-1.53, turned, 0], torsoTurn: [0, -0.03, -0.06], neckTurn: [-0.05, 0.1, -0.05], headTurn: [-0.1, 0.2, 0] } },
     { time: down + 0.21, pose: { ...spread, neckTurn: [-0.176, 0.15, -0.1], headTurn: [-0.159, 0.35, 0], ...arms([-0.022, 0.132, 1.6], [0.989, 0.4, 0], [0.499, 0.168, -0.089]), ...HANGS }, legs: { L: [0.45, 0.45, 0.24], R: [0.1, 0.15, 0.22] } },
     { time: down + 0.3, pose: { ...spread }, legs: { L: [0.29, 0.4, 0.28], R: [0.311, 0.32, 0.22] }, points: { L: 0.5, R: 0.6 }, rolls: { L: 0.1, R: 0.1 } },
     { time: down + 0.42, pose: { ...spread }, legs: { L: [0.386, 0.5, 0.3], R: [0.154, 0.12, 0.2] }, points: { L: 0.5, R: 0.6 }, rolls: { L: 0.2, R: 0.25 } },
@@ -123,7 +122,7 @@ function slams(down: number, travel: number, turned: number): LimpKey[] {
   ];
 }
 
-/** Out of the air: it turns him right over, and he slams down on his shoulders. */
+/** Out of the air: it turns him right over, and he slams down on his back, shoulders first. */
 const aloft: Reel = {
   push: 0.8,
   create: (travel, way, rise) => {

@@ -1,10 +1,11 @@
 import type { Vec3 } from '../../geometry/sdf';
+import { flungLegs } from '../../character/motion/fall';
 import { withHandOnChest } from '../../character/motion/reel';
 import type { Throw } from '../../character/motion/throw';
 import { courseThrough, createRecoil, type Key } from '../../character/motion/track';
-import type { Pose } from '../../character/rig/pose';
+import type { PartialPose, Pose } from '../../character/rig/pose';
 import { GUARD as NO6TNAS } from '../no6tna/motion/guard';
-import { RISES_AFTER, downFrom, liesAndRollsUp } from '../no6tna/motion/moves/falls';
+import { RISES_AFTER, SHOULDERS_FIRST, downFrom, liesAndRollsUp } from '../no6tna/motion/moves/falls';
 import { GUARD } from '../xiao-pang/motion/guard';
 
 /*
@@ -61,6 +62,8 @@ const stepsClear = (back: number): Key[] => {
   ];
 };
 
+const ON_HIS_SHOULDERS = { hips: [-0.03, 0.25, -0.3], hipsTurn: [-1.62, LIES_TURNED + 0.03, -0.05] } satisfies PartialPose;
+
 const GOES_DOWN: readonly Key[] = [
   // He is jerked forward onto his toes.
   { time: PULLED, pose: { hips: [-0.073, 0.985, 0.182], hipsTurn: [0.114, -1.15, 0.052], torsoTurn: [0.626, 0.699, 0.082], neckTurn: [-1.335, -0.568, -0.007], headTurn: [-0.3, 0, 0], upperArmR: [0.196, -0.848, 0.438], forearmR: [2.34, -0.413, 0], openR: [0.8, 0, 0], footL: [0.11, 0, 0.26], footR: [-0.13, 0.02, 0], footTurnR: [0.7, -0.5, 0], kick: [0, 0, 0.2], face: [1, 0, 0], mouth: [0, 0.6, 0] } },
@@ -70,6 +73,8 @@ const GOES_DOWN: readonly Key[] = [
   { time: LIFTED, pose: { hips: [0.063, 0.954, 0.623], hipsTurn: [-0.483, 1.069, -0.428], footL: [-0.414, 0.498, 1.27], footTurnL: [0.3, 1, 0], footR: [-0.658, 0.922, 1.092], footTurnR: [0.3, 1, -0.12], torsoTurn: [0.454, -0.13, -0.433], neckTurn: [-0.109, -0.228, 0.696], headTurn: [0.1, 0, 0], upperArmR: [0.25, -1.018, 0.105], forearmR: [2.073, 0, 0], kick: [1, 1, 1], openR: [1, 0, 0] } },
   // Over, and his head goes first.
   { time: OVER, pose: { hips: [0.073, 0.764, 0.23], hipsTurn: [-1.093, 0.717, -0.535], footL: [-0.61, 0.271, 1.357], footTurnL: [0.3, 0.75, -0.05], footR: [-0.384, 0.541, 0.988], footTurnR: [0.3, 0.75, -0.2], torsoTurn: [0.084, -0.384, -0.032], neckTurn: [0.969, -0.124, 0.391], headTurn: [0.2, 0, 0], shoulderL: [0.04, 0.16, 0], shoulderR: [-0.04, -0.08, 0], upperArmR: [-0.286, -0.753, -0.207], forearmR: [0.742, 0.332, 0] } },
+  // Onto his shoulders, and the rest of his back is a moment behind them.
+  { time: FLOOR - SHOULDERS_FIRST, pose: { ...ON_HIS_SHOULDERS, ...flungLegs(ON_HIS_SHOULDERS, { L: [0.95, 0.6, 0.05], R: [0.75, 0.6, 0.1] }), torsoTurn: [0.1, 0, 0], neckTurn: [0.4, 0, 0.05] } },
 ];
 const HAND: readonly (readonly [number, Vec3])[] = [[0, [0, 0, 0]], [0.06, [0.181, -0.006, -0.031]], [0.12, [0.057, -0.142, 0.011]], [PULLED, [0.04, -0.005, 0.101]], [ON_HIS_BELLY, [0.002, 0.138, 0.24]], [LIFTED, [0.323, -0.489, 0.113]], [OVER, [0.364, -0.184, 0.007]], [FLOOR, [0.1, 0.05, 0]], [FLOOR + RISES_AFTER, [0, 0, 0]]];
 

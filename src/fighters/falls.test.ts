@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { FACINGS, TOWARDS, type Facing } from '../character/facing';
 import { REELS_FROM_IT, type Effect } from '../fight/exchange';
 import type { Hit } from '../fight/referee';
+import { STEP, THROWN } from '../match/rules';
+import { isAt, matchOf, nobody, playing, toRound, until } from './matches';
 import { FRAME, NEAREST, bareFlesh, no6tna, standUp, xiaoPang, type Man } from './men';
 
 const MEN = [xiaoPang, no6tna];
@@ -32,6 +34,13 @@ interface Moment {
   canBeHit: boolean;
 }
 
+/** How high off the floor the lowest of each part of him is right now, in metres. */
+function lowestOf(man: Man): (bones: RegExp) => number {
+  const flesh = new Map(man.flesh.map(({ bone }) => bone)
+    .map((bone) => [bone, bareFlesh(man, (of) => of === bone).flatMap(({ from, to, fromRadius, toRadius }) => [from[1] - fromRadius, to[1] - toRadius])]));
+  return (bones) => Math.min(...[...flesh].filter(([bone]) => bones.test(bone)).flatMap(([, heights]) => heights));
+}
+
 /** Everything he goes through from the blow until he stands in his guard again. */
 function fall(man: Man, facing: Facing, { rising, blow, effect = REELS_FROM_IT }: Falls, across = 0): Moment[] {
   man.takePlace(0, facing);
@@ -41,11 +50,9 @@ function fall(man: Man, facing: Facing, { rising, blow, effect = REELS_FROM_IT }
   const moments: Moment[] = [];
   for (let time = 0; man.doing.legs === 'reel'; time += FRAME) {
     man.advance(FRAME);
-    const flesh = new Map(man.flesh.map(({ bone }) => bone)
-      .map((bone) => [bone, bareFlesh(man, (of) => of === bone).flatMap(({ from, to, fromRadius, toRadius }) => [from[1] - fromRadius, to[1] - toRadius])]));
     moments.push({
       time,
-      lowest: (bones) => Math.min(...[...flesh].filter(([bone]) => bones.test(bone)).flatMap(([, heights]) => heights)),
+      lowest: lowestOf(man),
       knees: Math.min(...(['shinL', 'shinR'] as const).map((bone) => new Euler().setFromQuaternion(man.rig.bones[bone].quaternion, 'XYZ').x)),
       rise: man.rise,
       backFoot: man.feet.back,
@@ -59,6 +66,17 @@ function fall(man: Man, facing: Facing, { rising, blow, effect = REELS_FROM_IT }
 const TOUCHES = 0.04;
 /** How deep a sole may sink into its own tread, and flesh be pressed flat by his weight, in metres. */
 const GIVES = 0.02;
+
+/** How soon his weight has all of his back and his seat on the floor, and for how long he lies there before he starts to get up, in seconds. */
+const [FLAT_WITHIN, LIES_FOR] = [0.04, 0.24];
+
+/** Everything from when his back comes down. */
+function expectToLieFlat(moments: Pick<Moment, 'time' | 'lowest'>[]): void {
+  const since = moments[0]!.time;
+  for (const { time, lowest } of moments.filter(({ time }) => time - since > FLAT_WITHIN && time - since < LIES_FOR)) {
+    for (const part of [/^chest/, /^hips/]) expect(lowest(part), `${part} ${(time - since).toFixed(2)} s after his back came down`).toBeLessThan(TOUCHES);
+  }
+}
 
 describe.each(MEN)('$name goes down', (man) => {
   describe.each(FACINGS)('facing %s', (facing) => {
@@ -77,6 +95,13 @@ describe.each(MEN)('$name goes down', (man) => {
         const moments = fall(man, facing, FALLS[name], across);
         const lies = moments.findIndex(({ lowest, rise }) => rise < -0.6 && lowest(/^(chest|hips)/) < TOUCHES);
         for (const { time, lowest } of moments.slice(lies)) expect(lowest(/./), `${time.toFixed(2)} s after the blow, ${across} across`).toBeLessThan(TOUCHES);
+      }
+    });
+
+    it.each(Object.keys(FALLS) as (keyof typeof FALLS)[])('%s: has all of his back and his seat on the floor at once, and leaves them there until he starts to get up', (name) => {
+      for (const across of [-0.7, 0, 0.7]) {
+        const moments = fall(man, facing, FALLS[name], across);
+        expectToLieFlat(moments.slice(moments.findIndex(({ lowest }) => lowest(/^chest/) < TOUCHES)));
       }
     });
 
@@ -107,6 +132,21 @@ describe.each(MEN)('$name goes down', (man) => {
     expect(moments.slice(0, again).at(-1)!.lowest(/^head/)).toBeGreaterThan(1);
     expect(moments.slice(again).every(({ canBeHit }) => canBeHit)).toBe(true);
     expect(moments.at(-1)!.time - moments[again]!.time).toBeLessThan(0.2);
+  });
+});
+
+describe.each(PAIRS)('$name throws the other', (_, other) => {
+  it.each(FACINGS)('onto all of his back: it lies on the floor from the slam until he starts to get up, facing %s', (side) => {
+    const by = other === no6tna ? 0 : 1;
+    const match = matchOf(by, playing((time) => ({ presses: isAt(time, 0.3) ? ['light', 'heavy'] : [] })), nobody);
+    toRound(match, by, { apart: 1, side });
+    until(match, () => match.happenings.some(({ what }) => what === 'slammed'), 3);
+    const moments: Pick<Moment, 'time' | 'lowest'>[] = [];
+    for (let time = 0; time < THROWN.freeze + LIES_FOR; time += STEP) {
+      match.step();
+      moments.push({ time, lowest: lowestOf(other) });
+    }
+    for (const { time, lowest } of moments) for (const part of [/^chest/, /^hips/]) expect(lowest(part), `${part} ${time.toFixed(2)} s after the slam`).toBeLessThan(TOUCHES);
   });
 });
 
