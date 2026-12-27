@@ -18,14 +18,14 @@ function dressed(figure: Man, headSpace: HeadSpace) {
   return { object: new Group().add(cloth), figure, headSpace, burning: null };
 }
 
-/** How much sweat, lint and dust is in the air just after so much has happened. The smoke of a charge doesn't count. */
+/** How much sweat, lint and dust is in the air just after so much has happened. The smoke and the embers of a charge don't count. */
 function inTheAirAfter(happenings: readonly Happening[]): number {
   const effects = new Effects([dressed(xiaoPang, XIAO_PANGS), dressed(no6tna, NO6TNAS)]);
   const match = { happenings, charged: [null, null], health: [100, 100] } as const;
   for (let picture = 0; picture < 2; picture++) effects.follow(match, 1 / 60, 1 / 60);
   let count = 0;
   effects.object.traverse((part) => {
-    if (part instanceof Mesh && part.geometry instanceof InstancedBufferGeometry && !part.geometry.hasAttribute('aWisp')) count += part.geometry.instanceCount;
+    if (part instanceof Mesh && part.geometry instanceof InstancedBufferGeometry && !part.geometry.hasAttribute('aWisp') && part.name !== 'embers') count += part.geometry.instanceCount;
   });
   return count;
 }

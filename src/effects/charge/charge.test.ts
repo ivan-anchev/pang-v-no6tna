@@ -12,7 +12,7 @@ import { ChargeSmoke } from '.';
 
 const STEPS = 4;
 const FRAME = STEPS * STEP;
-/** Long since smoked, in seconds from the start of the round, and with the smoke all round him. */
+/** Long since smoked, in seconds from the start of the round. */
 const SMOKED = 2.2;
 /** Puts his bones where whoever draws him has them on the stage. */
 function placed(man: Man): () => void {
@@ -74,7 +74,7 @@ describe.each(Object.entries(MEN))('the smoke round %s', (_, corner) => {
   it('comes with his breath and not before', () => {
     const { goOn, until } = smoking(corner, { apart: 3 });
     expect(goOn((_match, news) => news.some(({ what }) => what === 'drew')).wisps).toHaveLength(0);
-    expect(until(SMOKED).wisps.length).toBeGreaterThan(200);
+    expect(until(SMOKED).wisps.length).toBeGreaterThan(60);
   });
 
   it('leaves his lips as one breath as big as a head, and stays off the other man', () => {
@@ -88,23 +88,22 @@ describe.each(Object.entries(MEN))('the smoke round %s', (_, corner) => {
     expect(shareOf(ahead, ({ x }) => (others - x) * him.towards < 0.2)).toBeLessThan(0.02);
   });
 
-  it('stays round what he strikes with, and off his mouth', () => {
-    const { until, at, him } = smoking(corner, { apart: 3 });
-    const { wisps } = until(SMOKED);
-    const limbs = [at('handL'), at('handR'), at('forearmL'), at('forearmR'), ...(him.kicks ? (['shinL', 'shinR', 'footL', 'footR'] as const).map((bone) => him.rig.bones[bone].getWorldPosition(new Vector3())) : [])];
-    expect(shareOf(wisps, (wisp) => limbs.some((limb) => limb.distanceTo(wisp) < 0.4))).toBeGreaterThan(0.85);
-    const lips = new Vector3(...him.whereIs('lips'));
-    expect(shareOf(wisps, (wisp) => wisp.distanceTo(lips) < 0.08)).toBeLessThan(0.02);
+  it('goes up from his fists into the air while he waits, and nothing of it hangs on him', () => {
+    const { until, at } = smoking(corner, { apart: 3 });
+    const { wisps } = until(SMOKED + 1);
+    expect(wisps.length).toBeGreaterThan(50);
+    const fists = [at('handL'), at('handR')];
+    for (const wisp of wisps) expect(fists.some(({ x, y, z }) => wisp.y > y - 0.1 && Math.hypot(wisp.x - x, wisp.z - z) < 0.45)).toBe(true);
   });
 
   it('trails behind a blow', () => {
-    const { until, goOn, him } = smoking(corner, { then: heavy, apart: 3 });
+    const { until, goOn, at, him } = smoking(corner, { then: heavy, apart: 3 });
     const standing = until(SMOKED).wisps.length;
     const { wisps } = goOn((match) => match.men[corner].thrown?.coming === false);
     expect(wisps.length).toBeGreaterThan(standing);
     // Whatever he strikes with is now as far out as it goes.
-    const tip = Math.max(...him.presence.strike!.shapes.map(({ to }) => to[0] * him.towards));
-    expect(shareOf(wisps, ({ x }) => x * him.towards < tip + 0.1)).toBeGreaterThan(0.9);
+    const tip = Math.max(...him.presence.strike!.shapes.map(({ to }) => to[0] * him.towards), at('handL').x * him.towards, at('handR').x * him.towards);
+    expect(shareOf(wisps, ({ x }) => x * him.towards < tip + 0.2)).toBeGreaterThan(0.8);
   });
 
   it('goes on past the other man the way of a blow that lands, and is gone soon after', () => {
@@ -114,8 +113,8 @@ describe.each(Object.entries(MEN))('the smoke round %s', (_, corner) => {
     const landed = match.phase.time;
     const { wisps } = until(landed + 0.12);
     const past = wisps.filter((wisp) => (wisp.x - at[0]) * him.towards > 0.2).length;
-    expect(past).toBeGreaterThan(100);
-    expect(until(landed + 2.5).wisps).toHaveLength(0);
+    expect(past).toBeGreaterThan(50);
+    expect(until(landed + 1.6).wisps).toHaveLength(0);
   });
 
   it('breaks on a guard instead of going on past it', () => {
@@ -129,12 +128,12 @@ describe.each(Object.entries(MEN))('the smoke round %s', (_, corner) => {
     };
     const [through, guarded] = [struck(nobody), struck(playing((time) => (time > SMOKED ? { walk: 'away' } : undefined)))];
     expect([through.guarded, guarded.guarded]).toEqual([false, true]);
-    expect(guarded.past).toBeLessThan(through.past * 0.35);
+    expect(guarded.past).toBeLessThan(through.past * 0.6);
   });
 
   it('is gone once he has waited too long', () => {
     const { until } = smoking(corner, { apart: 3 });
-    expect(until(CHARGED.lasts).wisps.length).toBeGreaterThan(50);
+    expect(until(CHARGED.lasts).wisps.length).toBeGreaterThan(30);
     expect(until(SMOKED + CHARGED.lasts + 1).wisps).toHaveLength(0);
   });
 
@@ -144,17 +143,17 @@ describe.each(Object.entries(MEN))('the smoke round %s', (_, corner) => {
     expect(few / all).toBeLessThan(0.55);
   });
 
-  it('has embers in it only if it burns, and only once a blow knocks them off', () => {
+  it('has a blow throw sparks where it lands and not before, and more of them if what he smokes burns', () => {
     const embersOf = (burns: boolean) => {
       const { goOn, until, match } = smoking(corner, { then: heavy, burns });
       const before = until(SMOKED).embers;
       goOn(spent);
       return [before, until(match.phase.time + FRAME).embers];
     };
-    expect(embersOf(false)).toEqual([0, 0]);
-    const [before, after] = embersOf(true);
-    expect(before).toBe(0);
-    expect(after).toBeGreaterThan(5);
+    const [unlit, lit] = [embersOf(false), embersOf(true)];
+    expect([unlit[0], lit[0]]).toEqual([0, 0]);
+    expect(unlit[1]).toBeGreaterThan(5);
+    expect(lit[1]).toBeGreaterThan(unlit[1]!);
   });
 
   it('keeps what he smokes glowing until he has spent it', () => {

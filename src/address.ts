@@ -55,7 +55,7 @@ export function readAddress(): Address {
     sunglasses: query.get('sunglasses') !== 'off',
     bounce: query.get('bounce') !== 'off',
     hitboxes: query.get('hitboxes') === 'on',
-    still: still === null || thrownFor !== null ? null : parseMoment(still, played),
+    still: still === null || thrownFor !== null ? null : parseMoment(still),
     thrownFor,
   };
 }
@@ -70,12 +70,12 @@ export function noteCast(cast: Cast): void {
   history.replaceState(null, '', `#${query}`);
 }
 
-/** Reads `legs:seconds`, `hands:seconds` or `reel:seconds`, or some of them joined by a plus. His own trick goes by what he calls it, as in `smoke:0.4`. */
-function parseMoment(text: string, { trick }: Contender): Moment {
+/** Reads `legs:seconds`, `hands:seconds` or `reel:seconds`, or some of them joined by a plus. A drag of smoke is `smoke`. */
+function parseMoment(text: string): Moment {
   return text.split(/[+ ]/).reduce<Moment>((moment, part) => {
     const [name, time] = part.split(':');
     const legs = LEGS.find((known) => known === name);
-    const hands = name === trick.toLowerCase() ? 'trick' : HANDS.find((known) => known === name);
+    const hands = name === 'smoke' ? 'trick' : HANDS.find((known) => known === name);
     const reel = REELS.find((known) => known === name);
     if (legs) return { ...moment, legs, legsTime: Number(time ?? 0) };
     if (reel) return { ...moment, reel: { name: reel, time: Number(time ?? 0) } };
