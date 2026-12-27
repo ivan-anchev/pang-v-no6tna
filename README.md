@@ -182,6 +182,10 @@ Poses are written once, for a man who guards with his left hand and has his left
 
 A blow breaks off whatever a man is doing. Which reaction he plays depends on the zone, the force and whether he is standing or crouching, and which way his head and trunk go depends on where the blow came from. Three take him to the floor: a heavy blow to the legs, a heavy one from below, and any blow in the air. From then until he is back on his feet he can't be hit (`canBeHit`), and nobody can stand where he is going to get up.
 
+`src/character/touch/` sees to it that a blow is seen to land where it lands. The fight only knows shapes and moments; without it a man who is bent over, coming in or in the middle of a blow of his own would have a leg in his chest. `Touch` changes nothing but the picture: before each one it brings what strikes to what it lands on, over the last few pictures before that, and keeps both bodies out of each other until they part. Then it gives both skeletons back, so what the fight reads is never touched. It works from where the two are and has no list of moves. `landing.ts` finds where a blow is going to land, `body.ts` is what of a man may give way and how fast, and `apart.ts` takes two bodies out of each other. Whoever stands keeps his feet where they are.
+
+`src/fighters/landings-of-xiao-pang.test.ts` and `landings-of-no6tna.test.ts` go through every blow against a man who does each thing he can do, from three distances and both ways round. Whatever strikes has to be within 3 cm of what it hits, and nothing of one man more than 3 cm inside the other. A new blow, or something new to be doing, belongs in the lists in `landings.ts`.
+
 `src/fighters/falls.test.ts` checks that nothing of a man on the floor goes through it. If you change how he lies, look at his back, his head and his free arm there: they should touch the floor and no more.
 
 ### Clothes
