@@ -43,8 +43,8 @@ interface Framing {
 /** For a place that says nothing of its own. */
 const USUAL: Shot = { from: new Vector3(0, 0.95, 5.6), at: new Vector3(0, 1.15, 0), lens: 32, aperture: 0 };
 
-/** How near it goes and how far off, in metres, and how much it leaves free beside whoever is at the edge of the picture. */
-const REACH = { least: 4.7, most: 6.9, beside: 0.95 };
+/** How near it goes and how far off, in metres, and how much it leaves free beside whoever is at the edge of the picture. A window so narrow that they wouldn't be whole in it takes it further off than that, for at least so much of it to their sides. */
+const REACH = { least: 4.7, most: 6.9, beside: 0.95, atLeastBeside: 0.5 };
 /** How long it takes to close most of the way to where it wants to be, in seconds. It pulls back quicker than it goes in, and goes up with a jump quicker than it comes down after it, so that it doesn't bob with one jump after another. */
 const LAGS = { along: 0.16, back: 0.18, closer: 0.7, up: 0.18, down: 0.45 };
 /** What has to fit from top to bottom: a man's height with his hair and the floor below him, in metres, up to the lower edge of the health bars, which is so far up from the middle of the picture, as a share of half its height. */
@@ -168,11 +168,12 @@ export class MatchCamera {
   private framing([one, other]: Pair<Filmed>): Framing {
     const { least, most } = one.swings > 0 ? around(one) : other.swings > 0 ? around(other) : between(one, other);
     const highest = Math.max(0, ...[one, other].map(({ rise, risesTo, isDown }) => (isDown ? Math.min(THROWN_UP, rise) : Math.max(rise, risesTo))));
-    const wide = ((most - least) / 2 + REACH.beside) / (this.halfHeight * this.camera.aspect);
+    const farEnough = (beside: number) => ((most - least) / 2 + beside) / (this.halfHeight * this.camera.aspect);
+    const [wide, furthest] = [farEnough(REACH.beside), Math.max(REACH.most, farEnough(REACH.atLeastBeside))];
     const upToBars = (1 + FITS.bars) * this.halfHeight;
     const needs = FITS.man + FITS.floor + highest;
     const lift = Math.min(LIFTS, Math.max(0, needs - Math.max(REACH.least, wide) * upToBars));
-    return { middle: (least + most) / 2, distance: Math.min(REACH.most, Math.max(REACH.least, wide, (needs - lift) / upToBars)), lift, highest };
+    return { middle: (least + most) / 2, distance: Math.min(furthest, Math.max(REACH.least, wide, (needs - lift) / upToBars)), lift, highest };
   }
 
   /** How much it takes in up from the middle of the picture, a metre away. */

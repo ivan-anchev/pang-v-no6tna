@@ -65,7 +65,7 @@ function posedEitherWay<Name extends string>(name: Name, ...postures: ((facing: 
 /** So many seconds into the throw he does, his hand on the other man, and into the one that is done to him. */
 const throwingHim = (time: number) => (facing: Facing): Posture =>
   throwing({ moves: MOVES, guards: 'L', stature: STATURE }, { moves: NO6TNAS, guards: 'R', stature: NO6TNAS_STATURE }, time, facing);
-const thrownPose = (time: number): Pose => NO6TNAS.throws.goesDown(0).sample(time);
+const thrownPose = (time: number): Pose => NO6TNAS.throws.goesDown(NO6TNAS.throws.comesNearer).sample(time);
 const thrown = (time: number) => turned(thrownPose(time));
 
 /** How far his head hangs down as he is draped for being swung round, in radians. It pulls his clothes towards his head, as swinging does, and his jacket rides up. */

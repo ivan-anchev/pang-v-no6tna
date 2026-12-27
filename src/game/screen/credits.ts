@@ -8,7 +8,7 @@ const CLOTHES = 'https://static.makehumancommunity.org/assets/assetpacks.html';
 export function credits(): readonly HTMLElement[] {
   const pieces = CREDITS.flatMap(({ title, author, licence, source, terms }, i) => [i ? ', ' : '', link(title, source), ` by ${author}, `, link(licence, terms)]);
   return [
-    element('p', 'note credits', 'Music: ', ...pieces, '.'),
+    element('p', 'note credits', 'Music: ', ...pieces, ', cut to loops.'),
     element('p', 'note credits', link('Clothes of the people on the square', CLOTHES), ' by Elvaerwyn and Mindfront, ', link('CC BY', BY), ', recut and recoloured.'),
   ];
 }

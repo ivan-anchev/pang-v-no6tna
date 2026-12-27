@@ -5,42 +5,42 @@
   "layers": [
    "whole"
   ],
+  "title": "Uskudara Gideriken",
   "author": "Turku, Nomads of the Silk Road",
   "album": "Alleys of Istanbul",
   "licence": "CC BY 4.0",
   "terms": "https://creativecommons.org/licenses/by/4.0/",
-  "title": "Uskudara Gideriken",
   "source": "https://freemusicarchive.org/music/Turku_Nomads_of_the_Silk_Road/Alleys_of_Istanbul/01_-Uskudara_Gideriken/",
   "changes": "Cut to a loop."
  },
  "fight": {
   "from": 0.1,
-  "to": 57.077,
+  "to": 40.024,
   "layers": [
    "beat",
    "tune"
   ],
-  "author": "Turku, Nomads of the Silk Road",
-  "album": "Alleys of Istanbul",
-  "licence": "CC BY 4.0",
-  "terms": "https://creativecommons.org/licenses/by/4.0/",
-  "title": "Rampi Rampi",
-  "source": "https://freemusicarchive.org/music/Turku_Nomads_of_the_Silk_Road/Alleys_of_Istanbul/05_-Rampi_Rampi",
+  "title": "Octopussy",
+  "author": "Juanitos",
+  "album": "Exotica",
+  "licence": "CC BY 2.0 FR",
+  "terms": "https://creativecommons.org/licenses/by/2.0/fr/",
+  "source": "https://freemusicarchive.org/music/Juanitos/Exotica/juanitos_-_01_-_octopussy/",
   "changes": "Cut to a loop, and taken apart into its beat and its tune."
  },
  "match-point": {
   "from": 0.1,
-  "to": 43.477,
+  "to": 45.035,
   "layers": [
    "beat",
    "tune"
   ],
-  "author": "Turku, Nomads of the Silk Road",
-  "album": "Alleys of Istanbul",
-  "licence": "CC BY 4.0",
-  "terms": "https://creativecommons.org/licenses/by/4.0/",
-  "title": "Rampi Rampi",
-  "source": "https://freemusicarchive.org/music/Turku_Nomads_of_the_Silk_Road/Alleys_of_Istanbul/05_-Rampi_Rampi",
+  "title": "Octopussy",
+  "author": "Juanitos",
+  "album": "Exotica",
+  "licence": "CC BY 2.0 FR",
+  "terms": "https://creativecommons.org/licenses/by/2.0/fr/",
+  "source": "https://freemusicarchive.org/music/Juanitos/Exotica/juanitos_-_01_-_octopussy/",
   "changes": "Cut to a loop, and taken apart into its beat and its tune."
  }
 }

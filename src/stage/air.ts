@@ -1,6 +1,6 @@
 import { Layers, type Camera, type Scene } from 'three';
 import type { Node, NodeBuilder, TextureNode } from 'three/webgpu';
-import { Fn, cameraFar, cameraNear, context, mix, pass, perspectiveDepthToViewZ, positionView, screenUV, smoothstep, step, textureSize, uv, vec2 } from 'three/tsl';
+import { Fn, cameraFar, cameraNear, cameraWorldMatrix, context, mix, pass, perspectiveDepthToViewZ, positionView, screenUV, smoothstep, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
 import { GOLDEN } from './disc';
 
 /** What floats in the air is on this layer, as are the lamps that light it. The passes for what is solid leave it out. */
@@ -8,8 +8,12 @@ export const AIR = 1;
 /** What flies there and is finer than smoke, such as drops of water and fibres of cloth. It is filmed in full, and over a picture that has been smoothed too: it is so small and so fast that smoothing would wipe it out. */
 export const FLYING = 2;
 
-/** How near something solid the air thins out, in metres, so that nothing cuts a line through it. */
+/** How near the floor the air thins out, in metres, so that it cuts no line through it. */
 const MEETS = 0.05;
+/** The same for whoever stands on it. Smoke this near to him would lie on his skin and his clothes like paint, so it is only seen beside him, behind him, or well in front of him. */
+const PAINTS = 0.9;
+/** From how high over the floor on something is no longer the floor, in metres. */
+const STANDS = [0.015, 0.06] as const;
 
 /** It is filmed this much smaller than the rest: nothing in it has an edge. */
 export const AIR_SCALE = 0.5;
@@ -45,15 +49,20 @@ export function filmAir(scene: Scene, camera: Camera, solid: TextureNode, layer:
   return air;
 }
 
-/** How far in front of what is solid there something in the air is, in metres. */
-const aheadBy = Fn((builder: NodeBuilder) => {
+/** What is solid behind something in the air: how far behind it that is, and how high over the floor, in metres. */
+const behind = Fn((builder: NodeBuilder) => {
   const { solid } = builder.context as { solid?: TextureNode };
   if (!solid) throw new Error('This can only be drawn as part of the air');
-  return (positionView.z as Node<'float'>).sub(perspectiveDepthToViewZ(solid.sample(screenUV).r, cameraNear, cameraFar));
+  const away = perspectiveDepthToViewZ(solid.sample(screenUV).r, cameraNear, cameraFar) as Node<'float'>;
+  const at = positionView.mul(away.div(positionView.z));
+  return vec2(positionView.z.sub(away), cameraWorldMatrix.mul(vec4(at, 1)).y);
 });
 
-/** For what floats: how much of it is in front of what is solid there, from 0 to 1. It is all there from so many metres in front on. */
-export const inFront = (all = MEETS): Node<'float'> => smoothstep(0, all, aheadBy());
+/** For what floats: how much of it is to be seen in front of what is solid there, from 0 to 1. */
+export function inFront(): Node<'float'> {
+  const { x: ahead, y: height } = behind().toVar();
+  return smoothstep(0, mix(MEETS, PAINTS, smoothstep(...STANDS, height)), ahead);
+}
 
 /** For what flies: 1 in front of what is solid there, and 0 behind it. */
-export const unhidden = (): Node<'float'> => step(0, aheadBy());
+export const unhidden = (): Node<'float'> => step(0, behind().x);

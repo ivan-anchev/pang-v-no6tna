@@ -49,6 +49,11 @@ export class Sound {
     return new Sound(...(await Promise.all([Takes.load(), loadLoops()])), camera);
   }
 
+  /** Whether it is on, and only the browser won't let it be heard before somebody presses a key. */
+  get waitsForAKey(): boolean {
+    return !this.loud.isMute && this.playing?.context.state !== 'running';
+  }
+
   get volume(): Volume {
     return this.loud;
   }
@@ -107,7 +112,6 @@ export class Sound {
     if (!this.playing) return null;
     const { desk, band } = this.playing;
     const take = this.takes.pick(cue.sound);
-    if (!take) return null;
     const side = cue.from === 'speakers' ? 0 : this.sideOf(cue.at);
     const playing = desk.play(take, cue.from, { gain: share(cue.level), pitch: cue.from === 'speakers' ? 1 : cue.pitch * this.anyPitch(), side });
     if (cue.ducks < 0) band.duck(cue.ducks);

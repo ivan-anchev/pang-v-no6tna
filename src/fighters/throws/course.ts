@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { smoothstep, type Vec3 } from '../../geometry/sdf';
+import { clamp, lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
 import { blend } from '../../geometry/vec';
 import { handTowards } from '../../character/motion/on-chest';
 import { courseThrough } from '../../character/motion/track';
@@ -27,6 +27,21 @@ export function arc(from: Vec3, to: Vec3, seconds: number, gravity: number, slow
     const [x, , z] = blend(from, to, share + slowed * share * (1 - share));
     return [x, from[1] + up * time - (gravity * time ** 2) / 2, z];
   };
+}
+
+/** How a man who is thrown gets where he comes to rest: how far of his way he has got as he comes down, and once he has bounced, how much further than usual from where he will stand he then lies, in metres, and how short of room he is for all of it, from 0 to 1. */
+export interface Sent { lands: number; bounced: number; further: number; short: number }
+/** Nearly all of his way in the air: that is how he goes when there is next to no way for him. */
+const STRAIGHT_DOWN = { lands: 0.9, bounced: 0.97 };
+
+/**
+ * How he is sent off when he gets up `nearer`, by a throw that `sends` him so far away where there is room for it. Near the end of the
+ * stage there is less, and he would come down at the feet of the other with all his speed gone. So he slides less there, and lies up
+ * to `most` metres further on than usual, from where he comes forward again as he gets up.
+ */
+export function sentOff(nearer: number, sends: number, { lands, bounced }: Pick<Sent, 'lands' | 'bounced'>, most: number): Sent {
+  const short = clamp((nearer - sends) / -sends, 0, 1);
+  return { lands: lerp(lands, STRAIGHT_DOWN.lands, short), bounced: lerp(bounced, STRAIGHT_DOWN.bounced, short), further: most * short, short };
 }
 
 /** The clock of two men who are stuck to each other from `at` on for `takes` seconds. */

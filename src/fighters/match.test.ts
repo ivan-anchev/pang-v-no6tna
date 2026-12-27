@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { across, type Corner } from '../fight/presence';
+import type { Press } from '../match/contestant';
 import { Match } from '../match/match';
 import { AFTERMATH, CHIPPED, DAMAGE, ENTRANCE, FULL_HEALTH, HEAVY_TO_THE_HEAD, HURRIES_ON, KNOCKED_OUT, LOW_LIGHT_DAMAGE, MARKED_FOR, READY, ROUND_TIME, STEP } from '../match/rules';
 import { Steps } from '../match/steps';
@@ -53,6 +54,19 @@ describe('before the first round', () => {
     until(match, () => match.phase.name === 'fighting', 5);
     expect(match.marked).toBe(true);
     letPass(match, MARKED_FOR + STEP);
+    expect(match.marked).toBe(false);
+  });
+
+  it.each<[string, Press[], (match: Match) => boolean]>([
+    ['holds the other', ['light', 'heavy'], ({ happenings }) => happenings.some(({ what }) => what === 'grabbed')],
+    ['is in the air', ['jump'], ({ men }) => men[0].rise > 0.1],
+  ])('says nothing of the kind while one %s', (_, presses, isSo) => {
+    const match = matchOf(0, playing((time) => (time < STEP ? { presses } : undefined)));
+    toRound(match, 0, { apart: 0.9 });
+    expect(match.marked).toBe(true);
+    until(match, () => isSo(match), 1);
+    letPass(match, STEP);
+    expect(match.phase.time).toBeLessThan(MARKED_FOR);
     expect(match.marked).toBe(false);
   });
 });
