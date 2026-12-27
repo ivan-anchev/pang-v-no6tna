@@ -3,7 +3,7 @@ import { FACINGS, postureAway, postureFacing, type Facing } from '../../../chara
 import { AT_REST, Animator, type Moment } from '../../../character/motion/animator';
 import { highestAt } from '../../../character/motion/flight';
 import { nowAt } from '../../../character/motion/pace';
-import { STRAIGHT_AT_HIM } from '../../../character/motion/reel';
+import { HIT_HIGH, STRAIGHT_AT_HIM } from '../../../character/motion/reel';
 import { atFullReach } from '../../../character/motion/special';
 import { addPose, type Pose, type Posture } from '../../../character/rig/pose';
 import { throwing } from '../../throws/at-grips';
@@ -48,7 +48,7 @@ const throwingHim = (time: number) => (way: Facing): Posture =>
 const thrown = (time: number): Pose => XIAO_PANGS.throws.goesDown(XIAO_PANGS.throws.comesNearer).sample(time);
 
 /** So many seconds after a shoulder charge has run into him and sent him flying. */
-const runOver = (time: number): Pose => MOVES.reels.aloft.create(-1.5 / STATURE, STRAIGHT_AT_HIM, 0, true).sample(time);
+const runOver = (time: number): Pose => MOVES.reels.aloft.create(-1.5 / STATURE, STRAIGHT_AT_HIM, 0, { ...HIT_HIGH, carried: true }).sample(time);
 
 /** One of the two away for a moment, as that is shown, with nothing of the fight left in him. */
 const awayFromIt = (pose: Pose) => (way: Facing): Posture => postureAway(way, 'R', pose, MOVES.guard, 1);

@@ -1,10 +1,10 @@
 import type { Vec3 } from '../../../../geometry/sdf';
 import { STRAIGHT, arms, goesLimp, type LimpKey, type Swerve } from '../../../../character/motion/limp';
-import { ON_HIS_FEET, knocked, type Knock, type Reel } from '../../../../character/motion/reel';
+import { HIT_HIGH, ON_HIS_FEET, knocked, type Knock, type Reel } from '../../../../character/motion/reel';
 import type { PartialPose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
 import { tippedOver } from './falls';
-import { FLAT_BY, toppling } from './knocked-over';
+import { knockedOver } from './knocked-over';
 import { HANGING, lyingAt } from './lying';
 
 /*
@@ -129,13 +129,13 @@ function slams(down: number, travel: number, turned: number): LimpKey[] {
   ];
 }
 
-/** Out of the air: he drops like a sack, on his seat and then flat on his back. A blow with a whole man behind it that finds him on his feet has him topple like a tree. */
+/** Out of the air: he drops like a sack, on his seat and then flat on his back. A blow with a whole man behind it that finds him on his feet has him go over from where he stands. */
 const aloft: Reel = {
   push: 0.5,
-  create: (travel, way, rise, carried = false) => {
-    if (carried && rise <= ON_HIS_FEET) {
-      const { keys, turned } = toppling(travel, way);
-      return goesLimp(GUARD, { shoulders: HANGING, travel, swerve: STRAIGHT, restsAt: FLAT_BY + 1, keys: [...keys, ...slams(FLAT_BY, travel, turned)] });
+  create: (travel, way, rise, floored = HIT_HIGH) => {
+    if (floored.carried && rise <= ON_HIS_FEET) {
+      const { keys, down, turned, heldAt } = knockedOver(travel, way, floored);
+      return { ...goesLimp(GUARD, { shoulders: HANGING, travel, swerve: STRAIGHT, restsAt: down + 1, keys: [...keys, ...slams(down, travel, turned)] }), heldAt };
     }
     const { found, keys, down, turned } = tippedOver(travel, way, rise);
     return goesLimp(GUARD, { shoulders: HANGING, travel, swerve: STRAIGHT, restsAt: down + 1, found, keys: [...keys, ...slams(down, travel, turned)] });

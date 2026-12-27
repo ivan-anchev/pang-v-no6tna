@@ -1,10 +1,10 @@
 import type { Vec3 } from '../../../../geometry/sdf';
 import { dropping, flungLegs } from '../../../../character/motion/fall';
-import { ON_HIS_FEET, withHandOnChest, type Reel, type Reeling } from '../../../../character/motion/reel';
+import { HIT_HIGH, ON_HIS_FEET, withHandOnChest, type Reel, type Reeling } from '../../../../character/motion/reel';
 import { createRecoil, type Key } from '../../../../character/motion/track';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
-import { FLAT_BY, toppling } from './knocked-over';
+import { FLAT_BY, knockedOver, type KnockedOver } from './knocked-over';
 import { BACK_FOLLOWS, HANGING, HIPS, LIES_BEHIND, RISES_AFTER, TURNS, downFrom, handAsHeFalls, liesAndGetsUp, lyingAt } from './lying';
 
 /*
@@ -56,16 +56,17 @@ export function tippedOver(travel: number, way: Vec3, rise: number): { found: Po
   ] };
 }
 
-function knockedFlat(travel: number, way: Vec3): Reeling {
-  const { keys, turned } = toppling(travel, way);
-  return withHandOnChest(GUARD, createRecoil(GUARD, FLAT_BY + RISES_AFTER, [...keys, ...liesAndGetsUp(FLAT_BY, travel, turned)], travel), handAsHeFalls(FLAT_BY), downFrom(FLAT_BY));
+/** Down where he stands. The pause at the blow may take him further into it, but he can't be hit again a moment later for that. */
+function offHisFeet({ keys, down, turned, heldAt, hand }: KnockedOver, travel: number): Reeling {
+  const falls = createRecoil(GUARD, down + RISES_AFTER, [...keys, ...liesAndGetsUp(down, travel, turned)], travel);
+  return { ...withHandOnChest(GUARD, falls, handAsHeFalls(down, hand), downFrom(FLAT_BY)), heldAt };
 }
 
-/** In the air a blow tips him over. On his feet nothing lifts him: he topples from where they are. */
+/** In the air a blow tips him over. On his feet nothing lifts him: he goes down from where they are. */
 const aloft: Reel = {
   push: 0.5,
-  create: (travel, way, rise) => {
-    if (rise <= ON_HIS_FEET) return knockedFlat(travel, way);
+  create: (travel, way, rise, floored = HIT_HIGH) => {
+    if (rise <= ON_HIS_FEET) return offHisFeet(knockedOver(travel, way, floored), travel);
     const { found, keys, down, turned } = tippedOver(travel, way, rise);
     return withHandOnChest(GUARD, createRecoil(GUARD, down + RISES_AFTER, [...keys, ...liesAndGetsUp(down, travel, turned)], travel, {}, found), handAsHeFalls(down), downFrom(down));
   },

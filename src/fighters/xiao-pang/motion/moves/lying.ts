@@ -58,5 +58,6 @@ export function liesAndGetsUp(down: number, travel: number, turned: number): Key
   ];
 }
 
-/** The hand he guards with is flung up, and falls to his belly, where it stays until he stands. */
-export const handAsHeFalls = (down: number) => courseThrough([[0, [0, 0, 0]], [0.12, [0.08, 0.04, 0.02]], [down + 0.05, [0.02, -0.08, -0.02]], [down + 0.4, [0, -0.05, 0]], [down + RISES_AFTER, [0, 0, 0]]]);
+/** The hand he guards with is flung up, or goes the way it is `flung`, and falls to his belly, where it stays until he stands. */
+export const handAsHeFalls = (down: number, flung: readonly (readonly [time: number, off: Vec3])[] = [[0.12, [0.08, 0.04, 0.02]]]) =>
+  courseThrough([[0, [0, 0, 0]], ...flung, [down + 0.05, [0.02, -0.08, -0.02]], [down + 0.4, [0, -0.05, 0]], [down + RISES_AFTER, [0, 0, 0]]]);
