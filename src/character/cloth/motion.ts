@@ -1,9 +1,10 @@
-import { Matrix4, Vector2 } from 'three';
+import { Matrix4, Vector2, Vector4 } from 'three';
 import type { ComputeNode, Node, UniformArrayNode } from 'three/webgpu';
 import {
   Fn, If, Loop, abs, clamp, dot, exp, float, instanceIndex, length, log, max, min, mix, select, smoothstep, tanh, uint, uniform, uniformArray, vec3, vec4,
 } from 'three/tsl';
 import type { FleshPart } from '../body/body-part';
+import type { Fist } from '../holdable';
 import { OFF_THE_FLOOR } from '../outfit/contact';
 import { BONE_NAMES } from '../rig/skeleton';
 import { BodyShapes, PER_PART } from './body-shapes';
@@ -37,6 +38,8 @@ const SQUEEZED = 0.035;
 const VALLEYS = 0.02;
 /** Furthest a vertex is moved out of his body at once: one that is deep inside is eased out, not thrown. */
 const EASED_OUT = 0.02;
+/** A fist gathers the cloth round it from this far, in metres, and what is right under it so much of the way, from 0 to 1. More would crease it where the hand doesn't hide it. */
+const GATHERS = { from: 0.08, share: 0.7 };
 /** Nothing he wears moves faster than this, in metres a second. */
 const FASTEST = 30;
 
@@ -46,6 +49,8 @@ export interface Wearer {
   matrices: readonly Matrix4[];
   /** For each garment, how close he is to each of the poses it was draped in: shares of 1. */
   closeness: readonly (readonly number[])[];
+  /** The other man's hand on them, in the same space, if it is there. */
+  heldBy: Fist | null;
 }
 
 /** The drapes a garment is blended from now: the first `count` of `each`, as which of them it is and its share. */
@@ -85,6 +90,8 @@ export class ClothMotion {
   private readonly bodyBefore: UniformArrayNode<'vec4'>;
   /** One for each garment. */
   private readonly blends: Blend[];
+  /** Where the other man's fist is, and how far it has closed. */
+  private readonly fist = uniform(new Vector4());
   private readonly frame = uniform(1 / 60);
   private readonly follow: ComputeNode[];
   private readonly drop: ComputeNode;
@@ -131,7 +138,7 @@ export class ClothMotion {
     return [...this.follow, this.drop, ...this.goOn(1, count)];
   }
 
-  private lookAt({ matrices, closeness }: Wearer): void {
+  private lookAt({ matrices, closeness, heldBy }: Wearer): void {
     matrices.forEach((matrix, i) => this.matrices[i]!.copy(matrix));
     closeness.forEach((shares, g) => {
       const { each, count } = this.blends[g]!;
@@ -140,6 +147,8 @@ export class ClothMotion {
         if (value > 0) each[count.value++]!.set(drape, value);
       });
     });
+    if (heldBy) this.fist.value.set(...heldBy.at.toArray(), heldBy.share);
+    else this.fist.value.w = 0;
     this.body.follow(matrices);
   }
 
@@ -149,7 +158,7 @@ export class ClothMotion {
     return { from, to, passes: [this.swing(from, to), ...pulls.flat(), this.keepOffBody(from, to)] };
   }
 
-  /** Where a garment would hang if he had always stood like this: its drapes blended by how close he is to each pose, and carried by his bones. */
+  /** Where a garment would hang if he had always stood like this: its drapes blended by how close he is to each pose, carried by his bones, and gathered by the hand that has hold of it. */
   private followBody({ count, places, bones: carriers, shares }: HangingLayout, g: number, memory: ClothMemory): ComputeNode {
     const [drapeAt, weightOf, boneOf] = [memory.fours(places), memory.fours(shares), memory.wholeFours(carriers)];
     const blend = this.blends[g]!;
@@ -162,11 +171,18 @@ export class ClothMotion {
       });
       const [bones, weights] = [boneOf.element(instanceIndex), weightOf.element(instanceIndex)];
       const carriedBy = (bone: Node<'uint'>, weight: Node<'float'>) => this.bones.element(bone).mul(vec4(inBind, 1)).xyz.mul(weight);
-      const placed = carriedBy(bones.x, weights.x).add(carriedBy(bones.y, weights.y)).add(carriedBy(bones.z, weights.z)).add(carriedBy(bones.w, weights.w));
+      const placed = carriedBy(bones.x, weights.x).add(carriedBy(bones.y, weights.y)).add(carriedBy(bones.z, weights.z)).add(carriedBy(bones.w, weights.w)).toVar();
       const slot = instanceIndex.add(uint(this.cloth.starts[g]!));
       this.hungBefore.element(slot).assign(this.hanging.element(slot));
-      this.hanging.element(slot).assign(vec4(placed, 1));
+      this.hanging.element(slot).assign(vec4(placed.add(this.gathered(placed, this.traits.element(slot).w)), 1));
     })().compute(count);
+  }
+
+  /** How far the other man's fist draws cloth on `limb` out of its place. Only what covers his trunk: a sleeve that comes near is not in that hand. */
+  private gathered(place: Node<'vec3'>, limb: Node<'float'>): Node<'vec3'> {
+    const toFist = this.fist.xyz.sub(place);
+    const under = smoothstep(0, GATHERS.from, length(toFist)).oneMinus();
+    return toFist.mul(select(limb.lessThan(0.5), under.mul(this.fist.w).mul(GATHERS.share), 0));
   }
 
   /** Puts the cloth where it hangs, at rest. */

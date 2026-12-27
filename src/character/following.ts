@@ -1,5 +1,6 @@
 import type { Matrix4, Vector3 } from 'three';
 import type { Expression } from './head/face-moves';
+import type { Fist } from './holdable';
 import type { Pose } from './rig/pose';
 
 /** How his body is right now, for whatever trails behind it. */
@@ -13,6 +14,8 @@ export interface Stance {
   expression: Expression;
   /** What he looks at, in the space he walks about in, or straight ahead. */
   gaze: Vector3 | null;
+  /** The other man's hand on his clothes, in the space he walks about in, if it is there. */
+  heldBy: Fist | null;
 }
 
 /** Something on or round him that takes its time to go where his body goes. */

@@ -57,7 +57,7 @@ export class Clothes implements Follower {
     this.cloth.dispose();
   }
 
-  private wearer({ matrices }: Stance) {
-    return { matrices, closeness: this.closeness.map((proximity) => proximity.weights()) };
+  private wearer({ matrices, heldBy }: Stance) {
+    return { matrices, heldBy, closeness: this.closeness.map((proximity) => proximity.weights()) };
   }
 }

@@ -20,7 +20,7 @@ function stanceOf(animator: Animator): Stance {
   const pose = animator.pose();
   rig.apply(asWritten(pose));
   const forward = new Matrix4().makeTranslation(0, 0, animator.place);
-  return { pose, smoke: 0, expression: CALM, gaze: null, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
+  return { pose, smoke: 0, expression: CALM, gaze: null, heldBy: null, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
 }
 
 interface During {
