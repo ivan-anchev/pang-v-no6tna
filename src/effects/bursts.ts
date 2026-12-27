@@ -24,34 +24,30 @@ const CHAFF: PuffLook = {
 /** The water a blow throws off a face: drops, of a man who is dry and how many more of one who is wet through, threads that break up, puffs of mist, and how fast the fastest go, in metres a second. */
 interface Splash { dry: number; wet: number; threads: number; mist: number; speed: number }
 const SPLASH: Record<Force | 'last', Splash> = {
-  light: { dry: 1100, wet: 300, threads: 12, mist: 5, speed: 7 },
-  medium: { dry: 1300, wet: 400, threads: 20, mist: 8, speed: 8 },
-  heavy: { dry: 3000, wet: 700, threads: 38, mist: 12, speed: 10 },
-  last: { dry: 3300, wet: 700, threads: 48, mist: 18, speed: 11.5 },
+  light: { dry: 9, wet: 20, threads: 1, mist: 2, speed: 4.6 },
+  medium: { dry: 15, wet: 32, threads: 1, mist: 3, speed: 5.4 },
+  heavy: { dry: 28, wet: 52, threads: 2, mist: 5, speed: 6.8 },
+  last: { dry: 36, wet: 64, threads: 3, mist: 7, speed: 7.6 },
 };
-/** What one to his body or his legs beats out of his clothes: puffs of haze, fibres, the little sweat it shakes off him, and how fast they go. */
-interface Beaten { puffs: number; fibres: number; drops: number; speed: number }
+/** What one to his body or his legs beats out of his clothes: puffs of haze, fibres, the drops it shakes off him once he is wet through, and how fast they go. */
+interface Beaten { puffs: number; fibres: number; wet: number; speed: number }
 const BEATEN: Record<Force | 'last', Beaten> = {
-  light: { puffs: 7, fibres: 9, drops: 50, speed: 1.9 },
-  medium: { puffs: 13, fibres: 20, drops: 110, speed: 2.8 },
-  heavy: { puffs: 30, fibres: 54, drops: 320, speed: 4 },
-  last: { puffs: 28, fibres: 76, drops: 450, speed: 4.6 },
+  light: { puffs: 7, fibres: 3, wet: 3, speed: 1.9 },
+  medium: { puffs: 13, fibres: 6, wet: 6, speed: 2.8 },
+  heavy: { puffs: 30, fibres: 13, wet: 12, speed: 4 },
+  last: { puffs: 28, fibres: 18, wet: 16, speed: 4.6 },
 };
 /** And what a guard gives off. */
 const BRUSHED: Record<Force, { puffs: number; speed: number }> = { light: { puffs: 8, speed: 1 }, medium: { puffs: 13, speed: 1.4 }, heavy: { puffs: 20, speed: 1.7 } };
 
-/** The water leaves a head on its far side: how far behind where the blow landed that is, and how far round it, in metres. */
-const FAR_SIDE = { behind: 0.15, round: 0.1 };
-/** It goes on the way the blow went, in a cone: how far to the side what comes off the rim of the head goes, for each metre on. It leaves in jets, and what is in one strays from it so much. */
-const CONE = { opens: 0.55, rises: 0.16, jets: 13, strays: 0.13, loose: 0.3 };
-/** A little of it is squeezed out sideways from under the fist, and how fast that goes for what flies off behind. */
-const SQUEEZED = { share: 0.09, slower: 0.35 };
-/** Half as thick as a drop is, in metres: most are next to nothing, and a few are what he had in his mouth. */
-const DROP = { least: 0.00045, more: 0.0011, big: 0.0028, bigOnes: 0.035 };
+/** Water leaves from where he was hit and goes on the way the blow went, in a cone: from how far round there, in metres, and how far to the side and up it goes for each metre on. */
+const CONE = { from: 0.05, opens: 0.6, rises: 0.22 };
+/** A blow from above drives none of it down through him: this is as steeply down as it goes. */
+const STEEPEST = -0.1;
+/** Half as thick as a drop is, in metres: most are fine, and a few are what he had in his mouth. */
+const DROP = { least: 0.0006, more: 0.0017, big: 0.0022, bigOnes: 0.1 };
 /** A thread is so many beads, thickest at its tip, where it is fastest. It holds for so many seconds. */
-const THREAD = { beads: [12, 34], radius: [0.0007, 0.0018], tail: 0.45, holds: 0.11, bends: 0.2 } as const;
-/** For how long it has been on its way by the time a blow counts as landed, in seconds. */
-const UNDER_WAY = 0.016;
+const THREAD = { beads: [12, 34], radius: [0.0007, 0.0018], tail: 0.45, holds: 0.11, bends: 0.07 } as const;
 
 /** How far round where a fist lands dust comes out from behind it, in metres. */
 const FIST = 0.12;
@@ -95,7 +91,7 @@ export class Bursts {
   /** `wet` is how wet he is who has been hit, from 0 to 1, and `cloth` the colour of what he wears there. */
   land(blow: Blow, force: Force | 'last', wet: number, cloth: Colour): void {
     if (blow.zone === 'head') this.splash(blow, SPLASH[force], wet);
-    else this.beat(blow, BEATEN[force], cloth);
+    else this.beat(blow, BEATEN[force], wet, cloth);
   }
 
   guard(blow: Blow, cloth: Colour): void {
@@ -108,28 +104,17 @@ export class Bursts {
     }
   }
 
-  /** A sheet of spray leaves the far side of his head and goes on the way of the blow. */
-  private splash(blow: Blow, { dry, wet: more, threads, mist, speed }: Splash, wet: number): void {
-    const way = new Vector3(...blow.way);
-    const jets = Array.from({ length: CONE.jets }, () => this.roundThe(way));
-    const inAJet = () => jets[Math.floor(this.random() * jets.length)]!.clone().addScaledVector(this.anyWay(), CONE.strays);
-    /** From somewhere on the far side, on out from there. */
-    const leaves = (off: Vector3, fast: number) => {
-      const velocity = way.clone().addScaledVector(off, CONE.opens).add(new Vector3(0, CONE.rises, 0)).multiplyScalar(speed * fast);
-      return { at: new Vector3(...blow.at).addScaledVector(way, FAR_SIDE.behind).addScaledVector(off, FAR_SIDE.round).addScaledVector(velocity, UNDER_WAY), velocity };
-    };
-    const drops = Math.round(dry + more * wet);
-    for (let i = 0; i < drops * (1 - SQUEEZED.share); i++) {
-      const off = this.random() < CONE.loose ? this.roundThe(way) : inAJet();
-      this.drops.add({ ...leaves(off, 0.12 + 0.88 * this.random() ** 2.2), ...this.aDrop() });
-    }
-    for (let i = 0; i < drops * SQUEEZED.share; i++) {
-      const { from, aside } = this.outFromUnder(blow);
-      this.drops.add({ at: from, velocity: aside.multiplyScalar(speed * SQUEEZED.slower * this.random()), ...this.aDrop() });
-    }
-    for (let i = 0; i < threads; i++) this.throwThread(leaves, inAJet());
+  /** Drops leave from where he was hit, away from the blow. */
+  private splash({ at: [x, y, z], way: [on, up, near] }: Blow, { dry, wet: more, threads, mist, speed }: Splash, wet: number): void {
+    const way = new Vector3(on, Math.max(up, STEEPEST), near).normalize();
+    const leaves = (off: Vector3, fast: number) => ({
+      at: new Vector3(x, y, z).addScaledVector(off, CONE.from),
+      velocity: way.clone().addScaledVector(off, CONE.opens).add(new Vector3(0, CONE.rises, 0)).multiplyScalar(speed * fast),
+    });
+    for (let i = 0; i < Math.round(dry + more * wet); i++) this.drops.add({ ...leaves(this.roundThe(way), 0.15 + 0.85 * this.random() ** 1.6), ...this.aDrop() });
+    for (let i = 0; i < threads; i++) this.throwThread(leaves, this.roundThe(way));
     for (let i = 0; i < mist; i++) {
-      const { at, velocity } = leaves(inAJet(), 0.2 + 0.6 * this.random());
+      const { at, velocity } = leaves(this.roundThe(way), 0.2 + 0.6 * this.random());
       this.mist.add(at, velocity, { thick: 0.7 + 0.3 * wet });
     }
   }
@@ -146,7 +131,7 @@ export class Bursts {
   }
 
   /** What is loose in cloth is driven out sideways all round where the blow lands, slides along it, and goes on with the blow. */
-  private beat(blow: Blow, { puffs, fibres, drops, speed }: Beaten, cloth: Colour): void {
+  private beat(blow: Blow, { puffs, fibres, wet: drops, speed }: Beaten, wet: number, cloth: Colour): void {
     const colour = paler(cloth);
     const thrown = (fast: number) => {
       const { from, aside } = this.outFromUnder(blow);
@@ -160,7 +145,7 @@ export class Bursts {
       const { at, velocity } = thrown(0.4 + this.random());
       this.lint.add(at, velocity, colour);
     }
-    for (let i = 0; i < drops; i++) this.drops.add({ ...thrown(0.3 + 1.5 * this.random()), radius: DROP.least, seed: this.random() });
+    for (let i = 0; i < Math.round(drops * wet); i++) this.drops.add({ ...thrown(0.3 + 0.9 * this.random()), ...this.aDrop() });
   }
 
   /** Somewhere round what has hit him, and the way out from there along his skin or his clothes. */
@@ -172,7 +157,7 @@ export class Bursts {
 
   private aDrop(): Pick<Drop, 'radius' | 'seed'> {
     const big = this.random() < DROP.bigOnes ? DROP.big * this.random() : 0;
-    return { radius: DROP.least + DROP.more * this.random() ** 3 + big, seed: this.random() };
+    return { radius: DROP.least + DROP.more * this.random() ** 2.4 + big, seed: this.random() };
   }
 
   /** Off to the side of a way, by up to one metre. */

@@ -28,9 +28,9 @@ const during = (phase: Phase, at = 0): MatchView => ({
 });
 const FIGHTING = during({ name: 'fighting', time: 1 });
 
-function film(men: [Man, Man]) {
+function film(men: [Man, Man], picture: readonly [number, number] = PICTURE) {
   const camera = new MatchCamera();
-  camera.resize(...PICTURE);
+  camera.resize(...picture);
   camera.settle(men);
   /** Where in the picture something on the stage is: from -1 at the left and the bottom to 1 at the right and the top. */
   const seen = (x: number, y: number) => {
@@ -54,6 +54,12 @@ describe('the camera of a match', () => {
       const { expectWhole } = film(men);
       men.forEach(expectWhole);
     }
+  });
+
+  it('goes further off for a window that is much higher than wide', () => {
+    const men: [Man, Man] = [standing(-1.2), standing(1.2)];
+    const { expectWhole } = film(men, [480, 900]);
+    men.forEach(expectWhole);
   });
 
   it('goes nearer when they are near', () => {

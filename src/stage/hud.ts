@@ -29,7 +29,7 @@ const PRESSES: Record<Press, Control & { plays: Legs | Hands }> = {
   'special-ahead': { key: 'O', label: '', codes: ['KeyO'], plays: 'special-ahead' },
   light: { key: 'J', label: 'Light', codes: ['KeyJ'], plays: 'light' },
   heavy: { key: 'K', label: 'Heavy', codes: ['KeyK'], plays: 'heavy' },
-  trick: { key: 'L', label: '', codes: ['KeyL'], plays: 'trick' },
+  trick: { key: 'L', label: 'Smoke', codes: ['KeyL'], plays: 'trick' },
   grab: { key: 'U', label: 'Throw', codes: ['KeyU'], plays: 'grab' },
 };
 
@@ -127,7 +127,6 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
     onCast: (listener) => castButtons.forEach(({ cast, digit, button }) => bindPress(button, [`Digit${digit}`], () => listener(cast))),
     showPlayer: (contender, facing) => {
       relabel(switchPlayer, `Playing ${contender.title}`);
-      relabel(pressButtons.trick, contender.trick);
       relabel(pressButtons['special-up'], contender.specials.up);
       relabel(pressButtons['special-ahead'], contender.specials.ahead);
       for (const way of ['left', 'right'] as const) relabel(holdButtons[way], way === facing ? 'Forward' : 'Back');

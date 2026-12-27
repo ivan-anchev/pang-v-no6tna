@@ -122,7 +122,10 @@ export class Match implements MatchView {
   }
 
   get marked(): boolean {
-    return this.phase.name === 'ready' || (!this.breather && this.phase.name === 'fighting' && this.phase.time < MARKED_FOR);
+    if (this.phase.name === 'ready') return true;
+    // With one man in the other's arms, or over him, nobody could tell whose is whose.
+    const areApart = !this.hold && this.men.every(({ rise }) => rise === 0);
+    return this.phase.name === 'fighting' && this.phase.time < MARKED_FOR && areApart && !this.breather;
   }
 
   /** Has both in their guards at once, for the first round. */
