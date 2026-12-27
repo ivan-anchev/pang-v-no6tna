@@ -36,13 +36,13 @@ export const HANGING = { shoulderL: [0.1, 0.22, 0], shoulderR: [0, -0.06, 0] } s
 /** Where his hips lie, `travel` metres in all from where he was hit, turned to a side by a blow that came from one. */
 export const lyingAt = (travel: number, turned: number, height: number, share = 1): Vec3 => [-turned * 0.3 * share, height, (travel - LIES_BEHIND) * share];
 
-/** From when his back hits the floor, at `down`, until he is in his guard again. */
-export function liesAndGetsUp(down: number, travel: number, turned: number): Key[] {
+/** From when his back hits the floor, at `down`, until he is in his guard again. An arm that is still flung out in front of him then comes down `late`. */
+export function liesAndGetsUp(down: number, travel: number, turned: number, late = false): Key[] {
   const { hips: [, standing, ahead], footL: [lx, ly, lz], footR: [rx, ry, rz], footTurnL, footTurnR } = GUARD;
   const back = { hips: lyingAt(travel, turned, HIPS.lying - 0.01), hipsTurn: [-1.6, turned, 0] } satisfies PartialPose;
   const rests = { hips: lyingAt(travel, turned, HIPS.lying), hipsTurn: [-1.6, turned, 0], torsoTurn: [-0.07, 0, 0] } satisfies PartialPose;
   return [
-    { time: down, pose: { ...back, ...HANGING, ...flungLegs(back, { L: [0.75, 0.5, 0.14], R: [1.05, 1.1, 0.14] }), torsoTurn: [-0.04, 0, 0], neckTurn: [0.2, 0, 0], headTurn: [0.15, 0, 0], upperArmR: [-0.12, -0.62, 0.3], forearmR: [0.3, 0.5, 0], openR: [0.9, 0, 0], kick: [1, 1, 1], face: [1.4, 1, 0], mouth: [0, 1, 0.3] } },
+    { time: down, pose: { ...back, ...HANGING, ...flungLegs(back, { L: [0.75, 0.5, 0.14], R: [1.05, 1.1, 0.14] }), torsoTurn: [-0.04, 0, 0], neckTurn: [0.2, 0, 0], headTurn: [0.15, 0, 0], ...(!late && { upperArmR: [-0.12, -0.62, 0.3], forearmR: [0.3, 0.5, 0] }), openR: [0.9, 0, 0], kick: [1, 1, 1], face: [1.4, 1, 0], mouth: [0, 1, 0.3] } },
     { time: down + 0.1, pose: { neckTurn: [-0.13, 0.05, 0], headTurn: [-0.1, 0.06, 0] } },
     { time: down + 0.16, pose: { footL: [lx, ly, lz + travel], footR: [rx, ry, rz + travel], footTurnL: [0, footTurnL[1], 0.1], footTurnR: [0.1, -0.5, -0.1], kick: [0, 0, 1] } },
     { time: down + 0.18, pose: { ...rests, neckTurn: [-0.12, 0.08, 0], headTurn: [-0.1, 0.1, 0], upperArmR: [-0.18, -0.66, 0.3], forearmR: [0.35, 0.4, 0], face: [0.7, 0.9, 0], mouth: [0, 0.5, 0] } },
@@ -58,6 +58,12 @@ export function liesAndGetsUp(down: number, travel: number, turned: number): Key
   ];
 }
 
+/** Where the hand he guards with comes down, on his belly, as his chest sees it. */
+export const ON_HIS_BELLY: Vec3 = [0.02, -0.08, -0.02];
+
 /** The hand he guards with is flung up, or goes the way it is `flung`, and falls to his belly, where it stays until he stands. */
-export const handAsHeFalls = (down: number, flung: readonly (readonly [time: number, off: Vec3])[] = [[0.12, [0.08, 0.04, 0.02]]]) =>
-  courseThrough([[0, [0, 0, 0]], ...flung, [down + 0.05, [0.02, -0.08, -0.02]], [down + 0.4, [0, -0.05, 0]], [down + RISES_AFTER, [0, 0, 0]]]);
+export const handAsHeFalls = (down: number, flung: Flung = [[0.12, [0.08, 0.04, 0.02]], [down + 0.05, ON_HIS_BELLY]]) =>
+  courseThrough([[0, [0, 0, 0]], ...flung, [down + 0.4, [0, -0.05, 0]], [down + RISES_AFTER, [0, 0, 0]]]);
+
+/** Where a hand goes and when, as his chest sees it. */
+export type Flung = readonly (readonly [time: number, off: Vec3])[];

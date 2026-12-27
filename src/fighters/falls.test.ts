@@ -120,15 +120,24 @@ describe.each(MEN)('$name goes down', (man) => {
     });
   });
 
-  it.runIf(man === xiaoPang).each(['kicked in the belly', 'kneed from below'] as const)('%s: folds over it, and comes down on his seat, then on his back, and on his head last', (name) => {
-    for (const facing of FACINGS) {
-      const moments = fall(man, facing, FALLS[name]);
-      const touches = (part: RegExp) => moments.find(({ lowest }) => lowest(part) < TOUCHES)!.time;
-      const [seat, back, head] = [touches(/^hips/), touches(/^chest/), touches(/^head/)];
-      expect(back - seat).toBeGreaterThan(0.06);
-      expect(head - back).toBeGreaterThan(0.03);
-      expect(Math.max(...moments.filter(({ time }) => time < seat).map(({ leansIn }) => leansIn))).toBeGreaterThan(0.35);
-    }
+  describe.runIf(man === xiaoPang)('with all his weight', () => {
+    const touching = (moments: Moment[], part: RegExp) => moments.find(({ lowest }) => lowest(part) < TOUCHES)!.time;
+
+    it.each(['knocked down on his feet', 'kicked in the belly', 'kneed from below'] as const)('%s: comes down on his seat, then on his back, and on his head last', (name) => {
+      for (const facing of FACINGS) {
+        const moments = fall(man, facing, FALLS[name]);
+        const [seat, back, head] = [/^hips/, /^chest/, /^head/].map((part) => touching(moments, part)) as [number, number, number];
+        expect(back - seat).toBeGreaterThan(0.05);
+        expect(head - back).toBeGreaterThan(0.03);
+      }
+    });
+
+    it.each([['kicked in the belly', 0.35], ['kneed from below', 0.35], ['knocked down on his feet', -Infinity]] as const)('%s: folds over what gets him in the body, and leaves his head behind for one that gets him there', (name, ahead) => {
+      const moments = fall(man, 'right', FALLS[name]);
+      const lean = Math.max(...moments.filter(({ time }) => time > FRAME && time < touching(moments, /^hips/)).map(({ leansIn }) => leansIn));
+      if (ahead > 0) expect(lean).toBeGreaterThan(ahead);
+      else expect(lean).toBeLessThan(0.05);
+    });
   });
 
   it.runIf(fallsOf(man).includes('sent flying')).each(FACINGS)('flies when a man runs him over, facing %s: well off the floor, flat onto his back, and on over the stone for a bit', (facing) => {

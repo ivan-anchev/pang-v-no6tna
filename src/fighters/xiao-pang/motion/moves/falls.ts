@@ -58,7 +58,7 @@ export function tippedOver(travel: number, way: Vec3, rise: number): { found: Po
 
 /** Down where he stands. The pause at the blow may take him further into it, but he can't be hit again a moment later for that. */
 function offHisFeet({ keys, down, turned, heldAt, hand }: KnockedOver, travel: number): Reeling {
-  const falls = createRecoil(GUARD, down + RISES_AFTER, [...keys, ...liesAndGetsUp(down, travel, turned)], travel);
+  const falls = createRecoil(GUARD, down + RISES_AFTER, [...keys, ...liesAndGetsUp(down, travel, turned, true)], travel);
   return { ...withHandOnChest(GUARD, falls, handAsHeFalls(down, hand), downFrom(FLAT_BY)), heldAt };
 }
 

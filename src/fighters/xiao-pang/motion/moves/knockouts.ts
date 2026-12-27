@@ -1,11 +1,13 @@
 import type { Vec3 } from '../../../../geometry/sdf';
+import { add } from '../../../../geometry/vec';
 import { STRAIGHT, arms, goesLimp, type LimpKey, type Swerve } from '../../../../character/motion/limp';
 import { HIT_HIGH, ON_HIS_FEET, knocked, type Knock, type Reel } from '../../../../character/motion/reel';
+import { seenFromChest } from '../../../../character/motion/on-chest';
 import type { PartialPose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
 import { tippedOver } from './falls';
 import { knockedOver } from './knocked-over';
-import { HANGING, lyingAt } from './lying';
+import { HANGING, handAsHeFalls, lyingAt } from './lying';
 
 /*
  * He is out before he is down, and all his weight goes straight to the floor: whatever takes it is pressed flat and comes up
@@ -113,11 +115,11 @@ const low: Reel = {
   }),
 };
 
-/** From when his back hits the floor, at `down`: his bulk gives and throws him up once more, and everything he has slams down after it. */
-function slams(down: number, travel: number, turned: number): LimpKey[] {
+/** From when his back hits the floor, at `down`: his bulk gives and throws him up once more, and everything he has slams down after it. Arms that are still flung out in front of him then come down `late`. */
+function slams(down: number, travel: number, turned: number, late = false): LimpKey[] {
   const spread = { hips: lyingAt(travel, turned, 0.166), hipsTurn: [-1.6, turned, 0], torsoTurn: [-0.089, -0.03, -0.05] } satisfies PartialPose;
   return [
-    { time: down, pose: { ...spread, neckTurn: [0.12, 0.05, 0], headTurn: [0.12, 0.05, 0], ...arms([-0.1, -0.3, 1], [0.7, 0.4, 0], [0.55, 0, 0.08]), ...GONE, face: [0.6, 1, 0], mouth: [0, 0.8, 0.2] }, legs: { L: [0.95, 0.5, 0.22], R: [1.1, 0.9, 0.24] } },
+    { time: down, pose: { ...spread, neckTurn: [0.12, 0.05, 0], headTurn: [0.12, 0.05, 0], ...(!late && arms([-0.1, -0.3, 1], [0.7, 0.4, 0], [0.55, 0, 0.08])), ...GONE, face: [0.6, 1, 0], mouth: [0, 0.8, 0.2] }, legs: { L: [0.95, 0.5, 0.22], R: [1.1, 0.9, 0.24] } },
     { time: down + 0.06, pose: { neckTurn: [-0.07, 0.08, 0], headTurn: [-0.012, 0.1, 0] } },
     { time: down + 0.09, pose: { hips: lyingAt(travel, turned, 0.2), hipsTurn: [-1.63, turned, 0], torsoTurn: [-0.03, -0.03, -0.05], ...arms([0.02, 0, 1.2], [0.95, 0.4, 0], [0.56, 0.06, 0.02]) }, legs: { L: [0.8, 0.5, 0.26], R: [0.85, 0.7, 0.26] } },
     { time: down + 0.13, pose: { neckTurn: [0, 0.12, 0], headTurn: [0.05, 0.2, 0] } },
@@ -129,13 +131,18 @@ function slams(down: number, travel: number, turned: number): LimpKey[] {
   ];
 }
 
+/** Where he has the hand he guards with, as his chest sees it. */
+const ON_GUARD = seenFromChest(GUARD).wristL;
+
 /** Out of the air: he drops like a sack, on his seat and then flat on his back. A blow with a whole man behind it that finds him on his feet has him go over from where he stands. */
 const aloft: Reel = {
   push: 0.5,
   create: (travel, way, rise, floored = HIT_HIGH) => {
     if (floored.carried && rise <= ON_HIS_FEET) {
-      const { keys, down, turned, heldAt } = knockedOver(travel, way, floored);
-      return { ...goesLimp(GUARD, { shoulders: HANGING, travel, swerve: STRAIGHT, restsAt: down + 1, keys: [...keys, ...slams(down, travel, turned)] }), heldAt };
+      const { keys, down, turned, heldAt, hand } = knockedOver(travel, way, floored);
+      const goes = handAsHeFalls(down, hand);
+      const flung = keys.map((key): LimpKey => ({ ...key, pose: { ...key.pose, wristL: add(ON_GUARD, goes(key.time)) } }));
+      return { ...goesLimp(GUARD, { shoulders: HANGING, travel, swerve: STRAIGHT, restsAt: down + 1, keys: [...flung, ...slams(down, travel, turned, true)] }), heldAt };
     }
     const { found, keys, down, turned } = tippedOver(travel, way, rise);
     return goesLimp(GUARD, { shoulders: HANGING, travel, swerve: STRAIGHT, restsAt: down + 1, found, keys: [...keys, ...slams(down, travel, turned)] });
