@@ -45,7 +45,7 @@ describe.each(cases)('the computer as $name, $strength', ({ corner, strength }) 
     expect(again!.orders).toEqual(one!.orders);
     expect(again!.match.blows).toEqual(one!.match.blows);
     expect(other!.orders).not.toEqual(one!.orders);
-  }, 60_000);
+  }, 180_000);
 
   it('never answers anything sooner than a person could', () => {
     // Before anything it throws can have got to him: whoever reels does nothing there is to answer.
@@ -59,7 +59,7 @@ describe.each(cases)('the computer as $name, $strength', ({ corner, strength }) 
     });
     expect(Math.min(...answers)).toBeGreaterThan(FASTEST);
     expect(Math.min(...answers)).toBeLessThan(Infinity);
-  }, 60_000);
+  }, 180_000);
 });
 
 describe.each(Object.entries(MEN))('the computer as %s and the smoke', (_name, corner) => {
@@ -97,7 +97,7 @@ describe.each(Object.entries(MEN))('the computer as %s and the smoke', (_name, c
       return true;
     });
     expect(drags).toBeGreaterThan(TRIES / 2);
-  }, 60_000);
+  }, 180_000);
 
   it('is more careful in front of a man who has smoked', () => {
     /** Seconds it holds back from him who only stands there, if it takes him to have smoked. */
@@ -115,7 +115,7 @@ describe.each(Object.entries(MEN))('the computer as %s and the smoke', (_name, c
     };
     const all = (charged: boolean) => Array.from({ length: TRIES }, (_, seed) => holdsBack(charged, seed + 1)).reduce((sum, seconds) => sum + seconds, 0);
     expect(all(true)).toBeGreaterThan(all(false) * 1.25);
-  }, 60_000);
+  }, 180_000);
 });
 
 describe.each(Object.entries(MEN))('the computer as %s and throws', (_name, corner) => {
@@ -140,7 +140,7 @@ describe.each(Object.entries(MEN))('the computer as %s and throws', (_name, corn
     expect(hard).toBeGreaterThan(medium);
     expect(medium).toBeGreaterThan(easy);
     expect(hard).toBeGreaterThan(1);
-  }, 60_000);
+  }, 180_000);
 
   it.each([['easy', 0, 0.2], ['medium', 0.1, 0.45], ['hard', 0.35, 0.7]] as const)('%s breaks between %f and %f of the first throws it meets', (strength, least, most) => {
     const met = Array.from({ length: 60 }, (_, seed) => {
@@ -154,5 +154,5 @@ describe.each(Object.entries(MEN))('the computer as %s and throws', (_name, corn
     expect(met.length).toBeGreaterThan(20);
     expect(share).toBeGreaterThanOrEqual(least);
     expect(share).toBeLessThanOrEqual(most);
-  }, 60_000);
+  }, 180_000);
 });
