@@ -1,7 +1,7 @@
 import { OnlineBout, type Table } from './bout';
 import { Introduction } from './introduction';
 import { Line, whyNot, type Dead } from './line';
-import { PINGS_EVERY } from './wire';
+import { MISSED_AFTER, PINGS_EVERY } from './wire';
 
 /** Why there is nobody to play any more. */
 export type Why =
@@ -54,6 +54,7 @@ export class Meeting {
   }
 
   private call(): Line {
+    clearTimeout(this.callsAgain);
     const line = new Line(this.at, { plays: this.sits.corner, build: this.build }, { matched: () => this.meet(), heard: (message) => this.hear(message), died: (how) => void this.lose(how) });
     line.pingEvery(PINGS_EVERY);
     return line;
@@ -85,13 +86,20 @@ export class Meeting {
     else this.tells.stirred();
   }
 
-  /** Whether the other man is still there. */
+  /** Whether the other man is still there, or the server while nobody is. */
   private look(): void {
-    if (!this.introduction) return;
+    if (!this.introduction) return this.lookForTheServer();
     this.tells.stirred();
     if (performance.now() - this.heardAt < GONE_AFTER * 1000) return;
     if (this.line.unansweredFor > SERVER.silentFor) this.loseTheServer();
     else this.loseHim();
+  }
+
+  /** By the time it hears nothing of the server any more, that has stopped counting this page among those who wait. */
+  private lookForTheServer(): void {
+    if (this.line.unansweredFor < MISSED_AFTER) return;
+    this.line.hangUp();
+    this.line = this.call();
   }
 
   private async lose(how: Dead): Promise<void> {
