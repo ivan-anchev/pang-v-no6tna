@@ -70,7 +70,7 @@ const STRIKES = { most: 3, apart: 0.52 };
 
 /** Where each man's lips are. */
 type Lips = (corner: Corner) => Vec3;
-const outOf = (corner: Corner, what: 'effort' | 'pain' | 'out' | 'laugh' | 'huff' | 'winded', lips: Lips, how?: Tuning) => cue(`${what}-${MEN[corner]}`, { from: 'stage', at: lips(corner), mouth: corner }, how);
+const outOf = (corner: Corner, what: 'effort' | 'pain' | 'out' | 'laugh' | 'huff' | 'winded' | 'sigh', lips: Lips, how?: Tuning) => cue(`${what}-${MEN[corner]}`, { from: 'stage', at: lips(corner), mouth: corner }, how);
 
 /** What can be heard as he starts on his smoke, before he draws on it: only one of them has a button to press. */
 export const lightsUp = (corner: Corner, lips: Vec3): Cue[] => (MEN[corner] === 'xiao-pang' ? [cue('click-xiao-pang', at(lips), { after: 0.05 })] : []);
@@ -104,6 +104,23 @@ function beatOf({ by, on, at: where, beat }: Extract<Happening, { what: 'threw' 
     case 'tugs': return [cue(`grab-${MEN[by]}`, here, { level: -3 })];
   }
 }
+
+/** What a man who has walked off to the pillar does there that can be heard: he begins, sighs with relief, is done and does himself up. */
+export type AtThePillar = 'begins' | 'sighs' | 'ends' | 'zips';
+
+/** What can be heard of that at one moment. The stream itself is one long sound from `begins` to `ends`: see `streamAt`. */
+export function pillarCuesOf({ by, does, at: where }: { by: Corner; does: AtThePillar; at: Vec3 }, lips: Lips): Cue[] {
+  switch (does) {
+    case 'begins': return [];
+    case 'sighs': return [outOf(by, 'sigh', lips)];
+    // It stops, and then it doesn't quite.
+    case 'ends': return [cue('last-drops', at(where), { after: 0.12 })];
+    case 'zips': return [cue('zip', at(where))];
+  }
+}
+
+/** The stream against the pillar there. */
+export const streamAt = (where: Vec3): Cue => cue('stream', at(where));
 
 /** A drag, or the smoke of it, of a man who has all the time in the world, as the other is in the air or on his back. */
 export const unhurried = (cue: Cue, what: 'drew' | 'smoked'): Cue => ({ ...cue, level: cue.level + HAS_TIME[what], ducks: HAS_TIME.ducks });

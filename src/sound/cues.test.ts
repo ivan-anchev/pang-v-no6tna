@@ -4,7 +4,7 @@ import { ROSTER } from '../fighters';
 import { CORNERS, ZONES, across, type Corner, type Force } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
 import type { Happening, News } from '../match/happenings';
-import { MEN, breathOf, callsOf, cuesOf, lightsUp, type Cue } from './cues';
+import { MEN, breathOf, callsOf, cuesOf, lightsUp, pillarCuesOf, streamAt, type Cue } from './cues';
 import { CALLS, type Call } from './sounds';
 import { BEDS } from './square';
 import sources from './takes/sources.json';
@@ -147,6 +147,12 @@ describe('what is heard of a match', () => {
     const [slow] = heard({ ...ALL.stepped[0]!, speed: 0.5 });
     const [fast] = heard({ ...ALL.stepped[0]!, speed: 1.5 });
     expect(fast!.level).toBeGreaterThan(slow!.level + 5);
+  });
+
+  it('a man at the pillar sighs in his own voice, and everything else that is heard of him there has been cut', () => {
+    const heardOf = (by: Corner) => (['begins', 'sighs', 'ends', 'zips'] as const).flatMap((does) => pillarCuesOf({ by, does, at: HERE }, lips));
+    expect(CORNERS.map((by) => heardOf(by)[0])).toEqual([expect.objectContaining({ sound: 'sigh-xiao-pang', mouth: 0 }), expect.objectContaining({ sound: 'sigh-no6tna', mouth: 1 })]);
+    for (const { sound } of [streamAt(HERE), ...CORNERS.flatMap(heardOf)]) expect(filesOf(sound), sound).toHaveLength(1);
   });
 
   it('each man has his own voice', () => {
