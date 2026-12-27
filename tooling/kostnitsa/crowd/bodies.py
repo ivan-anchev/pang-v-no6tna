@@ -10,8 +10,8 @@ from .cloth import Dressed, hang, whole
 
 # Their skin comes as pale as in a studio.
 SKIN_KEEPS = 0.5
-# The bones of what sleeves and trouser legs cover.
-COVERED = ("upperarm", "lowerarm", "upperleg", "lowerleg")
+# The bones of what sleeves and trouser legs cover, and of the belly, which a hem leaves bare when the arms go up.
+COVERED = ("upperarm", "lowerarm", "upperleg", "lowerleg", "root", "pelvis", "spine05", "spine04")
 
 
 def make(person: Person) -> Dressed:
@@ -55,7 +55,7 @@ def make(person: Person) -> Dressed:
 
 
 def leave_out_covered(body: bpy.types.Object, rig: bpy.types.Object) -> None:
-    """An arm that is moved fast can end up outside its sleeve, so the one that is seen has none there."""
+    """An arm that is moved fast can end up outside its sleeve, and a belly under its hem, so the body that is seen has none there."""
     bones = {group.index: group.name for group in body.vertex_groups if group.name in rig.data.bones}
     moved_by = [max((each for each in corner.groups if each.group in bones), key=lambda each: each.weight, default=None) for corner in body.data.vertices]
     covered = body.vertex_groups.new(name="covered")
