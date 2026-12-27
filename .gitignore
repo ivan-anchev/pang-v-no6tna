@@ -11,3 +11,7 @@ local-assets/
 tooling/sounds/recordings/
 tooling/music/recordings/
 __pycache__/
+
+# What goes online, and what a local server keeps.
+dist-online/
+.wrangler/

@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The first part of the address it is found at. It says nothing of who is on it.
+  "name": "on-the-square",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // What `pnpm online` and `pnpm put-online` lay out and check first. Nothing else is ever served.
+  "assets": { "directory": "dist-online", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "SQUARE", "class_name": "Square" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Square"] }],
+  // Nobody counts or records who comes.
+  "observability": { "enabled": false },
+  "send_metrics": false,
+  "upload_source_maps": false
+}
