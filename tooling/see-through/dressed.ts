@@ -19,7 +19,7 @@ export interface Layer {
   indices: Uint32Array;
   /** How much further back than it is each vertex is drawn, in metres. */
   setBack: Float32Array;
-  /** How far up his clothes each vertex belongs, in metres: less than 0 for what may be seen, and 0 where that is all the same. Cloth has none. */
+  /** How far up his clothes each vertex belongs, in metres: less than 0 for what may be seen, and 0 where that is all the same. Cloth has none, nor has anything else that is only in the way. */
   hidden: Float32Array | null;
 }
 
@@ -42,7 +42,9 @@ export function dressed({ rig, worn, beneath, head, upOver }: Wearer): (posture:
     const matrices = rig.skinMatrices();
     const [over, under] = clothes.map((placed) => placed(matrices)) as [Layer, Layer];
     const upUnder = Float32Array.from({ length: under.positions.length / 3 }, (_, v) => upOver(under.asCut[v * 3]!, under.asCut[v * 3 + 1]!, under.asCut[v * 3 + 2]!));
-    return { him: [over, under, ...others.map((placed) => placed(matrices))], underneath: [over, { ...under, hidden: upUnder }] };
+    const rest = others.map((placed) => placed(matrices));
+    // What isn't his other garment only stands in the way of it: his neck fills the collar that his trousers would be seen through.
+    return { him: [over, under, ...rest], underneath: [over, { ...under, hidden: upUnder }, ...rest.map((layer) => ({ ...layer, hidden: null }))] };
   };
 }
 

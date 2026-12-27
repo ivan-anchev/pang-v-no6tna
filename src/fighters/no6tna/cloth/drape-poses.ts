@@ -1,5 +1,5 @@
 import type { Drapes } from '../../../character/cloth/worn-garment';
-import { FACINGS, postureFacing, type Facing } from '../../../character/facing';
+import { FACINGS, postureAway, postureFacing, type Facing } from '../../../character/facing';
 import { AT_REST, Animator, type Moment } from '../../../character/motion/animator';
 import { highestAt } from '../../../character/motion/flight';
 import { nowAt } from '../../../character/motion/pace';
@@ -51,7 +51,7 @@ const thrown = (time: number): Pose => XIAO_PANGS.throws.goesDown(XIAO_PANGS.thr
 const runOver = (time: number): Pose => MOVES.reels.aloft.create(-1.5 / STATURE, STRAIGHT_AT_HIM, 0, true).sample(time);
 
 /** One of the two away for a moment, as that is shown, with nothing of the fight left in him. */
-const awayFromIt = (pose: Pose) => (way: Facing): Posture => postureFacing(way, 'R', pose, MOVES.guard, 1);
+const awayFromIt = (pose: Pose) => (way: Facing): Posture => postureAway(way, 'R', pose, MOVES.guard, 1);
 
 /** Partway through his lunging kick. */
 const lunging = (drawn: number): Pose => atFullReach(LUNGING_KICK, LUNGE_TEMPO, drawn);
@@ -147,11 +147,14 @@ export const SHIRT_DRAPES = {
     rammed: runOver(0.05),
     flungBack: runOver(0.25),
     handUp: awayFromIt(AWAY_FROM_IT.handUp),
+    turning: awayFromIt(AWAY_FROM_IT.turning),
     running: awayFromIt(AWAY_FROM_IT.running),
     runningOn: awayFromIt(AWAY_FROM_IT.runningOn),
     bothHandsDown: awayFromIt(AWAY_FROM_IT.bothHandsDown),
     leaningBack: awayFromIt(AWAY_FROM_IT.leaningBack),
-    onHisWatch: awayFromIt(AWAY_FROM_IT.onHisWatch),
+    afterHim: awayFromIt(AWAY_FROM_IT.afterHim),
+    upToTheSky: awayFromIt(AWAY_FROM_IT.upToTheSky),
+    palmUp: awayFromIt(AWAY_FROM_IT.palmUp),
     kneeUp: KNEE_UP,
     lunging: lunging(LUNGES.hits),
     onBackLeg: ON_BACK_LEG,
@@ -193,10 +196,18 @@ export const SHORTS_DRAPES = {
       ...OUT_COLD,
     }),
     takingHisAnkles: throwingHim(ANKLES_THROWS.takes),
+    steppingRound: throwingHim(ANKLES_THROWS.stepsRound),
     swingingHim: throwingHim(ANKLES_THROWS.swings),
+    catchingHimself: throwingHim(ANKLES_THROWS.catchesHimself),
     lurching: throwingHim(ANKLES_THROWS.lurches),
     onHisBelly: thrown(BELLY_THROWN.folds),
     flyingOff: thrown(BELLY_THROWN.flies),
+    /** Off the floor again after it, his knees still up at his chest: without this his shorts would part in between. */
+    upAfterBeingRammed: runOver(1.1),
+    turning: awayFromIt(AWAY_FROM_IT.turning),
+    running: awayFromIt(AWAY_FROM_IT.running),
+    runningOn: awayFromIt(AWAY_FROM_IT.runningOn),
+    turningBack: awayFromIt(AWAY_FROM_IT.turningBack),
     kneeUp: KNEE_UP,
     chamberedLow: lunging(LUNGES.chambers),
     lunging: lunging(LUNGES.hits),

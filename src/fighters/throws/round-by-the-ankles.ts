@@ -38,8 +38,8 @@ const SLIDES = 0.5;
 const STEPPED_BACK = RESTS + RISES_AFTER - AHEAD;
 
 /** When he who throws, and he who is thrown, is bent another way than anywhere else, for their clothes, in seconds. As he is swung he faces the way he was grabbed. */
-export const ANKLES_THROWS = { sweeps: SWEPT - 0.03, takes: TAKES, swings: 1.3, reels: LETS_GO + 0.24, lurches: LETS_GO + 0.76 };
-export const ANKLES_THROWN = { topples: SWEPT, held: TAKES, swung: 1.62, flies: LETS_GO + 0.2, lands: FLOOR };
+export const ANKLES_THROWS = { sweeps: SWEPT - 0.03, takes: TAKES, stepsRound: 0.9, swings: 1.3, reels: LETS_GO + 0.24, catchesHimself: LETS_GO + 0.46, lurches: LETS_GO + 0.76 };
+export const ANKLES_THROWN = { topples: SWEPT, held: TAKES, swung: 1.62, flies: LETS_GO + 0.2, lands: FLOOR, liesFlat: 2.7, rollsOver: 2.8, onHisHand: 2.94, kneels: 3.18 };
 
 const TWO = { apart: 0.95, thrower: STATURE, thrown: XIAO_PANGS_STATURE };
 const TURN = 2 * Math.PI;
