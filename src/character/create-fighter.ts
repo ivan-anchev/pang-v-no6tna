@@ -12,6 +12,7 @@ import { createHead } from './head/create-head';
 import { eyesOf } from './head/face';
 import type { HeadSpace } from './head/head-space';
 import { loadLikeness, type Likeness } from './head/load-likeness';
+import type { Fist } from './holdable';
 import type { Moment } from './motion/animator';
 import { ContactShadow } from './outfit/contact-shadow';
 import { BONE_INDEX, BONE_NAMES } from './rig/skeleton';
@@ -103,12 +104,16 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const countenance = new Countenance(definition.head.atRest);
   const eyes = new Vector3();
   let gaze: Vector3 | null = null;
+  const heldBy = (): Fist | null => {
+    const fist = figure.heldBy;
+    return fist && { ...fist, at: object.worldToLocal(fist.at) };
+  };
   const stance = (): Stance => {
     const { pose } = figure;
     const forward = new Matrix4().makeTranslation(body.position);
     const matrices = figure.rig.skinMatrices().map((matrix) => matrix.premultiply(forward));
     eyes.copy(eyesOf(matrices[BONE_INDEX.head]!));
-    return { pose, smoke: figure.breathesOut, expression: countenance.expression, matrices, gaze };
+    return { pose, smoke: figure.breathesOut, expression: countenance.expression, matrices, gaze, heldBy: heldBy() };
   };
   const goWhereHeIs = () => {
     const { along, near, heading } = figure.ground;
