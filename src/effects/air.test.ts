@@ -2,6 +2,7 @@ import { InstancedBufferGeometry, Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Force, Zone } from '../fight/presence';
 import type { Vec3 } from '../geometry/sdf';
+import type { Blow } from '../match/match';
 import { AIR } from '../stage/air';
 import { Air } from './air';
 
@@ -10,9 +11,9 @@ const FRAME = 1 / 60;
 const BLUE = [0.2, 0.3, 0.5] as const;
 
 /** What is in the air `after` so many seconds: where each drop is and how thick, how many fibres, and how many puffs. */
-function airAfter(what: 'landed' | 'guarded', { force = 'heavy', zone = 'head', way = [1, 0, 0], after = 0.05 }: { force?: Force; zone?: Zone; way?: Vec3; after?: number } = {}) {
+function airAfter(what: 'landed' | 'guarded', { force = 'heavy', zone = 'head', way = [1, 0, 0], after = 0.05, special = null }: { force?: Force; zone?: Zone; way?: Vec3; after?: number; special?: Blow['special'] } = {}) {
   const air = new Air();
-  air.strike({ what, time: 0, by: 0, on: 1, zone, force, height: 'high', at: HERE, way, damage: 5, guarded: what === 'guarded', inARow: 1, held: 0.05, big: false, charged: false, special: null }, { wet: 0, wears: () => BLUE });
+  air.strike({ what, time: 0, by: 0, on: 1, zone, force, height: 'high', at: HERE, way, damage: 5, guarded: what === 'guarded', inARow: 1, held: 0.05, big: false, charged: false, special }, { wet: 0, wears: () => BLUE });
   for (let time = 0; time < after; time += FRAME) air.advance(FRAME);
   const drops: { at: Vec3; radius: number }[] = [];
   let [puffs, fibres] = [0, 0];
@@ -115,5 +116,8 @@ describe('what a blow throws into the air', () => {
     expect(airAfter('guarded', { zone: 'chest' }).puffs).toBeLessThan(airAfter('landed', { zone: 'chest' }).puffs);
     expect(airAfter('guarded', { zone: 'chest', after: 0.55 }).puffs).toBe(0);
     expect(airAfter('landed', { zone: 'chest', after: 0.55 }).fibres).toBeGreaterThan(5);
+  });
+  it.each(['landed', 'guarded'] as const)('a shoulder that stays on him where it %s hangs no puff over them both', (what) => {
+    expect(airAfter(what, { zone: 'chest', special: 'shoulder-charge' }).puffs).toBe(0);
   });
 });

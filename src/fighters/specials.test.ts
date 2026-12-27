@@ -200,4 +200,15 @@ describe('the shoulder charge, up close', () => {
     const [head, trunk] = [bareFlesh(xiaoPang, (bone) => bone === 'head'), bareFlesh(no6tna, (bone) => /^(chest|spine|belly|hips)/.test(bone))];
     expect(Math.min(...head.flatMap((one) => trunk.map((other) => nearness(one, other).apart))), 'metres between them').toBeGreaterThan(0.02);
   });
+  // Tucked in past a guard as it is past his ribs, it can't be seen from in front, and he looks as if he had none.
+  it.each(SIDES)('keeps his head up where a guard stops him, from the %s', (side) => {
+    const match = matchOf(XIAO_PANG, playing(ahead), playing(guarding));
+    toRound(match, XIAO_PANG, { apart: 1.4, side });
+    const top = () => Math.max(...bareFlesh(xiaoPang, (bone) => bone === 'head').map(({ from, to, fromRadius, toRadius }) => Math.max(from[1] + fromRadius, to[1] + toRadius)));
+    until(match, () => match.blows.length > 0, 2);
+    const asItLands = top();
+    letPass(match, match.blows[0]!.held * 0.9);
+    expect(match.blows[0]!.guarded).toBe(true);
+    expect(asItLands - top(), 'metres it went down').toBeLessThan(0.04);
+  });
 });

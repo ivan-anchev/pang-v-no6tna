@@ -99,6 +99,7 @@ export class Bursts {
   }
 
   guard(blow: Blow, cloth: Colour): void {
+    if (staysOnHim(blow)) return;
     const colour = paler(cloth);
     const { puffs, speed } = BRUSHED[blow.force];
     for (let i = 0; i < puffs; i++) {
@@ -144,14 +145,14 @@ export class Bursts {
     }), THREAD.holds);
   }
 
-  /** What is loose in cloth is driven out sideways all round where the blow lands, slides along it, and goes on with the blow. Over a shoulder that stays where it hit, for as long as that holds them both, haze would look like a stain. */
+  /** What is loose in cloth is driven out sideways all round where the blow lands, slides along it, and goes on with the blow. */
   private beat(blow: Blow, { puffs, fibres, drops, speed }: Beaten, cloth: Colour): void {
     const colour = paler(cloth);
     const thrown = (fast: number) => {
       const { from, aside } = this.outFromUnder(blow);
       return { at: from, velocity: aside.addScaledVector(new Vector3(...blow.way), GOES_ON).multiplyScalar(speed * fast) };
     };
-    for (let i = 0; i < (blow.special === 'shoulder-charge' ? 0 : puffs); i++) {
+    for (let i = 0; i < (staysOnHim(blow) ? 0 : puffs); i++) {
       const { at, velocity } = thrown(0.25 + 0.75 * this.random());
       this.haze.add(at, velocity, { colour });
     }
@@ -185,6 +186,9 @@ export class Bursts {
     return new Vector3(eitherWay(), eitherWay(), eitherWay()).clampLength(0, 1);
   }
 }
+
+/** Over a shoulder, which stays where it hit for as long as that holds them both, a puff hangs like a stain. */
+const staysOnHim = ({ special }: Blow): boolean => special === 'shoulder-charge';
 
 /** The colour of what comes out of cloth. */
 function paler([red, green, blue]: Colour): Colour {

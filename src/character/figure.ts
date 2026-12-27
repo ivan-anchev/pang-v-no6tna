@@ -727,8 +727,8 @@ export class Figure implements Combatant, Holdable {
   private landSpecial({ strikesWith, act: { standing: { duration, lands } } }: SpecialBlow, time: number, effect: Effect): void {
     const isGuarded = effect.kind === 'guards';
     const takes = isGuarded && effect.behind !== undefined ? effect.stun + effect.behind : duration - lands!;
-    const stays = STAYS_ON[strikesWith].heavy;
-    this.animator.hasLanded(!isGuarded, { from: time, runsOn: isGuarded ? 0 : RUNS_ON[strikesWith], takes, getsGoing: isGuarded ? GETS_GOING : PRESSES_ON }, { ...stays, leans: isGuarded ? stays.leans * GUARDED : stays.leans });
+    const { past, ...stays } = STAYS_ON[strikesWith].heavy;
+    this.animator.hasLanded(!isGuarded, { from: time, runsOn: isGuarded ? 0 : RUNS_ON[strikesWith], takes, getsGoing: isGuarded ? GETS_GOING : PRESSES_ON }, isGuarded ? { ...stays, leans: stays.leans * GUARDED } : { ...stays, past });
     this.hasYetToReach = true;
   }
 
