@@ -55,6 +55,8 @@ function fall(man: Man, facing: Facing, { rising, blow, effect = REELS_FROM_IT }
   return moments;
 }
 
+/** How far his clothes keep the lowest of him off the floor, at the most, with nothing lifting him, in metres. */
+const TOUCHES = 0.04;
 /** How deep a sole may sink into its own tread, and flesh be pressed flat by his weight, in metres. */
 const GIVES = 0.02;
 
@@ -67,6 +69,14 @@ describe.each(MEN)('$name goes down', (man) => {
         const lying = moments.filter(({ lowest }) => lowest(/^chest/) < 0.03 && lowest(/^head/) < 0.06);
         expect(lying.length * FRAME).toBeGreaterThan(0.15);
         expect(Math.min(...moments.map(({ knees }) => knees))).toBeGreaterThan(-0.02);
+      }
+    });
+
+    it.each(Object.keys(FALLS) as (keyof typeof FALLS)[])('%s: has something on the floor all the way from there to his feet, as if nothing held him up but that', (name) => {
+      for (const across of [-0.7, 0, 0.7]) {
+        const moments = fall(man, facing, FALLS[name], across);
+        const lies = moments.findIndex(({ lowest, rise }) => rise < -0.6 && lowest(/^(chest|hips)/) < TOUCHES);
+        for (const { time, lowest } of moments.slice(lies)) expect(lowest(/./), `${time.toFixed(2)} s after the blow, ${across} across`).toBeLessThan(TOUCHES);
       }
     });
 
@@ -116,7 +126,8 @@ describe.each(MEN)('$name on the floor', (man) => {
 
   it('falls no faster if he asks for something meanwhile, but is up in two thirds of the time', () => {
     const [waits, asks] = [downFor(false), downFor(true)];
-    expect(asks.floored).toBeCloseTo(waits.floored, 2);
+    // To the picture: he may be seen to touch down in the one before or after.
+    expect(Math.abs(asks.floored - waits.floored)).toBeLessThan(1.5 * FRAME);
     expect((asks.up - asks.floored) / (waits.up - waits.floored)).toBeGreaterThan(0.6);
     expect((asks.up - asks.floored) / (waits.up - waits.floored)).toBeLessThan(0.75);
   });

@@ -8,13 +8,14 @@ import { GUARD } from '../guard';
 
 /*
  * He is light: a blow turns him over in the air, his feet go higher than his head and he comes down on his shoulders. He lies no
- * longer than he has to: he draws his knees up, rocks back on his shoulders and rolls forward onto his feet with a push of his free hand.
+ * longer than he has to: he draws his knees up, rocks back on his shoulders and rolls forward over his back and his seat onto his feet, with a
+ * push of his free hand. Nothing lifts him: some of him is on the floor all the way.
  */
 
 /** How far behind the place where he will stand again his hips lie, in metres. */
 const LIES_BEHIND = 0.52;
-/** How high off the floor his hips are on his back, as he comes down on his shoulders, and drawn up over them, in metres. */
-const HIPS = { lying: 0.133, landing: 0.206, rocking: 0.27, rolling: 0.17 };
+/** How high off the floor his hips are on his back, as he comes down on his shoulders, drawn up over them, and on their way forward again over the small of his back and over his seat, in metres. */
+const HIPS = { lying: 0.133, landing: 0.201, rocking: 0.178, unrolling: 0.122, seated: 0.138 };
 /** How far a blow from the side turns him on his way down, in radians. */
 const TURNS = 0.45;
 /** How long he takes from the floor to his guard, in seconds, and how long before that he is steady on his feet. */
@@ -38,13 +39,15 @@ export function liesAndRollsUp(down: number, travel: number, turned: number): Ke
   const lands = { hips: lyingAt(travel, turned, HIPS.landing, 0.97), hipsTurn: [-1.72, turned, 0] } satisfies PartialPose;
   const slaps = { hips: lyingAt(travel, turned, HIPS.lying), hipsTurn: [-1.55, turned, 0] } satisfies PartialPose;
   const rocks = { hips: add(lyingAt(travel, turned, HIPS.rocking), [0, 0, -0.12]), hipsTurn: [-1.92, turned, 0] } satisfies PartialPose;
-  const rolls = { hips: add(lyingAt(travel, turned, HIPS.rolling), [0, Math.abs(turned) * 0.08, 0.09]), hipsTurn: [-0.7, turned * 0.6 - 0.25, 0.05] } satisfies PartialPose;
+  const unrolls = { hips: add(lyingAt(travel, turned, HIPS.unrolling), [0, 0, 0.01]), hipsTurn: [-1.42, turned * 0.8 - 0.1, 0.02] } satisfies PartialPose;
+  const rolls = { hips: add(lyingAt(travel, turned, HIPS.seated), [0, 0, 0.09]), hipsTurn: [-0.7, turned * 0.6 - 0.25, 0.05] } satisfies PartialPose;
   return [
-    { time: down, pose: { ...lands, ...HANGING, ...flungLegs(lands, { L: [0.75, 0.5, 0.1], R: [0.45, 0.6, 0.1] }), torsoTurn: [0.1, 0, 0], neckTurn: [0.35, 0, 0], headTurn: [0.25, 0, 0], upperArmR: [0, -0.35, 0.2], forearmR: [0.25, 0.4, 0], openR: [1, 0, 0], kick: [1, 1, 1], face: [1.4, 1, 0], mouth: [0, 1, 0.3] } },
+    { time: down, pose: { ...lands, ...HANGING, ...flungLegs(lands, { L: [0.75, 0.5, 0.1], R: [0.45, 0.6, 0.1] }), torsoTurn: [0.1, 0, 0], neckTurn: [0.35, 0, 0], headTurn: [0.25, 0, 0], upperArmR: [0.05, -0.35, 0.2], forearmR: [0.25, 0.4, 0], openR: [1, 0, 0], kick: [1, 1, 1], face: [1.4, 1, 0], mouth: [0, 1, 0.3] } },
     { time: down + 0.1, pose: { ...slaps, ...flungLegs(slaps, { L: [0.85, 0.95, 0.12], R: [0.55, 1, 0.12] }), torsoTurn: [-0.02, 0, 0], neckTurn: [-0.1, 0, 0], headTurn: [-0.24, 0.1, 0], upperArmR: [0.04, -0.4, 0] } },
     { time: down + 0.22, pose: { ...slaps, ...HANGING, ...flungLegs(slaps, { L: [1.1, 1.75, 0.14], R: [0.9, 1.6, 0.14] }), torsoTurn: [0, 0, 0], neckTurn: [-0.06, 0, 0], headTurn: [-0.18, 0.15, 0], upperArmR: [0.02, -0.45, 0], forearmR: [0.25, 0.4, 0], face: [0.7, 0.6, 0], mouth: [0, 0.4, 0] } },
     // Knees to his chest, back over his shoulders.
     { time: down + 0.36, pose: { ...rocks, ...flungLegs(rocks, { L: [1.7, 1.5, 0.12], R: [1.6, 1.5, 0.12] }), torsoTurn: [0.5, 0, 0], neckTurn: [0.4, 0, 0], headTurn: [0.3, 0, 0], upperArmR: [0.3, -0.7, 0.2], forearmR: [0.6, 0.3, 0], face: [1.1, 0.3, 0], kick: [1, 1, 1] } },
+    { time: down + 0.43, pose: { ...unrolls, ...flungLegs(unrolls, { L: [1.85, 1.75, 0.11], R: [1.75, 1.9, 0.11] }) } },
     { time: down + 0.5, pose: { ...rolls, ...flungLegs(rolls, { L: [1.9, 1.85, 0.1], R: [1.85, 2.1, 0.1] }), torsoTurn: [0.7, -0.1, 0.12], neckTurn: [0.1, 0.2, 0], headTurn: [0, 0.15, 0], shoulderR: [0.1, 0.05, 0], ...PROPPED, mouth: [0, 0.2, 0] } },
     // Onto his feet, off the hand he has put down beside him, and the roll carries him on up.
     { time: down + 0.6, pose: { footL: [lx, ly, lz + travel], footR: [rx, ry, rz + travel], footTurnL: [0.15, footTurnL[1], 0.1], footTurnR: [0.5, footTurnR[1], -0.1], kick: [0, 0, 0.9] } },
@@ -78,6 +81,7 @@ function overHisBackFoot(travel: number, way: Vec3, steps: number, front: readon
   const tips = { hips: at(0.12, y - 0.045), hipsTurn: [-0.2, -0.42 + turned * 0.3, 0.05] } satisfies PartialPose;
   const drops = { hips: at(0.42, 0.67), hipsTurn: [-0.45, -0.3 + turned * 0.6, 0.06] } satisfies PartialPose;
   const sits = { hips: at(0.86, 0.19), hipsTurn: [-0.78, turned - 0.12, 0.03] } satisfies PartialPose;
+  const rollsBack = { hips: at(0.95, 0.134), hipsTurn: [-1.34, turned - 0.06, 0.02] } satisfies PartialPose;
   const legOf = (trunk: Pick<Pose, 'hips' | 'hipsTurn'>, L: FlungLeg) => { const { footL, footTurnL } = flungLegs(trunk, { L, R: L }); return { footL, footTurnL }; };
   const planted = (peels: number, off: number, share = 1) => ({ footR: [rx, off, rz + travel * steps * share], footTurnR: [peels, heading, -0.1] }) satisfies PartialPose;
   return withHandOnChest(GUARD, createRecoil(GUARD, down + RISES_AFTER, [
@@ -85,6 +89,7 @@ function overHisBackFoot(travel: number, way: Vec3, steps: number, front: readon
     { time: 0.09, pose: { ...tips, ...legOf(tips, front[0]), ...planted(0.1 + steps, 0.14 * steps, 0.45), kick: [0.8, 0, 0.1], openR: [1, 0, 0], upperArmR: [0.8, -0.6, 0.5], forearmR: [1.1, 0.5, 0] } },
     { time: 0.2, pose: { ...drops, ...legOf(drops, front[1]), ...planted(0, 0), ...REACHING_BACK, torsoTurn: [0.3, -0.25, 0.1], neckTurn: [0.3, 0.1, 0], headTurn: [0.15, 0.1, 0], kick: [1, 0, 0.3], face: [1.3, 0.6, 0] } },
     { time: seat, pose: { ...sits, ...legOf(sits, front[2]), ...planted(-0.25, 0.02), ...HANGING, ...ON_HIS_PALM, torsoTurn: [0.3, -0.15, 0.06], neckTurn: [0.35, 0, 0], headTurn: [0.25, 0, 0], kick: [1, 0.5, 0.3] } },
+    { time: seat + 0.6 * (down - seat), pose: { ...rollsBack, upperArmR: [-0.35, -0.3, 0.1], forearmR: [0.5, 0.35, 0], handR: [0.3, 0, 0] } },
     ...liesAndRollsUp(down, travel, turned),
   ], travel), handAsHeFalls(down), downFrom(down));
 }
