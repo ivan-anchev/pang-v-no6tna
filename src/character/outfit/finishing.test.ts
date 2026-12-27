@@ -18,13 +18,13 @@ function unevenSheet() {
 }
 
 const SHEET = unevenSheet();
-const HANGING_FREE = { hold: () => 0, pressed: 8 };
+const HANGING_FREE = { hold: () => 0, pressed: () => 8 };
 
 /** The sheet with folds of one breadth across it, a centimetre deep. */
 const folded = (breadth: number) => SHEET.positions.map((value, i) => (i % 3 === 2 ? 0.01 * Math.sin((SHEET.positions[i - 2]! / breadth) * 2 * Math.PI) : value));
 /** Its vertices well away from the open edges. */
 const inside = Array.from({ length: ACROSS * DOWN }, (_, v) => v).filter((v) => v % ACROSS > 10 && v % ACROSS < 30 && v / ACROSS > 10 && v / ACROSS < 30);
-const depth = (positions: Float32Array) => Math.max(...inside.map((v) => Math.abs(positions[v * 3 + 2]!)));
+const depth = (positions: Float32Array, among: readonly number[] = inside) => Math.max(...among.map((v) => Math.abs(positions[v * 3 + 2]!)));
 
 describe('pressing draped cloth', () => {
   it('takes out small ripples and leaves broad folds', () => {
@@ -36,6 +36,16 @@ describe('pressing draped cloth', () => {
     const pressed = pressFlat(SHEET.positions, SHEET, HANGING_FREE);
     const slid = inside.map((v) => Math.hypot(pressed[v * 3]! - SHEET.positions[v * 3]!, pressed[v * 3 + 1]! - SHEET.positions[v * 3 + 1]!));
     expect(Math.max(...slid)).toBeLessThan(0.001);
+  });
+
+  it('leaves the folds where none are to be pressed out', () => {
+    const crinkled = folded(0.035);
+    const middle = ((ACROSS - 1) * CELL) / 2;
+    const pressed = pressFlat(crinkled, SHEET, { hold: () => 0, pressed: (x) => (x < middle ? 8 : 0) });
+    const across = (v: number) => SHEET.positions[v * 3]!;
+    expect(depth(pressed, inside.filter((v) => across(v) < middle - 2 * CELL))).toBeLessThan(0.003);
+    const left = inside.filter((v) => across(v) > middle);
+    expect(depth(pressed, left)).toBe(depth(crinkled, left));
   });
 
   it('leaves alone what is sewn on', () => {

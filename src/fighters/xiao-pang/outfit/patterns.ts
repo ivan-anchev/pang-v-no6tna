@@ -110,7 +110,7 @@ export const JACKET: GarmentPattern = {
   ],
   teeth: { from: JACKET_HEM + 0.006, to: ZIP_TOP - 0.004 },
   bind: (positions) => bindToFlesh(positions, bindOuterwear(positions, inCuttingStance(BODY))),
-  pressed: 1,
+  pressed: () => 1,
   overHips: 0.018,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };
@@ -192,7 +192,7 @@ export const TROUSERS: GarmentPattern = {
   rib: () => ({ amount: 0, angle: 0 }),
   strips: slitPocket((t) => [lerp(0.219, 0.156, t), lerp(0.835, 0.975, t)], 28),
   bind: (positions) => bindTrousers(positions, BODY, WAISTBAND),
-  pressed: 1,
+  pressed: () => 1,
   overHips: 0,
   grain: () => [0, -1, 0],
 };

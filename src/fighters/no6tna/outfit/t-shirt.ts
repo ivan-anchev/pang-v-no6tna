@@ -146,7 +146,7 @@ export const T_SHIRT: GarmentPattern = {
     const loose = mixWeights(bindToBody(positions, inCuttingStance(ABOVE_LEGS)), bindNeck(positions, NECK), share(nearNeck));
     return mixWeights(loose, bindToSkin(positions), share(onRoll));
   },
-  pressed: 3,
+  pressed: () => 3,
   overHips: 0.02,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };
