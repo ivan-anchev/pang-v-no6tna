@@ -1,6 +1,7 @@
 import type { Drapes } from '../../../character/cloth/worn-garment';
 import type { Vec3 } from '../../../geometry/sdf';
 import { postureAway, postureFacing, type Facing } from '../../../character/facing';
+import { asSeenGoingIn } from '../../../character/other-shoulder';
 import { addPose, asWritten, type Pose, type Posture } from '../../../character/rig/pose';
 import {
   AIRBORNE_HEAVY_RAISED, AIRBORNE_HEAVY_REACH, HEAVY_OVER, HEAVY_REACH, HEAVY_WINDUP, LOW_HEAVY_REACH, LOW_HEAVY_WINDUP,
@@ -87,8 +88,8 @@ function tippedBack({ hips: [x, y, z], hipsTurn, footL, footR, footTurnL, footTu
   return { ...rest, hips: [x, HIGH, z], hipsTurn: back(hipsTurn), footL: about(footL), footR: about(footR), footTurnL: back(footTurnL), footTurnR: back(footTurnR) };
 }
 
-/** Partway through his shoulder charge. */
-const charging = (drawn: number) => turned(atFullReach(SHOULDER_CHARGE, CHARGE_TEMPO, drawn));
+/** Partway through his shoulder charge, with the shoulder a picture has him go in with. */
+const charging = (drawn: number) => (facing: Facing): Posture => asSeenGoingIn(facing, 'L', turned(atFullReach(SHOULDER_CHARGE, CHARGE_TEMPO, drawn))(facing));
 
 /** Partway through a heavy with a drag of smoke behind it. */
 const charged = (handsTime: number, legs: Moment['legs'] = AT_REST.legs): Partial<Moment> => ({ legs, hands: 'heavy', handsTime, charged: true });

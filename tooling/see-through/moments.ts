@@ -5,6 +5,7 @@ import { LEGS, type AskedLegs } from '../../src/character/motion/legs';
 import type { MoveSet } from '../../src/character/motion/move-set';
 import { REELS, STRAIGHT_AT_HIM, type Reel } from '../../src/character/motion/reel';
 import type { Move } from '../../src/character/motion/track';
+import { asSeenGoingIn } from '../../src/character/other-shoulder';
 import type { Pose, Posture } from '../../src/character/rig/pose';
 import type { Side } from '../../src/character/rig/skeleton';
 import { headingAt } from '../../src/character/turning';
@@ -81,9 +82,10 @@ function withHisHands(man: Mover): Unfaced[] {
       { name: at(`${what} from ${legs}`, time), as: facingIt(man, during(man.moves, { ...moment, handsTime: time, legs, legsTime: since + time })) }
     ))
   )));
-  const allOfHim = Object.values(specials).flatMap(({ called, act }) => {
+  const allOfHim = Object.values(specials).flatMap(({ called, act, strikesWith }) => {
     const { create, reach } = act.footwork!.standing!;
-    return along(man, called, create(reach.free));
+    const moments = along(man, called, create(reach.free));
+    return strikesWith === 'shoulder' ? moments.map(({ name, as }) => ({ name, as: (facing: Facing) => asSeenGoingIn(facing, man.guards, as(facing)) })) : moments;
   });
   return [...thrown, ...allOfHim];
 }
