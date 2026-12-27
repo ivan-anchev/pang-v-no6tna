@@ -90,7 +90,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     likeness && createHead(likeness, definition.head, bind),
   ]);
   for (const each of loose) object.add(each);
-  const contact = new ContactShadow();
+  const contact = new ContactShadow(definition.body);
   object.add(contact.object);
   if (head) {
     rig.bones.head.add(definition.head.space.groupOn('head').add(head.fittings, sunglasses));
