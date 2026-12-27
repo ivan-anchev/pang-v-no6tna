@@ -174,7 +174,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `src/ring.ts` puts one fighter or both on the page, keeps two of them from walking into each other (`src/character/standing-apart.ts` works out how near their bodies let them), and passes the keys to whoever is played. `src/address.ts` reads and writes the page's address.
 - `src/stage/` is the places they can be in, the lights, the cameras, the picture and the on-screen controls. `stage/places.ts` lists the places, and each has a folder: `studio` and `kostnitsa`. See [Stages](#stages). `stage/picture.ts` is how a picture is taken, `stage/long-lens.ts` how what is far off gets softer, and `stage/lens.ts` what is sharp in the title film, as each man shows himself and while a match is paused: only what it is focused on. None of it knows how a fighter is made.
 - `src/geometry/` is shared modelling maths.
-- `tooling/` runs in Node: it bakes each fighter's parts, serves them and the private files, and packs hair. `tooling/kostnitsa/` is Python for Blender: it builds the square and photographs it.
+- `tooling/` runs in Node: it bakes each fighter's parts and serves them, and packs his head, his hair and how he acts. `tooling/kostnitsa/` is Python for Blender: it builds the square and photographs it.
 
 ### A fighter
 
