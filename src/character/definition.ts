@@ -21,8 +21,8 @@ export interface FighterDefinition<Parts> {
   title: string;
   /** What the controls call his trick, which nobody else does. */
   trick: string;
-  /** Where the geometry made ahead of time by his `parts.ts` is fetched from. */
-  partsUrl: string;
+  /** Where the geometry made ahead of time by his `parts.ts` is fetched from, piece by piece. */
+  partsUrls: readonly string[];
   createRig: (parts: Parts) => Rig;
   moves: MoveSet;
   /** All of him in round shapes, head included. It says where he can be hit. */

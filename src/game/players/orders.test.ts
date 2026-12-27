@@ -15,7 +15,7 @@ const NO_PAD: PadState = { axes: [0, 0], buttons: Array.from({ length: 17 }, () 
 /** Two people in front of a real match, picture by picture, as the page has it. The first plays Xiao Pang. */
 function sitDown(pads: (PadState | null)[] = []) {
   const players = new Players(() => pads);
-  const match = new Match([xiaoPang, no6tna], players.sitDown({ players: 'two', strength: 'medium', plays: 0 }), FLOOR);
+  const match = new Match([xiaoPang, no6tna], players.sitDown({ against: 'here', strength: 'medium', plays: 0 }), FLOOR);
   let clock = 0;
   const hear = (type: 'keydown' | 'keyup', code: string, how: Partial<KeyNews> = {}) => players.hear({ type, code, timeStamp: clock, repeat: false, metaKey: false, ctrlKey: false, altKey: false, ...how });
   /** Lets pictures go by, for a match that goes on or stands still. */

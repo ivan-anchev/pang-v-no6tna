@@ -18,6 +18,8 @@ export class NameCard {
     this.shows = who;
     // He looks into the picture, and his name is where he looks.
     this.node.className = `name-card ${who === 0 ? 'right' : 'left'}`;
-    this.node.replaceChildren(...(who === null ? [] : [tag(tagsOf(this.setup)[who]), element('p', '', this.men[who].title)]));
+    if (who === null) return this.node.replaceChildren();
+    const [played, name] = [tagsOf(this.setup, this.men)[who], this.men[who].title];
+    this.node.replaceChildren(...(played.says === name ? [] : [tag(played)]), element('p', '', name));
   }
 }

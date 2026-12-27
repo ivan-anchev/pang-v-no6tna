@@ -5,7 +5,7 @@ import type { Connect, Plugin } from 'vite';
 import { findParts } from './bake-parts.ts';
 
 /** What the page asks for from a fighter's private folder. Everything else in there only goes into making these. */
-const LIKENESS = ['head.glb', 'hair.pack', 'acting.pack', 'albedo.jpg', 'relief.png'];
+export const LIKENESS = ['head.glb', 'hair.pack', 'acting.pack', 'albedo.jpg', 'relief.png'];
 const CONTENT_TYPES: Record<string, string> = { '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png' };
 
 const PROJECT = join(import.meta.dirname, '..');
@@ -48,8 +48,10 @@ function serve(files: readonly string[], folder: string): Connect.NextHandleFunc
 const PARTS_MODULE = 'virtual:baked-parts/';
 const RESOLVED = `\0${PARTS_MODULE}`;
 const BAKED_ROUTE = '/@baked/';
+/** Nothing online may be larger than 25 MiB, so a larger file goes in pieces of so many bytes at most. */
+const PIECE = 20 * 2 ** 20;
 
-/** `import url from 'virtual:baked-parts/<fighter>'` gives the address of his parts. Nothing starts without the ones that the code makes now. The unit tests only read the address. */
+/** `import url from 'virtual:baked-parts/<fighter>'` gives the addresses of his parts, in the order they belong together. Nothing starts without the ones that the code makes now. The unit tests only read the address. */
 export function bakedParts(fighters: readonly string[]): Plugin {
   let building = false;
   let testing = false;
@@ -64,16 +66,17 @@ export function bakedParts(fighters: readonly string[]): Plugin {
     async load(id) {
       if (!id.startsWith(RESOLVED)) return undefined;
       const fighter = id.slice(RESOLVED.length);
-      if (testing) return `export default ${JSON.stringify(`${BAKED_ROUTE}${fighter}.parts`)};`;
+      if (testing) return `export default ${JSON.stringify([`${BAKED_ROUTE}${fighter}.parts`])};`;
       const { name, file, sources } = await findParts(fighter);
       if (building) {
-        const asset = this.emitFile({ type: 'asset', name: `${fighter}.parts`, source: await readFile(file) });
-        return `export default import.meta.ROLLUP_FILE_URL_${asset};`;
+        const whole = await readFile(file);
+        const pieces = Array.from({ length: Math.ceil(whole.length / PIECE) }, (_, i) => this.emitFile({ type: 'asset', name: `${fighter}.parts`, source: whole.subarray(i * PIECE, (i + 1) * PIECE) }));
+        return `export default [${pieces.map((piece) => `import.meta.ROLLUP_FILE_URL_${piece}`).join(', ')}];`;
       }
       for (const source of sources) this.addWatchFile(source);
       const address = `${BAKED_ROUTE}${name}`;
       files.set(address, file);
-      return `export default ${JSON.stringify(address)};`;
+      return `export default ${JSON.stringify([address])};`;
     },
     async configureServer({ middlewares, httpServer }) {
       middlewares.use((request, response, next) => {

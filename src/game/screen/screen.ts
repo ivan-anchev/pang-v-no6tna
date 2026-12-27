@@ -3,7 +3,7 @@ import { element, say } from './element';
 import { firstPaint } from './first-paint';
 
 /** Which screen is on. The page says so, for its looks and for whoever drives it from outside. */
-export type ScreenName = 'loading' | 'opening' | 'first' | 'fight' | 'paused' | 'result';
+export type ScreenName = 'loading' | 'opening' | 'first' | 'waiting' | 'fight' | 'paused' | 'result' | 'ended';
 
 /** Before any match, when there is time to read what this copy lacks. */
 const NOBODY_FIGHTS: ReadonlySet<ScreenName> = new Set(['opening', 'first']);
@@ -26,11 +26,13 @@ export class Screen {
   private readonly notice = element('p', 'headless');
   private readonly silent = element('p', 'silent', 'Press any key for sound');
 
+  private readonly noted = element('p', 'noted');
+
   constructor() {
     this.waitsFor.setAttribute('role', 'status');
     this.mentioned.setAttribute('role', 'status');
     this.silent.hidden = true;
-    document.body.append(this.dark, this.shown, this.mentioned, this.silent);
+    document.body.append(this.dark, this.shown, this.mentioned, this.noted, this.silent);
   }
 
   /** Says how much is ready, from 0 to 1, and what it is still waiting for. */
@@ -62,6 +64,11 @@ export class Screen {
   /** Says something in passing. */
   mention(text: string): void {
     this.mentioned.replaceChildren(element('span', '', text));
+  }
+
+  /** Says something small for as long as it holds, or nothing. */
+  note(text: string): void {
+    say(this.noted, text);
   }
 
   /** Asks for the key that browsers want before they let a page be heard, for as long as it `isNeeded`. */

@@ -2,7 +2,7 @@ import { across, type Pair } from '../../fight/presence';
 import { Computer } from '../../match/computer';
 import type { Driver } from '../../match/driver';
 import { CHEEKY, PATIENT, type Temper } from '../../match/skills';
-import type { Setup } from '../setup';
+import type { SetupHere } from '../setup';
 import { Person } from './controls';
 import { Pad, type PadState } from './gamepad';
 import { Keyboard } from './keyboard';
@@ -20,10 +20,13 @@ export type KeyNews = Pick<KeyboardEvent, 'type' | 'code' | 'timeStamp' | 'repea
 export class Players {
   private readonly keyboards = [new Keyboard(PLAYER_KEYS[0]), new Keyboard(PLAYER_KEYS[1])] as const;
   private readonly pads: Pair<Pad>;
+  /** Whoever is in front of the page, with everything there is. */
+  readonly anybody: Person;
   private hasPressedAPad = false;
 
   constructor(private readonly plugged: () => readonly (PadState | null)[]) {
     this.pads = [new Pad(() => plugged()[0]), new Pad(() => plugged()[1])];
+    this.anybody = new Person([...this.keyboards, ...this.pads]);
   }
 
   /** Whether anybody has pressed something on a gamepad yet. */
@@ -32,10 +35,10 @@ export class Players {
   }
 
   /** Who plays each man. Alone, a player has both halves of the keyboard and either gamepad. */
-  sitDown({ players, plays, strength }: Setup): Pair<Driver> {
-    const [one, other]: Pair<Driver> = players === 'two'
+  sitDown({ against, plays, strength }: SetupHere): Pair<Driver> {
+    const [one, other]: Pair<Driver> = against === 'here'
       ? [new Person([this.keyboards[0], this.pads[0]]), new Person([this.keyboards[1], this.pads[1]])]
-      : [new Person([...this.keyboards, ...this.pads]), new Computer(strength, TEMPERS[across(plays)], Math.floor(Math.random() * 2 ** 32))];
+      : [this.anybody, new Computer(strength, TEMPERS[across(plays)], Math.floor(Math.random() * 2 ** 32))];
     return plays === 0 ? [one, other] : [other, one];
   }
 

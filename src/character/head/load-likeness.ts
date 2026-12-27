@@ -1,5 +1,6 @@
 import { Mesh, SRGBColorSpace, type BufferGeometry, type Object3D, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { download } from '../../download';
 import { aside } from '../aside';
 import { loadPack } from '../build/load-pack';
 import type { PackedStrands, SweptStrands } from '../hair/packed';
@@ -35,7 +36,7 @@ export interface Likeness {
 /** Resolves to null when this copy of the project doesn't have that fighter's private files. */
 export async function loadLikeness(name: string): Promise<Likeness | null> {
   const folder = folderOf(name);
-  const head = await fetch(`${folder}head.glb`);
+  const head = await download(`${folder}head.glb`);
   if (head.status === 404) return null;
   const [{ scene }, strands, { parts, hair: swept }, albedo, relief] = await Promise.all([
     head.arrayBuffer().then((data) => new GLTFLoader().parseAsync(data, '')),

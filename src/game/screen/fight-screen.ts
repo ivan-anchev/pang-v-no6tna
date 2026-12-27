@@ -49,7 +49,7 @@ export class FightScreen {
   private readonly nameCard: NameCard;
 
   constructor(private readonly men: Pair<Contender>, setup: Setup, camera: PerspectiveCamera) {
-    [this.markers, this.nameCard] = [new Markers(setup, camera), new NameCard(men, setup)];
+    [this.markers, this.nameCard] = [new Markers(men, setup, camera), new NameCard(men, setup)];
     const [one, other] = [this.side(0), this.side(1)];
     this.sides = [one, other];
     this.call.setAttribute('role', 'status');

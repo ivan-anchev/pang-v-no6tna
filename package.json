@@ -8,6 +8,8 @@
     "dev": "vite",
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
+    "online": "pnpm build && node tooling/lay-out-online.ts && wrangler dev",
+    "put-online": "pnpm build && node tooling/lay-out-online.ts --whole && wrangler deploy",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p worker/tsconfig.json",
     "bake": "node tooling/bake.ts",

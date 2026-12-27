@@ -1,4 +1,4 @@
-import partsUrl from 'virtual:baked-parts/xiao-pang';
+import partsUrls from 'virtual:baked-parts/xiao-pang';
 import type { FighterDefinition } from '../../character/definition';
 import { BODY } from './body/build';
 import { dress } from './dress';
@@ -12,7 +12,7 @@ export const XIAO_PANG: FighterDefinition<Parts> = {
   name: 'xiao-pang',
   title: 'Xiao Pang',
   trick: 'Smoke',
-  partsUrl,
+  partsUrls,
   createRig: createCharacterRig,
   moves: MOVES,
   body: [...BODY, ...SKULL_AND_NOSE],
