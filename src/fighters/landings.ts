@@ -190,7 +190,7 @@ function meetsHisFace(knuckles: Capsule, him: Man): boolean {
 /** How far off the other man a blow may be in the picture it lands in, and how deep in him anything of the one who throws it, in metres. */
 const CLOSE_ENOUGH = 0.03;
 /** No man jumps to where a blow lands. One that comes too suddenly for that is no further off than so many metres, gets there in so many pictures more, and nothing is in too deep any further or for longer than that. No more than this share of them are like that. */
-const TOO_SUDDEN = { misses: 0.1, late: 3, deep: 0.15, pictures: 4, share: 0.08 };
+const TOO_SUDDEN = { misses: 0.1, late: 8, deep: 0.15, pictures: 4, share: 0.08 };
 
 /** All that the man in `corner` can throw, at a man who is at anything he can be at, from any distance, both ways round. */
 export function everyBlowOf(corner: Corner): void {

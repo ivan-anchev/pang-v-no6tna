@@ -25,7 +25,7 @@ const ON_AN_ARM = /^(upperArm|forearm)/;
 const HANGS_AN_ARM = /^(upperArm|forearm|clavicle)/;
 /** A loose arm of his that is no further off what is behind it than this doesn't stop a blow, in metres. */
 const TAKES_AN_ARM_ALONG = 0.12;
-/** A fist lands on his head if any of that arm gets this near to it, in metres: behind it and under it there is only his neck. */
+/** A blow lands on his head if it gets this near to it, in metres, or any of the arm behind a fist: behind it and under it there is only his neck. */
 const AT_HIS_HEAD = 0.06;
 /** Where one that comes up from down there gets him: under his chin, from the middle of his skull, in the bind pose. */
 const UNDER_HIS_CHIN = new Vector3(0, -0.8, 0.6);
@@ -102,8 +102,11 @@ export function placeOf({ hit, left, onGuard }: Coming, men: Pair<Touchable>, bo
   }
   const head = men[on].partsIn('head').filter(({ bone }) => bone === 'head');
   const comesUp = isFist && height === 'rising' && zone !== 'legs' && !onGuard;
-  const isOnHisHead = zone === 'head' || comesUp || (isFist && zone !== 'legs' && nearestOf([...parts, ...forearmBehind(parts[0]!, men[by].solid)], head, mine, his).apart < AT_HIS_HEAD);
-  const { part, other } = isOnHisHead ? nearestOf(lands, head, mine, his) : pastHisArms(lands, men[on].partsIn(zone), mine, his);
+  const onZone = pastHisArms(lands, men[on].partsIn(zone), mine, his);
+  // Bent low he can have his head where the fight has his chest.
+  const isAtHisHead = zone !== 'legs' && nearestOf(isFist ? [...parts, ...forearmBehind(parts[0]!, men[by].solid)] : parts, head, mine, his).apart < Math.max(AT_HIS_HEAD, isFist ? 0 : onZone.apart);
+  const isOnHisHead = zone === 'head' || comesUp || isAtHisHead;
+  const { part, other } = isOnHisHead ? nearestOf(lands, head, mine, his) : onZone;
   const met = meetingOf(mine.placed(part), his.placed(other));
   const [at, out] = isOnHisHead ? onHisHead(comesUp ? UNDER_HIS_CHIN.clone() : onHisFace(met.onOther, height, his, head), his, head) : [met.onOther, met.way];
   return landingAt({ part, other, at, out, met }, stops && !ON_AN_ARM.test(other.bone) ? stoppingArm(shutArms, his, at, out) : null);
