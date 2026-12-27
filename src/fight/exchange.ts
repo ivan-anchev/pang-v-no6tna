@@ -11,8 +11,8 @@ export type Effect =
   | { kind: 'shrugs' }
   /** He goes down, whatever it was, and gets up again. One that `sends` him flying carries him so many metres through the air first. */
   | { kind: 'falls'; sends?: number }
-  /** The same, and he stays there. */
-  | { kind: 'beaten'; sends?: number };
+  /** The same, and he stays there, so he may go so many metres `beyond` the end of the stage. One that `knocksOver` a man on his feet has him go all the way he would if he got up again. */
+  | { kind: 'beaten'; sends?: number; knocksOver?: boolean; beyond?: number };
 
 /** What a hit comes to. It holds both of them for `held` seconds where it lands. */
 export type Verdict = Effect & { held: number };

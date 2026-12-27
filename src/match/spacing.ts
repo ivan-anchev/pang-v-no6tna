@@ -1,3 +1,4 @@
+import type { Facing } from '../character/facing';
 import { across, type Corner, type Pair } from '../fight/presence';
 import type { Contestant } from './contestant';
 import { FISTS_PASS, FURTHEST_APART, OVER } from './rules';
@@ -8,6 +9,8 @@ export interface Floor {
   limit: number;
   /** How near the two can get to each other before they touch, in metres. */
   nearest: number;
+  /** How far beyond either end a man may go who won't get up again, as nobody has to get at him there, in metres. */
+  clearBeyond: Readonly<Record<Facing, number>>;
 }
 
 /** Where he counts as standing: a man on his way over the other already has his place on the far side. */
@@ -24,6 +27,9 @@ export function sideOf(corner: Corner, men: Pair<Contestant>): 1 | -1 {
 export function roomBehind(corner: Corner, men: Pair<Contestant>, { limit }: Floor): number {
   return Math.max(0, limit - sideOf(corner, men) * men[corner].place);
 }
+
+/** How much further he may go if he won't get up again. */
+export const clearBehind = (corner: Corner, men: Pair<Contestant>, { clearBeyond }: Floor): number => clearBeyond[sideOf(corner, men) === 1 ? 'right' : 'left'];
 
 /** The place he leaves to the other man: his own, or where the step he is on takes him, or half as far back as a blow is still knocking him, or a string would fall short of him. */
 function givesUp(man: Contestant): number {

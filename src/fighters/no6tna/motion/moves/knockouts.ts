@@ -125,9 +125,9 @@ function slams(down: number, travel: number, turned: number): LimpKey[] {
 /** Out of the air, or lifted off his feet: it turns him right over, and he slams down on his back, shoulders first. */
 const aloft: Reel = {
   push: 0.8,
-  create: (travel, way, rise, flies = false) => {
-    const [flown, slid] = partedOver(travel, flies);
-    const { found, keys, down, turned } = turnedOver(flown, way, rise, flies);
+  create: (travel, way, rise, carried = false) => {
+    const [flown, slid] = partedOver(travel, carried);
+    const { found, keys, down, turned } = turnedOver(flown, way, rise, carried);
     const falls = goesLimp(GUARD, { shoulders: HANGING, travel: flown, swerve: STRAIGHT, restsAt: down + 1, found, keys: [...keys, ...slams(down, flown, turned)] });
     return slidingOn(falls, down, slid);
   },

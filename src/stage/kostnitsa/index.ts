@@ -31,5 +31,7 @@ export const KOSTNITSA: Place = {
     const small = [...(await createBackdrop()), ...createFlags(), createPigeons(), ...(await createUndergrowth(key)), ...people.objects];
     return { objects: [...objects, ...small], surroundings: () => surroundings, startle: people.startle };
   },
+  // To the left a block of stone comes up 2.6 m from there, and he takes 1.8 of them, his arms above his head.
+  clearBeyond: { left: 0.8, right: 1.6 },
   filming: { views: { side: { from: new Vector3(0, 0.55, 5.6), at: new Vector3(0, 1.34, 0), lens: 34.5 } }, furthest: 12 },
 };

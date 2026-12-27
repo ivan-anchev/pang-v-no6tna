@@ -416,6 +416,11 @@ export class LegsLayer {
     return this.move.duration - this.time;
   }
 
+  /** Lets him go so much further either way than he may as long as he is on his feet. */
+  widenRoom(by: number): void {
+    this.room = [this.room[0] - by, this.room[1] + by];
+  }
+
   /** All of him reels from a blow that goes `way`, out of whatever he was doing. He can do something else `stun` seconds from now, or once he is through it. Returns when that is, and when he is through it. */
   reel(how: Reel, way: Vec3, stun?: number): { free: number; over: number } {
     const [stance, rise] = [this.stance, this.rise];

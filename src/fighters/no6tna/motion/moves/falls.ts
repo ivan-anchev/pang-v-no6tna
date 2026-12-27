@@ -115,10 +115,10 @@ const RUN_OVER = { up: 1.7, slides: 0.2 };
 /** Folded round the shoulder that has run into him, his head and his arms left behind. The pause at the hit shows him on his way into it. */
 const RAMMED = { torsoTurn: [0.4, 0, 0], neckTurn: [0.35, 0.05, 0], headTurn: [0.3, 0.05, 0], upperArmR: [1.25, 0.1, 0.25], forearmR: [0.5, 0.3, 0] } satisfies PartialPose;
 
-/** From a blow until his back is flat on the floor, at `down`: it turns him right over, his head goes back and his feet come up past it. One that finds him in the air does that to him, or one that lifts him off his feet and `flies` with him. */
-export function turnedOver(travel: number, way: Vec3, rise: number, flies = false): { found: Pose; keys: Key[]; down: number; turned: number } {
+/** From a blow until his back is flat on the floor, at `down`: it turns him right over, his head goes back and his feet come up past it. One that finds him in the air does that to him, or one that lifts him off his feet and `carried` with him. */
+export function turnedOver(travel: number, way: Vec3, rise: number, carried = false): { found: Pose; keys: Key[]; down: number; turned: number } {
   const turned = way[0] * TURNS;
-  const drop = dropping({ standing: GUARD.hips[1], rise, to: HIPS.lying, up: flies ? RUN_OVER.up : 0.7 + 2 * way[1] });
+  const drop = dropping({ standing: GUARD.hips[1], rise, to: HIPS.lying, up: carried ? RUN_OVER.up : 0.7 + 2 * way[1] });
   const down = drop.lands;
   const along = (share: number, pitch: number) => ({
     hips: lyingAt(travel, turned, drop.heightAt(share * down), share), hipsTurn: [pitch, GUARD.hipsTurn[1] * (1 - share) ** 2 + turned * share, 0],
@@ -127,10 +127,10 @@ export function turnedOver(travel: number, way: Vec3, rise: number, flies = fals
   const lands = 1 - SHOULDERS_FIRST / down;
   const [found, hit, over, shoulders] = [along(0, 0), along(0.25, -0.5), along(0.62, -1.12), along(lands, -1.7)];
   const aloft = { ...GUARD, ...found, ...flungLegs(found, { L: [0.9, 1.4, 0.08], R: [0.4, 1.4, 0.08] }), kick: [1, 1, 0.3] } satisfies Pose;
-  return { down, turned, found: flies && rise <= ON_HIS_FEET ? GUARD : aloft, keys: [
-    { time: 0.05, pose: { neckTurn: [0.1 + 0.4 * way[2], 0.25 + 0.25 * way[0], 0], headTurn: [0.5 * way[2], 0.28 + 0.35 * way[0], 0], face: [1.3, 1, 0], mouth: [0, 0.8, 0], ...(flies && RAMMED) } },
-    { time: 0.25 * down, speed: speedAt(0.25), pose: { ...hit, ...flungLegs(hit, { L: [0.9, 1, 0.08], R: [0.3, 1.2, 0.08] }), torsoTurn: [-0.23, 0, 0], kick: [1, 1, 0.9], openR: [1, 0, 0], ...(flies && RAMMED) } },
-    { time: 0.38 * down, pose: flies ? RAMMED : { upperArmR: [0.65, 0.2, 0.3], forearmR: [0.8, 0.5, 0] } },
+  return { down, turned, found: carried && rise <= ON_HIS_FEET ? GUARD : aloft, keys: [
+    { time: 0.05, pose: { neckTurn: [0.1 + 0.4 * way[2], 0.25 + 0.25 * way[0], 0], headTurn: [0.5 * way[2], 0.28 + 0.35 * way[0], 0], face: [1.3, 1, 0], mouth: [0, 0.8, 0], ...(carried && RAMMED) } },
+    { time: 0.25 * down, speed: speedAt(0.25), pose: { ...hit, ...flungLegs(hit, { L: [0.9, 1, 0.08], R: [0.3, 1.2, 0.08] }), torsoTurn: [-0.23, 0, 0], kick: [1, 1, 0.9], openR: [1, 0, 0], ...(carried && RAMMED) } },
+    { time: 0.38 * down, pose: carried ? RAMMED : { upperArmR: [0.65, 0.2, 0.3], forearmR: [0.8, 0.5, 0] } },
     { time: 0.62 * down, speed: speedAt(0.62), pose: { ...over, ...flungLegs(over, { L: [1.1, 0.55, 0.14], R: [0.65, 0.95, 0.14] }), torsoTurn: [0.22, 0, 0], neckTurn: [0.3, 0, 0], headTurn: [0.2, 0, 0], kick: [1, 1, 1], upperArmR: [0.1, 0.05, 0.2], forearmR: [0.4, 0.4, 0] } },
     { time: lands * down, speed: speedAt(lands), pose: { ...shoulders, ...flungLegs(shoulders, { L: [0.8, 0.5, 0.1], R: [0.5, 0.6, 0.1] }), torsoTurn: [0.1, 0, 0], neckTurn: [0.35, 0, 0], headTurn: [0.25, 0, 0] } },
   ] };
@@ -141,15 +141,15 @@ const knockedDown = (travel: number, way: Vec3) =>
   overHisBackFoot(travel, way, 0.5, [[0.45, 0.35, 0.08], [0.95, 0.35, 0.1], [1.2, 0.45, 0.12]], { neckTurn: [0.1 + 0.4 * way[2], 0.25 + 0.25 * way[0], 0], headTurn: [0.5 * way[2], 0.28 + 0.35 * way[0], 0], torsoTurn: [0.05, -0.18, -0.06], face: [1.3, 1, 0], mouth: [0, 0.8, 0] });
 
 /** The part of the way he goes through the air, and what is left of it for his back. */
-export const partedOver = (travel: number, flies: boolean): [flown: number, slid: number] => (flies ? [travel * (1 - RUN_OVER.slides), travel * RUN_OVER.slides] : [travel, 0]);
+export const partedOver = (travel: number, carried: boolean): [flown: number, slid: number] => (carried ? [travel * (1 - RUN_OVER.slides), travel * RUN_OVER.slides] : [travel, 0]);
 
 /** In the air a blow turns him over, and so does one that lifts him off his feet. On them he goes down where they are. */
 const aloft: Reel = {
   push: 0.8,
-  create: (travel, way, rise, flies = false) => {
-    if (rise <= ON_HIS_FEET && !flies) return knockedDown(travel, way);
-    const [flown, slid] = partedOver(travel, flies);
-    const { found, keys, down, turned } = turnedOver(flown, way, rise, flies);
+  create: (travel, way, rise, carried = false) => {
+    if (rise <= ON_HIS_FEET && !carried) return knockedDown(travel, way);
+    const [flown, slid] = partedOver(travel, carried);
+    const { found, keys, down, turned } = turnedOver(flown, way, rise, carried);
     const falls = withHandOnChest(GUARD, createRecoil(GUARD, down + RISES_AFTER, [...keys, ...liesAndRollsUp(down, flown, turned)], flown, {}, found), handAsHeFalls(down), downFrom(down));
     return slidingOn(falls, down, slid);
   },

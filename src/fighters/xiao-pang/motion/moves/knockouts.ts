@@ -1,9 +1,9 @@
 import type { Vec3 } from '../../../../geometry/sdf';
 import { STRAIGHT, arms, goesLimp, type LimpKey, type Swerve } from '../../../../character/motion/limp';
-import { knocked, type Knock, type Reel } from '../../../../character/motion/reel';
+import { ON_HIS_FEET, knocked, type Knock, type Reel } from '../../../../character/motion/reel';
 import type { PartialPose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
-import { HANGING, lyingAt, tippedOver } from './falls';
+import { FLAT_BY, HANGING, lyingAt, tippedOver, toppling } from './falls';
 
 /*
  * He is out before he is down, and all his weight goes straight to the floor: whatever takes it is pressed flat and comes up
@@ -127,10 +127,14 @@ function slams(down: number, travel: number, turned: number): LimpKey[] {
   ];
 }
 
-/** Out of the air: he drops like a sack, on his seat and then flat on his back. */
+/** Out of the air: he drops like a sack, on his seat and then flat on his back. A blow with a whole man behind it that finds him on his feet has him topple like a tree. */
 const aloft: Reel = {
   push: 0.5,
-  create: (travel, way, rise) => {
+  create: (travel, way, rise, carried = false) => {
+    if (carried && rise <= ON_HIS_FEET) {
+      const { keys, turned } = toppling(travel, way);
+      return goesLimp(GUARD, { shoulders: HANGING, travel, swerve: STRAIGHT, restsAt: FLAT_BY + 1, keys: [...keys, ...slams(FLAT_BY, travel, turned)] });
+    }
     const { found, keys, down, turned } = tippedOver(travel, way, rise);
     return goesLimp(GUARD, { shoulders: HANGING, travel, swerve: STRAIGHT, restsAt: down + 1, found, keys: [...keys, ...slams(down, travel, turned)] });
   },

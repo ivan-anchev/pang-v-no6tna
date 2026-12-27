@@ -14,6 +14,7 @@ const BLOWS = {
   'hit in the head': { rising: 0, blow: { zone: 'head', force: 'heavy', height: 'high' } },
   'hit in the body': { rising: 0, blow: { zone: 'belly', force: 'heavy', height: 'high' } },
   'swept off his feet': { rising: 0, blow: { zone: 'legs', force: 'heavy', height: 'low' } },
+  'knocked over': { rising: 0, blow: { zone: 'belly', force: 'heavy', height: 'high' } },
   'caught in the air': { rising: 0.25, blow: { zone: 'chest', force: 'heavy', height: 'high' } },
 } as const satisfies Record<string, { rising: number; blow: Pick<Hit, 'zone' | 'force' | 'height'> }>;
 type Name = keyof typeof BLOWS;
@@ -43,7 +44,7 @@ function knockOut(man: Man, facing: Facing, name: Name, across = 0): Seen[] {
   man.takePlace(0, facing);
   if (rising) man.press('jump');
   man.advance(rising);
-  man.take({ by: 0, on: 1, ...blow, way: [-TOWARDS[facing], 0, across], at: [0, 0, 0] }, { kind: 'beaten' });
+  man.take({ by: 0, on: 1, ...blow, way: [-TOWARDS[facing], 0, across], at: [0, 0, 0] }, { kind: 'beaten', knocksOver: name === 'knocked over' });
   const bones = [...new Set(man.flesh.map(({ bone }) => bone))];
   return Array.from({ length: Math.round(2.5 / FRAME) }, (_, frame) => {
     man.advance(FRAME);
@@ -102,13 +103,15 @@ describe.each([xiaoPang, no6tna])('$name is knocked out', (man) => {
     });
   });
 
-  it.each(NAMES.filter((name) => BLOWS[name].rising === 0))('%s: never lies flat on the air', (name) => {
+  // One that knocks No6tna over throws him through the air.
+  it.each(NAMES.filter((name) => BLOWS[name].rising === 0 && !(name === 'knocked over' && man === no6tna)))('%s: never lies flat on the air', (name) => {
     for (const seen of knockOut(man, 'left', name))
       if (Math.abs(seen.lowest(/^chest/) - seen.lowest(/^hips/)) < 0.12) expect(seen.lowest(/^hips/)).toBeLessThan(0.12);
   });
 
   it('falls another way for a blow to his head, his body and his legs, and one in the air', () => {
-    const lying = NAMES.map((name) => {
+    // Knocked over he ends up as he does out of the air.
+    const lying = NAMES.filter((name) => name !== 'knocked over').map((name) => {
       knockOut(man, 'right', name);
       return man.onStage('head', [0, 1.7, 0]).concat(man.onStage('handL', [0.7, 1.4, 0]), man.onStage('shinL', [0.1, 0.5, 0]));
     });

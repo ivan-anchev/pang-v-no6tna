@@ -4,12 +4,12 @@ import { NOTHING, type Dash, type Held, type Orders, type Press } from '../match
 import type { Driver } from '../match/driver';
 import { Match } from '../match/match';
 import { ROUND_TIME, STEP } from '../match/rules';
-import { sideOf } from '../match/spacing';
+import { sideOf, type Floor } from '../match/spacing';
 import { NEAREST, no6tna, xiaoPang } from './men';
 
 /** Matches between the two of them, played from scripts, for tests. */
 
-export const FLOOR = { limit: 4, nearest: NEAREST };
+export const FLOOR: Floor = { limit: 4, nearest: NEAREST, clearBeyond: { left: 0.8, right: 1.6 } };
 export const MEN = { 'Xiao Pang': 0, No6tna: 1 } as const satisfies Record<string, Corner>;
 
 /** What a player does at some moment of a round: `towards` and `away` are from the other man, wherever he is. */

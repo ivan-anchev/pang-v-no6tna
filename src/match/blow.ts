@@ -44,8 +44,8 @@ export const chippedBy = ({ hit: { force }, charged }: Finds): number => (charge
 
 const runsHimOver = ({ special }: Finds): boolean => special === 'shoulder-charge';
 
-/** What the one does that finishes him. */
-export const finishing = (finds: Finds): Verdict => ({ kind: 'beaten', ...(runsHimOver(finds) && { sends: RUN_OVER.sends }), held: FREEZE.knockout });
+/** What the one does that finishes him, with so many metres clear `beyond` the end of the stage. */
+export const finishing = (finds: Finds, beyond: number): Verdict => ({ kind: 'beaten', ...(runsHimOver(finds) && { sends: RUN_OVER.sends }), knocksOver: finds.special !== null, beyond, held: FREEZE.knockout });
 
 /** What a clean one does to him, short of finishing him. */
 export function landing(finds: Finds): Verdict {

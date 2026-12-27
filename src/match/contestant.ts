@@ -31,10 +31,11 @@ export interface Orders {
 
 export const NOTHING: Orders = { held: { walk: null, crouch: false }, presses: [] };
 
-/** Room behind the two of them before the stage ends, in metres. */
+/** Room behind the two of them that they may use, in metres, and whether the throw beats the other. */
 export interface RoomToThrow {
   behind: number;
   behindHim: number;
+  beatsHim: boolean;
 }
 
 /** A man in a match. */

@@ -9,6 +9,8 @@ export interface Place {
   lamps: Lamps;
   /** Fetches and puts up everything that stands there. The men are lit by `key`, and use `reach` metres either way from the middle of the floor. */
   build: (renderer: WebGPURenderer, key: DirectionalLight, reach: number) => Promise<Scenery>;
+  /** How far beyond either end of the floor they fight on a man can end up, in metres, before he lies in something that stands there. */
+  clearBeyond: Readonly<Record<Facing, number>>;
   /** Left out where it is the usual. */
   filming?: Filming;
 }

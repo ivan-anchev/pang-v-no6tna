@@ -20,7 +20,7 @@ const APART = { start: 1.6, most: 3.4 };
 /** In a throw that is held still they start this far apart, and get to it in steps of so many seconds. */
 const THROWS = { from: 1.1, step: 1 / 240 };
 /** Nobody runs out of floor here. */
-const ROOM = { behind: 1, behindHim: 1 };
+const ROOM = { behind: 1, behindHim: 1, beatsHim: false };
 
 const NOTHING_HELD: Steering = { walk: null, crouch: false };
 

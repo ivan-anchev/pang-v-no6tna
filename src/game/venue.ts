@@ -12,14 +12,14 @@ import type { Readiness } from './readiness';
 
 /** The place they fight in, lit, and the picture that is taken of it. It can be filmed before anybody is there. */
 export class Venue {
-  private constructor(private readonly camera: MatchCamera, private readonly stage: Stage, private readonly picture: Picture) {}
+  private constructor(private readonly camera: MatchCamera, private readonly stage: Stage, private readonly picture: Picture, readonly clearBeyond: Place['clearBeyond']) {}
 
   /** Gets it ready to be filmed, starting with what the camera sees now. */
   static async open(renderer: WebGPURenderer, camera: MatchCamera, place: Place, ready: Readiness): Promise<Venue> {
     const stage = createStage(renderer, FLOOR_LIMIT);
     await ready.once('stage', stage.moveTo(place));
     stage.light(ROSTER.map(({ faces }) => faces));
-    const venue = new Venue(camera, stage, new Picture(renderer, stage, camera.camera));
+    const venue = new Venue(camera, stage, new Picture(renderer, stage, camera.camera), place.clearBeyond);
     venue.picture.keepsPace = false;
     venue.picture.picked = keptPick();
     venue.fitToWindow();

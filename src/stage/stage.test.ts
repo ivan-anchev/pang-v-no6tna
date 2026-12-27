@@ -13,7 +13,8 @@ function createMeadow(): Place & { grass: Mesh } {
   return {
     grass,
     lamps: { key: { ...WHITE, intensity: 4, width: 0.01 }, rims: [WHITE, WHITE], allRound: 0.6, at: () => ({ key: new Vector3(0, 5, 5), rims: [new Vector3(3, 3, -3), new Vector3(-3, 3, -3)] }), shadowReach: 3 },
-    build: async () => ({ objects: [grass], surroundings: () => new Texture() }),
+    clearBeyond: { left: 0, right: 0 },
+  build: async () => ({ objects: [grass], surroundings: () => new Texture() }),
   };
 }
 

@@ -248,6 +248,11 @@ export class Animator {
     this.legs.beyond = beyond;
   }
 
+  /** Lets him go so much further either way than he may as long as he is on his feet, until he is next told how far he may. */
+  widenRoom(by: number): void {
+    this.legs.widenRoom(by);
+  }
+
   /** Says what is held. */
   steer(held: Held): void {
     this.legs.steer(held);

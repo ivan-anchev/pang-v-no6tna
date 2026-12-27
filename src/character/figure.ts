@@ -103,6 +103,8 @@ const STAYS_ON: Record<Thrown['with'], Record<Blow, StaysOn>> = {
   shoulder: { light: { leans: 0.05, kicks: false }, heavy: { leans: 0.12, kicks: false } },
 };
 const GUARDED = 0.5;
+/** How much further a throw sends a man who won't get up again. */
+const THROWN_FOR_GOOD = 0.4;
 /** How much further a fist goes that comes up from down there, in metres: the other man's head snaps back further from it. */
 const DRIVES_ON = 0.03;
 /** All the way out, his fist in a light or up under a chin counts so much further than it is, in metres, which sets in over the last hundredth of a second: whatever looks as if it landed has. As it lands he brings it the rest of the way. */
@@ -489,14 +491,15 @@ export class Figure implements Combatant, Holdable {
     this.other = other;
   }
 
-  /** Throws the other man, whom he has got hold of. What he has no room for behind him the other man has to go. Returns the course of that. */
-  throwDown({ behind, behindHim }: { behind: number; behindHim: number }): ThrowCourse {
+  /** Throws the other man, whom he has got hold of. What he has no room for behind him the other man has to go, further still if it `beatsHim`. Returns the course of that. */
+  throwDown({ behind, behindHim, beatsHim }: { behind: number; behindHim: number; beatsHim: boolean }): ThrowCourse {
     const { throws } = this.moves;
     const { stature } = this.skeleton;
     const other = this.other!;
     const standsAt = other.stands - TOWARDS[this.faces] * throws.apart;
     const back = clamp((behind + TOWARDS[this.faces] * (standsAt - this.place)) / stature, 0, throws.stepsBack);
-    other.goDown(throws, Math.max(-behindHim, throws.comesNearer - (throws.stepsBack - back)));
+    const goes = throws.comesNearer - (beatsHim ? THROWN_FOR_GOOD : 0) - (throws.stepsBack - back);
+    other.goDown(throws, Math.max(-behindHim, goes));
     this.animator.throwDown((TOWARDS[this.faces] * (standsAt - this.stood)) / stature, back);
     this.hasMoved();
     return throws;
@@ -715,6 +718,7 @@ export class Figure implements Combatant, Holdable {
     this.givesWay = { from: this.headAt, metres: GIVES_WAY[force] * (onGuard ? GUARDED : 1), onGuard };
     const blow = { zone, force, height, way: this.asHisPosesSee(way) };
     const back = 'sends' in effect ? effect.sends : 'back' in effect ? effect.back : undefined;
+    if (effect.kind === 'beaten') this.animator.widenRoom((effect.beyond ?? 0) / this.skeleton.stature);
     this.animator.take(blow, effect, back && back / this.skeleton.stature);
     this.hurtBy = onGuard ? null : { zone, force, way: this.asHeFeels(way), ago: 0, isOut: effect.kind === 'beaten' };
     this.hasMoved();

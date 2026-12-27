@@ -43,8 +43,8 @@ export interface Reeling extends Move, Down {}
 export interface Reel {
   /** How far it throws him back, in metres. */
   push: number;
-  /** All of him, from the blow until he is back as he was, `travel` metres further on. `way` is the way the blow was going, `rise` how high off the floor he was, in metres, and `flies` whether it lifts him off it himself. */
-  create: (travel: number, way: Vec3, rise: number, flies?: boolean) => Reeling;
+  /** All of him, from the blow until he is back as he was, `travel` metres further on. `way` is the way the blow was going, `rise` how high off the floor he was, in metres, and `carried` whether there is a whole man behind it, who takes him off his feet himself. */
+  create: (travel: number, way: Vec3, rise: number, carried?: boolean) => Reeling;
 }
 
 /** On his feet, and down. A fall is the same from either. */
@@ -58,10 +58,11 @@ const KNOCKED_OUT_BY = { head: 'knockout-high', chest: 'knockout-body', belly: '
 /** A light blow has too little behind it to throw a man who falls from it: he goes this share of the way, and drops where he is. */
 const DROPS = 0.2;
 const dropping = (reel: Reel): Reel => ({ ...reel, push: reel.push * DROPS });
-const flying = ({ push, create }: Reel): Reel => ({ push, create: (travel, way, rise) => create(travel, way, rise, true) });
+const carried = ({ push, create }: Reel): Reel => ({ push, create: (travel, way, rise) => create(travel, way, rise, true) });
 
 export function reelFrom(reels: Reels, blow: Blow, stance: Stance, effect: Effect): Reel {
-  if ('sends' in effect) return flying(reels[effect.kind === 'beaten' ? 'knockout-aloft' : 'aloft']);
+  if ('sends' in effect) return carried(reels[effect.kind === 'beaten' ? 'knockout-aloft' : 'aloft']);
+  if (effect.kind === 'beaten' && effect.knocksOver) return carried(reels['knockout-aloft']);
   const falls = fallFrom(reels, blow, stance, effect.kind);
   if (falls) return blow.force === 'light' ? dropping(falls) : falls;
   const { zone, force } = blow;

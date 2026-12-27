@@ -22,5 +22,6 @@ export const STUDIO: Place = {
     },
     shadowReach: 2.6,
   },
+  clearBeyond: { left: 1.6, right: 1.6 },
   build: async (renderer, key, reach) => ({ objects: createRoom(renderer, key, reach), surroundings: (facing) => renderPanels(renderer, facing) }),
 };

@@ -23,7 +23,7 @@ export class Arena {
     const fighters = [await ready.once('first man', ROSTER[0].create(renderer)), await ready.once('second man', ROSTER[1].create(renderer))] as const;
     const [effects, sway] = [new Effects(fighters), new Sway(calm)];
     sway.stands.forEach((stand, corner) => stand.add(fighters[corner]!.object));
-    const floor = { limit: FLOOR_LIMIT, nearest: nearestApart(fighters[0].figure, fighters[1].figure) };
+    const floor = { limit: FLOOR_LIMIT, nearest: nearestApart(fighters[0].figure, fighters[1].figure), clearBeyond: venue.clearBeyond };
     for (const fighter of fighters) {
       fighter.settle();
       fighter.seenFrom(0);

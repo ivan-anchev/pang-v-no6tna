@@ -107,10 +107,10 @@ export function tippedOver(travel: number, way: Vec3, rise: number): { found: Po
 }
 
 /** When his back hits the floor as he is knocked flat off his feet, in seconds. */
-const FLAT_BY = 0.5;
+export const FLAT_BY = 0.5;
 
 /** Knocked down on his feet: his head and shoulders are thrown back and he topples after them over his heels like a tree. Nothing lifts him, and his legs only leave the floor once he is most of the way down. */
-function knockedFlat(travel: number, way: Vec3): Reeling {
+export function toppling(travel: number, way: Vec3): { keys: Key[]; turned: number } {
   const turned = way[0] * TURNS;
   const [x, , z] = GUARD.hips;
   const { footR: [rx, , rz], footTurnR: [, heading] } = GUARD;
@@ -122,13 +122,17 @@ function knockedFlat(travel: number, way: Vec3): Reeling {
   const topples = { hips: at(0.36, 0.81), hipsTurn: [-0.62, -0.3 + turned * 0.6, 0] } satisfies PartialPose;
   const drops = { hips: at(0.72, 0.5), hipsTurn: [-1.15, turned - 0.1, 0] } satisfies PartialPose;
   const front = flungLegs(topples, { L: [0.6, 0.35, 0.12], R: [0, 0, 0] });
-  return withHandOnChest(GUARD, createRecoil(GUARD, FLAT_BY + RISES_AFTER, [
+  return { turned, keys: [
     { time: 0.05, pose: { neckTurn: [0.1 + 0.34 * way[2], 0.24 + 0.3 * way[0], 0], headTurn: [-0.2 + 0.5 * way[2], 0.26 + 0.4 * way[0], 0], face: [1.3, 1, 0], ...OUT_OF_BREATH } },
     { time: 0.13, speed: falls(0.45, 1.3), pose: { ...rocks, torsoTurn: [-0.24, -0.1, 0], footL: [GUARD.footL[0], 0.095, GUARD.footL[2]], footTurnL: [-0.2, GUARD.footTurnL[1], 0.05], shoulderR: [0.1, -0.2, 0], upperArmR: [0.5, -0.1, 0.6], forearmR: [0.8, 0.4, 0], openR: [0.9, 0, 0] } },
     { time: 0.27, speed: falls(1.6, 2.4), pose: { ...topples, footL: front.footL!, footTurnL: front.footTurnL!, footR: [rx, 0.03, rz], footTurnR: [-0.12, heading, -0.1], torsoTurn: [-0.26, 0, 0], neckTurn: [0.05, 0.05, 0], headTurn: [0, 0.05, 0], kick: [0.9, 0, 0.6], upperArmR: [0.15, 0.05, 0.4], forearmR: [0.5, 0.4, 0] } },
     { time: 0.4, speed: falls(2.9, 2.9), pose: { ...drops, ...flungLegs(drops, { L: [0.7, 0.3, 0.14], R: [0.4, 0.5, 0.14] }), torsoTurn: [-0.12, 0, 0], neckTurn: [0.24, 0, 0], headTurn: [0.18, 0, 0], kick: [1, 1, 1], upperArmR: [0, -0.3, 0.3], forearmR: [0.4, 0.45, 0] } },
-    ...liesAndGetsUp(FLAT_BY, travel, turned),
-  ], travel), handAsHeFalls(FLAT_BY), downFrom(FLAT_BY));
+  ] };
+}
+
+function knockedFlat(travel: number, way: Vec3): Reeling {
+  const { keys, turned } = toppling(travel, way);
+  return withHandOnChest(GUARD, createRecoil(GUARD, FLAT_BY + RISES_AFTER, [...keys, ...liesAndGetsUp(FLAT_BY, travel, turned)], travel), handAsHeFalls(FLAT_BY), downFrom(FLAT_BY));
 }
 
 /** In the air a blow tips him over. On his feet nothing lifts him: he topples from where they are. */

@@ -13,7 +13,7 @@ import { Hold } from './hold';
 import {
   AFTERMATH, BREAKS, ENTRANCE, FREEZE, FULL_HEALTH, HURRIES_ON, KNOCKED_OUT, MAKES_ROOM, MARKED_FOR, MINDS_FROM, READY, ROUND_TIME, SHRUGGED_OFF, STARTS_AT, STEADY_AFTER, STEP, STEPS_BACK, STOPS, THROWN, TOGETHER, WEARY_FROM, WINS_NEEDED,
 } from './rules';
-import { keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
+import { clearBehind, keepPlaces, roomBehind, sideOf, type Floor } from './spacing';
 import { Witness } from './witness';
 
 /** Where a match is at. `time` is how long it has been there, in seconds. */
@@ -270,7 +270,9 @@ export class Match implements MatchView {
   private grab(by: Corner): void {
     const on = across(by);
     const isMutual = this.men[on].isReaching;
-    this.hold = new Hold(by, this.men[by].throwDown({ behind: roomBehind(by, this.men, this.floor), behindHim: roomBehind(on, this.men, this.floor) }));
+    const beatsHim = this.health[on] <= THROWN.damage;
+    const behindHim = roomBehind(on, this.men, this.floor) + (beatsHim ? clearBehind(on, this.men, this.floor) : 0);
+    this.hold = new Hold(by, this.men[by].throwDown({ behind: roomBehind(by, this.men, this.floor), behindHim, beatsHim }));
     this.tell({ what: 'grabbed', by, on, at: this.men[by].whereIs('free-hand') });
     // Two who go for each other at once come to nothing.
     if (isMutual) this.breakHold(on);
@@ -333,7 +335,7 @@ export class Match implements MatchView {
     this.inARow[on] = finds.inARow;
     this.reelsOnGuard[on] = guarded;
     const isBeaten = this.health[on] <= 0;
-    const does: Verdict = guarded ? stopped(finds) : isBeaten ? finishing(finds) : shrugs ? { kind: 'shrugs', held: SHRUGGED_OFF.freeze } : landing(finds);
+    const does: Verdict = guarded ? stopped(finds) : isBeaten ? finishing(finds, clearBehind(on, this.men, this.floor)) : shrugs ? { kind: 'shrugs', held: SHRUGGED_OFF.freeze } : landing(finds);
     this.note({ ...hit, damage, guarded, inARow: finds.inARow, held: does.held, big: finds.counters, charged: finds.charged });
     // Once one is down for good there is nobody to be parted from.
     if (does.kind === 'shrugs') this.tell({ what: 'shrugged-off', ...this.blows.at(-1)! });
