@@ -17,6 +17,7 @@ export type Sound =
   | `${Struck | 'swing'}-${Weight}` | 'last-blow'
   | 'rush' | 'smoke-burst'
   | 'swing-leg' | 'cloth'
+  | `${'grab' | 'huff' | 'slam' | 'winded'}-${Man}` | 'shove-off'
   | `step-${Man}` | 'push-off' | 'landing' | 'fall-body' | 'fall-limb'
   | `${'effort' | 'pain' | 'out' | 'laugh' | 'breath'}-${Man}`
   | 'click-xiao-pang' | `${'draw' | 'smoke'}-${Man}`

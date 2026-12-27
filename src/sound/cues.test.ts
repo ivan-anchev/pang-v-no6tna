@@ -51,7 +51,7 @@ const SILENT: ReadonlySet<News['what']> = new Set(['charged', 'charge-lost']);
 const heard = (news: News, chance = quiet): Cue[] => cuesOf({ time: 0, ...news } as Happening, lips, chance).filter(({ sound }) => !isCall(sound));
 
 /** These come so often that the same one again would be noticed. */
-const OFTEN = /^(face|body|legs|guard|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth|rush|smoke-burst)/;
+const OFTEN = /^(face|body|legs|guard|grab|huff|slam|winded|shove|step|swing|effort|pain|out|laugh|breath|landing|fall|cloth|rush|smoke-burst)/;
 
 describe('what is heard of a match', () => {
   /** A knockout is only called once the loser lies there. */
@@ -85,6 +85,24 @@ describe('what is heard of a match', () => {
   it('smoke bursts louder off a man than off his guard', () => {
     const [through, guarded] = [false, true].map((guarded) => heard({ ...ALL['charge-spent'][0]!, guarded })[0]!.level) as [number, number];
     expect(through - guarded).toBeGreaterThan(4);
+  });
+
+  it('a hand that closes on a man sounds like what he wears, and his back on the stone like his weight', () => {
+    for (const what of ['grabbed', 'slammed'] as const) expect(new Set(ALL[what].map((news) => heard(news)[0]!.sound)).size, what).toBe(2);
+  });
+
+  it('a hand that goes out for a hold is only a faint swish, and nobody has to say anything for it', () => {
+    for (const news of ALL.reached) {
+      const cues = heard(news, talkative);
+      expect(cues.every((cue) => cue.from === 'stage' && cue.mouth === undefined && cue.level < -3)).toBe(true);
+    }
+  });
+
+  it('a man whom a throw beats is never heard to be punched', () => {
+    const { held, ...slam } = ALL.slammed[0]!;
+    const sounds = heard({ ...slam, held, what: 'knocked-out' }).map(({ sound }) => sound);
+    expect(sounds).not.toContain('last-blow');
+    expect(sounds.some((sound) => sound.startsWith('slam'))).toBe(true);
   });
 
   it('something fast is louder than something slow', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Match } from '../match/match';
 import { STEP } from '../match/rules';
-import { MEN, isAt, matchOf, nobody, playing, until } from '../fighters/matches';
+import { MEN, isAt, matchOf, nobody, playing, toRound, until, type Plays } from '../fighters/matches';
 import { cuesOf, type Cue } from './cues';
 import { Ear } from './ear';
 
@@ -57,6 +57,21 @@ describe('what is heard as a match goes on', () => {
     const match = matchOf(corner, playing((time) => ({ presses: isAt(time, 0.1) ? ['trick'] : [] })));
     until(match, () => match.phase.name === 'fighting', 5);
     expect(sounds(listen(match, 1.4)).filter((sound) => /^(click|draw|smoke)/.test(sound))).toEqual(order);
+  });
+
+  it.each(Object.entries(MEN))('%s throws the other man, whose back is heard once, and whose fall from a blow is still heard as before', (_, corner) => {
+    const falls = (presses: Plays['presses'], apart: number) => {
+      const match = matchOf(corner, playing((time) => ({ crouch: presses!.length === 1, presses: isAt(time, 0.3) ? presses : [] })));
+      toRound(match, corner, { apart });
+      const ear = new Ear(() => 0);
+      ear.hear(match, FRAME, [0, 0]);
+      return sounds(listen(match, 1.6, [0, 0], ear)).filter((sound) => /^(slam|fall-body|grab|shove)/.test(sound));
+    };
+    const [grab, slam, ...more] = falls(['light', 'heavy'], 1.1);
+    expect([grab, slam]).toEqual([expect.stringMatching(/^grab/), expect.stringMatching(/^slam/)]);
+    // He rolls over to get up, and that is all.
+    expect(more.length).toBeLessThan(2);
+    if (corner === MEN.No6tna) expect(falls(['heavy'], 0.95)).toContain('fall-body');
   });
 
   it('only a tired man is heard to breathe', () => {

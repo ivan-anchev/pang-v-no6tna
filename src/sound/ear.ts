@@ -7,6 +7,9 @@ import { breathOf, callsOf, cuesOf, lightsUp, type Cue } from './cues';
 /** From how tired on a man is heard to breathe, from 0 to 1, and how many seconds lie between two breaths then and when he can't go on. */
 const PANTS = { from: 0.3, every: { least: 1.15, most: 2.7 } };
 
+/** For how long after a man was slammed what else of his trunk comes down is part of that, in seconds. */
+const SLAM_LASTS = 0.3;
+
 /** All that is needed of a match to hear it. */
 export type Heard = Pick<MatchView, 'men' | 'happenings'>;
 
@@ -19,6 +22,8 @@ export class Ear {
   private over: Extract<Happening, { what: 'round-over' }> | null = null;
   private match: Heard | null = null;
   private waiting: Cue[] = [];
+  /** Whoever is held or has just been slammed, and until when his trunk comes down as one. */
+  private thrown: { who: Corner; until: number } | null = null;
   private readonly smoking: [boolean, boolean] = [false, false];
   private readonly untilBreath: [number, number] = [0, 0];
 
@@ -30,7 +35,8 @@ export class Ear {
     const lips = (corner: Corner) => match.men[corner].whereIs('lips');
     for (const news of this.listener.hear(match)) {
       if (news.what === 'round-over') this.over = news;
-      this.waiting.push(...cuesOf(news, lips, this.chance));
+      this.followThrow(news);
+      if (!this.isPartOfSlam(news)) this.waiting.push(...cuesOf(news, lips, this.chance));
     }
     if (this.loserLies(match) && this.over) this.waiting.push(...callsOf(this.over, lips));
     for (const corner of CORNERS) {
@@ -38,6 +44,17 @@ export class Ear {
       if (this.breathes(corner, match, seconds, tired[corner])) this.waiting.push(breathOf(corner, lips(corner), tired[corner]));
     }
     return this.takeDue(seconds);
+  }
+
+  private followThrow(news: Happening): void {
+    if (news.what === 'grabbed') this.thrown = { who: news.on, until: Infinity };
+    if (news.what === 'slammed') this.thrown = { who: news.on, until: news.time + SLAM_LASTS };
+    if (news.what === 'broke-free' || news.what === 'round-called') this.thrown = null;
+  }
+
+  /** His back is heard as one slam, not as each part of it that gets to the floor. */
+  private isPartOfSlam(news: Happening): boolean {
+    return news.what === 'hit-the-floor' && (news.zone === 'chest' || news.zone === 'belly') && news.by === this.thrown?.who && news.time < this.thrown.until;
   }
 
   /** He has just come down for good. */
