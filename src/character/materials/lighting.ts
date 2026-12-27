@@ -1,3 +1,4 @@
+import { PointLight, type Light } from 'three';
 import type { LightingModelDirectInput, Node } from 'three/webgpu';
 import { BRDF_GGX, clamp, diffuseColor, luminance, max, reference, specularColor, specularF90 } from 'three/tsl';
 
@@ -20,6 +21,9 @@ export function litShare({ lightNode, lightColor }: LightingModelDirectInput): N
   const full = reference('intensity', 'float', light).mul(reference('color', 'color', light).g);
   return clamp((lightColor as Node<'vec3'>).g.div(max(full, 1e-4)), 0.004, 1);
 }
+
+/** Whether it is a lamp close by, whose light gets weaker with every step away from it, and not the sun. */
+export const isLamp = ({ lightNode }: LightingModelDirectInput): boolean => (lightNode as unknown as { light: Light }).light instanceof PointLight;
 
 /** The same amount of light in a surface's own colour. What it throws onto itself grows more colourful at every turn, far past what shows on a real one. */
 export function untinted(light: Node<'vec3'>): Node<'vec3'> {
