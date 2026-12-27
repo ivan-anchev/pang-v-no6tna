@@ -44,6 +44,7 @@ export class Square extends DurableObject<Env> {
   }
 
   override webSocketClose(line: WebSocket): void {
+    line.close();
     this.otherOf(line)?.close(CLOSES.gone);
   }
 
