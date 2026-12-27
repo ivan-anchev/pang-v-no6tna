@@ -22,5 +22,6 @@ export type Sound =
   | `step-${Man}` | 'push-off' | 'landing' | 'fall-body' | 'fall-limb'
   | `${'effort' | 'pain' | 'out' | 'laugh' | 'breath'}-${Man}`
   | 'grunt-xiao-pang' | 'groan-xiao-pang' | 'yell-no6tna' | 'click-xiao-pang' | `${'draw' | 'smoke'}-${Man}`
+  | 'stream' | 'last-drops' | `sigh-${Man}` | 'zip'
   | 'air' | 'town' | 'bird' | 'bell'
   | 'call-round' | 'call-fight' | 'call-knock-out';

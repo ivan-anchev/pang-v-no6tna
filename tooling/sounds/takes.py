@@ -146,3 +146,14 @@ TAKES['air'] = {'peak': -14, 'loops': 2.5, 'layers': [dict(of='405140', start=0,
 TAKES['town'] = {'peak': -14, 'loops': 3, 'layers': [dict(of='263523', start=0, lasts=24.3, level=0, above=70, below=1500, fade_in=0, fade_out=0.001), dict(of='387964', start=0, lasts=24.3, level=-5, above=1800, fade_in=0, fade_out=0.001)]}
 add('bird', -20, [[dict(of=of, start=start, lasts=lasts, level=0, above=1100, fade_in=0.03, fade_out=0.3)] for of, start, lasts in [('189540', 0.03, 1.9), ('189551', 0.03, 2.2), ('189541', 0.0, 2.8), ('189536', 0.0, 1.6), ('410959', 0.25, 1.8), ('410959', 4.7, 2.4)]])
 add('bell', -13, [[dict(of=of, start=start, lasts=lasts, level=0, above=150, below=3400, fade_in=0.004, fade_out=lasts * 0.8, pitch=pitch)] for of, start, lasts, pitch in [('57070', 1.05, 3.4, 0.8), ('57070', 1.05, 3.4, 0.79), ('57070', 1.05, 3.4, 0.805)]])
+
+# One of them is off to the pillar. It is behind them, so none of this is loud: a stream on stone, a last few drops of it, what a relief that was, and his flies.
+def stream(start, lasts, level=0, late=0, **fades):
+    return [dict(of='395245', start=start, lasts=lasts, level=level, above=700, below=9000, late=late, **fades), dict(of='238300', start=start + 3.5, lasts=lasts, level=level - 3, above=900, below=8000, late=late, **fades), dict(of='398960', start=start + 6, lasts=lasts, level=level - 9, above=1200, below=7000, late=late, **fades)]
+
+
+TAKES['stream'] = {'peak': -10, 'loops': 0.5, 'drive': 2, 'layers': stream(1.0, 2.8, fade_in=0.001, fade_out=0.001)}
+TAKES['last-drops'] = {'peak': -13, 'layers': [each for start, lasts, level, late in [(1.2, 0.13, 0, 0.09), (2.1, 0.1, -4, 0.27), (2.9, 0.06, -8, 0.42)] for each in stream(start, lasts, level, late, fade_in=0.015, fade_out=0.05)]}
+TAKES['sigh-xiao-pang'] = {'peak': -11, 'layers': [dict(of='114725', start=0.86, lasts=2.2, level=0, above=95, below=5500, pitch=0.93, fade_in=0.03, fade_out=0.9)]}
+TAKES['sigh-no6tna'] = {'peak': -11, 'layers': [dict(of='334061', start=0.08, lasts=1.75, level=0, above=130, below=7000, pitch=1.05, fade_in=0.03, fade_out=0.6)]}
+TAKES['zip'] = {'peak': -12, 'layers': [dict(of='427903', start=1.68, lasts=0.27, level=0, above=600, below=9000, fade_in=0.01, fade_out=0.04)]}
