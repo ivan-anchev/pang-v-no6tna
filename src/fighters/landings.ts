@@ -101,7 +101,7 @@ export interface Seen {
   tooDeepFor: number;
 }
 
-/** The two are apart once there is so much between them, in metres, in so many pictures one after the other. No blow is watched for longer than so many. */
+/** The two are apart once there is so much between them, in metres, in so many pictures one after the other. One that isn't on him yet is watched until it is, and none for longer than so many. */
 const PARTED = { by: 0.02, pictures: 4 };
 const WATCHED = 60;
 
@@ -155,7 +155,7 @@ export function seenOf(scene: Scene, isRaw = false): Seen | null {
   let late = misses < CLOSE_ENOUGH ? 0 : Infinity;
   let deepest: Inside = { deep: 0, mine: 'hips', his: 'hips', picture: 0 };
   let [tooDeepFor, soFar] = [0, 0];
-  for (let [picture, parted] = [0, 0]; picture < WATCHED && parted < PARTED.pictures; picture++) {
+  for (let [picture, parted] = [0, 0]; picture < WATCHED && (late === Infinity || parted < PARTED.pictures); picture++) {
     if (late === Infinity && missesNow() < CLOSE_ENOUGH) late = picture;
     const now = nearestOf(me, him);
     if (-now.apart > deepest.deep) deepest = { deep: -now.apart, mine: now.mine, his: now.his, picture };
@@ -190,7 +190,7 @@ function meetsHisFace(knuckles: Capsule, him: Man): boolean {
 /** How far off the other man a blow may be in the picture it lands in, and how deep in him anything of the one who throws it, in metres. */
 const CLOSE_ENOUGH = 0.03;
 /** No man jumps to where a blow lands. One that comes too suddenly for that is no further off than so many metres, gets there in so many pictures more, and nothing is in too deep any further or for longer than that. No more than this share of them are like that. */
-const TOO_SUDDEN = { misses: 0.1, late: 8, deep: 0.15, pictures: 4, share: 0.08 };
+const TOO_SUDDEN = { misses: 0.1, late: 9, deep: 0.15, pictures: 4, share: 0.08 };
 
 /** All that the man in `corner` can throw, at a man who is at anything he can be at, from any distance, both ways round. */
 export function everyBlowOf(corner: Corner): void {
