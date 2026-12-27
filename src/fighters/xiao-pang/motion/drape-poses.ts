@@ -125,7 +125,15 @@ export const JACKET_DRAPES = {
   foldedOver: written(during({ reel: { name: 'body-heavy', time: 0.2 } })),
   /** His hand on its way to the other man, who isn't there. */
   ...posedEitherWay('reachingForHim', turned(ONTO_HIS_BELLY.reaches)),
-  ...posedEitherWay('throwing', ...[0, PULLED / 3, PULLED, ON_HIS_BELLY, LIFTED, TURNED_OVER, FLOOR, FLOOR + 0.4].map(throwingHim)),
+  /** Each by itself: his arms go so far from one to the next that a sleeve crushed in one would stay so in all that follow. */
+  ...posedEitherWay('takingHold', throwingHim(0)),
+  ...posedEitherWay('pulling', throwingHim(PULLED / 3)),
+  ...posedEitherWay('pulledHim', throwingHim(PULLED)),
+  ...posedEitherWay('onHisBelly', throwingHim(ON_HIS_BELLY)),
+  ...posedEitherWay('liftingHim', throwingHim(LIFTED)),
+  ...posedEitherWay('turningHimOver', throwingHim(TURNED_OVER)),
+  ...posedEitherWay('dumpingHim', throwingHim(FLOOR)),
+  ...posedEitherWay('straighteningUp', throwingHim(FLOOR + 0.4)),
   ...posedEitherWay('thrown', ...[BESIDE, BEHIND, REAPED, SEATED, ON_HIS_BACK].map(thrown)),
   ...TO_THE_FLOOR,
 } satisfies Drapes;
