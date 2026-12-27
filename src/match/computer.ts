@@ -252,7 +252,7 @@ export class Computer implements Driver {
   /** What is quick enough against a man whose blow it has just stopped, before he does the same again. */
   private answerOnceStopped(apart: number): Beat[] {
     if (this.stopped === 'lunging-kick') return [HEAVY];
-    if (this.stopped === 'shoulder-charge') return apart < HOLDS_FROM && this.chance(this.skill.throws + this.his.expects('charge')) ? [THROW] : this.chance(IS_WARY + this.his.expects('charge')) ? this.stopACharge() : [this.cover = { walk: 'out', crouch: true, lasts: 0.3 }];
+    if (this.stopped === 'shoulder-charge') return this.chance(IS_WARY + this.his.expects('charge')) ? this.stopACharge(apart) : [this.cover = { walk: 'out', crouch: true, lasts: 0.3 }];
     return this.answerFrom(apart);
   }
 
@@ -269,7 +269,7 @@ export class Computer implements Driver {
   /** What hurts him from so far off: any of it does, and it seldom does the same three times running. */
   private hurtHim(apart: number, isLow: boolean): Beat[] {
     const { temper, skill, mine } = this;
-    if (this.chance(this.his.expects('charge'))) return this.stopACharge();
+    if (this.chance(this.his.expects('charge'))) return this.stopACharge(apart);
     const staysLow = isLow && this.chance(skill.readsHeight);
     if (staysLow && apart < LEANS_IN) return this.quickThenLow();
     if (staysLow) return apart < FROM_BELOW ? this.fromBelow() : this.overHisLegs();
@@ -334,8 +334,9 @@ export class Computer implements Driver {
     return [this.leave(0.4), STRIKE];
   }
 
-  /** One blow doesn't stop a man who charges. Two quick ones do, if he is near, and he can run past where it was. */
-  private stopACharge(): Beat[] {
+  /** One blow doesn't stop a man who charges. A hold does, if he is near, and so do two quick ones, and he can run past where it was. */
+  private stopACharge(apart: number): Beat[] {
+    if (apart < HOLDS_FROM && this.chance(this.skill.throws + this.his.expects('charge'))) return [THROW];
     const jab: Beat = { press: 'light', lasts: 0.16 };
     return !this.isCornered && this.chance(this.skill.dashes * 0.6) ? this.letHimMiss() : [jab, jab, { ...HEAVY, goesOn: true }];
   }
@@ -437,7 +438,7 @@ export class Computer implements Driver {
         [(heavy * 1.4 + (quick / 2) * mine.wants('heavy')) * standing, () => [HEAVY, pause]],
         [goesIn * 0.4 + (quick / 2) * goesIn, () => [GO_IN, pause]],
         [quick / 2 + weighty, () => this.outlast()],
-        [charges, () => this.stopACharge()],
+        [charges, () => this.stopACharge(apart)],
         [sweeps, () => this.overHisLegs()],
         [skill.dashes * (temper.backOff * 0.4 + quick), () => this.letHimMiss()],
         [wary, () => [this.cover = { walk: 'out', crouch: true, lasts: 0.35 }]],
@@ -449,7 +450,7 @@ export class Computer implements Driver {
     }
     return this.pick([
       [quick + weighty, () => this.outlast()],
-      [charges, () => this.stopACharge()],
+      [charges, () => this.stopACharge(apart)],
       [string * 2 * standing, () => [...this.string(), pause]],
       [hold, () => [THROW, pause]],
       [heavy * 0.7 * standing, () => [{ press: 'heavy', lasts: 0.45 }, pause]],
