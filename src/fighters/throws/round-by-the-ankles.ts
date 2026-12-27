@@ -13,7 +13,7 @@ import { STATURE } from '../no6tna/stature';
 import { GUARD as XIAO_PANGS } from '../xiao-pang/motion/guard';
 import { RISES_AFTER, downFrom } from '../xiao-pang/motion/moves/falls';
 import { STATURE as XIAO_PANGS_STATURE } from '../xiao-pang/stature';
-import { FLUNG_OUT, LIES, LIES_STILL, ON_HIS_BACK, SPRAWLED, heavilyUp } from './heavily-up';
+import { FALLEN_OUT, FLUNG_OUT, LIES, LIES_STILL, ON_HIS_BACK, SPRAWLED, heavilyUp } from './heavily-up';
 import { spunOut } from './spun-out';
 import { across, arc, back as asHis, curve, flinging, gone, mixing, scrapes, sentOff, type Sent } from './course';
 
@@ -145,7 +145,8 @@ function swinging(time: number, lies: number, sent: Sent): Pose {
     face: [1.4 * gone(time, 0, 0.1), -0.6 * gone(time, 0.2, TAKES), 0], mouth: [0, gone(time, 0.05, 0.2), 0],
     upperArmR: blend(XIAO_PANGS.upperArmR, right.upperArmR, limp), forearmR: blend(XIAO_PANGS.forearmR, right.forearmR, limp), handR: blend(XIAO_PANGS.handR, right.handR, limp), shoulderR: blend(XIAO_PANGS.shoulderR, right.shoulderR, limp),
   };
-  const legs = flungLegs(trunk, flies ? { L: loose.L(time), R: loose.R(time) } : { L: add(taken.L(time), [held.legs * picked, 0, 0]), R: add(taken.R(time), [held.legs * picked, 0, 0]) });
+  const fallen = gone(time, FLOOR + 0.1, RESTS);
+  const legs = flungLegs(trunk, flies ? { L: loose.L(time), R: loose.R(time) } : { L: add(taken.L(time), [held.legs * picked, 0, 0]), R: add(taken.R(time), [held.legs * picked, 0, 0]) }, undefined, { L: FALLEN_OUT.L * fallen, R: FALLEN_OUT.R * fallen });
   const off = gone(time, 0.06, 0.18);
   const placed: Pose = { ...trunk, footL: blend(XIAO_PANGS.footL, legs.footL!, off), footR: blend(XIAO_PANGS.footR, legs.footR!, off), footTurnL: blend(XIAO_PANGS.footTurnL, legs.footTurnL!, off), footTurnR: blend(XIAO_PANGS.footTurnR, legs.footTurnR!, off) };
   return flinging(placed, XIAO_PANGS, [0, 0, 0], armOf(time, 0.5, -0.6), limp);

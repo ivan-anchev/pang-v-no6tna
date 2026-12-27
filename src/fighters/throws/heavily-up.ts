@@ -15,15 +15,19 @@ import { curve, flinging, gone } from './course';
  * hand on the floor and a knee under him, and heaves himself up over them. Times are in seconds from when he has bounced.
  */
 
-/** How his legs lie on the floor. */
-export const SPRAWLED: Record<Side, FlungLeg> = { L: [0.02, 0.1, 0.22], R: [0.08, 0.2, 0.18] };
+/** How his legs lie on the floor, well apart, and how far each has fallen outwards: one knee is bent. */
+export const SPRAWLED: Record<Side, FlungLeg> = { L: [0.05, 0.21, 0.3], R: [0.42, 0.97, 0.3] };
+export const FALLEN_OUT: Record<Side, number> = { L: 0.4, R: 1 };
 /** Either arm beside him on the floor, as the joints of his right. */
 export const FLUNG_OUT = { shoulderR: [0, 0, 0], upperArmR: [-0.2, -0.45, 0.5], forearmR: [0.45, 0.5, 0], handR: [0.1, 0, 0] } satisfies Partial<Pose>;
+
+/** The other one, which has come down closer to him and bent. */
+const BESIDE_HIM = { ...FLUNG_OUT, upperArmR: [-0.15, -0.8, 0.5], forearmR: [0.85, 0.5, 0] } satisfies Partial<Pose>;
 
 /** How far behind the place where he will stand his hips lie, and how high they are, and were as his seat hit the floor, in metres. */
 export const LIES = { behind: 0.6, high: 0.184, seated: 0.2 };
 /** By when he is as he will stay if that beat him: he moves on from it at once if not. */
-export const LIES_STILL = 0.1;
+export const LIES_STILL = 0.14;
 
 /** How far he is tipped back as he lies there. Any further than straight up and his hips would be written as turned the other way round. */
 export const ON_HIS_BACK = -1.55;
@@ -45,9 +49,12 @@ export function heavilyUp(lasts: number, travel: number, further: number): Move 
   const at = (x: number, y: number, z: number): Vec3 => [x, y, travel + z];
   const { footL: [lx, , lz], footR: [rx, , rz], footTurnL, footTurnR } = GUARD;
   const flat = { hips: at(0, LIES.high, -LIES.behind), hipsTurn: rolledOver(ON_HIS_BACK, 0) } satisfies Partial<Pose>;
+  const sprawled = flungLegs(flat, SPRAWLED, undefined, FALLEN_OUT);
   const keys: readonly Key[] = [
-    { time: 0.05, pose: { neckTurn: [-0.1, 0.18, 0.05], headTurn: [-0.1, 0.16, 0], mouth: [0, 1, 0.3] } },
-    { time: LIES_STILL, pose: { ...flungLegs(flat, SPRAWLED), hips: flat.hips, torsoTurn: [-0.1, 0, 0], neckTurn: [-0.1, 0.24, 0.06], headTurn: [-0.08, 0.2, 0], face: [0.8, 0.9, 0], mouth: [0, 0.6, 0], kick: [1, 1, 1] } },
+    // His weight gets there after his back: belly and chest give under it, and come up again.
+    { time: 0.05, pose: { hips: at(0, LIES.high - 0.012, -LIES.behind), torsoTurn: [-0.16, 0, 0], neckTurn: [-0.1, 0.18, 0.05], headTurn: [-0.1, 0.16, 0], mouth: [0, 1, 0.3] } },
+    { time: 0.095, pose: { hips: at(0, LIES.high + 0.005, -LIES.behind), torsoTurn: [-0.05, 0, 0] } },
+    { time: LIES_STILL, pose: { ...sprawled, hips: flat.hips, torsoTurn: [-0.1, 0, 0], neckTurn: [-0.1, 0.24, 0.06], headTurn: [-0.08, 0.2, 0], face: [0.8, 0.9, 0], mouth: [0, 0.6, 0], kick: [1, 1, 1] } },
     // Chin on his chest, and over onto his side, one knee drawn up.
     { time: 0.32, pose: { hips: at(-0.06, 0.2, -0.57), torsoTurn: [0.3, -0.22, -0.05], neckTurn: [0.3, -0.05, 0], headTurn: [0.15, -0.1, 0], footL: at(lx + 0.02, 0.09, 0.2), footTurnL: [0.1, -0.1, 0.1], footR: at(-0.2, 0.12, 0.1), footTurnR: [0.5, -0.7, -0.9], face: [1.2, 0.5, 0] } },
     // The hand goes down beside him, and takes his weight.
@@ -59,7 +66,7 @@ export function heavilyUp(lasts: number, travel: number, further: number): Move 
     { time: 0.9, pose: { hips: at(0.02, 0.77, -0.02), torsoTurn: [0.55, -0.15, -0.02], headTurn: [-0.36, 0.26, 0], footR: at(rx, 0.05, (rz - 0.52) / 2), footTurnR: [0.5, -0.65, 0], kick: [0, 0, 0.15], face: [0.9, 0.1, 0] } },
     { time: 0.98, pose: { footR: at(rx, 0, rz), footTurnR, kick: [0, 0, 0] } },
   ];
-  const lies: Pose = { ...GUARD, ...flat, ...flungLegs(flat, SPRAWLED), ...HANGING, ...FLUNG_OUT, torsoTurn: [-0.09, 0, 0], neckTurn: [0.16, 0, 0], headTurn: [0.12, 0, 0], openR: [0.9, 1, 0], kick: [1, 1, 1], face: [1.4, 1, 0], mouth: [0, 1, 0.3] };
+  const lies: Pose = { ...GUARD, ...flat, ...sprawled, ...HANGING, ...FLUNG_OUT, torsoTurn: [-0.09, 0, 0], neckTurn: [0.16, 0, 0], headTurn: [0.12, 0, 0], openR: [0.9, 1, 0], kick: [1, 1, 1], face: [1.4, 1, 0], mouth: [0, 1, 0.3] };
   const move = createMove(GUARD, lasts, keys, travel, {}, lies);
   const arm = courseThrough([[0, FLUNG_OUT.upperArmR], [0.2, FLUNG_OUT.upperArmR], [0.4, [0.5, -0.8, 0.8]], [lasts, GUARD.upperArmR]]);
   return { duration: lasts, travel, sample: (time) => {
@@ -89,5 +96,5 @@ function onHisPalm(pose: Pose, palm: Vec3, share: number): Pose {
 
 /** The hand he guards with comes in off the floor to his belly, and from there to his guard. */
 function withLeftHand(pose: Pose, time: number): Pose {
-  return flinging(pose, GUARD, [0.02 * (1 - gone(time, 0.7, 1)), -0.12 * (1 - gone(time, 0.6, 1)), 0], { ...FLUNG_OUT, shoulderR: [0, 0, 0] }, 1 - gone(time, LIES_STILL, 0.4));
+  return flinging(pose, GUARD, [0.02 * (1 - gone(time, 0.7, 1)), -0.12 * (1 - gone(time, 0.6, 1)), 0], BESIDE_HIM, 1 - gone(time, LIES_STILL, 0.4));
 }

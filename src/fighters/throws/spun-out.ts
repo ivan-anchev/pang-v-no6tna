@@ -46,8 +46,10 @@ const neck = courseThrough([[0, [0.2, 0, 0]], [0.14, [0.1, -0.3, 0]], [0.32, [0.
 const head = courseThrough([[0, [0.16, 0, 0]], [0.16, [0.05, -0.3, 0]], [0.34, [0.05, -0.25, 0.1]], [0.54, [-0.18, 0.05, 0.12]], [0.7, [-0.2, 0.15, 0]], [0.86, [0.28, 0.08, -0.16]], [1.02, [0.04, 0.1, 0.1]], [1.14, [-0.06, 0.16, 0.04]], [1.24, [-0.2, 0.24, 0]], [1.36, GUARD.headTurn]]);
 
 /** How each arm hangs, as the joints of his right: [forwards from straight out, up, how far the elbow is bent]. They are flung out as he goes round, and go on without him as he stops. */
-const right = courseThrough([[0, [1.4, -0.4, 0.25]], [0.13, [0.7, -0.2, 0.4]], [0.28, [0.35, -0.22, 0.45]], [0.44, [0.75, -0.42, 0.5]], [0.6, [1.2, -0.5, 0.6]], [0.76, [0.55, -0.75, 0.5]], [0.92, [0.7, -1.12, 0.45]], [1.06, [1.15, -1.0, 0.9]], [1.34, [GUARD.upperArmR[0], GUARD.upperArmR[1], GUARD.forearmR[0]]]]);
-const left = courseThrough([[0, [1.4, -0.4, 0.25]], [0.13, [0.5, -0.2, 0.4]], [0.28, [0.1, -0.24, 0.45]], [0.46, [-0.15, -0.5, 0.45]], [0.62, [0.5, -0.45, 0.6]], [0.8, [0.75, -0.85, 0.5]], [0.95, [0.9, -0.95, 0.9]], [1.1, [1.2, -0.9, 1.5]]]);
+const right = courseThrough([[0, [1.4, -0.4, 0.25]], [0.13, [0.7, -0.2, 0.4]], [0.28, [0.35, -0.22, 0.45]], [0.44, [0.65, -0.55, 0.85]], [0.6, [0.95, -0.75, 1]], [0.76, [0.6, -0.9, 0.65]], [0.92, [0.7, -1.12, 0.45]], [1.06, [1.15, -1.0, 0.9]], [1.34, [GUARD.upperArmR[0], GUARD.upperArmR[1], GUARD.forearmR[0]]]]);
+const left = courseThrough([[0, [1.4, -0.4, 0.25]], [0.13, [0.5, -0.2, 0.4]], [0.28, [0.1, -0.24, 0.45]], [0.46, [-0.15, -0.7, 0.7]], [0.62, [0.25, -0.95, 0.75]], [0.8, [0.65, -1, 0.55]], [0.95, [0.9, -0.95, 0.9]], [1.1, [1.2, -0.9, 1.5]]]);
+/** How limp both hang from the elbow and from the wrist as they swing past him, from 0 to 1. */
+const limp = curve([0.16, 0], [0.42, 1], [0.7, 1], [0.95, 0]);
 /** How far his free arm is on its way from hanging loose to his guard, and the other from that to his lips, and from there to his guard. */
 const guards = (time: number) => gone(time, 0.98, 1.34);
 const smokes = (time: number) => gone(time, 0.84, 1.08);
@@ -73,13 +75,13 @@ export function spunOut(letsGo: number, speed: number, first: Record<Foot, { at:
   };
 }
 
-const jointsOf = ([sweep, lift, bend]: Vec3, guard: number) => ({
-  shoulderR: blend([0, 0, 0], GUARD.shoulderR, guard), upperArmR: [sweep, lift, lerp(0.15, GUARD.upperArmR[2], guard)] as Vec3, forearmR: [bend, lerp(0.2, GUARD.forearmR[1], guard), 0] as Vec3, handR: blend([0.1, 0, 0], GUARD.handR, guard),
+const jointsOf = ([sweep, lift, bend]: Vec3, hangs: number, guard: number) => ({
+  shoulderR: blend([0, 0, 0], GUARD.shoulderR, guard), upperArmR: [sweep, lift, lerp(0.15 - 0.7 * hangs, GUARD.upperArmR[2], guard)] as Vec3, forearmR: [bend, lerp(0.2, GUARD.forearmR[1], guard), 0] as Vec3, handR: blend([0.1 - 0.7 * hangs, 0, 0], GUARD.handR, guard),
 });
 
 function armed(trunk: Pose, time: number): Pose {
-  const { shoulderL, wristL, elbowL, knucklesL, backL } = armsAcross({ ...trunk, ...jointsOf(left(time), 0) }, 1);
-  const loose = backOnChest({ ...trunk, ...jointsOf(right(time), guards(time)), shoulderL, wristL, elbowL, knucklesL, backL });
+  const { shoulderL, wristL, elbowL, knucklesL, backL } = armsAcross({ ...trunk, ...jointsOf(left(time), limp(time), 0) }, 1);
+  const loose = backOnChest({ ...trunk, ...jointsOf(right(time), limp(time), guards(time)), shoulderL, wristL, elbowL, knucklesL, backL });
   const [up, down] = [smokes(time), smoked(time)];
   const smoking = up === 0 ? loose : { ...handTowards(loose, DRAWING, up), shoulderL: blend(loose.shoulderL, DRAWING.shoulderL, up) };
   return down === 0 ? smoking : { ...handTowards(smoking, GUARD, down), shoulderL: blend(smoking.shoulderL, GUARD.shoulderL, down) };
