@@ -47,6 +47,8 @@ const RIM = 0.002;
 
 /** The shadows right where things touch, which are too small for the key light's own: how far they reach and how thick whatever throws them is taken to be, in metres. A surface has them `from` where so much of the light falls on it, and `all` of them from there. */
 const CONTACT = { reach: 0.1, thickness: 0.03, from: 0.5, all: 0.8 };
+/** How finely whatever throws them is looked for, as a share of the pixels on the way there. Up `close`, in metres, every pixel counts: the rim of a pair of glasses is only three wide, and where it is stepped over the sun shines through as a dot. */
+const LOOKS_FOR_IT = { close: 3.3, there: 1, elsewhere: 0.5 };
 
 /** How the light between surfaces is gathered. `strength` and `darkness` make balls in the square come out as Blender has them. */
 const BOUNCE = { slices: 1, steps: 8, radius: 4, thickness: 0.3, strength: 3, darkness: 1.4 };
@@ -65,6 +67,7 @@ export class Picture {
   private readonly flying: PassNode;
   private readonly air: RTTNode;
   private readonly gathered;
+  private readonly contact;
   private readonly noisy;
   private readonly settled: Settled;
   private readonly filming: readonly RTTNode[];
@@ -114,13 +117,13 @@ export class Picture {
     const smooth = widened(temporalDenoise(this.noisy, { depth, normal, camera, velocity: movement, alpha: true }).getTextureNode(), depth);
     // Deepened only once smooth: before, it would deepen the noise too.
     const open = smooth.a.pow(BOUNCE.darkness);
-    const contact = sss(depth, camera, key);
-    contact.maxDistance.value = CONTACT.reach;
-    contact.thickness.value = CONTACT.thickness;
-    contact.useTemporalFiltering = true;
+    this.contact = sss(depth, camera, key);
+    this.contact.maxDistance.value = CONTACT.reach;
+    this.contact.thickness.value = CONTACT.thickness;
+    this.contact.useTemporalFiltering = true;
     // Where the light only grazes a surface, the surface itself would be in the way.
     const square = smoothstep(CONTACT.from, CONTACT.all, normalView.dot(lightTargetDirection(key)));
-    const touched = builtinShadowContext(mix(1, contact.getTextureNode().sample(screenUV).r, square), key);
+    const touched = builtinShadowContext(mix(1, this.contact.getTextureNode().sample(screenUV).r, square), key);
     lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced), context(touched, longLens.told));
 
     this.settled = settle({ picture: lit.getTextureNode(), depth, movement, camera });
@@ -246,6 +249,7 @@ export class Picture {
     this.settled.uncovered.value = (UNCOVERED * this.camera.near) / distance;
     this.sharpUpTo.value = distance + DEEP;
     this.smears.value = moment === 'cut' ? 0 : 1;
+    this.contact.quality.value = distance < LOOKS_FOR_IT.close ? LOOKS_FOR_IT.there : LOOKS_FOR_IT.elsewhere;
     this.focus.distance.value = distance;
     this.focus.aperture.value = aperture;
     for (const each of this.filming) each.autoUpdate = aperture > 0;

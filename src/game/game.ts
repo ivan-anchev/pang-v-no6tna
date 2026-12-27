@@ -11,9 +11,11 @@ import type { OnlineBout } from '../online/bout';
 import type { Why } from '../online/meeting';
 import { Sound } from '../sound';
 import type { Moment } from '../stage/pace';
+import type { Take } from '../stage/place';
 import { usualPlace } from '../stage/places';
 import { Arena } from './arena';
 import { BreatherScene } from './breather';
+import { ENTRANCES } from './entrance-shot';
 import { Readiness } from './readiness';
 import { MatchCamera } from './match-camera';
 import { MenuPads, counts, menuMoveOf, type MenuMove } from './menu-keys';
@@ -265,6 +267,7 @@ export class Game {
     this.screen.askForSound(this.players.useAPad && this.sound.waitsForAKey);
     const { camera } = this.camera;
     this.venue.wetPillar(this.breather.wet);
+    this.venue.keepClear(this.take);
     this.arena.take(camera, this.breather.now?.lit ?? { along: this.middle }, this.moment);
     this.hasCut = false;
   }
@@ -283,6 +286,13 @@ export class Game {
     if (this.isOnline) return this.heldUpFor > MISSED_AFTER ? `Waiting for ${this.him}` : '';
     if (!this.online || this.going.on === 'waiting') return '';
     return `${waitsFor(ROSTER[across(this.setup.plays)])}: ${onTheClock(this.online.waitedFor)}`;
+  }
+
+  /** What is on since the last cut, while the men only show themselves. A fight can go anywhere, and whoever watches is there for it. */
+  private get take(): Take | null {
+    if (this.isIdle) return this.film.take;
+    const { phase } = this.match;
+    return phase.name === 'entering' ? ENTRANCES[phase.who] : null;
   }
 
   /** What it would meet if the picture got better or worse now. */

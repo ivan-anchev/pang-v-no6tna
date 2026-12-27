@@ -253,7 +253,7 @@ A stage is a `Place`, in `src/stage/place.ts`, and it is all that a stage can ch
 | Field | What it says |
 |---|---|
 | `lamps` | The key light, the two rim lights and the light from all round: their colour and strength, how wide the key light is, where they stand, and how far to either side shadows are drawn |
-| `build` | Fetches and puts up whatever stands there, behind the loading screen, and hands back the objects and the light from all round the men, which sunglasses mirror as well. It can also hand back `startle`, which is called when a man is knocked out in front of whoever watches there |
+| `build` | Fetches and puts up whatever stands there, behind the loading screen, and hands back the objects and the light from all round the men, which sunglasses mirror as well. It can also hand back `startle`, which is called when a man is knocked out in front of whoever watches there, and `keepClear`, which is told from where everything up to the next cut is filmed, and leaves out whoever would stand right behind a man in it |
 | `filming` | Where the camera stands for two men, and how far off it can be moved. Left out where it is the usual |
 
 The men stand at a height of 0 and can walk 4 metres either way from the middle, so the floor has to be level there, and a little further for whoever falls. A stage doesn't know who is fighting.
@@ -281,7 +281,7 @@ The game gets it in these parts:
 | The monument and the steps | Real stones, with their own colour and the light on them baked into pictures, and a scan for the grain close up | `stones.ts` |
 | The floor | Its colour, its relief and the light of the sky on it. The key light adds the sun, so that the men throw their shadows there | `floor.ts` |
 | Grass in the joints, dry leaves, petals and small stones, benches, lamps, poles, flags, pigeons | Real shapes. The flags stir and the pigeons circle | `undergrowth.ts`, `posts.ts`, `flags.ts`, `pigeons.ts` |
-| Six people who stand and watch | Upright pictures, each filmed in Blender in a loop of its own length, in clothes that fall and fold as they move. Their shadows lie on the ground, and the lens blurs them for how far off they are. They look at the fight, and start when a man is knocked out. They are all on the platform, since its edge hides the legs of anybody down on the square. `crowd/cast.py` says who is where | `people.ts` |
+| Six people who stand and watch | Upright pictures, each filmed in Blender in a loop of its own length, in clothes that fall and fold as they move. Their shadows lie on the ground, and the lens blurs them for how far off they are. They look at the fight, and start when a man is knocked out. They are all on the platform, since its edge hides the legs of anybody down on the square. `crowd/cast.py` says who is where. In the title film and the entrances whoever would look out from behind a man isn't there, and in the secret the camera looks for a place where nobody does | `people.ts`, `onlookers.ts` |
 | The light on the men | A photograph of everything round them without the sun. The key light is the sun, as strong as in Blender | `surroundings.ts` |
 
 To change it, change the scripts and make its files again. It needs [Blender](https://www.blender.org) 5.2 and takes about fifteen minutes on the graphics card of a Mac. Any other machine does it on its processor, which takes an hour or two. Pick a folder outside the repository for `$SCANS` and `$SHOTS`.
