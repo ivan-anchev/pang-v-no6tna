@@ -1,4 +1,4 @@
-import type { Gait } from './stroll';
+import type { Gait, Tread } from './stroll';
 import type { Move } from './track';
 
 /** What a man does when one of the two walks off for a moment. Each starts or ends in his guard, or both. */
@@ -7,6 +7,8 @@ export interface BreatherMoves {
   asks: Move;
   /** How he walks off and back. */
   gait: Gait;
+  /** What he does at the pillar, from just before he gets there until just after he leaves it, and how he stands to it. */
+  atThePillar: { stands: Pick<Tread, 'apart' | 'out'>; does: Move };
   /** In his place again he nods to the other man, and his guard goes up. */
   isBack: Move;
   /** When it is the other man who goes: he looks after him, */

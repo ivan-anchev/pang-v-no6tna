@@ -16,6 +16,8 @@ export interface Stage {
   light: (facing: readonly Facing[]) => void;
   /** A man has been knocked out in front of whoever watches there. */
   startle: () => void;
+  /** Shows the pillar behind the men as wet as that, from 0, dry, to 1. */
+  wetPillar: (share: number) => void;
 }
 
 /** One place that has been put up, kept so that coming back to it takes no time. */
@@ -59,5 +61,6 @@ export function createStage(renderer: WebGPURenderer, reach: number): Stage {
       scene.environment = surroundings;
     },
     startle: () => current().scenery.startle?.(),
+    wetPillar: (share) => current().scenery.wetPillar?.(share),
   };
 }

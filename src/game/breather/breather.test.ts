@@ -7,6 +7,7 @@ import { slides } from '../../fighters/soles';
 import { CORNERS, across, type Corner } from '../../fight/presence';
 import type { Vec3 } from '../../geometry/sdf';
 import { BREATHER } from '../../match/rules';
+import { PILLAR, lieOfTheWay } from '../../stage/kostnitsa/pillar';
 import type { Shot } from '../shot';
 import { BreatherScene } from '.';
 
@@ -15,8 +16,8 @@ const MEN = [xiaoPang, no6tna] as const;
 const SIDE: Shot = { from: new Vector3(0, 0.95, 5.6), at: new Vector3(0, 1.15, 0), lens: 32, aperture: 0 };
 /** Where a place fixed to a bone is seen on the stage. Off his place in the fight, that is wherever he is shown. */
 function seenAt(man: Man, bone: BodyBone, at: Vec3): Vec3 {
-  const { along, near, heading } = man.ground;
-  return new Vector3(...at).applyMatrix4(man.rig.carriedBy(bone)).multiplyScalar(man.rig.stature).applyAxisAngle(new Vector3(0, 1, 0), heading).add(new Vector3(along, 0, near)).toArray();
+  const { along, near, up, heading } = man.ground;
+  return new Vector3(...at).applyMatrix4(man.rig.carriedBy(bone)).multiplyScalar(man.rig.stature).applyAxisAngle(new Vector3(0, 1, 0), heading).add(new Vector3(along, up, near)).toArray();
 }
 /** The ends of his sole there. */
 const heelSeen = (man: Man, side: Side): Vec3 => seenAt(man, `foot${side}`, [BIND_JOINTS[`toes${side}`][0], 0, -0.075]);
@@ -108,12 +109,12 @@ describe.each(EACH)('$name, facing $facing, takes a breather', ({ by, facing }) 
       expect(Math.abs(MEN[across(by)].whereIs('hips')[2])).toBeLessThan(0.3);
     });
     expect(before[by]![2]![2]).toBeGreaterThan(-0.3);
-    expect(nearest).toBeLessThan(-8);
-    expect(nearest).toBeGreaterThan(-9);
+    expect(nearest).toBeLessThan(PILLAR.edge(PILLAR.left));
+    expect(nearest).toBeGreaterThan(PILLAR.face(PILLAR.right));
   });
 
   it('that ends at once wherever he is, and leaves nothing behind', () => {
-    for (const ends of [1.1, 3, 5, 7, 9]) {
+    for (const ends of [1.1, 3, 5, 6.5, 8, 11]) {
       const { film, before } = show({ by, facing }, ends);
       expect(film.follow({ by, time: 0, isBack: true }, () => SIDE)).toBe(true);
       expect(film.now).toBeNull();
@@ -121,6 +122,34 @@ describe.each(EACH)('$name, facing $facing, takes a breather', ({ by, facing }) 
       expect(MEN[by].shownAt).toEqual({ along: MEN[by].place, near: 0 });
       expect(film.follow(null, () => SIDE)).toBe(false);
     }
+  });
+
+  it('up on the stone and down again without a sole going into it', () => {
+    let deepest = 0;
+    show({ by, facing }, BREATHER.lasts, () => {
+      for (const side of ['L', 'R'] as const) for (const [along, up, near] of [heelSeen(MEN[by], side), ballSeen(MEN[by], side), seenAt(MEN[by], `toes${side}`, [BIND_JOINTS[`toes${side}`][0], 0, 0.07])]) {
+        deepest = Math.max(deepest, lieOfTheWay(along, near) - up);
+      }
+    });
+    expect(deepest).toBeLessThan(0.02);
+  });
+
+  it('that wets the pillar in front of him, for as long as the match goes on', () => {
+    const wetness: number[] = [];
+    const { film } = show({ by, facing }, BREATHER.lasts, (_, scene) => void wetness.push(scene.wet));
+    const news = film.happenings.flatMap((happening) => (happening.what === 'at-the-pillar' ? [happening] : []));
+    expect(news.map(({ does, by: who }) => [does, who])).toEqual([['begins', by], ['sighs', by], ['ends', by], ['zips', by]]);
+    const [begins, , ends] = news.map(({ time }) => time) as [number, number, number, number];
+    expect(wetness[Math.floor((begins - 0.5) / FRAME)]).toBe(0);
+    expect(wetness[Math.floor(ends / FRAME)]).toBeGreaterThan(0.7);
+    expect(wetness.at(-1)).toBe(1);
+    film.follow({ by, time: 0, isBack: true }, () => SIDE);
+    // The next one that walks off, and one that is cut short before he is there, leave it as it is.
+    film.follow({ by, time: 0, isBack: false }, () => SIDE);
+    expect(film.wet).toBe(1);
+    film.startOver();
+    expect(film.wet).toBe(0);
+    expect(film.now).toBeNull();
   });
 
   it('with steps that can be heard', () => {

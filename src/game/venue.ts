@@ -41,6 +41,11 @@ export class Venue {
     this.stage.startle();
   }
 
+  /** Shows the pillar behind the men as wet as that, from 0, dry, to 1. */
+  wetPillar(share: number): void {
+    this.stage.wetPillar(share);
+  }
+
   /** Whether it has more pictures to finish than it can. Better let time go by than ask for another. */
   get isBehind(): boolean {
     return this.picture.isBehind;

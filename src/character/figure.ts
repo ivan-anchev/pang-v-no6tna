@@ -17,7 +17,7 @@ import { GETS_GOING } from './motion/pace';
 import type { Ending, MoveSet } from './motion/move-set';
 import { roomFor, type Blow } from './motion/range';
 import type { BreatherMoves } from './motion/breather';
-import type { Build, Spot } from './motion/stroll';
+import type { Build, Ground, Spot } from './motion/stroll';
 import { STRAIGHT_AT_HIM } from './motion/reel';
 import { GRAB, LETTING_GO, stillHolds, type Throw, type ThrowCourse } from './motion/throw';
 import type { Hold, Pose, Posture } from './rig/pose';
@@ -77,14 +77,14 @@ export interface Acting {
   pose: Pose;
   /** How far he is through with fighting, from 0 to 1. */
   easily: number;
-  /** Where the spot is that his pose goes by. */
-  at: Spot;
+  /** The ground that his pose goes by. */
+  at: Ground;
 }
 
 /** What has to be known of a man to have him act: how he stands in the fight, where, how his poses get onto the stage, and what he has for it. */
 export interface Actor {
   pose: Pose;
-  at: Spot;
+  at: Ground;
   build: Build;
   guard: Pose;
   moves: BreatherMoves;
@@ -222,12 +222,12 @@ export class Figure implements Combatant, Holdable {
   }
 
   /** Where the space he moves about in is on the stage, and which way it is turned. As he turns round, it turns about him. */
-  get ground(): Spot {
+  get ground(): Ground {
     if (this.acting) return this.groundUnder(this.acting.at);
     const heading = headingAt(this.faces, this.turned);
     const from = this.ahead * this.skeleton.stature;
     const middle = this.stood + TOWARDS[this.faces] * from;
-    return { along: middle - Math.sin(heading) * from, near: this.turnsFor > 0 ? -Math.cos(heading) * from : 0, heading };
+    return { along: middle - Math.sin(heading) * from, near: this.turnsFor > 0 ? -Math.cos(heading) * from : 0, up: 0, heading };
   }
 
   /** Where he is seen to be: where he is in the fight, unless he is shown somewhere else. */
@@ -236,9 +236,9 @@ export class Figure implements Combatant, Holdable {
   }
 
   /** The same for a spot that his poses go by there. */
-  private groundUnder({ along, near, heading }: Spot): Spot {
+  private groundUnder({ along, near, up, heading }: Ground): Ground {
     const from = this.ahead * this.skeleton.stature;
-    return { along: along - Math.sin(heading) * from, near: near - Math.cos(heading) * from, heading };
+    return { along: along - Math.sin(heading) * from, near: near - Math.cos(heading) * from, up, heading };
   }
 
   /** How he stands in the fight, for whoever has him act from there. */
@@ -246,7 +246,7 @@ export class Figure implements Combatant, Holdable {
     const { stature, guards } = this.skeleton;
     const [mirrored, switched] = [guards === 'R', LEADING_FOOT[this.faces] !== guards];
     return {
-      pose: this.animator.pose(), at: { along: this.stands, near: 0, heading: headingAt(this.faces, 1) }, build: { stature, side: mirrored === switched ? 1 : -1 },
+      pose: this.animator.pose(), at: { along: this.stands, near: 0, up: 0, heading: headingAt(this.faces, 1) }, build: { stature, side: mirrored === switched ? 1 : -1 },
       guard: this.moves.guard, moves: this.moves.breather,
     };
   }
@@ -755,9 +755,9 @@ export class Figure implements Combatant, Holdable {
 
   /** From the space he moves about in to the stage. */
   private get toStage(): Matrix4 {
-    const { along, near, heading } = this.ground;
+    const { along, near, up, heading } = this.ground;
     return new Matrix4().makeRotationY(heading)
-      .scale(new Vector3().setScalar(this.skeleton.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(along, 0, near));
+      .scale(new Vector3().setScalar(this.skeleton.stature)).multiply(new Matrix4().makeTranslation(0, 0, this.ahead)).premultiply(new Matrix4().makeTranslation(along, up, near));
   }
 
   /** Takes parts of him from the bind pose to where they are on the stage. */

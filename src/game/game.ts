@@ -146,7 +146,7 @@ export class Game {
 
   private newMatch(opens?: 'entrances'): Match {
     this.shownRound = 0;
-    this.breather.end();
+    this.breather.startOver();
     return new Match(this.figures, this.players(), this.arena.floor, opens);
   }
 
@@ -184,6 +184,7 @@ export class Game {
     for (const move of this.menuPads.look(navigator.getGamepads())) this.hearMenu(move);
     this.goOn(seconds);
     const { camera } = this.camera;
+    this.venue.wetPillar(this.breather.wet);
     this.arena.take(camera, this.breather.now?.lit ?? { along: this.middle }, this.moment);
     this.hasCut = false;
   }

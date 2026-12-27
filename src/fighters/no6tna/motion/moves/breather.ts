@@ -1,6 +1,7 @@
 import type { BreatherMoves } from '../../../../character/motion/breather';
 import { createMove, startingAt, stayingAt } from '../../../../character/motion/track';
 import { freeArmAt } from '../../../../character/rig/loose-arms';
+import type { Vec3 } from '../../../../geometry/sdf';
 import type { PartialPose, Pose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
 import { AT_EASE, EASIER, ON_BACK_LEG } from './at-ease';
@@ -18,6 +19,19 @@ const WATCH: PartialPose = { ...freeArmAt(WAITING, { shoulder: [0.03, 0.06, 0], 
 /** Round to where the pillar is. */
 const AFTER_HIM: PartialPose = { hipsTurn: [-0.05, -0.28, -0.07], torsoTurn: [0, 0.3, 0.09], neckTurn: [0, 0.52, -0.03], headTurn: [-0.1, 0.56, -0.05] };
 const shakes = (yaw: number): PartialPose => ({ ...AFTER_HIM, neckTurn: [0.02, 0.42 + yaw * 0.4, -0.03], headTurn: [-0.02, 0.46 + yaw * 0.6, -0.05], face: [0, 0.25, 0.3] });
+/** Up to the pillar, both hands down in front of him and his elbows in, leaning back from it. */
+const UP_CLOSE: Pose = holding({
+  ...EASIER, hips: [0, 1.06, 0.05], hipsTurn: [-0.1, 0, 0], torsoTurn: [0.0, 0, 0], neckTurn: [0.16, 0, 0], headTurn: [0.14, 0, 0], shoulderL: [0.02, 0.08, 0],
+  wristL: [0.075, 0.97, 0.21], elbowL: [0.8, -0.5, -0.8], knucklesL: [-0.5, -0.55, 0.65], backL: [0.55, 0.3, 0.8], face: [0, 0.2, 0],
+});
+/** With his free hand doing what the other one does, as in a mirror. */
+function holding(pose: Pose): Pose {
+  const across = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
+  return { ...pose, ...freeArmAt(pose, { shoulder: pose.shoulderL, wrist: across(pose.wristL), elbow: across(pose.elbowL), back: across(pose.backL) }), handR: [0.1, 0, 0], openR: [0.4, 0, 0] };
+}
+const looks = (yaw: number): PartialPose => ({ neckTurn: [0.02, yaw * 0.45, 0], headTurn: [-0.04, yaw * 0.55, 0] });
+/** All of it falls off his shoulders, and his face goes up to the sky. */
+const RELIEF: Pose = holding({ ...UP_CLOSE, hips: [0, 1.05, 0.1], hipsTurn: [-0.16, 0, 0], torsoTurn: [-0.08, 0, 0.03], neckTurn: [-0.24, 0, 0.04], headTurn: [-0.42, 0, 0.05], shoulderL: [-0.09, 0.02, 0] });
 /** A move that he isn't in his guard for as it starts is only seen from here on, in seconds. */
 const SOON = 0.02;
 
@@ -35,6 +49,26 @@ export const BREATHER: BreatherMoves = {
     },
     tread: { stride: 0.98, swings: 0.6, carried: 0.13, heel: 1.0, apart: 0.07, out: 0.1 },
     sways: 0.02, dips: 0.045, hipsTurn: 0.1, chestTurns: 0.12, handsSwing: 0.17, smokesQuietly: 0.6,
+  },
+  atThePillar: {
+    stands: { apart: 0.2, out: 0.24 },
+    does: startingAt(createMove(GUARD, 6, [
+      { time: SOON, pose: UP_CLOSE },
+      { time: 0.55, pose: UP_CLOSE },
+      { time: 0.9, pose: looks(0.95) },
+      { time: 1.1, pose: looks(1) },
+      { time: 1.46, pose: looks(-0.95) },
+      { time: 1.62, pose: looks(-1) },
+      { time: 1.92, pose: holding({ ...UP_CLOSE, shoulderL: [0.09, 0.08, 0] }) },
+      { time: 2.4, pose: RELIEF },
+      { time: 2.95, pose: { ...RELIEF, headTurn: [-0.46, 0.04, 0.08] } },
+      { time: 3.12, pose: { ...UP_CLOSE, hips: [0, 1.015, 0.05] } },
+      { time: 3.21, pose: { hips: [0, 1.075, 0.07] } },
+      { time: 3.3, pose: { hips: [0, 1.015, 0.05] } },
+      { time: 3.56, pose: holding({ ...UP_CLOSE, hips: [0, 1.05, 0.08], shoulderL: [0.1, 0.05, 0], wristL: [0.09, 1.03, 0.2] }) },
+      { time: 3.8, pose: UP_CLOSE },
+      { time: 5, pose: UP_CLOSE },
+    ]), SOON),
   },
   isBack: startingAt(createMove(GUARD, 1.5, [
     { time: SOON, pose: EASED },

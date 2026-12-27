@@ -1,8 +1,7 @@
 import type { Vec3 } from '../../../geometry/sdf';
 import { freeArmAt } from '../../rig/loose-arms';
 import type { Pose } from '../../rig/pose';
-import type { Spot } from './course';
-import { footAt, type Build } from './on-stage';
+import { footAt, type Build, type Ground } from './on-stage';
 import type { Footing, Tread } from './treads';
 
 /** How a man walks when nothing hurries him. */
@@ -26,10 +25,10 @@ const FULL_STRIDE = 0.62;
 /** How far a hand that swings comes up, for each metre squared that it is off. */
 const HAND_RISES = 0.9;
 
-/** How he is posed on such feet as he walks past `spot`. All of him goes by what his feet do, so whatever slows those stills the rest. */
-export function strolling(gait: Gait, feet: Record<'L' | 'R', Footing>, spot: Spot, build: Build): Pose {
+/** How he is posed on such feet as he walks over that `ground`. All of him goes by what his feet do, so whatever slows those stills the rest. */
+export function strolling(gait: Gait, feet: Record<'L' | 'R', Footing>, ground: Ground, build: Build): Pose {
   const { carriage } = gait;
-  const [left, right] = [feet.L, feet.R].map((footing) => ({ ...footAt(footing.print, spot, build), ...footing })) as [Placed, Placed];
+  const [left, right] = [feet.L, feet.R].map((footing) => ({ ...footAt(footing.print, ground, build), ...footing })) as [Placed, Placed];
   const strides = Math.max(-1, Math.min(1, (left.z - right.z) / FULL_STRIDE));
   const over = gait.sways * (off(right) - off(left));
   const smoking = swung(carriage.wristL, -strides * gait.handsSwing * gait.smokesQuietly);
@@ -42,8 +41,8 @@ export function strolling(gait: Gait, feet: Record<'L' | 'R', Footing>, spot: Sp
     // His eyes stay on where he is going.
     neckTurn: [carriage.neckTurn[0], -gait.chestTurns * strides, carriage.neckTurn[2]],
     wristL: smoking,
-    footL: [left.x, left.up / build.stature, left.z],
-    footR: [right.x, right.up / build.stature, right.z],
+    footL: [left.x, left.y + left.up / build.stature, left.z],
+    footR: [right.x, right.y + right.up / build.stature, right.z],
     footTurnL: [left.heel, left.turn, 0],
     footTurnR: [right.heel, right.turn, 0],
   };

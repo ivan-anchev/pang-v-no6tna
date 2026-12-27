@@ -20,4 +20,6 @@ export interface Scenery {
   surroundings: (facing: readonly Facing[]) => Texture;
   /** A man has been knocked out in front of whoever watches there. Left out where nobody does. */
   startle?: () => void;
+  /** Shows the pillar behind the men as wet as that, from 0, dry, to 1. Left out where there is none. */
+  wetPillar?: (share: number) => void;
 }
