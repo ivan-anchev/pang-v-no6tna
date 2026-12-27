@@ -3,7 +3,9 @@ import { STRAIGHT, arms, goesLimp, type LimpKey, type Swerve } from '../../../..
 import { ON_HIS_FEET, knocked, type Knock, type Reel } from '../../../../character/motion/reel';
 import type { PartialPose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
-import { FLAT_BY, HANGING, lyingAt, tippedOver, toppling } from './falls';
+import { tippedOver } from './falls';
+import { FLAT_BY, toppling } from './knocked-over';
+import { HANGING, lyingAt } from './lying';
 
 /*
  * He is out before he is down, and all his weight goes straight to the floor: whatever takes it is pressed flat and comes up
