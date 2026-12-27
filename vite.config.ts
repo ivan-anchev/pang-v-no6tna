@@ -14,5 +14,5 @@ export default defineConfig({
   preview: { port: 5274, strictPort: true },
   build: { target: 'es2023', chunkSizeWarningLimit: 1200 },
   // A test may play many rounds, and on a busy machine that takes a while. Nothing here waits for a clock.
-  test: { maxWorkers: WORKERS, testTimeout: 30_000, setupFiles: ['src/exact/index.ts'] },
+  test: { maxWorkers: WORKERS, testTimeout: 30_000, setupFiles: ['src/exact/index.ts'], expect: { poll: { timeout: 5000 } } },
 });

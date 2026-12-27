@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "types": ["node"], "allowImportingTsExtensions": true },
-  "include": ["tooling", "worker/*.test.ts", "vite.config.ts"]
+  "compilerOptions": { "types": ["node", "vite/client"], "allowImportingTsExtensions": true },
+  "include": ["tooling", "worker/*.test.ts", "worker/testing", "vite.config.ts"]
 }

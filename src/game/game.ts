@@ -169,7 +169,7 @@ export class Game {
 
   private lookForSomebody(): void {
     this.online = new OnlinePlay(this.setup.plays, this.players.anybody, (drivers, again) => this.newMatch(drivers, again ? 'round' : 'entrances'), {
-      found: (bout) => this.meetHim(bout), ended: (why) => this.loseHim(why), stirred: () => this.goOnUnseen(),
+      found: (bout) => this.meetHim(bout), ended: (why) => this.loseHim(why), stirred: () => this.goOnUnseen(), isBusy: () => this.going.on === 'fighting' && this.going.menu !== null,
     });
     this.wait();
   }
@@ -445,14 +445,12 @@ export class Game {
     if (this.going.on !== 'fighting' || this.going.menu) return;
     const overlay = pauseScreen('The fight goes on', this.sound, this.venue, () => this.closeMenu(), () => this.leaveOnline());
     this.going.menu = overlay;
-    this.online!.isBusy = true;
     this.screen.show('paused', this.fight.node, overlay.node);
   }
 
   private closeMenu(): void {
     if (this.going.on !== 'fighting') return;
     this.going.menu = null;
-    this.online!.isBusy = false;
     this.screen.show('fight', this.fight.node);
   }
 

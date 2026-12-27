@@ -9,9 +9,12 @@ import { EARLY } from './players/players';
 /** Whoever does nothing at all for so many seconds isn't there, and nobody has to wait for him. It also keeps two forgotten pages from fighting all day. */
 const AWAY_AFTER = 120;
 
-interface Tells {
+/** What this and the game know of each other. */
+interface TheGame {
   found: (bout: OnlineBout) => void;
   ended: (why: Why) => void;
+  /** Whether this player is busy with a menu, and his man stands there meanwhile. */
+  isBusy: () => boolean;
   /** Time may go by, even on a page that nobody looks at. */
   stirred: () => void;
 }
@@ -20,20 +23,18 @@ interface Tells {
 export class OnlinePlay {
   /** What they play, once there is somebody. */
   bout: OnlineBout | null = null;
-  /** Whether he is busy with a menu, and his man stands there meanwhile. */
-  isBusy = false;
   private readonly since = performance.now();
   private readonly meeting: Meeting;
   private idleFor = 0;
 
-  constructor(readonly corner: Corner, private readonly player: Person, make: Table['make'], { found, ended, stirred }: Tells) {
+  constructor(readonly corner: Corner, private readonly player: Person, make: Table['make'], private readonly game: TheGame) {
     this.meeting = new Meeting(location.origin, __BUILD__, { corner, early: EARLY, make, me: () => this.orders() }, {
       found: (bout) => {
         this.bout = bout;
-        found(bout);
+        game.found(bout);
       },
-      ended,
-      stirred,
+      ended: game.ended,
+      stirred: game.stirred,
     });
   }
 
@@ -60,6 +61,6 @@ export class OnlinePlay {
     const orders = this.player.next();
     const { held, presses } = orders;
     this.idleFor = held.walk || held.crouch || presses.length > 0 ? 0 : this.idleFor + TICK;
-    return this.isBusy ? NOTHING : orders;
+    return this.game.isBusy() ? NOTHING : orders;
   }
 }

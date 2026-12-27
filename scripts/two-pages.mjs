@@ -1,5 +1,5 @@
 // Has two browsers play each other over the local server, with real key presses: from the first screen to a rematch, until one of them closes.
-// Lay the page out first (`pnpm build && node tooling/lay-out-online.ts`). Usage: node scripts/two-pages.mjs <out-dir> [--delay=<ms each way>] [--size=1280x720] [--film] [--seconds=170]
+// Lay the page out first (`pnpm build && node tooling/lay-out-online.ts`). Usage: node scripts/two-pages.mjs <out-dir> [--delay=<ms each way>] [--size=1280x720] [--film] [--menu-stays] [--seconds=170]
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
@@ -158,7 +158,8 @@ try {
   await press(six, 'Escape');
   await pause(500);
   await shoot('menu', xiao, six);
-  await press(six, 'Escape');
+  // Left open now and then until the match is over, which mustn't matter to the next one.
+  if (!rest.includes('--menu-stays')) await press(six, 'Escape');
   for (let i = 0; i < 2 && (await screen(xiao)) === 'fight'; i++) {
     await pause(4000);
     await shoot('fight', xiao, six);
@@ -179,8 +180,13 @@ try {
   await press(six, 'Enter');
   await Promise.all([isOn(xiao, 'fight', 5000), isOn(six, 'fight', 5000)]);
   note('both in the next match');
-  await pause(5000);
+  await pause(4500);
+  await six.page.keyboard.down('ArrowLeft');
+  await pause(900);
+  await six.page.keyboard.up('ArrowLeft');
   await shoot('again', xiao, six);
+  for (let i = 0; i < 6; i++) await press(six, 'l').then(() => pause(700));
+  note(`in the rematch the bars say ${(await xiao.page.evaluate(() => window.__seen.states.at(-1)))} | ${(await six.page.evaluate(() => window.__seen.states.at(-1)))}`);
   await six.browser.close();
   const closed = Date.now();
   await isOn(xiao, 'ended', 15_000);

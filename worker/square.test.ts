@@ -1,33 +1,14 @@
-import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { afterAll, beforeAll, expect, test } from 'vitest';
 import { CLOSES, MATCHED, MOST, ONLINE, PING, PONG, asking } from '../src/online/wire.ts';
+import { startServer, type LocalServer } from './testing/local-server.ts';
 
 const PORT = 8790;
 const AT = `localhost:${PORT}`;
 const BUILD = 'this-one';
 
-let [server, served]: [ChildProcess, string] = [undefined!, ''];
-
-/** The real thing, as `wrangler dev` runs it, with a page of a single file. */
-beforeAll(async () => {
-  served = await mkdtemp(join(tmpdir(), 'square-'));
-  await writeFile(join(served, 'build.txt'), BUILD);
-  server = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--assets', served, '--persist-to', join(served, '.state'), '--show-interactive-dev-session=false'], { detached: true, env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
-  let said = '';
-  for (const out of [server.stdout!, server.stderr!]) out.on('data', (text) => (said += text));
-  await vi.waitFor(async () => {
-    const isUp = await fetch(`http://${AT}${ONLINE}`).then(({ status }) => status === 204, () => false);
-    if (!isUp) throw new Error(`The server isn't up. It says: ${said}`);
-  }, { timeout: 50_000, interval: 250 });
-}, 60_000);
-
-afterAll(async () => {
-  process.kill(-server.pid!);
-  await rm(served, { recursive: true, force: true });
-});
+let server: LocalServer;
+beforeAll(async () => void (server = await startServer(PORT, BUILD)), 60_000);
+afterAll(() => server.stop());
 
 /** A page on the line, and all it has heard. */
 class Caller {
@@ -123,7 +104,7 @@ test('a page of an older build is told so, and matched with nobody', async () =>
 });
 
 test.each<[string, (caller: Caller) => void]>([
-  ['sends more messages than any page of ours', (caller) => { for (let i = 0; i <= MOST.atOnce + MOST.perSecond; i++) caller.say(2, 0, 0); }],
+  ['sends more messages than any page of ours', (caller) => { for (let i = 0; i < 5 * MOST.atOnce; i++) caller.say(2, 0, 0); }],
   ['sends a message that is far too long', (caller) => caller.say(...new Array<number>(MOST.bytes + 1).fill(2))],
   ['sends words', (caller) => caller.sayText('hello')],
 ])('whoever %s is hung up on, and the other is told he is gone', async (_, misbehave) => {

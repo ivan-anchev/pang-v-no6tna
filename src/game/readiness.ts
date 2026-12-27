@@ -20,11 +20,28 @@ const SAYS_EVERY = 0.1;
 const BY_THEN = 0.75;
 const PACE = -Math.log(1 - BY_THEN);
 
+/** A step that isn't over. */
+interface Started {
+  /** When it was started, in milliseconds. */
+  at: number;
+  /** How much had been asked for by then, in bytes. */
+  wantedBefore: number;
+  /** How much was here when this was last looked at, in bytes, and what share of the way that had brought it. */
+  here: number;
+  download: number;
+}
+
+/** Whatever has come in since brings it as much nearer to the end as that is of what was still missing. So it never stands still or goes back when more is asked for. */
+function followDownload(step: Started): void {
+  const [came, missing] = [downloads.here - step.here, downloads.wanted - downloads.here];
+  if (came > 0) step.download += ((1 - step.download) * came) / (came + missing);
+  step.here = downloads.here;
+}
+
 /** Keeps count of what is ready. */
 export class Readiness {
-  /** When each step that isn't over was started, in milliseconds, and what had been downloaded by then. */
-  private readonly started = new Map<Step, { at: number } & typeof downloads>();
-  /** The most it has ever said. As more is asked for, less of it is here. */
+  private readonly started = new Map<Step, Started>();
+  /** The most it has ever said. */
   private said = 0;
   private readonly done = new Set<Step>();
   private readonly ticking: ReturnType<typeof setInterval>;
@@ -37,7 +54,7 @@ export class Readiness {
 
   /** Counts a step as over once `work` is. */
   async once<Result>(step: Step, work: Promise<Result>): Promise<Result> {
-    this.started.set(step, { at: performance.now(), ...downloads });
+    this.started.set(step, { at: performance.now(), wantedBefore: downloads.wanted, here: downloads.here, download: 0 });
     const result = await work;
     this.done.add(step);
     this.say();
@@ -56,7 +73,8 @@ export class Readiness {
     const since = this.started.get(step);
     if (!since) return 0;
     const byTheClock = 1 - Math.exp((-PACE * (performance.now() - since.at)) / 1000 / STEPS[step].takes);
-    const wanted = downloads.wanted - since.wanted;
-    return wanted > 0 ? Math.min(byTheClock, (downloads.here - since.here) / wanted) : byTheClock;
+    if (downloads.wanted === since.wantedBefore) return byTheClock;
+    followDownload(since);
+    return Math.min(byTheClock, since.download);
   }
 }
