@@ -10,9 +10,13 @@ export const FLYING = 2;
 
 /** How near the floor the air thins out, in metres, so that it cuts no line through it. */
 const MEETS = 0.05;
-/** The same for whoever stands on it. Smoke this near to him would lie on his skin and his clothes like paint, so it is only seen beside him, behind him, or well in front of him: from how far on, and from how far on all of it, in metres. */
-const PAINTS = { from: 0.3, all: 0.9 };
-/** How far round whoever stands there it thins out as well, in metres, or he would cut it off along his outline. In how many points round it that is looked for, and how much of them has to be clear for any of it to show. */
+/** The same for whoever stands on it. Smoke this near to him would lie on his skin and his clothes like paint, so it is only seen beside him, behind him, or well in front of him: from how far on some of it, and from how far on all, in metres. */
+export interface Paints {
+  from: number;
+  all: number;
+}
+const PAINTS: Paints = { from: 0, all: 0.9 };
+/** How far round whoever stands there it thins out as well if it flows round him, in metres, or he would cut it off along his outline. In how many points round it that is looked for, and how much of them has to be clear for any of it to show. */
 const PARTS = { reach: 0.05, points: 6, from: 0.3 };
 /** From how high over the floor on something is no longer the floor, in metres. */
 const STANDS = [0.015, 0.06] as const;
@@ -61,18 +65,21 @@ const behind = Fn(([aside]: [Node<'vec2'>], builder: NodeBuilder) => {
 });
 
 /** How much of something that floats is to be seen in front of what is solid `aside` from it, from 0 to 1. */
-function clearOf(aside: Node<'vec2'>): Node<'float'> {
+function clearOf(aside: Node<'vec2'>, { from, all }: Paints): Node<'float'> {
   const { x: ahead, y: height } = behind(aside).toVar();
   const stands = smoothstep(...STANDS, height);
-  return smoothstep(stands.mul(PAINTS.from), mix(MEETS, PAINTS.all, stands), ahead);
+  return smoothstep(stands.mul(from), mix(MEETS, all, stands), ahead);
 }
 
 /** For what floats: how much of it is to be seen in front of what is solid there, from 0 to 1. */
-export function inFront(): Node<'float'> {
+export const inFront = (paints: Paints = PAINTS): Node<'float'> => clearOf(vec2(0, 0), paints);
+
+/** The same for what flows round whoever stands there, instead of being cut off along his outline. */
+export function flowingRound(paints: Paints = PAINTS): Node<'float'> {
   const reach = vec2(cameraProjectionMatrix.mul(vec4(1, 0, 0, 0)).x, cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y).mul(PARTS.reach / 2).div(positionView.z.negate());
-  const round = Array.from({ length: PARTS.points }, (_, i) => clearOf(reach.mul(vec2(Math.cos(i * GOLDEN), Math.sin(i * GOLDEN)).mul(Math.sqrt((i + 0.5) / PARTS.points)))));
+  const round = Array.from({ length: PARTS.points }, (_, i) => clearOf(reach.mul(vec2(Math.cos(i * GOLDEN), Math.sin(i * GOLDEN)).mul(Math.sqrt((i + 0.5) / PARTS.points))), paints));
   const clear = round.reduce((sum, each) => sum.add(each)).div(PARTS.points);
-  return clearOf(vec2(0, 0)).mul(smoothstep(PARTS.from, 1, clear));
+  return inFront(paints).mul(smoothstep(PARTS.from, 1, clear));
 }
 
 /** For what flies: 1 in front of what is solid there, and 0 behind it. */

@@ -43,7 +43,7 @@ const BURSTS = {
 /** How a man breathes out: what his breath is like, how many wisps of it a second, how fast the slowest and the fastest of them go, in metres a second, how far to the side and down against that, and how many of them leave by his nose. One lets out a slow, full cloud, and the other blows a jet. */
 export const BREATHS = {
   cloud: { from: 0.015, grows: 0.085, lasts: [0.65, 1.3], smoke: 0.8, rises: 0.09, round: 0.6, glows: 0, perSecond: 460, speed: [0.45, 1.6], aside: 0.4, falls: 0.16, byNose: 0.4, drawnOut: 0.014 },
-  jet: { from: 0.009, grows: 0.075, lasts: [0.3, 0.85], smoke: 0.62, rises: 0.09, round: 0.6, glows: 0, perSecond: 850, speed: [1.1, 3.3], aside: 0.13, falls: 0.13, byNose: 0, drawnOut: 0.018 },
+  jet: { from: 0.009, grows: 0.075, lasts: [0.3, 0.85], smoke: 0.62, rises: 0.09, round: 0.6, glows: 0, perSecond: 850, speed: [1.1, 3.3], aside: 0.1, falls: -0.1, byNose: 0, drawnOut: 0.018 },
 } as const;
 /** How far his nose is over his lips, in metres, and how steeply he breathes down out of it. */
 const NOSE = { over: 0.032, falls: 0.75 };

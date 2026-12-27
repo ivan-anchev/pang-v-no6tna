@@ -3,6 +3,7 @@ import type { Node, NodeMaterial } from 'three/webgpu';
 import { attribute, cameraViewMatrix, float, mix, positionView, positionViewDirection, smoothstep, texture, varying, vec2, vec4 } from 'three/tsl';
 import { noise3 } from '../../geometry/noise';
 import { clamp, smoothstep as eased } from '../../geometry/sdf';
+import { flowingRound } from '../../stage/air';
 import { StaysOnStage, type Stirs } from '../in-the-air';
 import { PER_SECOND, type Carried, type Jet, type Mouthful } from './jet';
 import { createSmokeMaterial, fromNear, type SmokeLook } from './smoke-material';
@@ -160,7 +161,7 @@ function createSheetMaterial({ thick, colour }: SmokeLook): NodeMaterial {
   const edge = smoothstep(0, mix(float(SOFT.new), float(SOFT.old), age), facing);
   const gone = float(1).sub(age).div(age.mul(THINS).add(1));
   const shows = fromNear(positionView.z.negate()).oneMinus();
-  return createSmokeMaterial(colour, { depth: left.mul(holds).mul(gone).mul(edge).mul(thick).mul(shows).div(facing.max(1 / EDGE_ON)), outwards: outwards(), shades: 0.38 });
+  return createSmokeMaterial(colour, { depth: left.mul(holds).mul(gone).mul(edge).mul(thick).mul(shows).div(facing.max(1 / EDGE_ON)), outwards: outwards(), shades: 0.38, shows: flowingRound() });
 }
 
 /** Pixels across the threads. */
