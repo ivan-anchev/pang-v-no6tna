@@ -1,3 +1,13 @@
+/* The two Cyrillic letters there are on the page. Only the upright ones have a п that can't be taken for a Latin n, so the browser slants those. */
+@font-face {
+  font-family: 'Sofia Sans Extra Condensed Cyrillic';
+  font-style: normal;
+  font-display: block;
+  font-weight: 1 1000;
+  src: url('@fontsource-variable/sofia-sans-extra-condensed/files/sofia-sans-extra-condensed-cyrillic-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+043F, U+0445;
+}
+
 .screen,
 .dark {
   position: fixed;
@@ -543,7 +553,8 @@ body[data-screen='opening'] {
 }
 
 /* Narrow enough to stand between the two markers. */
-.call {
+.call,
+.spelled {
   position: absolute;
   inset: calc(196 * var(--u)) 0 auto;
   font-size: calc(220 * var(--u));
@@ -558,6 +569,19 @@ body[data-screen='opening'] {
 .call span {
   display: inline-block;
   animation: called 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Between the clock and their heads: how low it gets is known to the test that keeps their heads clear of it. */
+.spelled {
+  top: calc(112 * var(--u));
+  font-family: 'Sofia Sans Extra Condensed Variable', 'Sofia Sans Extra Condensed Cyrillic';
+  font-size: calc(150 * var(--u));
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.spelled span {
+  display: inline-block;
 }
 
 /* Between the clock and their heads. */
