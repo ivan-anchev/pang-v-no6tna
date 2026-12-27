@@ -70,6 +70,8 @@ export interface Posture {
   arms: Pose;
   /** What his free hand holds on to, if anything. */
   holds?: Hold;
+  /** Whether his free arm swings from his shoulder as he walks about, further back than any move of a fight takes it. */
+  swings?: boolean;
 }
 
 /** Just as it is written. */

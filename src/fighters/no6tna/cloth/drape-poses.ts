@@ -5,10 +5,7 @@ import { highestAt } from '../../../character/motion/flight';
 import { nowAt } from '../../../character/motion/pace';
 import { STRAIGHT_AT_HIM } from '../../../character/motion/reel';
 import { atFullReach } from '../../../character/motion/special';
-import { midStride } from '../../../character/motion/stroll';
-import { freeArmAt } from '../../../character/rig/loose-arms';
 import { addPose, type Pose, type Posture } from '../../../character/rig/pose';
-import type { Vec3 } from '../../../geometry/sdf';
 import { throwing } from '../../throws/at-grips';
 import { ANKLES_THROWS } from '../../throws/round-by-the-ankles';
 import { BELLY_THROWN } from '../../throws/up-and-belly';
@@ -20,6 +17,7 @@ import { FLYING_KICK, HIGH_KICK, JUMP, LAST_LIGHT, LIGHT, LUNGING_KICK as LUNGE_
 import { STATURE } from '../stature';
 import { MOVES as XIAO_PANGS } from '../../xiao-pang/motion';
 import { STATURE as XIAO_PANGS_STATURE } from '../../xiao-pang/stature';
+import { AWAY_FROM_IT } from './away-from-it';
 
 /** The pose garments are stored in. Every drape starts from it, so folds stay where they were as he moves. */
 export const BASE_DRAPE = MOVES.guard;
@@ -52,19 +50,8 @@ const thrown = (time: number): Pose => XIAO_PANGS.throws.goesDown(0).sample(time
 /** So many seconds after a shoulder charge has run into him and sent him flying. */
 const runOver = (time: number): Pose => MOVES.reels.aloft.create(-1.5 / STATURE, STRAIGHT_AT_HIM, 0, true).sample(time);
 
-/** One of the two away for a moment, and what the one who waits for him does. */
-const { asks, gait, atThePillar, waits } = MOVES.breather;
-/** How that is shown, with nothing of the fight left in him. */
+/** One of the two away for a moment, as that is shown, with nothing of the fight left in him. */
 const awayFromIt = (pose: Pose) => (way: Facing): Posture => postureFacing(way, 'R', pose, MOVES.guard, 1);
-
-/** Both forearms out in front of him. */
-const CLEAR = { wrist: [0.17, 1.1, 0.34], elbow: [0.5, -0.6, -1], back: [0.95, 0, 0.1] } satisfies Record<string, Vec3>;
-const across = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
-/** The same with his hands clear of his shirt. Down where he has them at the pillar they would take the front of it along on their way there. */
-const handsClear = (pose: Pose): Pose => ({
-  ...pose, wristL: CLEAR.wrist, elbowL: CLEAR.elbow, knucklesL: [0, 0, 1], backL: CLEAR.back,
-  ...freeArmAt(pose, { shoulder: pose.shoulderL, wrist: across(CLEAR.wrist), elbow: across(CLEAR.elbow), back: across(CLEAR.back) }),
-});
 
 /** Partway through his lunging kick. */
 const lunging = (drawn: number): Pose => atFullReach(LUNGING_KICK, LUNGE_TEMPO, drawn);
@@ -157,12 +144,12 @@ export const SHIRT_DRAPES = {
     flyingOff: thrown(BELLY_THROWN.flies),
     rammed: runOver(0.05),
     flungBack: runOver(0.25),
-    handUp: awayFromIt(asks.sample(0.7)),
-    running: awayFromIt(midStride(gait, 'L')),
-    runningOn: awayFromIt(midStride(gait, 'R')),
-    bothHandsDown: awayFromIt(handsClear(atThePillar.does.sample(0.5))),
-    leaningBack: awayFromIt(handsClear(atThePillar.does.sample(2.7))),
-    onHisWatch: awayFromIt(waits.sample(1.1)),
+    handUp: awayFromIt(AWAY_FROM_IT.handUp),
+    running: awayFromIt(AWAY_FROM_IT.running),
+    runningOn: awayFromIt(AWAY_FROM_IT.runningOn),
+    bothHandsDown: awayFromIt(AWAY_FROM_IT.bothHandsDown),
+    leaningBack: awayFromIt(AWAY_FROM_IT.leaningBack),
+    onHisWatch: awayFromIt(AWAY_FROM_IT.onHisWatch),
     kneeUp: KNEE_UP,
     lunging: lunging(LUNGES.hits),
     onBackLeg: ON_BACK_LEG,

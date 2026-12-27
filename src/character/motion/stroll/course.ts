@@ -62,3 +62,6 @@ const between = (spots: readonly Spot[]): Course => (time) => {
 
 /** The same way, turned as few times round as it takes to be nearest to another. */
 const nearest = (way: number, to: number): number => way + 2 * Math.PI * Math.round((to - way) / (2 * Math.PI));
+
+/** From facing one way to facing another, the short way round. */
+export const turnBetween = (from: number, to: number): number => nearest(to - from, 0);

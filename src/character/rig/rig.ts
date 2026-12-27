@@ -157,12 +157,12 @@ export class Rig {
   }
 
   /** His arms go where the posture's `arms` have them, however he stands. In a kick or a fall they stay with his chest instead. */
-  apply({ pose, arms, holds }: Posture): void {
+  apply({ pose, arms, holds, swings }: Posture): void {
     const meant = this.poseShoulders(arms);
     const shoulders = arms === pose ? meant : this.poseShoulders(pose);
     const withChest = outOfStance(arms);
     this.poseGuardingArm(arms, meant, shoulders, withChest);
-    this.poseFreeArm(arms, meant.chest.clone().slerp(shoulders.chest, withChest), holds);
+    this.poseFreeArm(arms, meant.chest.clone().slerp(shoulders.chest, withChest), { holds, swings });
     for (const side of SIDES) this.poseLeg(pose, side);
     if (this.holding.hand === 'R') this.turnRound();
   }
@@ -286,10 +286,10 @@ export class Rig {
   }
 
   /** `chest` is how the pose has his chest turned. */
-  private poseFreeArm(pose: Pose, chest: Quaternion, holds?: Hold): void {
+  private poseFreeArm(pose: Pose, chest: Quaternion, { holds, swings }: Pick<Posture, 'holds' | 'swings'>): void {
     const [raise, forward] = bladeFollowing(pose);
     this.poseShoulder('R', [pose.shoulderR[0] + raise, pose.shoulderR[1] + forward, 0]);
-    const points = pointArm(pose);
+    const points = pointArm(pose, swings);
     for (const direction of Object.values(points)) direction.applyQuaternion(chest);
     if (holds) this.reachForHold(points, holds);
     else this.poseHand('R', this.pointLimb(this.arms.R, points.upper, points.lower, points.hinge), points.knuckles, points.back);
