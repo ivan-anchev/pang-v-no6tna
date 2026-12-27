@@ -211,7 +211,7 @@ export class Animator {
   /** Is shoved off the man he holds, so many metres back, and takes as long over it. */
   beShovedOff(metres: number): void {
     this.forgetAll();
-    this.hands.breakOff(() => this.legs.reel({ ...reelNamed(this.moves.reels, 'shut-heavy', 'standing'), push: metres }, STRAIGHT_AT_HIM, SHOVE));
+    this.hands.breakOff(() => this.legs.reel({ ...reelNamed(this.moves.reels, 'head-heavy', 'standing'), push: metres }, STRAIGHT_AT_HIM, SHOVE));
   }
 
   /** Nothing he was about to do, nor any hurry he was in, outlasts what the other man does to him. */
