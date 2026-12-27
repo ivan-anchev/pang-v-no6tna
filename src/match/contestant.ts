@@ -16,6 +16,9 @@ export type Asked = Exclude<Press, 'special'> | 'special-up' | 'special-ahead' |
 /** A burst one way along the stage, as the camera sees it. */
 export type Dash = 'dash-left' | 'dash-right';
 
+/** Asks for a breather: see `Breather`. */
+export type AsksForBreather = 'breather';
+
 /** What a player holds down. He walks along the stage as the camera sees it. */
 export interface Held {
   walk: Facing | null;
@@ -26,7 +29,7 @@ export interface Held {
 export interface Orders {
   held: Held;
   /** What went down in this step, in the order it did. */
-  presses: readonly (Press | Dash)[];
+  presses: readonly (Press | Dash | AsksForBreather)[];
 }
 
 export const NOTHING: Orders = { held: { walk: null, crouch: false }, presses: [] };
@@ -90,6 +93,8 @@ export interface Contestant extends Combatant, Holdable {
   beShovedOff: (metres: number) => void;
   takePlace: (place: number, facing: Facing) => void;
   press: (press: Asked) => void;
+  /** Lets go of the smoke he is having or is about to have, with nothing gained by it. */
+  dropTrick: () => void;
   steer: (held: Held) => void;
   turnRound: () => void;
   brace: (braced: boolean) => void;

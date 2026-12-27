@@ -27,7 +27,7 @@ export class Overture {
     this.timer.update(now);
     if (!this.standsStill) this.time += Math.min(this.timer.getDelta(), LONGEST_FRAME);
     this.camera.film(towerAt(this.time));
-    this.venue.take(0);
+    this.venue.take({ along: 0 });
   }
 
   end(): void {

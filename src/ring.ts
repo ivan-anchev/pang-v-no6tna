@@ -277,7 +277,7 @@ export class Ring {
     const elapsed = Math.min(this.timer.getDelta(), LONGEST_FRAME);
     if (!this.still) this.goOn(elapsed);
     this.view.follow(elapsed);
-    this.stage.follow(this.view.middle);
+    this.stage.follow({ along: this.view.middle });
     if (this.player) this.hud.showDoing(this.player.figure.doing, this.player.figure.facing);
     this.view.update();
     for (const { fighter } of this.on) fighter.seenFrom(this.view.distanceTo(fighter.figure.place));

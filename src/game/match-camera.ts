@@ -143,6 +143,11 @@ export class MatchCamera {
     this.put(shot);
   }
 
+  /** How it films the fight, or would. */
+  get side(): Shot {
+    return this.ofFight;
+  }
+
   /** From where it is now it sets off back to the fight. */
   leave(): void {
     this.left = this.shown;

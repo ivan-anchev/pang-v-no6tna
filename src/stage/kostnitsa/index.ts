@@ -10,6 +10,7 @@ import { createStones, loadGrain } from './stones';
 import { loadSurroundings } from './surroundings';
 import { STONES, SUN } from './taken';
 import { createUndergrowth } from './undergrowth';
+import { createWetStone } from './wet-stone';
 
 /** How far off the lamp that stands in for the sun is, in metres, and how high up a man it is aimed. */
 const LAMP = { away: 6, chest: 0.95 };
@@ -26,10 +27,11 @@ export const KOSTNITSA: Place = {
   },
   build: async (renderer, key): Promise<Scenery> => {
     const [grain, surroundings] = await Promise.all([loadGrain(), loadSurroundings(renderer)]);
-    const objects = await Promise.all([createFloor(key, grain), ...STONES.map((stones) => createStones(stones, grain)), createPosts()]);
+    const [floor, posts, ...stones] = await Promise.all([createFloor(key, grain), createPosts(), ...STONES.map((each) => createStones(each, grain))]);
+    const water = createWetStone(stones[STONES.findIndex(({ name }) => name === 'monument')]!);
     const people = await createPeople();
     const small = [...(await createBackdrop()), ...createFlags(), createPigeons(), ...(await createUndergrowth(key)), ...people.objects];
-    return { objects: [...objects, ...small], surroundings: () => surroundings, startle: people.startle };
+    return { objects: [floor, ...stones, posts, water.object, ...small], surroundings: () => surroundings, startle: people.startle, wetPillar: water.wet };
   },
   // To the left a block of stone comes up 2.6 m from there, and he takes 1.8 of them, his arms above his head.
   clearBeyond: { left: 0.8, right: 1.6 },
