@@ -49,6 +49,16 @@ export function strolling(gait: Gait, feet: Record<'L' | 'R', Footing>, ground: 
   return { ...held, ...freeArmAt(held, { shoulder: carriage.shoulderL, wrist: free, elbow: across(carriage.elbowL), back: across(carriage.backL) }) };
 }
 
+/** The same with both feet as far apart as they swing all of him, `ahead` the one in front, straight on and on the level. */
+export function midStride(gait: Gait, ahead: 'L' | 'R'): Pose {
+  const { apart, out, heel } = gait.tread;
+  const foot = (side: 'L' | 'R'): Footing => {
+    const [aside, inFront] = [side === 'L' ? 1 : -1, side === ahead];
+    return { print: { along: aside * apart, near: (inFront ? 0.5 : -0.5) * FULL_STRIDE, up: 0, way: aside * out }, up: 0, heel: inFront ? 0 : heel, swung: null };
+  };
+  return strolling(gait, { L: foot('L'), R: foot('R') }, { along: 0, near: 0, up: 0, heading: 0 }, { stature: 1, side: 1 });
+}
+
 type Placed = ReturnType<typeof footAt> & Footing;
 
 /** How far a foot is off the floor on its way, from 0 to 1. */
