@@ -32,6 +32,8 @@ Baking the clothes and running the tests each keep at most 4 processor cores bus
 | `pnpm capture <folder> name="view=face"` | Saves views of the running page as PNGs, using the installed Chrome |
 | `pnpm still` | Takes the picture the page shows while it loads, using the installed Chrome. Run it as the last step whenever the square, its light or the first shot of the title changes |
 | `pnpm pack-human` | Makes the shared naked body from a copy of MakeHuman's files |
+| `pnpm see-through [fighter]` | Dresses the men in what was baked and looks from all round them for skin through cloth, in every move, reaction, fall and scene. It lists what it finds, and fails if there is anything. Run it after every bake; with little memory to spare, with `PANG_V_WORKERS=1` |
+| `pnpm pack-head <fighter>` | Packs the shape of a fighter's head, his private `head.glb`, into `head.pack`. Run it whenever that changes |
 | `pnpm pack-hair <fighter>` | Packs a fighter's private `hair.glb` into the `hair.pack` the page loads, as in `pnpm pack-hair no6tna`, and finds out which hairs show from where. Takes about two minutes. Run it whenever `hair.glb` or `head.glb` changes |
 | `pnpm pack-acting <fighter>` | Packs how a fighter's face moves when he acts, his private `acting.glb`, into `acting.pack`. Run it whenever that or `hair.pack` changes |
 
@@ -157,7 +159,7 @@ A fighter is a `FighterDefinition` in `src/fighters/<name>/index.ts`:
 | Field | What it says |
 |---|---|
 | `name`, `title`, `trick` | What the address and `local-assets/` call him, what the page calls him, and what the button calls his own trick |
-| `partsUrl` | Where to load the geometry baked from his `parts.ts`, which lists every part of him made in code |
+| `partsUrls` | Where to load the geometry baked from his `parts.ts`, which lists every part of him made in code |
 | `createRig` | The shared skeleton with his hands on it, which of them holds something, and how tall he is. `HEIGHT` in his `stature.ts` is one number, upright and barefoot: his legs, trunk and arms follow it, and his head stays as big as it is. Clothes don't have to be draped again for it |
 | `moves` | His `MoveSet`: poses and timings for everything the legs and hands can do. Two specials: `ahead` is a must, and what goes `up` is either one of those or a leap |
 | `body` | The round shapes he is built on, his head among them. They are also where he can be hit |
@@ -325,13 +327,17 @@ Each head is reconstructed from private photos of a real person, so its files st
 
 | File | Contents |
 |---|---|
-| `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and the morphs `aroundStick`, `pursed`, `blink` and `strain`), `teeth`, `gums` and `tear` (the wet line along the lids), and nodes `eyeL` and `eyeR` with a `radius` |
+| `head.glb` | Meshes `skin` (with `uv` and `_surface`: roughness, ambient light, translucency, pore depth; and the morphs `aroundStick`, `pursed`, `blink` and `strain`), `teeth`, `gums` and `tear` (the wet line along the lids), and nodes `eyeL` and `eyeR` with a `radius`. The page never loads it |
+| `head.pack` | The same, a quarter as big, packed by `pnpm pack-head`. The page loads this one |
 | `hair.glb` | Hairs as polylines in `scalp`, `loose`, `beard`, `brows` and either `bun` or `tail` and `frizz`, with `_strand` (width, shade, exposure) per point and `pointsPerStrand` per mesh; `loose` is every hair fine enough to see through: strays, the baby hair along the hairline and round the ears; `beard` and `brows` have the skin's morphs that move them |
 | `hair.pack` | The same hairs, packed for the graphics card by `pnpm pack-hair`, each with the sides of the head it can be seen from, so that the page draws only those that show. The page loads this one |
 | `acting.glb` | How each part of his head goes when he acts, as the morphs `clench`, `wince`, `gasp`, `slack`, `hollow` and `aside` of `skin`, `teeth`, `gums` and `tear`. The page never loads it |
 | `acting.pack` | The same with the hair on his face, packed by `pnpm pack-acting`. The page loads this one |
 | `albedo.jpg` | Skin colour |
-| `relief.png` | Fine skin relief: red and green say how it rises across and down the map, blue how open its pores and lines are, 0.5 where it is level |
+| `relief.png` | Fine skin relief: red and green say how it rises across and down the map, blue how open its pores and lines are, 0.5 where it is level. The page never loads it |
+| `relief.avif` | The same as an AVIF of quality 85 with its colours at full size, a quarter as big. The page loads this one |
+
+A build takes only what the page loads: `head.pack`, `hair.pack`, `acting.pack`, `albedo.jpg` and `relief.avif`, about 23 MB for each man.
 
 They were made on one Mac by fitting a face model to the photos, projecting the photos onto it and growing the hair along what they show. The scripts for that name the private photos, so they are not in the repository either.
 

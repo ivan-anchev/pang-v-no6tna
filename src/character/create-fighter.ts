@@ -1,7 +1,7 @@
 import { Group, Matrix4, Mesh, Object3D, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { Flesh } from './body/flesh';
-import { loadPack } from './build/load-pack';
+import { loadParts } from './build/load-pack';
 import type { Burning, FighterDefinition } from './definition';
 import { Detail } from './detail';
 import type { Facing } from './facing';
@@ -55,7 +55,7 @@ export interface Fighter {
 const CLOSE = 2.4;
 
 export async function createFighter<Parts>(renderer: WebGPURenderer, definition: FighterDefinition<Parts>): Promise<Fighter> {
-  const [parts, likeness] = await Promise.all([loadPack<Parts>(definition.partsUrl), loadLikeness(definition.name)]);
+  const [parts, likeness] = await Promise.all([loadParts<Parts>(definition.partsUrls), loadLikeness(definition.name)]);
   return assemble(renderer, definition, parts, likeness);
 }
 
