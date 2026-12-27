@@ -107,7 +107,6 @@ export class Sound {
     if (!this.playing) return null;
     const { desk, band } = this.playing;
     const take = this.takes.pick(cue.sound);
-    if (!take) return null;
     const side = cue.from === 'speakers' ? 0 : this.sideOf(cue.at);
     const playing = desk.play(take, cue.from, { gain: share(cue.level), pitch: cue.from === 'speakers' ? 1 : cue.pitch * this.anyPitch(), side });
     if (cue.ducks < 0) band.duck(cue.ducks);

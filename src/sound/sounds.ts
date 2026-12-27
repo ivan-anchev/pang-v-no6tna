@@ -5,10 +5,6 @@ export type Man = 'xiao-pang' | 'no6tna';
 /** What a blow lands on, as it sounds: a man is hollow from his chest to his belly. */
 export type Struck = 'face' | 'body' | 'legs' | 'guard';
 
-/** What somebody could call out over the loudspeakers. Nobody has recorded it yet: until a file of that name is in `calls/`, only the bell and the drum are heard. */
-export const CALLS = ['say-round-one', 'say-round-two', 'say-round-three', 'say-fight', 'say-knock-out', 'say-time', 'say-draw'] as const;
-export type Call = (typeof CALLS)[number];
-
 /** How hard a blow sounds. */
 export type Weight = 'light' | 'heavy';
 
