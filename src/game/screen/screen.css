@@ -302,6 +302,7 @@ body[data-screen='opening'] {
 
 .row dd {
   align-self: center;
+  white-space: nowrap;
 }
 
 .row kbd {

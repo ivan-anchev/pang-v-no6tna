@@ -128,7 +128,7 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
     showPlayer: (contender, facing) => {
       relabel(switchPlayer, `Playing ${contender.title}`);
       relabel(pressButtons.trick, contender.trick);
-      relabel(pressButtons['special-up'], contender.specials.up ?? '');
+      relabel(pressButtons['special-up'], contender.specials.up);
       relabel(pressButtons['special-ahead'], contender.specials.ahead);
       for (const way of ['left', 'right'] as const) relabel(holdButtons[way], way === facing ? 'Forward' : 'Back');
     },
