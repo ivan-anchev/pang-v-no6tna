@@ -176,6 +176,8 @@ export class Figure implements Combatant, Holdable, Touchable {
   private landedWith: readonly BodyPart[] | null = null;
   /** The last blow that got to him in this round. */
   taken: Taken | null = null;
+  /** Whether that holds him still: he hasn't moved on since, even if he shrugged it off. */
+  isHeld = false;
   /** The other man, once he has met him, and the throw that one has him in. */
   private other: Holdable | null = null;
   private thrownIn: Throw | null = null;
@@ -275,11 +277,6 @@ export class Figure implements Combatant, Holdable, Touchable {
   backInTheFight(): void {
     this.isDrawn = false;
     [this.posed, this.isPosed] = [false, null];
-  }
-
-  /** Whether a blow holds him now. */
-  get isHeld(): boolean {
-    return this.givesWay !== null;
   }
 
   /** Whether his body is the other man's to move, or his own to show something with: at grips, or acting. */
@@ -657,7 +654,7 @@ export class Figure implements Combatant, Holdable, Touchable {
   }
 
   goDown(by: Throw, nearer: number): void {
-    [this.thrownIn, this.givesWay, this.hurtBy] = [by, null, null];
+    [this.thrownIn, this.givesWay, this.isHeld, this.hurtBy] = [by, null, false, null];
     this.animator.goDown(by, nearer);
     this.hasMoved();
   }
@@ -774,7 +771,7 @@ export class Figure implements Combatant, Holdable, Touchable {
   /** Puts him at an exact moment, where he was put. */
   seek(moment: Moment): void {
     this.animator.seek(moment);
-    [this.givesWay, this.taken, this.overHisOther, this.drivenOn] = [null, null, 0, 0];
+    [this.givesWay, this.taken, this.isHeld, this.overHisOther, this.drivenOn] = [null, null, false, 0, 0];
     this.lungs.clear();
     this.hurtBy = moment.reel ? sufferedIn(moment.reel) : null;
     this.hasMoved();
@@ -783,7 +780,7 @@ export class Figure implements Combatant, Holdable, Touchable {
   advance(seconds: number): void {
     // The fight goes on from how he is in it, even if nobody has had the time yet to stop showing him elsewhere.
     this.acting = null;
-    this.givesWay = null;
+    [this.givesWay, this.isHeld] = [null, false];
     this.animator.advance(seconds);
     this.hurtBy &&= { ...this.hurtBy, ago: this.hurtBy.ago + seconds };
     this.turnsFor = Math.max(0, this.turnsFor - seconds);
@@ -879,9 +876,9 @@ export class Figure implements Combatant, Holdable, Touchable {
 
   take(hit: Hit, effect: Effect): void {
     const { zone, force, height, way } = hit;
-    if (effect.kind === 'shrugs') return this.shrugOff(force, way);
     const onGuard = effect.kind === 'guards';
-    this.taken = { hit, onGuard };
+    [this.taken, this.isHeld] = [{ hit, onGuard }, true];
+    if (effect.kind === 'shrugs') return this.shrugOff(force, way);
     this.givesWay = { from: this.headAt, metres: GIVES_WAY[force] * (onGuard ? GUARDED : 1), onGuard };
     const blow = { zone, force, height, way: this.asHisPosesSee(way) };
     const back = 'sends' in effect ? effect.sends : 'back' in effect ? effect.back : undefined;

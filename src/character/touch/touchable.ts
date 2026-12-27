@@ -32,3 +32,9 @@ export interface Touchable {
   /** What a picture made of his skeleton is gone: it is as he is in the fight. */
   backInTheFight: () => void;
 }
+
+/** All of him that is hard: the hand he strikes with is as thick as its knuckles. */
+export function solidNow({ solid, strikesWith }: Touchable): readonly BodyPart[] {
+  const hand = strikesWith?.find(({ bone }) => bone.startsWith('hand'))?.bone;
+  return hand ? [...solid.filter(({ bone }) => bone !== hand), ...strikesWith!] : solid;
+}

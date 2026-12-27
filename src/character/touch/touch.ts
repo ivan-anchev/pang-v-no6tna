@@ -1,13 +1,12 @@
 import { CORNERS, across, type Corner, type Pair } from '../../fight/presence';
-import type { BodyPart } from '../body/body-part';
 import type { BodyBone, Side } from '../rig/skeleton';
 import { closeParts, takeApart, type Close, type Yielding } from './apart';
 import { TouchedBody, type Trunk } from './body';
 import { keepInSight } from './in-sight';
-import { asFarAsItGot, broughtBy, foresee, gapOf, placeOf, type Coming, type Landing } from './landing';
+import { asFarAsItGot, broughtBy, foresee, gapOf, isOnIt, placeOf, type Coming, type Landing } from './landing';
 import { bring, keepOn, letGo, type Both, type Off } from './reach';
 import { SNAPS, snap } from './snap';
-import type { Taken, Touchable } from './touchable';
+import { solidNow, type Taken, type Touchable } from './touchable';
 
 /*
  * What the fight knows of two men is where each would be if the other weren't there. For a picture they are brought together: a blow to the
@@ -54,12 +53,6 @@ interface Landed {
   letGoFor: number;
   /** How far off the fight's own pose that has them. */
   off: Off;
-}
-
-/** All of him that is hard: the hand he strikes with is as thick as its knuckles. */
-function solidNow({ solid, strikesWith }: Touchable): readonly BodyPart[] {
-  const hand = strikesWith?.find(({ bone }) => bone.startsWith('hand'))?.bone;
-  return hand ? [...solid.filter(({ bone }) => bone !== hand), ...strikesWith!] : solid;
 }
 
 const LEG = /^(thigh|shin|foot|toes)/;
@@ -161,7 +154,7 @@ export class Touch {
   private landsNow({ hit, onGuard }: Taken): Landed | null {
     const now = { hit, onGuard, left: 0 };
     const coming = this.coming[hit.by];
-    const landing = coming?.onGuard === onGuard && this.getsThere(coming) ? { ...coming, ...now } : this.meeting(now);
+    const landing = coming?.onGuard === onGuard && isOnIt(coming, this.men) && this.getsThere(coming) ? { ...coming, ...now } : this.meeting(now);
     return landing && { landing, since: 0, letGoFor: 0, off: { blow: landing.short, arm: landing.arm?.short ?? landing.short } };
   }
 
@@ -179,7 +172,7 @@ export class Touch {
   }
 
   private whereItGot(landed: Landed | null): Landed | null {
-    if (!landed || landed.letGoFor > 0 || landed.since < IS_STUCK.after || !this.men[landed.landing.hit.by].strikesWith) return landed;
+    if (!landed || landed.letGoFor > 0 || landed.since < IS_STUCK.after || !isOnIt(landed.landing, this.men)) return landed;
     const { bodies } = this.both;
     return gapOf(landed.landing, bodies).length() > IS_STUCK.by ? { ...landed, landing: asFarAsItGot(landed.landing, this.men, bodies) } : landed;
   }
@@ -252,7 +245,7 @@ export class Touch {
     const { bodies } = this.both;
     const trunks = this.trunksNow();
     for (let round = 0; round < CLOSES_IN; round++) {
-      const apart = this.landed.filter((on) => on?.since === 0 && this.men[on.landing.hit.by].strikesWith).map((on) => asFarAsItGot(on!.landing, this.men, bodies)).filter((landing) => gapOf(landing, bodies).length() > IS_STUCK.by);
+      const apart = this.landed.filter((on) => on?.since === 0 && isOnIt(on.landing, this.men)).map((on) => asFarAsItGot(on!.landing, this.men, bodies)).filter((landing) => gapOf(landing, bodies).length() > IS_STUCK.by);
       if (apart.length === 0) return;
       for (const landing of apart) keepOn(this.both, landing, trunks);
       this.untangle();
