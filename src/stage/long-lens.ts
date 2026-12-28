@@ -1,6 +1,7 @@
 import type { Node, NodeBuilder, TextureNode } from 'three/webgpu';
 import { Fn, If, Loop, float, mix, rtt, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
 import { GOLDEN } from './disc';
+import { blended } from './film';
 import { grid } from './grid';
 
 /** How far from its middle a point behind the men spreads, for each metre and over the difference in one over the distance: the lens is this open. As a share of the picture's height, as are the others. */
@@ -16,7 +17,7 @@ const TILE = 4;
 
 /**
  * Lets go of what is far behind, as a long lens does: everything up to `sharpUpTo` metres off is sharp, and from there on ever softer.
- * `soften` does it for solid things in a picture of them, and leaves whatever is nearer as it is, up to its edges. A backdrop that
+ * `soften` does it for solid things in a picture of them as `toBlend` has it, gives back light, and leaves whatever is nearer as it is, up to its edges. A backdrop that
  * knows better than the picture how far off everything in it is does it by itself, with `spreadIn`.
  */
 export class LongLens {
@@ -31,14 +32,15 @@ export class LongLens {
       const away = awayAt(spot).toVar();
       return { spread: this.spread(away), isBackdrop: step(BACKDROP, away) };
     };
+    const lightAt = (spot: Node<'vec2'>) => blended(sharp.sample(spot).rgb);
     return Fn(() => {
-      const middle = sharp.sample(uv()).toVar();
+      const middle = lightAt(uv()).toVar();
       const own = at(uv());
       const far = own.spread.toVar();
       // Where there is nothing but backdrop it is soft enough already.
       If(far.greaterThan(SHARP / 4).and(own.isBackdrop.lessThan(1).or(isNearSoft())), () => {
         const size = vec2(textureSize(sharp, 0));
-        const total = vec4(middle.rgb, 1).toVar();
+        const total = vec4(middle, 1).toVar();
         const solids = own.isBackdrop.oneMinus().toVar();
         Loop(TAPS, ({ i }: { i: Node<'int'> }) => {
           const share = float(i).add(0.7).div(TAPS).sqrt();
@@ -47,14 +49,14 @@ export class LongLens {
           const there = at(spot);
           // Light from something sharp stays where it is.
           const counts = step(share.mul(far).mul(0.6), there.spread).toVar();
-          total.addAssign(vec4(sharp.sample(spot).rgb, 1).mul(counts));
+          total.addAssign(vec4(lightAt(spot), 1).mul(counts));
           solids.addAssign(counts.mul(there.isBackdrop.oneMinus()));
         });
         // Next to something sharp a pixel has some of its colour, which is what makes the edge of that smooth.
         const besideSharp = total.a.sub(1).div(TAPS).oneMinus().mul(2).min(1);
-        middle.rgb.assign(mix(middle.rgb, total.rgb.div(total.a), besideSharp.oneMinus().mul(solids.min(1))));
+        middle.assign(mix(middle, total.rgb.div(total.a), besideSharp.oneMinus().mul(solids.min(1))));
       });
-      return middle;
+      return vec4(middle, 1);
     })();
   }
 

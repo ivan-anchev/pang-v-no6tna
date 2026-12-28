@@ -6,6 +6,7 @@ import {
 import { haltonSequence } from 'three/addons/math/Halton.js';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
 import { Reprojection } from 'three/addons/utils/Reprojection.js';
+import { toBlend } from './film';
 
 /** How far apart in depth neighbours have to be to make an edge, as the graphics card keeps depth. */
 const EDGE = 0.001;
@@ -72,7 +73,7 @@ export class Settled extends Node<'vec4'> {
     return target;
   });
   private readonly old: TextureNode<'vec4'> = texture(this.targets[1]!.texture);
-  /** The picture so far. */
+  /** The picture so far, as `toBlend` has it: the edge of dark hair in front of the sky would be violet if light itself were averaged. */
   readonly picture: TextureNode = new SettledTexture(this.targets[0]!.texture, this);
   private readonly settling = new NodeMaterial();
   private readonly starting = new NodeMaterial();
@@ -112,7 +113,7 @@ export class Settled extends Node<'vec4'> {
     OnBeforeRenderPipeline(() => this.shake());
     OnAfterRenderPipeline(() => this.holdStill());
     this.settling.fragmentNode = Fn(() => this.settle())();
-    this.starting.fragmentNode = vec4(picture.sample(uv()).rgb, 0);
+    this.starting.fragmentNode = vec4(toBlend(picture.sample(uv()).rgb.max(0)), 0);
     this.carrying.fragmentNode = Fn(() => this.carried())();
     return this.picture;
   }
@@ -258,7 +259,7 @@ export class Settled extends Node<'vec4'> {
       const apart = at.sub(tap.add(this.jitter).add(0.5)).toConst();
       const away = apart.mul(finer);
       const weight = lanczos(away.dot(away)).toConst();
-      const seen = safeHalfFloat(picture.load(ivec2(tap.clamp(vec2(0), size.sub(1))))).toConst();
+      const seen = vec4(toBlend(safeHalfFloat(picture.load(ivec2(tap.clamp(vec2(0), size.sub(1))))).rgb.max(0)), 1).toConst();
       sum.addAssign(seen.mul(weight));
       weights.addAssign(weight);
       // Only what is as far off counts for the guess. Else it would take on the colour of whatever has just moved off it.

@@ -8,6 +8,9 @@ export const TRACE = 3;
 /** Hairs and fibres that are so fine that they are see-through are on this layer too. No trace could stand in for them: they only ever take up part of a pixel. */
 export const STRANDS = 4;
 
+/** Whether a camera sees nothing but those. */
+export const seesOnlyStrands = ({ layers }: Camera): boolean => layers.mask === 1 << STRANDS;
+
 /** What that pass tells the materials in it. */
 export const COLOURLESS = { isColourless: true };
 

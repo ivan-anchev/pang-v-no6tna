@@ -1,6 +1,6 @@
 import { BufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, PerspectiveCamera, Sphere, Vector2, Vector3, type Camera } from 'three';
 import type { Vec3 } from '../../geometry/sdf';
-import { STRANDS } from '../../stage/traces';
+import { STRANDS, seesOnlyStrands } from '../../stage/traces';
 import { createHairMaterial, shareDrawn, type HairLook, type HairOnFace } from '../materials/hair';
 import { viewOf } from '../view';
 import { InView } from './in-view';
@@ -11,6 +11,8 @@ import { Polylines } from './polyline';
 const PIXELS_PER_BEND = 8;
 /** However much more often one bends to look round, it isn't more often than this: from afar nobody can see that it is round. */
 const FEWEST_PIXELS = 3;
+/** By themselves, for a picture with a blur behind them, hairs are drawn once more, and bend this many times less often: next to a blur that doesn't show, and it saves a third of the time. */
+const COARSER = 2;
 
 /** Draws one region of hair: every hair an instance of the same strip, bent into shape on the graphics card. `swept` is for hair that grows on his face, and `density` can be changed at any time to draw only a share of the hairs. */
 export function createHair(packed: PackedStrands, swept: SweptStrands | undefined, look: HairLook, face: HairOnFace, density: Readonly<{ share: number }>): Mesh {
@@ -41,7 +43,8 @@ export function createHair(packed: PackedStrands, swept: SweptStrands | undefine
     const zoom = pixelsPerCentimetre(mesh, camera, renderer.getDrawingBufferSize(pixels).y);
     inView.lookFrom(wayTo(camera, mesh, reaches));
     geometry.instanceCount = inView.among(strandCount * shareDrawn(look, typical.width * zoom) * density.share);
-    const bends = (typical.length * zoom) / Math.max(PIXELS_PER_BEND / (look.curl ?? 1), FEWEST_PIXELS);
+    const pixelsPerBend = Math.max(PIXELS_PER_BEND / (look.curl ?? 1), FEWEST_PIXELS) * (seesOnlyStrands(camera) ? COARSER : 1);
+    const bends = (typical.length * zoom) / pixelsPerBend;
     const strip = strips.findLast(({ indices }) => indices.length / 6 >= bends) ?? strips[0]!;
     geometry.setDrawRange(strip.start, strip.indices.length);
   };
