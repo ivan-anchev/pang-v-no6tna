@@ -16,7 +16,8 @@ export interface Move {
   duration: number;
   /** Metres further forward he stands when it is over. */
   travel: number;
-  sample: (time: number) => Pose;
+  /** `isCramped` is how it looks with the other man too near for it, if there is such a look to it. */
+  sample: (time: number, isCramped?: boolean) => Pose;
 }
 
 interface ChannelKey {

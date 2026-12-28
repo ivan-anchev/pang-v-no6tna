@@ -143,6 +143,8 @@ const CATCHES = { within: 0.05, aimsWithin: 0.2 };
 const SHOVED_OFF = 0.06;
 /** How long he takes at the least to be seen going in with his other shoulder, or with none again, in seconds. */
 const SHOULDERS_TAKE = 0.16;
+/** A kick at head height that lands with his knee still bent further than this, in radians, gets the other man with the shin: he was too near for the leg to open. A head is up out of its way, and what is under that is right in front of it. A picture has a knee instead if that is known within so many seconds of setting out, as the leg comes up, and gives up on one within so many. It takes so long to pass from the one to the other. */
+const CRAMPED = { atHisHead: 1.45, underIt: 1.1, knownBy: 0.15, givenUpBy: 0.12, takes: 0.09 };
 const CLOTH = { gathers: 0.06, comesOut: 0.1 };
 
 /** How long he remembers what was pressed too early, in seconds. */
@@ -203,6 +205,9 @@ export class Figure implements Combatant, Holdable, Touchable {
   private overHisOther = 0;
   /** How far a picture has him further on in a blow than he is, in seconds: his knee doesn't hang still where it lands. */
   private drivenOn = 0;
+  /** Whether a picture has his kick as a knee, as he has no room for the leg to open, and how far it has got with that, from 0 to 1. */
+  private isCramped = false;
+  private cramped = 0;
   /** How he is posed, for as long. */
   private isPosed: Pose | null = null;
 
@@ -219,7 +224,7 @@ export class Figure implements Combatant, Holdable, Touchable {
   startOver(): void {
     [this.animator, this.lungs] = [new Animator(this.moves), new Lungs()];
     [this.hurtBy, this.givesWay, this.hasYetToReach, this.other, this.thrownIn, this.shruggedOffIn, this.acting] = [null, null, false, null, null, null, null];
-    [this.landedWith, this.taken, this.foresees, this.overHisOther, this.drivenOn] = [null, null, 0, 0, 0];
+    [this.landedWith, this.taken, this.foresees, this.overHisOther, this.drivenOn, this.isCramped, this.cramped] = [null, null, 0, 0, 0, false, 0];
     this.backInTheFight();
     this.takePlace(0, LEADING_FOOT.right === this.skeleton.guards ? 'right' : 'left');
   }
@@ -288,6 +293,7 @@ export class Figure implements Combatant, Holdable, Touchable {
   get strikesWith(): readonly BodyPart[] | null {
     if (!this.striking) return this.landedWith;
     const { guards } = this.skeleton;
+    if (this.isCramped && this.kicksHigh) return limbOf('knee', this.body, this.faces, guards).parts;
     return this.striking.with === 'shoulder' && hidesHisHead(this.faces, guards) ? limbOf('shoulder', this.body, this.faces, across(guards)).parts : this.striking.parts;
   }
 
@@ -296,6 +302,35 @@ export class Figure implements Combatant, Holdable, Touchable {
     const goesIn = this.animator.special?.strikesWith === 'shoulder' && hidesHisHead(this.faces, this.skeleton.guards);
     const furthest = seconds / SHOULDERS_TAKE;
     return this.overHisOther + clamp((goesIn ? goesInWith(this.pose) : 0) - this.overHisOther, -furthest, furthest);
+  }
+
+  /** Has a picture show a kick of his at head height as a knee if the leg has no room to open where it lands. */
+  makesDoWithHisKnee(lands: { hit: Hit; left: number } | null, seconds: number): void {
+    const { thrown } = this;
+    if (thrown && !thrown.landed && thrown.time <= (this.isCramped ? CRAMPED.givenUpBy : CRAMPED.knownBy)) this.isCramped = this.kicksHigh && lands !== null && this.hasNoRoom(lands);
+    this.cramped = this.crampedIn(seconds);
+  }
+
+  private hasNoRoom({ hit: { zone }, left }: { hit: Hit; left: number }): boolean {
+    return this.foreseen(left, () => this.kneeBend) > (zone === 'head' ? CRAMPED.atHisHead : CRAMPED.underIt);
+  }
+
+  private crampedIn(seconds: number): number {
+    const goes = seconds / CRAMPED.takes;
+    return clamp(this.isCramped ? 1 : 0, this.cramped - goes, this.cramped + goes);
+  }
+
+  /** Whether he is on a kick at head height with both feet to stand on. */
+  private get kicksHigh(): boolean {
+    const { hands, stance } = this.animator.underway;
+    return hands === 'heavy' && stance === 'standing' && this.moves.strikesWith.heavy === 'leg';
+  }
+
+  /** How far the leg he kicks with is bent, in radians. */
+  private get kneeBend(): number {
+    const side = across(LEADING_FOOT[this.faces]);
+    const [hip, knee, ankle] = ([`thigh${side}`, `shin${side}`, `foot${side}`] as const).map((bone) => new Vector3().setFromMatrixPosition(this.rig.placement(bone)));
+    return knee!.clone().sub(hip!).angleTo(ankle!.sub(knee!));
   }
 
   /** Where he can be hit in that place, in the bind pose. */
@@ -423,7 +458,7 @@ export class Figure implements Combatant, Holdable, Touchable {
   }
 
   get pose(): Pose {
-    this.isPosed ??= this.acting?.pose ?? this.animator.pose(this.foresees + (this.isDrawn && this.isKneeing ? this.drivenOn : 0));
+    this.isPosed ??= this.acting?.pose ?? this.animator.pose(this.foresees + (this.isDrawn && this.isKneeing ? this.drivenOn : 0), this.isDrawn ? this.crampedIn(this.foresees) : 0);
     return this.isPosed;
   }
 
@@ -771,7 +806,7 @@ export class Figure implements Combatant, Holdable, Touchable {
   /** Puts him at an exact moment, where he was put. */
   seek(moment: Moment): void {
     this.animator.seek(moment);
-    [this.givesWay, this.taken, this.isHeld, this.overHisOther, this.drivenOn] = [null, null, false, 0, 0];
+    [this.givesWay, this.taken, this.isHeld, this.overHisOther, this.drivenOn, this.isCramped, this.cramped] = [null, null, false, 0, 0, false, 0];
     this.lungs.clear();
     this.hurtBy = moment.reel ? sufferedIn(moment.reel) : null;
     this.hasMoved();

@@ -29,6 +29,8 @@ export interface Touchable {
   /** His skeleton, as he is posed, and what takes that to the stage. */
   readonly rig: Rig;
   readonly toStage: Matrix4;
+  /** Has a picture show a kick of his as a knee if the leg has no room to open where it `lands`, in `left` seconds. Asked once a picture, `seconds` after the last. */
+  makesDoWithHisKnee: (lands: { hit: Hit; left: number } | null, seconds: number) => void;
   /** Has his skeleton as a picture shows him, until he is `backInTheFight`. */
   forThePicture: () => void;
   /** What a picture made of his skeleton is gone: it is as he is in the fight. */
