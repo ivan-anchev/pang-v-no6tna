@@ -3,7 +3,8 @@ import { CORNERS, type Corner, type Pair } from '../../fight/presence';
 import type { Contestant } from '../../match/contestant';
 import type { Happening } from '../../match/happenings';
 import { Witness } from '../../match/witness';
-import type { Shot } from '../shot';
+import type { Take } from '../../stage/place';
+import { takeOf, type Shot } from '../shot';
 import { ALONE, BOTH, OPENING, type Cut } from './cuts';
 
 /** How long goes by between two cuts that nobody sees, in seconds: enough for whoever had his guard up to let his hands sink. */
@@ -16,6 +17,7 @@ export class TitleFilm {
   readonly happenings: Happening[] = [];
   private witnesses: Pair<Witness>;
   private cut: Cut = BOTH;
+  private filmed: Take;
   /** The cuts that are still to come. */
   private next: readonly Cut[] = [];
   /** Seconds into the cut, and into all of it. */
@@ -25,6 +27,7 @@ export class TitleFilm {
   /** `settle` puts everything they wear where they have just been put. */
   constructor(readonly men: Pair<Contestant>, private readonly settle: () => void) {
     this.witnesses = this.watched();
+    this.filmed = this.takeNow();
   }
 
   /** From the top, or from so many seconds into it. */
@@ -66,8 +69,16 @@ export class TitleFilm {
 
   /** What the camera sees now. */
   get shot(): Shot {
-    const lips = this.men.map((man) => man.whereIs('lips')) as [Vec3, Vec3];
-    return this.cut.shot(this.time, lips);
+    return this.cut.shot(this.time, this.lips);
+  }
+
+  /** From where all of the cut that is on is filmed, and who is in it. */
+  get take(): Take {
+    return this.filmed;
+  }
+
+  private get lips(): Pair<Vec3> {
+    return [this.men[0].whereIs('lips'), this.men[1].whereIs('lips')];
   }
 
   /** What the light has to be on, in metres along the stage. */
@@ -87,7 +98,14 @@ export class TitleFilm {
       if (cut.smokes === corner) man.end('won');
     }
     this.witnesses = this.watched();
+    this.filmed = this.takeNow();
     this.settle();
+  }
+
+  private takeNow(): Take {
+    const { shot, lasts, places } = this.cut;
+    const lips = this.lips;
+    return takeOf((time) => shot(time, lips), lasts, places);
   }
 
   private watched(): Pair<Witness> {
