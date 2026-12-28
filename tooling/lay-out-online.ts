@@ -15,13 +15,18 @@ const [BUILT, LAID_OUT] = [join(PROJECT, 'dist'), join(PROJECT, 'dist-online')];
 const LARGEST = 25 * 2 ** 20;
 
 /** What may go online, by its path. */
-const PAGE = ['index.html', 'build.txt', 'robots.txt', '_headers'];
+const PAGE = ['index.html', 'build.txt', 'robots.txt', '_headers', 'licences.txt'];
 const MADE_FOR_IT = /^assets\/[\w.-]+-[\w-]{8}\.(js|css|woff2|avif|webp|bin|flac|ogg|parts)$/;
 const OF_A_HEAD = new RegExp(`^assets/(${FIGHTERS.join('|')})-(head|hair|acting|albedo|relief)-[\\w-]{8}\\.(pack|jpg|avif)$`);
 
+/** What an account is called on computers that are nobody's in particular, such as a server's. These words are in any code. */
+const NOBODYS_NAMES = ['admin', 'node', 'root', 'runner', 'ubuntu', 'user'];
+const { username } = userInfo();
+const WHOEVER_BUILT_IT: readonly [string, string][] = NOBODYS_NAMES.includes(username) ? [] : [[username, 'the name of whoever built it']];
+
 /** What none of them may say: where they were made and by whom, and anything a camera or an editor writes down about a picture. */
 const NEVER: readonly [string, string][] = [
-  [homedir(), 'a path of this computer'], [`${sep}Users${sep}`, 'a path of some computer'], [userInfo().username, 'the name of whoever built it'],
+  [homedir(), 'a path of this computer'], [`${sep}Users${sep}`, 'a path of some computer'], ...WHOEVER_BUILT_IT,
   ['sourceMappingURL=', 'a source map'], ['Exif\0\0', 'what a camera noted down'], ['http://ns.adobe.com/xap', 'what an editor noted down'],
 ];
 
