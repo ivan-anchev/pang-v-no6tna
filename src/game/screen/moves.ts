@@ -22,10 +22,10 @@ function keysOf(title: string, sets: Pair<KeyMap>, men: Pair<Contender>): HTMLEl
     return element('div', 'row', element('dt', '', caps(one), ...(sameKeys(one, other) ? [] : [caps(other)])), element('dd', '', label));
   };
   return element('div', 'player', element('h2', '', title),
-    element('dl', '', row('Walk', ({ walk }) => [walk.left, walk.right]), row('Dash', ({ walk }) => [walk.right, walk.right]), row('Jump', ({ press }) => [press.jump]), row('Crouch', ({ crouch }) => [crouch])),
+    element('dl', '', row('Walk', ({ walk }) => [walk.left, walk.right]), row('Dash', ({ walk }) => [walk.right, walk.right]), row('Jump', ({ press }) => [press.jump]), row('Crouch', ({ crouch }) => [crouch]),
+      row('Smoke, powers up the next blow', ({ press }) => [press.trick])),
     element('dl', '', row('Light', ({ press }) => [press.light]), row('Heavy', ({ press }) => [press.heavy]), row('Throw, or break his', ({ press }) => [press.light, press.heavy]),
-      row(calledBy(men, ({ specials }) => specials.up), ({ press }) => [press.special]), row(calledBy(men, ({ specials }) => specials.ahead), ({ walk, press }, { faces }) => [walk[faces], press.special]),
-      row('Smoke, powers up the next blow', ({ press }) => [press.trick])));
+      row(calledBy(men, ({ specials }) => specials.up), ({ press }) => [press.special]), row(calledBy(men, ({ specials }) => specials.ahead), ({ walk, press }, { faces }) => [walk[faces], press.special])));
 }
 
 const sameKeys = (one: readonly string[], other: readonly string[]): boolean => one.join() === other.join();
