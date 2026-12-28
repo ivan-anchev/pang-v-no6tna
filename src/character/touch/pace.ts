@@ -16,7 +16,7 @@ const HURRIES = { by: 2.4, hips: 6.9 };
 /** An arm that hangs loose can be swept along at least so fast by whatever of the other man runs into it, in metres a second. */
 const SWEPT_ALONG = 1.4;
 /** A limb goes at least this much faster than where it hangs on his trunk, or it would never get anywhere of itself, in metres a second. */
-const GETS_ALONG = 1;
+const GETS_ALONG = 0.7;
 /** How long what has gone fast takes to have lost most of that, in seconds. */
 const SLOWS_DOWN = 0.12;
 /** How finely it is looked for how much of a change that leaves, in halvings. */
