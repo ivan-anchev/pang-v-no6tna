@@ -206,7 +206,7 @@ body[data-screen='opening'] {
 
 /* Who to play, one man under the other. */
 .action.man {
-  font-size: calc(104 * var(--u));
+  font-size: calc(90 * var(--u));
   font-style: italic;
   font-weight: 900;
 }
@@ -289,7 +289,7 @@ body[data-screen='opening'] {
   flex-wrap: wrap;
   gap: calc(18 * var(--u)) calc(70 * var(--u));
   margin-top: auto;
-  max-width: calc(760 * var(--u));
+  max-width: calc(820 * var(--u));
 }
 
 .player {

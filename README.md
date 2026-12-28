@@ -46,17 +46,17 @@ The heads come from private files that are not in this repository. Without a fig
 
 The page opens on a short film of the square and both men, and any key, click or button cuts to the choices; left alone for 50 seconds, it plays again. Pick whom to play against and then your man, with the arrows and `Enter`, the mouse, or a gamepad. How strong the computer is can be set below the men.
 
-| | Player one | Player two | Gamepad |
-|---|---|---|---|
-| Walk | `A` `D` | `←` `→` | Stick or cross |
-| Dash | `A` `A` or `D` `D`, quickly | `←` `←` or `→` `→` | The same way twice |
-| Jump, crouch | `W`, `S` | `↑`, `↓` | Stick, cross, or the bottom button to jump |
-| Light, heavy | `F`, `G` | `K`, `L` | Left, top button |
-| Throw, or break his | `F` `G` together | `K` `L` together | Left and top together |
-| Smoke, powers up the next blow | `H` | `;` | Right button |
-| His special: up, or in with forward held | `T` | `O` | Shoulder buttons |
+| | Alone | Two at one keyboard: player one | Player two | Gamepad |
+|---|---|---|---|---|
+| Walk | `A` `D` or `←` `→` | `A` `D` | `←` `→` | Stick or cross |
+| Dash | The same way twice, quickly | `A` `A` or `D` `D` | `←` `←` or `→` `→` | The same way twice |
+| Jump, crouch | `W`, `S` or `↑`, `↓` | `W`, `S` | `↑`, `↓` | Stick, cross, or the bottom button to jump |
+| Light, heavy | `J`, `K` | `F`, `G` | `J`, `K` | Left, top button |
+| Throw, or break his | `J` `K` together | `F` `G` together | `J` `K` together | Left and top together |
+| Smoke, powers up the next blow | `L` | `H` | `L` | Right button |
+| His special: up, or in with forward held | `I` | `T` | `I` | Shoulder buttons |
 
-Keys go by where they are on the keyboard, whatever is printed on them. A player who is alone has both halves of the keyboard. `Escape` or Start pauses, and so does hiding the tab, but not online: there the fight goes on behind the menu. `M` turns the sound off and on, and how loud the effects and the music are is set while paused. The browser keeps both for the next visit.
+Keys go by where they are on the keyboard, whatever is printed on them. Player one's `F` `G` `H` `T` work for somebody alone as well. `Escape` or Start pauses, and so does hiding the tab, but not online: there the fight goes on behind the menu. `M` turns the sound off and on, and how loud the effects and the music are is set while paused. The browser keeps both for the next visit.
 
 - **Health.** Each starts a round with 100. A light takes 4, or 3 out of a crouch, the front foot of Xiao Pang's leap 8 and a heavy 12, as do all the other specials. A heavy to the head takes two fifths more, unless it comes from below. Xiao Pang's weight makes his heavies do 15% more and has him take a tenth less of every blow, for being the slower one.
 - **Guarding.** Hold away from the other man and he shuts his guard when a blow is on its way. On his feet he stops high blows and those out of the air, crouching he stops high and low ones. No6tna's sweep has to be guarded in a crouch, and Xiao Pang's uppercut out of one is stopped by either guard. Both put whoever they hit on the floor, and leave their owner wide open when they are guarded: whoever stopped one is free a third of a second before him. A guarded light costs nothing, a guarded leap 1 and a guarded heavy 2, but a guarded blow never finishes anybody. With nothing coming, he just walks back. The guard is shut before the blow gets there, the blow lands on his forearms and fists, sounds duller, leaves no mark, and knocks him back a short step.

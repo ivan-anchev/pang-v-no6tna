@@ -3,7 +3,8 @@ import { CORNERS } from '../../fight/presence';
 import { Person } from './controls';
 import { Pad, type PadState } from './gamepad';
 import { Keyboard } from './keyboard';
-import { BREATHER_KEYS, PLAYER_KEYS } from './keys';
+import { BREATHER_KEYS, KEYS_ALONE, PLAYER_KEYS } from './keys';
+import { Players } from './players';
 
 const [ONE, TWO] = PLAYER_KEYS;
 
@@ -229,10 +230,48 @@ describe('a gamepad', () => {
   });
 });
 
-it('someone alone can use whatever is in front of him', () => {
-  const keyboards = [new Keyboard(ONE), new Keyboard(TWO)] as const;
-  const alone = new Person(keyboards);
-  keyboards[0].hear('keydown', ONE.press.light, 0);
-  keyboards[1].hear('keydown', TWO.walk.left, 0);
-  expect(alone.next()).toEqual({ held: { walk: 'left', crouch: false }, presses: ['light'] });
+describe('somebody alone', () => {
+  const sitDown = () => {
+    const players = new Players(() => []);
+    let clock = 0;
+    const hear = (type: 'keydown' | 'keyup', code: string) => {
+      clock += 50;
+      players.hear({ type, code, timeStamp: clock, repeat: false, metaKey: false, ctrlKey: false, altKey: false });
+    };
+    return { me: players.anybody, down: (...codes: string[]) => codes.forEach((code) => hear('keydown', code)), tap: (...codes: string[]) => codes.forEach((code) => (hear('keydown', code), hear('keyup', code))) };
+  };
+
+  describe.each([['WASD', KEYS_ALONE[0]], ['the arrows', KEYS_ALONE[1]]] as const)('who walks with %s', (_, { walk, crouch, press }) => {
+    it.each(['light', 'heavy', 'trick', 'special', 'jump'] as const)('has %s with it, going either way or down', (what) => {
+      for (const way of ['left', 'right'] as const) {
+        const { me, down } = sitDown();
+        down(walk[way], crouch, press[what]);
+        expect(me.next()).toEqual({ held: { walk: way, crouch: true }, presses: [what] });
+      }
+    });
+
+    it('throws with light and heavy', () => {
+      const { me, down } = sitDown();
+      down(press.light, press.heavy);
+      expect(me.next().presses).toEqual(['light', 'heavy']);
+    });
+
+    it('strikes out of a dash', () => {
+      const { me, tap } = sitDown();
+      tap(walk.right, walk.right, press.heavy);
+      expect(me.next().presses).toEqual(['dash-right', 'heavy']);
+    });
+  });
+
+  it('strikes with J, K, L and I, and with player one\'s keys too', () => {
+    const { me, tap } = sitDown();
+    tap('KeyJ', 'KeyK', 'KeyL', 'KeyI', ONE.press.light, ONE.press.heavy, ONE.press.trick, ONE.press.special);
+    expect(me.next().presses).toEqual(['light', 'heavy', 'trick', 'special', 'light', 'heavy', 'trick', 'special']);
+  });
+
+  it.each(PLAYER_KEYS.map(({ press }) => press.trick))('asks for a breather with %s', (smoke) => {
+    const { me, down } = sitDown();
+    down('Digit4', 'KeyP', smoke);
+    expect(me.next().presses).toEqual(['trick', 'breather']);
+  });
 });

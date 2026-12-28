@@ -4,7 +4,7 @@ import { no6tna, xiaoPang } from '../../fighters/men';
 import { Match } from '../../match/match';
 import { READY, STEP } from '../../match/rules';
 import type { PadState } from './gamepad';
-import { PLAYER_KEYS } from './keys';
+import { KEYS_ALONE, PLAYER_KEYS } from './keys';
 import { Players, type KeyNews } from './players';
 
 const [{ walk, press }] = PLAYER_KEYS;
@@ -12,10 +12,10 @@ const [{ walk, press }] = PLAYER_KEYS;
 const STEPS = Math.round(1 / 60 / STEP);
 const NO_PAD: PadState = { axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
 
-/** Two people in front of a real match, picture by picture, as the page has it. The first plays Xiao Pang. */
-function sitDown(pads: (PadState | null)[] = []) {
+/** Two people in front of a real match, or one `against` the computer, picture by picture, as the page has it. The first plays Xiao Pang. */
+function sitDown(pads: (PadState | null)[] = [], against: 'here' | 'computer' = 'here') {
   const players = new Players(() => pads);
-  const match = new Match([xiaoPang, no6tna], players.sitDown({ against: 'here', strength: 'medium', plays: 0 }), FLOOR);
+  const match = new Match([xiaoPang, no6tna], players.sitDown({ against, strength: 'easy', plays: 0 }), FLOOR);
   let clock = 0;
   const hear = (type: 'keydown' | 'keyup', code: string, how: Partial<KeyNews> = {}) => players.hear({ type, code, timeStamp: clock, repeat: false, metaKey: false, ctrlKey: false, altKey: false, ...how });
   /** Lets pictures go by, for a match that goes on or stands still. */
@@ -103,6 +103,33 @@ describe('what is pressed while nobody takes orders', () => {
     while (!match.takesOrders) pass(1 / 60);
     pass(0.1);
     expect(did()).toEqual(NOTHING_DONE);
+  });
+});
+
+describe.each([['WASD', KEYS_ALONE[0]], ['the arrows', KEYS_ALONE[1]]] as const)('somebody alone who walks with %s', (_, { walk: goes, press: does }) => {
+  /** What he is seen to do within a third of a second. */
+  const doing = (play: (sat: ReturnType<typeof sitDown>) => void) => {
+    const sat = sitDown([], 'computer');
+    until(sat.match, () => sat.match.takesOrders, 5);
+    play(sat);
+    const seen = new Set<string>();
+    for (let i = 0; i < 20; i++) (sat.pass(1 / 60), seen.add(sat.did().legs), seen.add(sat.did().hands));
+    return [...seen];
+  };
+
+  it('has his other special with forward held', () => {
+    expect(doing(({ hear }) => (hear('keydown', goes.right), hear('keydown', does.special)))).toContain('special-ahead');
+    expect(doing(({ hear }) => hear('keydown', does.special))).toContain('leap');
+  });
+
+  it('strikes out of a dash', () => {
+    const seen = doing(({ hear, tap }) => (tap([goes.right, goes.right]), hear('keydown', does.heavy)));
+    expect(seen).toContain('dash-forward');
+    expect(seen).toContain('heavy');
+  });
+
+  it('goes for a throw', () => {
+    expect(doing(({ hear }) => (hear('keydown', does.light), hear('keydown', does.heavy)))).toContain('grab');
   });
 });
 
