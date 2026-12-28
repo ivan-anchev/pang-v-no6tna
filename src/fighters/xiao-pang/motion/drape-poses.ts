@@ -197,7 +197,20 @@ export const JACKET_DRAPES = {
   ...outCold(0.3),
 } satisfies Drapes;
 
-export const TROUSER_DRAPES = {
+/** After the belly has met him he straightens up. Halfway there, the seat that was crushed up as he leant back would stand out behind him like a tail. */
+const STRAIGHTENS = BELLY_THROWS.meets + 0.18;
+/** A little after he has knelt down. Draped with his knee bent any further, the cloth behind it would open out into a flap as he gets up. */
+const GETS_UP = ANKLES_THROWN.kneels + 0.08;
+
+/** The ones that crush his trousers into folds so narrow that they stand out as knobs, with pits between them. */
+export const CRUSHED_TROUSER_DRAPES = {
+  ...posedEitherWay('bellyOut', throwingHim(BELLY_THROWS.meets)),
+  ...posedEitherWay('straightening', throwingHim(STRAIGHTENS)),
+  ...posedEitherWay('onHisHand', thrown(ANKLES_THROWN.onHisHand)),
+  ...posedEitherWay('gettingUp', thrown(GETS_UP)),
+} satisfies Drapes;
+
+export const LOOSE_TROUSER_DRAPES = {
   lunging: written(HEAVY_WINDUP, HEAVY_REACH),
   ...eitherWay('steppingUp', { legs: 'crouch', hands: 'heavy', handsTime: 0.217 }, RISEN),
   ...eitherWay('bentForMore', COILED_LOW, FOLDED_OVER_HIS_BLOW),
@@ -207,12 +220,9 @@ export const TROUSER_DRAPES = {
   ...eitherWay('curled', { legs: 'over', legsTime: highestAt(OVER) }),
   leaping: written(LEAPING_UP, OPENING_OUT, SPLIT),
   ...posedEitherWay('throwing', ...[BELLY_THROWS.sinks, BELLY_THROWS.windsUp].map(throwingHim)),
-  ...posedEitherWay('bellyOut', throwingHim(BELLY_THROWS.meets)),
   ...posedEitherWay('thrown', ...[ANKLES_THROWN.topples, ANKLES_THROWN.held].map(thrown)),
   ...posedEitherWay('swung', swungRound),
   ...posedEitherWay('flat', thrownForGood),
-  ...posedEitherWay('onHisHand', thrown(ANKLES_THROWN.onHisHand)),
-  ...posedEitherWay('kneeling', thrown(ANKLES_THROWN.kneels)),
   ...posedEitherWay('turning', awayFromIt(AWAY_FROM_IT.turning)),
   ...posedEitherWay('running', awayFromIt(AWAY_FROM_IT.running)),
   ...posedEitherWay('runningOn', awayFromIt(AWAY_FROM_IT.runningOn)),
@@ -223,3 +233,5 @@ export const TROUSER_DRAPES = {
   // Down on one knee.
   ...outCold(0.55),
 } satisfies Drapes;
+
+export const TROUSER_DRAPES = { ...LOOSE_TROUSER_DRAPES, ...CRUSHED_TROUSER_DRAPES } satisfies Drapes;

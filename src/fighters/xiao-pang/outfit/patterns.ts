@@ -229,6 +229,17 @@ export const TROUSERS: GarmentPattern = {
   grain: () => [0, -1, 0],
 };
 
+/**
+ * The same trousers for where he crushes them: pressed until only the broad folds are left, and at the seat until none is left to
+ * slip out over the hem of his jacket. Everywhere else that would take out the fine ones too.
+ */
+export const CRUSHED_TROUSERS: GarmentPattern = { ...TROUSERS, pressed: (_x, y, z) => 60 + 240 * overSeat(y, z) };
+
+/** Behind, from under the seat up to where the waistband grips. */
+function overSeat(y: number, z: number): number {
+  return smoothstep(0.74, 0.8, y) * smoothstep(0.97, 0.9, y) * smoothstep(0.05, 0, z);
+}
+
 /** The waistband grips behind and at the sides. In front his belly hangs over it, and a raised thigh pushes it up. */
 function grippedWaist(y: number, z: number): number {
   return smoothstep(TROUSER_WAIST - 0.09, TROUSER_WAIST - 0.045, y) * smoothstep(0.06, 0, z);
