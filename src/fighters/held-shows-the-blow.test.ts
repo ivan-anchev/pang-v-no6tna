@@ -1,9 +1,7 @@
-import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../character/facing';
-import { BIND_JOINTS, type BodyBone } from '../character/rig/skeleton';
 import { across, type Corner } from '../fight/presence';
-import { ASKED, RANGES, played, type BlowName, type RangeName, type Scene } from './landings';
+import { ASKED, RANGES, jointOf, played, type BlowName, type RangeName, type Scene } from './landings';
 import { MEN } from './matches';
 import { FRAME, no6tna, xiaoPang, type Man } from './men';
 
@@ -18,11 +16,9 @@ const INTO_HIS_BODY: readonly BlowName[] = ['heavy', 'heavy from the air', 'spec
 /** How much further forward he is bent by the end of the pause than just before the blow, in degrees. */
 const FOLDS = 5;
 
-const at = (man: Man, bone: BodyBone): Vector3 => new Vector3(...man.onStage(bone, BIND_JOINTS[bone]));
-
 /** How far forward he is bent, in degrees: the way from his hips to his neck, off upright, towards the other man. */
 function bentBy(man: Man, other: Man): number {
-  const up = at(man, 'neck').sub(at(man, 'hips'));
+  const up = jointOf(man, 'neck').sub(jointOf(man, 'hips'));
   return (Math.atan2(up.x * Math.sign(other.place - man.place), up.y) * 180) / Math.PI;
 }
 

@@ -12,7 +12,7 @@ import { BEGINS_A_LIMB, IN_HIS_TRUNK, angleAbout, facingOf, type Joint } from '.
 /** No more than so much of how far he is out of his pose changes in a second, or he would jerk: radians for his trunk, his thighs, the rest of his limbs and what bends in them, and metres for all of him. */
 const CHANGES = { trunk: 8, thighs: 30, limbs: 34, bends: 34, goes: 4 };
 /** No place on him goes this much faster than his pose has it go, or just had it go, in metres a second: he would jump. Nor do his hips go faster than so, unless the pose has them do it. */
-const HURRIES = { by: 2.7, hips: 6.9 };
+const HURRIES = { by: 2.4, hips: 6.9 };
 /** An arm that hangs loose can be swept along at least so fast by whatever of the other man runs into it, in metres a second. */
 const SWEPT_ALONG = 1.4;
 /** A limb goes at least this much faster than where it hangs on his trunk, or it would never get anywhere of itself, in metres a second. */

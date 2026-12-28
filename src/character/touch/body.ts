@@ -18,7 +18,7 @@ const GOES = { level: 0.14, up: 0.03, aloft: 0.5, most: 0.4 };
 /** Up to one height off the floor the ball of a foot stands on it, and from the other on that foot goes with the rest of him, in metres. */
 const STANDS = { full: 0.03, none: 0.22 };
 /** A foot that makes room does it no faster than this, in metres a second. */
-const STEPS_ASIDE = 0.5;
+const STEPS_ASIDE = 0.45;
 /** A foot that stands doesn't slide, but it can stand a little further towards the camera or away from it, where the other man's is: how readily, and how far at the most, in metres. */
 const MAKES_ROOM = { by: 0.4, most: 0.09 };
 /** A foot that has yet to get to where it stands is this much further off the floor for every metre it is off that place, up to so many metres, and turns to stand from this high up. */
@@ -27,7 +27,7 @@ const STEPS_DOWN = { slope: 0.5, most: 0.08, turns: 0.15 };
 const STRETCHES = 0.997;
 
 /** The far end of a bone that nothing hangs on, in the bind pose: that is what goes furthest when it turns. */
-const TIPS: Partial<Record<BodyBone, Vec3>> = { head: [0, 1.86, 0.02], ...Object.fromEntries(handsOf().map(({ bone, to }) => [bone, to])) };
+const TIPS: Partial<Record<BodyBone, Vec3>> = { head: [0, 1.76, 0.1], ...Object.fromEntries(handsOf().map(({ bone, to }) => [bone, to])) };
 
 /** How a foot stands: how firmly, from 0 to 1, where its ankle has to stay for that, and how it has to stay turned. */
 interface Standing {
@@ -36,6 +36,8 @@ interface Standing {
   isOnItsWay: boolean;
   ankle: Vector3;
   turned: Quaternion;
+  /** How far off the floor the pose has it still, in metres. */
+  up: number;
   /** How far it makes room for the other man's, towards the camera, in metres. */
   aside: number;
   /** The same in the last picture. */
@@ -121,7 +123,7 @@ export class TouchedBody {
     for (const side of SIDES) {
       const [foot, toes] = [this.joints.get(`foot${side}`)!, this.joints.get(`toes${side}`)!];
       const height = toes.at.y - BIND_JOINTS.toesL[1] * this.stature;
-      Object.assign(this.standing[side], { firmly: 1 - smoothstep(STANDS.full, STANDS.none, height), ankle: foot.at.clone(), turned: foot.faces.clone() });
+      Object.assign(this.standing[side], { firmly: 1 - smoothstep(STANDS.full, STANDS.none, height), ankle: foot.at.clone(), turned: foot.faces.clone(), up: Math.max(0, height) });
     }
     this.shift.copy(shift);
     SIDES.forEach((side, i) => (this.standing[side].aside = asides[i]!));
@@ -236,15 +238,16 @@ export class TouchedBody {
 
   /** As firmly as that foot stands, its leg is bent so that it does. */
   private keepFootDown(side: Side): void {
-    const { firmly, isOnItsWay } = this.standing[side];
+    const { firmly, isOnItsWay, up } = this.standing[side];
     if (firmly === 0) return;
     const { ankle, turned } = this.onTiptoe(side);
-    const { at } = this.joints.get(`foot${side}`)!;
     if (!isOnItsWay) return this.putFoot(side, ankle, turned, firmly);
     // He steps there: it comes down on the place, and flat, and isn't dragged to it. High up nothing about it changes yet.
-    const up = Math.min(STEPS_DOWN.most, STEPS_DOWN.slope * Math.hypot(at.x - ankle.x, at.z - ankle.z));
-    const high = at.y - ankle.y;
-    if (high < Math.max(up, STEPS_DOWN.turns)) this.putFoot(side, at.clone().setY(Math.max(at.y, ankle.y + up)), turned, 1 - smoothstep(0, STEPS_DOWN.turns, high));
+    const { at } = this.joints.get(`foot${side}`)!;
+    const down = ankle.y - up;
+    const lowest = Math.min(STEPS_DOWN.most, STEPS_DOWN.slope * Math.hypot(at.x - ankle.x, at.z - ankle.z));
+    const high = at.y - down;
+    if (high < Math.max(lowest, STEPS_DOWN.turns)) this.putFoot(side, at.clone().setY(down + Math.max(high, lowest)), turned, 1 - smoothstep(0, STEPS_DOWN.turns, high));
   }
 
   /** Bends his leg to have his foot there, and turned like that, by so much of the way. */
@@ -439,7 +442,7 @@ const headingOf = (toStage: Matrix4): Quaternion => {
   return heading;
 };
 
-const standingStill = (): Standing => ({ firmly: 0, isOnItsWay: false, ankle: new Vector3(), turned: new Quaternion(), aside: 0, was: 0 });
+const standingStill = (): Standing => ({ firmly: 0, isOnItsWay: false, ankle: new Vector3(), turned: new Quaternion(), up: 0, aside: 0, was: 0 });
 
 const TURN = new Quaternion();
 const BIND = Object.fromEntries((Object.keys(BIND_JOINTS) as BodyBone[]).map((bone) => [bone, new Vector3(...BIND_JOINTS[bone])])) as Record<BodyBone, Vector3>;

@@ -4,7 +4,7 @@ import type { BodyPart } from '../character/body/body-part';
 import { handsOf } from '../character/body/targets';
 import { FACINGS, type Facing } from '../character/facing';
 import { Touch } from '../character/touch';
-import type { BodyBone } from '../character/rig/skeleton';
+import { BIND_JOINTS, type BodyBone } from '../character/rig/skeleton';
 import { across, type Corner, type Zone } from '../fight/presence';
 import { nearness, type Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
@@ -113,6 +113,8 @@ export const shownOn = (man: Man, parts: readonly BodyPart[]): (Capsule & { bone
   const at = (point: Vec3): Vec3 => new Vector3(...point).applyMatrix4(matrix).toArray();
   return { bone, from: at(from), to: at(to), fromRadius, toRadius };
 });
+/** Where a joint of his is in a picture, wherever he has got to by then. */
+export const jointOf = (man: Man, bone: BodyBone): Vector3 => new Vector3(...BIND_JOINTS[bone]).applyMatrix4(man.rig.carriedBy(bone)).applyMatrix4(man.toStage);
 /** All there is of him: the hand he strikes with is as thick as its knuckles. */
 export const allOf = (man: Man) => {
   const striking = man.strikesWith?.filter(({ bone }) => bone.startsWith('hand')) ?? [];

@@ -1,11 +1,11 @@
 import { Vector3 } from 'three';
 import { handsOf } from '../character/body/targets';
 import { FACINGS, type Facing } from '../character/facing';
-import { BIND_JOINTS, type BodyBone } from '../character/rig/skeleton';
+import type { BodyBone } from '../character/rig/skeleton';
 import { Touch } from '../character/touch';
 import { CORNERS, across, type Corner } from '../fight/presence';
 import type { Match } from '../match/match';
-import { ASKED, BLOWS, RANGES, STATES, playedFrom, shownOn, type BlowName, type RangeName, type Script, type StateName } from './landings';
+import { ASKED, BLOWS, RANGES, STATES, jointOf, playedFrom, shownOn, type BlowName, type RangeName, type Script, type StateName } from './landings';
 import { isAt, letPass, matchOf, playing, toRound, until } from './matches';
 import { FRAME, no6tna, xiaoPang, type Man } from './men';
 
@@ -73,7 +73,7 @@ function withHimDown(corner: Corner, script: Script, range: RangeName): Match {
   }));
   toRound(match, corner, { apart: RANGES.near });
   const [me, him] = [MEN[corner], MEN[across(corner)]];
-  until(match, () => him.isDown && me.isFree && !me.isGivenOver && !him.isGivenOver, THROWN_BY);
+  until(match, () => him.isDown && me.isFree, THROWN_BY);
   const way = him.place > me.place ? 1 : -1;
   me.takePlace(him.place - way * RANGES[range] * LIES_ACROSS, way > 0 ? 'right' : 'left');
   downSince = match.phase.time;
@@ -94,7 +94,7 @@ const HARD = MEN.map(({ flesh }) => [...flesh, ...handsOf()]);
 
 function looksOf(corner: Corner): Looks {
   const man = MEN[corner];
-  const at = (bone: BodyBone): Vector3 => new Vector3(...man.onStage(bone, BIND_JOINTS[bone]));
+  const at = (bone: BodyBone): Vector3 => jointOf(man, bone);
   return {
     ends: shownOn(man, HARD[corner]!).flatMap(({ from, to }) => [new Vector3(...from), new Vector3(...to)]),
     hips: at('hips'),
