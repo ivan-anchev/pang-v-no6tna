@@ -1,5 +1,6 @@
 import { BufferAttribute, Frustum, InstancedBufferGeometry, Matrix4, Mesh, PerspectiveCamera, Sphere, Vector2, Vector3, type Camera } from 'three';
 import type { Vec3 } from '../../geometry/sdf';
+import { STRANDS } from '../../stage/traces';
 import { createHairMaterial, shareDrawn, type HairLook, type HairOnFace } from '../materials/hair';
 import { InView } from './in-view';
 import type { PackedStrands, SweptStrands } from './packed';
@@ -24,8 +25,11 @@ export function createHair(packed: PackedStrands, swept: SweptStrands | undefine
   // It leaves its hairs out itself when nobody sees them, so that its shaders are built with the rest even while he is out of the picture.
   mesh.frustumCulled = false;
   const reaches = reachOf(packed);
-  // See-through hair goes before the lenses in front of it.
-  if (look.body === 'wisps') mesh.renderOrder = -1;
+  if (look.body === 'wisps') {
+    // See-through hair goes before the lenses in front of it.
+    mesh.renderOrder = -1;
+    mesh.layers.enable(STRANDS);
+  }
 
   const pixels = new Vector2();
   mesh.onBeforeRender = (renderer, _scene, camera) => {

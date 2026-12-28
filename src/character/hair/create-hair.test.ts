@@ -3,14 +3,15 @@ import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../../geometry/sdf';
 import { createHair } from './create-hair';
 import { mixedUp, packStrands } from './packed';
-import { HairOnFace } from '../materials/hair';
+import { HairOnFace, type HairLook } from '../materials/hair';
+import { StrandsPass } from '../../stage/traces';
 import { EVERY_SIDE, sidesRound } from './sides';
 
 const POINTS = 6;
 const STRANDS = 40;
 
 /** Straight hairs 10 cm long, side by side, hanging down from the middle of the world. The first half of them can only be seen from the `sides` given. */
-function hanging(sides = EVERY_SIDE, density = { share: 1 }): Mesh {
+function hanging(sides = EVERY_SIDE, density = { share: 1 }, body: HairLook['body'] = 'mass'): Mesh {
   const each = Array.from({ length: STRANDS * POINTS }, (_, i) => ({ strand: Math.floor(i / POINTS), step: i % POINTS }));
   const strands = mixedUp({
     pointsPerStrand: POINTS,
@@ -21,7 +22,7 @@ function hanging(sides = EVERY_SIDE, density = { share: 1 }): Mesh {
     moves: {},
   }, () => 0.5);
   const inSight = Uint32Array.from({ length: STRANDS }, (_, strand) => (strand < STRANDS / 2 ? sides : EVERY_SIDE));
-  const hair = createHair(packStrands(strands, inSight), undefined, { shine: 1, cover: 1, body: 'mass' }, new HairOnFace(), density);
+  const hair = createHair(packStrands(strands, inSight), undefined, { shine: 1, cover: 1, body }, new HairOnFace(), density);
   hair.scale.setScalar(0.01);
   hair.updateMatrixWorld();
   return hair;
@@ -73,5 +74,11 @@ describe('createHair', () => {
     hair.rotation.y = Math.PI;
     hair.updateMatrixWorld();
     expect(drawnFrom(hair, [0, -0.05, 0.15], middle)).toBe(back);
+  });
+
+  it('has the film camera told of hair that is see-through, since nothing else says how near that is', () => {
+    const told = new StrandsPass(new Scene(), new PerspectiveCamera()).getLayers()!;
+    expect(hanging(EVERY_SIDE, { share: 1 }, 'wisps').layers.test(told)).toBe(true);
+    expect(hanging(EVERY_SIDE, { share: 1 }, 'mass').layers.test(told)).toBe(false);
   });
 });
