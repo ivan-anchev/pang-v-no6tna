@@ -52,7 +52,7 @@ function torso(x: number, y: number, z: number): number {
   d = smin(d, taperedCapsule(ax, y, z, 0.045, 1.5, -0.027, 0.162, 1.438, -0.018, 0.063, 0.079), 0.06);
   d = smin(d, taperedCapsule(ax, y, z, 0, 0.9, -0.008, 0.093, 0.9, -0.013, 0.169, 0.16), 0.05);
   // In front straight down to the hem: cut in under his belly, its ribbing would face the ground, in the shade of the cloth above.
-  d = smin(d, taperedCapsule(ax, y, z, 0, 0.9, 0.03, 0.0925, 0.9, 0.01, 0.195, 0.18), 0.04);
+  d = smin(d, taperedCapsule(ax, y, z, 0, 0.9, 0.03, 0.065, 0.9, 0.012, 0.195, 0.185), 0.04);
   const gather = 1 - smoothstep(JACKET_HEM + HEM_RIB * 0.7, JACKET_HEM + HEM_RIB + 0.05, y);
   return d + gather * 0.008;
 }
@@ -68,6 +68,9 @@ const nearHem = (x: number, y: number, whole: number, none: number): number => s
 /** The cloth just above his hips is knitted this much shorter than it was cut, all of it up to `whole` above the hem and less up to `none`, in metres. Else it would sag over the ribbing once he stands up straight. */
 const SHORTER = { by: 0.2, whole: 0.18, none: 0.32 };
 const overRibbing = (x: number, y: number): number => nearHem(x, y, SHORTER.whole, SHORTER.none);
+
+/** How much of the way back to where it is worn the hem is pulled in front, in each of the simulation's short steps: so little that it drops onto his belly when he lies on his back. Held as firmly as behind, it would stand open over him. */
+const HEMS_GRIP_IN_FRONT = 0.0005;
 
 /** Where `places` on the jacket as it was cut, four numbers each, come to lie once its cloth is as short as it was knitted. */
 export function asKnitted(places: Float32Array): Float32Array {
@@ -104,8 +107,8 @@ export const JACKET: GarmentPattern = {
   firmness: (x, y, z) => KNIT_FIRMNESS + 0.2 * alongZip(x, y, z) + 0.05 * jacketRib(x, y, z).amount + 0.1 * overRibbing(x, y),
   hold: (x, y, z) => {
     const cuff = smoothstep(CUFF_RIB, CUFF_RIB * 0.6, SLEEVE_LENGTH - downSleeve(x, y, z));
-    const hem = nearHem(x, y, HEM_RIB * 0.7, HEM_RIB * 1.2);
-    return clamp(Math.max(cuff * 0.6, hem * 0.6, atNeckline(x, y, z)), 0, 1);
+    const hem = nearHem(x, y, HEM_RIB * 0.7, HEM_RIB * 1.2) * lerp(0.6, HEMS_GRIP_IN_FRONT, smoothstep(-0.06, 0.04, z));
+    return clamp(Math.max(cuff * 0.6, hem, atNeckline(x, y, z)), 0, 1);
   },
   // Sleeves have the most room; over his shoulders the cloth lies on him.
   give: (x, y, z) => lerp(lerp(0.012, 0.034, smoothstep(1.44, 1.2, y)), 0.034, smoothstep(0.02, 0.2, downSleeve(x, y, z))),
