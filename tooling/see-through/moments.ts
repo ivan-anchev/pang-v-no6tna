@@ -3,7 +3,7 @@ import { FACINGS, builtFor, postureAway, postureFacing, type Facing } from '../.
 import { AT_REST, Animator, type Moment } from '../../src/character/motion/animator';
 import { LEGS, type AskedLegs } from '../../src/character/motion/legs';
 import type { MoveSet } from '../../src/character/motion/move-set';
-import { HIT_HIGH, REELS, STRAIGHT_AT_HIM, type Floored, type Reel } from '../../src/character/motion/reel';
+import { HIT_HIGH, KICKED_IN_THE_BELLY, KNEED_FROM_BELOW, REELS, STRAIGHT_AT_HIM, type Floored, type Reel } from '../../src/character/motion/reel';
 import type { Move } from '../../src/character/motion/track';
 import { asSeenGoingIn } from '../../src/character/other-shoulder';
 import type { Pose, Posture } from '../../src/character/rig/pose';
@@ -97,8 +97,8 @@ function along(man: Mover, what: string, { duration, sample }: Move, often = OFT
 /** What floors a man otherwise than a blow to his head. */
 const FLOORED: Record<string, Floored> = {
   'run over': { ...HIT_HIGH, carried: true },
-  'kicked in the belly': { zone: 'belly', height: 'high', carried: false },
-  'kneed from below': { zone: 'chest', height: 'rising', carried: false },
+  'kicked in the belly': KICKED_IN_THE_BELLY,
+  'kneed from below': KNEED_FROM_BELOW,
 };
 
 function takingBlows(man: Mover): Unfaced[] {

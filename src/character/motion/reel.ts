@@ -57,6 +57,8 @@ export interface Floored extends Pick<Blow, 'zone' | 'height'> {
 
 /** What floors him if nothing else is said. */
 export const HIT_HIGH: Floored = { zone: 'head', height: 'high', carried: false };
+export const KICKED_IN_THE_BELLY: Floored = { zone: 'belly', height: 'high', carried: false };
+export const KNEED_FROM_BELOW: Floored = { zone: 'chest', height: 'rising', carried: false };
 
 /** On his feet, and down. A fall is the same from either. */
 export type Reels = Record<Exclude<ReelName, FallName>, Record<Exclude<Stance, 'airborne'>, Reel>> & Record<FallName, Reel>;
