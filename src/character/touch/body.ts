@@ -23,6 +23,8 @@ const STEPS_ASIDE = 0.45;
 const MAKES_ROOM = { by: 0.4, most: 0.09 };
 /** A foot that has yet to get to where it stands is this much further off the floor for every metre it is off that place, up to so many metres, and turns to stand from this high up. */
 const STEPS_DOWN = { slope: 0.5, most: 0.08, turns: 0.15 };
+/** The sine of how far a knee is bent that is as good as straight. */
+const HARDLY_BENT = 0.05;
 /** How much of his leg he can stretch at the most. */
 const STRETCHES = 0.997;
 
@@ -255,17 +257,20 @@ export class TouchedBody {
     const [thigh, shin, foot] = [this.joints.get(`thigh${side}`)!, this.joints.get(`shin${side}`)!, this.joints.get(`foot${side}`)!];
     const wanted = foot.at.clone().lerp(ankle, share);
     const [upper, lower] = [shin.offset.length(), foot.offset.length()];
+    const [toKnee, toFoot] = [shin.at.clone().sub(thigh.at), foot.at.clone().sub(shin.at)];
+    // The knee stays on the side it is on, and on a straight leg on the one it bends to. So a foot that is there already leaves the leg as it is.
+    const bentAbout = toKnee.clone().cross(foot.at.clone().sub(thigh.at)).addScaledVector(shin.hinge!.axis.clone().applyQuaternion(thigh.faces), upper * lower * HARDLY_BENT);
+    const about = (ahead: Vector3): Vector3 => bentAbout.clone().addScaledVector(ahead, -bentAbout.dot(ahead)).normalize();
+    const was = about(foot.at.clone().sub(thigh.at).normalize());
     const reach = wanted.clone().sub(thigh.at);
     const far = Math.min(reach.length(), (upper + lower) * STRETCHES);
     const ahead = reach.normalize();
-    const hinge = shin.hinge!.axis.clone().applyQuaternion(thigh.faces);
-    const across = hinge.clone().addScaledVector(ahead, -hinge.dot(ahead)).normalize();
+    const across = about(ahead);
     const cos = Math.min(1, (upper * upper + far * far - lower * lower) / (2 * upper * far));
-    // It bends about the same line as before: that is the way his knee already points.
     const knee = ahead.clone().applyAxisAngle(across, -Math.acos(cos)).multiplyScalar(upper).add(thigh.at);
     const end = ahead.multiplyScalar(far).add(thigh.at);
-    turnTo(thigh.faces, shin.at.clone().sub(thigh.at), hinge, knee.clone().sub(thigh.at), across);
-    turnTo(shin.faces, foot.at.clone().sub(shin.at), hinge, end.clone().sub(knee), across);
+    turnTo(thigh.faces, toKnee, was, knee.clone().sub(thigh.at), across);
+    turnTo(shin.faces, toFoot, was, end.clone().sub(knee), across);
     shin.at.copy(knee);
     foot.at.copy(end);
     foot.faces.slerp(turned, share);
