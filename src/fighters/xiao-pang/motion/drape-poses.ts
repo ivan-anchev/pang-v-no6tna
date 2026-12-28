@@ -25,6 +25,7 @@ import { AT_REST, Animator, type Moment } from '../../../character/motion/animat
 import { highestAt } from '../../../character/motion/flight';
 import { nowAt } from '../../../character/motion/pace';
 import { atFullReach } from '../../../character/motion/special';
+import { KICKED_IN_THE_BELLY, KNEED_FROM_BELOW, STRAIGHT_AT_HIM, type Floored } from '../../../character/motion/reel';
 
 /** The pose garments are stored in. Every drape starts from it, so folds stay where they were as he moves. */
 export const BASE_DRAPE = GUARD;
@@ -71,6 +72,12 @@ const thrownPose = (time: number): Pose => NO6TNAS.throws.goesDown(NO6TNAS.throw
 const thrown = (time: number) => turned(thrownPose(time));
 /** Lying where the throw has left him for good. */
 const thrownForGood = turned(NO6TNAS.throws.goesDown(NO6TNAS.throws.comesNearer, true).sample(ANKLES_THROWN.liesFlat));
+
+/** So many seconds into how he goes down from a blow that floors him where he stands. */
+const flooredBy = (blow: Floored, time: number) => {
+  const { push, create } = MOVES.reels.aloft;
+  return turned(create(-push / STATURE, STRAIGHT_AT_HIM, 0, blow).sample(time));
+};
 
 /** One of the two away for a moment, with nothing of the fight left in him. */
 const awayFromIt = (pose: Pose) => (facing: Facing): Posture => postureAway(facing, 'L', pose, GUARD, 1);
@@ -168,6 +175,9 @@ export const JACKET_DRAPES = {
   ...posedEitherWay('rollingOver', thrown(ANKLES_THROWN.rollsOver)),
   ...posedEitherWay('onHisHand', thrown(ANKLES_THROWN.onHisHand)),
   ...posedEitherWay('kneeling', thrown(ANKLES_THROWN.kneels)),
+  /** Folded deep in the air, on his way down on his seat. In what it would borrow for that, the hem of his jacket is gone. */
+  ...posedEitherWay('foldedInTheAir', flooredBy(KICKED_IN_THE_BELLY, 0.31)),
+  ...posedEitherWay('liftedOff', flooredBy(KNEED_FROM_BELOW, 0.32)),
   ...posedEitherWay('handUp', awayFromIt(AWAY_FROM_IT.handUp)),
   ...posedEitherWay('turning', awayFromIt(AWAY_FROM_IT.turning)),
   ...posedEitherWay('running', awayFromIt(AWAY_FROM_IT.running)),
