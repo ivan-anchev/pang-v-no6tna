@@ -24,7 +24,7 @@ export async function findParts(fighter: string): Promise<BakedParts> {
   const { key, sources } = await bundleBuilders(fighter);
   const name = kept || fileOf(fighter, key);
   const file = join(KEPT, name);
-  if (!existsSync(file)) throw new Error(`The clothes of ${fighter} have changed, and nobody has made them yet: ${name} is not in node_modules/.cache/pang-v. \`pnpm bake\` makes it.`);
+  if (!existsSync(file)) throw new Error(`Nobody has made the clothes of ${fighter} yet, or they have changed since: ${name} is not in node_modules/.cache/pang-v. \`pnpm bake\` makes it.`);
   return { name, file, sources };
 }
 
