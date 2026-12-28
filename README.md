@@ -318,7 +318,7 @@ The frames before make each picture sharp and smooth, in `settled.ts`. Every one
 
 The floor right under a sole gets less light than any of that can work out, so each man carries that shade with him: `outfit/contact-shadow.ts`. It works out from his bones how near each part of him is to the floor, so a hand, a knee or a back that lies on it darkens it as a shoe does, and all of it goes as he lifts off. On the square the stone in his shadow gets about a sixth of the light beside it, as in photographs taken in such sun: `SKY_LEFT` in `kostnitsa/floor.ts`.
 
-Then it goes through a lens: what is far behind the men is a little soft, what moves fast smears as far as it goes while the shutter is open, and the brightest spots glow. `film.ts` turns the light into colours for the screen.
+Then it goes through a lens: what is far behind the men is a little soft, what moves fast smears as far as it goes while the shutter is open, and the brightest spots glow. The picture only knows how far off solid things are. Whatever is see-through needs a stand-in, as the people on the square have, or a pass of its own, as fine hair has, or it is blurred along with the sky behind it: see `traces.ts`. `film.ts` turns the light into colours for the screen.
 
 ### Slower computers
 
