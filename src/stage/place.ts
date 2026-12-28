@@ -1,4 +1,4 @@
-import type { DirectionalLight, Object3D, Texture } from 'three';
+import type { DirectionalLight, Object3D, Texture, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Facing } from '../character';
 import type { Filming } from './cameras';
@@ -15,6 +15,12 @@ export interface Place {
   filming?: Filming;
 }
 
+/** What is filmed from one cut to the next: where the camera is, moment by moment, and where along the stage the men stand. */
+export interface Take {
+  from: readonly Vector3[];
+  men: readonly number[];
+}
+
 /** What stands in a place, once it is up. */
 export interface Scenery {
   objects: readonly Object3D[];
@@ -22,6 +28,8 @@ export interface Scenery {
   surroundings: (facing: readonly Facing[]) => Texture;
   /** A man has been knocked out in front of whoever watches there. Left out where nobody does. */
   startle?: () => void;
+  /** Leaves out whoever would stand right behind a man in that take, and has everybody back with `null`. For a cut, or they would be seen to vanish. Left out where nobody is. */
+  keepClear?: (take: Take | null) => void;
   /** Shows the pillar behind the men as wet as that, from 0, dry, to 1. Left out where there is none. */
   wetPillar?: (share: number) => void;
 }

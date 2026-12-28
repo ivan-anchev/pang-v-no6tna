@@ -118,7 +118,7 @@ class Picture:
 
 MAN, WOMAN = 1.0, 0.0
 
-# Few enough, and calm enough, to leave the eye with the fight. Between them they keep clear of the monument and of the words beside whoever wins.
+# Few enough, and calm enough, to leave the eye with the fight. They keep clear of the monument. The one with a phone stands where the secret's camera can keep him clear of both men: `onlookers.ts`.
 CAST = (
     Picture("two who watch", (
         Part(Person("in a hoodie", MAN, 0.5, 0.55, 0.55, "young_caucasian_male", "short02", 0x1C1713, (hoodie(0x3A404C), trousers(JEANS), shoes(BLACK))),
@@ -128,8 +128,8 @@ CAST = (
     ), -5.2, -1.05, 1.05),
     Picture("one with a phone", (
         Part(Person("in grey", MAN, 0.47, 0.45, 0.52, "young_caucasian_male2", "short01", 0x17130F, (hoodie(0x44464B), trousers(WASHED), shoes(KHAKI))),
-             (5.4, OFF), -4, "phone", "one on the head", 0.2, 10.7, 0.55),
-    ), 5.4, -0.7, 0.8, bags=((5.84, OFF + 0.08, 172, 0x26282C),)),
+             (6.5, OFF), -4, "phone", "one on the head", 0.2, 10.7, 0.55),
+    ), 6.5, -0.7, 0.8, bags=((6.94, OFF + 0.08, 172, 0x26282C),)),
     Picture("one who waits", (
         Part(Person("in blue", WOMAN, 0.5, 0.5, 0.48, "young_caucasian_female", "ponytail01", 0x2E2018, (hoodie(0x3B4250), trousers(BLACK), shoes(BLACK))),
              (9.6, OFF), -24, "folded", "mouth", 0.0, 12.1, 0.36),

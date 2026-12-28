@@ -3,10 +3,12 @@ import { MeshBasicNodeMaterial, type Node, type NodeBuilder } from 'three/webgpu
 import { Fn, attribute, cameraPosition, floor, mix, mod, positionWorld, select, texture, time, uniform, uv, varying, vec2, vec4 } from 'three/tsl';
 import { spots } from '../disc';
 import { spreadIn } from '../long-lens';
+import type { Take } from '../place';
 import { TRACE } from '../traces';
 import { behindAll } from './behind-all';
 import { hazy } from './haze';
 import { loadPicture } from './load';
+import { isInTheWay } from './onlookers';
 import { PEOPLE, WHITE, type Person } from './taken';
 
 /** How long it takes them to start once they have seen it, how long they stay like that, and how long until they are as before, all in seconds. */
@@ -26,6 +28,8 @@ export interface People {
   objects: readonly Mesh[];
   /** Whoever watches the fight has just seen a man go down. */
   startle: () => void;
+  /** Only those are there who don't look out from behind a man in that take. With `null` everybody is. */
+  keepClear: (take: Take | null) => void;
 }
 
 /**
@@ -55,7 +59,15 @@ export async function createPeople(): Promise<People> {
     each.renderOrder = i + 1;
   });
   objects[2]!.layers.set(TRACE);
-  return { objects, startle: () => { startledAt.value = time.value; } };
+
+  let last: Take | null = null;
+  const keepClear = (take: Take | null) => {
+    if (take === last) return;
+    last = take;
+    const there = PEOPLE.map((person) => !take || !isInTheWay(person, take));
+    for (const { geometry } of objects) showOnly(geometry, there);
+  };
+  return { objects, startle: () => { startledAt.value = time.value; }, keepClear };
 }
 
 /** The two moments either side of now, with every point spread over so many `points` as far as the lens spreads it from where they are. */
@@ -148,6 +160,15 @@ function rectangles(people: readonly Person[], lists: Record<string, (person: Pe
     const corners = people.flatMap((person) => CORNERS.map((corner) => of(person, corner)));
     made.setAttribute(name, new BufferAttribute(new Float32Array(corners.flat()), corners[0]!.length));
   }
-  made.setIndex(people.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((corner) => i * CORNERS.length + corner)));
+  made.setIndex(people.flatMap((_, i) => cornersOf(i)));
   return made;
+}
+
+/** The two triangles that one rectangle is made of. */
+const cornersOf = (i: number): number[] => [0, 1, 2, 0, 2, 3].map((corner) => i * CORNERS.length + corner);
+
+/** Whoever isn't there has all corners in one spot. */
+function showOnly({ index }: BufferGeometry, there: readonly boolean[]): void {
+  index!.array.set(there.flatMap((isThere, i) => cornersOf(i).map((corner) => (isThere ? corner : 0))));
+  index!.needsUpdate = true;
 }

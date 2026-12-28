@@ -105,7 +105,7 @@ def manifest() -> dict:
         wide, tall = cell(picture)
         first = picture.parts[0]
         listed.append({
-            "name": picture.name, "from": [picture.at + picture.left, picture.ahead], "size": [picture.right - picture.left, picture.high],
+            "name": picture.name, "from": [picture.at + picture.left, picture.ahead], "size": [picture.right - picture.left, picture.high], "stand": [list(part.at) for part in picture.parts],
             "first": [MARGIN / WIDE, 1 - (down + tall - MARGIN) / high], "shows": [(wide - 2 * MARGIN) / WIDE, (tall - 2 * MARGIN) / high], "step": [wide / WIDE, -tall / high],
             "across": across, "frames": first.frames, "seconds": first.seconds, "startled": first.startled, "delay": first.delay,
             "shadow": shadow(picture),

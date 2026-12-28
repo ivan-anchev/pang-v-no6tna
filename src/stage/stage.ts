@@ -2,7 +2,7 @@ import { Scene, type Texture } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { Facing } from '../character';
 import { createLights, type Lights } from './lights';
-import type { Place, Scenery } from './place';
+import type { Place, Scenery, Take } from './place';
 
 export interface Stage {
   readonly scene: Scene;
@@ -16,6 +16,8 @@ export interface Stage {
   light: (facing: readonly Facing[]) => void;
   /** A man has been knocked out in front of whoever watches there. */
   startle: () => void;
+  /** Leaves out whoever would stand right behind a man in that take, and has everybody back with `null`. For a cut. */
+  keepClear: (take: Take | null) => void;
   /** Shows the pillar behind the men as wet as that, from 0, dry, to 1. */
   wetPillar: (share: number) => void;
 }
@@ -61,6 +63,7 @@ export function createStage(renderer: WebGPURenderer, reach: number): Stage {
       scene.environment = surroundings;
     },
     startle: () => current().scenery.startle?.(),
+    keepClear: (take) => current().scenery.keepClear?.(take),
     wetPillar: (share) => current().scenery.wetPillar?.(share),
   };
 }

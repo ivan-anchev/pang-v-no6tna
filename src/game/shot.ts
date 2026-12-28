@@ -1,5 +1,6 @@
 import type { Vector3 } from 'three';
 import { smoothstep } from '../geometry/sdf';
+import type { Take } from '../stage/place';
 
 /** Where a camera stands, what it looks at, in metres, and how much it takes in from top to bottom, in degrees. */
 export interface Shot {
@@ -10,6 +11,16 @@ export interface Shot {
   aperture: number;
   /** What it is focused on, where that isn't what it looks at. */
   sharpAt?: Vector3;
+}
+
+/** How long is looked ahead into a shot that never ends, in seconds, and at how many moments of any. */
+const LOOKS_AHEAD = 40;
+const MOMENTS = 80;
+
+/** What is filmed in so many seconds of a shot that begins and ends with a cut, with `men` in it at those places. */
+export function takeOf(shot: (time: number) => Shot, lasts: number, men: readonly number[]): Take {
+  const seconds = Math.min(lasts, LOOKS_AHEAD);
+  return { from: Array.from({ length: MOMENTS + 1 }, (_, i) => shot((seconds * i) / MOMENTS).from), men };
 }
 
 /** How far something is that takes so many seconds, starting and stopping gently. */
