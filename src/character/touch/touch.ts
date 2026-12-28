@@ -31,6 +31,12 @@ const LOOKS_AHEAD = 0.1;
 /** How much of the way back in his pose he goes in so many seconds. */
 const goesBackIn = (seconds: number): number => 1 - Math.exp(-seconds / LETS_GO);
 
+/** Whether a low blow gets to him before his own lands: that arm would be under the knee he raises, and in its way as it comes down again. */
+const isUndercut = (corner: Corner, foreseen: Pair<Coming | null>): boolean => {
+  const [his, others] = [foreseen[corner], foreseen[across(corner)]];
+  return his !== null && others?.hit.height === 'low' && others.left < his.left;
+};
+
 export class Touch {
   private readonly now: Together;
   /** The two in some later picture: from now on they go there bit by bit, or they would jump when it comes. */
@@ -68,7 +74,7 @@ export class Touch {
     const isOff = this.men.some(({ isGivenOver }) => isGivenOver);
     // Which blow lands is the fight's to say, and where that is seen to, the picture's.
     const foreseen = isOff ? null : foresee(this.men);
-    if (foreseen) for (const corner of CORNERS) this.men[corner].makesDoWithHisKnee(foreseen[corner], seconds);
+    if (foreseen) for (const corner of CORNERS) this.men[corner].makesDoWithHisKnee(isUndercut(corner, foreseen) ? null : foreseen[corner], seconds);
     for (const man of this.men) man.forThePicture();
     if (foreseen) this.watch(seconds, foreseen);
     else this.forget();

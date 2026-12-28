@@ -2,10 +2,11 @@ import type { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../character/facing';
 import type { Side } from '../character/rig/skeleton';
+import { Touch } from '../character/touch';
 import type { Zone } from '../fight/presence';
 import { nearness } from '../geometry/capsule';
-import { ASKED, RANGES, STATES, allOf, jointOf, played, shownOn, type RangeName, type Scene, type StateName } from './landings';
-import { MEN } from './matches';
+import { ASKED, BLOWS, RANGES, STATES, allOf, jointOf, played, playedFrom, shownOn, type RangeName, type Scene, type StateName } from './landings';
+import { MEN, letPass, matchOf, toRound } from './matches';
 import { FRAME, no6tna, xiaoPang } from './men';
 
 /*
@@ -24,6 +25,9 @@ const IN_HIS_BELLY = { lands: 0.04, held: 0.13 };
 const [OUT, OPEN] = [0.15, 1.5];
 /** A foot is in the air when its ankle is higher than this, in metres, and it is watched for so long after the pause at the blow, in seconds. */
 const [IN_THE_AIR, WATCHED] = [0.3, 0.6];
+/** How long after his kick a light is asked for that gets to him before it lands, in seconds, and how much further up his leg goes from that at the most, in metres. */
+const STOPS_IT = { 'first light': [-0.02, 0], 'low light': [0, 0.03, 0.06, 0.08, 0.1, 0.12] } as const;
+const NO_HIGHER = 0.05;
 
 interface Leg {
   /** How far his knee is bent, in radians. */
@@ -106,5 +110,33 @@ describe('his kick at the head, with room for it', () => {
   it.each(KICKS.filter(({ hasRoom }) => hasRoom))('lands with the leg out and the foot up there: $what', ({ seen: { held: [lands] } }) => {
     expect(lands!.hangs).toBeLessThan(-OUT);
     expect(lands!.bent).toBeLessThan(OPEN);
+  });
+});
+
+describe('his kick at the head, when a light gets to him first', () => {
+  const footOf = (side: Side): number => jointOf(no6tna, `foot${side}`).y;
+
+  /** How high his foot is as that lands, and at the highest after it, in metres. */
+  function stoppedKick(side: (typeof FACINGS)[number], by: keyof typeof STOPS_IT, later: number): { was: number; highest: number } {
+    const match = matchOf(MEN.No6tna, playedFrom(BLOWS.heavy), playedFrom({ ...BLOWS[by], presses: { [ASKED + later]: 'light' } }));
+    toRound(match, MEN.No6tna, { apart: RANGES.near, side });
+    const touch = new Touch([xiaoPang, no6tna]);
+    const heights: number[] = [];
+    for (let time = 0; time < ASKED + 1; time += FRAME) {
+      touch.release();
+      letPass(match, FRAME);
+      touch.follow(FRAME);
+      if (match.blows.length > 0) heights.push(footOf(side === 'left' ? 'R' : 'L'));
+    }
+    touch.release();
+    expect(match.blows[0]!.by).toBe(MEN['Xiao Pang']);
+    return { was: heights[0]!, highest: Math.max(...heights) };
+  }
+
+  const stopped = FACINGS.flatMap((side) => (Object.keys(STOPS_IT) as (keyof typeof STOPS_IT)[]).flatMap((by) => STOPS_IT[by].map((later) => ({ side, by, later }))));
+
+  it.each(stopped)('comes down from where it is, from the $side, by a $by $later s later', ({ side, by, later }) => {
+    const { was, highest } = stoppedKick(side, by, later);
+    expect(highest).toBeLessThan(was + NO_HIGHER);
   });
 });
