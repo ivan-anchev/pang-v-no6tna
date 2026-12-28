@@ -57,8 +57,11 @@ const nearNeck = (x: number, y: number, z: number) => smoothstep(0.05, 0.035, ne
 
 /** Pushed up, the sleeve's hem is stretched round the top of his arm and grips it: how much shorter it is than what it goes round. */
 const ROLL_PULLS = 0.2;
-/** His shoulder rolls under a shirt that hangs on it. What grips it goes along, or the hem would end up on his bare arm as that comes across him. */
-const onRoll = (x: number, y: number, z: number) => (x < 0 ? smoothstep(-0.07, -0.015, pastSleeve(x, y, z)) : 0);
+/**
+ * His shoulder rolls under a shirt that hangs on it. What grips it goes along, or the hem would end up on his bare arm as that comes across him.
+ * In his armpit nothing does. The skin on one side of it goes with his arm and that on the other stays, and a hem that went with both would be torn apart in between, and crumple.
+ */
+const onRoll = (x: number, y: number, z: number) => (x < 0 ? smoothstep(-0.07, -0.015, pastSleeve(x, y, z)) * smoothstep(-0.9, -0.3, roundArm(x, y, z).onTop) : 0);
 const nearRoll = (x: number, y: number, z: number) => (x < 0 ? smoothstep(-0.035, -0.012, pastSleeve(x, y, z)) : 0);
 
 function torso(x: number, y: number, z: number): number {
@@ -143,7 +146,7 @@ export const T_SHIRT: GarmentPattern = {
     const loose = mixWeights(bindToBody(positions, inCuttingStance(ABOVE_LEGS)), bindNeck(positions, NECK), share(nearNeck));
     return mixWeights(loose, bindToSkin(positions), share(onRoll));
   },
-  pressed: 3,
+  pressed: () => 3,
   overHips: 0.02,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };

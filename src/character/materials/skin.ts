@@ -1,7 +1,7 @@
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import type { Texture } from 'three';
 import {
-  attribute, clamp, diffuseColor, dot, dFdx, dFdy, float, luminance, max, mix, normalGeometry, normalView, normalViewGeometry, normalize, positionGeometry,
+  attribute, clamp, diffuseColor, dot, dFdx, dFdy, float, luminance, max, mix, normalGeometry, normalView, normalViewGeometry, normalWorldGeometry, normalize, positionGeometry,
   positionLocal, positionPrevious, positionView, positionViewDirection, pow, roughness, smoothstep, texture, uv, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
 import { reliefHeight, reliefSlope, tiltBySlope, triplanar, valueNoise } from './surface';
@@ -32,6 +32,9 @@ const OILY = { dry: 0.66, wet: 0.55 } as const;
 
 /** As much light as comes through any part of his face, whatever the heads say: lips and the tip of a nose are thicker than an ear, and glow like embers with more. */
 const COMES_THROUGH = 0.04;
+
+/** What the sunlit paving throws up at skin in shade, as a share of the light from all round: all of it reaches skin that faces straight down, and half of it skin that stands upright. */
+const OFF_THE_PAVING = 0.8;
 
 /** Photographed skin, looked up by `uv`, on cheeks that lag behind his head. */
 interface Face {
@@ -71,7 +74,7 @@ export function createSkinMaterial(relief: Texture, { face, hair, hands }: { fac
   material.roughnessNode = clamp(hands ? mix(rough, float(NAIL_ROUGHNESS), hands.nail) : rough, 0.2, 1);
   material.normalNode = pitted;
   if (face) material.positionNode = lagging(face);
-  material.setupLightingModel = () => new SkinLighting(traits);
+  material.setupLightingModel = () => new SkinLighting(traits, face ? 0 : OFF_THE_PAVING);
   return material;
 }
 
@@ -141,7 +144,8 @@ function embossed(normal: Node<'vec3'>, height: Node<'float'>): Node<'vec3'> {
 
 /** Light that enters skin comes out again a little way off, red furthest. */
 class SkinLighting extends PhysicalLightingModel {
-  constructor(private readonly traits: SkinTraits) {
+  /** His face has its own shadows to be known by, and takes nothing `offPaving`. */
+  constructor(private readonly traits: SkinTraits, private readonly offPaving: number) {
     super();
   }
 
@@ -174,10 +178,21 @@ class SkinLighting extends PhysicalLightingModel {
     // What little light finds its way into a crease has been through skin, and comes out red.
     const bounce = mix(vec3(open), vec3(1), vec3(0.25, 0.175, 0.155).mul(open.oneMinus()));
     indirectDiffuse.assign(mix(indirectDiffuse, untinted(indirectDiffuse), 0.7).mul(bounce));
+    indirectDiffuse.mulAssign(inShade(directDiffuse, indirectDiffuse).mul(facingFloor()).mul(this.offPaving).add(1));
     directDiffuse.mulAssign(mix(vec3(1), bounce, 0.45));
     indirectSpecular.mulAssign(open.mul(open));
     directSpecular.mulAssign(smoothstep(0.38, 0.8, open));
   }
+}
+
+/** 1 where only light from all round falls, and 0 where the sun gives nearly as much as that or more. */
+function inShade(sun: Node<'vec3'>, allRound: Node<'vec3'>): Node<'float'> {
+  return smoothstep(0, 0.8, luminance(sun).div(max(luminance(allRound), 1e-4))).oneMinus();
+}
+
+/** 1 for skin that faces straight down, and 0 for what faces the sky. */
+function facingFloor(): Node<'float'> {
+  return normalWorldGeometry.y.oneMinus().mul(0.5);
 }
 
 /** What of a light reaches his skin. */

@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { lerp, smoothstep } from '../../geometry/sdf';
+import { lerp, smoothstep, type Sdf } from '../../geometry/sdf';
 import { collectEdges, type Edge } from '../../geometry/topology';
 import type { Fabric } from './cloth-links';
 import type { GarmentPattern } from './pattern';
@@ -27,9 +27,11 @@ export function evenHems(draped: Float32Array, fabric: Fabric, pattern: Pick<Gar
  */
 export function pressFlat(draped: Float32Array, fabric: Fabric, pattern: Pick<GarmentPattern, 'hold' | 'pressed'>): Float32Array {
   const edges = edgesOf(fabric);
-  const share = freedom(fabric, pattern).map((free) => 0.4 * free);
+  const times = atEach(fabric, pattern.pressed);
+  const most = times.reduce((most, each) => Math.max(most, each), 0);
+  const share = freedom(fabric, pattern).map((free, v) => (most === 0 ? 0 : 0.4 * free * (times[v]! / most)));
   for (const { a, b } of edges.filter(isOpen)) share[a] = share[b] = 0;
-  return settleTowardsNeighbours(draped, edges, share, pattern.pressed, balancedPull(fabric));
+  return settleTowardsNeighbours(draped, edges, share, most, balancedPull(fabric));
 }
 
 const LEAST_PULL = 0.02;
@@ -56,8 +58,13 @@ function fromOpenEdges({ positions }: Fabric, edges: readonly Edge[]): Float32Ar
 }
 
 /** How far each vertex may be moved after the simulation: 0 where the cloth is sewn in place, 1 where it hangs. */
-function freedom({ positions }: Fabric, { hold }: Pick<GarmentPattern, 'hold'>): Float32Array {
-  return Float32Array.from({ length: positions.length / 3 }, (_, v) => 1 - hold(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!));
+function freedom(fabric: Fabric, { hold }: Pick<GarmentPattern, 'hold'>): Float32Array {
+  return atEach(fabric, hold).map((held) => 1 - held);
+}
+
+/** What `of` says of where each vertex lay on the cloth as it was cut. */
+function atEach({ positions }: Fabric, of: Sdf): Float32Array {
+  return Float32Array.from({ length: positions.length / 3 }, (_, v) => of(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!));
 }
 
 /** Moves every vertex its `share` of the way to the average of those it has an edge to, again and again. In that average each counts for as much as its edge pulls. */

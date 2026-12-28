@@ -37,7 +37,7 @@ Baking the clothes and running the tests each keep at most 4 processor cores bus
 | `pnpm pack-human` | Makes the shared naked body from a copy of MakeHuman's files |
 | `pnpm see-through [fighter]` | Dresses the men in what was baked and looks from all round them for skin through cloth, in every move, reaction, fall and scene. It lists what it finds, and fails if there is anything but what `MAY_STAY` in it names. Run it after every bake; with little memory to spare, with `PANG_V_WORKERS=1` |
 | `pnpm pack-head <fighter>` | Packs the shape of a fighter's head, his private `head.glb`, into `head.pack`. Run it whenever that changes |
-| `pnpm pack-hair <fighter>` | Packs a fighter's private `hair.glb` into the `hair.pack` the page loads, as in `pnpm pack-hair no6tna`, and finds out which hairs show from where. Takes about two minutes. Run it whenever `hair.glb` or `head.glb` changes |
+| `pnpm pack-hair <fighter>` | Packs a fighter's private `hair.glb` into the `hair.pack` the page loads, as in `pnpm pack-hair no6tna`, leaves out some of the hairs that stand off his head (`strays` in his `head.ts`), and finds out which hairs show from where. Takes about two minutes. Run it whenever `hair.glb` or `head.glb` changes |
 | `pnpm pack-acting <fighter>` | Packs how a fighter's face moves when he acts, his private `acting.glb`, into `acting.pack`. Run it whenever that or `hair.pack` changes |
 
 The heads come from private files that are not in this repository. Without a fighter's files the page still runs: he has no head, a message says what is missing, and the other fighter is not affected. See [The heads](#the-heads).

@@ -7,7 +7,7 @@ import type { Side } from '../../character/rig/skeleton';
 import type { Vec3 } from '../../geometry/sdf';
 import { add } from '../../geometry/vec';
 import { GUARD } from '../xiao-pang/motion/guard';
-import { HANGING } from '../xiao-pang/motion/moves/falls';
+import { HANGING } from '../xiao-pang/motion/moves/lying';
 import { curve, flinging, gone } from './course';
 
 /*

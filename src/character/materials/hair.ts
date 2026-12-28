@@ -5,6 +5,7 @@ import {
   normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniformArray, varying, vec3, vec4, vertexIndex,
 } from 'three/tsl';
 import type { FaceUniform, Polylines } from '../hair/polyline';
+import type { Strays } from '../hair/strays';
 import type { Follower, Stance } from '../following';
 import { FACE_MOVES } from '../head/face-moves';
 import { askedIn } from '../../stage/traces';
@@ -31,6 +32,8 @@ export interface HairLook {
   carry?: Carry;
   /** Whether it turns another way than his head, like a ponytail, so that nobody can tell from where he looks what shows of it. */
   hangsFree?: boolean;
+  /** Which of the hairs that stand off his head are packed. Left out where all of them are. */
+  strays?: Strays;
 }
 
 /** Says where a point of hair that rests `at`, that far `along` its strand from 0 to 1, is in this frame or was in the last. All in head space. */

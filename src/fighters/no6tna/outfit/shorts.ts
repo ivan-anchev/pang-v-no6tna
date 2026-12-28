@@ -36,6 +36,9 @@ const inTheMiddle = (x: number) => smoothstep(0.09, 0.04, Math.abs(x));
 /** Between his legs, where four panels meet and no cloth is spare. */
 const gusset = (x: number, y: number) => inTheMiddle(x) * smoothstep(0.92, 0.88, y);
 
+/** The inside of each leg. Where he lies on his side, that of the upper one hangs down between his thighs with nothing under it. */
+const insideOfLeg = (x: number, y: number) => smoothstep(HIP[0] + 0.03, HIP[0] - 0.01, Math.abs(x)) * smoothstep(0.86, 0.76, y);
+
 export const SHORTS: GarmentPattern = {
   body: UNDER_CLOTHES,
   shape: (x, y, z) => smin(seat(Math.abs(x), y, z), leg(Math.abs(x), y, z), 0.06),
@@ -68,7 +71,7 @@ export const SHORTS: GarmentPattern = {
   rib: () => ({ amount: 0, angle: 0 }),
   strips: [],
   bind: (positions) => bindTrousers(positions, BODY, { from: 0.92, to: 0.99, distrust: { behind: 0.15, front: 0.1 } }),
-  pressed: 0,
+  pressed: (x, y) => 40 * insideOfLeg(x, y),
   overHips: 0,
   grain: () => [0, -1, 0],
 };
