@@ -84,7 +84,7 @@ const LOOSEST_GIVE = 0.045;
 const THREAD = { pull: 1, push: 0.35 };
 const CREASE = { pull: 0.12, push: 0.2 };
 
-export function layOutClothes(worn: readonly Pick<WornGarment, 'garment' | 'drapes' | 'thinned'>[]): ClothesLayout {
+export function layOutClothes(worn: readonly Pick<WornGarment, 'garment' | 'drapes' | 'thinned' | 'knitted'>[]): ClothesLayout {
   const garments = worn.map(({ garment }) => garment);
   const cloth = layOutCloth(garments);
   const extras = garments.map(({ surface }) => surface.extras);
@@ -92,7 +92,7 @@ export function layOutClothes(worn: readonly Pick<WornGarment, 'garment' | 'drap
     cloth,
     hanging: worn.map(layOutHanging),
     surface: layOutSurface(worn, cloth.starts),
-    flat: endToEnd(extras.map(({ aCloth }) => aCloth!.array)),
+    flat: endToEnd(worn.map(({ garment, knitted }) => knitted ?? garment.surface.extras.aCloth!.array)),
     extras: interleave(extras),
   };
 }
