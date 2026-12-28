@@ -250,10 +250,14 @@ describe('somebody alone', () => {
       }
     });
 
-    it('throws with light and heavy, and strikes out of a dash', () => {
-      const { me, down, tap } = sitDown();
+    it('throws with light and heavy', () => {
+      const { me, down } = sitDown();
       down(press.light, press.heavy);
       expect(me.next().presses).toEqual(['light', 'heavy']);
+    });
+
+    it('strikes out of a dash', () => {
+      const { me, tap } = sitDown();
       tap(walk.right, walk.right, press.heavy);
       expect(me.next().presses).toEqual(['dash-right', 'heavy']);
     });
