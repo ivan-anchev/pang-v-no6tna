@@ -443,10 +443,10 @@ export class Animator {
     return this.legs.atGripsFor !== null || this.legs.givenOver > 0;
   }
 
-  /** How he is, or will be `ahead` seconds from now if he goes on with what he is doing. How his weight swings is taken as it is. */
-  pose(ahead = 0): Pose {
+  /** How he is, or will be `ahead` seconds from now if he goes on with what he is doing. How his weight swings is taken as it is. `cramped` is how far that looks as it does where he has no room for it, from 0 to 1. */
+  pose(ahead = 0, cramped = 0): Pose {
     const { givenOver } = this.legs;
-    const balanced = this.balance.apply(this.heft.weighDown(this.bearing(ahead), 1 - givenOver), this.idling.freely);
+    const balanced = this.balance.apply(this.heft.weighDown(this.bearing(ahead, cramped), 1 - givenOver), this.idling.freely);
     // His hands sway where he has drawn them in to as well. In a throw they have something better to do.
     return this.idling.apply(drawnIn(this.jolt.apply(this.leanIn.apply(balanced)), this.moves.drawnIn, this.gap + givenOver * HANDS_BUSY));
   }
@@ -456,8 +456,8 @@ export class Animator {
   }
 
   /** How he carries himself, before the idle and his weight have their say. */
-  private bearing(ahead = 0): Pose {
-    const legs = this.legs.poseIn(ahead);
+  private bearing(ahead = 0, cramped = 0): Pose {
+    const legs = this.legs.poseIn(ahead, cramped);
     const hands = this.hands.additionIn(ahead);
     return addPose(addPose(legs, hands), { footL: carriedBy(hands.hips, legs.footL), footR: carriedBy(hands.hips, legs.footR) });
   }

@@ -1,5 +1,5 @@
-import { smoothstep, type Vec3 } from '../../geometry/sdf';
-import type { Pose } from '../rig/pose';
+import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
+import { combinePoses, type Pose } from '../rig/pose';
 import { movedForward } from '../rig/pose-space';
 import { outIn, steadied, type Addition, type Footwork, type Stance, type WayBack } from './act';
 import { CUTS, Transition, atRest, motionOf, type Motion } from './blend';
@@ -107,6 +107,10 @@ export interface Bearings {
 /** Nobody within reach. */
 export const NOBODY: Bearings = { place: Infinity, headsFor: Infinity };
 
+/** Something as it is, and as it looks where he has no room for it. */
+type BothLooks<T> = readonly [asItIs: T, cramped: T];
+const inBothLooks = <T>(make: (isCramped: boolean) => T): BothLooks<T> => [make(false), make(true)];
+
 const holding = (pose: Pose): Move => ({ duration: Infinity, travel: 0, sample: () => pose });
 
 /** His legs, and the trunk and guard they carry. They go wherever the held keys send them, once he is on the floor. */
@@ -126,7 +130,8 @@ export class LegsLayer {
   other: Bearings = NOBODY;
   /** Where a jump over the other man would land him, forward of where he was put, if there is one to be had. */
   beyond: number | null = null;
-  private readonly transition = new Transition();
+  /** How he passes into what he does, and how that looks where he has no room for what he did. */
+  private readonly transitions = inBothLooks(() => new Transition());
   private readonly makingRoom = new MakingRoom();
   private readonly momentum = new Momentum();
   private readonly early = new Remembered<Leaving>();
@@ -323,7 +328,8 @@ export class LegsLayer {
   /** Shows himself before a match, out of `standing`: however he stood about. */
   showIn(standing: Pose): void {
     this.seek('enters', 0);
-    this.transition.start(atRest(standing), motionOf((ahead) => this.bearingIn(ahead)), EASE_IN.enters);
+    const entering = motionOf((ahead) => this.bearingIn(ahead));
+    this.passFrom(inBothLooks(() => atRest(standing)), [entering, entering], EASE_IN.enters);
   }
 
   /** Gives `metres` of ground in two quick steps, unless he is in the middle of something his legs see through. */
@@ -380,9 +386,9 @@ export class LegsLayer {
 
   /** Walks on under what his hands do, holding himself still for that from however still he did before. */
   private goOnUnder(does: Addition): void {
-    const from = motionOf((ahead) => this.bearingIn(ahead));
+    const from = this.goingOn;
     this.under = { does, since: 0 };
-    this.transition.start(from, motionOf((ahead) => this.steady(this.move.sample(this.time + ahead), ahead)), STEADIES);
+    this.passFrom(from, inBothLooks((isCramped) => motionOf((ahead) => this.steady(this.move.sample(this.time + ahead, isCramped), ahead))), STEADIES);
   }
 
   /** Whether something quick would land well from here if he stepped into it. */
@@ -402,21 +408,21 @@ export class LegsLayer {
     this.lungesUntil = null;
     if (this.walks) return this.play('stand', () => this.standing, nearerEndOf(this.move.travel));
     if (this.current !== 'strike' && !this.isOutOnAStep) return;
-    const [{ pose }, goesOn] = [motionOf((ahead) => this.bearingIn(ahead)), back.from === this.time];
+    const [[asItIs, cramped], goesOn] = [this.goingOn, back.from === this.time];
     this.time = back.from;
     this.move = withTheRestIn(this.move, back);
     if (goesOn) return;
-    this.transition.start(atRest(pose), motionOf((ahead) => this.move.sample(back.from + ahead)), CUTS);
+    this.passFrom([atRest(asItIs.pose), atRest(cramped.pose)], inBothLooks((isCramped) => motionOf((ahead) => this.move.sample(back.from + ahead, isCramped))), CUTS);
   }
 
   /** The foot of his leap has hit the other man, or been `caught` on his guard: he comes down where he is. Returns how much longer that takes him. */
   cutLeapShort(caught: boolean): number {
     const { leap } = this.moves;
     if (!leap || this.leaping === null) return 0;
-    const from = motionOf((ahead) => this.bearingIn(ahead));
+    const from = this.goingOn;
     this.leapt = caught ? 'caught' : 'hit';
     this.move = leap.cutShort(this.move.travel, this.time, caught);
-    this.transition.start(from, motionOf((ahead) => this.move.sample(this.time + ahead)), CUTS);
+    this.passFrom(from, inBothLooks((isCramped) => motionOf((ahead) => this.move.sample(this.time + ahead, isCramped))), CUTS);
     return this.move.duration - this.time;
   }
 
@@ -482,7 +488,7 @@ export class LegsLayer {
   /** Goes on so far into reeling from a blow while that still holds him. It takes nothing from how long he can't do anything else once it lets go. */
   give(seconds: number): void {
     this.time += seconds;
-    this.transition.advance(seconds);
+    for (const transition of this.transitions) transition.advance(seconds);
     this.recoversBy(seconds);
     this.letGoFor = 0;
   }
@@ -491,7 +497,7 @@ export class LegsLayer {
   runOn(seconds: number): void {
     if (this.current !== 'strike' && !this.isOutOnAStep) return;
     this.time += seconds;
-    this.transition.advance(seconds);
+    for (const transition of this.transitions) transition.advance(seconds);
   }
 
   /** The other man's back has hit the floor, which holds both, but not what the throw has set going. */
@@ -509,7 +515,7 @@ export class LegsLayer {
     const gone = goneIn(this.letGoFor + seconds) - goneIn(this.letGoFor);
     this.letGoFor += seconds;
     this.time += gone;
-    this.transition.advance(gone);
+    for (const transition of this.transitions) transition.advance(gone);
     this.standsAt -= this.makingRoom.pass(seconds);
     if (this.under) this.under.since += seconds;
     this.recoversBy(gone - seconds);
@@ -543,7 +549,7 @@ export class LegsLayer {
     this.time = time;
     this.letGoFor = GETS_GOING;
     this.momentum.settle();
-    this.transition.clear();
+    for (const transition of this.transitions) transition.clear();
     this.makingRoom.settle();
     this.early.forget();
   }
@@ -567,13 +573,20 @@ export class LegsLayer {
     this.time = time;
   }
 
-  poseIn(ahead: number): Pose {
-    return this.makingRoom.apply(this.bearingIn(ahead), ahead);
+  /** How he is `ahead` seconds from now, or how that looks where he is `cramped`, from 0 to 1. */
+  poseIn(ahead: number, cramped = 0): Pose {
+    return this.makingRoom.apply(this.bearingAs(cramped, ahead), ahead);
   }
 
   /** The same, but for the room he makes. */
-  private bearingIn(ahead: number): Pose {
-    const blended = this.transition.apply(this.asBlended(this.steady(this.move.sample(this.momentum.at(this.time + ahead, this.move.duration)), ahead)), ahead);
+  private bearingAs(cramped: number, ahead: number): Pose {
+    if (cramped === 0 || cramped === 1) return this.bearingIn(ahead, cramped === 1);
+    return combinePoses(inBothLooks((isCramped) => this.bearingIn(ahead, isCramped)), (asItIs, look) => lerp(asItIs, look, cramped));
+  }
+
+  private bearingIn(ahead: number, isCramped = false): Pose {
+    const sampled = this.move.sample(this.momentum.at(this.time + ahead, this.move.duration), isCramped);
+    const blended = this.transitions[isCramped ? 1 : 0].apply(this.asBlended(this.steady(sampled, ahead)), ahead);
     return this.current === 'reel' ? backOnChest(blended) : blended;
   }
 
@@ -750,8 +763,8 @@ export class LegsLayer {
 
   /** Passes into a move, which may depend on where he will be standing by then. */
   private play(legs: Legs, moveFrom: () => Move, shiftFrom = plantedShift, time = 0, easesIn = EASE_IN[legs]): void {
-    const from = motionOf((ahead) => this.bearingIn(ahead));
-    const planted = shiftFrom(from, this.moves.guard);
+    const from = this.goingOn;
+    const planted = shiftFrom(from[0], this.moves.guard);
     const shift = planted * this.shareOf(planted, this.standsAt);
     this.standsAt += shift;
     this.current = legs;
@@ -761,10 +774,21 @@ export class LegsLayer {
     this.leapt = 'out';
     this.lungesUntil = null;
     this.settles = null;
-    const to = motionOf((ahead) => this.asBlended(this.steady(this.move.sample(time + ahead), ahead)));
+    const to = inBothLooks((isCramped) => motionOf((ahead) => this.asBlended(this.steady(this.move.sample(time + ahead, isCramped), ahead))));
     // A blow decides how fast he goes, whatever he was doing.
-    const speed = legs === 'reel' ? to.speed : from.speed;
-    this.transition.start({ pose: this.asBlended(movedForward(from.pose, -shift)), speed }, to, easesIn);
+    const leaving = ({ pose, speed }: Motion, { speed: struck }: Motion): Motion => ({ pose: this.asBlended(movedForward(pose, -shift)), speed: legs === 'reel' ? struck : speed });
+    this.passFrom([leaving(from[0], to[0]), leaving(from[1], to[1])], to, easesIn);
+  }
+
+  /** What he is in the middle of, as it goes on from now. */
+  private get goingOn(): BothLooks<Motion> {
+    return inBothLooks((isCramped) => motionOf((ahead) => this.bearingIn(ahead, isCramped)));
+  }
+
+  /** Carries that into what he does now. */
+  private passFrom(from: BothLooks<Motion>, to: BothLooks<Motion>, takes: number): void {
+    this.transitions[0].start(from[0], to[0], takes);
+    this.transitions[1].start(from[1], to[1], takes);
   }
 
   /** Stands him where the move took him, then goes on with whatever is held. */
@@ -779,7 +803,7 @@ export class LegsLayer {
     this.time = this.move.duration;
     this.goOn(next);
     this.time = beyond;
-    this.transition.advance(beyond);
+    for (const transition of this.transitions) transition.advance(beyond);
   }
 
   /** How much of a distance he can cover from `place` before he is out of room, from 0 to 1. */

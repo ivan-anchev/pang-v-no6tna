@@ -25,8 +25,8 @@ const MAY_STAY: Record<string, readonly { fault: Fault; move: string; upTo: numb
     { fault: 'opening', move: 'knockout-aloft', upTo: 25 },
   ],
   'xiao-pang': [
-    // His trousers in his jacket, which are of one cloth, as he drops on his seat.
-    { fault: 'through', move: 'knockout-high', upTo: 35 },
+    // His trousers in his jacket, which are of one cloth, as he drops on his seat, and as he rolls over onto his side.
+    { fault: 'through', move: 'knockout-high', upTo: 35 }, { fault: 'through', move: 'knockout-body', upTo: 20 },
     // His trousers, through the collar of his jacket, as he lies on his back.
     { fault: 'opening', move: 'aloft', upTo: 25 }, { fault: 'opening', move: 'run over', upTo: 25 }, { fault: 'opening', move: 'knockout-aloft', upTo: 25 },
   ],

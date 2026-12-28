@@ -112,19 +112,22 @@ const TO_THE_FLOOR = {
   ...eitherWay('knockedFlat', { reel: { name: 'aloft', time: 0.27 } }, { reel: { name: 'aloft', time: 0.4 } }),
   /** As low as he goes when he is hit in a crouch: on his seat, and on one knee. */
   ...eitherWay('knockedLow', { legs: 'crouch', reel: { name: 'head-heavy', time: 0.28 } }, { legs: 'crouch', reel: { name: 'body-heavy', time: 0.28 } }),
-  /** Knocked out: down on his seat, down on one knee, and lying there, by what put him there. */
-  ...eitherWay(
-    'outCold',
-    { reel: { name: 'knockout-high', time: 0.5 } }, { reel: { name: 'knockout-high', time: 2 } }, { reel: { name: 'knockout-body', time: 0.55 } },
-    { reel: { name: 'knockout-body', time: 2 } }, { reel: { name: 'knockout-low', time: 2 } }, { reel: { name: 'knockout-aloft', time: 2 } },
-  ),
 };
+
+/** Knocked out: down on his seat, doubled up `clutching` seconds after he is hit in the belly, and lying there, by what put him there. */
+const outCold = (clutching: number) => eitherWay(
+  'outCold',
+  { reel: { name: 'knockout-high', time: 0.5 } }, { reel: { name: 'knockout-high', time: 2 } }, { reel: { name: 'knockout-body', time: clutching } },
+  { reel: { name: 'knockout-body', time: 2 } }, { reel: { name: 'knockout-low', time: 2 } }, { reel: { name: 'knockout-aloft', time: 2 } },
+);
 
 /**
  * The further poses each garment is draped in, in batches that are simulated side by side. In between,
  * cloth blends towards whichever the body is nearest.
  */
 export const JACKET_DRAPES = {
+  /** On guard the other way round. Without it he would stand there in what he wears curled up in the air. */
+  standingFacingLeft: [turned(GUARD)('left')],
   reaching: written(LIGHT_REACH, HEAVY_REACH),
   followingUp: written(BODY_REACH, HOOK_REACH),
   /** His fist on its way back and then up. Without these it would borrow the way it hangs when he is curled up in the air. */
@@ -152,9 +155,9 @@ export const JACKET_DRAPES = {
   shut: written(during({ legs: 'shut' }), during({ legs: 'shut-low' })),
   ...eitherWay('curled', { legs: 'over', legsTime: highestAt(OVER) }),
   /** Last with the stick held up in front of him. Borrowed from when he draws on it, his sleeve would gape in the crook of an arm that is half open. */
-  atEase: written(during({ legs: 'won', legsTime: 0.6 }), during({ legs: 'won', legsTime: 1.6 }), during({ legs: 'won', legsTime: 4.2 })),
-  shrugging: written(during({ legs: 'drawn', legsTime: 2.5 })),
-  outOfBreath: written(during({ legs: 'lost', legsTime: 1.1 })),
+  ...eitherWay('atEase', { legs: 'won', legsTime: 0.6 }, { legs: 'won', legsTime: 1.6 }, { legs: 'won', legsTime: 4.2 }),
+  ...eitherWay('shrugging', { legs: 'drawn', legsTime: 2.5 }),
+  ...eitherWay('outOfBreath', { legs: 'lost', legsTime: 1.1 }),
   thrownBack: written(during({ reel: { name: 'head-heavy', time: 0.13 } })),
   foldedOver: written(during({ reel: { name: 'body-heavy', time: 0.2 } })),
   /** His hand on its way to the other man, who isn't there. */
@@ -190,6 +193,8 @@ export const JACKET_DRAPES = {
   ...posedEitherWay('handOnHip', awayFromIt(AWAY_FROM_IT.handOnHip)),
   ...posedEitherWay('charging', ...[CHARGES.drives, CHARGES.hits].map(charging)),
   ...TO_THE_FLOOR,
+  // As his hands get to his belly: once they are in under the hem, it would stay up on his fist.
+  ...outCold(0.3),
 } satisfies Drapes;
 
 export const TROUSER_DRAPES = {
@@ -215,4 +220,6 @@ export const TROUSER_DRAPES = {
   ...posedEitherWay('charging', ...[CHARGES.drives, CHARGES.hits].map(charging)),
   staggering: written(during({ reel: { name: 'head-heavy', time: 0.2 } }), during({ reel: { name: 'body-heavy', time: 0.2 } })),
   ...TO_THE_FLOOR,
+  // Down on one knee.
+  ...outCold(0.55),
 } satisfies Drapes;

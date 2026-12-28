@@ -15,6 +15,8 @@ export interface WornGarment {
   drapes: readonly Float32Array[];
   postures: readonly Posture[];
   movedBy: readonly BodyBone[];
+  /** Where each vertex of its surface lies on the flat garment, four numbers each, if its cloth was knitted to other lengths than it was cut. It creases where he pushes it shorter than that. */
+  knitted?: Float32Array;
 }
 
 /** Every way `garment` was draped, in `base` and then in `drapes`, out of a fighter's `parts`. */
