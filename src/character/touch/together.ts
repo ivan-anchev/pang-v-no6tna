@@ -64,6 +64,14 @@ export class Together {
     this.both = { bodies: each((corner) => new TouchedBody(men[corner].rig)), meant: each((corner) => new TouchedBody(men[corner].rig)) };
   }
 
+  /** Takes in how one of them is posed now, `share` of the way there from how he was. */
+  pose(corner: Corner, share: number): void {
+    const { bodies, meant } = this.both;
+    const { rig, toStage } = this.men[corner];
+    meant[corner].pose(rig, toStage, share);
+    bodies[corner].poseAs(meant[corner]);
+  }
+
   /** Has all that lands touch, and the rest of the two out of each other. */
   bringTogether(): void {
     const { both, both: { bodies }, landed } = this;

@@ -85,6 +85,8 @@ export class TouchedBody {
   folded: { side: Side; by: number; wouldBeOpen: boolean } | null = null;
   /** How far a foot of his can have stepped aside since the last picture, in metres. */
   private steps = 0;
+  /** Where parts of him have been found to be since he was placed last. */
+  private readonly found = new Map<BodyPart, Capsule>();
   /** How far he is up on his toes, in radians that his heels are off the floor. */
   onHisToes = 0;
 
@@ -99,13 +101,28 @@ export class TouchedBody {
     return this.onHisToes > 1e-3 || this.shift.length() > 1e-4 || this.inOrder.some(({ turned, hinge }) => 1 - Math.abs(turned.w) > 1e-7 || Math.abs(hinge?.more ?? 0) > 1e-3);
   }
 
-  /** Takes in how his rig is posed, `share` of the way there from how it was, and `toStage` takes that to the stage. What he has been moved by stays. */
+  /** Takes in how his rig is posed, `share` of the way there from how it was, and `toStage` takes that to the stage, for one who hasn't been moved out of it. */
   pose({ bones }: Rig, toStage: Matrix4, share: number): void {
     this.heading.slerp(headingOf(toStage), share);
     this.hips.lerp(bones.hips.position.clone().applyMatrix4(toStage), share);
     for (const { bone, posed } of this.inOrder) posed.slerp(bones[bone].quaternion, share);
     for (const { hinge, posed } of this.inOrder) if (hinge) hinge.posed = angleAbout(posed, hinge.axis);
     this.stand();
+  }
+
+  /** Is posed as the other one is, who hasn't been moved. What this one has been moved by stays. */
+  poseAs({ heading, hips, inOrder, standing }: TouchedBody): void {
+    this.heading.copy(heading);
+    this.hips.copy(hips);
+    this.inOrder.forEach(({ posed, hinge }, i) => {
+      posed.copy(inOrder[i]!.posed);
+      if (hinge) hinge.posed = inOrder[i]!.hinge!.posed;
+    });
+    for (const side of SIDES) {
+      const { firmly, ankle, turned, up } = standing[side];
+      Object.assign(this.standing[side], { firmly, isOnItsWay: false, ankle, turned, up });
+    }
+    this.place();
   }
 
   /** How far the furthest of his joints is from where it would be with his rig posed like that, in metres: as good as, going by what each joint turns and what hangs on it. */
@@ -116,23 +133,13 @@ export class TouchedBody {
 
   /** Where each foot stands goes by the pose alone. */
   private stand(): void {
-    const moved = this.inOrder.map(({ turned, hinge }) => ({ turned: turned.clone(), more: hinge?.more ?? 0 }));
-    const shift = this.shift.clone();
-    const asides = SIDES.map((side) => this.standing[side].aside);
-    this.reset();
-    for (const side of SIDES) Object.assign(this.standing[side], { firmly: 0, isOnItsWay: false });
+    for (const side of SIDES) this.standing[side].firmly = 0;
     this.place();
     for (const side of SIDES) {
       const [foot, toes] = [this.joints.get(`foot${side}`)!, this.joints.get(`toes${side}`)!];
       const height = toes.at.y - BIND_JOINTS.toesL[1] * this.stature;
       Object.assign(this.standing[side], { firmly: 1 - smoothstep(STANDS.full, STANDS.none, height), ankle: foot.at.clone(), turned: foot.faces.clone(), up: Math.max(0, height) });
     }
-    this.shift.copy(shift);
-    SIDES.forEach((side, i) => (this.standing[side].aside = asides[i]!));
-    this.inOrder.forEach((joint, i) => {
-      joint.turned.copy(moved[i]!.turned);
-      if (joint.hinge) joint.hinge.more = moved[i]!.more;
-    });
     this.place();
   }
 
@@ -220,9 +227,10 @@ export class TouchedBody {
     return { now: posed + more, posed };
   }
 
-  /** Works out where every joint is now. */
-  place(): void {
-    for (const joint of this.inOrder) {
+  /** Works out where his joints are now, or only these, if what they hang from is where it was. */
+  place(joints = this.inOrder): void {
+    this.found.clear();
+    for (const joint of joints) {
       const { hangsFrom, offset, posed, turned, hinge, at, faces } = joint;
       if (!hangsFrom) {
         at.copy(this.hips).add(this.shift).setY(at.y + this.heelsUp());
@@ -294,10 +302,16 @@ export class TouchedBody {
   }
 
   /** Where a round part of him is on the stage. */
-  placed({ bone, from, to, fromRadius, toRadius }: BodyPart): Capsule {
+  placed(part: BodyPart): Capsule {
+    let there = this.found.get(part);
+    if (!there) this.found.set(part, (there = this.find(part)));
+    return there;
+  }
+
+  private find({ bone, from, to, fromRadius, toRadius }: BodyPart): Capsule {
     const joint = this.joints.get(carrierOf(bone))!;
     const scale = this.scaleOf(joint);
-    return { from: this.onStage(joint, from).toArray(), to: this.onStage(joint, to).toArray(), fromRadius: fromRadius * scale, toRadius: toRadius * scale };
+    return { from: listed(this.onStage(joint, from)), to: listed(this.onStage(joint, to)), fromRadius: fromRadius * scale, toRadius: toRadius * scale };
   }
 
   whereIs({ bone, at }: Spot): Vector3 {
@@ -440,6 +454,9 @@ export class TouchedBody {
 
 /** How far from a joint the far end of what hangs on it can be, in metres. */
 const REACHES: Partial<Record<BodyBone, number>> = { hips: 0.9, spine: 0.7, belly: 0.6, chest: 0.6, upperArmL: 0.65, upperArmR: 0.65, forearmL: 0.35, forearmR: 0.35, thighL: 0.95, thighR: 0.95, shinL: 0.5, shinR: 0.5 };
+
+/** `toArray` is several times slower. */
+const listed = ({ x, y, z }: Vector3): Vec3 => [x, y, z];
 
 const headingOf = (toStage: Matrix4): Quaternion => {
   const heading = new Quaternion();

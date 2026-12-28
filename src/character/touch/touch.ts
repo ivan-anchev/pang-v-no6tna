@@ -51,7 +51,7 @@ export class Touch {
     for (const corner of CORNERS) {
       this.men[corner].forThePicture();
       this.now.both.bodies[corner].reset();
-      this.takeIn(corner, 1);
+      this.now.pose(corner, 1);
       this.pace[corner].startOver();
     }
   }
@@ -77,7 +77,7 @@ export class Touch {
     for (const body of bodies) body.hasHad(seconds);
     for (let look = 0; look < looks; look++) {
       for (const corner of CORNERS) {
-        this.takeIn(corner, 1 / (looks - look));
+        this.now.pose(corner, 1 / (looks - look));
         if (goal) bodies[corner].goTowards(goal.bodies[corner], 1 - (1 - goal.share) ** (1 / looks));
         else bodies[corner].relax(goesBackIn(seconds / looks));
       }
@@ -94,15 +94,12 @@ export class Touch {
     if (this.men.some(({ isHeld }) => isHeld)) return null;
     const first = this.landsFirst();
     const ahead = first.length > 0 ? Math.min(...first.map(({ left }) => left)) : LOOKS_AHEAD;
-    const { both: { bodies, meant }, both } = this.later;
+    const { bodies } = this.later.both;
     for (const corner of CORNERS) {
-      const man = this.men[corner];
       bodies[corner].takeAfter(this.now.both.bodies[corner]);
       bodies[corner].hasHad(ahead);
       bodies[corner].relax(goesBackIn(ahead));
-      man.foreseen(ahead, () => {
-        for (const body of [bodies[corner], meant[corner]]) body.pose(man.rig, man.toStage, 1);
-      });
+      this.men[corner].foreseen(ahead, () => this.later.pose(corner, 1));
     }
     this.later.landed = each((corner) => {
       const lands = first.find(({ hit: { on } }) => on === corner);
@@ -113,18 +110,13 @@ export class Touch {
     if (first.length === 0 && this.later.closeNow().length === 0) return null;
     this.later.bringTogether();
     this.later.bringNearest();
-    return { bodies: both.bodies, share: 1 / Math.max(1, Math.ceil(ahead / seconds)) };
+    return { bodies, share: 1 / Math.max(1, Math.ceil(ahead / seconds)) };
   }
 
   private forget(): void {
     for (const body of this.now.both.bodies) body.folded = null;
     [this.now.landed, this.now.coming] = [[null, null], [null, null]];
     this.seen = each((corner) => this.men[corner].taken);
-  }
-
-  private takeIn(corner: Corner, share: number): void {
-    const { rig, toStage } = this.men[corner];
-    for (const body of [this.now.both.bodies[corner], this.now.both.meant[corner]]) body.pose(rig, toStage, share);
   }
 
   private looksNeeded(): number {

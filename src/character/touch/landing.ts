@@ -60,8 +60,14 @@ export function foresee(men: Pair<Touchable>): [Coming | null, Coming | null] {
   if (onTheirWay.length === 0) return coming;
   const referee = new Referee();
   const presences = (ahead: number): Pair<Presence> => [men[0].foreseen(ahead, () => men[0].presence), men[1].foreseen(ahead, () => men[1].presence)];
-  let were = presences(0);
+  let were: Pair<Presence> | null = null;
   for (let ahead = LOOKS; ahead < FORESEES + LOOKS && onTheirWay.some((corner) => !coming[corner]); ahead += LOOKS) {
+    // Nothing lands while nothing hurts, and to look at the two as they will be takes long.
+    if (!men.some((man) => man.hurtsIn(ahead))) {
+      were = null;
+      continue;
+    }
+    were ??= presences(ahead - LOOKS);
     const are = presences(ahead);
     const landing = referee.watch(were, are);
     for (const hit of landing?.hits ?? []) {

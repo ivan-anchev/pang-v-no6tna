@@ -482,6 +482,13 @@ export class Figure implements Combatant, Holdable, Touchable {
     return { id, force, height, with: what, special, shrugsOff, time, endsString, landed, needs, coming: time <= until, flies: time >= from && time <= until };
   }
 
+  /** Whether what he strikes with hurts so many seconds from now. */
+  hurtsIn(seconds: number): boolean {
+    if (!this.striking) return false;
+    const { time, when: { from, until } } = this.striking;
+    return time + seconds >= from && time + seconds <= until;
+  }
+
   /** Whether he goes for a hold and his hand could still close on one. */
   get isReaching(): boolean {
     return this.doing.legs === 'grab' && this.animator.atGripsFor! <= GRAB.until;
@@ -929,10 +936,10 @@ export class Figure implements Combatant, Holdable, Touchable {
 
   private strikeAs(placed: (part: BodyPart) => Capsule): Strike | null {
     if (!this.striking) return null;
-    const { id, force, height, with: what, when: { from, until, furthest }, parts } = this.striking;
+    const { id, force, height, with: what, when: { furthest }, parts } = this.striking;
     const time = this.striking.time + this.foresees;
     const further = (force === 'light' || what === 'shoulder' ? NEARLY.by : height === 'rising' ? NEARLY.fromBelow : 0) * smoothstep(furthest - NEARLY.within, furthest, time);
-    return { id, force, height, live: time >= from && time <= until, shapes: parts.map(placed), further };
+    return { id, force, height, live: this.hurtsIn(this.foresees), shapes: parts.map(placed), further };
   }
 
   /** From the space he moves about in to the stage. */

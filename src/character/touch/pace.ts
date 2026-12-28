@@ -26,10 +26,12 @@ const IS_AN_ARM = /^(forearm|wristTwist|hand)/;
 /** What moves on his trunk by itself: his head, and each limb from its root. */
 const LIMBS: BodyBone[][] = [['neck', 'head'], ...SIDES.flatMap((side) => [[`upperArm${side}`, `forearm${side}`, `wristTwist${side}`, `hand${side}`], [`thigh${side}`, `shin${side}`, `foot${side}`, `toes${side}`]] as BodyBone[][])];
 
-/** Joints that move together, and what these take along: where a limb hangs on his trunk goes with that. */
+/** Joints that move together, in the order they hang from each other, and what these take along: where a limb hangs on his trunk goes with that. */
 interface Moving {
   joints: readonly Joint[];
   takes: readonly Joint[];
+  /** All there is to place anew to see how far that goes. */
+  places: readonly Joint[];
 }
 
 /** A joint as it was in the last picture. */
@@ -63,8 +65,9 @@ export class Pace {
   constructor(private readonly body: TouchedBody, private readonly meant: TouchedBody) {
     const limbs = LIMBS.map((bones) => bones.map((bone) => body.joints.get(bone)!));
     const trunk = body.inOrder.filter(({ bone }) => IN_HIS_TRUNK.test(bone));
-    this.trunk = { joints: trunk, takes: [...trunk, ...limbs.map(([root]) => root!)] };
-    this.limbs = limbs.map((joints) => ({ joints, takes: joints.slice(1) }));
+    const takes = [...trunk, ...limbs.map(([root]) => root!)];
+    this.trunk = { joints: trunk, takes, places: takes };
+    this.limbs = limbs.map((joints) => ({ joints, takes: joints.slice(1), places: joints }));
     this.last = this.pictured();
     this.startOver();
   }
@@ -100,6 +103,7 @@ export class Pace {
   keepTrunk(seconds: number): void {
     for (const [bone, posed] of this.posed) posed.pace = Math.max(this.posedBy(bone) / seconds, posed.pace * Math.exp(-seconds / SLOWS_DOWN));
     this.keep(this.trunk, seconds);
+    this.body.place();
   }
 
   /** The same for his head and each of his limbs. */
@@ -130,7 +134,7 @@ export class Pace {
   /** Has these so much of the way from how they were seen in the last picture to how they are now. */
   private fromWhereHeWas(moving: Moving): (share: number) => void {
     const { body, last } = this;
-    const goes = this.pictured();
+    const goes = this.pictured(moving.joints);
     return (share) => {
       if (moving === this.trunk) {
         body.shift.lerpVectors(last.hips, goes.hips, share).sub(body.hips);
@@ -141,14 +145,14 @@ export class Pace {
         if (joint.hinge) joint.hinge.more = lerp(from.bend, to.bend, share) - joint.hinge.posed;
         else joint.turned.slerpQuaternions(from.facing, to.facing, share).premultiply(this.byThePose(joint).invert());
       }
-      body.place();
+      body.place(moving.places);
     };
   }
 
   /** The same from how far they were out of the pose then. */
   private fromHowFarOutHeWas(moving: Moving): (share: number) => void {
     const { body, last } = this;
-    const goes = this.pictured();
+    const goes = this.pictured(moving.joints);
     return (share) => {
       if (moving === this.trunk) {
         body.shift.lerpVectors(last.shift, goes.shift, share);
@@ -159,13 +163,13 @@ export class Pace {
         turned.slerpQuaternions(from.turned, to.turned, share);
         if (hinge) hinge.more = lerp(from.more, to.more, share);
       }
-      body.place();
+      body.place(moving.places);
     };
   }
 
-  private pictured(): Picture {
-    const { inOrder, hips, shift, onHisToes } = this.body;
-    const joints = new Map(inOrder.map((joint) => {
+  private pictured(of = this.body.inOrder): Picture {
+    const { hips, shift, onHisToes } = this.body;
+    const joints = new Map(of.map((joint) => {
       const { bone, turned, hinge } = joint;
       const facing = facingOf(joint);
       return [bone, { end: this.body.endOf(bone), facing, bend: hinge ? angleAbout(facing, hinge.axis) : 0, turned: turned.clone(), more: hinge?.more ?? 0 }];
