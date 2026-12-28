@@ -17,7 +17,7 @@ pnpm bake       # cuts and drapes their clothes
 pnpm dev        # http://localhost:5274
 ```
 
-`pnpm bake` takes a few minutes of hard work, so on a laptop it is better done on another computer. It leaves a file for each fighter in `node_modules/.cache/pang-v`, named after what decides how his clothes come out: `pnpm bake --names` says which files this code needs, and one made anywhere else will do. `pnpm dev` and `pnpm build` make none themselves. They stop and say so when a file is missing, as after a change to a garment, a body or a pose the clothes are draped in.
+`pnpm bake` takes about three quarters of an hour of hard work on 4 cores, and says how far it is, so on a laptop it is better done on another computer. It leaves a file for each fighter in `node_modules/.cache/pang-v`, named after what decides how his clothes come out: `pnpm bake --names` says which files this code needs, and one made anywhere else will do. `pnpm dev` and `pnpm build` make none themselves. They stop and say so when a file is missing, as after a change to a garment, a body or a pose the clothes are draped in.
 
 Baking the clothes and running the tests each keep at most 4 processor cores busy. Set `PANG_V_WORKERS` to change that, as in `PANG_V_WORKERS=8 pnpm bake`; it counts for `pnpm test` as well.
 
