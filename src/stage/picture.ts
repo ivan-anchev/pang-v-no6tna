@@ -1,5 +1,5 @@
 import { HalfFloatType, Mesh, UnsignedByteType, Vector2, type Object3D, type PerspectiveCamera } from 'three';
-import { RenderPipeline, type Node, type PassNode, type RTTNode, type TextureNode, type WebGPURenderer } from 'three/webgpu';
+import { RenderPipeline, type Node, type PassNode, type RTTNode, type WebGPURenderer } from 'three/webgpu';
 import {
   builtinIndirectDiffuseContext, builtinShadowContext, context, lightTargetDirection, mix, mrt, normalView, packNormalToRGB, pass, perspectiveDepthToViewZ, rtt, sample, screenUV, smoothstep, uniform, unpackRGBToNormal,
   vec3, vec4, velocity, velocityViewZ,
@@ -9,10 +9,11 @@ import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { sss } from 'three/addons/tsl/display/SSSNode.js';
-import { AIR, AIR_SCALE, FLYING, SPREADS, filmAir, softened } from './air';
+import { AIR, AIR_EASES, AIR_SCALE, FLYING, SPREADS, filmAir, softened } from './air';
 import { develop, undeveloped } from './film';
 import { grade } from './grade';
 import { CARES, type Care } from './care';
+import { eased } from './eased';
 import { filmed, nearBlur, type Focus } from './lens';
 import { LongLens } from './long-lens';
 import { smoothMovingEdges } from './moving-edges';
@@ -139,7 +140,7 @@ export class Picture {
     this.strands = strands;
     this.filming = [asked, strands, ...film.passes];
     const still = rtt(film.picture);
-    const inAir = (solid: Node<'vec4'>) => vec4(over(specks, over(air, solid.rgb)), 1);
+    const inAir = (solid: Node<'vec4'>) => vec4(over(specks, over(eased(air, AIR_EASES), solid.rgb)), 1);
     // What shines is so wide that nobody sees whether it is smeared.
     const glow = bloom(inAir(undeveloped(still)), GLOW.strength, GLOW.reach, GLOW.from);
     const edged = rtt(smoothMovingEdges(develop(inAir(smear(still, movement, awayAt, this.smears)).add(glow)), movement));
@@ -288,7 +289,7 @@ export class Picture {
 }
 
 /** A layer whose colours are already as strong as there is of it, in front of something. */
-const over = (layer: TextureNode<'vec4'>, behind: Node<'vec3'>): Node<'vec3'> => behind.mul(layer.a.oneMinus()).add(layer.rgb);
+const over = (layer: Node<'vec4'>, behind: Node<'vec3'>): Node<'vec3'> => behind.mul(layer.a.oneMinus()).add(layer.rgb);
 
 function drawnPartsOf(object: Object3D): Object3D[] {
   const parts: Object3D[] = [];

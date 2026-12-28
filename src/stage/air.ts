@@ -2,6 +2,7 @@ import { Layers, type Camera, type Scene } from 'three';
 import type { Node, NodeBuilder, TextureNode } from 'three/webgpu';
 import { Fn, cameraFar, cameraNear, cameraProjectionMatrix, cameraWorldMatrix, context, mix, pass, perspectiveDepthToViewZ, positionView, screenUV, smoothstep, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
 import { GOLDEN } from './disc';
+import { eased } from './eased';
 
 /** What floats in the air is on this layer, as are the lamps that light it. The passes for what is solid leave it out. */
 export const AIR = 1;
@@ -25,6 +26,8 @@ const STANDS = [0.015, 0.06] as const;
 
 /** It is filmed this much smaller than the rest: nothing in it has an edge. */
 export const AIR_SCALE = 1 / 3;
+/** How far round each spot it is looked up again for the whole picture, in its own pixels. */
+export const AIR_EASES = 0.5;
 /** Smoke has no edges finer than its smallest eddies: how far they spread it, in metres, how much of it still has its own shape, and in how many points it is looked at. */
 export const SPREADS = 0.022;
 const KEEPS = 0.3;
@@ -41,8 +44,7 @@ export function softened(air: TextureNode<'vec4'>, reach: Node<'float'>): Node<'
   const all = taps.reduce((sum, { counts }) => sum + counts, 0);
   const spread = taps.map(({ counts, light }) => light.mul(counts / all)).reduce((sum, each) => sum.add(each));
   // Its own shape is taken a little wider than a pixel of it, or its thinnest folds would be lines.
-  const own = [[0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6]].map(([x, y]) => air.sample(uv().add(vec2(x!, y!).div(size))).mul(0.25)).reduce((sum, each) => sum.add(each));
-  return mix(spread, own, KEEPS);
+  return mix(spread, eased(air, 0.6), KEEPS);
 }
 
 /**

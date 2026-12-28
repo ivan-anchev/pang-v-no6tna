@@ -2,6 +2,7 @@ import { NearestFilter } from 'three';
 import type { Node, RTTNode, TextureNode } from 'three/webgpu';
 import { Fn, If, Loop, float, luminance, max, min, mix, rtt, screenSize, smoothstep, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
 import { GOLDEN, spots } from './disc';
+import { eased } from './eased';
 import { developedToGoBack } from './film';
 import type { Strands } from './traces';
 
@@ -18,8 +19,8 @@ const LETS_GO = { most: 0.021, points: 72 };
 const FURTHER = { reach: 3, points: 20, counts: 1e-4 };
 /** What is out of focus is worked out at this share of the picture's size: there is nothing fine left in it. */
 const LET_GO_SCALE = 0.5;
-/** Where it is looked up again for the whole picture, in its own pixels round each spot. */
-const ROUND_IT = [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]] as const;
+/** How far round each spot it is looked up again for the whole picture, in its own pixels. */
+const EASES = 0.75;
 /** The furthest and the nearest that is told apart, as one over how far off it is, in metres. */
 const NEARNESS = { least: 1e-3, most: 20 };
 /** How much nearer something has to be than what is behind it to count as in front, and how little it may spread against that to count as sharper. */
@@ -76,8 +77,7 @@ export function filmed(picture: Node<'vec4'>, { awayAt, strands }: Seen, setting
       colour.assign(developedToGoBack(sharp.sample(uv())));
       const pixel = vec2(1).div(vec2(textureSize(spread, 0))).toVar();
       // The points it was spread into run into each other between here and there.
-      const soft = vec4(0).toVar();
-      for (const [x, y] of ROUND_IT) soft.addAssign(spread.sample(uv().add(pixel.mul(vec2(x, y)))).div(ROUND_IT.length));
+      const soft = eased(spread, EASES).toVar();
       // Up to one pixel wide it counts as sharp, and what it was spread into shows only what lies behind it.
       const own = smoothstep(pixel.y, pixel.y.mul(2), spreadOf(nearnessAt(uv()))).toVar();
       const behind = vec4(soft.rgb, 1).toVar();
