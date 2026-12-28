@@ -26,7 +26,8 @@ function drawnBy(plume: Plume, attribute: 'aSmoke' | 'aBillow'): BufferGeometry 
 function smokeOf(plume: Plume): { x: number; spread: number; left: number }[] {
   const geometry = drawnBy(plume, 'aSmoke');
   const [places, smoke] = [geometry.getAttribute('position'), geometry.getAttribute('aSmoke')];
-  const points = new Set([...geometry.index!.array].slice(0, geometry.drawRange.count));
+  const isDrawn = (geometry as InstancedBufferGeometry).instanceCount > 0;
+  const points = new Set([...geometry.index!.array].slice(0, isDrawn ? geometry.drawRange.count : 0));
   return [...points].map((i) => ({ x: places.getX(i), spread: Math.hypot(places.getY(i) - LIPS.y, places.getZ(i) - LIPS.z), left: smoke.getX(i) }));
 }
 

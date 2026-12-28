@@ -1,8 +1,9 @@
 import { Vector3 } from 'three';
-import { mix, vec3, vec4 } from 'three/tsl';
+import type { Node } from 'three/webgpu';
+import { exp, mix, smoothstep, vec3, vec4 } from 'three/tsl';
 import { lerp } from '../geometry/sdf';
 import { BREEZE } from './in-the-air';
-import { Slivers } from './slivers';
+import { Slivers, type Spot } from './slivers';
 
 const MOST = 90;
 /** What the smallest are like and what the biggest: half as thick as one is, in metres, how quickly the air has it going along with it, per second, how fast it falls, in metres a second each second, and for how many seconds it glows. A big one is too heavy for the air to hold up. */
@@ -13,6 +14,15 @@ const LASTS = 0.5;
 const BOUNCES = { up: 0.42, along: 0.6 };
 /** For how long the film is open, in seconds: what glows leaves a line that long. */
 const OPEN = 0.012;
+/** The light of one as it goes out and at its hottest, in its middle and round that. */
+const CORE = [[6, 0.7, 0.02], [15, 5.6, 0.9]] as const;
+const HALO = [[2.6, 0.12, 0.001], [8.5, 1.25, 0.02]] as const;
+/** How soon each of them is gone on the way out from the middle, and how narrow the end of the line is that it left first, as a share of its head. */
+const FALLS_OFF = { core: 13, halo: 3, tail: 0.3 };
+/** From how many pixels to how many of half its thickness that is to be seen. A finer one is as bright all over as it is on the whole. */
+const SEEN = { from: 0.9, to: 2.6, core: 0.16, halo: 0.95 };
+/** How much less the smallest shine than the biggest. */
+const SMALL_SHINE = 0.55;
 
 interface Spark {
   at: Vector3;
@@ -26,8 +36,7 @@ interface Spark {
 
 /** Bits of burning leaf that a blow sends flying: they fly, fall, bounce off the stone, and go from yellow to a dull red before they are out. */
 export class Embers {
-  /** How hot one is, from 0 to 1, is all it is told. */
-  readonly object = new Slivers(MOST, ({ own }) => vec4(mix(vec3(3, 0.24, 0.004), vec3(6, 0.85, 0.02), own.x).mul(own.y), own.y));
+  readonly object = new Slivers(MOST, glowing);
   private sparks: Spark[] = [];
   private readonly line = new Vector3();
 
@@ -51,7 +60,7 @@ export class Embers {
     this.sparks = this.sparks.filter(({ at, age, life }) => age < life && at.y > 0);
     this.sparks.forEach(({ at, velocity, size, age, life }, i) => {
       const left = 1 - age / life;
-      this.object.put(i, at, this.line.copy(velocity).multiplyScalar(-OPEN), { radius: lerp(SMALL.radius, BIG.radius, size), waist: 1, own: [left ** 1.5, Math.min(1, left * 7), 0, 0] });
+      this.object.put(i, at, this.line.copy(velocity).multiplyScalar(-OPEN), { radius: lerp(SMALL.radius, BIG.radius, size), waist: 1, own: [left ** 1.5, Math.min(1, left * 7), size, 0] });
     });
     this.object.show(this.sparks.length);
   }
@@ -67,4 +76,15 @@ export class Embers {
     at.y *= -BOUNCES.up;
     velocity.multiply(new Vector3(BOUNCES.along, -BOUNCES.up, BOUNCES.along));
   }
+}
+
+/** White-hot in the middle and red round that, with no edge, and fainter and finer towards where it was a moment ago. It is told how hot it is, how much of it is left and how big it is, each from 0 to 1. */
+function glowing({ facing, pixels, along, own }: Spot): Node<'vec4'> {
+  const out = facing.z.pow2().oneMinus().max(0).div(mix(1, FALLS_OFF.tail, along).pow2());
+  const isSeen = smoothstep(SEEN.from, SEEN.to, pixels);
+  const [core, halo] = (['core', 'halo'] as const).map((part) => mix(SEEN[part], exp(out.mul(-FALLS_OFF[part])), isSeen)) as [Node<'float'>, Node<'float'>];
+  const edgeless = mix(1, out.oneMinus().max(0), isSeen);
+  const shines = own.y.mul(mix(SMALL_SHINE, 1, own.z)).mul(along.oneMinus().pow(1.3)).mul(edgeless);
+  const light = mix(vec3(...CORE[0]), vec3(...CORE[1]), own.x).mul(core).add(mix(vec3(...HALO[0]), vec3(...HALO[1]), own.x).mul(halo));
+  return vec4(light, core.mul(0.5).add(halo.mul(0.5))).mul(shines);
 }

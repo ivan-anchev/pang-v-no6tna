@@ -1,5 +1,6 @@
 import { Group } from 'three';
 import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
+import { STRANDS } from '../../../stage/traces';
 import type { Parts } from '../parts';
 import type { Level } from '../../../character/detail';
 import type { Follower, Stance } from '../../../character/following';
@@ -31,6 +32,7 @@ export class Clothes implements Follower {
       this.nap,
     );
     this.nap.add(...NAP_LAYERS.map((level) => showCloth(surface, geometry, createNapMaterial(level), { out: napHeight(level) })));
+    for (const { layers } of this.nap.children) layers.enable(STRANDS);
   }
 
   static async create(renderer: WebGPURenderer, parts: Parts, rig: Rig, wool: Promise<Fabric>): Promise<Clothes> {

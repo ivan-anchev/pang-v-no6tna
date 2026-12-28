@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Vec3 } from '../../geometry/sdf';
 import { noise3 } from '../../geometry/noise';
+import { smoothstep } from '../../geometry/sdf';
 import { BREEZE } from '../in-the-air';
 import { Eddies } from '../smoke/eddies';
 import { Wisps, type Wisp } from '../smoke/wisps';
@@ -17,11 +18,13 @@ const STREAM: Kind = { from: 0.012, grows: 0.026, lasts: [0.55, 1.25], smoke: 1.
 /** How many pieces of it leave each place a second and how many more for each metre that goes, how long each is, in metres, how far from the middle of it they start, how much of his speed goes along with them, how drawn out that leaves them, in seconds of the way he goes, and at most, in metres, how much thinner it is for each metre a second he goes, and how many times as many come off what he smokes. */
 const STREAMS = { perSecond: 110, perMetre: 170, long: 0.026, astray: 0.012, takesAlong: 0.3, drawnOut: { by: 0.022, most: 0.035 }, thins: 0.45, smoulders: 1.6 };
 /** What trails behind a blow: torn and see-through, and still there for the eye to follow as the blow lands. */
-const TRAIL: Kind = { from: 0.02, grows: 0.045, lasts: [0.5, 0.95], smoke: 1.05, rises: 0.09, round: 0.6, glows: 0.3 };
+const TRAIL: Kind = { from: 0.026, grows: 0.06, lasts: [0.5, 0.95], smoke: 0.4, rises: 0.09, round: 0.6, glows: 0.3 };
 /** How many wisps of it come off for each metre his fist or his foot goes, over what share of the limb, from there on back, how far to the side of it, in metres, and how fast the big and the small eddies behind it turn, in metres a second. */
 const TRAILS = { perMetre: 340, share: 0.13, aside: [0, 0.05], tumbles: [1.6, 1.6] } as const;
 /** How much less smoke there is in the thinnest stretch of a trail, and how many of them there are to a metre. */
 const UNEVEN = { by: 1.1, perMetre: 24 };
+/** What bursts out goes in strands with clear air between them: how many there are from its middle to its edge, how many times one comes and goes on its way, and how much smoke there is in the thinnest of them and in the thickest, as a share of what is usual. */
+const STRANDS = { across: 3.4, along: 2.2, smoke: [0.06, 1.4] } as const;
 
 /** How much of his speed goes on with what he leaves behind. */
 const TAKES_MOVES = [0.08, 0.3] as const;
@@ -37,7 +40,7 @@ const FEWER = { thicker: 0.8 };
 
 /** What a blow does to the smoke: what bursts out is like, how many wisps, how fast they go on, in metres a second, from the slowest to the fastest, how far to the side against that, from how far round where it lands, in metres, over which stretch of its way, from where it lands on, and how far behind it, as the camera sees it, they start, how drawn out they are, in seconds of the way they go, and how much of its speed it takes from what trails behind the blow. One that gets through tears it along with it, out past the man it hits and behind his head. A guard has it roll round both forearms. */
 const BURSTS = {
-  through: { from: 0.022, grows: 0.075, lasts: [0.6, 1], smoke: 1.55, rises: 0.09, round: 0.2, glows: 0.35, wisps: 300, speed: 7, onwards: [0.06, 1], aside: 0.2, about: 0.08, along: [0.2, 0.55], behind: 0.18, drawnOut: 0.018, stops: 0 },
+  through: { from: 0.028, grows: 0.095, lasts: [0.6, 1], smoke: 0.6, rises: 0.09, round: 0.2, glows: 0.35, wisps: 300, speed: 7, onwards: [0.06, 1], aside: 0.2, about: 0.08, along: [0.2, 0.55], behind: 0.18, drawnOut: 0.018, stops: 0 },
   guarded: { from: 0.009, grows: 0.07, lasts: [0.2, 0.62], smoke: 1, rises: 0.09, round: 0, glows: 0.4, wisps: 170, speed: 3.4, onwards: [-0.4, 0.5], aside: 0.8, about: 0.15, along: [0, 0], behind: 0, drawnOut: 0.022, stops: 0.95 },
 } as const;
 /** How a man breathes out: what his breath is like, how many wisps of it a second, how fast the slowest and the fastest of them go, in metres a second, how far to the side and down against that, and how many of them leave by his nose. One lets out a slow, full cloud, and the other blows a jet. */
@@ -48,11 +51,13 @@ export const BREATHS = {
 /** How far his nose is over his lips, in metres, and how steeply he breathes down out of it. */
 const NOSE = { over: 0.032, falls: 0.75 };
 
-/** How near where it lands smoke is torn along, in metres. */
-const TEARS = 0.55;
+/** How near where it lands smoke is torn along, in metres, and how soon all that hung about before is gone, per second, or it would stay behind in lumps. */
+const TEARS = { within: 0.55, thins: 5 };
 
 interface Rising extends Wisp {
   rises: number;
+  /** How soon it loses its smoke, per second. */
+  thins: number;
 }
 
 /** The smoke of a man who has smoked: he breathes it out, it streams off his fists and what he smokes while he waits, trails behind his blow, and bursts where that lands. */
@@ -128,16 +133,19 @@ export class Fumes {
   burst(at: Vec3, way: Vec3, how: keyof typeof BURSTS): void {
     const { wisps, speed, onwards: [slowest, fastest], aside, about, along, behind, drawnOut, stops, ...kind } = BURSTS[how];
     const [from, on] = [new Vector3(...at), new Vector3(...way)];
-    for (const { at: place, velocity } of this.wisps) {
-      const near = Math.exp(-((place.distanceTo(from) / TEARS) ** 2));
+    for (const wisp of this.wisps) {
+      const { at: place, velocity } = wisp;
+      const near = Math.exp(-((place.distanceTo(from) / TEARS.within) ** 2));
+      wisp.thins = TEARS.thins;
       velocity.multiplyScalar(1 - stops * near).addScaledVector(on, speed * near * (0.25 + 0.5 * this.random())).addScaledVector(this.anyWay().projectOnPlane(on), speed * aside * near * 0.5);
     }
     for (let i = 0; i < wisps * this.wispiness; i++) {
       const out = this.anyWay().projectOnPlane(on).normalize().multiplyScalar(this.random() ** 0.6);
-      const velocity = on.clone().multiplyScalar(slowest + (fastest - slowest) * this.random() ** 1.6).addScaledVector(out, aside).multiplyScalar(speed);
+      const fast = this.random() ** 1.6;
+      const velocity = on.clone().multiplyScalar(slowest + (fastest - slowest) * fast).addScaledVector(out, aside).multiplyScalar(speed);
       const start = from.clone().addScaledVector(out, about).addScaledVector(on, this.oneOf(along));
       start.z -= behind;
-      this.add(kind, { at: start, velocity, streak: velocity.clone().multiplyScalar(drawnOut), outwards: out }, 0);
+      this.add({ ...kind, smoke: kind.smoke * strandAt(out, fast) }, { at: start, velocity, streak: velocity.clone().multiplyScalar(drawnOut), outwards: out }, 0);
     }
   }
 
@@ -189,7 +197,7 @@ export class Fumes {
 
   private add({ lasts, from, smoke, ...kind }: Kind, how: Pick<Wisp, 'at' | 'velocity' | 'streak' | 'outwards'>, ago: number): void {
     if (this.wisps.length >= MOST) return;
-    const added = { ...kind, ...how, smoke: smoke * (0.55 + 0.9 * this.random()) / this.wispiness ** FEWER.thicker, from: from * (0.7 + 0.7 * this.random()), age: 0, life: this.oneOf(lasts), seed: this.random() * 100 };
+    const added = { ...kind, ...how, smoke: smoke * (0.55 + 0.9 * this.random()) / this.wispiness ** FEWER.thicker, from: from * (0.7 + 0.7 * this.random()), age: 0, life: this.oneOf(lasts), seed: this.random() * 100, thins: 0 };
     this.carry(added, ago);
     this.wisps.push(added);
   }
@@ -198,6 +206,7 @@ export class Fumes {
   private carry(wisp: Rising, seconds: number): void {
     const { at, velocity, streak, rises } = wisp;
     wisp.age += seconds;
+    wisp.smoke *= Math.exp(-wisp.thins * seconds);
     streak.multiplyScalar(Math.exp(-DRAWN_OUT.fades * seconds));
     velocity.lerp(BREEZE, 1 - Math.exp(-STOPS * seconds));
     const flow = FLOW.copy(velocity);
@@ -228,6 +237,13 @@ export class Fumes {
     const eitherWay = () => this.random() * 2 - 1;
     return new Vector3(eitherWay(), eitherWay(), eitherWay()).clampLength(0, 1);
   }
+}
+
+/** How much smoke there is in what goes out that way and so fast. What goes the same way as fast stays together, so a strand holds as long as the smoke does. */
+function strandAt({ x, y, z }: Vector3, fast: number): number {
+  const { across, along, smoke: [thinnest, thickest] } = STRANDS;
+  const there = 0.5 + noise3(x * across + fast * along, y * across, z * across);
+  return thinnest + (thickest - thinnest) * smoothstep(0.3, 0.85, there);
 }
 
 /** How many pieces of a stream come off a place that has gone so many `metres` in so many `seconds`. */

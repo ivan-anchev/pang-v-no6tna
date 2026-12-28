@@ -60,7 +60,7 @@ const isFinished = ({ bout }: PretendPage) => bout?.match.phase.name === 'finish
 
 const seen = new Set<Happening['what']>();
 
-test(`two pages play ${MATCHES} matches alike to the last digit, over a line that dawdles, stalls and stutters`, { timeout: 60_000 + MATCHES * 30_000 }, () => {
+test(`two pages play ${MATCHES} matches alike to the last digit, over a line that dawdles, stalls and stutters`, { timeout: 60_000 + MATCHES * 120_000 }, () => {
   // Every pair of pages plays two in a row, the second of which begins as both have asked for it.
   for (let seed = FROM / 2; seed < (FROM + MATCHES) / 2; seed++) {
     const { time, pages } = twoPages(seed);

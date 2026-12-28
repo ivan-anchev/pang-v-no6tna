@@ -64,6 +64,7 @@ function createMaterials(grain: Texture) {
     foam: new MeshStandardMaterial({ color: 0xe0dace, roughness: 0.78, vertexColors: true }),
     rubber: new MeshStandardMaterial({ color: 0x232223, roughness: 0.85, vertexColors: true }),
     frame: new MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
-    lens: new MeshPhysicalMaterial({ color: 0x06070a, roughness: 0.03, ior: 2.2, envMapIntensity: 2.2, transparent: true, opacity: 0.97 }),
+    // Solid, however dark glass is: the picture doesn't know how far off see-through things are, and would blur the sky behind him over it.
+    lens: new MeshPhysicalMaterial({ color: 0x06070a, roughness: 0.03, ior: 2.2, envMapIntensity: 2.2 }),
   };
 }

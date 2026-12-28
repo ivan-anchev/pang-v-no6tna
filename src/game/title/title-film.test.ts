@@ -118,4 +118,16 @@ describe('the film before a match', () => {
     run(0.1);
     for (const man of [xiaoPang, no6tna]) expect(faceIn(film.shot, man).isInPicture).toBe(true);
   });
+
+  it('tells of every cut as it comes, and of nothing in between', () => {
+    let cuts = 0;
+    const film = new TitleFilm([xiaoPang, no6tna], () => cuts++);
+    film.play();
+    for (let was = film.shot, told = cuts; film.isPlaying; was = film.shot, told = cuts) {
+      film.advance(FRAME);
+      const { from, at } = film.shot;
+      expect(cuts - told).toBe(from.distanceTo(was.from) + at.distanceTo(was.at) > 0.3 ? 1 : 0);
+    }
+    expect(cuts).toBe(6);
+  });
 });

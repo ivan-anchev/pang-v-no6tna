@@ -311,6 +311,13 @@ describe('the camera of a match', () => {
     });
   });
 
+  it('says when it cuts: from one man who shows himself to the other, and from him to the fight', () => {
+    const men: [Man, Man] = [standing(-0.95), standing(0.95)];
+    const { camera } = film(men);
+    const phases: Phase[] = [{ name: 'entering', time: 0, who: 0 }, { name: 'entering', time: 1, who: 0 }, { name: 'entering', time: 0, who: 1 }, { name: 'entering', time: 1, who: 1 }, { name: 'ready', time: 0 }, { name: 'fighting', time: 0 }, { name: 'over', time: 0, how: 'knockout', winner: 0 }];
+    expect(phases.map((phase) => camera.follow(men, during(phase), 1 / 60))).toEqual([true, false, true, false, true, false, false]);
+  });
+
   it('leans in on the last blow while time goes slow, but not for whoever wants less motion', () => {
     const men: [Man, Man] = [standing(-0.5), standing(0.5)];
     const nearest = (calm: boolean) => {

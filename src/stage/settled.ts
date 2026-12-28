@@ -156,6 +156,24 @@ export class Settled extends Node<'vec4'> {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
 
+  /** How far from the middle of each pixel the newest picture looks, as a share of its width and height. */
+  get aside(): Node<'vec2'> {
+    return this.jitter.div(vec2(textureSize(this.taken.picture, 0)));
+  }
+
+  /** Draws something in the middle of a picture as if the camera didn't shake. */
+  steady(draw: () => void): void {
+    const { camera } = this.taken;
+    const [shaken, back] = [camera.projectionMatrix.clone(), camera.projectionMatrixInverse.clone()];
+    if (this.isShaken) {
+      camera.projectionMatrix.copy(this.unshaken);
+      camera.projectionMatrixInverse.copy(this.unshaken).invert();
+    }
+    draw();
+    camera.projectionMatrix.copy(shaken);
+    camera.projectionMatrixInverse.copy(back);
+  }
+
   private holdStill(): void {
     if (!this.isShaken) return;
     this.isShaken = false;

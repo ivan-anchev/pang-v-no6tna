@@ -22,7 +22,7 @@ import { sharpened } from './sharpened';
 import type { Picked } from './picked';
 import { smear } from './shutter';
 import type { Stage } from './stage';
-import { COLOURLESS, withTraces } from './traces';
+import { COLOURLESS, StrandsPass, withTraces } from './traces';
 import { widened } from './widened';
 
 /** Most pixels lit each frame. A sharper screen gets its extra ones from the frames before. */
@@ -62,6 +62,7 @@ export class Picture {
   private readonly pipeline: RenderPipeline;
   private readonly bounced = uniform(1);
   private readonly seen: PassNode;
+  private readonly strands: StrandsPass;
   private readonly lit: PassNode;
   private readonly floating: PassNode;
   private readonly flying: PassNode;
@@ -70,8 +71,10 @@ export class Picture {
   private readonly contact;
   private readonly noisy;
   private readonly settled: Settled;
-  private readonly filming: readonly RTTNode[];
+  private readonly filming: readonly (StrandsPass | RTTNode)[];
   private readonly sharpUpTo = uniform(1);
+  /** 0 right behind a cut. How things have moved since the picture before means nothing then, and would smear all of it. */
+  private readonly smears = uniform(1);
   private readonly focus = { distance: uniform(1), aperture: uniform(0), lens: uniform(1) };
   /** How large the picture is on the page. */
   private readonly size = new Vector2();
@@ -100,7 +103,7 @@ export class Picture {
 
     const lit = pass(scene, camera, { type: HalfFloatType });
     const [floating, flying] = [filmAir(scene, camera, depth, AIR), filmAir(scene, camera, depth, FLYING)];
-    const { distance, aperture, lens } = this.focus;
+    const { distance, lens } = this.focus;
     const longLens = new LongLens(this.sharpUpTo, lens);
     const air = rtt(softened(floating.getTextureNode(), lens.div(distance).mul(SPREADS)));
     const specks = flying.getTextureNode();
@@ -125,17 +128,19 @@ export class Picture {
     lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced), context(touched, longLens.told));
 
     this.settled = settle({ picture: lit.getTextureNode(), depth, movement, camera });
+    const strands = new StrandsPass(scene, camera, key, (draw) => this.settled.steady(draw));
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     const [near, far] = [uniform(camera.near), uniform(camera.far)];
     const awayAt = (at: Node<'vec2'>) => perspectiveDepthToViewZ(depth.sample(at).r, near, far).negate();
-    const film = filmed(longLens.soften(this.settled.picture, awayAt), awayAt, lens, distance, aperture);
-    this.filming = film.passes;
+    const film = filmed(longLens.soften(this.settled.picture, awayAt), { awayAt: (at) => awayAt(at.sub(this.settled.aside)), strands: strands.strands }, this.focus);
+    this.strands = strands;
+    this.filming = [strands, ...film.passes];
     const still = rtt(developedToGoBack(film.picture));
     const inAir = (solid: Node<'vec4'>) => vec4(over(specks, over(air, solid.rgb)), 1);
     // What shines is so wide that nobody sees whether it is smeared.
     const glow = bloom(inAir(undeveloped(still)), GLOW.strength, GLOW.reach, GLOW.from);
-    const edged = rtt(smoothMovingEdges(develop(inAir(smear(still, movement, awayAt)).add(glow)), movement));
+    const edged = rtt(smoothMovingEdges(develop(inAir(smear(still, movement, awayAt, this.smears)).add(glow)), movement));
     this.pipeline.outputNode = grade(sharpened(edged, SHARPENING, RIM));
   }
 
@@ -183,7 +188,7 @@ export class Picture {
 
   /** In the order they are taken, each with what the ones before have seen. */
   private get passes(): readonly PassNode[] {
-    return [this.seen, this.lit, this.floating, this.flying];
+    return [this.seen, this.lit, this.strands, this.floating, this.flying];
   }
 
   /** Builds the shaders of all that is seen in one pass. Three.js forgets that a pass can have layers of its own. */
@@ -232,7 +237,7 @@ export class Picture {
     this.renderer.setPixelRatio(toAPoint);
     this.renderer.setSize(width, height);
     const lit = litOf(toAPoint);
-    for (const each of [this.seen, this.lit, this.flying]) each.setResolutionScale(lit);
+    for (const each of [this.seen, this.strands, this.lit, this.flying]) each.setResolutionScale(lit);
     for (const each of [this.floating, this.air]) each.setResolutionScale(lit * AIR_SCALE);
     this.gathered.resolutionScale = lit * BOUNCE_SCALE * bounce;
     this.noisy.setResolutionScale(lit * BOUNCE_SCALE * bounce);
@@ -246,6 +251,7 @@ export class Picture {
     // Depth is kept as the graphics card has it, which changes ever less the further off things are.
     this.settled.uncovered.value = (UNCOVERED * this.camera.near) / distance;
     this.sharpUpTo.value = distance + DEEP;
+    this.smears.value = moment === 'cut' ? 0 : 1;
     this.contact.quality.value = distance < LOOKS_FOR_IT.close ? LOOKS_FOR_IT.there : LOOKS_FOR_IT.elsewhere;
     this.focus.distance.value = distance;
     this.focus.aperture.value = aperture;

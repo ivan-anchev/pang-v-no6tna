@@ -47,12 +47,13 @@ function dustFrom(speed: number) {
 }
 
 describe('what somebody who comes down raises', () => {
-  it.each([5, 13])('dust that rolls out from under his back and stays by the floor, at %d m/s', (speed) => {
+  it.each([5, 13])('dust that rolls out from under his back and comes up round him, but not over his knees, at %d m/s', (speed) => {
     const { near, along, up } = dustFrom(speed);
     // His back is half as wide as this, and would hide what stays behind it.
     expect(near).toBeGreaterThan(0.4);
     expect(along).toBeLessThan(1.1);
-    expect(up).toBeLessThan(0.15);
+    expect(up).toBeGreaterThan(0.15);
+    expect(up).toBeLessThan(0.45);
   });
 });
 
