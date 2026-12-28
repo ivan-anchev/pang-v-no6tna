@@ -32,7 +32,7 @@ export const HEAD: HeadLook = {
       regions: {
         scalp: { shine: 1.5, scatter: 0.6, cover: 1.1, body: 'mass', curl: 0.7 },
         // Hairs that slip out at the temples and nape, and flyaways. Most are short, but the few long ones have to bend smoothly.
-        loose: { shine: 0.5, cover: 1.5, body: 'wisps', glows: 0.65, curl: 6, carry: crown.carrying(flyaway) },
+        loose: { shine: 0.5, cover: 1.5, body: 'wisps', glows: 0.65, curl: 6, carry: crown.carrying(flyaway), strays: { from: 0.5, upTo: 1.5, kept: () => 0.75 } },
         tail: { shine: 1, scatter: 0.6, cover: 0.8, body: 'mass', curl: 1.3, carry: tail.carry, hangsFree: true },
         // Fine hairs that stand off the ponytail and soften its edge.
         frizz: { shine: 0.6, cover: 1, body: 'wisps', glows: 0.08, curl: 1.3, carry: tail.carry, hangsFree: true },

@@ -49,8 +49,8 @@ export interface GarmentPattern {
   pushedUp?: PushedUp;
   /** How it follows the body between the poses it was draped in. */
   bind: (positions: Float32Array) => SkinWeights;
-  /** How many times crinkles are pressed out of it once it is draped: the more, the broader the folds that are left. */
-  pressed: number;
+  /** How many times crinkles are pressed out of it at a place once it is draped: the more, the broader the folds that are left. */
+  pressed: Sdf;
   /** Extra room over the hips and thighs for clothes worn underneath. */
   overHips: number;
   /** Direction the knit runs: down the body, or down a sleeve. */
