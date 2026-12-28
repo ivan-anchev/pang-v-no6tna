@@ -101,12 +101,11 @@ export class Picture {
 
     const lit = pass(scene, camera, { type: HalfFloatType });
     const [floating, flying] = [filmAir(scene, camera, depth, AIR), filmAir(scene, camera, depth, FLYING)];
-    const strands = new StrandsPass(scene, camera);
     const { distance, lens } = this.focus;
     const longLens = new LongLens(this.sharpUpTo, lens);
     const air = rtt(softened(floating.getTextureNode(), lens.div(distance).mul(SPREADS)));
     const specks = flying.getTextureNode();
-    [this.seen, this.strands, this.lit, this.floating, this.flying, this.air] = [seen, strands, lit, floating, flying, air];
+    [this.seen, this.lit, this.floating, this.flying, this.air] = [seen, lit, floating, flying, air];
     this.gathered = ssgi(rtt(reprojectedBeauty(lit, seen)), depth, normal, camera);
     this.gathered.sliceCount.value = BOUNCE.slices;
     this.gathered.stepCount.value = BOUNCE.steps;
@@ -127,11 +126,13 @@ export class Picture {
     lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced), context(touched, longLens.told));
 
     this.settled = settle({ picture: lit.getTextureNode(), depth, movement, camera });
+    const strands = new StrandsPass(scene, camera, key, (draw) => this.settled.steady(draw));
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     const [near, far] = [uniform(camera.near), uniform(camera.far)];
     const awayAt = (at: Node<'vec2'>) => perspectiveDepthToViewZ(depth.sample(at).r, near, far).negate();
-    const film = filmed(longLens.soften(this.settled.picture, awayAt), { awayAt, strands: strands.getTextureNode() }, this.focus);
+    const film = filmed(longLens.soften(this.settled.picture, awayAt), { awayAt: (at) => awayAt(at.sub(this.settled.aside)), strands: strands.strands }, this.focus);
+    this.strands = strands;
     this.filming = [strands, ...film.passes];
     const still = rtt(developedToGoBack(film.picture));
     const inAir = (solid: Node<'vec4'>) => vec4(over(specks, over(air, solid.rgb)), 1);
@@ -185,7 +186,7 @@ export class Picture {
 
   /** In the order they are taken, each with what the ones before have seen. */
   private get passes(): readonly PassNode[] {
-    return [this.seen, this.strands, this.lit, this.floating, this.flying];
+    return [this.seen, this.lit, this.strands, this.floating, this.flying];
   }
 
   /** Builds the shaders of all that is seen in one pass. Three.js forgets that a pass can have layers of its own. */

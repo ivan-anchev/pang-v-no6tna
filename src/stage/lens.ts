@@ -2,6 +2,8 @@ import { NearestFilter } from 'three';
 import type { Node, RTTNode, TextureNode } from 'three/webgpu';
 import { Fn, If, Loop, float, max, min, mix, rtt, smoothstep, step, textureSize, uv, vec2, vec4 } from 'three/tsl';
 import { GOLDEN, spots } from './disc';
+import { developedToGoBack, undeveloped } from './film';
+import type { Strands } from './traces';
 
 /** What a camera is focused on: how far off that is, and how wide its lens is open, both in metres. */
 export interface Focus {
@@ -12,6 +14,8 @@ export interface Focus {
 
 /** How wide anything gets that a film camera lets go, as a share of the picture's height, and into how many points it is spread. */
 const LETS_GO = { most: 0.021, points: 72 };
+/** Behind thick hair there may be nothing within that of what is behind it. Then it is taken for what there is further out, up to so many times as far, in so many points. Each counts so little that it only does then. */
+const FURTHER = { reach: 3, points: 20, counts: 1e-4 };
 /** What is out of focus is worked out at this share of the picture's size: there is nothing fine left in it. */
 const LET_GO_SCALE = 0.5;
 /** Where it is looked up again for the whole picture, in its own pixels round each spot. */
@@ -20,18 +24,19 @@ const ROUND_IT = [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]] as
 const NEARNESS = { least: 1e-3, most: 20 };
 /** How much nearer something has to be than what is behind it to count as in front, and how little it may spread against that to count as sharper. */
 const IN_FRONT = { nearer: 1.03, sharper: 0.5 };
-/**
- * Beside the edge of something sharp a pixel has some of its colour. How far from it that is looked for, in pixels and in how many spots, how many times
- * what is found there counts, and how many times a hair does that is only part of a pixel wide.
- */
-const BESIDE = { reach: 3, spots: spots(12), counts: 5, strands: 8 };
-/** With this much of something sharp in it, a pixel says nothing about what is behind that. */
-const TOUCHED = 0.02;
+/** How far from the edge of something sharp a pixel may still have some of its colour, in pixels, in how many spots that is looked for, and how many round about have to have none of its hairs either. */
+const TOUCHES = { reach: 2, spots: spots(12), hairs: spots(4) };
+/** With more hair than this in it, a pixel says nothing about what is behind that. */
+const CLEAN = 0.01;
+/** Edges are laid back as smooth as if a pixel looked at as many spots, this far round its middle. */
+const SMOOTHS = { reach: 0.9, spots: spots(12) };
+/** Hairs that are a little out of focus are looked at in so many spots. */
+const SOFTENS = spots(8);
 
-/** What is where in a picture: how far off things are at a spot of it, and the hairs that are too fine for that to tell, as a `StrandsPass` has them. */
+/** What is where in a picture: how far off things are at a spot of it, and the hairs that are too fine for that to tell. */
 interface Seen {
   awayAt: (at: Node<'vec2'>) => Node<'float'>;
-  strands: TextureNode<'vec4'>;
+  strands: Strands;
 }
 
 /** How a film camera is set: as in `Focus`, and how much of the picture's height something takes up that is as high as it is far off. */
@@ -47,17 +52,18 @@ interface Filmed {
 
 /**
  * What a film camera sees whose lens is open `aperture` metres wide and set to `distance`: only what is that far off is sharp. A point nearer or further
- * off spreads to a disc, and what is near spreads over what is behind it. What is sharp keeps its edges and its finest hairs, and gives none of its
- * colour to what is soft behind it.
+ * off spreads to a disc, and what is near spreads over what is behind it. What is behind something sharp is spread as if that weren't there, and then
+ * its edges and its finest hairs are laid over it again.
  */
 export function filmed(picture: Node<'vec4'>, { awayAt, strands }: Seen, { lens, distance, aperture }: Setting): Filmed {
   const sharp = rtt(picture);
   const nearnessAt = (at: Node<'vec2'>): Node<'float'> => float(1).div(awayAt(at)).clamp(NEARNESS.least, NEARNESS.most);
+  const inFocus = float(1).div(distance);
   /** How far from its middle a point that near spreads. */
-  const spreadOf = (nearness: Node<'float'>): Node<'float'> => float(1).div(distance).sub(nearness).abs().mul(aperture).mul(lens).mul(0.5).min(LETS_GO.most);
-  const inFront = rtt(sharperInFront(nearnessAt, strands, spreadOf));
+  const spreadOf = (nearness: Node<'float'>): Node<'float'> => inFocus.sub(nearness).abs().mul(aperture).mul(lens).mul(0.5).min(LETS_GO.most);
+  const optics: Optics = { inFocus, nearnessAt, spreadOf, strands };
   // Each colour with how near it is, so that one look tells both. It is only looked at in whole pixels: halfway between a hair and the sky there is nothing.
-  const seen = rtt(vec4(sharp.sample(uv()).rgb, nearestIn(inFront.sample(uv()), nearnessAt(uv()))), null, null, { resolutionScale: LET_GO_SCALE, minFilter: NearestFilter, magFilter: NearestFilter });
+  const seen = rtt(vec4(sharp.sample(uv()).rgb, nearnessUnlessTouched(optics)), null, null, { resolutionScale: LET_GO_SCALE, minFilter: NearestFilter, magFilter: NearestFilter });
   const spread = rtt(letGo(seen, spreadOf), null, null, { resolutionScale: LET_GO_SCALE });
   const through = Fn(() => {
     const colour = vec4(0).toVar();
@@ -68,37 +74,95 @@ export function filmed(picture: Node<'vec4'>, { awayAt, strands }: Seen, { lens,
       const soft = vec4(0).toVar();
       for (const [x, y] of ROUND_IT) soft.addAssign(spread.sample(uv().add(pixel.mul(vec2(x, y)))).div(ROUND_IT.length));
       // Up to one pixel wide it counts as sharp, and what it was spread into shows only what lies behind it.
-      const softness = (nearness: Node<'float'>) => smoothstep(pixel.y, pixel.y.mul(2), spreadOf(nearness));
-      const front = inFront.sample(uv()).toVar();
-      const own = mix(softness(nearnessAt(uv())), softness(nearestIn(front, nearnessAt(uv()))), front.a);
-      colour.rgb.assign(mix(colour.rgb, soft.rgb, max(own, soft.a)));
+      const own = smoothstep(pixel.y, pixel.y.mul(2), spreadOf(nearnessAt(uv()))).toVar();
+      const behind = soft.rgb.toVar();
+      If(own.greaterThan(0), () => {
+        behind.assign(mix(behind, withSharpThingsOver(behind, [edgeHere(optics, sharp), hairsHere(optics)]), soft.a.oneMinus()));
+      });
+      colour.rgb.assign(mix(colour.rgb, behind, max(own, soft.a)));
     }).Else(() => { colour.assign(picture); });
     return colour;
   })();
-  return { picture: through, passes: [sharp, inFront, seen, spread] };
+  return { picture: through, passes: [sharp, seen, spread] };
 }
 
-/** How much of each pixel belongs to something in front of what is there that is a good deal sharper, in alpha, and in red how near that is, times as much. */
-function sharperInFront(nearnessAt: (at: Node<'vec2'>) => Node<'float'>, strands: TextureNode<'vec4'>, spreadOf: (nearness: Node<'float'>) => Node<'float'>): Node<'vec4'> {
+/** What there is to know about a spot of the picture. */
+interface Optics {
+  /** How near what is in focus is. */
+  inFocus: Node<'float'>;
+  nearnessAt: (at: Node<'vec2'>) => Node<'float'>;
+  spreadOf: (nearness: Node<'float'>) => Node<'float'>;
+  strands: Strands;
+}
+
+/** Tells whether something that near is in front of what this pixel shows, and a good deal sharper: 1 if so, else 0. */
+function sharperThanHere({ nearnessAt, spreadOf }: Optics): (nearness: Node<'float'>) => Node<'float'> {
+  const own = nearnessAt(uv()).toVar();
+  const spreads = spreadOf(own).toVar();
+  return (nearness) => step(own.mul(IN_FRONT.nearer), nearness).mul(step(spreadOf(nearness), spreads.mul(IN_FRONT.sharper)));
+}
+
+/** A spot so many pixels of the picture from the middle of this one. */
+const aside = ({ strands }: Optics, [x, y]: readonly [number, number], pixels: number | Node<'float'>): Node<'vec2'> => uv().add(vec2(x, y).mul(pixels).div(vec2(textureSize(strands.light, 0))));
+
+/** How near what this pixel shows is. Next to something sharper, whose colour may have got into it, it belongs to neither, and as if it were in focus it goes nowhere. */
+function nearnessUnlessTouched(optics: Optics): Node<'float'> {
   return Fn(() => {
-    const own = nearnessAt(uv()).toVar();
-    const spreads = spreadOf(own).toVar();
-    const pixel = vec2(1).div(vec2(textureSize(strands, 0))).toVar();
-    const found = vec2(0).toVar();
-    const find = (nearness: Node<'float'>, share: Node<'float'>) => {
-      const counts = step(own.mul(IN_FRONT.nearer), nearness).mul(step(spreadOf(nearness), spreads.mul(IN_FRONT.sharper))).mul(share);
-      found.addAssign(vec2(nearness, 1).mul(counts));
-    };
-    for (const [x, y] of BESIDE.spots) find(nearnessAt(uv().add(pixel.mul(vec2(x, y)).mul(BESIDE.reach))).toVar(), float(BESIDE.counts / BESIDE.spots.length));
-    const hairs = strands.sample(uv()).toVar();
-    find(hairs.r.div(hairs.a.max(1e-4)).toVar(), hairs.a.mul(BESIDE.strands).min(1));
-    const share = found.y.max(1e-4);
-    return vec4(found.x.div(share), 0, 0, 1).mul(found.y.min(1));
+    const isSharper = sharperThanHere(optics);
+    const touched = float(0).toVar();
+    for (const spot of TOUCHES.spots) touched.addAssign(isSharper(optics.nearnessAt(aside(optics, spot, TOUCHES.reach)).toVar()));
+    for (const spot of TOUCHES.hairs) {
+      const hairs = optics.strands.nearnessAt(aside(optics, spot, 1)).toVar();
+      touched.addAssign(isSharper(hairs.x.div(hairs.y.max(1e-4)).toVar()).mul(step(CLEAN, hairs.y)));
+    }
+    return touched.greaterThan(0).select(optics.inFocus, optics.nearnessAt(uv()));
   })();
 }
 
-/** How near what a pixel shows is, going by what is `inFront` of it as `sharperInFront` has it, or else by how near the rest of it is. */
-const nearestIn = (inFront: Node<'vec4'>, rest: Node<'float'>): Node<'float'> => inFront.a.greaterThan(TOUCHED).select(inFront.r.div(inFront.a.max(1e-4)), rest);
+/** What of this pixel belongs to something sharp that ends in it: its colour, as strong as there is of it. */
+function edgeHere(optics: Optics, sharp: TextureNode<'vec4'>): Node<'vec4'> {
+  return Fn(() => {
+    const isSharper = sharperThanHere(optics);
+    const found = vec4(0).toVar();
+    for (const spot of SMOOTHS.spots) {
+      const at = aside(optics, spot, SMOOTHS.reach).toVar();
+      found.addAssign(vec4(sharp.sample(at).rgb, 1).mul(isSharper(optics.nearnessAt(at).toVar())));
+    }
+    return found.div(SMOOTHS.spots.length);
+  })();
+}
+
+/**
+ * What is soft with something sharp laid over it, each layer as strong as there is of it. They mix as they look: as light, dark hair would leave nothing of
+ * the sky behind it but violet.
+ */
+function withSharpThingsOver(soft: Node<'vec3'>, layers: readonly Node<'vec4'>[]): Node<'vec3'> {
+  return Fn(() => {
+    const seen = developedToGoBack(vec4(soft, 1)).toVar();
+    for (const each of layers) {
+      const layer = each.toVar();
+      seen.assign(mix(seen, developedToGoBack(vec4(layer.rgb.div(layer.a.max(1e-4)), 1)), layer.a));
+    }
+    return undeveloped(seen).rgb;
+  })();
+}
+
+/** The hairs in this pixel. */
+function hairsHere(optics: Optics): Node<'vec4'> {
+  return Fn(() => {
+    const isSharper = sharperThanHere(optics);
+    const about = TOUCHES.hairs.map((spot) => optics.strands.nearnessAt(aside(optics, spot, TOUCHES.reach))).reduce<Node<'vec2'>>((sum, each) => sum.add(each), vec2(0)).toVar();
+    const hairs = vec4(0).toVar();
+    If(about.y.greaterThan(0), () => {
+      const nearness = about.x.div(about.y).toVar();
+      // Where they are sharp, all of these are the same spot.
+      const spreads = optics.spreadOf(nearness).mul(float(textureSize(optics.strands.light, 0).y)).sub(1).max(0).toVar();
+      for (const spot of SOFTENS) hairs.addAssign(optics.strands.light.sample(aside(optics, spot, spreads)).div(SOFTENS.length));
+      hairs.mulAssign(isSharper(nearness));
+    });
+    return hairs;
+  })();
+}
 
 /** Everything out of focus, spread as wide as it gets, as if what is sharp weren't there. With it, how much of what is sharp there lies behind something near. */
 function letGo(seen: TextureNode<'vec4'>, spreadOf: (nearness: Node<'float'>) => Node<'float'>): Node<'vec4'> {
@@ -111,7 +175,7 @@ function letGo(seen: TextureNode<'vec4'>, spreadOf: (nearness: Node<'float'>) =>
     const isSharp = own.lessThan(pixel).toVar();
     /** What each point that is looked at stands for, against one pixel. */
     const stands = float(LETS_GO.most).pow(2).div(LETS_GO.points);
-    const total = vec4(middle.rgb, 1).mul(isSharp.select(0.001, pixel.div(own.max(pixel)).pow(2))).toVar();
+    const total = vec4(middle.rgb, 1).mul(isSharp.select(1e-6, pixel.div(own.max(pixel)).pow(2))).toVar();
     Loop(LETS_GO.points, ({ i }: { i: Node<'int'> }) => {
       const from = float(i).add(0.5).div(LETS_GO.points).sqrt().mul(LETS_GO.most).toVar();
       const turn = float(i).mul(GOLDEN);
@@ -123,6 +187,12 @@ function letGo(seen: TextureNode<'vec4'>, spreadOf: (nearness: Node<'float'>) =>
       const weight = smoothstep(from.sub(pixel), from.add(pixel), reach).mul(stands).div(wide.max(pixel).pow(2)).mul(step(pixel, wide)).toVar();
       total.addAssign(vec4(there.rgb, 1).mul(weight));
       covered.addAssign(isNearer.select(weight, 0));
+    });
+    Loop(FURTHER.points, ({ i }: { i: Node<'int'> }) => {
+      const from = float(i).add(0.5).div(FURTHER.points).sqrt().mul(LETS_GO.most * FURTHER.reach);
+      const turn = float(i).mul(GOLDEN);
+      const there = seen.sample(uv().add(vec2(turn.cos().mul(size.y).div(size.x), turn.sin()).mul(from))).toVar();
+      total.addAssign(vec4(there.rgb, 1).mul(step(pixel, spreadOf(there.a))).mul(FURTHER.counts));
     });
     middle.rgb.assign(total.rgb.div(total.a));
     return vec4(middle.rgb, covered.clamp(0, 1));
