@@ -54,8 +54,9 @@ async function makeAll(code: string, fighter: string, key: string): Promise<void
   const script = join(KEPT, `${fighter}-${key}.mjs`);
   await writeFile(script, code);
   const started = performance.now();
-  const made = await makeInWorkers(script, null);
-  const parts = { ...made, ...(await makeInWorkers(script, made)) };
+  console.error(`Making the clothes of ${fighter} on ${WORKERS} cores`);
+  const made = await makeInWorkers(script, null, sayHowFar(fighter));
+  const parts = { ...made, ...(await makeInWorkers(script, made, sayHowFar(`${fighter} from afar`))) };
   const file = join(KEPT, fileOf(fighter, key));
   // Whoever finds the file has all of it.
   const unfinished = `${file}.${process.pid}`;
@@ -65,20 +66,35 @@ async function makeAll(code: string, fighter: string, key: string): Promise<void
   console.error(`Tailored the clothes of ${fighter} in ${((performance.now() - started) / 1000).toFixed(1)} s`);
 }
 
+/** Hears of every part that is made how many there are by now, and how many there will be. */
+type HowFar = (made: number, of: number) => void;
+
+/** It goes on for a long time with nothing else to see, so every tenth of the way is said. */
+const sayHowFar = (what: string): HowFar => (made, of) => {
+  const tenths = (count: number) => Math.floor((count / of) * 10);
+  if (tenths(made) > tenths(made - 1)) console.error(`  ${what}: ${tenths(made)}0%`);
+};
+
 /** The drapes take longest, so they go first and never wait behind quick parts. */
 const slowestFirst = (names: readonly string[]) => [...names].sort((a, b) => slowness(b) - slowness(a));
 const slowness = (name: string) => (/^(jacket|trousers|shirt|shorts)/.test(name) ? 1 : 0) + (/^hand/.test(name) ? 2 : 0);
 
 /** Makes the parts that need no others, or, once those are `made`, the ones that do. */
-async function makeInWorkers(script: string, made: Record<string, unknown> | null): Promise<Record<string, unknown>> {
+async function makeInWorkers(script: string, made: Record<string, unknown> | null, howFar: HowFar): Promise<Record<string, unknown>> {
   const parts: Record<string, unknown> = {};
+  let of = 0;
   let queue: string[] | undefined;
   const run = () => new Promise<void>((resolve, reject) => {
     const worker = new Worker(script, { workerData: made });
     let making: string | undefined;
     worker.on('message', (message: string[] | Uint8Array<ArrayBuffer>) => {
-      if (Array.isArray(message)) queue ??= slowestFirst(message);
-      else parts[making!] = readPack(message.buffer);
+      if (Array.isArray(message)) {
+        queue ??= slowestFirst(message);
+        of = message.length;
+      } else {
+        parts[making!] = readPack(message.buffer);
+        howFar(Object.keys(parts).length, of);
+      }
       making = queue!.shift();
       if (making !== undefined) return worker.postMessage(making);
       void worker.terminate();
