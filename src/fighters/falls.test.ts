@@ -12,7 +12,7 @@ const PAIRS = [[no6tna, xiaoPang], [xiaoPang, no6tna]] as const;
 
 interface Falls {
   rising: number;
-  blow: Pick<Hit, 'zone' | 'force'>;
+  blow: Pick<Hit, 'zone' | 'force'> & Partial<Pick<Hit, 'height'>>;
   effect?: Effect;
 }
 
@@ -20,6 +20,8 @@ interface Falls {
 const FALLS = {
   'swept': { rising: 0, blow: { zone: 'legs', force: 'heavy' } },
   'knocked down on his feet': { rising: 0, blow: { zone: 'head', force: 'heavy' }, effect: { kind: 'falls' } },
+  'kicked in the belly': { rising: 0, blow: { zone: 'belly', force: 'heavy' }, effect: { kind: 'falls' } },
+  'kneed from below': { rising: 0, blow: { zone: 'chest', force: 'heavy', height: 'rising' }, effect: { kind: 'falls' } },
   'sent flying': { rising: 0, blow: { zone: 'chest', force: 'heavy' }, effect: { kind: 'falls', sends: RUN_OVER.sends } },
   'hit in the air': { rising: 0.25, blow: { zone: 'head', force: 'heavy' } },
   'hit in the air just before he lands': { rising: 0.5, blow: { zone: 'chest', force: 'light' } },
@@ -33,6 +35,8 @@ interface Moment {
   lowest: (bones: RegExp) => number;
   knees: number;
   rise: number;
+  /** How far his head is ahead of his hips, in metres. */
+  leansIn: number;
   backFoot: number;
   canBeHit: boolean;
 }
@@ -49,7 +53,7 @@ function fall(man: Man, facing: Facing, { rising, blow, effect = REELS_FROM_IT }
   man.takePlace(0, facing);
   if (rising) man.press('jump');
   man.advance(rising);
-  man.take({ by: 0, on: 1, ...blow, height: 'high', way: [-TOWARDS[facing], 0, across], at: [0, 0, 0] }, effect);
+  man.take({ by: 0, on: 1, height: 'high', ...blow, way: [-TOWARDS[facing], 0, across], at: [0, 0, 0] }, effect);
   const moments: Moment[] = [];
   for (let time = 0; man.doing.legs === 'reel'; time += FRAME) {
     man.advance(FRAME);
@@ -58,6 +62,7 @@ function fall(man: Man, facing: Facing, { rising, blow, effect = REELS_FROM_IT }
       lowest: lowestOf(man),
       knees: Math.min(...(['shinL', 'shinR'] as const).map((bone) => new Euler().setFromQuaternion(man.rig.bones[bone].quaternion, 'XYZ').x)),
       rise: man.rise,
+      leansIn: TOWARDS[facing] * (man.onStage('head', [0, 1.7, 0.05])[0] - man.onStage('hips', [0, 0.96, 0])[0]),
       backFoot: man.feet.back,
       canBeHit: man.presence.canBeHit,
     });
@@ -112,6 +117,26 @@ describe.each(MEN)('$name goes down', (man) => {
       const moments = fall(man, facing, FALLS['knocked down on his feet'], 0.5);
       expect(Math.max(...moments.map(({ rise }) => rise))).toBeLessThan(0.05);
       for (const { rise, backFoot } of moments.filter(({ time }) => time < 0.3)) expect(backFoot, `with his hips ${rise} m up`).toBeLessThan(0.1);
+    });
+  });
+
+  describe.runIf(man === xiaoPang)('with all his weight', () => {
+    const touching = (moments: Moment[], part: RegExp) => moments.find(({ lowest }) => lowest(part) < TOUCHES)!.time;
+
+    it.each(['knocked down on his feet', 'kicked in the belly', 'kneed from below'] as const)('%s: comes down on his seat, then on his back, and on his head last', (name) => {
+      for (const facing of FACINGS) {
+        const moments = fall(man, facing, FALLS[name]);
+        const [seat, back, head] = [/^hips/, /^chest/, /^head/].map((part) => touching(moments, part)) as [number, number, number];
+        expect(back - seat).toBeGreaterThan(0.05);
+        expect(head - back).toBeGreaterThan(0.03);
+      }
+    });
+
+    it.each([['kicked in the belly', 0.35], ['kneed from below', 0.35], ['knocked down on his feet', -Infinity]] as const)('%s: folds over what gets him in the body, and leaves his head behind for one that gets him there', (name, ahead) => {
+      const moments = fall(man, 'right', FALLS[name]);
+      const lean = Math.max(...moments.filter(({ time }) => time > FRAME && time < touching(moments, /^hips/)).map(({ leansIn }) => leansIn));
+      if (ahead > 0) expect(lean).toBeGreaterThan(ahead);
+      else expect(lean).toBeLessThan(0.05);
     });
   });
 

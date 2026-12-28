@@ -2,7 +2,7 @@ import type { Vec3 } from '../../../../geometry/sdf';
 import { add } from '../../../../geometry/vec';
 import { STRAIGHT, arms, goesLimp, type LimpKey, type Swerve } from '../../../../character/motion/limp';
 import { seenFromChest } from '../../../../character/motion/on-chest';
-import { knocked, slidingOn, type Knock, type Reel } from '../../../../character/motion/reel';
+import { HIT_HIGH, knocked, slidingOn, type Knock, type Reel } from '../../../../character/motion/reel';
 import type { PartialPose } from '../../../../character/rig/pose';
 import { GUARD } from '../guard';
 import { HANGING, RAMMED_HAND, lyingAt, partedOver, turnedOver } from './falls';
@@ -130,7 +130,7 @@ const RAMMED_WRIST = add(seenFromChest(GUARD).wristL, RAMMED_HAND);
 /** Out of the air, or lifted off his feet: it turns him right over, and he slams down on his back, shoulders first. */
 const aloft: Reel = {
   push: 0.8,
-  create: (travel, way, rise, carried = false) => {
+  create: (travel, way, rise, { carried } = HIT_HIGH) => {
     const [flown, slid] = partedOver(travel, carried);
     const { found, keys, down, turned, heldAt } = turnedOver(flown, way, rise, carried);
     const falls = goesLimp(GUARD, { shoulders: HANGING, travel: flown, swerve: STRAIGHT, restsAt: down + 1, found, keys: [...keys.map((key) => (key.time === heldAt ? { ...key, pose: { ...key.pose, wristL: RAMMED_WRIST } } : key)), ...slams(down, flown, turned)] });
