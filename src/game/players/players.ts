@@ -34,7 +34,7 @@ export class Players {
     return this.hasPressedAPad;
   }
 
-  /** Who plays each man. Alone, a player has both halves of the keyboard and either gamepad. */
+  /** Who plays each man. Alone, a player has every key of both and either gamepad, so he can walk with one set and strike with the other. */
   sitDown({ against, plays, strength }: SetupHere): Pair<Driver> {
     const [one, other]: Pair<Driver> = against === 'here'
       ? [new Person([this.keyboards[0], this.pads[0]]), new Person([this.keyboards[1], this.pads[1]])]

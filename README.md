@@ -5,11 +5,11 @@ A fighting game for the browser between two men on a town square: against somebo
 - **Xiao Pang** stands in an idle guard with an IQOS in his left hand, walks, jumps, crouches, does a split leap, charges in with his shoulder, throws quick rights (one to the head, one to the body, then a hook) and a looping overhand right, and takes a drag whenever there is a moment for it. His legs and his hands work independently, so he can smoke in a crouch or punch in the air.
 - **No6tna** stands across from him in a T-shirt with one sleeve pushed up, shorts and trainers, with a smouldering joint between the finger and thumb of his right hand. He is lighter on his feet, throws the same three quick punches in his own way with his free left hand, and for his heavy takes two quick steps and kicks at head height. The same kick is a sweep from a crouch and a flying kick in a jump. He has a straight kick that lunges in at the belly, and a knee that comes up at whoever jumps at him. And he takes a hit from the joint whenever there is a moment for it.
 
-Xiao Pang has the left side of the stage and No6tna the right. Together they fight on the stone platform of Костницата in the centre of Gabrovo, and alone each stands in a studio. See [Stages](#stages). Neither can walk through the other: they can stand right up to each other, until their bodies all but touch, and draw their front hands in as they get there. Whoever has the keys can hit the one who stands in his guard. See [Hits](#hits).
+Xiao Pang has the left side of the stage and No6tna the right. They fight on the stone platform of Костницата in the centre of Gabrovo. See [Stages](#stages). Neither can walk through the other: they can stand right up to each other, until their bodies all but touch, and draw their front hands in as they get there. Where each can be hit is under [Hits](#hits).
 
 ## Run it
 
-Needs Node 22 or newer, pnpm, and a browser with WebGPU: a current Chrome, Edge, Safari or Firefox on a computer with a graphics card. Anywhere else the page says what is missing. It also says so when the graphics card stops answering later on, with a button to reload.
+Needs Node 24 or newer, pnpm, and a browser with WebGPU: a current Chrome, Edge, Safari or Firefox on a computer with a graphics card. Anywhere else the page says what is missing. It also says so when the graphics card stops answering later on, with a button to reload.
 
 ```sh
 pnpm install
@@ -17,7 +17,7 @@ pnpm bake       # cuts and drapes their clothes
 pnpm dev        # http://localhost:5274
 ```
 
-`pnpm bake` takes a few minutes of hard work, so on a laptop it is better done on another computer. It leaves a file for each fighter in `node_modules/.cache/pang-v`, named after what decides how his clothes come out: `pnpm bake --names` says which files this code needs, and one made anywhere else will do. `pnpm dev` and `pnpm build` make none themselves. They stop and say so when a file is missing, as after a change to a garment, a body or a pose the clothes are draped in.
+`pnpm bake` takes about three quarters of an hour of hard work on 4 cores, and says how far it is, so on a laptop it is better done on another computer. It leaves a file for each fighter in `node_modules/.cache/pang-v`, named after what decides how his clothes come out: `pnpm bake --names` says which files this code needs, and one made anywhere else will do. `pnpm dev` and `pnpm build` make none themselves. They stop and say so when a file is missing, as after a change to a garment, a body or a pose the clothes are draped in.
 
 Baking the clothes and running the tests each keep at most 4 processor cores busy. Set `PANG_V_WORKERS` to change that, as in `PANG_V_WORKERS=8 pnpm bake`; it counts for `pnpm test` as well.
 
@@ -28,7 +28,7 @@ Baking the clothes and running the tests each keep at most 4 processor cores bus
 | `pnpm build` | Checks types, then writes `dist/`, with its own copy of the private heads |
 | `pnpm preview` | Serves `dist/` on the same port |
 | `pnpm online` | Builds the page and runs it here together with the server that pairs players, on http://localhost:8787. Two windows can play each other |
-| `pnpm put-online` | The same, but puts it on Cloudflare. See [Online](#online) |
+| `pnpm put-online` | The same, but puts it on Cloudflare, and only with both heads. See [Online](#online) |
 | `pnpm test` | Runs the unit tests |
 | `pnpm test:online` | Plays 312 matches between pairs of pretend pages over bad lines, and checks that both sides see the same. Takes about half an hour on 4 cores |
 | `pnpm typecheck` | Checks types only |
@@ -46,24 +46,24 @@ The heads come from private files that are not in this repository. Without a fig
 
 The page opens on a short film of the square and both men, and any key, click or button cuts to the choices; left alone for 50 seconds, it plays again. Pick whom to play against and then your man, with the arrows and `Enter`, the mouse, or a gamepad. How strong the computer is can be set below the men.
 
-| | Player one | Player two | Gamepad |
-|---|---|---|---|
-| Walk | `A` `D` | `←` `→` | Stick or cross |
-| Dash | `A` `A` or `D` `D`, quickly | `←` `←` or `→` `→` | The same way twice |
-| Jump, crouch | `W`, `S` | `↑`, `↓` | Stick, cross, or the bottom button to jump |
-| Light, heavy | `F`, `G` | `K`, `L` | Left, top button |
-| Throw, or break his | `F` `G` together | `K` `L` together | Left and top together |
-| Smoke, powers up the next blow | `H` | `;` | Right button |
-| His special: up, or in with forward held | `T` | `O` | Shoulder buttons |
+| | Alone | Two at one keyboard: player one | Player two | Gamepad |
+|---|---|---|---|---|
+| Walk | `A` `D` or `←` `→` | `A` `D` | `←` `→` | Stick or cross |
+| Dash | The same way twice, quickly | `A` `A` or `D` `D` | `←` `←` or `→` `→` | The same way twice |
+| Jump, crouch | `W`, `S` or `↑`, `↓` | `W`, `S` | `↑`, `↓` | Stick, cross, or the bottom button to jump |
+| Light, heavy | `J`, `K` | `F`, `G` | `J`, `K` | Left, top button |
+| Throw, or break his | `J` `K` together | `F` `G` together | `J` `K` together | Left and top together |
+| Smoke, powers up the next blow | `L` | `H` | `L` | Right button |
+| His special: up, or in with forward held | `I` | `T` | `I` | Shoulder buttons |
 
-Keys go by where they are on the keyboard, whatever is printed on them. A player who is alone has both halves of the keyboard. `Escape` pauses, and so does hiding the tab, but not online: there the fight goes on behind the menu. `M` turns the sound off and on, and how loud the effects and the music are is set while paused. The browser keeps both for the next visit.
+Keys go by where they are on the keyboard, whatever is printed on them. Player one's `F` `G` `H` `T` work for somebody alone as well. `Escape` or Start pauses, and so does hiding the tab, but not online: there the fight goes on behind the menu. `M` turns the sound off and on, and how loud the effects and the music are is set while paused. The browser keeps both for the next visit.
 
-- **Health.** Each starts a round with 100. A light takes 4, or 3 out of a crouch, the front foot of Xiao Pang's leap 8 and a heavy 12, two fifths more on the head. Xiao Pang's weight makes his heavies do 15% more and has him take a tenth less of everything, for being the slower one.
+- **Health.** Each starts a round with 100. A light takes 4, or 3 out of a crouch, the front foot of Xiao Pang's leap 8 and a heavy 12, as do all the other specials. A heavy to the head takes two fifths more, unless it comes from below. Xiao Pang's weight makes his heavies do 15% more and has him take a tenth less of every blow, for being the slower one.
 - **Guarding.** Hold away from the other man and he shuts his guard when a blow is on its way. On his feet he stops high blows and those out of the air, crouching he stops high and low ones. No6tna's sweep has to be guarded in a crouch, and Xiao Pang's uppercut out of one is stopped by either guard. Both put whoever they hit on the floor, and leave their owner wide open when they are guarded: whoever stopped one is free a third of a second before him. A guarded light costs nothing, a guarded leap 1 and a guarded heavy 2, but a guarded blow never finishes anybody. With nothing coming, he just walks back. The guard is shut before the blow gets there, the blow lands on his forearms and fists, sounds duller, leaves no mark, and knocks him back a short step.
 - **Throwing.** Light and heavy together, and he goes for the other man's clothes from up to 1.2 m off. No guard stops that: Xiao Pang tosses him up and bounces him off his belly, No6tna sweeps him, takes him by the ankles, swings him round and lets go. It costs him 12 and can win a round, and then sends him further still. A blow that lands first stops it, and so does leaving: a jump, or a dash away. A hand that closes on nothing leaves its owner open for half a second. Whoever is held has a fifth of a second to press light and heavy together himself: then he shoves the other off, nobody is hurt and neither is ahead. A man on his way in can be caught in the middle of a step. Nobody can be thrown out of a string, in the air, on the floor or when he has only just stood up. A drag of smoke neither helps a throw nor is spent on one.
 - **Dashing.** Two quick taps the same way and he bursts in or away. In, he can strike from about half-way on and takes the speed of it into the blow. Away, he has to see it through. He can't guard in either. Xiao Pang shoves himself 1 m in off his back foot, No6tna skips 1.3 m in less time.
 - **Trades.** Two blows that land within a twentieth of a second of each other land together: the heavier one wins, and two as hard both count. A blow that catches the other man on his way into one of his own does a fifth more, takes him longer to get over, and if it is a heavy one, the fight holds still for longer.
-- **Strings.** Lights pressed one after another are different punches: one to the head, one to the body, then a hook to the head. A light that lands goes on into another light or a heavy, if it is pressed in time. Each further blow takes off less and holds him shorter, and the third is the last: a light sends him out of reach, and anything harder puts him on the floor, where nobody can hit him. Whoever has thrown three has to catch his breath before the next, whether they landed or not, and a man who guarded them all has time to hit back.
+- **Strings.** Lights pressed one after another are different punches: one to the head, one to the body, then a hook to the head. A light that lands goes on into another light or a heavy, if it is pressed in time. The third takes off a fifth less and is the last: a light sends him out of reach, and anything harder puts him on the floor, where nobody can hit him. Whoever has thrown three has to catch his breath before the next, whether they landed or not, and a man who guarded them all has time to hit back.
 - **Specials.** The special key has two blows for each man that the other hasn't got: one with the key alone, one with forward held. All but the leap put whoever they hit on the floor.
   - Xiao Pang's **leap** is his way in: his front foot lands at the end of it and knocks the other back. A man on his feet can guard it, and then Xiao Pang comes down open.
   - His **shoulder charge** is slow and hard to stop. The first blow he takes on the way in hurts him, and he keeps coming; the second one stops him. Whoever it hits flies a metre and a half back onto his own. A guard holds it and is shoved half a metre back, and a throw catches him in the middle of it.
@@ -75,7 +75,7 @@ Keys go by where they are on the keyboard, whatever is printed on them. A player
 - **Getting up.** A man on the floor can't be hit until he stands again, about a second later. Any press meanwhile has him up in two thirds of that.
 - **The smoke** puts more behind his next blow. Once it leaves his lips he has 8 seconds: whatever he touches the other man with first takes off half as much again, a light one lands like a harder one and a heavy one knocks him down. A guard stops it, for a little of his health. Until the smoke is out he can't guard, and a hit, a strike or a jump breaks it off for nothing. A miss doesn't cost it; being knocked down does.
 
-All these numbers are in `src/match/rules.ts`.
+What a blow does and how a match goes is all in `src/match/rules.ts`. How quick each man is with everything he does, how far he dashes and jumps, and what his weight does for him is in `motion/timing.ts` in his folder in `src/fighters`.
 
 ## Online
 
@@ -92,7 +92,7 @@ Whoever picks a man waits until somebody picks the other one. First come, first 
 To put it online for the first time:
 
 1. `pnpm wrangler login`, and allow it in the browser that opens.
-2. `pnpm put-online`. The first time it asks for a name for your `workers.dev` address: take one that says nothing about anybody.
+2. `pnpm put-online`, on a computer that has the clothes and both heads. The first time it asks for a name for your `workers.dev` address: take one that says nothing about anybody.
 3. It prints the address. Send that to whoever is to come.
 
 After a change, `pnpm put-online` alone. `pnpm wrangler delete` takes it all down again.
@@ -130,7 +130,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 - `#facing=right` turns whoever has the keys to face `left` or `right`, and the other man, if there are two, to face him.
 - `#view=face` picks a camera: `side`, `front`, `three-quarter` or `face`.
 - `#stage=studio` picks where they are: `studio` or `kostnitsa`. Left out, two men are at Костницата and one alone is in the studio.
-- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `crouch`, `shut` or `shut-low` with his guard shut, `jump`, `over` the other man, `leap`, or `won` and `lost` for how he ends a round) and of what his hands do (`guard`, `light`, `heavy`, `special-up` for No6tna's knee, `special-ahead`, `open-arms` in the leap, or `smoke` for a drag), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, `aloft` when he is hit in the air, `shut-light` and `shut-heavy` on his guard, or knocked out by what finished him: `knockout-high`, `knockout-body`, `knockout-low` and `knockout-aloft`), and `#still=crouch+head-heavy:0.13` does so in a crouch.
+- `#still=crouch:0.4+heavy:0.33` holds one moment of what his legs do (`stand`, `walk-forward`, `walk-back`, `dash-forward`, `dash-back`, `crouch`, `shut` or `shut-low` with his guard shut, `jump`, `over` the other man, `leap`, or `won` and `lost` for how he ends a round) and of what his hands do (`guard`, `light`, `heavy`, `special-up` for No6tna's knee, `special-ahead`, `open-arms` in the leap, or `smoke` for a drag), in seconds. Either half can be left out. `#still=head-heavy:0.13` holds him that far into reeling from a blow (`head-light`, `head-heavy`, `body-light`, `body-heavy`, `legs-light`, `sweep` when his feet are taken away, `aloft` when he is hit in the air, `shut-light` and `shut-heavy` on his guard, or knocked out by what finished him: `knockout-high`, `knockout-body`, `knockout-low` and `knockout-aloft`), and `#still=crouch+head-heavy:0.13` does so in a crouch.
 - `#fighter=both&still=throw:0.34` holds both men that far into the throw of whoever has the keys, in seconds from when he has got hold of the other.
 - `#hitboxes=on` shows where the men can be hit in blue and what they strike with in red. The zone that was just hit flashes yellow, and a man who can't be hit for now is grey.
 - `#from=1,1.6,1&at=0,1.6,0` puts the camera anywhere, in metres, and `&lens=50` says how much it takes in from top to bottom, in degrees.
@@ -140,7 +140,7 @@ The address can open the page on an exact picture. Options combine with `&`:
 ## How it is laid out
 
 - `src/match/` is the rules of a match, in fixed steps of 1/240 s. It knows nothing of three.js, the page, the clock on the wall or chance: the same orders in the same steps always end the same way.
-  - `match.ts` plays rounds between two `Contestant`s. `rules.ts` has every number.
+  - `match.ts` plays rounds between two `Contestant`s. `rules.ts` has the numbers it goes by.
   - `blow.ts` says what a blow does to the man it lands on, and `charge.ts` keeps what a drag of smoke has given a man for his next one.
   - `both-keys.ts` hears light and heavy pressed together, and `hold.ts` keeps who has got hold of whom.
   - `happenings.ts` is all that happens in a match that can be heard, felt or seen: blows thrown, landed and guarded, holds and throws, steps, jumps, landings, falls, smoke and what it gives him, knockouts, and rounds. Each says when, who, where on the stage, and how hard. `Match.happenings` is the list and `Listener` hands out what is new in it. Sounds and effects hang on it, and it never changes the fight. `witness.ts` works out what the men themselves do.
@@ -205,7 +205,7 @@ Poses are written once, for a man who guards with his left hand and has his left
 
 - Each man says where he can be hit (head, chest, belly and legs, as shapes on his bones) and what he strikes with (`Presence`). His forearms and hands stop nothing until he shuts them in front of him, and his upper arms count as his chest. A fist, or a foot with its shin, counts once it is half way there until it is as far out as it gets. `motion/strike-window.ts` finds that in the move itself, so a changed attack needs no numbers changed here.
 - `Referee` follows both men from one look to the next, along the whole way they went. Each attack lands once, on the zone it reaches first.
-- `Exchange` moves the men on in steps of 1/240 s, so a hit is the same at any frame rate. It stops them where a blow lands, freezes both for a moment, 0.12 s for a light and 0.2 s for a heavy (`FREEZE`), in which the one who was hit trembles, and tells him what to do about it. A quick punch and a crouched heavy start back from there; a heavy thrown on his feet or in the air goes on through where the other man was, who is on his way out of it. Health, blocking and rounds can be built on what it reports.
+- `Exchange` moves the men on in steps of 1/240 s, so a hit is the same at any frame rate. It stops them where a blow lands, freezes both for a moment, 0.12 s for a light and 0.2 s for a heavy (`FREEZE`), in which the one who was hit trembles, and tells him what to do about it. A quick punch and a crouched heavy start back from there; a heavy thrown on his feet or in the air goes on through where the other man was, who is on his way out of it. `src/match/` builds health, blocking and rounds on what it reports.
 
 A blow breaks off whatever a man is doing. Which reaction he plays depends on the zone, the force and whether he is standing or crouching, and which way his head and trunk go depends on where the blow came from. Three take him to the floor: a heavy blow to the legs, a heavy one from below, and any blow in the air. From then until he is back on his feet he can't be hit (`canBeHit`), and nobody can stand where he is going to get up.
 
@@ -219,7 +219,7 @@ The pause at a blow shows what it does to him. A `Reeling` with a `heldAt` gets 
 
 ### Clothes
 
-Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in the fighter's `motion/drape-poses.ts`. He is draped facing each way, as his front foot, his arms and the camera's side of him change with it. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. It remembers which side of his arms and legs it is worn on as well, and never gets further from where his bones alone would carry it than its garment's `strays`, so a hip folded shut can't press his shorts through his thigh or pull them off it: 18 cm for a loose sleeve, 8 cm for a leg of his shorts, which would slide up to his hip otherwise. It lies on the round shapes of its garment's `body`. No6tna's T-shirt is too thin for that round his shoulders, where round shapes come apart as he lifts an arm: there it lies on his bare skin (`WEARER` in his `cloth/drapes.ts`), and the shapes under his clothes (`UNDER_CLOTHES` in his `body/build.ts`) keep inside that. The floor holds cloth up as well, there and during play. If a move shows a sleeve passing into the jacket, or shorts coming through a shirt, add a moment of that move to the list. That happens before the server is ready, and `pnpm build` puts the result in `dist/`.
+Clothes are cut round the body, with the arms half raised so that there is cloth enough to lift them, and draped by a cloth simulation once per key pose, listed in the fighter's `motion/drape-poses.ts`. He is draped facing each way, as his front foot, his arms and the camera's side of him change with it. Cloth there remembers which side of other cloth it was on, and goes back to it if a bend carries it through. It remembers which side of his arms and legs it is worn on as well, and never gets further from where his bones alone would carry it than its garment's `strays`, so a hip folded shut can't press his shorts through his thigh or pull them off it: 18 cm for a loose sleeve, 8 cm for a leg of his shorts, which would slide up to his hip otherwise. It lies on the round shapes of its garment's `body`. No6tna's T-shirt is too thin for that round his shoulders, where round shapes come apart as he lifts an arm: there it lies on his bare skin (`WEARER` in his `cloth/drapes.ts`), and the shapes under his clothes (`UNDER_CLOTHES` in his `body/build.ts`) keep inside that. The floor holds cloth up as well, there and during play. If a move shows a sleeve passing into the jacket, or shorts coming through a shirt, add a moment of that move to the list and run `pnpm bake`.
 
 The simulation gives cloth its full weight and keeps no memory of the shape it was cut in, so it falls straight and folds only where it is pushed together: behind the knee, and where a long leg lies on the shoe. Folds come from the cut: `slack` in a garment's pattern says how much longer the cloth is than what it covers. To make a garment calmer, give it less slack, or raise its `firmness` so that it folds less often and larger. Too firm, and it looks inflated. `outfit/finishing.ts` then presses out ripples too small to be folds, as often as `pressed` says.
 
@@ -283,7 +283,7 @@ The game gets it in these parts:
 | The monument and the steps | Real stones, with their own colour and the light on them baked into pictures, and a scan for the grain close up | `stones.ts` |
 | The floor | Its colour, its relief and the light of the sky on it. The key light adds the sun, so that the men throw their shadows there | `floor.ts` |
 | Grass in the joints, dry leaves, petals and small stones, benches, lamps, poles, flags, pigeons | Real shapes. The flags stir and the pigeons circle | `undergrowth.ts`, `posts.ts`, `flags.ts`, `pigeons.ts` |
-| Six people who stand and watch | Upright pictures, each filmed in Blender in a loop of its own length, in clothes that fall and fold as they move. Their shadows lie on the ground, and the lens blurs them for how far off they are. They look at the fight, and start when a man is knocked out. They are all on the platform, since its edge hides the legs of anybody down on the square. `crowd/cast.py` says who is where. In the title film and the entrances whoever would look out from behind a man isn't there, and in the secret the camera looks for a place where nobody does | `people.ts`, `onlookers.ts` |
+| Six people who stand and watch | Upright pictures, each filmed in Blender in a loop of its own length, in clothes that fall and fold as they move. Their shadows lie on the ground, and the lens blurs them for how far off they are. They look at the fight, and start when a man is knocked out. They are all on the platform, since its edge hides the legs of anybody down on the square. `crowd/cast.py` says who is where. In the title film and the entrances whoever would look out from behind a man isn't there | `people.ts`, `onlookers.ts` |
 | The light on the men | A photograph of everything round them without the sun. The key light is the sun, as strong as in Blender | `surroundings.ts` |
 
 To change it, change the scripts and make its files again. It needs [Blender](https://www.blender.org) 5.2 and takes about fifteen minutes on the graphics card of a Mac. Any other machine does it on its processor, which takes an hour or two. Pick a folder outside the repository for `$SCANS` and `$SHOTS`.
@@ -388,3 +388,5 @@ Everything in the repository is made for it, with five exceptions, a body, scans
 - [three.js](https://github.com/mrdoob/three.js), MIT, is the only other runtime dependency. The light between surfaces, its denoiser, the smoothing over frames and the sharpening are its own add-ons, under the same licence.
 - The private `head.glb` files are fits of, and `acting.glb` moves them with the muscles of, [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) Light, MIT, © 2020 USC Institute for Creative Technologies.
 - [MediaPipe](https://github.com/google-ai-edge/mediapipe), Apache-2.0, measured the photos during that fit. Nothing of it ships.
+
+The licences of the type, three.js and ICT-FaceKit ask for their own words to go wherever the work goes. They are in `public/licences.txt`, which is served with the page and linked on the pause screen. `tooling/licences.test.ts` fails when a new runtime dependency isn't in it.
