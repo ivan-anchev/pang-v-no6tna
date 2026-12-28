@@ -69,6 +69,12 @@ const nearHem = (x: number, y: number, whole: number, none: number): number => s
 const SHORTER = { by: 0.2, whole: 0.18, none: 0.32 };
 const overRibbing = (x: number, y: number): number => nearHem(x, y, SHORTER.whole, SHORTER.none);
 
+/** 1 on a sleeve round his elbow, fading out towards his shoulder and his cuff. */
+function roundElbow(x: number, y: number, z: number): number {
+  const down = downSleeve(x, y, z) - downSleeve(...ELBOW);
+  return smoothstep(-0.15, -0.09, down) * smoothstep(0.17, 0.1, down) * smoothstep(0, 0.03, armhole(x, y));
+}
+
 /** How much of the way back to where it is worn the hem is pulled in front, in each of the simulation's short steps: so little that it drops onto his belly when he lies on his back. Held as firmly as behind, it would stand open over him. */
 const HEMS_GRIP_IN_FRONT = 0.0005;
 
@@ -135,7 +141,8 @@ export const JACKET: GarmentPattern = {
   ],
   teeth: { from: JACKET_HEM + 0.006, to: ZIP_TOP - 0.004 },
   bind: (positions) => bindToFlesh(positions, bindOuterwear(positions, inCuttingStance(BODY))),
-  pressed: (x, y) => 1 + 12 * overRibbing(x, y),
+  // In the crook of his elbow the narrow folds close up, and the shade in them looks like holes in the sleeve.
+  pressed: (x, y, z) => 1 + Math.max(12 * overRibbing(x, y), 40 * roundElbow(x, y, z)),
   overHips: 0.018,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };
