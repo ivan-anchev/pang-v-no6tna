@@ -3,7 +3,7 @@ import { Computer } from '../../match/computer';
 import type { Driver } from '../../match/driver';
 import { CHEEKY, PATIENT, type Temper } from '../../match/skills';
 import type { SetupHere } from '../setup';
-import { Person } from './controls';
+import { Person, type Controls } from './controls';
 import { Pad, type PadState } from './gamepad';
 import { Keyboard } from './keyboard';
 import { PLAYER_KEYS } from './keys';
@@ -26,7 +26,7 @@ export class Players {
 
   constructor(private readonly plugged: () => readonly (PadState | null)[]) {
     this.pads = [new Pad(() => plugged()[0]), new Pad(() => plugged()[1])];
-    this.anybody = new Person([...this.keyboards, ...this.pads]);
+    this.anybody = new Person([this.keyboards[0], withoutBreather(this.keyboards[1]), ...this.pads]);
   }
 
   /** Whether anybody has pressed something on a gamepad yet. */
@@ -66,5 +66,14 @@ export class Players {
     for (const keyboard of this.keyboards) keyboard.letGo();
   }
 }
+
+/** Somebody alone has two smoke keys, and asks for a breather with the first player's only: 4, P and H, whichever hand he walks with. */
+const withoutBreather = (controls: Controls): Controls => ({
+  get held() {
+    return controls.held;
+  },
+  takePresses: () => controls.takePresses().filter((press) => press !== 'breather'),
+  forget: (before) => controls.forget(before),
+});
 
 export const isShortcut = ({ metaKey, ctrlKey, altKey }: Pick<KeyNews, 'metaKey' | 'ctrlKey' | 'altKey'>): boolean => metaKey || ctrlKey || altKey;

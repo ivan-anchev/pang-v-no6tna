@@ -19,7 +19,7 @@ export const KEYS_ALONE: readonly [KeyMap, KeyMap] = [
   { ...PLAYER_KEYS[0], press: { ...PLAYER_KEYS[1].press, jump: PLAYER_KEYS[0].press.jump } }, PLAYER_KEYS[1],
 ];
 
-/** With his own smoke key, what a player holds down for the secret: see `Breather`. Either of the first two will do. It is told to nobody. */
+/** With his own smoke key, what a player holds down for the secret: see `Breather`. Either of the first two will do. Somebody alone has the first player's for it: see `Players`. It is told to nobody. */
 export const BREATHER_KEYS: readonly (readonly string[])[] = [['Digit4', 'Numpad4'], ['KeyP']];
 
 const ARROWS: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' };
