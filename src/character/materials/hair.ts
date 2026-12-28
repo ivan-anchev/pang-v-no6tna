@@ -1,12 +1,13 @@
 import { DoubleSide } from 'three';
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel, type LightingModelDirectInput, type Node, type NodeBuilder } from 'three/webgpu';
 import {
-  cameraProjectionMatrix, cameraViewMatrix, clamp, cross, diffuseColor, dot, exp, float, fract, length, luminance, mat3, max, min, mix, modelViewMatrix, modelWorldMatrix,
+  Fn, If, cameraProjectionMatrix, cameraViewMatrix, clamp, cross, diffuseColor, dot, exp, float, fract, length, luminance, mat3, max, min, mix, modelViewMatrix, modelWorldMatrix,
   normalize, positionViewDirection, pow, screenSize, select, smoothstep, sqrt, uint, uniformArray, varying, vec3, vec4, vertexIndex,
 } from 'three/tsl';
 import type { FaceUniform, Polylines } from '../hair/polyline';
 import type { Follower, Stance } from '../following';
 import { FACE_MOVES } from '../head/face-moves';
+import { askedIn } from '../../stage/traces';
 import { reflected } from './lighting';
 import { movedFrom } from './moved-from';
 
@@ -130,7 +131,16 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
   const pixel = centre.z.mul(-2).div(verticalZoom.mul(screenSize.y)).toVar();
   const shown = max(thickness, pixel.mul(THINNEST_PIXELS)).toVar();
   const across = normalize(cross(tangent, normalize(centre.negate())));
-  material.vertexNode = cameraProjectionMatrix.mul(vec4(centre.add(across.mul(edge).mul(shown).mul(0.5)), 1));
+  const onScreen = (at: Node<'vec3'>) => cameraProjectionMatrix.mul(vec4(at, 1));
+  const ribbon = (wide: Node<'float'>) => onScreen(centre.add(across.mul(edge).mul(wide).mul(0.5)));
+  material.vertexNode = Fn((builder: NodeBuilder) => {
+    const asked = askedIn(builder);
+    if (!asked) return ribbon(shown);
+    // Which way a hair goes takes far longer to find out than where it is.
+    const place = onScreen(centre).toVar();
+    If(asked(place), () => { place.assign(ribbon(shown.add(pixel))); });
+    return place;
+  })();
 
   // A strand far thinner than a pixel stands in for its neighbours, so it takes on their average look.
   const merged = varying(smoothstep(0.15, 0.7, width.div(pixel)).oneMinus());
@@ -140,6 +150,9 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
   const onSky = look.glows ? smoothstep(STANDS_OFF.from, STANDS_OFF.to, rises).mul(smoothstep(LOOKS_UP.from, LOOKS_UP.to, upwards)).toVar() : float(0);
   // Where only the sky is behind it, a fainter hair would be blue.
   const opacity = varying(max(min(1, width.mul(look.cover).div(shown).add(kept)), faintest).mul(onSky.mul(0.7).add(1)).min(1));
+  // Where nothing smooths its edges afterwards, it is a pixel wider and fades out over that.
+  const pixelsWide = varying(shown.div(pixel));
+  const covered = Fn((builder: NodeBuilder) => (askedIn(builder) ? pixelsWide.add(1).mul(varying(edge).abs().oneMinus()).mul(0.5).min(pixelsWide).clamp(0, 1) : float(1)))();
   const fibre: Fibre = {
     tangent: normalize(varying(tangent)),
     massNormal: normalize(varying(mat3(modelViewMatrix).mul(facing()))),
@@ -158,7 +171,7 @@ export function createHairMaterial(lines: Polylines, drawn: Node<'uint'>, points
     material.maskNode = fibre.along.lessThan(mix(0.72, 1, lot)).and(fibre.along.greaterThan(lot.mul(0.015)));
     material.colorNode = vec4(tone, 1);
   } else {
-    material.colorNode = vec4(tone, opacity.mul(smoothstep(0, 0.1, fibre.along)).mul(smoothstep(0.6, 1, fibre.along).oneMinus()));
+    material.colorNode = vec4(tone, opacity.mul(covered).mul(smoothstep(0, 0.1, fibre.along)).mul(smoothstep(0.6, 1, fibre.along).oneMinus()));
   }
   const round = normalize(positionViewDirection.sub(fibre.tangent.mul(dot(positionViewDirection, fibre.tangent)))
     .add(cross(fibre.tangent, positionViewDirection).mul(fibre.side).mul(0.6)));

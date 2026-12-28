@@ -24,7 +24,7 @@ const PARTS = { reach: 0.05, points: 6, from: 0.3 };
 const STANDS = [0.015, 0.06] as const;
 
 /** It is filmed this much smaller than the rest: nothing in it has an edge. */
-export const AIR_SCALE = 0.5;
+export const AIR_SCALE = 1 / 3;
 /** Smoke has no edges finer than its smallest eddies: how far they spread it, in metres, how much of it still has its own shape, and in how many points it is looked at. */
 export const SPREADS = 0.022;
 const KEEPS = 0.3;

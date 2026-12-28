@@ -1,7 +1,8 @@
-import { BufferAttribute, Frustum, InstancedBufferGeometry, Matrix4, Mesh, PerspectiveCamera, Sphere, Vector2, Vector3, type Camera } from 'three';
+import { BufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, PerspectiveCamera, Sphere, Vector2, Vector3, type Camera } from 'three';
 import type { Vec3 } from '../../geometry/sdf';
 import { STRANDS } from '../../stage/traces';
 import { createHairMaterial, shareDrawn, type HairLook, type HairOnFace } from '../materials/hair';
+import { viewOf } from '../view';
 import { InView } from './in-view';
 import type { PackedStrands, SweptStrands } from './packed';
 import { Polylines } from './polyline';
@@ -54,15 +55,11 @@ function reachOf({ corner, size, reach, typical }: PackedStrands): Sphere {
 }
 
 const at = new Vector3();
-const frustum = new Frustum();
-const projected = new Matrix4();
 const intoHead = new Matrix4();
 const room = new Sphere();
 
 function isInView(mesh: Mesh, reaches: Sphere, camera: Camera): boolean {
-  projected.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  frustum.setFromProjectionMatrix(projected, camera.coordinateSystem, camera.reversedDepth);
-  return frustum.intersectsSphere(room.copy(reaches).applyMatrix4(mesh.matrixWorld));
+  return viewOf(camera).intersectsSphere(room.copy(reaches).applyMatrix4(mesh.matrixWorld));
 }
 
 /** Which way the camera is from the middle of the hair, in the head's space. */

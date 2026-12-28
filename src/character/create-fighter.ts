@@ -1,6 +1,7 @@
 import { Group, Matrix4, Mesh, Object3D, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { Flesh } from './body/flesh';
+import { LeftOut } from './body/left-out';
 import { loadParts } from './build/load-pack';
 import type { FighterDefinition, Smoked } from './definition';
 import { Detail } from './detail';
@@ -96,7 +97,7 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     rig.bones.head.add(definition.head.space.groupOn('head').add(head.fittings, sunglasses));
     details.push(head.detail);
   }
-  const followers: readonly Follower[] = [contact, ...worn, ...(head?.followers ?? [])];
+  const followers: readonly Follower[] = [new LeftOut(object, [body, ...loose]), contact, ...worn, ...(head?.followers ?? [])];
 
   const figure = new Figure(rig, definition.moves, definition.body);
   await figure.learnBlows(letPageDraw);

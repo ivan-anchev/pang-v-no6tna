@@ -10,10 +10,10 @@ import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNod
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { sss } from 'three/addons/tsl/display/SSSNode.js';
 import { AIR, AIR_SCALE, FLYING, SPREADS, filmAir, softened } from './air';
-import { develop, developedToGoBack, undeveloped } from './film';
+import { develop, undeveloped } from './film';
 import { grade } from './grade';
 import { CARES, type Care } from './care';
-import { filmed, type Focus } from './lens';
+import { filmed, nearBlur, type Focus } from './lens';
 import { LongLens } from './long-lens';
 import { smoothMovingEdges } from './moving-edges';
 import { Pace, type Moment } from './pace';
@@ -128,15 +128,17 @@ export class Picture {
     lit.contextNode = builtinIndirectDiffuseContext(mix(vec4(0), vec4(smooth.rgb.mul(Math.PI), open.oneMinus()), this.bounced), context(touched, longLens.told));
 
     this.settled = settle({ picture: lit.getTextureNode(), depth, movement, camera });
-    const strands = new StrandsPass(scene, camera, key, (draw) => this.settled.steady(draw));
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     const [near, far] = [uniform(camera.near), uniform(camera.far)];
     const awayAt = (at: Node<'vec2'>) => perspectiveDepthToViewZ(depth.sample(at).r, near, far).negate();
-    const film = filmed(longLens.soften(this.settled.picture, awayAt), { awayAt: (at) => awayAt(at.sub(this.settled.aside)), strands: strands.strands }, this.focus);
+    const steadyAwayAt = (at: Node<'vec2'>) => awayAt(at.sub(this.settled.aside));
+    const asked = nearBlur(steadyAwayAt, this.focus);
+    const strands = new StrandsPass(scene, camera, key, (draw) => this.settled.steady(draw), asked);
+    const film = filmed(longLens.soften(this.settled.picture, awayAt), { awayAt: steadyAwayAt, strands: strands.strands }, this.focus);
     this.strands = strands;
-    this.filming = [strands, ...film.passes];
-    const still = rtt(developedToGoBack(film.picture));
+    this.filming = [asked, strands, ...film.passes];
+    const still = rtt(film.picture);
     const inAir = (solid: Node<'vec4'>) => vec4(over(specks, over(air, solid.rgb)), 1);
     // What shines is so wide that nobody sees whether it is smeared.
     const glow = bloom(inAir(undeveloped(still)), GLOW.strength, GLOW.reach, GLOW.from);

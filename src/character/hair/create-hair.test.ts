@@ -1,4 +1,5 @@
-import { DirectionalLight, InstancedBufferGeometry, PerspectiveCamera, Scene, type Mesh, type WebGLRenderer } from 'three';
+import { DirectionalLight, InstancedBufferGeometry, PerspectiveCamera, Scene, Texture, type Mesh, type WebGLRenderer } from 'three';
+import { texture } from 'three/tsl';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../../geometry/sdf';
 import { createHair } from './create-hair';
@@ -77,7 +78,7 @@ describe('createHair', () => {
   });
 
   it('has the film camera told of hair that is see-through, since nothing else says how near that is', () => {
-    const told = new StrandsPass(new Scene(), new PerspectiveCamera(), new DirectionalLight(), (draw) => draw()).getLayers()!;
+    const told = new StrandsPass(new Scene(), new PerspectiveCamera(), new DirectionalLight(), (draw) => draw(), texture(new Texture())).getLayers()!;
     expect(hanging(EVERY_SIDE, { share: 1 }, 'wisps').layers.test(told)).toBe(true);
     expect(hanging(EVERY_SIDE, { share: 1 }, 'mass').layers.test(told)).toBe(false);
   });
