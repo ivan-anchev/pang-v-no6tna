@@ -2,26 +2,19 @@ import { Vector3 } from 'three';
 import type { Corner, Pair } from '../../fight/presence';
 import type { BodyBone } from '../rig/skeleton';
 import { unitsFor, type Spot, type TouchedBody, type Trunk } from './body';
-import { broughtBy, type Landing } from './landing';
+import type { Landing } from './landing';
 
 /** How readily he who is hit comes to what has hit him, next to that coming to him. It is a fist that goes along with a head, and ribs that go along with a shoulder: one gives easily, and the other doesn't. */
 const COMES_ALONG = 0.2;
 
 /** What his trunk does for a limb of his that goes somewhere: he leans into it a little, but it is the limb that gets there or doesn't. An arm that stops a blow goes by itself. */
 const LEANS: Trunk = { gives: 0.5, goes: 0.2 };
-const STAYS: Trunk = { gives: 0, goes: 0 };
+export const STAYS: Trunk = { gives: 0, goes: 0 };
 
 /** The two as a picture has them, and as the fight does. */
 export interface Both {
   bodies: Pair<TouchedBody>;
   meant: Pair<TouchedBody>;
-}
-
-/** Has a blow on its way make up more and more of what it would miss by, and the arm that stops it too. */
-export function bring(both: Both, { hit: { by, on }, left, with: spot, short, arm }: Landing): void {
-  if (arm) bringArm(both, on, arm.spot, arm.short.clone().multiplyScalar(broughtBy(left, 'guard')));
-  const { at, off } = offBy(both, by, spot, short.clone().multiplyScalar(broughtBy(left, 'blow')));
-  push(off, [{ body: both.bodies[by], bone: spot.bone, at, trunk: LEANS, comes: 1 }]);
 }
 
 /** How far what lands is off where the fight has it, and the arm that stops it, in metres on the stage. */

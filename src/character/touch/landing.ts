@@ -10,8 +10,8 @@ import { meetingOf, type Meeting } from './apart';
 import type { Spot, TouchedBody } from './body';
 import { solidNow, type Touchable } from './touchable';
 
-/** How long before a blow lands he starts to bring it to where the other man will be, and how long before the other man brings an arm there if his guard is shut, in seconds. */
-const FORESEES = { blow: 0.1, guard: 0.15 };
+/** How long before a blow lands he starts to bring it to where the other man will be, and the other man the arm that stops it, in seconds. */
+const FORESEES = 0.15;
 /** How often to look on the way there, in seconds. */
 const LOOKS = 1 / 60;
 
@@ -25,7 +25,7 @@ const ON_AN_ARM = /^(upperArm|forearm)/;
 const HANGS_AN_ARM = /^(upperArm|forearm|clavicle)/;
 /** A loose arm of his that is no further off what is behind it than this doesn't stop a blow, in metres. */
 const TAKES_AN_ARM_ALONG = 0.12;
-/** A fist lands on his head if any of that arm gets this near to it, in metres: behind it and under it there is only his neck. */
+/** A blow lands on his head if it gets this near to it, in metres, or any of the arm behind a fist: behind it and under it there is only his neck. */
 const AT_HIS_HEAD = 0.06;
 /** Where one that comes up from down there gets him: under his chin, from the middle of his skull, in the bind pose. */
 const UNDER_HIS_CHIN = new Vector3(0, -0.8, 0.6);
@@ -59,10 +59,15 @@ export function foresee(men: Pair<Touchable>): [Coming | null, Coming | null] {
   const onTheirWay = CORNERS.filter((corner) => men[corner].thrown?.coming && !men[corner].thrown!.landed);
   if (onTheirWay.length === 0) return coming;
   const referee = new Referee();
-  const longest = men.some(({ shutArms }) => shutArms.length > 0) ? FORESEES.guard : FORESEES.blow;
   const presences = (ahead: number): Pair<Presence> => [men[0].foreseen(ahead, () => men[0].presence), men[1].foreseen(ahead, () => men[1].presence)];
-  let were = presences(0);
-  for (let ahead = LOOKS; ahead < longest + LOOKS && onTheirWay.some((corner) => !coming[corner]); ahead += LOOKS) {
+  let were: Pair<Presence> | null = null;
+  for (let ahead = LOOKS; ahead < FORESEES + LOOKS && onTheirWay.some((corner) => !coming[corner]); ahead += LOOKS) {
+    // Nothing lands while nothing hurts, and to look at the two as they will be takes long.
+    if (!men.some((man) => man.hurtsIn(ahead))) {
+      were = null;
+      continue;
+    }
+    were ??= presences(ahead - LOOKS);
     const are = presences(ahead);
     const landing = referee.watch(were, are);
     for (const hit of landing?.hits ?? []) {
@@ -74,8 +79,8 @@ export function foresee(men: Pair<Touchable>): [Coming | null, Coming | null] {
 }
 
 /** How far a blow that lands in so many seconds has been brought to where it lands, from 0 to 1. */
-export const broughtBy = (left: number, how: keyof typeof FORESEES): number => {
-  const share = Math.max(0, 1 - left / FORESEES[how]);
+export const broughtBy = (left: number): number => {
+  const share = Math.max(0, 1 - left / FORESEES);
   return share * share * (3 - 2 * share);
 };
 
@@ -103,8 +108,11 @@ export function placeOf({ hit, left, onGuard }: Coming, men: Pair<Touchable>, bo
   }
   const head = men[on].partsIn('head').filter(({ bone }) => bone === 'head');
   const comesUp = isFist && height === 'rising' && zone !== 'legs' && !onGuard;
-  const isOnHisHead = zone === 'head' || comesUp || (isFist && zone !== 'legs' && nearestOf([...parts, ...forearmBehind(parts[0]!, men[by].solid)], head, mine, his).apart < AT_HIS_HEAD);
-  const { part, other } = isOnHisHead ? nearestOf(lands, head, mine, his) : pastHisArms(lands, men[on].partsIn(zone), mine, his);
+  const onZone = pastHisArms(lands, men[on].partsIn(zone), mine, his);
+  // Bent low he can have his head where the fight has his chest.
+  const isAtHisHead = zone !== 'legs' && nearestOf(isFist ? [...parts, ...forearmBehind(parts[0]!, men[by].solid)] : parts, head, mine, his).apart < Math.max(AT_HIS_HEAD, isFist ? 0 : onZone.apart);
+  const isOnHisHead = zone === 'head' || comesUp || isAtHisHead;
+  const { part, other } = isOnHisHead ? nearestOf(lands, head, mine, his) : onZone;
   const met = meetingOf(mine.placed(part), his.placed(other));
   const [at, out] = isOnHisHead ? onHisHead(comesUp ? UNDER_HIS_CHIN.clone() : onHisFace(met.onOther, height, his, head), his, head) : [met.onOther, met.way];
   return landingAt({ part, other, at, out, met }, stops && !ON_AN_ARM.test(other.bone) ? stoppingArm(shutArms, his, at, out) : null);

@@ -15,6 +15,8 @@ export interface Touchable {
   /** All of him that is hard, in the bind pose. */
   readonly solid: readonly BodyPart[];
   readonly thrown: { coming: boolean; landed: boolean } | null;
+  /** Whether what he strikes with hurts so many seconds from now. */
+  hurtsIn: (seconds: number) => boolean;
   readonly strikesWith: readonly BodyPart[] | null;
   readonly shutArms: readonly BodyPart[];
   partsIn: (zone: Zone) => readonly BodyPart[];

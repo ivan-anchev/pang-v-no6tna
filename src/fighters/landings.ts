@@ -4,7 +4,7 @@ import type { BodyPart } from '../character/body/body-part';
 import { handsOf } from '../character/body/targets';
 import { FACINGS, type Facing } from '../character/facing';
 import { Touch } from '../character/touch';
-import type { BodyBone } from '../character/rig/skeleton';
+import { BIND_JOINTS, type BodyBone } from '../character/rig/skeleton';
 import { across, type Corner, type Zone } from '../fight/presence';
 import { nearness, type Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
@@ -16,15 +16,15 @@ import { FRAME, no6tna, xiaoPang, type Man } from './men';
 type Press = NonNullable<Plays['presses']>[number];
 type Held = Omit<Plays, 'presses'>;
 /** What somebody presses, each at its time in the round, and what he holds down meanwhile. */
-interface Script {
+export interface Script {
   presses?: Record<number, Press>;
   holds?: (time: number) => Held;
 }
 
-const playedFrom = ({ presses = {}, holds = () => ({}) }: Script) => playing((time) => ({ ...holds(time), presses: Object.entries(presses).filter(([at]) => isAt(time, Number(at))).map(([, press]) => press) }));
+export const playedFrom = ({ presses = {}, holds = () => ({}) }: Script) => playing((time) => ({ ...holds(time), presses: Object.entries(presses).filter(([at]) => isAt(time, Number(at))).map(([, press]) => press) }));
 
 /** When a blow is asked for, in seconds, and when the light one before it, for a man who is still bent from that. */
-const ASKED = 0.6;
+export const ASKED = 0.6;
 const BEFORE = 0.3;
 
 const towardsAt = (from: number, until: number) => (time: number): Held => (time >= from && time < until ? { walk: 'towards' } : {});
@@ -92,23 +92,29 @@ export interface Seen {
   guarded: boolean;
   /** How far what he strikes with is off the other man in the picture it lands in, in metres. */
   misses: number;
+  /** How many pictures later it is on him. */
+  late: number;
   /** Whether a fist that lands on a head is on his face or comes down on top of it. */
   onHisFace: boolean | null;
   deepest: Inside;
+  /** For how many pictures in a row they are too deep in each other at the most. */
+  tooDeepFor: number;
 }
 
-/** The two are apart once there is so much between them, in metres, in so many pictures one after the other. No blow is watched for longer than so many. */
+/** The two are apart once there is so much between them, in metres, in so many pictures one after the other. One that isn't on him yet is watched until it is, and none for longer than so many. */
 const PARTED = { by: 0.02, pictures: 4 };
 const WATCHED = 60;
 
 const MEN = [xiaoPang, no6tna] as const;
 
 /** Some of him where a picture has it. */
-const shownOn = (man: Man, parts: readonly BodyPart[]): (Capsule & { bone: BodyBone })[] => parts.map(({ bone, from, to, fromRadius, toRadius }) => {
+export const shownOn = (man: Man, parts: readonly BodyPart[]): (Capsule & { bone: BodyBone })[] => parts.map(({ bone, from, to, fromRadius, toRadius }) => {
   const matrix = man.rig.carriedBy(bone).premultiply(man.toStage);
   const at = (point: Vec3): Vec3 => new Vector3(...point).applyMatrix4(matrix).toArray();
   return { bone, from: at(from), to: at(to), fromRadius, toRadius };
 });
+/** Where a joint of his is in a picture, wherever he has got to by then. */
+export const jointOf = (man: Man, bone: BodyBone): Vector3 => new Vector3(...BIND_JOINTS[bone]).applyMatrix4(man.rig.carriedBy(bone)).applyMatrix4(man.toStage);
 /** All there is of him: the hand he strikes with is as thick as its knuckles. */
 export const allOf = (man: Man) => {
   const striking = man.strikesWith?.filter(({ bone }) => bone.startsWith('hand')) ?? [];
@@ -143,19 +149,25 @@ export function seenOf(scene: Scene, isRaw = false): Seen | null {
   }
   const [me, him] = [MEN[scene.corner], MEN[across(scene.corner)]];
   const { zone, guarded } = landed()!;
-  const strikes = me.strikesWith ? shownOn(me, me.strikesWith) : [];
-  const misses = Math.min(...strikes.flatMap((part) => allOf(him).map((other) => nearness(part, other).apart)));
-  const isFist = strikes[0]?.bone.startsWith('hand');
-  const onHisFace = isFist && zone === 'head' && !guarded ? meetsHisFace(strikes[0]!, him) : null;
+  const striking = me.strikesWith ?? [];
+  const missesNow = (): number => Math.min(...shownOn(me, striking).flatMap((part) => allOf(him).map((other) => nearness(part, other).apart)));
+  const misses = missesNow();
+  const isFist = striking[0]?.bone.startsWith('hand');
+  const onHisFace = isFist && zone === 'head' && !guarded ? meetsHisFace(shownOn(me, striking)[0]!, him) : null;
+  let late = misses < CLOSE_ENOUGH ? 0 : Infinity;
   let deepest: Inside = { deep: 0, mine: 'hips', his: 'hips', picture: 0 };
-  for (let [picture, parted] = [0, 0]; picture < WATCHED && parted < PARTED.pictures; picture++) {
+  let [tooDeepFor, soFar] = [0, 0];
+  for (let [picture, parted] = [0, 0]; picture < WATCHED && (late === Infinity || parted < PARTED.pictures); picture++) {
+    if (late === Infinity && missesNow() < CLOSE_ENOUGH) late = picture;
     const now = nearestOf(me, him);
     if (-now.apart > deepest.deep) deepest = { deep: -now.apart, mine: now.mine, his: now.his, picture };
+    soFar = -now.apart < CLOSE_ENOUGH ? 0 : soFar + 1;
+    tooDeepFor = Math.max(tooDeepFor, soFar);
     parted = now.apart > PARTED.by ? parted + 1 : 0;
     goOn();
   }
   stop();
-  return { zone, guarded, misses, onHisFace, deepest };
+  return { zone, guarded, misses, late, onHisFace, deepest, tooDeepFor };
 }
 
 function nearestOf(me: Man, him: Man): { apart: number; mine: BodyBone; his: BodyBone } {
@@ -179,23 +191,28 @@ function meetsHisFace(knuckles: Capsule, him: Man): boolean {
 
 /** How far off the other man a blow may be in the picture it lands in, and how deep in him anything of the one who throws it, in metres. */
 const CLOSE_ENOUGH = 0.03;
+/** No man jumps to where a blow lands. One that comes too suddenly for that is no further off than so many metres, gets there in so many pictures more, and nothing is in too deep any further or for longer than that. No more than this share of them are like that. */
+const TOO_SUDDEN = { misses: 0.1, late: 10, deep: 0.15, pictures: 4, share: 0.08 };
 
 /** All that the man in `corner` can throw, at a man who is at anything he can be at, from any distance, both ways round. */
 export function everyBlowOf(corner: Corner): void {
   const blows = Object.keys(BLOWS) as BlowName[];
-  const landings = blows.map((blow) => ({ blow, count: 0 }));
+  const landings = blows.map((blow) => ({ blow, count: 0, tooSudden: 0 }));
 
   describe.each(landings)('$blow', (landing) => {
-    it.each(Object.keys(STATES) as StateName[])('is on the other man as it lands and neither is inside the other until they part: %s', (state) => {
+    it.each(Object.keys(STATES) as StateName[])('gets to the other man as it lands and neither stays inside the other: %s', (state) => {
       for (const range of Object.keys(RANGES) as RangeName[]) for (const side of FACINGS) {
         const seen = seenOf({ corner, blow: landing.blow, state, range, side });
         if (!seen) continue;
+        const { misses, late, onHisFace, tooDeepFor, deepest: { deep, mine, his, picture } } = seen;
         landing.count++;
-        const { misses, onHisFace, deepest: { deep, mine, his, picture } } = seen;
+        if (late > 0 || tooDeepFor > 0) landing.tooSudden++;
         const where = `${range}, from the ${side}`;
-        expect(misses, `${where}: how far off him it is`).toBeLessThan(CLOSE_ENOUGH);
+        expect(misses, `${where}: how far off him it is`).toBeLessThan(TOO_SUDDEN.misses);
+        expect(late, `${where}: how many pictures later it is on him`).toBeLessThanOrEqual(TOO_SUDDEN.late);
         expect(onHisFace, `${where}: whether it is on his face`).not.toBe(false);
-        expect(deep, `${where}: his ${mine} in the other's ${his}, ${picture} pictures later`).toBeLessThan(CLOSE_ENOUGH);
+        expect(deep, `${where}: his ${mine} in the other's ${his}, ${picture} pictures later`).toBeLessThan(TOO_SUDDEN.deep);
+        expect(tooDeepFor, `${where}: for how many pictures his ${mine} is in the other's ${his}`).toBeLessThanOrEqual(TOO_SUDDEN.pictures);
       }
     });
   });
@@ -203,5 +220,10 @@ export function everyBlowOf(corner: Corner): void {
   // Or there would be nothing in the pictures to be wrong.
   it.each(landings)('$blow lands on somebody', ({ count }) => {
     expect(count).toBeGreaterThan(0);
+  });
+
+  it('hardly any of them comes too suddenly to be right on him as it lands and never in him', () => {
+    const all = (of: 'count' | 'tooSudden') => landings.reduce((sum, landing) => sum + landing[of], 0);
+    expect(all('tooSudden') / all('count')).toBeLessThan(TOO_SUDDEN.share);
   });
 }

@@ -19,13 +19,26 @@ export type Close = Pair<BodyPart>;
 
 /** Which parts of the two may get into each other from here. */
 export function closeParts(bodies: Pair<TouchedBody>, parts: Pair<readonly BodyPart[]>): Close[] {
-  const [mine, his] = [0, 1].map((i) => parts[i as 0 | 1].map((part) => ({ part, shape: bodies[i as 0 | 1].placed(part) }))) as [Shaped[], Shaped[]];
-  return mine.flatMap((a) => his.filter((b) => mayTouch(a.shape, b.shape) && nearness(a.shape, b.shape).apart < NEAR).map((b): Close => [a.part, b.part]));
+  const [mine, his] = [0, 1].map((i) => parts[i as 0 | 1].map((part) => inBall(part, bodies[i as 0 | 1].placed(part)))) as [InBall[], InBall[]];
+  const close: Close[] = [];
+  for (const a of mine) for (const b of his) if (mayTouch(a, b) && nearness(a.shape, b.shape).apart < NEAR) close.push([a.part, b.part]);
+  return close;
 }
 
-interface Shaped {
+/** A part where it is, and the ball round all of it. */
+interface InBall {
   part: BodyPart;
   shape: Capsule;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+}
+
+function inBall(part: BodyPart, shape: Capsule): InBall {
+  const { from, to, fromRadius, toRadius } = shape;
+  const radius = Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]) / 2 + Math.max(fromRadius, toRadius);
+  return { part, shape, x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2, z: (from[2] + to[2]) / 2, radius };
 }
 
 /** How a man makes way for the other one: what his trunk does for it, and how readily one of his parts goes, from 0 to 1. */
@@ -53,13 +66,13 @@ export function takeApart([one, other]: Pair<TouchedBody>, close: readonly Close
 }
 
 /** Whether the balls round them do. */
-function mayTouch(a: Capsule, b: Capsule): boolean {
-  const reach = reachOf(a) + reachOf(b) + NEAR;
-  const [x, y, z] = [0, 1, 2].map((axis) => (a.from[axis]! + a.to[axis]! - b.from[axis]! - b.to[axis]!) / 2) as [number, number, number];
+function mayTouch(a: InBall, b: InBall): boolean {
+  const x = a.x - b.x;
+  const y = a.y - b.y;
+  const z = a.z - b.z;
+  const reach = a.radius + b.radius + NEAR;
   return x * x + y * y + z * z < reach * reach;
 }
-
-const reachOf = ({ from, to, fromRadius, toRadius }: Capsule): number => Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]) / 2 + Math.max(fromRadius, toRadius);
 
 export interface Meeting {
   apart: number;
