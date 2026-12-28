@@ -73,7 +73,7 @@ const PAVING: Cut = {
 
 /** Close past each of them. However he turns or lifts his hand meanwhile, his shoulder stays below the title and his elbow to the right of it. */
 const PASTS: Pair<Cut> = [
-  { lasts: 4, places: FACING, shot: onHisFace(0, onRails(4, { from: [-0.22, 1.8, 1.22], at: [-1.22, 1.73, 0] }, { from: [0.09, 1.8, 0.93], at: [-1.25, 1.73, 0] }, { lens: [16.8, 16.8], aperture: 0.028 })) },
+  { lasts: 4, places: FACING, shot: onHisFace(0, onRails(4, { from: [-0.04, 1.66, 1.45], at: [-1.26, 1.745, 0] }, { from: [0.36, 1.66, 1.11], at: [-1.33, 1.745, 0] }, { lens: [16.7, 16.7], aperture: 0.028 })) },
   { lasts: 4, places: FACING, shot: onHisFace(1, onRails(4, { from: [0.04, 1.6, 1.63], at: [0.68, 1.57, 0] }, { from: [-0.37, 1.6, 1.26], at: [0.61, 1.57, 0] }, { lens: [24.5, 24.5], aperture: 0.028 })) },
 ];
 
