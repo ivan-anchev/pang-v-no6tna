@@ -19,6 +19,10 @@ const MAY_STAY: Record<string, readonly { fault: Fault; move: string; upTo: numb
     { fault: 'opening', move: 'knockout-body', upTo: 50 }, { fault: 'opening', move: 'knockout-low', upTo: 25 },
     // Up into the sleeve of an arm he holds in front of him, from behind.
     { fault: 'opening', move: 'body-heavy', upTo: 40 }, { fault: 'opening', move: 'body-light', upTo: 40 }, { fault: 'opening', move: 'knockout-high', upTo: 25 },
+    // The sleeve pushed up under the arm he lands on, against the floor, for a tenth of a second.
+    { fault: 'through', move: 'knockout-low', upTo: 20 },
+    // Up under his shirt, which rides up as his legs go over him.
+    { fault: 'opening', move: 'knockout-aloft', upTo: 25 },
   ],
   'xiao-pang': [
     // His trousers in his jacket, which are of one cloth, as he drops on his seat.
