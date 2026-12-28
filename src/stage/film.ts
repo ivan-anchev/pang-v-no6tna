@@ -10,6 +10,10 @@ const LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
 const CURVE = { a: 2.51, b: 0.03, c: 2.43, d: 0.59, e: 0.14 };
 /** Light brighter than this all comes out as good as white, so there is no telling from a colour how bright it was. */
 const WHITE = 4;
+/** Light this bright is halfway to the brightest there is in a blend. */
+const HALFWAY = 0.5;
+/** How near to that a blend gets, so that there is still light to be got out of it. */
+const BRIGHTEST = 0.999;
 
 /** Turns light into colours for the screen as a camera does: each colour on its own along an S, dark parts deep and bright ones rolling off towards white. */
 export function develop(light: Node<'vec4'>): Node<'vec4'> {
@@ -32,4 +36,13 @@ export function undeveloped(colour: Node<'vec4'>): Node<'vec4'> {
   const [square, line] = [print.mul(CURVE.c).sub(CURVE.a), print.mul(CURVE.d).sub(CURVE.b)];
   const caught = line.add(line.mul(line).sub(square.mul(print).mul(4 * CURVE.e)).sqrt()).div(square.mul(-2)).toVar();
   return vec4(caught.sub(dot(caught, LUMINANCE).mul(SPILL)).div((1 - SPILL) * EXPOSURE).max(0).mul(colour.a), 1);
+}
+
+/** Light in a form that mixes nearly as it looks, however bright it is, and that takes no more than three numbers. */
+export const toBlend = (light: Node<'vec3'>): Node<'vec3'> => light.div(light.add(HALFWAY)).sqrt();
+
+/** The light in what `toBlend` made. */
+export function blended(colour: Node<'vec3'>): Node<'vec3'> {
+  const share = colour.clamp(0, BRIGHTEST).pow2().toVar();
+  return share.mul(HALFWAY).div(share.oneMinus());
 }
