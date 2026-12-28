@@ -14,6 +14,8 @@ const MEETS = 0.05;
 export interface Paints {
   from: number;
   all: number;
+  /** From how high over the floor on something counts as part of whoever is there, and surely does, in metres. */
+  stands?: readonly [number, number];
 }
 const PAINTS: Paints = { from: 0, all: 0.9 };
 /** How far round whoever stands there it thins out as well if it flows round him, in metres, or he would cut it off along his outline. In how many points round it that is looked for, and how much of them has to be clear for any of it to show. */
@@ -65,9 +67,9 @@ const behind = Fn(([aside]: [Node<'vec2'>], builder: NodeBuilder) => {
 });
 
 /** How much of something that floats is to be seen in front of what is solid `aside` from it, from 0 to 1. */
-function clearOf(aside: Node<'vec2'>, { from, all }: Paints): Node<'float'> {
+function clearOf(aside: Node<'vec2'>, { from, all, stands: over = STANDS }: Paints): Node<'float'> {
   const { x: ahead, y: height } = behind(aside).toVar();
-  const stands = smoothstep(...STANDS, height);
+  const stands = smoothstep(...over, height);
   return smoothstep(stands.mul(from), mix(MEETS, all, stands), ahead);
 }
 

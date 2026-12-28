@@ -14,10 +14,10 @@ const DUST: PuffLook = {
 /** How fast something has to come down for the dust to rise, in metres a second, and how many puffs each metre a second more is good for. Above `most` it rolls out no faster, however hard he lands: it is dust and not a blast. */
 const RAISES = { from: 0.5, perSpeed: 4, most: 8 };
 
-/** What rolls out from under his back. It is paler than the paving, or nobody could tell it from that, and so thin and low that it hides nothing of him. */
+/** What rolls out from under his back, comes up all round him and thins out. It is paler than the paving, or nobody could tell it from that. None of it lies on him, not even where he lies on the floor himself. */
 const BILLOWS: PuffLook = {
-  most: 200, drag: 3.2, rises: 0.01, wanders: 0.03, lasts: [0.8, 1.7],
-  size: { from: 0.08, grows: 0.26, perSecond: 2 }, high: 0.42, colour: [0.95, 0.9, 0.82], opacity: 0.17,
+  most: 200, drag: 3.2, rises: 0.13, wanders: 0.04, lasts: [0.8, 1.7],
+  size: { from: 0.08, grows: 0.36, perSecond: 1.7 }, high: 0.7, colour: [0.95, 0.9, 0.82], opacity: 0.15, round: { from: 0.2, all: 0.9, stands: [0.006, 0.03] },
 };
 /** It comes out all round him, so far from the middle of what came down, in metres: his back covers the rest. From `hardAt` metres a second on there is no more of it, and it goes no faster. */
 const BACK = { puffs: 36, long: 0.34, wide: 0.24, hardAt: 3.6 };

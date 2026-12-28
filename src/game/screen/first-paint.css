@@ -33,7 +33,7 @@
   object-fit: cover;
 }
 
-/* Whose fight it is stays where it is while the page gets ready and for all of the film. */
+/* Whose fight it is stays where it is while the page gets ready and for all of the film. How much room it takes is known to the test that keeps both men clear of it. */
 .whose-fight {
   position: fixed;
   left: calc(120 * var(--u));

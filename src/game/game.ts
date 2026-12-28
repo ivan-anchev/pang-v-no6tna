@@ -100,7 +100,7 @@ export class Game {
   private constructor(private readonly arena: Arena, private readonly venue: Venue, private readonly camera: MatchCamera, private readonly screen: Screen, private readonly sound: Sound) {
     this.breather = new BreatherScene(this.figures);
     this.bout = this.boutHere('round');
-    this.film = new TitleFilm(this.figures, () => this.arena.settle());
+    this.film = new TitleFilm(this.figures, () => this.cutTo());
     this.fight = new FightScreen(ROSTER, this.seats, camera.camera);
     this.first = new FirstScreen(this.setup, () => this.start(), (corner) => this.film.lookAt(corner));
     this.listen();
@@ -395,7 +395,7 @@ export class Game {
     this.showBreather(seconds);
     // The camera goes by where the fight has them.
     if (this.breather.now) this.camera.film(this.breather.now.shot);
-    else this.camera.follow(this.figures, this.match, seconds);
+    else if (this.camera.follow(this.figures, this.match, seconds)) this.hasCut = true;
     this.arena.show(passed);
     this.arena.showFight(this.match, moved, seconds * this.match.pace);
     this.fight.show(this.match, seconds);
@@ -406,19 +406,21 @@ export class Game {
   /** One of them has walked off for a moment, or is back. */
   private showBreather(seconds: number): void {
     const wasOn = this.breather.now !== null;
-    if (this.breather.follow(this.match.breather, () => this.camera.side)) {
-      this.hasCut = true;
-      this.arena.settle();
-    }
+    if (this.breather.follow(this.match.breather, () => this.camera.side)) this.cutTo();
     if (wasOn) this.sound.hearAside(this.breather, seconds);
   }
 
   /** A new round has put both back in their places in one jump. */
   private takePlaces(): void {
     this.shown = { match: this.match, placings: this.match.placings };
+    this.cutTo();
+    this.camera.settle(this.figures);
+  }
+
+  /** Both men have been put somewhere else in one jump, for the next picture to show. */
+  private cutTo(): void {
     this.hasCut = true;
     this.arena.settle();
-    this.camera.settle(this.figures);
   }
 
   /** How dark the picture is, from 0 to 1: it goes dark for a moment between two rounds. */
