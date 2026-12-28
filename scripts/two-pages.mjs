@@ -140,9 +140,9 @@ try {
   await pause(1900);
   await shoot('marked', xiao, six);
   // The secret, asked for by one and cut short by the other.
-  for (const key of ['4', 'p', 'l']) await six.page.keyboard.down(key);
+  for (const key of ['4', 'p', 'h']) await six.page.keyboard.down(key);
   await pause(80);
-  for (const key of ['4', 'p', 'l']) await six.page.keyboard.up(key);
+  for (const key of ['4', 'p', 'h']) await six.page.keyboard.up(key);
   await pause(3500);
   await shoot('secret', xiao, six);
   await press(xiao, 'Enter');

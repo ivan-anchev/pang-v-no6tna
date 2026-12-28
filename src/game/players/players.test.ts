@@ -230,6 +230,15 @@ describe('a gamepad', () => {
   });
 });
 
+it('two at one keyboard each ask for a breather with their own smoke key: the left man with 4, P and H, the right one with 4, P and L', () => {
+  for (const [smoke, who] of [['KeyH', 0], ['KeyL', 1]] as const) {
+    const players = new Players(() => []);
+    const people = players.sitDown({ against: 'here', strength: 'easy', plays: 0 }) as [Person, Person];
+    for (const code of ['Digit4', 'KeyP', smoke]) players.hear({ type: 'keydown', code, timeStamp: 0, repeat: false, metaKey: false, ctrlKey: false, altKey: false });
+    expect(people.map((person) => person.next().presses)).toEqual(CORNERS.map((each) => (each === who ? ['trick', 'breather'] : [])));
+  }
+});
+
 describe('somebody alone', () => {
   const sitDown = () => {
     const players = new Players(() => []);
@@ -269,9 +278,17 @@ describe('somebody alone', () => {
     expect(me.next().presses).toEqual(['light', 'heavy', 'trick', 'special', 'light', 'heavy', 'trick', 'special']);
   });
 
-  it.each(PLAYER_KEYS.map(({ press }) => press.trick))('asks for a breather with %s', (smoke) => {
+  it.each([['KeyD'], ['ArrowRight'], []])('asks for a breather once with 4, P and H, walking with %s', (...walks) => {
     const { me, down } = sitDown();
-    down('Digit4', 'KeyP', smoke);
+    down(...walks, 'Digit4', 'KeyP', 'KeyH');
     expect(me.next().presses).toEqual(['trick', 'breather']);
+    down('Digit4', 'KeyP', 'KeyH');
+    expect(me.next().presses).toEqual([]);
+  });
+
+  it.each(['Digit4', 'Numpad4'])('only smokes with %s, P and L', (four) => {
+    const { me, down } = sitDown();
+    down(four, 'KeyP', 'KeyL');
+    expect(me.next().presses).toEqual(['trick']);
   });
 });
