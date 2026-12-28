@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, RGFormat, RepeatWrapping, Vector3 } from 'three';
+import { BufferAttribute, DataTexture, DynamicDrawUsage, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, RGFormat, RepeatWrapping, Vector3 } from 'three';
 import type { Node, NodeMaterial } from 'three/webgpu';
 import { attribute, cameraViewMatrix, float, mix, positionView, positionViewDirection, smoothstep, texture, varying, vec2, vec4 } from 'three/tsl';
 import { noise3 } from '../../geometry/noise';
@@ -34,7 +34,7 @@ interface Band extends Carried {
  */
 export class Sheet {
   private readonly bands: Band[] = [];
-  private readonly geometry = new BufferGeometry();
+  private readonly geometry = new InstancedBufferGeometry();
   private readonly places = perPoint(3);
   private readonly normals = perPoint(3);
   private readonly smoke = perPoint(4);
@@ -43,7 +43,7 @@ export class Sheet {
   constructor(private readonly look: SmokeLook) {
     for (const [name, attribute] of [['position', this.places], ['normal', this.normals], ['aSmoke', this.smoke]] as const) this.geometry.setAttribute(name, attribute);
     this.geometry.setIndex(joined());
-    this.geometry.setDrawRange(0, 0);
+    this.geometry.instanceCount = 0;
     this.object = new StaysOnStage(this.geometry, createSheetMaterial(look));
   }
 
@@ -72,6 +72,8 @@ export class Sheet {
     this.bands.forEach((band, i) => this.writeBand(band, i));
     for (const attribute of [this.places, this.normals, this.smoke]) attribute.needsUpdate = true;
     this.geometry.setDrawRange(0, Math.max(0, this.bands.length - 1) * (ACROSS - 1) * 6);
+    // A graphics card complains of being asked to draw nothing.
+    this.geometry.instanceCount = this.bands.length > 1 ? 1 : 0;
   }
 
   /** Has every point go some of the way to the middle of those round it. */

@@ -24,11 +24,12 @@ const NINE = [[0, 0], ...EIGHT] as const;
  * Smears what moves while the shutter is open, fists and feet above all. For every moment of that, each pixel asks what was in front of it then.
  * Light itself is not what it adds up: as light, half of a tanned arm and half of the sky is violet, and the sky drowns dark hair that covers it for just as long. It adds up colours as they look.
  * `still` is what the lens lets in as `developedToGoBack` has it, and what comes out is light. `movement` says how far everything has gone since the picture before, and `awayAt` how far off things are at a spot of the picture.
+ * The shutter `opens` for as long as it can at 1, and at 0 nothing smears.
  */
-export function smear(still: TextureNode<'vec4'>, movement: TextureNode<'vec4'>, awayAt: (at: Node<'vec2'>) => Node<'float'>): Node<'vec4'> {
+export function smear(still: TextureNode<'vec4'>, movement: TextureNode<'vec4'>, awayAt: (at: Node<'vec2'>) => Node<'float'>, opens: Node<'float'>): Node<'vec4'> {
   const size = vec2(textureSize(movement, 0));
   // Slow pictures lie further apart, but none is exposed for longer.
-  const open = min(float(SHUTTER.open).div(deltaTime.max(1e-3)), SHUTTER.most);
+  const open = min(float(SHUTTER.open).div(deltaTime.max(1e-3)), SHUTTER.most).mul(opens);
   /** How far whatever is there goes from the middle of that to the end, in pixels. */
   const pathAt = (at: Node<'vec2'>): Node<'vec2'> => movement.sample(at).xy.mul(vec2(0.5, -0.5)).mul(open).mul(size).mul(0.5);
   const fastest = fastestAround(pathAt, size);

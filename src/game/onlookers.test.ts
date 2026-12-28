@@ -41,7 +41,7 @@ function looksLikePartOf(shot: Shot, man: readonly [number, number], [x, ahead]:
 const LIPS: Parameters<(typeof BOTH)['shot']>[1] = [[-0.95, 1.6, 0], [0.95, 1.6, 0]];
 const cuts = [...OPENING, BOTH, ...ALONE].map(({ shot, lasts, places }) => ({ shot: (time: number) => shot(time, LIPS), take: takeOf((time) => shot(time, LIPS), lasts, places), lasts: Math.min(lasts, 60) }));
 const entrances = ENTRANCES.map((take, i) => ({ shot: (time: number) => entranceShot(take.men[i]!, i as 0 | 1, time), take, lasts: 2 }));
-const NAMES = ['the tower', 'the square', 'the paving', 'close past Xiao Pang', 'close past No6tna', 'both', 'Xiao Pang alone', 'No6tna alone', "Xiao Pang's entrance", "No6tna's entrance"];
+const NAMES = ['the tower', 'the square', 'the paving', 'close past No6tna', 'close past Xiao Pang', 'both', 'Xiao Pang alone', 'No6tna alone', "Xiao Pang's entrance", "No6tna's entrance"];
 const TAKES = [...cuts, ...entrances].map((each, i) => ({ name: NAMES[i]!, ...each }));
 
 const thereIn = (take: Take): Person[] => PEOPLE.filter((person) => !isInTheWay(person, take));

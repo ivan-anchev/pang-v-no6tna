@@ -1,7 +1,7 @@
 import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Vector3 } from 'three';
 import { MeshLambertNodeMaterial, type NodeMaterial } from 'three/webgpu';
 import { attribute, cameraProjectionMatrix, cameraViewMatrix, float, length, mix, positionGeometry, screenSize, sin, smoothstep, varying, vec2, vec3, vec4 } from 'three/tsl';
-import { inFront } from '../stage/air';
+import { flowingRound, inFront, type Paints } from '../stage/air';
 import { cloudAt } from './clouds';
 import { BREEZE, StaysOnStage, type Stirs } from './in-the-air';
 
@@ -27,6 +27,8 @@ export interface PuffLook {
   /** How much of the light that falls on it comes off again, unless a puff is told otherwise. */
   colour: Colour;
   opacity: number;
+  /** What it does near whoever is there if it goes round him. Else he only cuts it off. */
+  round?: Paints;
 }
 
 interface Puff {
@@ -120,7 +122,7 @@ const EVEN = 0.4;
 const MEETS_FLOOR = 0.07;
 
 /** Quads that face the camera, each with a cloud that opens up and thins out as it ages. */
-function createPuffMaterial({ opacity, high }: PuffLook): NodeMaterial {
+function createPuffMaterial({ opacity, high, round }: PuffLook): NodeMaterial {
   const material = new MeshLambertNodeMaterial({ transparent: true, depthWrite: false });
   const [puff, fade] = [attribute('aPuff', 'vec4'), attribute('aFade', 'vec3')];
   const [age, seed, thick] = [varying(fade.x), fade.y, varying(fade.z)];
@@ -145,6 +147,6 @@ function createPuffMaterial({ opacity, high }: PuffLook): NodeMaterial {
   const wisps = smoothstep(eaten, eaten.add(0.75), cloud.b).mul(cloud.a.mul(0.35).add(0.75));
   const cover = mix(float(EVEN).mul(smoothstep(0, 1, length(at)).oneMinus()), wisps.mul(edge), smoothstep(WISPS_SHOW.from, WISPS_SHOW.to, pixels));
   const thinning = smoothstep(0, 0.05, age).mul(age.oneMinus().pow(1.5));
-  material.colorNode = vec4(varying(attribute('aColour', 'vec3')), cover.mul(thinning).mul(fainter).mul(thick).mul(opacity).mul(smoothstep(0, MEETS_FLOOR, height)).mul(inFront()));
+  material.colorNode = vec4(varying(attribute('aColour', 'vec3')), cover.mul(thinning).mul(fainter).mul(thick).mul(opacity).mul(smoothstep(0, MEETS_FLOOR, height)).mul(round ? flowingRound(round) : inFront()));
   return material;
 }
