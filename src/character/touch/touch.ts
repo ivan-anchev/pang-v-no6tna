@@ -68,6 +68,7 @@ export class Touch {
     const isOff = this.men.some(({ isGivenOver }) => isGivenOver);
     // Which blow lands is the fight's to say, and where that is seen to, the picture's.
     const foreseen = isOff ? null : foresee(this.men);
+    if (foreseen) for (const corner of CORNERS) this.men[corner].makesDoWithHisKnee(foreseen[corner], seconds);
     for (const man of this.men) man.forThePicture();
     if (foreseen) this.watch(seconds, foreseen);
     else this.forget();

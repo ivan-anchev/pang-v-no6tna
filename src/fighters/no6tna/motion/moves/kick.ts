@@ -11,6 +11,7 @@ import { ThrownLeg, guardOnChest, type LegKey } from '../../../../character/moti
 import { courseThrough, createMove, type Key, type Move } from '../../../../character/motion/track';
 import { GUARD } from '../guard';
 import { FLYING_KICK, HIGH_KICK, JUMP, SWEEP } from '../timing';
+import { kneeing } from './knee-for-a-kick';
 import { CROUCHED, TUCKED } from './stances';
 
 /** When his foot lands on the other man, and when he is back in his guard, in seconds, as both kicks are drawn. How fast they go is in `timing.ts`. */
@@ -57,6 +58,10 @@ const highKick = ({ coils, thrown, home, through }: KickStyle) => (distance: num
   const setsOut = planted.footL ?? footL;
   // It never comes back on the way in.
   const between = Math.max(distance * 0.45, distance > 0 ? Math.min(distance, comesDown(setsOut) - footL[2]) : -Infinity);
+  const steps = {
+    footL: footsteps(setsOut, [{ from: 0.015, to: TA, at: further(footL, between), lift: 0.06 }, { from: 0.145, to: 0.25, at: further(footL, distance), lift: 0.07 }]),
+    footR: footsteps(planted.footR ?? footR, [{ from: 0.2, to: 0.6, at: further(footR, distance), lift: 0 }]),
+  };
   const trunk = createMove(GUARD, DURATION, [
     { time: 0.07, pose: { hips: hipsAt(0.12, -0.035, 0.02), torsoTurn: [0.1, -0.2, 0.02] } },
     { time: 0.17, pose: { hips: hipsAt(0.5, -0.01, 0.03) } },
@@ -67,12 +72,10 @@ const highKick = ({ coils, thrown, home, through }: KickStyle) => (distance: num
     } },
     ...through(hipsAt),
     { time: 0.72, pose: { hips: hipsAt(1, -0.045), footTurnL: [0.12, -0.05, 0.06], face: [0.2, 0, 0] } },
-  ], distance, {
-    footL: footsteps(setsOut, [{ from: 0.015, to: TA, at: further(footL, between), lift: 0.06 }, { from: 0.145, to: 0.25, at: further(footL, distance), lift: 0.07 }]),
-    footR: footsteps(planted.footR ?? footR, [{ from: 0.2, to: 0.6, at: further(footR, distance), lift: 0 }]),
-  });
+  ], distance, steps);
   const tucked = courseThrough([[0.05, [0, 0, 0]], [0.3, [0.02, 0.03, -0.05]], [0.5, [0.02, 0.03, -0.05]], [0.74, [0, 0, 0]]]);
-  return { ...trunk, sample: (time) => leg.throwIn(guardOnChest(trunk.sample(time), GUARD, tucked(time)), time) };
+  const knee = kneeing(DURATION, distance, steps);
+  return { ...trunk, sample: (time, isCramped = false) => (isCramped ? knee(time) : leg.throwIn(guardOnChest(trunk.sample(time), GUARD, tucked(time)), time)) };
 };
 
 const HIGH_STYLE: KickStyle = {

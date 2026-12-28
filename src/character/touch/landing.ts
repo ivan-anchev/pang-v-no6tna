@@ -27,6 +27,8 @@ const HANGS_AN_ARM = /^(upperArm|forearm|clavicle)/;
 const TAKES_AN_ARM_ALONG = 0.12;
 /** A blow lands on his head if it gets this near to it, in metres, or any of the arm behind a fist: behind it and under it there is only his neck. */
 const AT_HIS_HEAD = 0.06;
+/** A man is bent if his head is further ahead of his hips than this, as a share of how far it is above them. A fist thrown high at him that comes by his head no further off, and no further under the middle of it, was meant for that, unless an arm of his stops it: he is too low for it to be where the fight has it. */
+const BENT = { ahead: 0.3, within: 0.3, under: 0.3 };
 /** Where one that comes up from down there gets him: under his chin, from the middle of his skull, in the bind pose. */
 const UNDER_HIS_CHIN = new Vector3(0, -0.8, 0.6);
 /** The middle of his skull, further off than its surface, in metres. */
@@ -91,6 +93,7 @@ export function placeOf({ hit, left, onGuard }: Coming, men: Pair<Touchable>, bo
   if (!parts) return null;
   const [mine, his] = [bodies[by], bodies[on]];
   const isFist = parts[0]!.bone.startsWith('hand');
+  const isKneeForAKick = height === 'high' && parts.some(({ bone }) => bone.startsWith('thigh'));
   // Only his knuckles are meant to get there, whatever of his arm did.
   const landingAt = ({ part, other, at, out, met: { on: from, way } }: { part: BodyPart; other: BodyPart; at: Vector3; out: Vector3; met: Meeting }, arm: Landing['arm']): Landing => {
     const middle = from.clone().addScaledVector(way, part.fromRadius);
@@ -108,10 +111,15 @@ export function placeOf({ hit, left, onGuard }: Coming, men: Pair<Touchable>, bo
   }
   const head = men[on].partsIn('head').filter(({ bone }) => bone === 'head');
   const comesUp = isFist && height === 'rising' && zone !== 'legs' && !onGuard;
-  const onZone = pastHisArms(lands, men[on].partsIn(zone), mine, his);
+  // Whatever of him the foot of a kick would have got to, the knee of one gets him in the belly, or as near to it as he has it down there.
+  const onZone = pastHisArms(lands, isKneeForAKick ? [...men[on].partsIn('belly'), ...men[on].partsIn('chest')] : men[on].partsIn(zone), mine, his);
   // Bent low he can have his head where the fight has his chest.
-  const isAtHisHead = zone !== 'legs' && nearestOf(isFist ? [...parts, ...forearmBehind(parts[0]!, men[by].solid)] : parts, head, mine, his).apart < Math.max(AT_HIS_HEAD, isFist ? 0 : onZone.apart);
-  const isOnHisHead = zone === 'head' || comesUp || isAtHisHead;
+  const offHisHead = nearestOf(parts, head, mine, his).apart;
+  const isMeantForHisHead = (): boolean => height === 'high' && offHisHead < BENT.within && !ON_AN_ARM.test(onZone.other.bone) && isBent(men[on], his) && middleOf(his.placed(head[0]!))[1] - middleOf(mine.placed(parts[0]!))[1] < BENT.under;
+  const isAtHisHead = !isKneeForAKick && zone !== 'legs' && (isFist
+    ? offHisHead < AT_HIS_HEAD || isMeantForHisHead() || nearestOf(forearmBehind(parts[0]!, men[by].solid), head, mine, his).apart < AT_HIS_HEAD
+    : offHisHead < Math.max(AT_HIS_HEAD, onZone.apart));
+  const isOnHisHead = (zone === 'head' && !isKneeForAKick) || comesUp || isAtHisHead;
   const { part, other } = isOnHisHead ? nearestOf(lands, head, mine, his) : onZone;
   const met = meetingOf(mine.placed(part), his.placed(other));
   const [at, out] = isOnHisHead ? onHisHead(comesUp ? UNDER_HIS_CHIN.clone() : onHisFace(met.onOther, height, his, head), his, head) : [met.onOther, met.way];
@@ -161,6 +169,11 @@ function nearestOf(parts: readonly BodyPart[], struck: readonly BodyPart[], mine
   return pairs.reduce((one, next) => (next.apart < one.apart ? next : one));
 }
 
+function isBent(man: Touchable, body: TouchedBody): boolean {
+  const [head, hips] = (['head', 'hips'] as const).map((bone) => middleOf(body.placed(man.solid.find((part) => part.bone === bone)!))) as [Vec3, Vec3];
+  return Math.hypot(head[0] - hips[0], head[2] - hips[2]) > BENT.ahead * (head[1] - hips[1]);
+}
+
 /** The nearest of what he can be hit on: his arms hang loose in front of the rest of him, and a blow takes them along to that. */
 function pastHisArms(parts: readonly BodyPart[], struck: readonly BodyPart[], mine: TouchedBody, his: TouchedBody): ReturnType<typeof nearestOf> {
   const nearest = nearestOf(parts, struck, mine, his);
@@ -170,7 +183,7 @@ function pastHisArms(parts: readonly BodyPart[], struck: readonly BodyPart[], mi
   return past.apart - nearest.apart < TAKES_AN_ARM_ALONG ? past : nearest;
 }
 
-const middleOf = ({ from, to }: BodyPart): Vec3 => blend(from, to, 0.5);
+const middleOf = ({ from, to }: Capsule): Vec3 => blend(from, to, 0.5);
 
 /** Which way from the middle of his skull his face is that is nearest to there, in the bind pose. */
 function onHisFace(at: Vector3, height: Height, his: TouchedBody, [skull]: readonly BodyPart[]): Vector3 {
