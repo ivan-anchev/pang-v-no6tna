@@ -50,7 +50,7 @@ export class LiveCloth {
 
   /** The garments he wears, laid out and ready on the graphics card. He has to be settled before they are seen. */
   static async create(renderer: WebGPURenderer, worn: readonly WornGarment[], body: readonly FleshPart[]): Promise<LiveCloth> {
-    const cloth = new LiveCloth(renderer, await aside('layOutClothes', worn.map(({ garment, drapes, thinned }) => ({ garment, drapes, thinned }))), body);
+    const cloth = new LiveCloth(renderer, await aside('layOutClothes', worn.map(({ garment, drapes, thinned, knitted }) => ({ garment, drapes, thinned, knitted }))), body);
     await cloth.warmUp();
     return cloth;
   }

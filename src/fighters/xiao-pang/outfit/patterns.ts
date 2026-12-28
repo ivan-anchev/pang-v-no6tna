@@ -51,6 +51,8 @@ function torso(x: number, y: number, z: number): number {
   d = smin(d, taperedCapsule(ax, y, z, 0, 1.055, 0.04, 0.0925, 1.055, 0.017, 0.1805, 0.1635), 0.09);
   d = smin(d, taperedCapsule(ax, y, z, 0.045, 1.5, -0.027, 0.162, 1.438, -0.018, 0.063, 0.079), 0.06);
   d = smin(d, taperedCapsule(ax, y, z, 0, 0.9, -0.008, 0.093, 0.9, -0.013, 0.169, 0.16), 0.05);
+  // In front straight down to the hem: cut in under his belly, its ribbing would face the ground, in the shade of the cloth above.
+  d = smin(d, taperedCapsule(ax, y, z, 0, 0.9, 0.03, 0.0925, 0.9, 0.01, 0.195, 0.18), 0.04);
   const gather = 1 - smoothstep(JACKET_HEM + HEM_RIB * 0.7, JACKET_HEM + HEM_RIB + 0.05, y);
   return d + gather * 0.008;
 }
@@ -58,6 +60,26 @@ function torso(x: number, y: number, z: number): number {
 /** Distance past the seam a sleeve is set in with. The shoulder is cut wide, so it lies a little way down his arm and runs out under it. */
 function armhole(x: number, y: number): number {
   return Math.abs(x) - 0.223 - 0.079 * smoothstep(1.44, 1.22, y);
+}
+
+/** 1 on the hem of the jacket's body, up to `whole` above its edge, fading out until `none`, in metres. */
+const nearHem = (x: number, y: number, whole: number, none: number): number => smoothstep(none, whole, y - JACKET_HEM) * smoothstep(0.31, 0.25, Math.abs(x));
+
+/** The cloth just above his hips is knitted this much shorter than it was cut, all of it up to `whole` above the hem and less up to `none`, in metres. Else it would sag over the ribbing once he stands up straight. */
+const SHORTER = { by: 0.2, whole: 0.18, none: 0.32 };
+const overRibbing = (x: number, y: number): number => nearHem(x, y, SHORTER.whole, SHORTER.none);
+
+/** Where `places` on the jacket as it was cut, four numbers each, come to lie once its cloth is as short as it was knitted. */
+export function asKnitted(places: Float32Array): Float32Array {
+  const { by, whole, none } = SHORTER;
+  return places.map((value, i) => {
+    if (i % 4 !== 1) return value;
+    const up = value - JACKET_HEM;
+    const into = clamp((none - up) / (none - whole), 0, 1);
+    // How much of the cloth above this place is shorter: `overRibbing` added up from here to where it ends.
+    const above = (none - whole) * (into ** 3 - into ** 4 / 2) + Math.max(0, whole - up);
+    return value + by * above * nearHem(places[i - 1]!, JACKET_HEM, whole, none);
+  });
 }
 
 /** The body stops just above the seam, inside the collar, and stays open where the zip is. */
@@ -74,16 +96,16 @@ export const JACKET: GarmentPattern = {
     const { amount } = jacketRib(x, y, z);
     const spare = (1 - amount) * (1 - alongZip(x, y, z));
     return {
-      along: 1 + spare * (0.03 + 0.04 * onSleeve),
-      // The hem's ribbing is knitted shorter than the cloth above it, so it grips his hips and the cloth blouses over it.
-      across: 1 + spare * 0.02 - 0.13 * smoothstep(HEM_RIB + 0.01, HEM_RIB - 0.01, y - JACKET_HEM) * (1 - onSleeve),
+      along: 1 + spare * (0.03 + 0.04 * onSleeve) - SHORTER.by * overRibbing(x, y),
+      // The hem's ribbing is knitted a little shorter than the cloth above it, so it grips his hips.
+      across: 1 + spare * 0.02 - 0.03 * nearHem(x, y, HEM_RIB - 0.01, HEM_RIB + 0.01),
     };
   },
-  firmness: (x, y, z) => KNIT_FIRMNESS + 0.2 * alongZip(x, y, z) + 0.05 * jacketRib(x, y, z).amount,
+  firmness: (x, y, z) => KNIT_FIRMNESS + 0.2 * alongZip(x, y, z) + 0.05 * jacketRib(x, y, z).amount + 0.1 * overRibbing(x, y),
   hold: (x, y, z) => {
     const cuff = smoothstep(CUFF_RIB, CUFF_RIB * 0.6, SLEEVE_LENGTH - downSleeve(x, y, z));
-    const hem = smoothstep(HEM_RIB * 0.9, HEM_RIB * 0.4, y - JACKET_HEM);
-    return clamp(Math.max(cuff * 0.6, hem * 0.12, atNeckline(x, y, z)), 0, 1);
+    const hem = nearHem(x, y, HEM_RIB * 0.7, HEM_RIB * 1.2);
+    return clamp(Math.max(cuff * 0.6, hem * 0.6, atNeckline(x, y, z)), 0, 1);
   },
   // Sleeves have the most room; over his shoulders the cloth lies on him.
   give: (x, y, z) => lerp(lerp(0.012, 0.034, smoothstep(1.44, 1.2, y)), 0.034, smoothstep(0.02, 0.2, downSleeve(x, y, z))),
@@ -110,7 +132,7 @@ export const JACKET: GarmentPattern = {
   ],
   teeth: { from: JACKET_HEM + 0.006, to: ZIP_TOP - 0.004 },
   bind: (positions) => bindToFlesh(positions, bindOuterwear(positions, inCuttingStance(BODY))),
-  pressed: () => 1,
+  pressed: (x, y) => 1 + 12 * overRibbing(x, y),
   overHips: 0.018,
   grain: (x, y) => (armhole(x, y) > 0 ? [ARM[0] * Math.sign(x), ARM[1], ARM[2]] : [0, -1, 0]),
 };

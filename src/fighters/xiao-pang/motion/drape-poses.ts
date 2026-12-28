@@ -125,6 +125,8 @@ const TO_THE_FLOOR = {
  * cloth blends towards whichever the body is nearest.
  */
 export const JACKET_DRAPES = {
+  /** On guard the other way round. Without it he would stand there in what he wears curled up in the air. */
+  standingFacingLeft: [turned(GUARD)('left')],
   reaching: written(LIGHT_REACH, HEAVY_REACH),
   followingUp: written(BODY_REACH, HOOK_REACH),
   /** His fist on its way back and then up. Without these it would borrow the way it hangs when he is curled up in the air. */
@@ -152,9 +154,9 @@ export const JACKET_DRAPES = {
   shut: written(during({ legs: 'shut' }), during({ legs: 'shut-low' })),
   ...eitherWay('curled', { legs: 'over', legsTime: highestAt(OVER) }),
   /** Last with the stick held up in front of him. Borrowed from when he draws on it, his sleeve would gape in the crook of an arm that is half open. */
-  atEase: written(during({ legs: 'won', legsTime: 0.6 }), during({ legs: 'won', legsTime: 1.6 }), during({ legs: 'won', legsTime: 4.2 })),
-  shrugging: written(during({ legs: 'drawn', legsTime: 2.5 })),
-  outOfBreath: written(during({ legs: 'lost', legsTime: 1.1 })),
+  ...eitherWay('atEase', { legs: 'won', legsTime: 0.6 }, { legs: 'won', legsTime: 1.6 }, { legs: 'won', legsTime: 4.2 }),
+  ...eitherWay('shrugging', { legs: 'drawn', legsTime: 2.5 }),
+  ...eitherWay('outOfBreath', { legs: 'lost', legsTime: 1.1 }),
   thrownBack: written(during({ reel: { name: 'head-heavy', time: 0.13 } })),
   foldedOver: written(during({ reel: { name: 'body-heavy', time: 0.2 } })),
   /** His hand on its way to the other man, who isn't there. */
