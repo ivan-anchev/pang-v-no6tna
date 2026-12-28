@@ -239,7 +239,7 @@ body[data-screen='opening'] {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: calc(84 * var(--u)) calc(120 * var(--u)) calc(64 * var(--u));
+  padding: calc(84 * var(--u)) calc(120 * var(--u)) calc(48 * var(--u));
   background: linear-gradient(90deg, rgb(8 7 6 / 0.82), rgb(8 7 6 / 0.58) 34%, rgb(8 7 6 / 0) 62%);
   animation: appears 500ms ease-out;
 }
@@ -254,9 +254,14 @@ body[data-screen='opening'] {
   animation: appears 450ms 750ms ease-out backwards;
 }
 
-/* What is asked next is there at once. */
+/* What is asked next is there at once. It has the keys below it, and moves up to leave a gap between them. */
 .first .menu.next {
+  margin-top: calc(-24 * var(--u));
   animation: none;
+}
+
+.first .keys {
+  padding-top: calc(36 * var(--u));
 }
 
 @keyframes comes-in {
