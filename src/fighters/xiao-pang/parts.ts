@@ -1,12 +1,12 @@
 import { createCharacterRig } from './rig';
 import { buildFist, buildHeldHand } from '../../character/hands/build-hand';
-import { BASE_DRAPE, JACKET_DRAPES, TROUSER_DRAPES } from './motion/drape-poses';
+import { BASE_DRAPE, CRUSHED_TROUSER_DRAPES, JACKET_DRAPES, LOOSE_TROUSER_DRAPES, TROUSER_DRAPES } from './motion/drape-poses';
 import { buildCollar } from './outfit/collar';
 import { drapeBuilders } from '../../character/outfit/draping';
 import { hangingIn } from '../../character/cloth/worn-garment';
 import { thinOut } from '../../character/outfit/thinned';
 import { buildGarment } from '../../character/outfit/garment';
-import { JACKET, TROUSERS } from './outfit/patterns';
+import { CRUSHED_TROUSERS, JACKET, TROUSERS } from './outfit/patterns';
 import { buildShoe } from '../../character/outfit/shoes';
 import { buildTShirt } from './outfit/t-shirt';
 import { buildZipSlider } from './outfit/zip-slider';
@@ -23,7 +23,9 @@ export const PART_BUILDERS = {
   jacket: () => buildGarment(JACKET),
   trousers: () => buildGarment(TROUSERS),
   ...drapeBuilders('jacket', JACKET, WEARER, JACKET_DRAPES),
-  ...drapeBuilders('trousers', TROUSERS, WEARER, TROUSER_DRAPES),
+  // Before the loose ones, which have the last word on how they hang at rest.
+  ...drapeBuilders('trousers', CRUSHED_TROUSERS, WEARER, CRUSHED_TROUSER_DRAPES),
+  ...drapeBuilders('trousers', TROUSERS, WEARER, LOOSE_TROUSER_DRAPES),
   collar: () => withCoarse(buildCollar(), 0.005),
   zipSlider: buildZipSlider,
   tShirt: () => withCoarse(buildTShirt(), 0.006),
