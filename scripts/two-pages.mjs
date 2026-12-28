@@ -140,9 +140,9 @@ try {
   await pause(1900);
   await shoot('marked', xiao, six);
   // The secret, asked for by one and cut short by the other.
-  for (const key of ['4', 'p', ';']) await six.page.keyboard.down(key);
+  for (const key of ['4', 'p', 'l']) await six.page.keyboard.down(key);
   await pause(80);
-  for (const key of ['4', 'p', ';']) await six.page.keyboard.up(key);
+  for (const key of ['4', 'p', 'l']) await six.page.keyboard.up(key);
   await pause(3500);
   await shoot('secret', xiao, six);
   await press(xiao, 'Enter');
@@ -152,7 +152,7 @@ try {
   const isOver = () => over || Date.now() > deadline;
   const play = [
     fight(xiao, 'd', [['g'], ['g'], ['t'], ['f', 'f', 'g']], 80, isOver),
-    fight(six, 'ArrowLeft', [['k', 'k'], ['l'], ['o'], ['ArrowUp']], 1100, isOver),
+    fight(six, 'ArrowLeft', [['j', 'j'], ['k'], ['i'], ['ArrowUp']], 1100, isOver),
   ];
   if (rest.includes('--film')) await Promise.all([xiao, six].map((player) => film(player, 9000)));
   await pause(1000);
@@ -186,7 +186,7 @@ try {
   await pause(900);
   await six.page.keyboard.up('ArrowLeft');
   await shoot('again', xiao, six);
-  for (let i = 0; i < 6; i++) await press(six, 'l').then(() => pause(700));
+  for (let i = 0; i < 6; i++) await press(six, 'k').then(() => pause(700));
   note(`in the rematch the bars say ${(await xiao.page.evaluate(() => window.__seen.states.at(-1)))} | ${(await six.page.evaluate(() => window.__seen.states.at(-1)))}`);
   await six.browser.close();
   const closed = Date.now();
