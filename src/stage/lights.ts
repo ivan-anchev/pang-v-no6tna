@@ -1,110 +1,112 @@
-import { BoxGeometry, Color, DirectionalLight, Mesh, MeshBasicMaterial, Scene, Vector3, type Texture } from 'three';
-import { PMREMGenerator, type WebGPURenderer } from 'three/webgpu';
-import { TOWARDS, type Facing } from '../character';
+import { DirectionalLight, Vector3 } from 'three';
+import { uniform } from 'three/tsl';
+import { AIR } from './air';
+import type { Facing } from '../character';
 import { castSoftShadows } from './soft-shadow';
 
-const KEY_LIGHT_AT = new Vector3(2.6, 4.2, 3.6);
-/** A soft box about 60 cm across. */
-const KEY_LAMP = 0.05;
 const SHADOW_MAP_SIZE = 4096;
-/** Half the width of the picture the key light takes of him and his shadow, in metres. */
-const SHADOW_REACH = 2.6;
+/** What the key light is aimed at, above the floor. */
+const CHEST = 0.95;
 
-interface Lamp {
+export interface Lamp {
   colour: number;
   intensity: number;
-  from: Vector3;
 }
 
-/** One behind him, and one behind whatever he looks at. */
-const RIMS: readonly Lamp[] = [
-  { colour: 0xcfe0ff, intensity: 2.2, from: new Vector3(-3.2, 3.0, -3.0) },
-  { colour: 0xffe3cc, intensity: 1.2, from: new Vector3(3.4, 2.2, -2.6) },
-];
+/** What lights the men in a place. */
+export interface Lamps {
+  /** The one big lamp in front of them. `width` is half its width over its distance: the wider, the softer its shadows. */
+  key: Lamp & { width: number };
+  /** One behind him, and one behind whatever he looks at. */
+  rims: readonly [Lamp, Lamp];
+  /** How strong the light from all round is. */
+  allRound: number;
+  /** Where they stand, seen from one man or from the middle between two, who face these ways. */
+  at: (facing: readonly Facing[]) => { key: Vector3; rims: readonly [Vector3, Vector3] };
+  /** Half the width of what the key light throws shadows on, in metres. */
+  shadowReach: number;
+}
+
+/** What the key light is on, in metres along the stage and near the camera. It throws shadows as far round that as the place has it, unless more has to be seen at once: `reach` metres. */
+export interface Lit {
+  along: number;
+  near?: number;
+  reach?: number;
+}
 
 export interface Lights {
   /** The one big lamp in front. The set is lit by this one alone. */
   readonly key: DirectionalLight;
   /** Lamps behind him that pick out his edges, kept off the set as a photographer would. */
   readonly rims: readonly DirectionalLight[];
-  /** Keeps the shadows sharp around whoever is `x` metres along the stage. */
-  follow: (x: number) => void;
-  /** Puts them in front of men who face these ways. Two who face each other get the big one from halfway between. */
-  light: (facing: readonly Facing[]) => void;
+  /** Has the key light throw shadows on that part of the stage. */
+  follow: (lit: Lit) => void;
+  /** Swaps them for a place's. */
+  swap: (lamps: Lamps) => void;
+  /** Stands them in front of men who face these ways. */
+  stand: (lamps: Lamps, facing: readonly Facing[]) => void;
 }
 
 export function createLights(): Lights {
+  const lampWidth = uniform(0);
+  const reach = uniform(1);
   const key = createKeyLight();
-  const rims = RIMS.map(createLight);
+  castSoftShadows(key, lampWidth, reach);
+  const rims = [new DirectionalLight(), new DirectionalLight()];
+  for (const light of [key, ...rims]) light.layers.enable(AIR);
   const at = new Vector3();
+  /** Half the width of what it throws shadows on in this place, in metres. */
+  let usual = 1;
+  const spread = (metres: number) => {
+    reach.value = metres;
+    const { camera } = key.shadow;
+    [camera.left, camera.right, camera.top, camera.bottom] = [-metres, metres, metres, -metres];
+    camera.updateProjectionMatrix();
+  };
   return {
     key,
     rims,
-    follow: (x) => (key.position.x = at.x + wholeTexels(x, at)),
-    light: (facing) => {
-      const way = facing.reduce((sum, each) => sum + TOWARDS[each], 0);
-      at.copy(KEY_LIGHT_AT).setX(KEY_LIGHT_AT.x * way);
+    follow: ({ along, near = 0, reach: metres = usual }) => {
+      if (metres !== reach.value) spread(metres);
+      key.position.x = at.x + wholeTexels(along, at, (2 * reach.value) / key.shadow.mapSize.x);
+      key.position.z = at.z + near;
+    },
+    swap: ({ key: { width, ...sun }, rims: behind, shadowReach }) => {
+      lampWidth.value = width;
+      usual = shadowReach;
+      spread(shadowReach);
+      shine(key, sun);
+      for (const [i, rim] of rims.entries()) shine(rim, behind[i]!);
+    },
+    stand: ({ at: places }, facing) => {
+      const { key: keyAt, rims: rimsAt } = places(facing);
+      at.copy(keyAt);
       key.position.copy(at);
-      key.target.position.set(0, 0.95, 0).sub(at);
-      for (const [i, rim] of rims.entries()) rim.position.copy(RIMS[i]!.from).multiply(new Vector3(way || 1, 1, 1));
+      key.target.position.set(0, CHEST, 0).sub(at);
+      for (const [i, rim] of rims.entries()) rim.position.copy(rimsAt[i]!);
     },
   };
 }
 
-function createLight({ colour, intensity, from }: Lamp): DirectionalLight {
-  const light = new DirectionalLight(colour, intensity);
-  light.position.copy(from);
-  return light;
+function shine(light: DirectionalLight, { colour, intensity }: Lamp): void {
+  light.color.set(colour);
+  light.intensity = intensity;
 }
 
 function createKeyLight(): DirectionalLight {
-  const key = createLight({ colour: 0xfff1e2, intensity: 2.3, from: KEY_LIGHT_AT });
+  const key = new DirectionalLight();
   key.castShadow = true;
   key.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
-  key.shadow.bias = -0.0003;
-  key.shadow.normalBias = 0.004;
-  const { camera } = key.shadow;
-  [camera.left, camera.right, camera.top, camera.bottom] = [-SHADOW_REACH, SHADOW_REACH, SHADOW_REACH, -SHADOW_REACH];
-  [camera.near, camera.far] = [1, 12];
-  castSoftShadows(key, KEY_LAMP);
+  key.shadow.bias = -0.00005;
+  key.shadow.normalBias = 0.002;
+  [key.shadow.camera.near, key.shadow.camera.far] = [1, 12];
   // The lamp keeps looking the same way as it goes along with him.
   key.add(key.target);
   return key;
 }
 
-/** A step the shadow map can follow without its edges crawling: the light looks aslant, so a texel is this much further along the floor. */
-function wholeTexels(x: number, from: Vector3): number {
-  const texel = (2 * SHADOW_REACH) / SHADOW_MAP_SIZE;
+/** A step the shadow map can follow without its edges crawling: the light looks aslant, so a `texel`, which is so many metres wide, is longer along the floor. */
+function wholeTexels(x: number, from: Vector3, texel: number): number {
   const across = Math.hypot(from.x, from.z) / from.z;
   return Math.round(x / (texel * across)) * texel * across;
-}
-
-/** Light from all round: a small room of glowing panels in front of men who face these ways, which their sunglasses mirror. */
-export function renderStudioLight(renderer: WebGPURenderer, facing: readonly Facing[]): Texture {
-  const room = new Scene();
-  room.background = new Color(0x1c1d20);
-  const panel = (size: [number, number, number], [x, y, z]: [number, number, number], colour: number, strength: number) => {
-    // Two men share the light, so that each part of the room stays as bright as it is for one.
-    const material = new MeshBasicMaterial({ color: new Color(colour).multiplyScalar(strength / (x === 0 ? 1 : facing.length)) });
-    for (const way of x === 0 ? [1] : facing.map((each) => TOWARDS[each])) {
-      const mesh = new Mesh(new BoxGeometry(...size), material);
-      mesh.position.set(x * way, y, z);
-      mesh.lookAt(0, 0, 0);
-      room.add(mesh);
-    }
-  };
-  panel([4.5, 3, 0.1], [4.5, 4.2, 5], 0xfff4e6, 7);
-  // A wide window at eye height: the sunglasses always have something to mirror.
-  for (const [row, strength] of [0.45, 0.8, 1.9, 3].entries())
-    for (let angle = -1.3; angle < 1.3; angle += 0.25)
-      panel([1.45, 1.75, 0.1], [7 * Math.cos(angle), -3.6 + row * 2, 7 * Math.sin(angle)], 0xf1f5ff, strength);
-  panel([1.1, 5, 0.1], [-6, 1.8, 2.8], 0xdfe9ff, 5);
-  panel([1.1, 5, 0.1], [6.5, 1.5, -3.5], 0xffffff, 4);
-  panel([5, 1.2, 0.1], [0, 6, -4], 0xe8f0ff, 4);
-  panel([14, 14, 0.1], [0, -5, 0], 0x8a8782, 0.42);
-  panel([14, 14, 0.1], [0, 8, 0], 0x9aa0a8, 0.55);
-  const generator = new PMREMGenerator(renderer);
-  const { texture } = generator.fromScene(room, 0.015);
-  generator.dispose();
-  return texture;
 }

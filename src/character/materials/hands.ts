@@ -21,8 +21,15 @@ const INSIDE_CREASES = [0.08, 1, 2];
 /** Veins over the back of the hand, in metres from the wrist towards the knuckles and towards the thumb: where each starts, how far it slants, and where it bends. */
 const VEINS = [{ from: 0.018, slant: -0.1, bends: 0.4 }, { from: 0.003, slant: -0.02, bends: 2.2 }, { from: -0.012, slant: -0.14, bends: 3.9 }, { from: -0.004, slant: 0.32, bends: 5.1 }];
 
-/** Goes by `aFinger`: see `fingerPlaces`. */
-export function drawHands(): HandMarks {
+export interface HandLook {
+  /** Whether his nails are to be drawn, for a hand that has none of its own. */
+  nails: boolean;
+  /** How far his veins stand out, from 0 on a hand well padded to 1 on a lean one. */
+  veins: number;
+}
+
+/** Goes by `aFinger`: see `fingerPlace`. */
+export function drawHands(look: HandLook): HandMarks {
   const place = attribute<'vec3'>('aFinger', 'vec3').toVar();
   const [along, side, back] = [place.x, place.y, place.z];
   const [onBack, inside] = [smoothstep(0.15, 0.7, back), smoothstep(-0.1, -0.6, back)];
@@ -32,12 +39,13 @@ export function drawHands(): HandMarks {
 
   const nailward = [along.sub(NAIL.at).div(NAIL.long), side.div(NAIL.wide)] as const;
   const fromMiddle = nailward[0].pow(4).add(nailward[1].pow(4)).pow(0.25);
-  const nail = smoothstep(1, 0.93, fromMiddle).mul(smoothstep(0, 0.2, back));
-  const groove = bell(fromMiddle.sub(1), 0.07).mul(smoothstep(0, 0.2, back)).mul(smoothstep(0.9, 0.6, nailward[0]));
+  const drawn = smoothstep(0, 0.2, back).mul(look.nails ? 1 : 0);
+  const nail = smoothstep(1, 0.93, fromMiddle).mul(drawn);
+  const groove = bell(fromMiddle.sub(1), 0.07).mul(drawn).mul(smoothstep(0.9, 0.6, nailward[0]));
   // The half-moon at its root, and the edge that is free of the finger.
   const pale = smoothstep(0.35, 0.2, nailward[0].add(1).add(nailward[1].mul(nailward[1]))).mul(0.5).add(smoothstep(0.82, 0.9, nailward[0])).mul(nail);
 
-  const vein = veins();
+  const vein = veins().mul(look.veins);
   const creased = backCreases.mul(0.8).add(insideCreases);
   const shade = vec3(1).sub(vec3(0.16, 0.24, 0.24).mul(clamp(creased, 0, 1))).sub(vec3(0.2, 0.3, 0.3).mul(groove)).sub(vec3(0.075, 0.03, 0.01).mul(vein));
   return {
@@ -54,7 +62,8 @@ function veins(): Node<'float'> {
   const at = asLeft(positionGeometry).sub(vec3(...BIND_JOINTS.handL));
   const [ahead, towardsThumb] = [dot(at, vec3(...out.toArray())), dot(at, vec3(...thumb.toArray()))];
   const onBack = smoothstep(0.35, 0.8, dot(asLeft(normalGeometry), vec3(...back.toArray())));
-  const shown = smoothstep(-0.03, 0.01, ahead).mul(smoothstep(0.085, 0.06, ahead)).mul(onBack);
+  // They come down his forearm, less and less clear the further up it.
+  const shown = smoothstep(-0.25, -0.05, ahead).mul(smoothstep(0.085, 0.06, ahead)).mul(onBack);
   const each = VEINS.map(({ from, slant, bends }) => (
     bell(towardsThumb.sub(from).sub(ahead.mul(slant)).sub(sin(ahead.mul(75).add(bends)).mul(0.0028)), 0.0017)
   ));

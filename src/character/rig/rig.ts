@@ -1,7 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
-import { smoothstep, type Vec3 } from '../../geometry/sdf';
-import { bladeFollowing, pointArm } from './arm';
-import { outOfStance, type Pose, type Posture } from './pose';
+import { lerp, smoothstep, type Vec3 } from '../../geometry/sdf';
+import { bladeFollowing, pointArm, type ArmDirections } from './arm';
+import { outOfStance, type Hold, type Pose, type Posture } from './pose';
 import { BENDS, softExcess, trunkBend, turnOf } from './trunk';
 import {
   BIND_JOINTS, BONE_NAMES, FINGERS, PHALANGES, SIDES, bindHandFrame, createBones,
@@ -13,8 +13,8 @@ const FOREARM_TWIST_SHARE = 0.6;
 /** A limb eases towards almost straight: close to full stretch it falls ever further short, so its joint never snaps open. */
 const STRETCH = { from: 0.97, to: 0.997 };
 
-/** How far short of that his legs are kept, by letting his hips down, and over how many metres that sets in. */
-const LEG_REACH = { share: 0.975, softness: 0.03 };
+/** How far short of that his legs are kept, by letting his hips down, while he is ready to go and as he stands about, and over how many metres that sets in. */
+const LEG_REACH = { ready: 0.975, atEase: 0.994, softness: 0.03 };
 
 /** How soon one of his legs decides that alone: the higher, the more abruptly it takes over from the other. */
 const TAKES_OVER = 4;
@@ -34,8 +34,15 @@ const SOLE = { heel: -0.075, tip: 0.165 };
 /** Sole of the shoe below the ball-of-foot joint. */
 const BALL_HEIGHT = 0.03;
 
+/** How far his wrist is from the cloth he has in his fist, in metres: his knuckles just press into it. */
+const FIST_ON_CLOTH = 0.115;
+/** How far that fist turns from pointing straight into the other man towards where the forearm behind it comes from, from 0 to 1: a wrist only bends so far. */
+const FIST_FOLLOWS_ARM = 0.75;
+/** How much the weight of that arm says about which way its elbow goes, next to 1 for where the pose has it: always more, or there may be nothing left to say it. */
+const ELBOW_HANGS = 1.6;
+
 /** How much of the way his guarding hand goes along with a shoulder that is further back, or further forward, than his poses have it. */
-const HAND_FOLLOWS = 0.55;
+const HAND_FOLLOWS = 0.4;
 
 interface FootPlacement {
   /** Which way it points. */
@@ -77,6 +84,8 @@ export interface Holding {
   ends: readonly Vec3[];
   /** Without it he has nothing to bring to his lips. */
   sip?: Sip;
+  /** How his fingers let go of it, and how far each has when he is so far on with what he plays with it. Without it he leaves it alone. */
+  play?: { lettingGo: FingerTurns; opens: (on: number) => Partial<Record<Finger, number>> };
 }
 
 /** Something fixed to a bone, and where it is in the bind pose. */
@@ -112,10 +121,13 @@ export class Rig {
 
   /** For a right hand, like his poses. */
   private readonly lettingGo: FingerTurns;
+  /** For a left one. */
+  private readonly playing: FingerTurns | undefined;
 
   /** `lettingGo` is for the hand that is free. All of him is posed as if he were as tall as the skeleton: whoever puts him on the stage scales him by `stature`, and only his head is kept from growing with it. */
   constructor(fingers: Record<Side, FingerPoints>, lettingGo: FingerTurns, private readonly holding: Holding, readonly stature: number) {
     this.lettingGo = holding.hand === 'L' ? lettingGo : inMirror(lettingGo);
+    this.playing = holding.play && (holding.hand === 'L' ? holding.play.lettingGo : inMirror(holding.play.lettingGo));
     this.bones = createBones(fingers);
     this.arms = {
       L: createLimb('clavicleL', 'upperArmL', 'forearmL', 'handL', new Vector3(0, 0, 1)),
@@ -145,12 +157,12 @@ export class Rig {
   }
 
   /** His arms go where the posture's `arms` have them, however he stands. In a kick or a fall they stay with his chest instead. */
-  apply({ pose, arms }: Posture): void {
+  apply({ pose, arms, holds, swings }: Posture): void {
     const meant = this.poseShoulders(arms);
     const shoulders = arms === pose ? meant : this.poseShoulders(pose);
     const withChest = outOfStance(arms);
     this.poseGuardingArm(arms, meant, shoulders, withChest);
-    this.posePunchingArm(arms, meant.chest.clone().slerp(shoulders.chest, withChest));
+    this.poseFreeArm(arms, meant.chest.clone().slerp(shoulders.chest, withChest), { holds, swings });
     for (const side of SIDES) this.poseLeg(pose, side);
     if (this.holding.hand === 'R') this.turnRound();
   }
@@ -231,7 +243,7 @@ export class Rig {
       const { upper, upperLength, lowerLength } = this.legs[side];
       const hip = new Vector3().setFromMatrixPosition(this.placement(upper));
       const ankle = this.footPlacement(pose, side).ankle;
-      const reach = (upperLength + lowerLength) * LEG_REACH.share;
+      const reach = (upperLength + lowerLength) * lerp(LEG_REACH.ready, LEG_REACH.atEase, pose.knees[0]);
       const sideways = Math.min(Math.hypot(hip.x - ankle.x, hip.z - ankle.z), reach * 0.95);
       const holds = smoothstep(HOLDS_HIM_DOWN.none, HOLDS_HIM_DOWN.full, pose[`foot${side}`][1]);
       return (1 - kicking(pose, side)) * holds * softExcess(hip.y - ankle.y - Math.sqrt(reach ** 2 - sideways ** 2), LEG_REACH.softness);
@@ -267,21 +279,51 @@ export class Rig {
     return { wrist, knuckles, back };
   }
 
-  /** `chest` is how the pose has his chest turned. */
-  private posePunchingArm(pose: Pose, chest: Quaternion): void {
-    const [raise, forward] = bladeFollowing(pose);
-    this.poseShoulder('R', [pose.shoulderR[0] + raise, pose.shoulderR[1] + forward, 0]);
-    const { upper, lower, hinge, knuckles, back } = pointArm(pose);
-    for (const direction of [upper, lower, hinge, knuckles, back]) direction.applyQuaternion(chest);
-    this.poseHand('R', this.pointLimb(this.arms.R, upper, lower, hinge), knuckles, back);
-    this.openFist(pose.openR[0]);
+  /** Where what he holds in his free hand is, as he is posed. */
+  get fist(): Vector3 {
+    const side = this.holding.hand === 'L' ? 'R' : 'L';
+    return new Vector3(...BIND_JOINTS[`hand${side}`]).addScaledVector(bindHandFrame(side).out, FIST_ON_CLOTH).applyMatrix4(this.carriedBy(`hand${side}`));
   }
 
-  private openFist(share: number): void {
+  /** `chest` is how the pose has his chest turned. */
+  private poseFreeArm(pose: Pose, chest: Quaternion, { holds, swings }: Pick<Posture, 'holds' | 'swings'>): void {
+    const [raise, forward] = bladeFollowing(pose);
+    this.poseShoulder('R', [pose.shoulderR[0] + raise, pose.shoulderR[1] + forward, 0]);
+    const points = pointArm(pose, swings);
+    for (const direction of Object.values(points)) direction.applyQuaternion(chest);
+    if (holds) this.reachForHold(points, holds);
+    else this.poseHand('R', this.pointLimb(this.arms.R, points.upper, points.lower, points.hinge), points.knuckles, points.back);
+    this.poseFingers(pose);
+  }
+
+  /** His free arm on its way from where it `points` to what he has got hold of, its elbow on the side where the pose has it. */
+  private reachForHold({ upper, lower, hinge, knuckles, back }: ArmDirections, { at, out, up, share }: Hold): void {
+    const { upperLength, lowerLength } = this.arms.R;
+    const shoulder = new Vector3().setFromMatrixPosition(this.placement('upperArmR'));
+    const elbow = shoulder.clone().addScaledVector(upper, upperLength);
+    const cloth = new Vector3(...at);
+    const free = elbow.clone().addScaledVector(lower, lowerLength);
+    // An arm that is all but straight says little of where its elbow is by where it points, so its hinge does.
+    const pole = free.clone().sub(shoulder).normalize().cross(hinge).lerp(new Vector3(0, -ELBOW_HANGS, 0).add(upper).normalize(), share);
+    /** Which way the fist is off the cloth, and his forearm once it is there, if that comes from `from`. */
+    const reachFrom = (from: Vector3) => {
+      const behind = new Vector3(...out).lerp(from.sub(cloth).normalize(), FIST_FOLLOWS_ARM).normalize();
+      const wrist = free.clone().lerp(cloth.clone().addScaledVector(behind, FIST_ON_CLOTH), share);
+      return { behind, forearm: this.reachLimb(this.arms.R, wrist, pole) };
+    };
+    // Where his elbow ends up depends on his fist, and the other way round: twice is near enough.
+    reachFrom(shoulder.clone());
+    const { behind, forearm } = reachFrom(new Vector3().setFromMatrixPosition(this.placement('forearmR')));
+    this.poseHand('R', forearm, knuckles.lerp(behind.negate(), share).normalize(), back.lerp(new Vector3(...up), share).normalize());
+  }
+
+  private poseFingers({ openR: [open], stickToLips: [, on] }: Pose): void {
+    const opens = on === 0 ? undefined : this.holding.play?.opens(on);
     for (const finger of FINGERS)
       for (const phalanx of PHALANGES) {
-        this.bones[`${finger}${phalanx}R`].quaternion.identity().slerp(this.lettingGo[finger][phalanx - 1]!, share);
-        this.bones[`${finger}${phalanx}L`].quaternion.identity();
+        this.bones[`${finger}${phalanx}R`].quaternion.identity().slerp(this.lettingGo[finger][phalanx - 1]!, open);
+        const turn = this.bones[`${finger}${phalanx}L`].quaternion.identity();
+        if (this.playing) turn.slerp(this.playing[finger][phalanx - 1]!, opens?.[finger] ?? 0);
       }
   }
 

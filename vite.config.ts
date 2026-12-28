@@ -1,15 +1,18 @@
 import { defineConfig } from 'vitest/config';
-import { readdirSync } from 'node:fs';
-import { bakedParts, privateLikeness } from './tooling/vite-plugins.ts';
+import { bakedParts } from './tooling/vite-plugins.ts';
+import { exactPowers } from './tooling/exact-powers.ts';
+import { nameOfAsset, newBuild, onlineFiles } from './tooling/online-files.ts';
+import { FIGHTERS } from './tooling/fighters.ts';
 import { WORKERS } from './tooling/workers.ts';
 
-/** Every folder in here defines one fighter. */
-const fighters = readdirSync(new URL('./src/fighters', import.meta.url), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => name);
+const BUILD = newBuild();
 
 export default defineConfig({
-  plugins: [privateLikeness(), bakedParts(fighters)],
+  define: { __BUILD__: JSON.stringify(BUILD) },
+  plugins: [bakedParts(FIGHTERS), exactPowers(), onlineFiles(BUILD)],
   server: { port: 5274, strictPort: true },
   preview: { port: 5274, strictPort: true },
-  build: { target: 'es2023', chunkSizeWarningLimit: 1200 },
-  test: { maxWorkers: WORKERS },
+  build: { target: 'es2023', chunkSizeWarningLimit: 1200, rolldownOptions: { output: { assetFileNames: nameOfAsset } } },
+  // A test may play many rounds, and on a busy machine that takes a while. Nothing here waits for a clock.
+  test: { maxWorkers: WORKERS, testTimeout: 30_000, setupFiles: ['src/exact/index.ts'], expect: { poll: { timeout: 5000 } } },
 });

@@ -1,11 +1,13 @@
 import { add } from '../../../../geometry/vec';
 import type { Pose } from '../../../../character/rig/pose';
-import { knocked, staggering, withHandOnChest, type Knock, type Reel, type Reels } from '../../../../character/motion/reel';
+import { caughtUp, knocked, staggering, withHandOnChest, OUT_OF_BREATH, type Knock, type Reel, type Reels } from '../../../../character/motion/reel';
 import { footsteps } from '../../../../character/motion/courses';
 import { courseThrough, createRecoil } from '../../../../character/motion/track';
 import { GUARD } from '../guard';
 import { FALLS } from './falls';
+import { KNOCKOUTS } from './knockouts';
 import { lowBodyHeavy, lowHeadHeavy } from './low-reels';
+import { SHUT_REELS } from './shut';
 import { CROUCHED } from './stances';
 
 /*
@@ -39,7 +41,7 @@ const headLight = (base: Pose): Reel => ({
 });
 
 const FLUNG: Knock = {
-  straight: { headTurn: [-0.6, 0, 0], neckTurn: [-0.42, 0, 0], face: [1.3, 1, 0], mouth: [0, 0.5, 0] },
+  straight: { headTurn: [-0.6, 0, 0], neckTurn: [-0.42, 0, 0], face: [1.3, 1, 0] },
   across: { headTurn: [0, 0.75, -0.2], neckTurn: [0, 0.36, -0.34] },
   down: { headTurn: [0.7, 0, 0], neckTurn: [0.42, 0, 0] },
 };
@@ -53,13 +55,13 @@ const ARCHED: Knock = {
 const headHeavy: Reel = {
   push: 0.62,
   create: (travel, way) => withHandOnChest(GUARD, createRecoil(GUARD, 0.6, [
-    { time: 0.055, pose: knocked(GUARD, FLUNG, way) },
+    { time: 0.055, pose: { ...knocked(GUARD, FLUNG, way), ...OUT_OF_BREATH } },
     { time: 0.115, pose: { ...knocked(GUARD, ARCHED, way), hips: add(GUARD.hips, [0, -0.015, travel * 0.3]) } },
     { time: 0.21, pose: { headTurn: [GUARD.headTurn[0] + 0.3 * way[2], GUARD.headTurn[1] + 0.3 * way[0], 0], neckTurn: [GUARD.neckTurn[0] + 0.12 * way[2], GUARD.neckTurn[1], 0] } },
     { time: 0.3, pose: { hips: add(GUARD.hips, [0, -0.085, travel * 0.85]), face: [0.7, 0.35, 0] } },
     { time: 0.38, pose: { hipsTurn: add(GUARD.hipsTurn, [0.1, 0, 0]), torsoTurn: add(GUARD.torsoTurn, [0.16, 0, 0]), headTurn: add(GUARD.headTurn, [0.08, 0, 0]), upperArmR: add(GUARD.upperArmR, [-0.3, 0.05, 0]), forearmR: add(GUARD.forearmR, [-0.35, 0, 0]), mouth: [0, 0, 0], openR: [0, 0, 0] } },
     { time: 0.44, pose: { hips: add(GUARD.hips, [0, -0.03, travel]) } },
-  ], travel, staggering(GUARD, travel, [
+  ], travel, caughtUp(GUARD, travel, [
     { foot: 'footR', from: 0.03, to: 0.15, share: 0.75, lift: 0.06 }, { foot: 'footL', from: 0.13, to: 0.28, share: 1, lift: 0.07 },
     { foot: 'footR', from: 0.26, to: 0.4, share: 1, lift: 0.045 },
   ])), courseThrough([[0, [0, 0, 0]], [0.1, [0.12, 0.06, 0.04]], [0.3, [0.04, -0.03, 0]], [0.6, [0, 0, 0]]])),
@@ -122,7 +124,7 @@ const bodyHeavy: Reel = {
       { time: 0.2, pose: { hips: add(GUARD.hips, [0, hips, travel * 0.62 - 0.05]), mouth: [0, 0.8, 0], footTurnL: GUARD.footTurnL, footTurnR: GUARD.footTurnR } },
       { time: 0.3, pose: { hipsTurn: add(GUARD.hipsTurn, [turn * 0.6, 0, 0]), torsoTurn: add(GUARD.torsoTurn, [bend * 0.8, 0, 0]), headTurn: add(GUARD.headTurn, [-0.12, 0, 0]), upperArmR: add(GUARD.upperArmR, [-0.25, elbow * 0.8, -0.1]), face: [1, 0.5, 0] } },
       { time: 0.38, pose: { hips: add(GUARD.hips, [0, hips * 0.6, travel]) } },
-    ], travel, staggering(GUARD, travel, [
+    ], travel, caughtUp(GUARD, travel, [
       { foot: 'footR', from: 0.05, to: 0.18, share: 0.85, lift: 0.045 }, { foot: 'footL', from: 0.15, to: 0.31, share: 1, lift: 0.045 },
       { foot: 'footR', from: 0.3, to: 0.42, share: 1, lift: 0.025 },
     ])), courseThrough([[0, [0, 0, 0]], [0.09, [0.06, -0.09, 0.06]], [0.3, [0.05, -0.12, 0.03]], [0.65, [0, 0, 0]]]));
@@ -135,5 +137,7 @@ export const REELS: Reels = {
   'body-light': { standing: bodyLight(GUARD), low: bodyLight(CROUCHED) },
   'body-heavy': { standing: bodyHeavy, low: lowBodyHeavy },
   'legs-light': { standing: legsLight(GUARD, 1), low: legsLight(CROUCHED, 0.4) },
+  ...SHUT_REELS,
   ...FALLS,
+  ...KNOCKOUTS,
 };

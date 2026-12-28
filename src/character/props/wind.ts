@@ -1,5 +1,5 @@
-import { Vector3 } from 'three';
-import type { Follower, Stance } from '../following';
+import { Vector3, type Matrix4 } from 'three';
+import type { Stance } from '../following';
 import { BIND_JOINTS, BONE_INDEX, type BodyBone } from '../rig/skeleton';
 
 /** What pushes air about when he moves, and from how near it, in metres. */
@@ -12,22 +12,22 @@ const PICKS_UP = 16;
 /** The share of that which goes round him instead of along with him. */
 const CURLS = 0.55;
 
-/** The air his body drags with it. */
-export class Wind implements Follower {
+/** The air his body drags with it. `him` leads from where he walks about to the stage, where all of it is told. */
+export class Wind {
   private readonly at = PADDLES.map(() => new Vector3());
   private readonly velocity = PADDLES.map(() => new Vector3());
 
-  settle(stance: Stance): void {
+  settle(stance: Stance, him: Matrix4): void {
     PADDLES.forEach(({ bone }, i) => {
-      this.at[i]!.copy(placeOf(bone, stance));
+      this.at[i]!.copy(placeOf(bone, stance).applyMatrix4(him));
       this.velocity[i]!.set(0, 0, 0);
     });
   }
 
-  advance(seconds: number, stance: Stance): void {
+  advance(seconds: number, stance: Stance, him: Matrix4): void {
     if (seconds === 0) return;
     PADDLES.forEach(({ bone }, i) => {
-      const now = placeOf(bone, stance);
+      const now = placeOf(bone, stance).applyMatrix4(him);
       this.velocity[i]!.copy(now).sub(this.at[i]!).divideScalar(seconds);
       this.at[i]!.copy(now);
     });

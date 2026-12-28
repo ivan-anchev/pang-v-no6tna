@@ -1,13 +1,15 @@
+import { Vector3 } from 'three';
 import { ambientLight } from '../../geometry/occlusion';
 import { clamp, lerp, smoothstep, type Sdf, type Vec3 } from '../../geometry/sdf';
 import { fbm3 } from '../../geometry/noise';
 import { meshSdf, snapToSurface, surfaceNormals, type SurfaceMesh } from '../../geometry/surface-nets';
-import { BONE_INDEX, type Side } from '../rig/skeleton';
+import { OFF_FINGERS, fingerPlace, type Joints } from '../body/human/fingers';
+import { BONE_INDEX, type Finger, type Side } from '../rig/skeleton';
 import { bindToInfluences, skinPositions, unskin, type SkinWeights } from '../rig/skinning';
 import { joinSkinned, type Morph, type SkinnedPart } from '../skinned-part';
 import { lettingGoMatrices } from './letting-go';
 import { directionToCharacter, handFromCharacter, handToCharacter } from './placement';
-import { FOREARM_INSIDE_SLEEVE, curledFlesh, digitSegments, nailPlates, onNail, palm, sculptHand, type HandShape, type OnNail } from './sculpt';
+import { FOREARM_INSIDE_SLEEVE, curledFlesh, digitSegments, fingerPoints, nailPlates, onNail, palm, sculptHand, type HandShape, type OnNail } from './sculpt';
 
 const SCULPT_CELL = 0.1;
 /** How gradually skin passes from one bone to the next: a held hand never moves, one that opens does. */
@@ -120,6 +122,9 @@ function complexion(sculpted: Float32Array, shape: HandShape, closed: Float32Arr
   const count = ambient.length;
   const colour = new Float32Array(count * 4);
   const surface = new Float32Array(count * 4);
+  const fingers = new Float32Array(count * 3);
+  const hair = new Float32Array(count);
+  const placeOf = placesOnFingers(shape);
   const pointOf = (points: Float32Array, v: number): Vec3 => [points[v * 3]!, points[v * 3 + 1]!, points[v * 3 + 2]!];
   for (let v = 0; v < count; v++) {
     const point = pointOf(closed, v);
@@ -127,9 +132,33 @@ function complexion(sculpted: Float32Array, shape: HandShape, closed: Float32Arr
     const nail = smoothstep(1.03, 0.96, at.edge);
     colour.set([...mix3(skinTone(point), nailTone(at), nail), ambient[v]!], v * 4);
     surface.set([lerp(lerp(0.74, 0.86, overKnuckles(point)), 0.36, nail), 1, 0.12, 0.9 * (1 - nail)], v * 4);
+    fingers.set(placeOf(pointOf(sculpted, v)), v * 3);
+    hair[v] = hairiness(...pointOf(sculpted, v));
   }
-  return { color: { array: colour, size: 4 }, aSurface: { array: surface, size: 4 } };
+  return {
+    color: { array: colour, size: 4 }, aSurface: { array: surface, size: 4 },
+    aFinger: { array: fingers, size: 3 }, aHair: { array: hair, size: 1 },
+  };
 }
+
+/** How near a finger's middle line skin has to be to belong to it and not to the palm, against how thick the finger is there, in centimetres. */
+const OF_THE_FINGER = 0.35;
+
+/** Where each point of a hand is on the finger it belongs to. */
+function placesOnFingers(shape: HandShape): (point: Vec3) => Vec3 {
+  const segments = digitSegments(shape);
+  const joints = Object.fromEntries(Object.entries(fingerPoints(shape)).map(([finger, points]) => (
+    [finger, points.map((point) => new Vector3(...point)) as unknown as Joints]
+  ))) as Record<Finger, Joints>;
+  return (point) => {
+    const { finger, away } = segments.map(({ finger, distance }) => ({ finger, away: distance(...point) }))
+      .reduce((near, other) => (other.away < near.away ? other : near));
+    return away < OF_THE_FINGER ? fingerPlace(joints[finger], new Vector3(...point)) : [OFF_FINGERS, 0, 0];
+  };
+}
+
+/** Hair runs from his forearm onto the outside of his hand and thins out before his knuckles. */
+const hairiness: Sdf = (a, b, c) => 0.42 * smoothstep(-0.4, 1, b) * smoothstep(6.5, 1, a) * lerp(0.35, 1, smoothstep(2, -2.5, c));
 
 /** Changes to `color` that leave the skin's own colour alone and only let in more or less light. */
 function brightening(before: Float32Array, after: Float32Array): Float32Array {
@@ -144,14 +173,14 @@ function overKnuckles([a, b]: Vec3): number {
 }
 
 /** Linear colours, measured on his face and neck so the hands belong to the same man: where little blood shows, and where much does. */
-const [PALE, FLUSHED, SALLOW]: readonly Vec3[] = [[0.62, 0.345, 0.283], [0.56, 0.228, 0.18], [0.55, 0.34, 0.25]];
+const [PALE, FLUSHED, SALLOW]: readonly Vec3[] = [[0.6, 0.36, 0.3], [0.53, 0.235, 0.195], [0.52, 0.34, 0.265]];
 
 /** Blotched all over, redder at the knuckles, finger joints and fingertips. */
 function skinTone(point: Vec3): Vec3 {
   const [a, b, c] = point;
-  const blotches = fbm3(a * 0.7, b * 0.7, c * 0.7, 3);
+  const blotches = fbm3(a * 0.9, b * 0.9, c * 0.9, 4);
   const flecks = fbm3(a * 2.6 + 9, b * 2.6, c * 2.6, 2);
-  const flush = clamp(0.22 + 0.34 * overKnuckles(point) + 0.22 * smoothstep(-3, -5.5, b) + 0.75 * blotches + 0.35 * flecks, 0, 1);
+  const flush = clamp(0.2 + 0.34 * overKnuckles(point) + 0.26 * smoothstep(-3, -5.5, b) + 1.05 * blotches + 0.35 * flecks, 0, 1);
   return mix3(mix3(PALE, FLUSHED, flush), SALLOW, clamp(0.25 - blotches, 0, 0.6));
 }
 

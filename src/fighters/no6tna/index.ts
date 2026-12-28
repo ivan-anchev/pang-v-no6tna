@@ -1,4 +1,4 @@
-import partsUrl from 'virtual:baked-parts/no6tna';
+import partsUrls from 'virtual:baked-parts/no6tna';
 import type { FighterDefinition } from '../../character/definition';
 import { BODY } from './body/build';
 import { dress } from './dress';
@@ -11,8 +11,7 @@ import { createCharacterRig } from './rig';
 export const NO6TNA: FighterDefinition<Parts> = {
   name: 'no6tna',
   title: 'No6tna',
-  trick: 'Hit',
-  partsUrl,
+  partsUrls,
   createRig: ({ hands }) => createCharacterRig(hands),
   moves: MOVES,
   body: [...BODY, ...SKULL_AND_NOSE],

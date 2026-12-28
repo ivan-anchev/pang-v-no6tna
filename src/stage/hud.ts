@@ -1,5 +1,5 @@
 import type { Doing, Facing, Hands, Legs, Press, Steering } from '../character';
-import type { Cast, Contender } from '../fighters';
+import { sameCast, type Cast, type Contender } from '../fighters';
 import { VIEWS, type View } from './cameras';
 
 const VIEW_LABELS: Record<View, string> = { side: 'Side', front: 'Front', 'three-quarter': 'Three-quarter', face: 'Face' };
@@ -25,10 +25,12 @@ const held = (hold: Hold, facing: Facing): Legs => (hold === 'crouch' ? 'crouch'
 /** The ones without a label are called what each fighter calls them. */
 const PRESSES: Record<Press, Control & { plays: Legs | Hands }> = {
   jump: { key: 'W', label: 'Jump', codes: ['KeyW', 'ArrowUp'], plays: 'jump' },
-  leap: { key: 'I', label: '', codes: ['KeyI'], plays: 'leap' },
+  'special-up': { key: 'I', label: '', codes: ['KeyI'], plays: 'special-up' },
+  'special-ahead': { key: 'O', label: '', codes: ['KeyO'], plays: 'special-ahead' },
   light: { key: 'J', label: 'Light', codes: ['KeyJ'], plays: 'light' },
   heavy: { key: 'K', label: 'Heavy', codes: ['KeyK'], plays: 'heavy' },
-  trick: { key: 'L', label: '', codes: ['KeyL'], plays: 'trick' },
+  trick: { key: 'L', label: 'Smoke', codes: ['KeyL'], plays: 'trick' },
+  grab: { key: 'U', label: 'Throw', codes: ['KeyU'], plays: 'grab' },
 };
 
 export interface Hud {
@@ -71,7 +73,7 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
 
   const viewButtons = VIEWS.map((view, i) => ({ view, button: keyButton(String(i + 1), VIEW_LABELS[view]) }));
   const holdButtons = { left: buttonFor(HOLDS.left), right: buttonFor(HOLDS.right), crouch: buttonFor(HOLDS.crouch) };
-  const pressButtons = { jump: buttonFor(PRESSES.jump), leap: buttonFor(PRESSES.leap), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), trick: buttonFor(PRESSES.trick) };
+  const pressButtons = { jump: buttonFor(PRESSES.jump), 'special-up': buttonFor(PRESSES['special-up']), 'special-ahead': buttonFor(PRESSES['special-ahead']), light: buttonFor(PRESSES.light), heavy: buttonFor(PRESSES.heavy), trick: buttonFor(PRESSES.trick), grab: buttonFor(PRESSES.grab) };
   const casts: readonly { cast: Cast; label: string }[] = [
     ...roster.map((contender) => ({ cast: [contender] as const, label: contender.title })), { cast: roster, label: 'Together' },
   ];
@@ -83,8 +85,8 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
   const sunglasses = keyButton('G', 'Sunglasses');
   const hitboxes = keyButton('H', 'Hitboxes');
   panel.append(
-    group('Move', holdButtons.left, holdButtons.right, pressButtons.jump, pressButtons.leap, holdButtons.crouch),
-    group('Act', pressButtons.light, pressButtons.heavy, pressButtons.trick),
+    group('Move', holdButtons.left, holdButtons.right, pressButtons.jump, holdButtons.crouch),
+    group('Act', pressButtons.light, pressButtons.heavy, pressButtons['special-up'], pressButtons['special-ahead'], pressButtons.trick, pressButtons.grab),
     group('View', ...viewButtons.map(({ button }) => button), hitboxes),
     group('Wear', sunglasses),
     group('Fighter', ...castButtons.map(({ button }) => button), switchPlayer),
@@ -106,7 +108,7 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
     showView: (view) => viewButtons.forEach((entry) => entry.button.setAttribute('aria-pressed', String(entry.view === view))),
     showDoing: ({ legs, hands }, facing) => {
       for (const [hold, button] of entriesOf(holdButtons)) button.classList.toggle('playing', held(hold, facing) === legs);
-      for (const [press, button] of entriesOf(pressButtons)) button.classList.toggle('playing', PRESSES[press].plays === legs || PRESSES[press].plays === hands);
+      for (const [press, button] of entriesOf(pressButtons)) button.classList.toggle('playing', PRESSES[press].plays === legs || PRESSES[press].plays === hands || (press === 'special-up' && legs === 'leap'));
     },
     onView: (listener) => viewButtons.forEach(({ view, button }, i) => bindPress(button, [`Digit${i + 1}`], () => listener(view))),
     onPress: (listener) => entriesOf(pressButtons).forEach(([press, button]) => bindPress(button, PRESSES[press].codes, () => listener(press))),
@@ -125,25 +127,30 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
     onCast: (listener) => castButtons.forEach(({ cast, digit, button }) => bindPress(button, [`Digit${digit}`], () => listener(cast))),
     showPlayer: (contender, facing) => {
       relabel(switchPlayer, `Playing ${contender.title}`);
-      relabel(pressButtons.trick, contender.trick);
-      relabel(pressButtons.leap, contender.leap ?? '');
-      pressButtons.leap.hidden = !contender.leap;
+      relabel(pressButtons['special-up'], contender.specials.up);
+      relabel(pressButtons['special-ahead'], contender.specials.ahead);
       for (const way of ['left', 'right'] as const) relabel(holdButtons[way], way === facing ? 'Forward' : 'Back');
     },
     onSwitchPlayer: (listener) => bindPress(switchPlayer, ['KeyC'], listener),
   };
 }
 
-const sameCast = (one: Cast, other: Cast) => one.length === other.length && one.every((contender, i) => contender === other[i]);
-
 const explainNoHead = ({ title, name }: Contender) =>
   `${title}'s head is missing: it is made from private photos and is not part of the repository. Copy the likeness files into local-assets/${name} and reload.`;
 
-/** Says plainly why nothing can be shown, in place of everything else. */
+/** Says plainly why nothing can be shown, in place of everything else. The first reason stands, as whatever fails after it fails because of it. */
 export function explainNoPicture(reason: string): void {
-  const notice = element('p', 'loading', reason);
+  if (document.querySelector('[role=alert]')) return;
+  const reload = element('button', 'key', 'Reload the page');
+  reload.addEventListener('click', () => location.reload());
+  const notice = element('div', 'loading');
+  notice.append(element('p', '', reason), reload);
   notice.setAttribute('role', 'alert');
-  document.body.replaceChildren(notice);
+  const page = element('body', '');
+  page.append(notice);
+  // What was there before still listens for keys, and would take the one that presses the button.
+  page.addEventListener('keydown', (event) => event.stopPropagation());
+  document.body.replaceWith(page);
 }
 
 const withModifier = (event: KeyboardEvent) => event.metaKey || event.ctrlKey || event.altKey;

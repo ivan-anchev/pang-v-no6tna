@@ -1,9 +1,8 @@
-import { Matrix4, Vector3, Vector4 } from 'three';
-import type { BodyPart } from '../body/body-part';
+import { Vector4, type Matrix4, type Vector3 } from 'three';
+import { endsOf, type FleshPart } from '../body/body-part';
 import { isUnderTrousers, limbOf, pushes } from '../outfit/contact';
-import { BONE_INDEX } from '../rig/skeleton';
 
-/** Numbers of four a body part takes: its two ends with their radii, then its limb, whether trousers cover it, and whether it leaves the cloth of his legs alone. */
+/** Numbers of four a body part takes: its two ends with their radii, then its limb, whether trousers cover it, whether it leaves the cloth of his legs alone, and the limb its other end is on. */
 export const PER_PART = 3;
 const LEGS = ['thighL', 'thighR'].map(limbOf);
 
@@ -12,13 +11,12 @@ export class BodyShapes {
   /** How many of them are his trunk's, and how many there are. */
   readonly trunk: number;
   readonly count: number;
-  private readonly body: readonly BodyPart[];
+  private readonly body: readonly FleshPart[];
   readonly now: Vector4[];
   readonly before: Vector4[];
-  private readonly end = new Vector3();
 
-  constructor(body: readonly BodyPart[]) {
-    const isTrunk = ({ bone }: BodyPart) => limbOf(bone) === 0;
+  constructor(body: readonly FleshPart[]) {
+    const isTrunk = ({ bone }: FleshPart) => limbOf(bone) === 0;
     const trunk = body.filter(isTrunk);
     this.body = [...trunk, ...body.filter((part) => !isTrunk(part))];
     [this.trunk, this.count] = [trunk.length, body.length];
@@ -29,11 +27,12 @@ export class BodyShapes {
   /** Moves the body to where his bones are. */
   follow(matrices: readonly Matrix4[]): void {
     this.now.forEach((value, i) => this.before[i]!.copy(value));
-    this.body.forEach(({ bone, from, to, fromRadius, toRadius }, i) => {
-      const matrix = matrices[BONE_INDEX[bone]]!;
-      this.place(i * PER_PART, from, fromRadius, matrix);
-      this.place(i * PER_PART + 1, to, toRadius, matrix);
-      this.now[i * PER_PART + 2]!.set(limbOf(bone), isUnderTrousers(bone) ? 1 : 0, LEGS.some((limb) => !pushes(bone, limb)) ? 1 : 0, 0);
+    this.body.forEach((part, i) => {
+      const { bone, toBone = bone, fromRadius, toRadius } = part;
+      const [from, to] = endsOf(part, matrices);
+      this.place(i * PER_PART, from, fromRadius);
+      this.place(i * PER_PART + 1, to, toRadius);
+      this.now[i * PER_PART + 2]!.set(limbOf(bone), isUnderTrousers(bone) ? 1 : 0, LEGS.some((limb) => !pushes(bone, limb)) ? 1 : 0, limbOf(toBone));
     });
   }
 
@@ -42,10 +41,9 @@ export class BodyShapes {
     this.now.forEach((value, i) => this.before[i]!.copy(value));
   }
 
-  private place(slot: number, point: readonly [number, number, number], radius: number, matrix: Matrix4): void {
-    const { x, y, z } = this.end.set(...point).applyMatrix4(matrix);
+  private place(slot: number, { x, y, z }: Vector3, radius: number): void {
     this.now[slot]!.set(x, y, z, radius);
   }
 }
 
-const blankFor = (body: readonly BodyPart[]) => Array.from({ length: body.length * PER_PART }, () => new Vector4());
+const blankFor = (body: readonly FleshPart[]) => Array.from({ length: body.length * PER_PART }, () => new Vector4());

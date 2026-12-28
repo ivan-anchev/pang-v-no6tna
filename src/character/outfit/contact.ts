@@ -5,8 +5,12 @@ export function limbOf(bone: string): number {
   return 0;
 }
 
-/** Whether cloth on `limb` minds this part of him. His belly rests on a raised thigh with the trousers squeezed flat in between, so it never pushes them out. */
+/**
+ * Whether cloth on `limb` minds this part of him. His belly rests on a raised thigh with the trousers squeezed flat in between, so it never
+ * pushes them out. Nor does a forearm push at a shirt: hanging down, it would squeeze the cloth against his hip, which then climbs out of the gap.
+ */
 export function pushes(bone: string, limb: number): boolean {
+  if (limb === 0) return !/^(forearm|wrist|hand)/.test(bone);
   return limb < 3 || !/^(spine|belly|paunch)/.test(bone);
 }
 

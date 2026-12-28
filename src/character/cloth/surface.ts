@@ -3,6 +3,7 @@ import { Fn, If, Loop, cross, dot, float, instanceIndex, length, max, normalize,
 import type { ClothMemory, Vectors, WholeFours, WholePairs } from './buffers';
 import { OUT_FROM, type SurfaceLayout } from './layout';
 import type { ClothMotion } from './motion';
+import { findSqueeze, type Which } from './squeeze';
 
 /** The fine surface that is seen, worked out from the coarse cloth: smooth, shaded by its folds, with its edges turned in and everything sewn on. */
 export class ClothSurface {
@@ -11,17 +12,31 @@ export class ClothSurface {
   readonly before: Vectors;
   /** Which way each vertex faces, and how deep in a fold it lies, in metres. */
   readonly facing: Vectors;
-  /** Run these in order once the cloth has moved. */
-  readonly passes: ComputeNode[];
+  /** How steep the creases are that it is too coarse to show: see `findSqueeze`. */
+  readonly squeezed: Vectors;
+  /** Run these in order once the cloth has moved: from close by, and from afar, where most vertices only help to place others. */
+  readonly passes: { close: ComputeNode[]; afar: ComputeNode[] };
+  /** What is only in the first of those. Run these too when it is looked at from close by again. */
+  readonly closeOnly: ComputeNode[];
 
-  constructor(cloth: ClothMotion, clothCount: number, private readonly layout: SurfaceLayout, memory: ClothMemory) {
-    [this.at, this.before, this.facing] = [memory.vectors(layout.count), memory.vectors(layout.count), memory.vectors(layout.count)];
+  constructor(cloth: ClothMotion, clothCount: number, private readonly layout: SurfaceLayout, flat: Float32Array, memory: ClothMemory) {
+    [this.at, this.before, this.facing, this.squeezed] = [memory.vectors(layout.count), memory.vectors(layout.count), memory.vectors(layout.count), memory.vectors(layout.count)];
     const [soft, softer, softSurface] = [memory.vectors(clothCount), memory.vectors(clothCount), memory.vectors(layout.count)];
     const [spans, corners, off] = [memory.wholeFours(layout.spans), memory.wholePairs(layout.corners), memory.wholeFours(layout.off)];
-    this.passes = [
-      soften(cloth, cloth.at, soft, clothCount), soften(cloth, soft, softer, clothCount), soften(cloth, softer, soft, clothCount),
-      this.blend(cloth.at, soft, softSurface, spans, memory.pairs(layout.blends)), this.face(softSurface, spans, corners), this.standOff(off), this.faceSewnOn(off, spans, corners),
+    const place = [
+      // Where it would lie without its folds, up to those as broad as a hand.
+      soften(cloth, cloth.at, soft, clothCount, 'all'), soften(cloth, soft, softer, clothCount, 'all'), soften(cloth, softer, soft, clothCount, 'threads'),
+      this.blend(cloth.at, soft, softSurface, spans, memory.pairs(layout.blends)),
     ];
+    const cut = memory.fours(flat);
+    const shape = (which: Which) => [this.face(softSurface, spans, corners, which), findSqueeze({ at: this.at, flat: cut, spans, corners }, this.squeezed, which)];
+    const add = [this.standOff(off), this.faceSewnOn(off, spans, corners)];
+    const seenFromAfar = memory.wholes(layout.seenFromAfar);
+    this.closeOnly = shape({ count: layout.count, vertex: () => instanceIndex });
+    this.passes = {
+      close: [...place, ...this.closeOnly, ...add],
+      afar: [...place, ...shape({ count: layout.seenFromAfar.length, vertex: () => seenFromAfar.element(instanceIndex) }), ...add],
+    };
   }
 
   /** Blends the cloth into a finer mesh, and the same cloth without its folds into another. */
@@ -42,12 +57,13 @@ export class ClothSurface {
   }
 
   /** Averages the triangles round each vertex. How far it lies below the cloth without folds says how deep in one it is. */
-  private face(softSurface: Vectors, spans: WholeFours, corners: WholePairs): ComputeNode {
+  private face(softSurface: Vectors, spans: WholeFours, corners: WholePairs, { count, vertex }: Which): ComputeNode {
     return Fn(() => {
-      const place = this.at.element(instanceIndex).xyz.toVar();
-      const normal = this.normalAt(place, spans.element(instanceIndex), corners);
-      this.facing.element(instanceIndex).assign(vec4(normal, dot(softSurface.element(instanceIndex).xyz.sub(place), normal)));
-    })().compute(this.layout.count);
+      const slot = vertex().toVar();
+      const place = this.at.element(slot).xyz.toVar();
+      const normal = this.normalAt(place, spans.element(slot), corners);
+      this.facing.element(slot).assign(vec4(normal, dot(softSurface.element(slot).xyz.sub(place), normal)));
+    })().compute(count);
   }
 
   private normalAt(place: Node<'vec3'>, span: Node<'uvec4'>, corners: WholePairs): Node<'vec3'> {
@@ -85,14 +101,15 @@ export class ClothSurface {
   }
 }
 
-/** Moves every vertex to the middle of those it shares a thread with. */
-function soften({ spans, links }: ClothMotion, source: Vectors, result: Vectors, count: number): ComputeNode {
+/** Moves every vertex to the middle of those it is linked to: by `threads` right next to it, or by `all` of its links, some of which reach three times as far. */
+function soften({ spans, links }: ClothMotion, source: Vectors, result: Vectors, count: number, by: 'threads' | 'all'): ComputeNode {
   return Fn(() => {
     const span = spans.element(instanceIndex);
+    const end = by === 'all' ? span.z : span.y;
     const sum = vec3(0).toVar();
-    Loop({ start: span.x, end: span.y, type: 'uint' }, ({ i }) => {
+    Loop({ start: span.x, end, type: 'uint' }, ({ i }) => {
       sum.addAssign(source.element(uint(links.element(i).x)).xyz);
     });
-    result.element(instanceIndex).assign(vec4(sum.div(float(span.y.sub(span.x))), 1));
+    result.element(instanceIndex).assign(vec4(sum.div(float(end.sub(span.x))), 1));
   })().compute(count);
 }

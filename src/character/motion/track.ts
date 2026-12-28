@@ -16,7 +16,8 @@ export interface Move {
   duration: number;
   /** Metres further forward he stands when it is over. */
   travel: number;
-  sample: (time: number) => Pose;
+  /** `isCramped` is how it looks with the other man too near for it, if there is such a look to it. */
+  sample: (time: number, isCramped?: boolean) => Pose;
 }
 
 interface ChannelKey {
@@ -47,8 +48,8 @@ function only(pose: PartialPose, wanted: (channel: Channel) => boolean): Partial
 }
 
 /** A move that starts and ends at rest in the same pose, `travel` metres further on. */
-export function createMove(base: Pose, duration: number, keys: readonly Key[], travel = 0, courses: Courses = {}): Move {
-  const framed: Key[] = [{ time: 0, pose: base }, ...keys, { time: duration, pose: movedForward(base, travel) }];
+export function createMove(base: Pose, duration: number, keys: readonly Key[], travel = 0, courses: Courses = {}, found = base): Move {
+  const framed: Key[] = [{ time: 0, pose: found }, ...keys, { time: duration, pose: movedForward(base, travel) }];
   return playing(base, duration, travel, (channel) => courses[channel] ?? throughKeys(valuesOf(channel, framed)));
 }
 
@@ -65,6 +66,12 @@ export function createRecoil(base: Pose, duration: number, keys: readonly Key[],
   const framed: Key[] = [{ time: 0, pose: found, speed }, ...keys, { time: duration, pose: movedForward(base, travel) }];
   return playing(base, duration, travel, (channel) => courses[channel] ?? throughKeys(valuesOf(channel, framed)));
 }
+
+/** `move` from a moment of it on. */
+export const startingAt = (move: Move, moment: number): Move => ({ ...move, duration: move.duration - moment, sample: (time) => move.sample(time + moment) });
+
+/** `move` up to a moment of it, and him as he is by then ever after. */
+export const stayingAt = <Kind extends Move>(move: Kind, moment: number): Kind => ({ ...move, duration: Infinity, sample: (time) => move.sample(Math.min(time, moment)) });
 
 const perSecond = (from: Vec3, to: Vec3, seconds: number): Vec3 => [(to[0] - from[0]) / seconds, (to[1] - from[1]) / seconds, (to[2] - from[2]) / seconds];
 

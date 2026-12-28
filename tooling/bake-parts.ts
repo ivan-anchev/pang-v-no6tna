@@ -1,88 +1,100 @@
-import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { build, type Rolldown } from 'vite';
-import { readPack, writePack } from '../src/character/pack-file.ts';
+import { readPack } from '../src/character/pack-file.ts';
+import { writeParts } from '../src/character/build/parts-file.ts';
+import { ROOT, bundleBuilders } from './part-builders.ts';
 import { WORKERS } from './workers.ts';
 
-const ROOT = join(import.meta.dirname, '..');
-const CACHE = join(ROOT, 'node_modules/.cache/pang-v');
+/** Where the parts are kept, each in a file named after what makes them come out as they do. */
+const KEPT = join(ROOT, 'node_modules/.cache/pang-v');
+const fileOf = (fighter: string, key: string) => `${fighter}-${key}.parts`;
 
 export interface BakedParts {
-  /** Changes whenever the code that makes the parts does. */
-  hash: string;
+  name: string;
   file: string;
   /** Every source file that has a say in them. */
   sources: string[];
 }
 
-let lastBake: Promise<unknown> = Promise.resolve();
-
-/**
- * Makes all the geometry a fighter and his clothes are built from and keeps it in one file, unless the same code has done so before.
- * One bake waits for another, or two fighters would take twice the workers. Each reads the code when its turn comes, so edits made meanwhile are baked once.
- */
-export function bakeParts(fighter: string): Promise<BakedParts> {
-  const bake = lastBake.then(() => bakeNow(fighter));
-  lastBake = bake.catch(() => undefined);
-  return bake;
+/** All the geometry a fighter and his clothes are built from, as the code makes it now. Making it takes minutes of work for every core there is, so nothing does that unasked. */
+export async function findParts(fighter: string): Promise<BakedParts> {
+  const kept = process.env['PANG_V_KEEP_PARTS'] && (await lastMade(fighter));
+  const { key, sources } = await bundleBuilders(fighter);
+  const name = kept || fileOf(fighter, key);
+  const file = join(KEPT, name);
+  if (!existsSync(file)) throw new Error(`Nobody has made the clothes of ${fighter} yet, or they have changed since: ${name} is not in node_modules/.cache/pang-v. \`pnpm bake\` makes it.`);
+  return { name, file, sources };
 }
 
-async function bakeNow(fighter: string): Promise<BakedParts> {
-  const { code, sources } = await bundleBuilders(fighter);
-  const hash = createHash('sha256').update(code).digest('hex').slice(0, 16);
-  const file = join(CACHE, `${fighter}-${hash}.pack`);
-  if (!existsSync(file)) await makeAll(code, fighter, hash, file);
-  return { hash, file, sources };
+/** Makes them, unless code that does the same has done so before. Returns the name of their file. */
+export async function bakeParts(fighter: string): Promise<string> {
+  const { code, key } = await bundleBuilders(fighter);
+  const name = fileOf(fighter, key);
+  if (!existsSync(join(KEPT, name))) await makeAll(code, fighter, key);
+  return name;
 }
 
-/** The builders and everything they need as one script for Node. */
-async function bundleBuilders(fighter: string): Promise<{ code: string; sources: string[] }> {
-  const { output } = await build({
-    root: ROOT, configFile: false, logLevel: 'warn',
-    resolve: { alias: { 'virtual:part-builders': join(ROOT, 'src/fighters', fighter, 'parts.ts') } },
-    ssr: { noExternal: true },
-    build: { ssr: join(import.meta.dirname, 'part-worker.ts'), write: false, minify: false, rolldownOptions: { output: { codeSplitting: false } } },
-  }) as Rolldown.RolldownOutput;
-  const [chunk] = output;
-  return { code: chunk.code, sources: chunk.moduleIds.filter((id) => id.startsWith(join(ROOT, 'src'))) };
+/** Names the file his parts would be in, and makes nothing. */
+export async function nameParts(fighter: string): Promise<string> {
+  return fileOf(fighter, (await bundleBuilders(fighter)).key);
 }
 
-async function makeAll(code: string, fighter: string, hash: string, file: string): Promise<void> {
-  await mkdir(CACHE, { recursive: true });
-  const script = join(CACHE, `${fighter}-${hash}.mjs`);
+/** Names the parts that were made for him last, whatever code made them: good enough while his moves are being worked on. */
+async function lastMade(fighter: string): Promise<string | undefined> {
+  if (!existsSync(KEPT)) return undefined;
+  const names = (await readdir(KEPT)).filter((name) => name.startsWith(`${fighter}-`) && name.endsWith('.parts'));
+  const made = await Promise.all(names.map(async (name) => ({ name, at: (await stat(join(KEPT, name))).mtimeMs })));
+  return made.sort((a, b) => b.at - a.at)[0]?.name;
+}
+
+async function makeAll(code: string, fighter: string, key: string): Promise<void> {
+  await mkdir(KEPT, { recursive: true });
+  const script = join(KEPT, `${fighter}-${key}.mjs`);
   await writeFile(script, code);
   const started = performance.now();
-  const parts = await makeInWorkers(script);
-  // Another server may be baking the same parts: whoever finishes last just puts the same file there again.
+  console.error(`Making the clothes of ${fighter} on ${WORKERS} cores`);
+  const made = await makeInWorkers(script, null, sayHowFar(fighter));
+  const parts = { ...made, ...(await makeInWorkers(script, made, sayHowFar(`${fighter} from afar`))) };
+  const file = join(KEPT, fileOf(fighter, key));
+  // Whoever finds the file has all of it.
   const unfinished = `${file}.${process.pid}`;
-  await writeFile(unfinished, writePack(parts));
+  await writeFile(unfinished, await writeParts(parts));
   await rename(unfinished, file);
-  await forgetOthers(fighter, hash);
-  console.log(`Tailored the clothes of ${fighter} in ${((performance.now() - started) / 1000).toFixed(1)} s; they are kept in node_modules/.cache/pang-v`);
+  await rm(script);
+  console.error(`Tailored the clothes of ${fighter} in ${((performance.now() - started) / 1000).toFixed(1)} s`);
 }
 
-/** Clears out what earlier code made for him: nothing asks for it again, and it takes 50 MB each time. */
-async function forgetOthers(fighter: string, hash: string): Promise<void> {
-  const old = (await readdir(CACHE)).filter((name) => name.startsWith(`${fighter}-`) && !name.includes(hash));
-  await Promise.all(old.map((name) => rm(join(CACHE, name), { force: true })));
-}
+/** Hears of every part that is made how many there are by now, and how many there will be. */
+type HowFar = (made: number, of: number) => void;
+
+/** It goes on for a long time with nothing else to see, so every tenth of the way is said. */
+const sayHowFar = (what: string): HowFar => (made, of) => {
+  const tenths = (count: number) => Math.floor((count / of) * 10);
+  if (tenths(made) > tenths(made - 1)) console.error(`  ${what}: ${tenths(made)}0%`);
+};
 
 /** The drapes take longest, so they go first and never wait behind quick parts. */
 const slowestFirst = (names: readonly string[]) => [...names].sort((a, b) => slowness(b) - slowness(a));
 const slowness = (name: string) => (/^(jacket|trousers|shirt|shorts)/.test(name) ? 1 : 0) + (/^hand/.test(name) ? 2 : 0);
 
-async function makeInWorkers(script: string): Promise<Record<string, unknown>> {
+/** Makes the parts that need no others, or, once those are `made`, the ones that do. */
+async function makeInWorkers(script: string, made: Record<string, unknown> | null, howFar: HowFar): Promise<Record<string, unknown>> {
   const parts: Record<string, unknown> = {};
+  let of = 0;
   let queue: string[] | undefined;
   const run = () => new Promise<void>((resolve, reject) => {
-    const worker = new Worker(script);
+    const worker = new Worker(script, { workerData: made });
     let making: string | undefined;
     worker.on('message', (message: string[] | Uint8Array<ArrayBuffer>) => {
-      if (Array.isArray(message)) queue ??= slowestFirst(message);
-      else parts[making!] = readPack(message.buffer);
+      if (Array.isArray(message)) {
+        queue ??= slowestFirst(message);
+        of = message.length;
+      } else {
+        parts[making!] = readPack(message.buffer);
+        howFar(Object.keys(parts).length, of);
+      }
       making = queue!.shift();
       if (making !== undefined) return worker.postMessage(making);
       void worker.terminate();

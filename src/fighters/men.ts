@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import type { BodyPart } from '../character/body/body-part';
 import { TOWARDS, opposite, type Facing } from '../character/facing';
 import { Figure } from '../character/figure';
@@ -6,7 +6,7 @@ import type { MoveSet } from '../character/motion/move-set';
 import type { Rig } from '../character/rig/rig';
 import type { BodyBone } from '../character/rig/skeleton';
 import { keepApart, nearestApart } from '../character/standing-apart';
-import { Exchange } from '../fight/exchange';
+import { Exchange, REELS_FROM_IT, type Verdict } from '../fight/exchange';
 import type { Zone } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import type { Capsule } from '../geometry/capsule';
@@ -40,6 +40,12 @@ export class Man extends Figure {
     return [this.put + towards * stature * (z + this.ahead), stature * y, -towards * stature * x];
   }
 
+  /** How a bone is turned against another, next to how both are in the bind pose. */
+  bentAt(bone: BodyBone, against: BodyBone): Quaternion {
+    const [one, other] = [bone, against].map((of) => new Quaternion().setFromRotationMatrix(this.rig.carriedBy(of))) as [Quaternion, Quaternion];
+    return other.invert().multiply(one);
+  }
+
   put = 0;
   override takePlace(place: number, facing: Facing): void {
     this.put = place;
@@ -47,8 +53,12 @@ export class Man extends Figure {
   }
 }
 
-export const xiaoPang = new Man('Xiao Pang', createXiaoPangsRig(), XIAO_PANGS, [...XIAO_PANGS_BODY, ...XIAO_PANGS_HEAD]);
-export const no6tna = new Man('No6tna', createNo6tnasRig(standingBody().hands), NO6TNAS, [...NO6TNAS_BODY, ...NO6TNAS_HEAD]);
+/** Two of them who share nothing with any others, as every page has its own. */
+export const bothMen = (): [Man, Man] => [
+  new Man('Xiao Pang', createXiaoPangsRig(), XIAO_PANGS, [...XIAO_PANGS_BODY, ...XIAO_PANGS_HEAD]),
+  new Man('No6tna', createNo6tnasRig(standingBody().hands), NO6TNAS, [...NO6TNAS_BODY, ...NO6TNAS_HEAD]),
+];
+export const [xiaoPang, no6tna] = bothMen();
 /** How near they get to each other, in metres. */
 export const NEAREST = nearestApart(xiaoPang, no6tna);
 
@@ -62,15 +72,25 @@ export function faceOff(one: Man, other: Man, facing: Facing, apart: number): vo
   other.takePlace((TOWARDS[facing] * apart) / 2, opposite(facing));
 }
 
+/** Notes each hit down, and has him reel from it. `look` sees both as it lands. */
+export const noting = (hits: Hit[], look: (hit: Hit) => void = () => {}) => (hit: Hit): Verdict => {
+  hits.push(hit);
+  look(hit);
+  return REELS_FROM_IT;
+};
+
+/** Long enough to have seen every way a man sways, in seconds. */
+export const A_WHILE = 6;
+
 /** What passes between two looks at them, in seconds. */
 export const FRAME = 1 / 60;
 
 /** The two of them so far apart, as they are on the stage. `pass` lets time go by, watched frame by frame. */
-export function standUp(one: Man, other: Man, facing: Facing, apart: number) {
+export function standUp(one: Man, other: Man, facing: Facing, apart: number, look?: (hit: Hit) => void) {
   faceOff(one, other, facing, apart);
   for (const man of [one, other]) man.steer({ walk: null, crouch: false });
   const hits: Hit[] = [];
-  const exchange = new Exchange([one, other], (hit) => hits.push(hit));
+  const exchange = new Exchange([one, other], noting(hits, look));
   const pass = (seconds: number, watch: () => void = () => {}) => {
     for (let i = 0; i < Math.round(seconds / FRAME); i++) {
       keepApart([one, other], { least: NEAREST, most: 3.4, floor: 4 });

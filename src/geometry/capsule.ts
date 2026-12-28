@@ -12,6 +12,9 @@ export interface Capsule {
 /** The same capsule some of the way from where it was to where it is. */
 export const partWay = (was: Capsule, is: Capsule, share: number): Capsule => ({ ...is, from: blend(was.from, is.from, share), to: blend(was.to, is.to, share) });
 
+/** The same capsule, thicker all round by so many metres. */
+export const grown = (capsule: Capsule, by: number): Capsule => ({ ...capsule, fromRadius: capsule.fromRadius + by, toRadius: capsule.toRadius + by });
+
 /** Where two capsules come nearest to each other. */
 export interface Nearness {
   /** Metres of air between them; negative when they overlap. */

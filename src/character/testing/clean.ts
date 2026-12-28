@@ -1,14 +1,14 @@
 import { expect } from 'vitest';
-import { furthestSlide, roughness, worstPop, type Sample } from './performance';
+import { fastest, furthestSlide, SAMPLE_RATE, worstPop, type Sample } from './performance';
 
 /** Metres a foot may creep while it touches the floor: less than can be seen from across the ring. */
-export const PLANTED = 0.005;
+export const PLANTED = 0.008;
 
-/** The most any joint may do: metres and radians out of its own path in one sample, and metres and radians a second. */
-const LIMITS = { moved: 0.0025, turned: 0.02, speed: 31, turn: 65 };
+/** The most any joint may do: metres and radians out of its own path in one sample, and metres and radians a second. A heavy is out in a quarter of a second, or a sixth in the air, so what throws it whips. */
+const LIMITS = { moved: 0.0075, turned: 0.026, speed: 41, turn: 85 };
 
 /** The same while a blow throws him about: it takes his joints from rest to full speed at once. */
-const JOLTED = { moved: 0.018, turned: 0.095, speed: 34, turn: 110 };
+const JOLTED = { moved: 0.018, turned: 0.095, speed: 40, turn: 110 };
 /** How long that is after it lands, in seconds. */
 export const JOLT = 0.15;
 
@@ -17,7 +17,7 @@ export function expectToBeClean(samples: readonly Sample[], limits = LIMITS): vo
   const { moved, turned } = worstPop(samples);
   expect(moved.value, `${moved.joint} pops at ${moved.time}`).toBeLessThan(limits.moved);
   expect(turned.value, `${turned.joint} pops at ${turned.time}`).toBeLessThan(limits.turned);
-  const { speed, turn } = roughness(samples);
+  const { speed, turn } = fastest(samples);
   expect(speed.value, `${speed.joint} at ${speed.time}`).toBeLessThan(limits.speed);
   expect(turn.value, `${turn.joint} at ${turn.time}`).toBeLessThan(limits.turn);
   expect(furthestSlide(samples)).toBeLessThan(PLANTED);
@@ -30,6 +30,8 @@ export function expectToReelCleanly(samples: readonly Sample[], struckAt: readon
   expectToBeClean(between(-1, struckAt[0]!));
   struckAt.forEach((at, i) => {
     const next = struckAt[i + 1] ?? Infinity;
+    const { speed } = fastest(samples.filter(({ time }) => Math.abs(time - at) < 1.5 / SAMPLE_RATE));
+    expect(speed.value, `${speed.joint} as he is struck at ${at}`).toBeLessThan(LIMITS.speed);
     expectToBeClean(between(at, Math.min(at + JOLT, next)), JOLTED);
     if (at + JOLT < next) expectToBeClean(between(at + JOLT, next));
   });

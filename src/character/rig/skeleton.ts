@@ -51,6 +51,9 @@ export type BoneName = BodyBone | FingerBone;
 /** Knuckle, two finger joints and the fingertip, per finger. */
 export type FingerPoints = Record<Finger, readonly [Vec3, Vec3, Vec3, Vec3]>;
 
+/** What each of those hangs from: his hips hang from nothing. */
+export const PARENT_OF: Readonly<Record<BodyBone, BodyBone | null>> = Object.fromEntries(BODY_BONES.map(([name, parent]) => [name, parent])) as Record<BodyBone, BodyBone | null>;
+
 export const BIND_JOINTS = Object.fromEntries(BODY_BONES.map(([name, , joint]) => [name, joint])) as Record<BodyBone, Vec3>;
 
 export const BONE_NAMES: readonly BoneName[] = [

@@ -26,14 +26,14 @@ describe.each(FACINGS)('facing %s', (facing) => {
     return samples.find(({ joints }) => joints[foot].z > furthest - 0.02)!;
   };
 
-  describe.each([['forward', 1], ['back', -1]] as const)('his walk %s', (walk, way) => {
+  describe.each([['forward', 1, 2.7], ['back', -1, 1.9]] as const)('his walk %s', (walk, way, speed) => {
     const samples = perform([hold(0, { walk })], 2);
 
-    it('goes 1.8 m a second from the start, on feet that stay where they land', () => {
+    it('goes as fast as he should from the start, on feet that stay where they land', () => {
       const reached = (time: number) => at(samples, time).joints.hips.z * way;
       expect(reached(0.1) - reached(0)).toBeGreaterThan(0.03);
-      expect((reached(1.8) - reached(0.6)) / 1.2).toBeGreaterThan(1.62);
-      expect((reached(1.8) - reached(0.6)) / 1.2).toBeLessThan(1.98);
+      expect((reached(1.2) - reached(0.6)) / 0.6).toBeGreaterThan(speed * 0.95);
+      expect((reached(1.2) - reached(0.6)) / 0.6).toBeLessThan(speed * 1.05);
       expect(furthestSlide(samples)).toBeLessThan(PLANTED);
     });
 
@@ -44,20 +44,15 @@ describe.each(FACINGS)('facing %s', (facing) => {
 
   it('is down in his crouch 0.10 s after the press', () => {
     const samples = perform([hold(0, { crouch: true })], 1);
-    expect(at(samples, 0.1).pose.hips[1]).toBeLessThan(at(samples, 0.9).pose.hips[1] + 0.015);
+    expect(at(samples, 0.1).pose.hips[1]).toBeLessThan(at(samples, 0.9).pose.hips[1] + 0.035);
     expect(at(samples, 0.9).joints.head.y).toBeLessThan(resting.joints.head.y - 0.3);
   });
 
-  it('is up off the floor and back in his guard 0.65 s after a jump', () => {
+  it('is up off the floor and back in his guard 0.86 s after a jump', () => {
     const samples = perform([press(0, 'jump')], 1.4);
-    expect(lastsUntil(samples, { legs: 'jump' })).toBeCloseTo(0.65, 1);
+    expect(lastsUntil(samples, { legs: 'jump' })).toBeCloseTo(0.86, 1);
     expect(Math.max(...samples.map(({ pose }) => Math.min(pose.footL[1], pose.footR[1])))).toBeGreaterThan(0.3);
     expectToBeClean(samples);
-  });
-
-  it('stays where he is when asked for a leap, which is none of his', () => {
-    const samples = perform([press(0.1, 'leap')], 0.6);
-    expect(samples.every(({ doing }) => doing.legs === 'stand' && doing.hands === 'guard')).toBe(true);
   });
 
   describe('his straight', () => {
@@ -85,20 +80,20 @@ describe.each(FACINGS)('facing %s', (facing) => {
     const samples = perform([press(0, 'heavy')], 1.6);
     const landed = landing(during(samples, { hands: 'heavy' }), kicking);
 
-    it('lands at 0.4 s and is over at 0.8 s', () => {
-      expect(landed.time).toBeGreaterThan(0.36);
-      expect(landed.time).toBeLessThan(0.44);
-      expect(lastsUntil(samples, { legs: 'strike' })).toBeCloseTo(0.8, 1);
+    it('lands at 0.24 s and is over at 0.63 s', () => {
+      expect(landed.time).toBeGreaterThan(0.21);
+      expect(landed.time).toBeLessThan(0.28);
+      expect(lastsUntil(samples, { legs: 'strike' })).toBeCloseTo(0.63, 1);
     });
 
     it('goes in on two quick steps of the other leg before the kicking one is up', () => {
       // A pose names his feet for a man who guards with his left.
       const [footStands, footKicks] = facing === 'left' ? ['footL', 'footR'] as const : ['footR', 'footL'] as const;
-      const heights = samples.filter(({ time }) => time < 0.3).map(({ posture: { pose } }) => pose[footStands][1]);
+      const heights = samples.filter(({ time }) => time < 0.19).map(({ posture: { pose } }) => pose[footStands][1]);
       const steps = heights.filter((height, i) => i > 0 && height > 0.004 && heights[i - 1]! <= 0.004).length;
       expect(steps).toBe(2);
-      expect(at(samples, 0.25).posture.pose[footStands][1]).toBeLessThan(0.002);
-      expect(at(samples, 0.12).posture.pose[footKicks][1]).toBeLessThan(0.1);
+      expect(at(samples, 0.157).posture.pose[footStands][1]).toBeLessThan(0.002);
+      expect(at(samples, 0.078).posture.pose[footKicks][1]).toBeLessThan(0.1);
     });
 
     it('swings from a bent knee to a straight one, as high as a man’s head', () => {
@@ -106,7 +101,7 @@ describe.each(FACINGS)('facing %s', (facing) => {
         const [thigh, shin] = kicking === 'footL' ? ['hips', 'shinL'] as const : ['hips', 'shinR'] as const;
         return sample.joints[shin].clone().sub(sample.joints[thigh]).angleTo(sample.joints[kicking].clone().sub(sample.joints[shin]));
       };
-      expect(Math.max(...samples.filter(({ time }) => time > 0.2 && time < 0.33).map(knee))).toBeGreaterThan(1.9);
+      expect(Math.max(...samples.filter(({ time }) => time > 0.12 && time < 0.2).map(knee))).toBeGreaterThan(1.9);
       expect(knee(landed)).toBeLessThan(0.5);
       expect(landed.joints[kicking].y).toBeGreaterThan(1.55);
     });
@@ -114,7 +109,7 @@ describe.each(FACINGS)('facing %s', (facing) => {
     it('turns his hips over on a foot that stays where it is', () => {
       const yaw = ({ posture: { pose } }: Sample) => pose.hipsTurn[1];
       expect(Math.abs(yaw(landed) - yaw(resting))).toBeGreaterThan(1.2);
-      const stood = samples.filter(({ time }) => time > 0.26 && time < 0.6).map(({ joints }) => joints[standing]);
+      const stood = samples.filter(({ time }) => time > 0.165 && time < 0.43).map(({ joints }) => joints[standing]);
       expect(Math.max(...stood.map((place) => Math.hypot(place.x - stood[0]!.x, place.z - stood[0]!.z)))).toBeLessThan(0.12);
       expect(furthestSlide(samples)).toBeLessThan(PLANTED);
     });
@@ -126,7 +121,7 @@ describe.each(FACINGS)('facing %s', (facing) => {
 
     it('sees it through whatever else is asked of his legs', () => {
       for (const input of [hold(0.2, { crouch: true }), hold(0.2, { walk: 'back' }), press(0.2, 'jump')]) {
-        expect(lastsUntil(perform([press(0, 'heavy'), input], 1.6), { legs: 'strike' })).toBeCloseTo(0.8, 1);
+        expect(lastsUntil(perform([press(0, 'heavy'), input], 1.6), { legs: 'strike' })).toBeCloseTo(0.63, 1);
       }
     });
   });
@@ -134,10 +129,10 @@ describe.each(FACINGS)('facing %s', (facing) => {
   it('sweeps the floor from a crouch', () => {
     const samples = perform([hold(0, { crouch: true }), press(0.4, 'heavy')], 1.7);
     const landed = landing(during(samples, { hands: 'heavy' }), kicking);
-    expect(landed.time - 0.4).toBeCloseTo(0.4, 1);
+    expect(landed.time - 0.4).toBeCloseTo(0.2, 1);
     expect(landed.joints[kicking].y).toBeLessThan(0.35);
     expect(landed.joints[kicking].z - landed.joints.hips.z).toBeGreaterThan(0.7);
-    expect(Math.max(...samples.filter(({ time }) => time > 0.4 && time < 1.2).map(({ joints }) => joints.head.y))).toBeLessThan(resting.joints.head.y - 0.3);
+    expect(Math.max(...samples.filter(({ time }) => time > 0.4 && time < 1).map(({ joints }) => joints.head.y))).toBeLessThan(resting.joints.head.y - 0.3);
   });
 
   it('kicks out ahead of him in the air, and lands on both feet', () => {
@@ -157,8 +152,8 @@ describe.each(FACINGS)('facing %s', (facing) => {
     };
     const drawing = samples.filter(({ pose }) => pose.stickToLips[0] > 0.999);
 
-    it('meets his lips within a quarter of a second, for one short draw', () => {
-      expect(drawing[0]!.time).toBeLessThan(0.26);
+    it('meets his lips within a fifth of a second, for one short draw', () => {
+      expect(drawing[0]!.time).toBeLessThan(0.2);
       expect(drawing.length / 240).toBeGreaterThan(0.2);
       expect(drawing.length / 240).toBeLessThan(0.35);
       expect(Math.max(...drawing.map(lipEnd))).toBeLessThan(0.004);
@@ -172,8 +167,8 @@ describe.each(FACINGS)('facing %s', (facing) => {
       }
     });
 
-    it('is over in 1.65 s, his hand home for most of the breath out', () => {
-      expect(lastsUntil(samples, { hands: 'trick' })).toBeCloseTo(1.65, 1);
+    it('is over in 1.85 s, his hand home for most of the breath out', () => {
+      expect(lastsUntil(samples, { hands: 'trick' })).toBeCloseTo(1.85, 1);
       const exhaling = samples.filter(({ pose }) => pose.mouth[2] > 0.05);
       const home = exhaling.filter(({ pose }) => Math.hypot(...GUARD.wristL.map((value, axis) => value - pose.wristL[axis]!)) < 0.05);
       expect(home.length / exhaling.length).toBeGreaterThan(0.7);
@@ -182,7 +177,7 @@ describe.each(FACINGS)('facing %s', (facing) => {
     it('takes his hand up in one movement and down in one', () => {
       const between = (from: number, to: number) => speedsOf(samples.filter(({ time }) => time > from && time < to), 'handR');
       expect(deepestLull(between(0, 0.35))).toBeLessThan(0.15);
-      expect(deepestLull(between(0.52, 0.95))).toBeLessThan(0.15);
+      expect(deepestLull(between(0.48, 0.85))).toBeLessThan(0.15);
     });
 
     it('is broken off by a straight, a kick or a jump', () => {

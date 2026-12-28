@@ -3,13 +3,13 @@ export interface PartGeometry {
   positions: Float32Array;
   normals: Float32Array;
   indices: Uint32Array;
+  /** The same part in fewer triangles, for when it is too far off to tell. */
+  coarseIndices?: Uint32Array;
   /** Extra per-vertex shader inputs, by attribute name. */
   extras: Record<string, { array: Float32Array; size: number }>;
 }
 
 export interface SkinnedPart extends PartGeometry {
-  /** The same part in fewer triangles, for when it is too far off to tell. */
-  coarseIndices?: Uint32Array;
   skinIndices: Uint16Array;
   skinWeights: Float32Array;
   /** Bind-space offsets for each further pose the part was shaped in. */

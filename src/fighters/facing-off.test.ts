@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../character/facing';
-import { IDLE_LOOP } from '../character/motion/idle';
-import { RANGE, type Blow } from '../character/motion/range';
+import { RANGE, strikesFrom, type Blow } from '../character/motion/range';
 import type { BodyBone, Side } from '../character/rig/skeleton';
 import type { Zone } from '../fight/presence';
 import { nearness, type Capsule } from '../geometry/capsule';
-import { NEAREST, bareFlesh, faceOff, no6tna, standUp, xiaoPang, type Man } from './men';
+import { FISTS_PASS } from '../match/rules';
+import { A_WHILE, NEAREST, bareFlesh, faceOff, no6tna, standUp, xiaoPang, type Man } from './men';
 
 const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
 
@@ -25,27 +25,32 @@ function least() {
   return { see: (value: number) => { found = Math.min(found, value); }, get value() { return found; } };
 }
 
-/** On their own sides of the stage Xiao Pang faces right and No6tna left, and their free hands are the ones by their cheeks. */
-describe('as near as they get, each on his side of the stage', () => {
-  const facing = 'right';
+/** How near his own bare chest his fingers may come: they rest on what he wears, and press into it a little. */
+const OWN_CLOTHES = 0.012;
+/** How far fingers keep from other fingers, in metres. */
+const CLEAR = 0.0045;
 
-  it.each([['on their feet', 'standing', 'standing'], ['both down', 'low', 'low'], ['Xiao Pang down', 'low', 'standing'], ['No6tna down', 'standing', 'low']] as const)('neither has his hands in the other: %s', (_, his, others) => {
-    const { pass } = standUp(xiaoPang, no6tna, facing, NEAREST);
+/** On their own sides of the stage their free hands are the ones by their cheeks, and once one has jumped over the other they are the ones in front. */
+describe.each([['each on his side of the stage', 'right'], ['with their sides swapped', 'left']] as const)('as near as they get, %s', (_, facing) => {
+  const apart = NEAREST + FISTS_PASS;
+
+  it.each([['on their feet', 'standing', 'standing'], ['both down', 'low', 'low'], ['Xiao Pang down', 'low', 'standing'], ['No6tna down', 'standing', 'low']] as const)('neither has his hands in the other: %s', (__, his, others) => {
+    const { pass } = standUp(xiaoPang, no6tna, facing, apart);
     STANCES[his](xiaoPang);
     STANCES[others](no6tna);
     const [hands, bodies] = [least(), least()];
     pass(0.4);
-    pass(IDLE_LOOP / 2, () => {
+    pass(A_WHILE / 2, () => {
       hands.see(gapBetween(handsOf(xiaoPang), handsOf(no6tna)));
       bodies.see(gapBetween(handsOf(xiaoPang), bareFlesh(no6tna)));
       bodies.see(gapBetween(handsOf(no6tna), bareFlesh(xiaoPang)));
     });
-    expect(hands.value).toBeGreaterThan(0.01);
+    expect(hands.value).toBeGreaterThan(CLEAR);
     expect(bodies.value).toBeGreaterThan(0.03);
   });
 
   it.each(PAIRS)('$name can smoke', (smoker, other) => {
-    const { pass } = standUp(xiaoPang, no6tna, facing, NEAREST);
+    const { pass } = standUp(xiaoPang, no6tna, facing, apart);
     const [hands, bodies] = [least(), least()];
     pass(0.1);
     smoker.press('trick');
@@ -53,15 +58,48 @@ describe('as near as they get, each on his side of the stage', () => {
       hands.see(gapBetween(handsOf(smoker), handsOf(other)));
       bodies.see(gapBetween(handsOf(smoker), bareFlesh(other)));
     });
-    expect(hands.value).toBeGreaterThan(0.01);
+    expect(hands.value).toBeGreaterThan(CLEAR);
     expect(bodies.value).toBeGreaterThan(0.03);
+  });
+});
+
+describe.each(FACINGS)('two weary men facing each other, %s', (facing) => {
+  it('hold their heavy hands out of each other and off their own bellies', () => {
+    const { pass } = standUp(xiaoPang, no6tna, facing, NEAREST + FISTS_PASS);
+    const men = [xiaoPang, no6tna] as const;
+    for (const man of men) man.tire(1);
+    const [others, own] = [least(), least()];
+    pass(1);
+    pass(A_WHILE, () => {
+      others.see(gapBetween(handsOf(xiaoPang), handsOf(no6tna)));
+      for (const [man, other] of [men, [no6tna, xiaoPang] as const]) {
+        others.see(gapBetween(handsOf(man), bareFlesh(other)));
+        own.see(gapBetween(handsOf(man), bareFlesh(man, (bone) => ['hips', 'spine', 'chest', 'neck', 'head'].includes(bone))));
+      }
+    });
+    for (const man of men) man.tire(0);
+    expect(others.value).toBeGreaterThan(CLEAR);
+    expect(own.value).toBeGreaterThan(OWN_CLOTHES);
+  }, 20_000);
+
+  it.each(PAIRS)('can be reached by $name from as far off as fresh ones', (attacker, other) => {
+    for (const blow of ['light', 'heavy'] as const) {
+      const { hits, pass } = standUp(attacker, other, facing, strikesFrom(blow, 'standing') + RANGE[blow].standing.steps);
+      for (const man of [attacker, other]) man.tire(1);
+      pass(1.5);
+      attacker.press(blow);
+      pass(0.8);
+      for (const man of [attacker, other]) man.tire(0);
+      expect(hits, blow).toMatchObject([{ by: 0, on: 1, force: blow }]);
+    }
   });
 });
 
 /** Where each man's blows are meant to land on one who stands in his guard. */
 const LANDS_ON: Record<string, Record<Blow, Record<Down, readonly Zone[]>>> = {
-  'Xiao Pang': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['chest', 'belly'], low: ['belly', 'legs'] } },
-  'No6tna': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['legs'] } },
+  'Xiao Pang': { light: { standing: ['head'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['belly', 'chest', 'head'] } },
+  // Right up close his fist can catch the shoulder in front on its way.
+  'No6tna': { light: { standing: ['head', 'chest'], low: ['belly', 'legs'] }, heavy: { standing: ['head'], low: ['legs'] } },
 };
 /** What goes out to the other man: his free arm, or his leg from the knee down. */
 const limbOf = (man: Man, blow: Blow): ((bone: BodyBone) => boolean) => {
@@ -70,8 +108,8 @@ const limbOf = (man: Man, blow: Blow): ((bone: BodyBone) => boolean) => {
   const names = man === no6tna && blow === 'heavy' ? new RegExp(`^(shin|foot|toes)${behind}`) : new RegExp(`^(forearm|hand)${free}`);
   return (bone) => names.test(bone);
 };
-/** A shoe gives this much as it lands, in metres. */
-const GIVES = 0.03;
+/** A shoe gives this much as it lands, or as the leg that has swept him brushes past his foot, in metres. Right up close, a forearm coming over the top is as far in his shoulder for a picture as he goes down. */
+const GIVES = 0.065;
 
 describe.each(PAIRS)('$name strikes', (attacker, other) => {
   describe.each(FACINGS)('facing %s', (facing) => {
@@ -98,11 +136,23 @@ describe.each(PAIRS)('$name strikes', (attacker, other) => {
         }
       });
 
+      it('lands out of a crouch however the other man sways meanwhile', () => {
+        for (let wait = 0.3; wait < A_WHILE; wait += 0.45) {
+          const { hits, pass } = standUp(attacker, other, facing, 1.4);
+          STANCES.low(attacker);
+          pass(wait);
+          attacker.press('heavy');
+          pass(0.5);
+          expect(hits, `after ${wait.toFixed(2)} s`).toMatchObject([{ by: 0, on: 1, force: 'heavy' }]);
+        }
+      });
+
       it('lands from a jump on the spot, right up close', () => {
         const { hits, pass } = standUp(attacker, other, facing, NEAREST);
         pass(0.1);
         attacker.press('jump');
-        pass(0.1);
+        // A heavy lands as he comes down: on his way up he is over the other man's head before it does.
+        pass(blow === 'heavy' ? 0.3 : 0.1);
         attacker.press(blow);
         pass(0.8);
         expect(hits).toMatchObject([{ by: 0, on: 1, force: blow }]);

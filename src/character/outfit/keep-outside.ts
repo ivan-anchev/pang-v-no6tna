@@ -1,5 +1,5 @@
 import type { Matrix4 } from 'three';
-import type { BodyPart } from '../body/body-part';
+import type { FleshPart } from '../body/body-part';
 import { posed, type PosedPart } from '../body/posed';
 import { pushes } from './contact';
 
@@ -10,7 +10,7 @@ import { pushes } from './contact';
 const CLEARANCE = { skin: 0.001, shoe: 0.012 };
 
 /** Puts cloth back out where it has come nearer to his skin than it was `before`, which pressing it does over a heel or a raised knee. */
-export function keepOutside(positions: Float32Array, before: Float32Array, limbs: Uint8Array, body: readonly BodyPart[], matrices: readonly Matrix4[]): Float32Array {
+export function keepOutside(positions: Float32Array, before: Float32Array, limbs: Uint8Array, body: readonly FleshPart[], matrices: readonly Matrix4[]): Float32Array {
   const parts = posed(body, matrices);
   const kept = positions.slice();
   limbs.forEach((limb, v) => {

@@ -2,22 +2,21 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACINGS, TOWARDS, type Facing } from '../character/facing';
 import { AT_REST, type Moment } from '../character/motion/animator';
-import { IDLE_LOOP } from '../character/motion/idle';
-import { RANGE } from '../character/motion/range';
+import { RANGE, type Blow } from '../character/motion/range';
 import { FINGERS, PHALANGES, type BoneName, type Side } from '../character/rig/skeleton';
-import { Exchange, FREEZE, type Combatant } from '../fight/exchange';
+import { Exchange, REELS_FROM_IT, type Combatant } from '../fight/exchange';
 import type { Force, Zone } from '../fight/presence';
 import type { Hit } from '../fight/referee';
 import { nearness, type Capsule } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
-import { NEAREST, bareFlesh, faceOff, no6tna, xiaoPang, zoneOf, type Man } from './men';
+import { A_WHILE, NEAREST, bareFlesh, faceOff, no6tna, noting, xiaoPang, zoneOf, type Man } from './men';
 
 const PAIRS = [[xiaoPang, no6tna], [no6tna, xiaoPang]] as const;
 
 const FRAME = 1 / 60;
 
 /** Someone held at one moment, whom nothing moves. */
-const holding = (man: Man): Combatant => ({ get presence() { return man.presence; }, advance() {}, takeBack() {}, land() {}, take() {} });
+const holding = (man: Man): Combatant => ({ get presence() { return man.presence; }, isStriking: false, advance() {}, takeBack() {}, stopAt() {}, hold() {}, land() {}, take() {} });
 
 const ATTACKS = {
   standing: () => {},
@@ -29,7 +28,7 @@ const WAITS: Record<keyof typeof ATTACKS, number> = { standing: 0.05, crouched: 
 const VICTIMS = { standing: AT_REST, crouching: { ...AT_REST, legs: 'crouch', legsTime: 0.5 }, airborne: { ...AT_REST, legs: 'jump', legsTime: 0.3 } } satisfies Record<string, Moment>;
 
 /** What he strikes with: thin points inside his real fingers and wrist, or his bare shin and points inside his shoe. */
-function tips(man: Man, force: Force): Capsule[] {
+function tips(man: Man, force: Blow): Capsule[] {
   const free: Side = man.rig.guards === 'L' ? 'R' : 'L';
   const point = (at: Vector3, radius: number): Capsule => {
     const place = man.fromHisSpace(at);
@@ -49,7 +48,7 @@ function tips(man: Man, force: Force): Capsule[] {
 const gapBetween = (points: readonly Capsule[], flesh: readonly Capsule[]) => Math.min(...points.flatMap((point) => flesh.map((part) => nearness(point, part).apart)));
 
 /** Throws one attack at a man held still. Says what landed, and how near his bare fist or shoe came, in all and as it went out. */
-function strike(attacker: Man, other: Man, facing: Facing, from: keyof typeof ATTACKS, force: Force, victim: Moment, apart: number, framesPerSecond = 60) {
+function strike(attacker: Man, other: Man, facing: Facing, from: keyof typeof ATTACKS, force: Blow, victim: Moment, apart: number, framesPerSecond = 60) {
   faceOff(attacker, other, facing, apart);
   other.seek(victim);
   const flesh = bareFlesh(other);
@@ -60,6 +59,7 @@ function strike(attacker: Man, other: Man, facing: Facing, from: keyof typeof AT
     hits.push(hit);
     gap = Math.min(gap, gapBetween(tips(attacker, force), flesh));
     zonesThen.push(...nearestZones(tips(attacker, force), other));
+    return REELS_FROM_IT;
   });
   const frames = (seconds: number, watch = () => {}) => {
     for (let i = 0; i < Math.round(seconds * framesPerSecond); i++) {
@@ -93,8 +93,8 @@ function nearestZones(points: readonly Capsule[], man: Man): Zone[] {
   return [...new Set(flesh.filter(({ gap }) => gap < least + 0.04).map(({ zone }) => zone))];
 }
 
-/** Air between bare skin and a bare fist that nobody would call a hit, in metres. Clothes and a shoe's sole fill a third of it. */
-const VISIBLE_AIR = 0.032;
+/** Air between bare skin and a bare fist that nobody would call a hit, in metres. Clothes and a shoe's sole fill a third of it, and a quick punch he brings the rest of the way as it lands. */
+const VISIBLE_AIR = { light: 0.065, heavy: 0.033 };
 /** A blow this deep into him can't be missed, in metres. */
 const TOUCHES = 0.005;
 const DISTANCES = Array.from({ length: 9 }, (_, i) => 0.85 + i * 0.14);
@@ -106,7 +106,7 @@ describe.each(PAIRS)('$name strikes', (attacker, other) => {
         for (const apart of DISTANCES) {
           const { hits, gap, gapOut, zonesThen } = strike(attacker, other, facing, from, force, VICTIMS[victim], apart);
           const where = `${apart.toFixed(2)} m apart, ${gap.toFixed(3)} m of air`;
-          if (gap > VISIBLE_AIR) expect(hits, where).toEqual([]);
+          if (gap > VISIBLE_AIR[force]) expect(hits, where).toEqual([]);
           // Nearer than that they never stand, and a kick may start out inside him.
           if (gapOut < -TOUCHES && apart > NEAREST) expect(hits.length, where).toBe(1);
           expect(hits.length, where).toBeLessThanOrEqual(1);
@@ -121,10 +121,10 @@ describe.each(PAIRS)('$name strikes', (attacker, other) => {
 
 describe.each(PAIRS)('$name, up close', (attacker, other) => {
   it.each(FACINGS.flatMap((facing) => (['standing', 'crouched'] as const).map((from) => [facing, from] as const)))('lands a quick punch whenever he throws it, however the two of them sway: facing %s, %s', (facing, from) => {
-    for (let waits = 0; waits < IDLE_LOOP; waits += 0.6) {
+    for (let waits = 0; waits < A_WHILE; waits += 0.6) {
       faceOff(attacker, other, facing, NEAREST);
       const hits: Hit[] = [];
-      const exchange = new Exchange([attacker, other], (hit) => hits.push(hit));
+      const exchange = new Exchange([attacker, other], noting(hits));
       const pass = (seconds: number) => { for (let t = 0; t < seconds; t += FRAME) exchange.advance(FRAME); };
       pass(waits);
       ATTACKS[from](attacker);
@@ -139,7 +139,7 @@ describe.each(PAIRS)('$name, up close', (attacker, other) => {
 
 describe.each(PAIRS)('$name is struck by the other', (striker, man) => {
   void striker;
-  const blow = (zone: Zone, force: Force, way: Vec3): Hit => ({ by: 0, on: 1, zone, force, way, at: [0, 0, 0] });
+  const blow = (zone: Zone, force: Force, way: Vec3): Hit => ({ by: 0, on: 1, zone, force, height: 'high', way, at: [0, 0, 0] });
   /** Which way his nose points on the stage. */
   const nose = (who: Man) => {
     const [from, to] = [who.onStage('head', [0, 1.7, 0]), who.onStage('head', [0, 1.7, 0.1])];
@@ -150,7 +150,7 @@ describe.each(PAIRS)('$name is struck by the other', (striker, man) => {
     const ahead = TOWARDS[facing];
     const after = (way: Vec3) => {
       man.takePlace(0, facing);
-      man.take(blow('head', 'heavy', way));
+      man.take(blow('head', 'heavy', way), REELS_FROM_IT);
       man.advance(0.06);
       return nose(man);
     };
@@ -168,7 +168,7 @@ describe.each(PAIRS)('$name is struck by the other', (striker, man) => {
       man.steer({ walk: null, crouch });
       man.advance(0.4);
       const before = man.doing;
-      man.take(blow(zone, force, [-1, 0, 0]));
+      man.take(blow(zone, force, [-1, 0, 0]), REELS_FROM_IT);
       let lasts = 0;
       for (; man.doing.legs === 'reel'; lasts += 1 / 240) man.advance(1 / 240);
       const after = man.doing;
@@ -182,7 +182,7 @@ describe.each(PAIRS)('$name is struck by the other', (striker, man) => {
     const thrown = (room: number) => {
       man.takePlace(0, 'right');
       man.keepWithin(-room, 4);
-      man.take(blow('head', force, [-1, 0, 0]));
+      man.take(blow('head', force, [-1, 0, 0]), REELS_FROM_IT);
       for (let i = 0; i < 60; i++) man.advance(FRAME);
       return -man.place;
     };
@@ -195,7 +195,7 @@ describe.each(PAIRS)('$name is struck by the other', (striker, man) => {
     man.takePlace(0, 'left');
     man.press(press);
     man.advance(after);
-    man.take(blow('head', 'light', [1, 0, 0]));
+    man.take(blow('head', 'light', [1, 0, 0]), REELS_FROM_IT);
     expect(man.doing).toEqual({ legs: 'reel', hands: 'reel' });
     expect(man.presence.strike).toBeNull();
   });
@@ -204,7 +204,7 @@ describe.each(PAIRS)('$name is struck by the other', (striker, man) => {
 it('throws No6tna, who is lighter, further than Xiao Pang', () => {
   const thrown = (man: Man, zone: Zone, force: Force) => {
     man.takePlace(0, 'right');
-    man.take({ by: 0, on: 1, zone, force, way: [-1, 0, 0], at: [0, 0, 0] });
+    man.take({ by: 0, on: 1, zone, force, height: 'high', way: [-1, 0, 0], at: [0, 0, 0] }, REELS_FROM_IT);
     for (let i = 0; i < 60; i++) man.advance(FRAME);
     return -man.place;
   };
@@ -216,13 +216,13 @@ describe.each(FACINGS)('a kick to the other man, going %s', (facing) => {
     const { onTheSpot, steps } = RANGE.heavy.standing;
     faceOff(no6tna, xiaoPang, facing, onTheSpot + steps - 0.05);
     const hits: Hit[] = [];
-    const exchange = new Exchange([no6tna, xiaoPang], (hit) => hits.push(hit));
+    const exchange = new Exchange([no6tna, xiaoPang], noting(hits));
     no6tna.press('heavy');
     let moved = 0;
     const seconds = 1.6;
     for (let i = 0; i < seconds * 60; i++) moved += exchange.advance(FRAME);
     expect(hits).toMatchObject([{ by: 0, on: 1, force: 'heavy' }]);
-    expect(seconds - moved).toBeCloseTo(FREEZE.heavy, 5);
+    expect(seconds - moved).toBeCloseTo(REELS_FROM_IT.held, 5);
     expect(Math.abs(no6tna.place - xiaoPang.place)).toBeGreaterThan(NEAREST);
     expect(xiaoPang.doing).toEqual({ legs: 'stand', hands: 'guard' });
   });

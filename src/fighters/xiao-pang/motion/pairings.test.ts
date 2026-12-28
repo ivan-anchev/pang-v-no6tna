@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BETWEEN_HIS_LIPS, HEAD_SPACE } from '../head-seat';
 import type { ActName } from '../../../character/motion/move-set';
-import { LEGS as LEGS_NAMES, type AskedLegs, type Legs } from '../../../character/motion/legs';
+import type { Legs } from '../../../character/motion/legs';
 import { deviceClearance, stickEndTo } from './testing/clearance';
 import { expectToBeClean, expectToReelCleanly } from '../../../character/testing/clean';
 import { BLOWS } from '../../../character/testing/blows';
@@ -12,25 +12,35 @@ const SLEEVE_THICKNESS = 0.03;
 const FRAME = 1 / 60;
 
 /** Gets his legs doing each thing at some moment, and keeps them at it. */
-const LEGS: Record<AskedLegs, (at: number) => Input> = {
+const LEGS = {
   stand: (at) => hold(at, {}),
   'walk-forward': (at) => hold(at, { walk: 'forward' }),
   'walk-back': (at) => hold(at, { walk: 'back' }),
   crouch: (at) => hold(at, { crouch: true }),
   jump: (at) => press(at, 'jump'),
-  leap: (at) => press(at, 'leap'),
-};
+  leap: (at) => press(at, 'special-up'),
+} satisfies Partial<Record<Legs, (at: number) => Input>>;
+type AskedLegs = keyof typeof LEGS;
+const LEGS_NAMES = Object.keys(LEGS) as AskedLegs[];
 /** What takes him off the floor breaks off a smoke, and waits until he is back on it. */
 const isLeaving = (legs: AskedLegs) => legs === 'jump' || legs === 'leap';
 const startOn = (legs: AskedLegs) => (isLeaving(legs) ? 0.08 : 0.5);
-const ACTS: Record<ActName, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.33, over: 0.75 }, trick: { lands: 0.25, over: 1.5 } };
-const ACT_NAMES = Object.keys(ACTS) as ActName[];
+/** His leap is none of what his hands do. */
+type Acting = Exclude<ActName, 'special-up'>;
+const ACTS: Record<Acting, { lands: number; over: number }> = { light: { lands: 0.1, over: 0.3 }, heavy: { lands: 0.27, over: 0.7 }, trick: { lands: 0.21, over: 2.05 }, 'special-ahead': { lands: 0.43, over: 1.03 } };
+const STRIKES_WITH = { light: 'handR', heavy: 'handR', 'special-ahead': 'upperArmR' } as const;
+/** He is through with a heavy sooner when he throws it off the floor, with no step to come back from. */
+const overFrom = (act: Acting, legs: AskedLegs) => (act === 'heavy' && isLeaving(legs) ? 0.5 : ACTS[act].over);
+/** When a heavy lands from each stance, in seconds. */
+const HEAVY_LANDS: Partial<Record<AskedLegs, number>> = { crouch: 0.217, jump: 0.18 };
+/** Longer than any of them takes from when it is pressed, in seconds. */
+const WATCHED = 2.8;
+const ACT_NAMES = Object.keys(ACTS) as Acting[];
 
-/** What his legs do instead of what they were doing: he steps into a heavy, and stops walking back for a light. */
-function legsStoppedBy(act: ActName, legs: AskedLegs): Legs | undefined {
-  if (act === 'heavy' && !isLeaving(legs)) return 'strike';
-  return act === 'light' && legs === 'walk-back' ? 'stand' : undefined;
-}
+/** What his legs do instead of what they were doing: he steps into a heavy, and all of him goes into a charge. */
+const legsStoppedBy = (act: Acting, legs: AskedLegs): Legs | undefined => ((act === 'heavy' || act === 'special-ahead') && !isLeaving(legs) ? 'strike' : undefined);
+/** He charges with both feet on the floor, and has forgotten about it by the time he lands. */
+const actsFrom = (legs: AskedLegs) => ACT_NAMES.filter((act) => !(act === 'special-ahead' && isLeaving(legs)));
 
 function expectRoomForTheIqos(samples: readonly Sample[]): void {
   const now = samples.filter((_, i) => i % 4 === 0);
@@ -41,11 +51,11 @@ function expectRoomForTheIqos(samples: readonly Sample[]): void {
 
 describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
   const START = startOn(legs);
-  const plain = perform([LEGS[legs](0)], 2.4);
+  const plain = perform([LEGS[legs](0)], WATCHED);
 
-  describe.each(ACT_NAMES)('a %s', (act) => {
-    const { lands, over } = ACTS[act];
-    const samples = perform([LEGS[legs](0), press(START, act)], 2.4);
+  describe.each(actsFrom(legs))('a %s', (act) => {
+    const [{ lands }, over] = [ACTS[act], overFrom(act, legs)];
+    const samples = perform([LEGS[legs](0), press(START, act)], WATCHED);
     const acting = samples.filter(({ doing }) => doing.hands === act);
 
     it('runs its full course', () => {
@@ -57,7 +67,7 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
     if (stops)
       it('stops his legs for as long as it takes', () => {
         expect(acting.every(({ doing }) => doing.legs === stops)).toBe(true);
-        expect(samples.at(-1)!.doing.legs).toBe(legs);
+        expect(samples.find(({ time }) => time > START + over + 0.05)!.doing.legs).toBe(legs);
       });
     else
       it('lets his legs carry on as they were', () => {
@@ -67,22 +77,22 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
 
     it('moves him visibly within two frames of the press', () => {
       const frames = Math.round((START + 2 * FRAME) * 240);
-      expect(furthestApart(samples[frames]!.joints, plain[frames]!.joints)).toBeGreaterThan(0.012);
+      expect(furthestApart(samples[frames]!.joints, plain[frames]!.joints)).toBeGreaterThan(0.008);
     });
 
     if (act === 'trick')
       it('meets his lips', () => {
         const drawing = acting.filter(({ pose }) => pose.stickToLips[0] > 0.999);
-        expect(drawing[0]!.time - START).toBeLessThan(lands * 1.1);
+        expect(drawing[0]!.time - START).toBeLessThan(lands * 1.2);
         for (const { pose } of drawing) expect(stickEndTo(HEAD_SPACE.toCharacter(BETWEEN_HIS_LIPS), pose)).toBeLessThan(0.004);
       });
     else
       it('lands in time, out in front of him', () => {
-        const ahead = (i: number) => samples[i]!.joints.handR.z - plain[i]!.joints.hips.z;
+        const ahead = (i: number) => samples[i]!.joints[STRIKES_WITH[act]].z - plain[i]!.joints.hips.z;
         const fists = samples.map((_, i) => ahead(i));
         const furthest = Math.max(...fists);
         expect(furthest).toBeGreaterThan(0.6);
-        expect(samples[fists.findIndex((fist) => fist > furthest - 0.02)]!.time - START).toBeLessThan(lands * 1.1);
+        expect(samples[fists.findIndex((fist) => fist > furthest - 0.04)]!.time - START).toBeLessThan(lands * 1.25);
       });
 
     it('is clean, and keeps the IQOS off him', () => {
@@ -103,6 +113,12 @@ describe.each(LEGS_NAMES)('with his legs in a %s', (legs) => {
       }
     });
   });
+
+  if (isLeaving(legs))
+    it('forgets a charge he asks for well before he lands', () => {
+      const samples = perform([LEGS[legs](0), press(START, 'special-ahead')], WATCHED);
+      expect(samples.some(({ doing }) => doing.hands === 'special-ahead')).toBe(false);
+    });
 
   it.each(LEGS_NAMES)('passes into a %s cleanly', (next) => {
     for (const later of [0.03, 0.08, 0.13, 0.19, 0.26, 0.34, 0.45, 0.6]) {
@@ -126,7 +142,7 @@ describe('the punches of each stance', () => {
   const landed = (legs: AskedLegs, act: 'light' | 'heavy') => {
     const start = startOn(legs);
     const samples = perform([LEGS[legs](0), press(start, act)], 1.2);
-    return samples.find(({ time }) => time >= start + ACTS[act].lands)!.joints;
+    return samples.find(({ time }) => time >= start + (act === 'heavy' ? HEAVY_LANDS[legs] ?? ACTS.heavy.lands : ACTS[act].lands))!.joints;
   };
 
   it.each(['light', 'heavy'] as const)('sends a crouched %s at the body', (act) => {

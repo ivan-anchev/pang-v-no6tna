@@ -1,0 +1,46 @@
+{
+ "title": {
+  "from": 0.1,
+  "to": 56.79,
+  "layers": [
+   "whole"
+  ],
+  "title": "Uskudara Gideriken",
+  "author": "Turku, Nomads of the Silk Road",
+  "album": "Alleys of Istanbul",
+  "licence": "CC BY 4.0",
+  "terms": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://freemusicarchive.org/music/Turku_Nomads_of_the_Silk_Road/Alleys_of_Istanbul/01_-Uskudara_Gideriken/",
+  "changes": "Cut to a loop."
+ },
+ "fight": {
+  "from": 0.1,
+  "to": 40.024,
+  "layers": [
+   "beat",
+   "tune"
+  ],
+  "title": "Octopussy",
+  "author": "Juanitos",
+  "album": "Exotica",
+  "licence": "CC BY 2.0 FR",
+  "terms": "https://creativecommons.org/licenses/by/2.0/fr/",
+  "source": "https://freemusicarchive.org/music/Juanitos/Exotica/juanitos_-_01_-_octopussy/",
+  "changes": "Cut to a loop, and taken apart into its beat and its tune."
+ },
+ "match-point": {
+  "from": 0.1,
+  "to": 45.035,
+  "layers": [
+   "beat",
+   "tune"
+  ],
+  "title": "Octopussy",
+  "author": "Juanitos",
+  "album": "Exotica",
+  "licence": "CC BY 2.0 FR",
+  "terms": "https://creativecommons.org/licenses/by/2.0/fr/",
+  "source": "https://freemusicarchive.org/music/Juanitos/Exotica/juanitos_-_01_-_octopussy/",
+  "changes": "Cut to a loop, and taken apart into its beat and its tune."
+ }
+}

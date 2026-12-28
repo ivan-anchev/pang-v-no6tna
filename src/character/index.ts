@@ -1,7 +1,9 @@
 export { createFighter, type Fighter } from './create-fighter';
-export type { Figure, Steering } from './figure';
-export { TOWARDS, type Facing } from './facing';
+export type { Acting, Actor, Bounds, Figure, Steering } from './figure';
+export { TOWARDS, opposite, type Facing } from './facing';
+export { meetEyes } from './meet-eyes';
 export { keepApart, nearestApart } from './standing-apart';
+export { Touch } from './touch';
 export type { FighterDefinition } from './definition';
 export { AT_REST, type Doing, type Moment, type Press } from './motion/animator';
 export { HANDS } from './motion/hands';

@@ -1,8 +1,8 @@
-import { partWay } from '../geometry/capsule';
+import { grown, partWay } from '../geometry/capsule';
 import type { Vec3 } from '../geometry/sdf';
 import { blend, normalize } from '../geometry/vec';
 import { firstContact, wayOf, type Contact, type Moving } from './contact';
-import { CORNERS, across, type Corner, type Force, type Pair, type Presence, type Strike, type Zone } from './presence';
+import { CORNERS, across, type Corner, type Force, type Height, type Pair, type Presence, type Strike, type Zone } from './presence';
 
 /** Who hit whom, where, how hard, and which way it was going. */
 export interface Hit {
@@ -10,6 +10,7 @@ export interface Hit {
   on: Corner;
   zone: Zone;
   force: Force;
+  height: Height;
   /** The way the fist or foot was going, one metre long. */
   way: Vec3;
   /** Where on the stage it landed. */
@@ -42,20 +43,38 @@ export class Referee {
   watch(were: Pair<Presence>, are: Pair<Presence>): Landing | null {
     const landings = CORNERS.flatMap((by) => {
       const { strike } = are[by];
-      if (!strike?.live || !are[across(by)].canBeHit || this.landed[by] === strike.id) return [];
-      const reached = firstReached(were, are, by, strike);
+      if (!strike || slips(are[across(by)], strike)) return [];
+      const reached = this.reachedBy(by, were, are);
       return reached ? [{ share: reached.contact.share, id: strike.id, hit: hitFrom(by, strike, reached) }] : [];
     });
     if (landings.length === 0) return null;
     for (const { id, hit } of landings) this.landed[hit.by] = id;
     return { share: Math.min(...landings.map(({ share }) => share)), hits: landings.map(({ hit }) => hit) };
   }
+
+  /** Whose attacks have got to a man that such a one glances off. That is the end of those. */
+  glances(were: Pair<Presence>, are: Pair<Presence>): readonly Corner[] {
+    const glancing = CORNERS.filter((by) => {
+      const { strike } = are[by];
+      return strike && slips(are[across(by)], strike) && this.reachedBy(by, were, are);
+    });
+    for (const by of glancing) this.landed[by] = are[by].strike!.id;
+    return glancing;
+  }
+
+  /** What an attack that hasn't landed yet has got to, if anything. */
+  private reachedBy(by: Corner, were: Pair<Presence>, are: Pair<Presence>): Reached | null {
+    const { strike } = are[by];
+    return strike?.live && are[across(by)].canBeHit && this.landed[by] !== strike.id ? firstReached(were, are, by, strike) : null;
+  }
 }
+
+const slips = (man: Presence, { height }: Strike) => man.slips === height;
 
 /** The zone it reaches first; of those it was in already, the one it is deepest in. */
 function firstReached(were: Pair<Presence>, are: Pair<Presence>, by: Corner, strike: Strike): Reached | null {
   const before = were[by].strike;
-  const limbs = strike.shapes.map((is, i): Moving => ({ was: before?.id === strike.id ? before.shapes[i]! : is, is }));
+  const limbs = strike.shapes.map((shape) => grown(shape, strike.further)).map((is, i): Moving => ({ was: before?.id === strike.id ? before.shapes[i]! : is, is }));
   const [stood, stands] = [were[across(by)].targets, are[across(by)].targets];
   const reached = stands.flatMap(({ zone, shape }, i) => limbs.flatMap((limb): Reached[] => {
     const contact = firstContact(limb, { was: stood[i]?.shape ?? shape, is: shape });
@@ -67,7 +86,7 @@ function firstReached(were: Pair<Presence>, are: Pair<Presence>, by: Corner, str
 
 const sooner = (one: Contact, other: Contact) => one.share < other.share || (one.share === other.share && one.deep > other.deep);
 
-function hitFrom(by: Corner, { force }: Strike, { zone, contact, limb }: Reached): Hit {
+function hitFrom(by: Corner, { force, height }: Strike, { zone, contact, limb }: Reached): Hit {
   const there = partWay(limb.was, limb.is, contact.share);
-  return { by, on: across(by), zone, force, way: normalize(wayOf(limb, contact.along)), at: blend(there.from, there.to, contact.along) };
+  return { by, on: across(by), zone, force, height, way: normalize(wayOf(limb, contact.along)), at: blend(there.from, there.to, contact.along) };
 }

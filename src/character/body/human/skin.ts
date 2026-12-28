@@ -64,22 +64,37 @@ function describeSkin(positions: Float32Array, open: readonly number[], blood: S
     const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
     const mottled = fbm3(x * 26, y * 26, z * 26, 3) + (Math.abs(x) > HANDS_FROM ? 0.5 * fbm3(x * 80 + 9, y * 80, z * 80, 2) : 0);
     const flush = clamp(0.3 + 0.6 * mottled + 0.6 * blood(x, y, z), 0, 1);
-    const shade = 1 + 0.1 * fbm3(x * 9 + 40, y * 9, z * 9, 2) + 0.07 * fbm3(x * 45, y * 45 + 7, z * 45, 2);
+    const shade = 1 - 0.13 * worn(x, y, z) + 0.1 * fbm3(x * 9 + 40, y * 9, z * 9, 2) + 0.07 * fbm3(x * 45, y * 45 + 7, z * 45, 2);
     colour.set([...pale.map((share, i) => shade * lerp(share, flushed[i]!, flush)), light], v * 4);
-    surface.set([0.68, 1, 0.05, 0.62], v * 4);
+    surface.set([0.78, 1, 0.05, 0.62], v * 4);
     hair[v] = hairy(x, y, z);
   });
   return { color: { array: colour, size: 4 }, aSurface: { array: surface, size: 4 }, aHair: { array: hair, size: 1 } };
 }
 
+/** A place round a joint, and how much of what is special to it there is in the middle. */
+interface Spot {
+  at: Vec3;
+  reach: number;
+  most: number;
+}
+
+const ELBOWS_AND_KNEES: readonly Spot[] = SIDES.flatMap((side) => [
+  { at: BIND_JOINTS[`forearm${side}`], reach: 0.06, most: 0.95 },
+  { at: BIND_JOINTS[`shin${side}`], reach: 0.085, most: 1.1 },
+]);
+
+/** What he leans on and kneels on is darker, too. */
+const worn = nearest(ELBOWS_AND_KNEES);
+
 /** Skin is reddest where it lies close over bone: his knuckles, elbows and knees. */
 function bloodNear({ fingers }: Hands): Sdf {
-  const spots = SIDES.flatMap((side) => [
-    { at: BIND_JOINTS[`forearm${side}`], reach: 0.055, redness: 0.55 },
-    { at: BIND_JOINTS[`shin${side}`], reach: 0.075, redness: 0.8 },
-    ...FINGERS.flatMap((finger) => fingers[side][finger].map((at, joint) => ({ at, reach: 0.02, redness: joint === 3 ? 0.9 : 0.6 }))),
-  ]);
-  return (x, y, z) => spots.reduce((most, { at, reach, redness }) => (
-    Math.max(most, redness * smoothstep(reach, reach * 0.35, Math.hypot(x - at[0], y - at[1], z - at[2])))
+  const knuckles = SIDES.flatMap((side) => FINGERS.flatMap((finger) => fingers[side][finger].map((at, joint): Spot => ({ at, reach: 0.02, most: joint === 3 ? 0.9 : 0.6 }))));
+  return nearest([...ELBOWS_AND_KNEES, ...knuckles]);
+}
+
+function nearest(spots: readonly Spot[]): Sdf {
+  return (x, y, z) => spots.reduce((share, { at, reach, most }) => (
+    Math.max(share, most * smoothstep(reach, reach * 0.35, Math.hypot(x - at[0], y - at[1], z - at[2])))
   ), 0);
 }

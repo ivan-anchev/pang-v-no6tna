@@ -34,8 +34,9 @@ const moved = ({ from, to, ...radii }: Capsule, by: number): Capsule => ({ from:
 /** Lets neither man nearer to the other than `least` or further off than `most`, nor `floor` metres from the middle of the stage, and has each know where the other is. */
 export function keepApart(men: Pair<Figure>, { least, most, floor }: { least: number; most: number; floor: number }): void {
   men.forEach((figure, i) => {
-    const { place } = men[1 - i]!;
-    if (figure.facing === 'right') figure.keepWithin(Math.max(-floor, place - most), place - least, place);
-    else figure.keepWithin(place + least, Math.min(floor, place + most), place);
+    const other = men[1 - i]!;
+    const { place } = other;
+    if (figure.facing === 'right') figure.keepWithin(Math.max(-floor, place - most), place - least, other);
+    else figure.keepWithin(place + least, Math.min(floor, place + most), other);
   });
 }

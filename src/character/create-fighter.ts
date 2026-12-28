@@ -1,17 +1,22 @@
-import { Group, Matrix4, Mesh, Object3D, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
+import { Group, Matrix4, Mesh, Object3D, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { Flesh } from './body/flesh';
-import { loadParts } from './build/load-parts';
-import type { FighterDefinition } from './definition';
+import { LeftOut } from './body/left-out';
+import { loadParts } from './build/load-pack';
+import type { FighterDefinition, Smoked } from './definition';
 import { Detail } from './detail';
-import { TOWARDS, type Facing } from './facing';
+import type { Facing } from './facing';
 import { Figure } from './figure';
-import type { Stance } from './following';
-import { Blinking } from './head/blinking';
+import type { Follower, Stance } from './following';
+import { Countenance } from './head/countenance';
 import { createHead } from './head/create-head';
+import { eyesOf } from './head/face';
+import type { HeadSpace } from './head/head-space';
 import { loadLikeness, type Likeness } from './head/load-likeness';
+import type { Fist } from './holdable';
 import type { Moment } from './motion/animator';
-import { BONE_NAMES } from './rig/skeleton';
+import { ContactShadow } from './outfit/contact-shadow';
+import { BONE_INDEX, BONE_NAMES } from './rig/skeleton';
 import type { SkinnedPart } from './skinned-part';
 import { letPageDraw } from './let-page-draw';
 import { toSkinnedGeometry } from './to-buffer-geometry';
@@ -22,15 +27,25 @@ export interface Fighter {
   readonly object: Object3D;
   /** How he moves and where he is. What there is to see of him is at `show`. */
   readonly figure: Figure;
+  /** Where his face is as he was modelled, for whoever marks it. */
+  readonly headSpace: HeadSpace;
   /** False when this copy of the project lacks the private files his head is made from; he then has no head. */
   readonly hasHead: boolean;
   wearsSunglasses: boolean;
+  /** Between his eyes as he was last shown, in the world. */
+  readonly eyes: Vector3;
+  /** Puts his eyes on a point in the world from the next time he is shown, or straight ahead. */
+  lookAt: (point: Vector3 | null) => void;
+  /** What he smokes. */
+  readonly smoked: Smoked;
   /** Stands him ready somewhere along the stage. */
   takePlace: (place: number, facing: Facing) => void;
+  /** Shows him where his figure has been put in one jump, with nothing left of what came before. */
+  settle: () => void;
   /** Shows him as his figure is now, `seconds` after he was last shown: his clothes, hair and face take that long to follow. */
   show: (seconds: number) => void;
-  /** Says how far off he is looked at from, in metres: some of him is too fine to draw from far away. */
-  seenFrom: (distance: number) => void;
+  /** Says how far off he is looked at from, in metres: some of him is too fine to draw from far away. From there only this share of his `hairs` is drawn, or all that show, and his clothes can be `sparse`: a third of the triangles, for computers that are too slow for more. */
+  seenFrom: (distance: number, hairs?: number, sparse?: boolean) => void;
   /** Puts him at an exact moment, for stills and frame-by-frame checks. */
   seek: (moment: Moment) => void;
   /** Gives back what he takes up on the graphics card. He can't be shown again. */
@@ -41,7 +56,7 @@ export interface Fighter {
 const CLOSE = 2.4;
 
 export async function createFighter<Parts>(renderer: WebGPURenderer, definition: FighterDefinition<Parts>): Promise<Fighter> {
-  const [parts, likeness] = await Promise.all([loadParts<Parts>(definition.partsUrl), loadLikeness(definition.name)]);
+  const [parts, likeness] = await Promise.all([loadParts<Parts>(definition.partsUrls), loadLikeness(definition.name)]);
   return assemble(renderer, definition, parts, likeness);
 }
 
@@ -50,11 +65,12 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   const rig = definition.createRig(parts);
   const object = new Group();
   object.name = definition.name;
-  object.scale.setScalar(rig.stature);
   const body = new Group().add(rig.root);
   object.add(body);
   object.updateMatrixWorld(true);
   const skeleton = new Skeleton(BONE_NAMES.map((name) => rig.bones[name]));
+  // Only now, or his skin would be bound as big as he is and not grow with his clothes, his eyes and his hair.
+  object.scale.setScalar(rig.stature);
   const details: Detail[] = [];
   const bind = (geometry: BufferGeometry, material: Material) => {
     const mesh = new SkinnedMesh(geometry, material);
@@ -70,38 +86,52 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
     return mesh;
   };
 
-  const { loose, followers: worn, sunglasses, seenClose } = definition.dress(parts, { renderer, rig, wear });
+  const [{ loose, followers: worn, sunglasses, smoked, showAt }, head] = await Promise.all([
+    definition.dress(parts, { renderer, rig, wear }),
+    likeness && createHead(likeness, definition.head, bind),
+  ]);
   for (const each of loose) object.add(each);
-  await letPageDraw();
-  const head = likeness && await createHead(likeness, definition.head, bind);
+  const contact = new ContactShadow(definition.body);
+  object.add(contact.object);
   if (head) {
     rig.bones.head.add(definition.head.space.groupOn('head').add(head.fittings, sunglasses));
     details.push(head.detail);
   }
-  const followers = [...worn, ...(head?.followers ?? [])];
+  const followers: readonly Follower[] = [new LeftOut(object, [body, ...loose]), contact, ...worn, ...(head?.followers ?? [])];
 
-  const flesh = new Flesh(rig, definition.flesh);
   const figure = new Figure(rig, definition.moves, definition.body);
-  const blinking = new Blinking();
+  await figure.learnBlows(letPageDraw);
+  const flesh = new Flesh(() => figure.rig, definition.flesh);
+  const countenance = new Countenance(definition.head.atRest);
+  const eyes = new Vector3();
+  let gaze: Vector3 | null = null;
+  const heldBy = (): Fist | null => {
+    const fist = figure.heldBy;
+    return fist && { ...fist, at: object.worldToLocal(fist.at) };
+  };
   const stance = (): Stance => {
     const { pose } = figure;
     const forward = new Matrix4().makeTranslation(body.position);
-    const { mouth: [aroundStick, pursed], face: [strain, lids] } = pose;
-    const expression = { aroundStick, pursed, blink: lids + (1 - lids) * blinking.closed, strain };
-    return { pose, expression, matrices: rig.skinMatrices().map((matrix) => matrix.premultiply(forward)) };
+    const matrices = figure.rig.skinMatrices().map((matrix) => matrix.premultiply(forward));
+    eyes.copy(eyesOf(matrices[BONE_INDEX.head]!));
+    return { pose, smoke: figure.smokes, expression: countenance.expression, matrices, gaze, heldBy: heldBy() };
+  };
+  const goWhereHeIs = () => {
+    const { along, near, up, heading } = figure.ground;
+    object.position.set(along, up, near);
+    object.rotation.y = heading;
+    body.position.z = figure.ahead;
   };
   /** Shows him where he has been put in one jump. */
   const settle = () => {
-    blinking.settle();
-    body.position.z = figure.ahead;
+    countenance.settle(figure);
+    goWhereHeIs();
     flesh.settle(figure.ahead);
     const now = stance();
     for (const follower of followers) follower.settle(now);
   };
   const takePlace = (place: number, facing: Facing) => {
     figure.takePlace(place, facing);
-    object.position.x = place;
-    object.rotation.y = (TOWARDS[facing] * Math.PI) / 2;
     settle();
   };
   await letPageDraw();
@@ -109,23 +139,32 @@ async function assemble<Parts>(renderer: WebGPURenderer, definition: FighterDefi
   return {
     object,
     figure,
+    headSpace: definition.head.space,
     takePlace,
+    settle,
+    smoked,
     hasHead: head !== null,
+    get eyes() {
+      return object.localToWorld(eyes.clone());
+    },
+    lookAt: (point) => {
+      gaze = point && object.worldToLocal(point.clone());
+    },
     get wearsSunglasses() {
       return sunglasses.visible;
     },
     set wearsSunglasses(worn) {
       sunglasses.visible = worn;
     },
-    seenFrom: (distance) => {
+    seenFrom: (distance, hairs = 1, sparse = false) => {
       const close = distance < CLOSE;
-      seenClose(close);
-      if (head) head.insideMouth.visible = close;
+      showAt(close ? 'close' : sparse ? 'sparse' : 'afar');
       for (const detail of details) detail.show(close);
+      head?.thinHair(close ? 1 : hairs);
     },
     show: (seconds) => {
-      blinking.advance(seconds);
-      body.position.z = figure.ahead;
+      countenance.advance(seconds, figure);
+      goWhereHeIs();
       flesh.advance(seconds, figure.ahead);
       const now = stance();
       for (const follower of followers) follower.advance(seconds, now);

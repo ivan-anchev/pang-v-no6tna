@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { REELS_FROM_IT } from '../../fight/exchange';
 import { LEADING_FOOT, postureFacing, type Facing } from '../facing';
 import { Animator, type Doing, type Press } from '../motion/animator';
 import { FLOOR_LIMIT, type Held, type Room } from '../motion/legs';
@@ -45,16 +46,31 @@ export interface Sample {
   turns: Quaternion[];
 }
 
+/** What decides how a performance goes. */
+interface Take {
+  inputs: readonly Input[];
+  facing: Facing;
+  room: Room;
+  other: number;
+}
+
 /** A man to measure. */
 export class Performer {
+  /** His last performance. One that starts out like it isn't measured again up to where the two part. */
+  private last: (Take & { samples: readonly Sample[] }) | null = null;
+
   constructor(private readonly moves: MoveSet, readonly rig: Rig) {}
 
   /** Where his joints are over the floor, wherever he stands on it, with the foot in front that his poses put there or the other one. The rig is left like that. */
   jointsOf(animator: Animator, facing = this.waysRound.straight): Joints {
-    this.rig.apply(this.postureOf(animator, facing));
+    return this.jointsIn(this.postureIn(animator.pose(), facing), animator.place);
+  }
+
+  private jointsIn(posture: Posture, place: number): Joints {
+    this.rig.apply(posture);
     return Object.fromEntries(PLACES.map((bone) => {
       const joint = new Vector3().setFromMatrixPosition(this.rig.placement(bone));
-      joint.z += animator.place;
+      joint.z += place;
       return [bone, joint];
     })) as Joints;
   }
@@ -62,29 +78,40 @@ export class Performer {
   /** Plays inputs from the idle, with samples close enough together to see any jolt. He goes no further than `room` lets him, and the other man stands `other` metres in front of him. */
   perform(inputs: readonly Input[], seconds: number, facing = this.waysRound.straight, room: Room = [-FLOOR_LIMIT, FLOOR_LIMIT], other = Infinity): Sample[] {
     const animator = new Animator(this.moves);
-    animator.keepWithin(room, other);
+    animator.keepWithin(room, { place: other, headsFor: other });
     const waiting = [...inputs];
-    return Array.from({ length: Math.round(seconds * SAMPLE_RATE) }, (_, i) => {
+    const take = { inputs, facing, room, other };
+    const length = Math.round(seconds * SAMPLE_RATE);
+    // The last one is always measured, as it leaves the rig like that.
+    const known = this.last ? this.last.samples.slice(0, length - 1) : [];
+    const parting = this.last ? partingOf(this.last, take) : 0;
+    const samples = Array.from({ length }, (_, i) => {
       const time = i / SAMPLE_RATE;
       while (waiting[0] && waiting[0].at <= time + 1e-9) {
         const input = waiting.shift()!;
         if ('press' in input) animator.press(input.press);
         else if ('blow' in input) {
-          if (!animator.isDown) animator.take(input.blow);
+          if (!animator.isDown) animator.take(input.blow, REELS_FROM_IT);
         }
         else animator.steer({ walk: null, crouch: false, ...input.hold });
       }
-      const joints = this.jointsOf(animator, facing);
-      const sample = {
-        time, doing: animator.doing, place: animator.place, pose: animator.pose(), posture: this.postureOf(animator, facing), joints, turns: TURNING.map((bone) => this.rig.bones[bone].quaternion.clone()),
-      };
+      const sample = (time < parting - 1e-9 && known[i]) || this.sampleOf(animator, facing, time);
       animator.advance(1 / SAMPLE_RATE);
       return sample;
     });
+    this.last = { ...take, samples };
+    return samples;
   }
 
-  private postureOf(animator: Animator, facing: Facing): Posture {
-    return postureFacing(facing, this.rig.guards, animator.pose(), this.moves.guard);
+  private sampleOf(animator: Animator, facing: Facing, time: number): Sample {
+    const [pose, place] = [animator.pose(), animator.place];
+    const posture = this.postureIn(pose, facing);
+    const joints = this.jointsIn(posture, place);
+    return { time, doing: animator.doing, place, pose, posture, joints, turns: TURNING.map((bone) => this.rig.bones[bone].quaternion.clone()) };
+  }
+
+  private postureIn(pose: Pose, facing: Facing): Posture {
+    return postureFacing(facing, this.rig.guards, pose, this.moves.guard);
   }
 
   /** The way he faces with his poses as they are written, and the way he faces with his feet switched. */
@@ -93,33 +120,47 @@ export class Performer {
   }
 }
 
+/** When two performances start to differ, in seconds: at the first input that only one of them has. */
+function partingOf(one: Take, next: Take): number {
+  if (one.facing !== next.facing || one.other !== next.other || one.room.some((end, i) => end !== next.room[i])) return 0;
+  const alike = (i: number) => JSON.stringify(one.inputs[i]) === JSON.stringify(next.inputs[i]);
+  const longest = Math.max(one.inputs.length, next.inputs.length);
+  for (let i = 0; i < longest; i++) if (!alike(i)) return Math.min(one.inputs[i]?.at ?? Infinity, next.inputs[i]?.at ?? Infinity);
+  return Infinity;
+}
+
 const waysRound = (guards: Side): Record<'straight' | 'switched', Facing> => (LEADING_FOOT.left === guards ? { straight: 'left', switched: 'right' } : { straight: 'right', switched: 'left' });
 
 const changes = (values: readonly number[]) => values.slice(1).map((value, i) => (value - values[i]!) * SAMPLE_RATE);
 
-/** The worst any joint is thrown about: how fast it moves and turns, and how suddenly that changes from one sample to the next. */
-export function roughness(samples: readonly Sample[]) {
-  const pairs = samples.slice(1).map((now, i) => [samples[i]!, now] as const);
-  const worst = <Name extends string>(names: readonly Name[], speedsOf: (name: Name, i: number) => number[], order: number) => {
-    let found = { joint: '', value: 0, time: 0 };
-    names.forEach((name, i) => {
-      let values = speedsOf(name, i);
-      for (let n = 0; n < order; n++) values = changes(values);
-      values.forEach((value, at) => {
-        if (Math.abs(value) > found.value) found = { joint: name, value: Math.abs(value), time: samples[at]!.time };
-      });
-    });
-    return found;
-  };
-  const moving = (bone: keyof Joints) => pairs.map(([a, b]) => a.joints[bone].distanceTo(b.joints[bone]) * SAMPLE_RATE);
-  const turning = (_: string, i: number) => pairs.map(([a, b]) => a.turns[i]!.angleTo(b.turns[i]!) * SAMPLE_RATE);
-  return {
-    speed: worst(PLACES, moving, 0),
-    push: worst(PLACES, moving, 1),
-    turn: worst(TURNING, turning, 0),
-    twist: worst(TURNING, turning, 1),
-  };
+/** The joint for which something is worst, how bad, and when. */
+interface Worst {
+  joint: string;
+  value: number;
+  time: number;
 }
+
+/** The highest of what `valuesOf` gives for each joint, sample by sample, or of how suddenly that changes after `order` times. */
+function worst<Name extends string>(samples: readonly Sample[], names: readonly Name[], valuesOf: (name: Name, i: number) => number[], order = 0): Worst {
+  let found: Worst = { joint: '', value: 0, time: 0 };
+  names.forEach((name, i) => {
+    let values = valuesOf(name, i);
+    for (let n = 0; n < order; n++) values = changes(values);
+    values.forEach((value, at) => {
+      if (Math.abs(value) > found.value) found = { joint: name, value: Math.abs(value), time: samples[at]!.time };
+    });
+  });
+  return found;
+}
+
+const moving = (samples: readonly Sample[]) => (bone: keyof Joints) => speedsOf(samples, bone);
+const turning = (samples: readonly Sample[]) => (_: string, i: number) => samples.slice(1).map((now, n) => samples[n]!.turns[i]!.angleTo(now.turns[i]!) * SAMPLE_RATE);
+
+/** How fast any joint moves and turns at most. */
+export const fastest = (samples: readonly Sample[]) => ({ speed: worst(samples, PLACES, moving(samples)), turn: worst(samples, TURNING, turning(samples)) });
+
+/** How suddenly that changes at most, from one sample to the next. */
+export const roughness = (samples: readonly Sample[]) => ({ push: worst(samples, PLACES, moving(samples), 1), twist: worst(samples, TURNING, turning(samples), 1) });
 
 /**
  * The furthest any joint is, in one sample, from the smooth path its neighbours in time draw through it: metres it is

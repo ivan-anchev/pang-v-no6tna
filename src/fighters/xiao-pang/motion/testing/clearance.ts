@@ -13,6 +13,10 @@ import { BIND_JOINTS, type BodyBone } from '../../../../character/rig/skeleton';
 /** Distances between him and what he holds, for tests. */
 const rig = createCharacterRig();
 
+/** His bare body without the arm that holds it, and with his head. */
+const ALL_BUT_THE_ARM = BODY.filter(({ bone }) => /^(spine|belly|chest|upperArmR|forearmR|wristTwistR|thigh)/.test(bone));
+const WITH_HEAD = [...ALL_BUT_THE_ARM, SKULL];
+
 /** Least distance between the device with its stick and his bare body, leaving out the arm that holds it. */
 export function deviceClearance(pose: Pose, { withHead = true } = {}): number {
   rig.apply(asWritten(pose));
@@ -20,8 +24,7 @@ export function deviceClearance(pose: Pose, { withHead = true } = {}): number {
     const [a, b, centre] = GRIPPED_BOX.centre;
     return at('handL', handToCharacter('L', [a + c * Math.sin(GRIPPED_BOX.tilt), b, centre + c * Math.cos(GRIPPED_BOX.tilt)]));
   });
-  const obstacles = BODY.filter(({ bone }) => /^(spine|belly|chest|upperArmR|forearmR|wristTwistR|thigh)/.test(bone));
-  return leastDistance(rig, alongDevice, withHead ? [...obstacles, SKULL] : obstacles);
+  return leastDistance(rig, alongDevice, withHead ? WITH_HEAD : ALL_BUT_THE_ARM);
 }
 
 /** Least distance from the middle of either thigh and shin to the front of his belly; negative when they are inside it. */

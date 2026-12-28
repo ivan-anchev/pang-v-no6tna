@@ -1,0 +1,961 @@
+/* The two Cyrillic letters there are on the page. Only the upright ones have a п that can't be taken for a Latin n, so the browser slants those. */
+@font-face {
+  font-family: 'Sofia Sans Extra Condensed Cyrillic';
+  font-style: normal;
+  font-display: block;
+  font-weight: 1 1000;
+  src: url('@fontsource-variable/sofia-sans-extra-condensed/files/sofia-sans-extra-condensed-cyrillic-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+043F, U+0445;
+}
+
+.screen,
+.dark {
+  position: fixed;
+  inset: 0;
+  font-family: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  font-size: calc(30 * var(--u));
+  line-height: 1;
+  color: var(--bone);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark {
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+body[data-screen='fight'],
+body[data-screen='opening'] {
+  cursor: none;
+}
+
+.screen :where(h1, h2, p, dl, dd) {
+  margin: 0;
+}
+
+.screen :where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Getting ready */
+
+.getting-ready {
+  position: absolute;
+  left: calc(120 * var(--u));
+  bottom: calc(96 * var(--u));
+  width: calc(520 * var(--u));
+  font-size: calc(44 * var(--u));
+  font-weight: 650;
+  text-shadow: 0 0 calc(18 * var(--u)) rgb(0 0 0 / 0.55);
+}
+
+.getting-ready p {
+  display: flex;
+  justify-content: space-between;
+}
+
+.percent {
+  font-variant-numeric: tabular-nums;
+}
+
+.progress {
+  height: calc(5 * var(--u));
+  margin-top: calc(16 * var(--u));
+  background: rgb(12 11 10 / 0.45);
+}
+
+.progress i {
+  display: block;
+  height: 100%;
+  background: var(--bone);
+  transform-origin: left;
+  transition: transform 350ms ease-out;
+}
+
+/* The film it opens with */
+
+.press {
+  position: absolute;
+  left: calc(120 * var(--u));
+  bottom: calc(96 * var(--u));
+  font-size: calc(44 * var(--u));
+  font-weight: 650;
+  text-shadow: 0 0 calc(18 * var(--u)) rgb(0 0 0 / 0.55);
+  animation: appears 900ms 1400ms ease-out backwards;
+}
+
+.headless {
+  position: absolute;
+  right: calc(60 * var(--u));
+  top: calc(50 * var(--u));
+  max-width: calc(640 * var(--u));
+  padding: calc(18 * var(--u)) calc(26 * var(--u));
+  background: rgb(12 11 10 / 0.72);
+  font-size: calc(30 * var(--u));
+  line-height: 1.3;
+}
+
+/* Menus. What isn't picked is fainter than what is, but has to be read over the palest building in the sun. */
+
+.menu {
+  display: grid;
+  justify-items: start;
+  gap: calc(8 * var(--u));
+  text-shadow: 0 0 calc(16 * var(--u)) rgb(0 0 0 / 0.6);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: calc(210 * var(--u)) auto;
+  align-items: baseline;
+  padding: calc(9 * var(--u)) 0;
+  transition: opacity 120ms ease-out;
+}
+
+.line.shut {
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.label {
+  font-size: calc(34 * var(--u));
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.line.at .label {
+  opacity: 1;
+}
+
+.options {
+  display: flex;
+  gap: calc(38 * var(--u));
+}
+
+.option {
+  position: relative;
+  font-size: calc(52 * var(--u));
+  font-weight: 700;
+  opacity: 0.74;
+}
+
+.option:hover {
+  opacity: 0.9;
+}
+
+.option[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.option[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 calc(-7 * var(--u));
+  height: calc(4 * var(--u));
+  background: currentColor;
+  opacity: 0.45;
+}
+
+.line.at .option[aria-pressed='true']::after {
+  background: var(--blood);
+  opacity: 1;
+}
+
+.level {
+  display: flex;
+  align-items: center;
+  gap: calc(7 * var(--u));
+  height: calc(44 * var(--u));
+  cursor: pointer;
+}
+
+.tick {
+  width: calc(26 * var(--u));
+  height: 100%;
+  background: linear-gradient(currentColor, currentColor) center / 100% calc(12 * var(--u)) no-repeat;
+  opacity: 0.26;
+  transform: skewX(-20deg);
+}
+
+.tick.on {
+  opacity: 0.7;
+}
+
+.line.at .tick.on {
+  color: var(--blood);
+  opacity: 1;
+}
+
+.action {
+  position: relative;
+  font-size: calc(60 * var(--u));
+  font-weight: 750;
+  opacity: 0.76;
+}
+
+.action.at {
+  opacity: 1;
+}
+
+/* Who to play, one man under the other. */
+.action.man {
+  font-size: calc(90 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+}
+
+.menu .asks {
+  margin-bottom: calc(6 * var(--u));
+}
+
+.action.main {
+  margin-top: calc(26 * var(--u));
+  font-size: calc(124 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+}
+
+.action.at::before {
+  content: '';
+  position: absolute;
+  inset: 12% auto 14% calc(-30 * var(--u));
+  width: calc(9 * var(--u));
+  background: var(--blood);
+  transform: skewX(-12deg);
+}
+
+/* The first screen */
+
+.first {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: calc(84 * var(--u)) calc(120 * var(--u)) calc(48 * var(--u));
+  background: linear-gradient(90deg, rgb(8 7 6 / 0.82), rgb(8 7 6 / 0.58) 34%, rgb(8 7 6 / 0) 62%);
+  animation: appears 500ms ease-out;
+}
+
+/* First whose fight it is, and then what there is to choose. */
+.first h1 {
+  animation: comes-in 700ms 150ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.first .menu,
+.first .keys {
+  animation: appears 450ms 750ms ease-out backwards;
+}
+
+/* What is asked next is there at once. It has the keys below it, and moves up to leave a gap between them. */
+.first .menu.next {
+  margin-top: calc(-24 * var(--u));
+  animation: none;
+}
+
+.first .keys {
+  padding-top: calc(36 * var(--u));
+}
+
+@keyframes comes-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-34 * var(--u)));
+  }
+}
+
+.first h1 {
+  display: flex;
+  align-items: baseline;
+  gap: calc(22 * var(--u));
+  margin-bottom: calc(56 * var(--u));
+  font-size: calc(196 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.82;
+  letter-spacing: -0.012em;
+}
+
+.first h1 small {
+  font-size: 0.5em;
+  font-weight: 700;
+  color: #e2584a;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(18 * var(--u)) calc(70 * var(--u));
+  margin-top: auto;
+  max-width: calc(820 * var(--u));
+}
+
+.player {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: start;
+  gap: calc(12 * var(--u)) calc(40 * var(--u));
+}
+
+.player h2 {
+  grid-column: 1 / -1;
+  font-size: calc(34 * var(--u));
+  font-weight: 750;
+}
+
+.player dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: start;
+  gap: calc(7 * var(--u)) calc(14 * var(--u));
+  font-size: calc(30 * var(--u));
+}
+
+.row {
+  display: contents;
+}
+
+.row dt {
+  display: flex;
+  gap: calc(14 * var(--u));
+}
+
+.row dt span {
+  display: flex;
+  gap: calc(4 * var(--u));
+}
+
+.row dd {
+  align-self: center;
+  white-space: nowrap;
+}
+
+.row kbd {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  border: calc(1.5 * var(--u)) solid rgb(246 241 230 / 0.5);
+  border-radius: calc(5 * var(--u));
+  font: 700 calc(25 * var(--u)) / 1 'Sofia Sans Extra Condensed Variable', sans-serif;
+}
+
+.note {
+  flex-basis: 100%;
+  font-size: calc(29 * var(--u));
+  line-height: 1.25;
+  opacity: 0.8;
+}
+
+/* The fight */
+
+.scrim {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(250 * var(--u));
+  background: linear-gradient(rgb(6 6 8 / 0.5), rgb(6 6 8 / 0.26) 45%, transparent);
+}
+
+.top {
+  position: absolute;
+  inset: calc(38 * var(--u)) calc(70 * var(--u)) auto;
+  display: grid;
+  grid-template-columns: 1fr calc(168 * var(--u)) 1fr;
+}
+
+.bar {
+  position: relative;
+  height: calc(30 * var(--u));
+  overflow: hidden;
+  background: rgb(12 11 10 / 0.62);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) rgb(246 241 230 / 0.32);
+}
+
+/* Each starts slanted at the outside and ends at the clock. */
+.side.left .bar {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, calc(16 * var(--u)) 100%);
+}
+
+.side.right .bar {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16 * var(--u)) 100%, 0 100%);
+}
+
+.bar i {
+  position: absolute;
+  inset: 0;
+  transform-origin: right;
+  will-change: transform;
+}
+
+.side.right .bar i {
+  transform-origin: left;
+}
+
+.bar .health {
+  background: linear-gradient(#fffaf0, #ddd3c0);
+}
+
+.side.low .health {
+  background: linear-gradient(#ffc065, #df8417);
+}
+
+.bar .taken {
+  background: var(--blood);
+}
+
+.under {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: calc(9 * var(--u));
+}
+
+.side.right .under {
+  flex-direction: row-reverse;
+}
+
+.name {
+  font-size: calc(50 * var(--u));
+  font-weight: 800;
+  text-shadow: 0 0 calc(14 * var(--u)) rgb(0 0 0 / 0.5);
+}
+
+/* His ember is on the side of the clock. */
+.who {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--u));
+}
+
+.side.right .who {
+  flex-direction: row-reverse;
+}
+
+/* A crumb of tobacco that glows where it is hot and is black where it has burnt down. */
+.ember {
+  position: relative;
+  width: calc(19 * var(--u));
+  height: calc(17 * var(--u));
+  border-radius: 58% 42% 47% 53% / 46% 57% 43% 54%;
+  background:
+    radial-gradient(circle at 88% 22%, #1d1210 0 14%, transparent 34%),
+    radial-gradient(circle at 12% 74%, #241512 0 16%, transparent 38%),
+    radial-gradient(circle at 54% 96%, #2b1712 0 10%, transparent 30%),
+    radial-gradient(circle, #d9480f 20%, #8f240a 62%, #38130b);
+  box-shadow: 0 0 calc(12 * var(--u)) rgb(240 96 24 / 0.45);
+  transform: rotate(-14deg);
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+}
+
+/* What is hottest of it comes and goes with the air. */
+.ember::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 30% 22% at 38% 36%, #ffdf9c, transparent),
+    radial-gradient(ellipse 26% 34% at 62% 58%, #ffb04a, transparent),
+    radial-gradient(ellipse 48% 40% at 46% 48%, #ff7a1f, transparent);
+  animation: smoulders 1.9s ease-in-out infinite alternate;
+}
+
+@keyframes smoulders {
+  from { opacity: 0.55; }
+  40% { opacity: 0.95; }
+  65% { opacity: 0.7; }
+  to { opacity: 1; }
+}
+
+.rounds {
+  display: flex;
+  gap: calc(8 * var(--u));
+}
+
+/* The first one won is the one next to the clock. */
+.side.left .rounds {
+  flex-direction: row-reverse;
+}
+
+.round {
+  width: calc(44 * var(--u));
+  height: calc(12 * var(--u));
+  background: rgb(12 11 10 / 0.55);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) rgb(246 241 230 / 0.42);
+  transform: skewX(-20deg);
+}
+
+.side.right .round {
+  transform: skewX(20deg);
+}
+
+.round.won {
+  background: var(--bone);
+  box-shadow: none;
+}
+
+.clock {
+  margin-top: calc(-14 * var(--u));
+  font-size: calc(118 * var(--u));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.86;
+  text-align: center;
+  text-shadow: 0 0 calc(20 * var(--u)) rgb(0 0 0 / 0.45);
+}
+
+.hits,
+.counter {
+  position: absolute;
+  font-style: italic;
+  font-weight: 800;
+  text-shadow: 0 calc(2 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 0.55);
+  opacity: 0;
+  transition: opacity 180ms ease-in;
+}
+
+.hits.shown,
+.counter.shown {
+  opacity: 1;
+  transition: none;
+}
+
+.hits.left,
+.counter.left {
+  left: calc(92 * var(--u));
+}
+
+.hits.right,
+.counter.right {
+  right: calc(92 * var(--u));
+}
+
+.hits {
+  top: calc(270 * var(--u));
+  display: flex;
+  align-items: baseline;
+  gap: calc(12 * var(--u));
+  font-size: calc(54 * var(--u));
+}
+
+/* Between his name and the hits, which stay where they are when both are there. */
+.counter {
+  top: calc(172 * var(--u));
+  margin: 0;
+  font-size: calc(92 * var(--u));
+  line-height: 0.9;
+}
+
+.count {
+  font-size: calc(150 * var(--u));
+  font-weight: 900;
+  line-height: 0.8;
+}
+
+/* A new one lands. */
+.count span,
+.counter span {
+  display: inline-block;
+  animation: lands 130ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes lands {
+  from {
+    transform: scale(1.5);
+  }
+}
+
+/* Narrow enough to stand between the two markers. */
+.call,
+.spelled {
+  position: absolute;
+  inset: calc(196 * var(--u)) 0 auto;
+  font-size: calc(220 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.85;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-shadow: 0 calc(4 * var(--u)) calc(46 * var(--u)) rgb(0 0 0 / 0.5);
+}
+
+.call span {
+  display: inline-block;
+  animation: called 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Between the clock and their heads: how low it gets is known to the test that keeps their heads clear of it. */
+.spelled {
+  top: calc(112 * var(--u));
+  font-family: 'Sofia Sans Extra Condensed Variable', 'Sofia Sans Extra Condensed Cyrillic';
+  font-size: calc(150 * var(--u));
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.spelled span {
+  display: inline-block;
+}
+
+/* Between the clock and their heads. */
+.call .above {
+  position: absolute;
+  inset: calc(-66 * var(--u)) 0 auto;
+  font-size: calc(170 * var(--u));
+}
+
+/* Over the man on the floor. */
+.call .knockout,
+.call .verdict {
+  position: absolute;
+  top: calc(84 * var(--u));
+}
+
+.call .knockout {
+  font-size: calc(320 * var(--u));
+}
+
+.call .verdict {
+  font-size: calc(180 * var(--u));
+}
+
+.call .left {
+  left: calc(92 * var(--u));
+}
+
+.call .right {
+  right: calc(92 * var(--u));
+}
+
+.call .long {
+  font-size: calc(165 * var(--u));
+}
+
+@keyframes called {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+/* Who has whom, cut like the bars. */
+
+.tag {
+  display: inline-block;
+  padding: calc(5 * var(--u)) calc(17 * var(--u)) calc(6 * var(--u));
+  background: linear-gradient(#fffaf0, #ddd3c0);
+  font-size: calc(54 * var(--u));
+  font-weight: 850;
+  line-height: 0.9;
+  white-space: nowrap;
+  color: #17130f;
+  transform: skewX(-20deg);
+}
+
+.tag span {
+  display: block;
+  transform: skewX(20deg);
+}
+
+.tag.other {
+  background: rgb(12 11 10 / 0.72);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) rgb(246 241 230 / 0.42);
+  color: var(--bone);
+}
+
+.markers {
+  opacity: 0;
+  transition: opacity 260ms ease-in;
+}
+
+.markers.shown {
+  opacity: 1;
+  transition: none;
+}
+
+/* Its point is where it is put. */
+.marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.marker .tag {
+  position: absolute;
+  bottom: calc(24 * var(--u));
+}
+
+.marker::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  border: calc(13 * var(--u)) solid transparent;
+  border-top-color: var(--bone);
+  border-bottom: 0;
+}
+
+/* Before the first round each man has the picture to himself. His name is as large as it gets beside his hands, and how far in it reaches is known to the test that keeps them clear of each other. */
+
+.fight.before :is(.top, .scrim) {
+  visibility: hidden;
+}
+
+.name-card {
+  position: absolute;
+  bottom: calc(120 * var(--u));
+}
+
+.name-card.left {
+  left: calc(120 * var(--u));
+}
+
+.name-card.right {
+  right: calc(120 * var(--u));
+  text-align: right;
+}
+
+.name-card p {
+  margin-top: calc(14 * var(--u));
+  font-size: calc(190 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.82;
+  letter-spacing: -0.012em;
+  text-shadow: 0 calc(4 * var(--u)) calc(46 * var(--u)) rgb(0 0 0 / 0.5);
+  animation: comes-in 420ms 60ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.name-card .tag {
+  animation: appears 260ms 260ms ease-out backwards;
+}
+
+/* In front of a match */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 calc(120 * var(--u)) calc(110 * var(--u));
+}
+
+.pause {
+  flex-flow: row wrap;
+  align-items: flex-end;
+  align-content: flex-end;
+  justify-content: space-between;
+  gap: calc(56 * var(--u)) calc(80 * var(--u));
+  background: linear-gradient(90deg, rgb(8 7 6 / 0.84), rgb(8 7 6 / 0.62) 40%, rgb(8 7 6 / 0.62) 60%, rgb(8 7 6 / 0.84));
+  animation: appears 350ms ease-out;
+}
+
+.pause .choices > .note {
+  margin-top: calc(40 * var(--u));
+}
+
+.credits {
+  font-size: calc(21 * var(--u));
+  opacity: 0.75;
+}
+
+.credits a {
+  color: inherit;
+  text-underline-offset: 0.15em;
+}
+
+.pause .choices > .credits {
+  max-width: calc(560 * var(--u));
+  margin-top: calc(12 * var(--u));
+}
+
+/* In front of a fight that goes on, below the bars. */
+.fight + .pause .choices > h2 {
+  font-size: calc(120 * var(--u));
+}
+
+/* While there is nobody to play */
+
+.overlay:is(.waits, .ended) h2 {
+  max-width: calc(980 * var(--u));
+  font-size: calc(150 * var(--u));
+  line-height: 0.86;
+}
+
+.since {
+  margin-bottom: calc(46 * var(--u));
+  font-size: calc(92 * var(--u));
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.why {
+  max-width: calc(760 * var(--u));
+  margin-bottom: calc(46 * var(--u));
+  font-size: calc(44 * var(--u));
+  line-height: 1.2;
+}
+
+/* Said in passing, over whatever is on. */
+.mentioned {
+  position: fixed;
+  left: calc(120 * var(--u));
+  top: calc(200 * var(--u));
+  margin: 0;
+  font-family: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  font-size: calc(44 * var(--u));
+  font-weight: 600;
+  color: var(--bone);
+  text-shadow: 0 0 calc(14 * var(--u)) rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+
+.mentioned span {
+  opacity: 0;
+  animation: mentioned 1500ms ease-out;
+}
+
+@keyframes mentioned {
+  0%, 70% {
+    opacity: 1;
+  }
+}
+
+/* Small, at their feet: what is waited for, and further down that there is no sound yet. */
+.noted,
+.silent {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(28 * var(--u));
+  margin: 0;
+  text-align: center;
+  font-family: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  font-size: calc(30 * var(--u));
+  font-weight: 600;
+  color: var(--bone);
+  text-shadow: 0 0 calc(12 * var(--u)) rgb(0 0 0 / 0.7);
+  pointer-events: none;
+}
+
+.noted {
+  bottom: calc(70 * var(--u));
+  font-variant-numeric: tabular-nums;
+}
+
+.silent[hidden] {
+  display: none;
+}
+
+/* The words stay where the referee's were. */
+.result {
+  justify-content: flex-start;
+  padding: calc(280 * var(--u)) calc(92 * var(--u)) 0;
+  animation: appears 350ms ease-out;
+}
+
+.result.left {
+  background: radial-gradient(ellipse 62% 70% at 8% 50%, rgb(8 7 6 / 0.8), rgb(8 7 6 / 0));
+}
+
+.result.right {
+  background: radial-gradient(ellipse 62% 70% at 92% 50%, rgb(8 7 6 / 0.8), rgb(8 7 6 / 0));
+  align-items: flex-end;
+  text-align: right;
+}
+
+.result.right .score {
+  justify-content: flex-end;
+}
+
+.result.right .menu {
+  justify-items: end;
+}
+
+/* Keeps its place, or everything would move as somebody makes up his mind. */
+.wants {
+  min-height: 1em;
+  margin-top: calc(26 * var(--u));
+  font-size: calc(44 * var(--u));
+  font-weight: 600;
+}
+
+.result.around {
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(130 * var(--u)) 0 calc(34 * var(--u));
+  background: linear-gradient(rgb(8 7 6 / 0.5), rgb(8 7 6 / 0) 34%, rgb(8 7 6 / 0) 66%, rgb(8 7 6 / 0.78));
+}
+
+.result.around :is(.next, .menu) {
+  display: flex;
+  align-items: center;
+  gap: calc(64 * var(--u));
+}
+
+.result.around .score {
+  margin: 0 calc(46 * var(--u)) 0 0;
+}
+
+@keyframes appears {
+  from {
+    opacity: 0;
+  }
+}
+
+.overlay > h2,
+.choices > h2 {
+  margin-bottom: calc(30 * var(--u));
+  font-size: calc(210 * var(--u));
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.82;
+  letter-spacing: -0.012em;
+}
+
+.overlay.result h2 {
+  font-size: calc(180 * var(--u));
+  line-height: 0.85;
+}
+
+.overlay.result.around h2 {
+  margin: 0;
+  font-size: calc(170 * var(--u));
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: calc(18 * var(--u));
+  margin-bottom: calc(46 * var(--u));
+  font-size: calc(92 * var(--u));
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.score i {
+  width: calc(34 * var(--u));
+  height: calc(6 * var(--u));
+  background: currentColor;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen *,
+  .screen *::after {
+    animation: none !important;
+  }
+}

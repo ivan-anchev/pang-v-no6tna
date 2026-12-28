@@ -33,11 +33,12 @@ const LIMITS: Record<keyof ArmJoints, readonly [Range, Range, Range]> = {
 const BLADE_RAISE = { share: 0.3, rest: -0.87 };
 const BLADE_SWING = { share: 0.25, rest: 0.78 };
 
-/** Turns joint angles into directions as seen from the chest, each part carrying on from the one before. */
-export function pointArm(joints: ArmJoints): ArmDirections {
-  const [sweep, lift, roll] = withinLimits(joints, 'upperArmR');
-  const [bend, twist] = withinLimits({ ...joints, forearmR: notQuiteStraight(joints.forearmR) }, 'forearmR');
-  const [extend, deviate] = withinLimits(joints, 'handR');
+/** Turns joint angles into directions as seen from the chest, each part carrying on from the one before. One that `swings` goes as far as it is told, behind him too. */
+export function pointArm(joints: ArmJoints, swings = false): ArmDirections {
+  const within = swings ? (told: ArmJoints, joint: keyof ArmJoints) => told[joint] : withinLimits;
+  const [sweep, lift, roll] = within(joints, 'upperArmR');
+  const [bend, twist] = within({ ...joints, forearmR: notQuiteStraight(joints.forearmR) }, 'forearmR');
+  const [extend, deviate] = within(joints, 'handR');
 
   const upper = new Vector3(-Math.cos(lift) * Math.cos(sweep), Math.sin(lift), Math.cos(lift) * Math.sin(sweep));
   const forward = new Vector3(Math.sin(sweep), 0, Math.cos(sweep));

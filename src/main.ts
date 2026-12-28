@@ -1,37 +1,31 @@
-import { noteCast, readAddress } from './address';
-import { ROSTER } from './fighters';
-import { Ring } from './ring';
-import { createHud, explainNoPicture } from './stage/hud';
+import './exact';
+import { asksForSomething } from './address';
+import { explainNoPicture } from './stage/hud';
 import { CannotDraw, createRenderer } from './stage/renderer';
+import { askForKeys } from './touch-only';
 
+/** Says when there is no picture any more, so that nothing goes on behind the words that say why. */
+const picture = new AbortController();
+
+/** The page is the game, unless its address asks to look at something. */
 async function start(): Promise<void> {
-  const renderer = await createRenderer();
+  await askForKeys();
+  const renderer = await createRenderer(explainFailure);
   document.body.prepend(renderer.domElement);
-  const hud = createHud(ROSTER);
-  const ring = new Ring(renderer, hud);
-  hud.onView((view) => ring.lookFrom(view));
-  hud.onPress((press) => ring.press(press));
-  hud.onHold((held) => ring.steer(held));
-  hud.onSwitchPlayer(() => ring.switchPlayer());
-  hud.onSunglasses(() => ring.toggleSunglasses());
-  hud.onHitboxes(() => ring.toggleZones());
-
-  // Whoever is asked for comes on one after another, in the order they were asked for.
-  let coming = ring.show(readAddress());
-  const next = (change: () => Promise<void>) => {
-    coming = coming.then(change);
-    coming.catch(explainFailure);
-  };
-  addEventListener('hashchange', () => next(() => ring.show(readAddress())));
-  hud.onCast((cast) => {
-    noteCast(cast);
-    next(() => ring.bringOn(cast));
+  const isWorkshop = asksForSomething();
+  addEventListener('hashchange', () => {
+    if (asksForSomething() !== isWorkshop) location.reload();
   });
-  await coming;
+  if (isWorkshop) {
+    document.querySelector('#first-paint')?.remove();
+    await (await import('./workshop')).openWorkshop(renderer, explainFailure);
+  }
+  else await (await import('./game')).openGame(renderer, picture.signal);
 }
 
 function explainFailure(error: unknown): never {
-  explainNoPicture(error instanceof CannotDraw ? error.message : 'Something went wrong while he was getting ready. The browser console says what.');
+  picture.abort();
+  explainNoPicture(error instanceof CannotDraw ? error.message : 'Something went wrong while this was getting ready. The browser console says what.');
   throw error;
 }
 

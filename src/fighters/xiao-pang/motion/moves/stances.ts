@@ -4,14 +4,14 @@ import { GUARD } from '../guard';
 /** Down behind his guard: hips below the knees' height and back, trunk pitched to keep his weight over his feet, rear heel up. */
 export const CROUCHED: Pose = {
   ...GUARD,
-  hips: [0.0, 0.605, -0.055],
-  hipsTurn: [0.3, -0.5, 0],
-  torsoTurn: [0.42, -0.12, 0.02],
-  neckTurn: [-0.12, 0.22, 0],
-  headTurn: [-0.3, 0.24, 0],
-  shoulderL: [0.14, 0.26, 0],
-  wristL: [0.1, 1.02, 0.52],
-  upperArmR: [1.6, -0.72, 0.5],
+  hips: [0, 0.605, -0.075],
+  hipsTurn: [0.26, -0.5, 0],
+  torsoTurn: [0.46, -0.12, -0.12],
+  neckTurn: [-0.06, 0.22, 0],
+  headTurn: [-0.36, 0.24, 0.02],
+  wristL: [0.115, 1.045, 0.46],
+  upperArmR: [1.5, -0.25, 0.65],
+  forearmR: [2.24, 1, 0],
   footTurnL: [0, -0.02, 0.3],
   footTurnR: [0.62, -0.78, -0.2],
 };
