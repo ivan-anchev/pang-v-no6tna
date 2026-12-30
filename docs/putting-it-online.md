@@ -46,4 +46,6 @@ Enter the new one as `GAME_ADDRESS`, once the game is online there.
 
 ## What the build does
 
-`pnpm build-online` fetches the private files and compares each with its SHA-256 in `tooling/private-files.json`. Then it runs the tests, checks the types, builds, and lays out `dist-online/`. The deploy command puts that online.
+`pnpm build-online` fetches the private files and compares each with its SHA-256 in `tooling/private-files.json`. Then it checks the types, builds, runs the tests, and lays out `dist-online/`. The deploy command puts that online.
+
+It leaves out the tests in files marked `@module-tag slow`, because Cloudflare stops a build after 20 minutes and all of them take half an hour there. Run `pnpm test` before you merge.

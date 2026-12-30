@@ -1,3 +1,4 @@
+// @module-tag slow
 import { describe, expect, it } from 'vitest';
 import { shutGuardOf } from '../character/body/targets';
 import { FACINGS, type Facing } from '../character/facing';

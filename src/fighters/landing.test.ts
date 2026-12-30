@@ -1,3 +1,4 @@
+// @module-tag slow
 import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../character/facing';
 import { across } from '../fight/presence';
