@@ -2,11 +2,12 @@ import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { Plugin } from 'vite';
 import { findParts } from './bake-parts.ts';
-import { cutClothes } from './online-files.ts';
 
 const PARTS_MODULE = 'virtual:baked-parts/';
 const RESOLVED = `\0${PARTS_MODULE}`;
 const BAKED_ROUTE = '/@baked/';
+/** Nothing online may be larger than 25 MiB, so a larger file goes in pieces of so many bytes at most. */
+const PIECE = 20 * 2 ** 20;
 
 /** `import url from 'virtual:baked-parts/<fighter>'` gives the addresses of his parts, in the order they belong together. Nothing starts without the ones that the code makes now. The unit tests only read the address. */
 export function bakedParts(fighters: readonly string[]): Plugin {
@@ -26,7 +27,8 @@ export function bakedParts(fighters: readonly string[]): Plugin {
       if (testing) return `export default ${JSON.stringify([`${BAKED_ROUTE}${fighter}.parts`])};`;
       const { name, file, sources } = await findParts(fighter);
       if (building) {
-        const pieces = cutClothes(await readFile(file)).map((source) => this.emitFile({ type: 'asset', name: `${fighter}.parts`, source }));
+        const whole = await readFile(file);
+        const pieces = Array.from({ length: Math.ceil(whole.length / PIECE) }, (_, i) => this.emitFile({ type: 'asset', name: `${fighter}.parts`, source: whole.subarray(i * PIECE, (i + 1) * PIECE) }));
         return `export default [${pieces.map((piece) => `import.meta.ROLLUP_FILE_URL_${piece}`).join(', ')}];`;
       }
       for (const source of sources) this.addWatchFile(source);

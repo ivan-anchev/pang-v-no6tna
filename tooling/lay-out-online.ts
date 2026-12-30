@@ -2,7 +2,7 @@ import { copyFile, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { homedir, userInfo } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { FIGHTERS, HEAD_FILES } from './fighters.ts';
+import { FIGHTERS } from './fighters.ts';
 
 /*
  * Lays out what goes online, in a folder of its own: exactly what the built page needs to run, and nothing the private likeness was made from.
@@ -17,7 +17,7 @@ const LARGEST = 25 * 2 ** 20;
 /** What may go online, by its path. */
 const PAGE = ['index.html', 'build.txt', 'robots.txt', '_headers', 'licences.txt'];
 const MADE_FOR_IT = /^assets\/[\w.-]+-[\w-]{8}\.(js|css|woff2|avif|webp|bin|flac|ogg|parts)$/;
-const OF_A_HEAD = new RegExp(`^assets/(${FIGHTERS.join('|')})-(${HEAD_FILES.map((file) => file.replace('.', '-[\\w-]{8}\\.')).join('|')})$`);
+const OF_A_HEAD = new RegExp(`^assets/(${FIGHTERS.join('|')})-(head|hair|acting|albedo|relief)-[\\w-]{8}\\.(pack|jpg|avif)$`);
 
 /** What an account is called on computers that are nobody's in particular. These words are in any code. */
 const NOBODYS_NAMES = ['admin', 'node', 'root', 'runner', 'ubuntu', 'user'];
