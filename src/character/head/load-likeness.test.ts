@@ -8,7 +8,7 @@ const thisCopyHas = (files: readonly string[]) => vi.mocked(likenessFile).mockIm
 afterEach(() => vi.unstubAllGlobals());
 
 describe('loading his head', () => {
-  it('reports a copy of the project without the private files, instead of failing', async () => {
+  it('reports a copy of the project without the files, instead of failing', async () => {
     thisCopyHas([]);
     await expect(loadLikeness('someone')).resolves.toBeNull();
   });

@@ -29,7 +29,7 @@ export interface Fighter {
   readonly figure: Figure;
   /** Where his face is as he was modelled, for whoever marks it. */
   readonly headSpace: HeadSpace;
-  /** False when this copy of the project lacks the private files his head is made from; he then has no head. */
+  /** False when this copy of the project lacks the files his head is made from; he then has no head. */
   readonly hasHead: boolean;
   wearsSunglasses: boolean;
   /** Between his eyes as he was last shown, in the world. */

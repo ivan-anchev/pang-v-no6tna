@@ -30,7 +30,7 @@ export interface Likeness {
   relief: Texture;
 }
 
-/** Resolves to null when this copy of the project doesn't have that fighter's private files. */
+/** Resolves to null when this copy of the project doesn't have that fighter's files. */
 export async function loadLikeness(name: string): Promise<Likeness | null> {
   const head = likenessFile(name, 'head.pack');
   if (!head) return null;

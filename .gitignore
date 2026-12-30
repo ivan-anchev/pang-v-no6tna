@@ -4,8 +4,15 @@ dist
 .DS_Store
 captures/
 
-# Likeness data made from private photos. Never commit.
-local-assets/
+# Of a head, only what the game loads belongs here. What it was made from, such as models and photos, is private.
+local-assets/*
+!local-assets/*/
+local-assets/*/*
+!local-assets/*/head.pack
+!local-assets/*/hair.pack
+!local-assets/*/acting.pack
+!local-assets/*/albedo.jpg
+!local-assets/*/relief.avif
 
 # What the sounds are cut from. tooling/sounds/cut.py fetches it.
 tooling/sounds/recordings/

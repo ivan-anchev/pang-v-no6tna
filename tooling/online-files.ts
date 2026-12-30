@@ -4,7 +4,7 @@ import { BUILD_FILE } from '../src/online/wire.ts';
 /** Names a build after when it was made. Two pages only play each other if theirs is the same. */
 export const newBuild = (): string => Date.now().toString(36);
 
-/** Every file of a build is named after what is in it. One from a fighter's private folder says whose it is as well: `lay-out-online.ts` looks for that. */
+/** Every file of a build is named after what is in it. One from the folder of a fighter's head says whose it is as well: `lay-out-online.ts` looks for that. */
 export function nameOfAsset({ originalFileNames: [from = ''] }: Rolldown.PreRenderedAsset): string {
   const [, fighter] = /^local-assets\/([^/]+)\//.exec(from) ?? [];
   return `assets/${fighter ? `${fighter}-` : ''}[name]-[hash][extname]`;

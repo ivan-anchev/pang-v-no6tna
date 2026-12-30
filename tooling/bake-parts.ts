@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { readPack } from '../src/character/pack-file.ts';
@@ -7,8 +7,10 @@ import { writeParts } from '../src/character/build/parts-file.ts';
 import { ROOT, bundleBuilders } from './part-builders.ts';
 import { WORKERS } from './workers.ts';
 
-/** Where the parts are kept, each in a file named after what makes them come out as they do. */
-export const KEPT = join(ROOT, 'node_modules/.cache/pang-v');
+/** Where the parts are kept, one file for each fighter, named after what makes them come out as they do. They are part of the repository, so nobody has to make them again. */
+const KEPT = join(ROOT, 'baked-clothes');
+/** Where they are made. What is left here of a bake that was stopped can't be committed. */
+const MAKING = join(ROOT, 'node_modules/.cache/pang-v');
 const fileOf = (fighter: string, key: string) => `${fighter}-${key}.parts`;
 
 export interface BakedParts {
@@ -20,19 +22,21 @@ export interface BakedParts {
 
 /** All the geometry a fighter and his clothes are built from, as the code makes it now. Making it takes minutes of work for every core there is, so nothing does that unasked. */
 export async function findParts(fighter: string): Promise<BakedParts> {
-  const kept = process.env['PANG_V_KEEP_PARTS'] && (await lastMade(fighter));
+  const kept = process.env['PANG_V_KEEP_PARTS'] && (await keptOf(fighter))[0];
   const { key, sources } = await bundleBuilders(fighter);
   const name = kept || fileOf(fighter, key);
   const file = join(KEPT, name);
-  if (!existsSync(file)) throw new Error(`Nobody has made the clothes of ${fighter} yet, or they have changed since: ${name} is not in node_modules/.cache/pang-v. \`pnpm bake\` makes it.`);
+  if (!existsSync(file)) throw new Error(`The code makes other clothes for ${fighter} than the ones in baked-clothes/, or there are none: ${name} is missing. Run \`pnpm bake\`, which takes up to 45 minutes, and commit what it changes in baked-clothes/.`);
   return { name, file, sources };
 }
 
-/** Makes them, unless code that does the same has done so before. Returns the name of their file. */
+/** Makes them, unless code that does the same has done so before, and removes the ones they replace. Returns the name of their file. */
 export async function bakeParts(fighter: string): Promise<string> {
   const { code, key } = await bundleBuilders(fighter);
   const name = fileOf(fighter, key);
   if (!existsSync(join(KEPT, name))) await makeAll(code, fighter, key);
+  const replaced = (await keptOf(fighter)).filter((other) => other !== name);
+  await Promise.all(replaced.map((other) => rm(join(KEPT, other))));
   return name;
 }
 
@@ -41,27 +45,25 @@ export async function nameParts(fighter: string): Promise<string> {
   return fileOf(fighter, (await bundleBuilders(fighter)).key);
 }
 
-/** Names the parts that were made for him last, whatever code made them: good enough while his moves are being worked on. */
-async function lastMade(fighter: string): Promise<string | undefined> {
-  if (!existsSync(KEPT)) return undefined;
-  const names = (await readdir(KEPT)).filter((name) => name.startsWith(`${fighter}-`) && name.endsWith('.parts'));
-  const made = await Promise.all(names.map(async (name) => ({ name, at: (await stat(join(KEPT, name))).mtimeMs })));
-  return made.sort((a, b) => b.at - a.at)[0]?.name;
+/** Names the parts that are kept for him, whatever code made them: good enough while his moves are being worked on. */
+async function keptOf(fighter: string): Promise<string[]> {
+  if (!existsSync(KEPT)) return [];
+  return (await readdir(KEPT)).filter((name) => name.startsWith(`${fighter}-`) && name.endsWith('.parts'));
 }
 
 async function makeAll(code: string, fighter: string, key: string): Promise<void> {
-  await mkdir(KEPT, { recursive: true });
-  const script = join(KEPT, `${fighter}-${key}.mjs`);
+  for (const folder of [KEPT, MAKING]) await mkdir(folder, { recursive: true });
+  const script = join(MAKING, `${fighter}-${key}.mjs`);
   await writeFile(script, code);
   const started = performance.now();
   console.error(`Making the clothes of ${fighter} on ${WORKERS} cores`);
   const made = await makeInWorkers(script, null, sayHowFar(fighter));
   const parts = { ...made, ...(await makeInWorkers(script, made, sayHowFar(`${fighter} from afar`))) };
-  const file = join(KEPT, fileOf(fighter, key));
+  const name = fileOf(fighter, key);
   // Whoever finds the file has all of it.
-  const unfinished = `${file}.${process.pid}`;
+  const unfinished = join(MAKING, `${name}.${process.pid}`);
   await writeFile(unfinished, await writeParts(parts));
-  await rename(unfinished, file);
+  await rename(unfinished, join(KEPT, name));
   await rm(script);
   console.error(`Tailored the clothes of ${fighter} in ${((performance.now() - started) / 1000).toFixed(1)} s`);
 }
