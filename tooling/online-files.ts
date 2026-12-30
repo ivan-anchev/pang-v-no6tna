@@ -10,6 +10,12 @@ export function nameOfAsset({ originalFileNames: [from = ''] }: Rolldown.PreRend
   return `assets/${fighter ? `${fighter}-` : ''}[name]-[hash][extname]`;
 }
 
+/** Nothing online may be larger than 25 MiB, so a larger file goes in pieces of so many bytes at most. */
+const PIECE = 20 * 2 ** 20;
+
+/** Cuts a fighter's clothes into what goes online of them, in the order it belongs together. */
+export const cutClothes = (whole: Buffer): Buffer[] => Array.from({ length: Math.ceil(whole.length / PIECE) }, (_, i) => whole.subarray(i * PIECE, (i + 1) * PIECE));
+
 /** Whoever has the address can come, but it isn't to be found by looking for it. What has a name of its own for every version is kept for good, and everything else is asked for again. What is packed already says so by its type, or the server would pack it once more and not say how large it is. */
 const HEADERS = `/*
   X-Robots-Tag: noindex, nofollow

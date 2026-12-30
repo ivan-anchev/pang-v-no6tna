@@ -1,0 +1,87 @@
+[
+  {
+    "file": "local-assets/no6tna/head.pack",
+    "online": [
+      "assets/no6tna-head-C1HybJoY.pack"
+    ],
+    "sha256": "e9646cd11b09f84a1005b47b265a5d07b7ef05224911e6d8149844404e0d98af"
+  },
+  {
+    "file": "local-assets/no6tna/hair.pack",
+    "online": [
+      "assets/no6tna-hair-CV3tw0Jc.pack"
+    ],
+    "sha256": "78caee7e8b655938005dc997b19e1023ae1c268f040b25fa64050be3086fcb35"
+  },
+  {
+    "file": "local-assets/no6tna/acting.pack",
+    "online": [
+      "assets/no6tna-acting-B64PgF9H.pack"
+    ],
+    "sha256": "25240019324ba960da20c40962780ee788ce85b68cdefeebc14ac1e19f4130fb"
+  },
+  {
+    "file": "local-assets/no6tna/albedo.jpg",
+    "online": [
+      "assets/no6tna-albedo-AmoGf5E6.jpg"
+    ],
+    "sha256": "5fd4de142afb2882f6b021fc2c7d3d9ea74e67d6dc4d232aec27af18e0c202f1"
+  },
+  {
+    "file": "local-assets/no6tna/relief.avif",
+    "online": [
+      "assets/no6tna-relief-CijvEYd2.avif"
+    ],
+    "sha256": "10a02db5ece44c8a7be40f65e26b1180e7ca366e4df11d62030f1a36fc144477"
+  },
+  {
+    "file": "local-assets/xiao-pang/head.pack",
+    "online": [
+      "assets/xiao-pang-head-_VGYsFu_.pack"
+    ],
+    "sha256": "4395d17a1a0b396a4c3a68a3888eac37d8464b176371bfdf248fef9c6de83615"
+  },
+  {
+    "file": "local-assets/xiao-pang/hair.pack",
+    "online": [
+      "assets/xiao-pang-hair-BrvVETvB.pack"
+    ],
+    "sha256": "2e37595c4c6973075e787f40e546fe40503d699028015226ffd6b43dd35151e3"
+  },
+  {
+    "file": "local-assets/xiao-pang/acting.pack",
+    "online": [
+      "assets/xiao-pang-acting-D2k2y7lF.pack"
+    ],
+    "sha256": "e695c47c0a8a7d9515843f5ffa232a144da68b0284a8154bed91d0d63945a449"
+  },
+  {
+    "file": "local-assets/xiao-pang/albedo.jpg",
+    "online": [
+      "assets/xiao-pang-albedo-BBp1XtUw.jpg"
+    ],
+    "sha256": "cf0a064848b8703473f0b0ce0b5643dadc10b3193504631f42b79b3e08e014ae"
+  },
+  {
+    "file": "local-assets/xiao-pang/relief.avif",
+    "online": [
+      "assets/xiao-pang-relief-DwBU5IFT.avif"
+    ],
+    "sha256": "3864e097ae243ddc6d96d56b31aba34c2f28eb585fc0ed565f48d5bb440c008f"
+  },
+  {
+    "file": "node_modules/.cache/pang-v/no6tna-c2ac6f06bb4137b0.parts",
+    "online": [
+      "assets/no6tna-lS9ycZWJ.parts"
+    ],
+    "sha256": "e2bf9589d35a53b68c577547e4c15c31c51e5c20bae4ad63f0b19da4b94abff3"
+  },
+  {
+    "file": "node_modules/.cache/pang-v/xiao-pang-25228a00adb0cfcc.parts",
+    "online": [
+      "assets/xiao-pang-C0b0PPBV.parts",
+      "assets/xiao-pang-CQJhrt1G.parts"
+    ],
+    "sha256": "494d2c76b7b245f1b4fe3f1b73fe589da820d022f274f3afafba945c2d816995"
+  }
+]

@@ -8,7 +8,7 @@ import { ROOT, bundleBuilders } from './part-builders.ts';
 import { WORKERS } from './workers.ts';
 
 /** Where the parts are kept, each in a file named after what makes them come out as they do. */
-const KEPT = join(ROOT, 'node_modules/.cache/pang-v');
+export const KEPT = join(ROOT, 'node_modules/.cache/pang-v');
 const fileOf = (fighter: string, key: string) => `${fighter}-${key}.parts`;
 
 export interface BakedParts {
