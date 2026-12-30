@@ -24,15 +24,15 @@ The bake works out how their clothes hang. It takes about 45 minutes on 4 cores,
 
 ## Controls
 
-| | Alone | Player one | Player two | Gamepad |
-|---|---|---|---|---|
-| Walk | `A` `D` | `A` `D` | `←` `→` | Stick |
-| Jump, crouch | `W` `S` | `W` `S` | `↑` `↓` | Stick |
-| Light, heavy | `J` `K` | `F` `G` | `J` `K` | Left, top |
-| Special | `I` | `T` | `I` | Shoulder |
-| Smoke | `L` | `H` | `L` | Right |
+| | Player one | Player two | Gamepad |
+|---|---|---|---|
+| Walk | `A` `D` | `←` `→` | Stick |
+| Jump, crouch | `W` `S` | `↑` `↓` | Stick |
+| Light, heavy | `F` `G` | `J` `K` | Left, top |
+| Special | `T` | `I` | Shoulder |
+| Smoke | `H` | `L` | Right |
 
-Alone, you can walk, jump and crouch with the arrows too.
+Alone, both sets are yours: walk with `A` `D` and strike with `J` `K`, for example.
 
 - **Block:** hold away from the other man, and crouch against low blows.
 - **Dash:** tap the same way twice.
