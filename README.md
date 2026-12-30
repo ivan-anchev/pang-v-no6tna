@@ -4,8 +4,6 @@ A fighting game for the browser: Xiao Pang against No6tna, on a town square in G
 
 ![The square in Gabrovo, as the game draws it: the town hall and its clock tower under a blue sky](src/game/screen/still.webp)
 
-> **A copy comes without the two heads**, which are made from private photos. The game still runs: both men fight headless. [What is missing](docs/heads.md)
-
 ## Run it
 
 You need:
@@ -16,11 +14,10 @@ You need:
 
 ```sh
 pnpm install
-pnpm bake   # once, 45 minutes
-pnpm dev    # localhost:5274
+pnpm dev   # localhost:5274
 ```
 
-The bake works out how their clothes hang. It takes about 45 minutes on 4 cores, and nothing starts without it. [More on baking](docs/workshop.md#baking-the-clothes)
+Both men come with the copy, heads and clothes included. Only if you change what a garment or a body is shaped like do you have to [bake the clothes again](docs/workshop.md#baking-the-clothes).
 
 ## Controls
 
@@ -72,9 +69,9 @@ Smoking makes your next blow hit harder. [All the rules and moves](docs/fighting
 
 - [Fighting](docs/fighting.md): rules and moves
 - [Online](docs/online.md): staying in step
-- [Putting it online](docs/putting-it-online.md): Cloudflare, and the link
+- [Putting it online](docs/putting-it-online.md): Cloudflare, step by step
 - [Fighters](docs/fighters.md): bodies, clothes, hits, and adding a man
-- [Heads](docs/heads.md): the private files
+- [Heads](docs/heads.md): their files, and making your own
 - [Stage](docs/stage.md): the square, light, loading and slower computers
 - [Workshop](docs/workshop.md): commands, baking, and the test page
 

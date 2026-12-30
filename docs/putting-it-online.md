@@ -1,58 +1,48 @@
 # Putting it online
 
-It needs a Cloudflare account. Once that is connected to this repository, every merge to `main` puts the game online by itself. Cloudflare takes the heads and the baked clothes, which aren't in the repository, from the game that is already online. If anything is wrong the build stops, and the old game stays.
+Once Cloudflare is connected to this repository, every merge to `main` puts the game online by itself. If anything is wrong the build stops, and the old game stays.
 
-Whoever has the game's address can see it. Never write it in this repository, a pull request, a comment or a commit message.
+## Connect it, once
 
-## Once
+Everything happens in the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages), with a free account. The files it needs have to be on `main` first.
 
-1. In Cloudflare, under **Workers & Pages**, select **Change** next to **Your subdomain** and enter a name nobody could guess. `openssl rand -hex 10` prints one.
-2. On the Mac that has both heads and the clothes, put it online from an up-to-date `main`:
-   ```sh
-   git switch main && git pull && pnpm install
-   pnpm wrangler login
-   pnpm put-online
-   ```
-   It prints the address. If it says that `tooling/private-files.json` has changed, commit that file and merge it into `main` first.
-3. In Cloudflare, open the Worker `on-the-square`, then **Settings** > **Builds** > **Connect**. Give the GitHub app **Only select repositories**, and select this one.
-4. Enter the values below, and leave every other field as it is.
-5. Before you push anything, under **Settings** > **Build** > **Branch control**, uncheck **Enable Preview Builds**. Only `main` is built then, and Cloudflare writes no preview address on pull requests.
-6. Merge something into `main`, and watch the build under **Deployments** > **View build history**.
+1. Open **Workers & Pages** and select **Create application**.
+2. Select **GitHub**, and sign in there if it asks. Under **Only select repositories**, pick this one.
+3. Select the repository from the list.
+4. Fill in the fields below, and leave the others as they are.
+5. Select **Save and Deploy**. The first build takes about ten minutes, and then the page shows the game's address.
+6. Open the Worker's **Settings** > **Build** > **Branch control** and uncheck **Enable Preview Builds**, so that only `main` is built.
 
 | Field | Value |
 |---|---|
-| Git repository | `ivan-anchev/pang-v-no6tna` |
+| Name | `on-the-square`, as in `wrangler.jsonc` |
 | Git branch | `main` |
 | Build command | `pnpm build-online` |
 | Deploy command | `npx wrangler deploy` |
-| Build variable, name | `GAME_ADDRESS` |
-| Build variable, value | the address from step 2, from `https://` on |
-| Build variable, type | Secret, so that no log shows it |
-| Enable Preview Builds | unchecked |
 
-## When a head or the clothes change
+It needs no variables. To see a build, open the Worker's **Deployments** > **View build history**.
 
-Cloudflare can't make either, so this goes up from the Mac:
-
-1. `pnpm bake`, if the code asks for new clothes.
-2. `pnpm put-online`. It puts the game online and writes `tooling/private-files.json` anew.
-3. Commit that file with the change, and merge it into `main`.
-
-Merged the other way round, the build stops and says which file is missing. Do the three steps, then retry it.
-
-## When the address changes
-
-Enter the new one as `GAME_ADDRESS`, once the game is online there.
+The address is `on-the-square.<your subdomain>.workers.dev`. To change the middle part, select **Change** next to **Your subdomain** under **Workers & Pages**.
 
 ## What the build does
 
-`pnpm build-online` fetches the private files and compares each with its SHA-256 in `tooling/private-files.json`. Then it checks the types, builds, runs the tests, and lays out `dist-online/`. The deploy command puts that online.
+`pnpm build-online` checks the types, builds, runs the tests, and lays out `dist-online/`. The deploy command puts that online.
 
-It leaves out the tests in files marked `@module-tag slow`, because Cloudflare stops a build after 20 minutes and all of them take half an hour there. Run `pnpm test` before you merge.
+- **Slow tests are left out:** those in files marked `@module-tag slow`. Cloudflare stops a build after 20 minutes, and all of them take half an hour there. Run `pnpm test` before you merge.
+- **Clothes aren't baked:** if the code makes others than those in `baked-clothes/`, the build stops. [Bake them](workshop.md#baking-the-clothes) and commit them.
+
+## From your own computer
+
+```sh
+pnpm wrangler login   # once
+pnpm put-online
+```
+
+This puts up what is in your folder, without the tests. The next merge to `main` replaces it.
 
 ## What goes up
 
-`tooling/lay-out-online.ts` copies the built page to `dist-online/`, both heads included, and prints every file with its size. It stops at:
+`tooling/lay-out-online.ts` copies the built page to `dist-online/` and prints every file with its size. It stops at:
 
 - any kind of file it doesn't know, or one over 25 MiB
 - source maps, and notes a camera left in a picture
@@ -63,7 +53,4 @@ Search engines are asked to stay away. `pnpm wrangler delete` takes it all down.
 
 ## What it costs
 
-Nothing, on Cloudflare's free plan. A day's share, until midnight UTC, is:
-
-- **100,000 requests.** A first visit takes about 300, and coming back one or two, so about 330 new visitors. After that nobody gets in.
-- **About 16,000 seconds of online matches.** After that, only the computer can be played.
+Nothing. Cloudflare's free plan covers about 16,000 seconds of online matches a day. After that, only the computer can be played until midnight UTC.

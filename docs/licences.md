@@ -38,7 +38,7 @@ Those are the only two runtime dependencies.
 
 ## The heads
 
-The [private files](heads.md) aren't in this repository, but they build on:
+[Both heads](heads.md) build on:
 
 | What | Used for | Licence |
 |---|---|---|

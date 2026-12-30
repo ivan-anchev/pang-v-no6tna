@@ -7,13 +7,13 @@
 | `pnpm dev` | Serves the game on http://localhost:5274, with live reload |
 | `pnpm build` | Checks types and writes `dist/` |
 | `pnpm preview` | Serves `dist/` on the same port |
-| `pnpm bake` | Makes the clothes, if nobody has yet |
+| `pnpm bake` | Makes the clothes anew, if the code has changed them |
 | `pnpm see-through` | Looks for skin through cloth, after a bake |
 | `pnpm typecheck` | Checks types |
 | `pnpm test` | Runs the unit tests, without a bake |
 | `pnpm test:online` | [Plays 312 online matches](online.md#it-has-to-come-out-the-same) between pretend pages |
 | `pnpm online` | [Try online play here](online.md#try-it-here) |
-| `pnpm put-online`, `pnpm change-link` | [Put it online](putting-it-online.md), or give it a new link |
+| `pnpm put-online` | [Puts it online](putting-it-online.md#from-your-own-computer) from this computer |
 | `pnpm capture <folder> name="view=face"` | Saves views of the running page as pictures |
 | `pnpm still` | Takes [the picture shown while loading](stage.md#loading) |
 | `pnpm pack-head`, `pack-hair`, `pack-acting` | Pack [a head's files](heads.md#the-files) |
@@ -23,17 +23,16 @@
 
 ## Baking the clothes
 
-`pnpm bake` takes about 45 minutes on 4 cores and says how far it is.
+How the clothes hang is worked out beforehand, and the result is in the repository: one file a man, in `baked-clothes/`. You only need this after changing a garment, a body or a drape pose. `pnpm dev` and `pnpm build` then stop and say so.
 
-- The result is one file a man, in `node_modules/.cache/pang-v`.
-- Each file is named after the code that shapes it. `pnpm bake --names` prints the names this code needs.
-- A file baked on another computer works as well. Copy it there.
-- Change a garment, a body or a drape pose, and `pnpm dev` and `pnpm build` stop until you bake again.
-- `pnpm bake no6tna` does one man.
+1. Run `pnpm bake`, or `pnpm bake no6tna` for one man. It takes about 45 minutes on 4 cores and says how far it is.
+2. Commit what changed in `baked-clothes/`: the new file, and the old one it removed.
+
+Each file is named after the code that shapes it. `pnpm bake --names` prints the names this code needs.
 
 Baking and tests use 4 cores each. `PANG_V_WORKERS=8 pnpm bake` uses more. With little memory, set it to 1 for `pnpm see-through`.
 
-While you work on moves, `PANG_V_KEEP_PARTS=1 pnpm dev` keeps the last clothes made, whatever code made them.
+While you work on moves, `PANG_V_KEEP_PARTS=1 pnpm dev` keeps the clothes that are there, whatever code made them.
 
 ## Looking at the men
 

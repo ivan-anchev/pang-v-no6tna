@@ -39,17 +39,16 @@ When you change the rules or a move, never let the match depend on:
 `worker/` is one Cloudflare Worker with one Durable Object, set up in `wrangler.jsonc`.
 
 - It pairs whoever waits, passes messages on, and keeps nothing.
-- It gives nothing to anybody without [the key](putting-it-online.md#the-key) in the link.
 - It hangs up on anybody who sends too much.
 - A page from an older build is told to load again.
 
 ## Try it here
 
 ```sh
-pnpm online     # http://localhost:8787/?k=here
+pnpm online     # http://localhost:8787
 ```
 
-Open it in two windows and pick a different man in each. It works without the heads.
+Open it in two windows and pick a different man in each.
 
 ## Put it online
 
