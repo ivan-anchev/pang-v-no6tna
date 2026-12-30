@@ -13,7 +13,7 @@
 | `pnpm test` | Runs the unit tests, without a bake |
 | `pnpm test:online` | [Plays 312 online matches](online.md#it-has-to-come-out-the-same) between pretend pages |
 | `pnpm online` | [Try online play here](online.md#try-it-here) |
-| `pnpm put-online` | [Puts it online](putting-it-online.md#from-your-own-computer) from this computer |
+| `pnpm put-online` | [Puts it online](online.md#put-it-online) |
 | `pnpm capture <folder> name="view=face"` | Saves views of the running page as pictures |
 | `pnpm still` | Takes [the picture shown while loading](stage.md#loading) |
 | `pnpm pack-head`, `pack-hair`, `pack-acting` | Pack [a head's files](heads.md#the-files) |

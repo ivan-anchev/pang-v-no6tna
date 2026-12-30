@@ -19,12 +19,14 @@ const PAGE = ['index.html', 'build.txt', 'robots.txt', '_headers', 'licences.txt
 const MADE_FOR_IT = /^assets\/[\w.-]+-[\w-]{8}\.(js|css|woff2|avif|webp|bin|flac|ogg|parts)$/;
 const OF_A_HEAD = new RegExp(`^assets/(${FIGHTERS.join('|')})-(head|hair|acting|albedo|relief)-[\\w-]{8}\\.(pack|jpg|avif)$`);
 
-/** What an account is called on computers that are nobody's in particular. These words are in any code. */
+/** What an account is called on computers that are nobody's in particular, such as a server's. These words are in any code. */
 const NOBODYS_NAMES = ['admin', 'node', 'root', 'runner', 'ubuntu', 'user'];
+const { username } = userInfo();
+const WHOEVER_BUILT_IT: readonly [string, string][] = NOBODYS_NAMES.includes(username) ? [] : [[username, 'the name of whoever built it']];
 
 /** What none of them may say: where they were made and by whom, and anything a camera or an editor writes down about a picture. */
 const NEVER: readonly [string, string][] = [
-  [`${sep}Users${sep}`, 'a path of some computer'], ...whoeverBuiltIt(),
+  [homedir(), 'a path of this computer'], [`${sep}Users${sep}`, 'a path of some computer'], ...WHOEVER_BUILT_IT,
   ['sourceMappingURL=', 'a source map'], ['Exif\0\0', 'what a camera noted down'], ['http://ns.adobe.com/xap', 'what an editor noted down'],
 ];
 
@@ -55,14 +57,6 @@ if (problems.length > 0) {
 for (const path of paths) {
   await mkdir(dirname(join(LAID_OUT, path)), { recursive: true });
   await copyFile(join(BUILT, path), join(LAID_OUT, path));
-}
-
-/** A build server, which says it is one by `CI`, is nobody's: its account and its home may be called anything, such as `/`. */
-function whoeverBuiltIt(): [string, string][] {
-  if (process.env.CI) return [];
-  const { username } = userInfo();
-  const home: [string, string] = [homedir(), 'a path of this computer'];
-  return NOBODYS_NAMES.includes(username) ? [home] : [home, [username, 'the name of whoever built it']];
 }
 
 /** One of several pieces can't be unpacked by itself. */
