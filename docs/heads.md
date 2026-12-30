@@ -11,7 +11,7 @@ The game runs. A man without his files has no head, a message says which folder 
 - They live in `local-assets/`. A build puts copies in `dist/` and `dist-online/`. Git ignores all three.
 - Never commit, upload or attach any of them. Screenshots of the game show the heads too.
 
-`pnpm put-online` is the exception: it [publishes them](online.md#what-goes-up) on purpose.
+`pnpm put-online` is the exception: it [publishes them](putting-it-online.md#what-goes-up) on purpose.
 
 ## The files
 

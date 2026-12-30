@@ -71,7 +71,8 @@ Smoking makes your next blow hit harder. [All the rules and moves](docs/fighting
 ## Read more
 
 - [Fighting](docs/fighting.md): rules and moves
-- [Online](docs/online.md): staying in step, and putting it online
+- [Online](docs/online.md): staying in step
+- [Putting it online](docs/putting-it-online.md): Cloudflare, and the link
 - [Fighters](docs/fighters.md): bodies, clothes, hits, and adding a man
 - [Heads](docs/heads.md): the private files
 - [Stage](docs/stage.md): the square, light, loading and slower computers

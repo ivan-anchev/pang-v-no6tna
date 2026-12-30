@@ -12,7 +12,8 @@
 | `pnpm typecheck` | Checks types |
 | `pnpm test` | Runs the unit tests, without a bake |
 | `pnpm test:online` | [Plays 312 online matches](online.md#it-has-to-come-out-the-same) between pretend pages |
-| `pnpm online`, `pnpm put-online` | [Try it here, or put it online](online.md#try-it-here) |
+| `pnpm online` | [Try online play here](online.md#try-it-here) |
+| `pnpm put-online`, `pnpm change-link` | [Put it online](putting-it-online.md), or give it a new link |
 | `pnpm capture <folder> name="view=face"` | Saves views of the running page as pictures |
 | `pnpm still` | Takes [the picture shown while loading](stage.md#loading) |
 | `pnpm pack-head`, `pack-hair`, `pack-acting` | Pack [a head's files](heads.md#the-files) |
