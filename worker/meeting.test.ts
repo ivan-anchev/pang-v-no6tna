@@ -7,7 +7,7 @@ import { NOTHING } from '../src/match/contestant';
 import { Match } from '../src/match/match';
 import type { OnlineBout } from '../src/online/bout';
 import { Meeting, type Why } from '../src/online/meeting';
-import { startServer, type LocalServer } from './testing/local-server';
+import { bringKey, startServer, type LocalServer } from './testing/local-server';
 
 const [PORT, SHAKY] = [8791, 8792];
 const BUILD = 'this-one';
@@ -18,6 +18,7 @@ let server: LocalServer;
 let shaky: Server;
 let isDead = false;
 beforeAll(async () => {
+  bringKey();
   server = await startServer(PORT, BUILD);
   shaky = createServer((page) => {
     const on = connect(PORT, 'localhost');

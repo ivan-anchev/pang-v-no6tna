@@ -5,6 +5,9 @@
 /** Where the server is asked for somebody to fight, on the page's own address. The rest is what `asking` puts after it. */
 export const ONLINE = '/online';
 
+/** What the key is called at the end of the link, `/?k=…`, and in the cookie that carries it from then on. The server gives nothing to whoever hasn't got it. */
+export const CARRIES_KEY = 'k';
+
 /** Which build is served now, as a file: a page that is another one has to be loaded again first. */
 export const BUILD_FILE = '/build.txt';
 

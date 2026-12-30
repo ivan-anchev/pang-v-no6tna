@@ -1,11 +1,14 @@
-import { BUILD_FILE, CLOSES, ONLINE, askedIn } from '../src/online/wire';
+import { BUILD_FILE, CARRIES_KEY, CLOSES, ONLINE, askedIn } from '../src/online/wire';
+import { isKey, keyInCookie, withCookie } from './key';
 import type { Square } from './square';
 
 export { Square } from './square';
 
 export interface Env {
-  /** The built page. Whatever is in it is served without asking this. */
+  /** The built page. */
   ASSETS: Fetcher;
+  /** What is at the end of the link, a secret. As long as there is none, nobody gets anything. */
+  KEY?: string;
   SQUARE: DurableObjectNamespace<Square>;
 }
 
@@ -14,18 +17,33 @@ const THE_SQUARE = 'square';
 
 export default {
   async fetch(request, env) {
-    const { pathname, searchParams, host } = new URL(request.url);
-    if (pathname !== ONLINE) return new Response('Not found', { status: 404 });
-    const origin = request.headers.get('Origin');
-    if (origin && new URL(origin).host !== host) return new Response('Not from here', { status: 403 });
-    if (request.headers.get('Upgrade') === 'websocket') {
-      const asks = askedIn(searchParams);
-      if (!asks) return new Response('Who plays whom?', { status: 400 });
-      if (asks.build !== (await servedBuild(env, request.url))) return hangUp(CLOSES.old);
-    }
-    return askTheSquare(env, request);
+    const { KEY } = env;
+    const url = new URL(request.url);
+    const hasLink = KEY && isKey(url.searchParams.get(CARRIES_KEY), KEY);
+    // Whoever has no key isn't told that there is anything to have one for.
+    if (!KEY || !(hasLink || isKey(keyInCookie(request), KEY))) return new Response('Not found', { status: 404 });
+    if (url.pathname === ONLINE) return takeCall(env, request, url);
+    if (hasLink) return withCookie(await env.ASSETS.fetch(request), KEY, url);
+    return url.pathname === '/' ? toWholeLink(url, KEY) : env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
+
+/** People pass on what is in the address bar, so the key is always in it. */
+function toWholeLink(url: URL, key: string): Response {
+  url.searchParams.set(CARRIES_KEY, key);
+  return Response.redirect(url.href, 302);
+}
+
+async function takeCall(env: Env, request: Request, { host, searchParams }: URL): Promise<Response> {
+  const origin = request.headers.get('Origin');
+  if (origin && new URL(origin).host !== host) return new Response('Not from here', { status: 403 });
+  if (request.headers.get('Upgrade') === 'websocket') {
+    const asks = askedIn(searchParams);
+    if (!asks) return new Response('Who plays whom?', { status: 400 });
+    if (asks.build !== (await servedBuild(env, request.url))) return hangUp(CLOSES.old);
+  }
+  return askTheSquare(env, request);
+}
 
 async function servedBuild({ ASSETS }: Env, url: string): Promise<string> {
   return (await ASSETS.fetch(new URL(BUILD_FILE, url))).text();
