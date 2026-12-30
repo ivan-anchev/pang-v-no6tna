@@ -16,13 +16,13 @@ const PIECE = 20 * 2 ** 20;
 /** Cuts a fighter's clothes into what goes online of them, in the order it belongs together. */
 export const cutClothes = (whole: Buffer): Buffer[] => Array.from({ length: Math.ceil(whole.length / PIECE) }, (_, i) => whole.subarray(i * PIECE, (i + 1) * PIECE));
 
-/** Whoever has the link can come, but it isn't to be found by looking for it. What has a name of its own for every version is kept for good, by browsers and by nobody on the way to them, and everything else is asked for again. What is packed already says so by its type, or the server would pack it once more and not say how large it is. */
+/** Whoever has the address can come, but it isn't to be found by looking for it. What has a name of its own for every version is kept for good, and everything else is asked for again. What is packed already says so by its type, or the server would pack it once more and not say how large it is. */
 const HEADERS = `/*
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
 /assets/*
-  Cache-Control: private, max-age=31536000, immutable
+  Cache-Control: public, max-age=31536000, immutable
 /assets/*.parts
   Content-Type: application/octet-stream
 /assets/*.pack

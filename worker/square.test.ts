@@ -1,16 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { CARRIES_KEY, CLOSES, MATCHED, MOST, ONLINE, PING, PONG, asking } from '../src/online/wire.ts';
-import { KEY, bringKey, startServer, type LocalServer } from './testing/local-server.ts';
+import { CLOSES, MATCHED, MOST, ONLINE, PING, PONG, asking } from '../src/online/wire.ts';
+import { startServer, type LocalServer } from './testing/local-server.ts';
 
 const PORT = 8790;
 const AT = `localhost:${PORT}`;
 const BUILD = 'this-one';
 
 let server: LocalServer;
-beforeAll(async () => {
-  bringKey();
-  server = await startServer(PORT, BUILD);
-}, 60_000);
+beforeAll(async () => void (server = await startServer(PORT, BUILD)), 60_000);
 afterAll(() => server.stop());
 
 /** A page on the line, and all it has heard. */
@@ -117,7 +114,7 @@ test.each<[string, (caller: Caller) => void]>([
 });
 
 test('nobody is let in from another site, or without saying whom he plays', async () => {
-  const status = async (path: string, headers: Record<string, string>) => (await fetch(`http://${AT}${path}`, { headers: { Cookie: `${CARRIES_KEY}=${KEY}`, ...headers } })).status;
+  const status = async (path: string, headers: Record<string, string>) => (await fetch(`http://${AT}${path}`, { headers })).status;
   expect(await status(ONLINE, { Origin: 'https://example.com' })).toBe(403);
   expect(await status('/anything', {})).toBe(404);
 });
