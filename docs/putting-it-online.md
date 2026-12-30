@@ -16,7 +16,7 @@ Whoever has the game's address can see it. Never write it in this repository, a 
    It prints the address. If it says that `tooling/private-files.json` has changed, commit that file and merge it into `main` first.
 3. In Cloudflare, open the Worker `on-the-square`, then **Settings** > **Builds** > **Connect**. Give the GitHub app **Only select repositories**, and select this one.
 4. Enter the values below, and leave every other field as it is.
-5. Under **Settings** > **Build** > **Branch control**, uncheck **Enable Preview Builds**. Only `main` is built then, and Cloudflare writes no preview address on pull requests.
+5. Before you push anything, under **Settings** > **Build** > **Branch control**, uncheck **Enable Preview Builds**. Only `main` is built then, and Cloudflare writes no preview address on pull requests.
 6. Merge something into `main`, and watch the build under **Deployments** > **View build history**.
 
 | Field | Value |
