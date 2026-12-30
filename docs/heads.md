@@ -1,21 +1,10 @@
 # Heads
 
-Both heads are made from private photos, so their files are not in this repository.
-
-## Without them
-
-The game runs. A man without his files has no head, a message says which folder they belong in, and the other man isn't affected.
-
-## Keep them private
-
-- They live in `local-assets/`. A build puts copies in `dist/` and `dist-online/`. Git ignores all three.
-- Never commit, upload or attach any of them. Screenshots of the game show the heads too.
-
-`pnpm put-online` is the exception: it [publishes them](online.md#what-goes-up) on purpose.
+Both heads are made from photos. The files the game loads are in this repository. The photos, and the models they were turned into, are private.
 
 ## The files
 
-Each man has the same set, in `local-assets/xiao-pang/` and `local-assets/no6tna/`. Only the packed ones are loaded and built, about 21 MB a man.
+Each man has the same set, in `local-assets/xiao-pang/` and `local-assets/no6tna/`. The first column is in the repository, about 21 MB a man. Git ignores everything else there.
 
 | Loaded by the game | Made from | With |
 |---|---|---|
@@ -25,7 +14,9 @@ Each man has the same set, in `local-assets/xiao-pang/` and `local-assets/no6tna
 | `albedo.jpg` | Skin colour, as it is | |
 | `relief.avif` | `relief.png`, at quality 85 with full-size colour | An image editor |
 
-Run them in that order, whenever a file they are made from changes.
+Run them in that order, whenever a file they are made from changes. Then commit the packed files.
+
+Without his files a man has no head, a message says which folder they belong in, and the other man isn't affected.
 
 ## Making your own
 

@@ -1,3 +1,4 @@
+// @module-tag slow
 import { expect, it } from 'vitest';
 import { CORNERS } from '../../fight/presence';
 import { Computer } from '../../match/computer';

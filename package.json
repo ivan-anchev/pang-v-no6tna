@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "online": "pnpm build && node tooling/lay-out-online.ts && wrangler dev",
     "put-online": "pnpm build && node tooling/lay-out-online.ts --whole && wrangler deploy",
+    "build-online": "pnpm build && PANG_V_WORKERS=2 pnpm test --tags-filter='!slow' && node tooling/lay-out-online.ts --whole",
     "test": "vitest run",
     "test:online": "node tooling/play-online.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p worker/tsconfig.json",

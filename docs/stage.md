@@ -64,7 +64,7 @@ The men walk 4 metres either way from the middle, at height 0. The floor has to 
 Traps:
 
 - The still is the film's first moment, so nobody sees one give way to the other. After any change to the square, its light or that shot, run `pnpm still`.
-- The men are never in the still, as they are private.
+- The men are never in the still or in that first shot: they aren't ready yet.
 - The passes of a picture build their shaders one after the other. All at once, they would stop the picture.
 
 ## Light

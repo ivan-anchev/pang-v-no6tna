@@ -1,3 +1,4 @@
+// @module-tag slow
 import { describe, expect, it } from 'vitest';
 import { across, type Corner } from '../fight/presence';
 import type { Happening } from '../match/happenings';

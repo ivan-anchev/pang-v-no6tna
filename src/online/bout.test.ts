@@ -1,3 +1,4 @@
+// @module-tag slow
 import { expect, test } from 'vitest';
 import type { Pair } from '../fight/presence';
 import type { Happening } from '../match/happenings';

@@ -1,3 +1,4 @@
+// @module-tag slow
 import { describe, expect, it } from 'vitest';
 import { GRAB } from '../character/motion/throw';
 import { TOWARDS } from '../character/facing';

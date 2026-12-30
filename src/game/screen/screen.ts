@@ -81,10 +81,10 @@ export class Screen {
     this.dark.style.opacity = String(share);
   }
 
-  /** Says why some have no head: the private files they are made from are not in this copy. */
+  /** Says why some have no head: the files they are made from are not in this copy. */
   explainHeadless(men: readonly Contender[]): void {
     if (men.length === 0) return;
     const all = (say: (man: Contender) => string) => men.map(say).join(' and ');
-    this.notice.textContent = `This copy comes without the ${men.length > 1 ? 'heads' : 'head'} of ${all(({ title }) => title)}, made from private photos. Put the files into ${all(({ name }) => `local-assets/${name}`)}, then reload.`;
+    this.notice.textContent = `This copy comes without the ${men.length > 1 ? 'heads' : 'head'} of ${all(({ title }) => title)}. Put the files back into ${all(({ name }) => `local-assets/${name}`)}, then reload.`;
   }
 }

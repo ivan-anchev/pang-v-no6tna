@@ -46,8 +46,8 @@ const SETS_OFF = 3.5;
 /**
  * The clock over the square, nearer and nearer but ever slower. The page shows a still of its first moment, and then
  * this, while the men are still being got ready. So it sets off from a stand, or the two would be seen apart as one
- * gives way to the other. It can go on for as long as it has to, and neither of them may ever be in it: what they look
- * like is private.
+ * gives way to the other. It can go on for as long as it has to, and neither of them may ever be in it: they
+ * aren't ready yet.
  */
 export const towerAt = (time: number): Shot => towardsTheClock(1 - (1 + time / SETS_OFF) * Math.exp(-time / SETS_OFF));
 

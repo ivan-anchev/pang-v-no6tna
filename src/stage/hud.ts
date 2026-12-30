@@ -49,7 +49,7 @@ export interface Hud {
   onSunglasses: (listener: () => void) => void;
   showHitboxes: (shown: boolean) => void;
   onHitboxes: (listener: () => void) => void;
-  /** Marks who is on. Those without a head are explained: the private files it is made from are not in this copy. */
+  /** Marks who is on. Those without a head are explained: the files it is made from are not in this copy. */
   showCast: (cast: Cast, headless: readonly Contender[]) => void;
   onCast: (listener: (cast: Cast) => void) => void;
   /** Says who the keys go to, and names his moves. */
@@ -136,7 +136,7 @@ export function createHud(roster: readonly [Contender, Contender]): Hud {
 }
 
 const explainNoHead = ({ title, name }: Contender) =>
-  `${title}'s head is missing: it is made from private photos and is not part of the repository. Copy the likeness files into local-assets/${name} and reload.`;
+  `${title}'s head is missing. Put its files back into local-assets/${name} and reload.`;
 
 /** Says plainly why nothing can be shown, in place of everything else. The first reason stands, as whatever fails after it fails because of it. */
 export function explainNoPicture(reason: string): void {

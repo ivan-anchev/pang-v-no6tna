@@ -48,29 +48,8 @@ When you change the rules or a move, never let the match depend on:
 pnpm online     # http://localhost:8787
 ```
 
-Open it in two windows and pick a different man in each. It works without the heads.
+Open it in two windows and pick a different man in each.
 
 ## Put it online
 
-It needs a Cloudflare account, the [baked clothes](workshop.md#baking-the-clothes) and [both heads](heads.md).
-
-1. Run `pnpm wrangler login`, and allow it in the browser that opens.
-2. Run `pnpm put-online`. The first time, it asks for a name for your `workers.dev` address. Take one that says nothing about anybody.
-3. It prints the address. Send that to whoever is to play.
-
-After a change, run `pnpm put-online` again. `pnpm wrangler delete` takes it all down.
-
-### What goes up
-
-`tooling/lay-out-online.ts` copies the built page to `dist-online/` and prints every file with its size. It stops at:
-
-- any kind of file it doesn't know, or one over 25 MiB
-- source maps, and notes a camera left in a picture
-- paths or the user name of the computer it was built on
-- a missing head
-
-The heads go up with it. Search engines are asked to stay away.
-
-### What it costs
-
-Cloudflare's free plan covers about 16,000 seconds of online matches a day. After that, only the computer can be played until midnight UTC.
+[Putting it online](putting-it-online.md) has the steps, what goes up and what it costs.
