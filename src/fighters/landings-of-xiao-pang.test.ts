@@ -1,4 +1,3 @@
-// @module-tag slow
 import { describe } from 'vitest';
 import { everyBlowOf } from './landings';
 import { MEN } from './matches';

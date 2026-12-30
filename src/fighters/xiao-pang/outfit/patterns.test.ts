@@ -1,4 +1,3 @@
-// @module-tag slow
 import { describe, expect, it } from 'vitest';
 import { posed } from '../../../character/body/posed';
 import { FACINGS, postureFacing, type Facing } from '../../../character/facing';

@@ -1,4 +1,3 @@
-// @module-tag slow
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACINGS, TOWARDS, type Facing } from '../character/facing';
