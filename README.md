@@ -16,21 +16,23 @@ You need:
 
 ```sh
 pnpm install
-pnpm bake       # once: about 45 minutes on 4 cores
-pnpm dev        # http://localhost:5274
+pnpm bake   # once, 45 minutes
+pnpm dev    # localhost:5274
 ```
 
-The bake works out how their clothes hang. Nothing starts without it. [More on baking](docs/workshop.md#baking-the-clothes)
+The bake works out how their clothes hang. It takes about 45 minutes on 4 cores, and nothing starts without it. [More on baking](docs/workshop.md#baking-the-clothes)
 
 ## Controls
 
 | | Alone | Player one | Player two | Gamepad |
 |---|---|---|---|---|
-| Walk | `A` `D` or `←` `→` | `A` `D` | `←` `→` | Stick or cross |
-| Jump, crouch | `W` `S` or `↑` `↓` | `W` `S` | `↑` `↓` | Stick or cross |
-| Light, heavy | `J` `K` | `F` `G` | `J` `K` | Left, top button |
-| Special | `I` | `T` | `I` | Shoulder button |
-| Smoke | `L` | `H` | `L` | Right button |
+| Walk | `A` `D` | `A` `D` | `←` `→` | Stick |
+| Jump, crouch | `W` `S` | `W` `S` | `↑` `↓` | Stick |
+| Light, heavy | `J` `K` | `F` `G` | `J` `K` | Left, top |
+| Special | `I` | `T` | `I` | Shoulder |
+| Smoke | `L` | `H` | `L` | Right |
+
+Alone, you can walk, jump and crouch with the arrows too.
 
 - **Block:** hold away from the other man, and crouch against low blows.
 - **Dash:** tap the same way twice.
