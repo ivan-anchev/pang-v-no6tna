@@ -42,6 +42,12 @@ test('the link opens the page, and the cookie it leaves gets everything else', a
   expect(await isOnLine(`&k=${KEY}`)).toBe(true);
 });
 
+test('anywhere but on one’s own computer the cookie only goes over a safe line', async () => {
+  const cookieAt = async (host: string) => (await fetch(`http://${host}:${PORT}/?k=${KEY}`)).headers.get('Set-Cookie');
+  expect(await cookieAt('127.0.0.1')).toMatch(/; Secure$/);
+  expect(await cookieAt('localhost')).not.toContain('Secure');
+});
+
 test('whoever comes back without the end of the link has it in the address bar again', async () => {
   const answer = await ask('/', `k=${KEY}`);
   expect([answer.status, answer.headers.get('Location')]).toEqual([302, `http://localhost:${PORT}/?k=${KEY}`]);
