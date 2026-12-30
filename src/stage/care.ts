@@ -14,7 +14,7 @@ export interface Care {
 
 /**
  * From the best picture down to the cheapest, what is seen least and costs most going first. How bright anything is and what colour it has stays the same in all of them.
- * README.md has what each costs. People, the smear and the lenses are in all of them: they cost next to nothing.
+ * docs/stage.md has what each costs. People, the smear and the lenses are in all of them: they cost next to nothing.
  */
 export const CARES = [
   { size: 1, bounce: 1, shadows: 1, hairs: 1, sparseClothes: false },
